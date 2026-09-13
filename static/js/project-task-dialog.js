@@ -7,15 +7,13 @@
   const pending = () => viewport.dataset.ganttPending === "true";
   const say = message => { status.textContent = message; };
   const mayLeave = () => !dirty || window.confirm(gettext("Discard unsaved changes from this form?"));
-  function close() {
+  // The dialog uses the shared ui-dialog pattern: native showModal() traps
+  // focus and dialog.js dismisses on backdrop click. All close paths run
+  // through the native "close" event so the cleanup stays in one place.
+  function requestClose() {
     if (busy || !mayLeave()) return;
-    window.GovActionUI?.dispose(dialog);
-    dialog.close(); dialog.remove(); dialog = null; dirty = false;
-    origin?.focus({ preventScroll: true });
-    if (changed) {
-      viewport.dispatchEvent(new CustomEvent("project-view-save-request"));
-      window.location.reload();
-    }
+    if (window.govticDialog) window.govticDialog.close(dialog.id);
+    else dialog.close();
   }
   function prepare(content) {
     content.querySelectorAll("script").forEach(script => script.remove());
@@ -33,7 +31,7 @@
       warning.textContent = gettext("There are pending changes in Gantt. Apply or discard the draft before saving changes to the details.");
       const back = document.createElement("button");
       back.type = "button"; back.className = "ui-button ui-button-small ui-button-secondary";
-      back.textContent = gettext("Back to schedule"); back.addEventListener("click", close);
+      back.textContent = gettext("Back to schedule"); back.addEventListener("click", requestClose);
       warning.append(back); content.prepend(warning);
       content.querySelectorAll("form button, form input:not([type=hidden]), form select, form textarea").forEach(control => { control.disabled = true; });
       content.querySelectorAll("a[href]").forEach(link => {
@@ -52,7 +50,7 @@
     if (busy) return;
     if (form && pending()) { say(gettext("Apply or discard Gantt's draft before editing the details.")); return; }
     busy = true; closeButton.disabled = true;
-    body.inert = true; body.setAttribute("aria-busy", "true"); say("Carregando…");
+    body.inert = true; body.setAttribute("aria-busy", "true"); say(gettext("Loading…"));
     try {
       const options = { credentials: "same-origin", headers: { "X-Project-Dialog": "1" } };
       if (form) { options.method = "POST"; options.body = new FormData(form, submitter); }
@@ -82,21 +80,38 @@
   function open(link) {
     origin = link; currentURL = link.href; dirty = false; changed = false;
     dialog = document.createElement("dialog");
-    dialog.className = "project-task-dialog";
+    dialog.id = "project-task-dialog";
+    dialog.className = "ui-dialog ui-dialog-lg project-task-dialog";
     dialog.setAttribute("aria-labelledby", "project-task-dialog-title");
-    dialog.innerHTML = '<div class="project-task-dialog-header"><strong id="project-task-dialog-title">Detalhes da tarefa</strong><button type="button" class="ui-button ui-button-secondary" data-task-dialog-close>Voltar ao quadro</button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
+    dialog.innerHTML = '<div class="project-task-dialog-header ui-dialog-header"><h2 id="project-task-dialog-title"></h2><button type="button" class="ui-button ui-button-secondary" data-task-dialog-close></button></div><div class="project-task-dialog-status" role="status" aria-live="polite"></div><div class="project-task-dialog-body"></div>';
+    dialog.querySelector("#project-task-dialog-title").textContent = gettext("Task details");
     body = dialog.querySelector(".project-task-dialog-body");
     status = dialog.querySelector("[role=status]");
     closeButton = dialog.querySelector("[data-task-dialog-close]");
     closeButton.textContent = viewport.querySelector("#project-gantt") ? gettext("Back to schedule") : gettext("Back to the board");
     window.GovActionUI?.setIcon(closeButton, "close", closeButton.textContent);
-    closeButton.addEventListener("click", close);
-    dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+    closeButton.addEventListener("click", requestClose);
+    dialog.addEventListener("close", () => {
+      window.GovActionUI?.dispose(dialog);
+      dialog.remove(); dialog = null; dirty = false;
+      origin?.focus({ preventScroll: true });
+      if (changed) {
+        viewport.dispatchEvent(new CustomEvent("project-view-save-request"));
+        window.location.reload();
+      }
+    });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); requestClose(); });
     // Keep editor shortcuts and board form submission handlers outside the detail dialog.
     dialog.addEventListener("keydown", event => event.stopPropagation());
     dialog.addEventListener("input", () => { dirty = true; });
     dialog.addEventListener("change", () => { dirty = true; });
     dialog.addEventListener("click", event => {
+      if (event.target === dialog) {
+        // Backdrop click: dialog.js dismisses ui-dialog dialogs; keep the
+        // unsaved-changes guard before letting the event reach it.
+        if (busy || !mayLeave()) event.stopPropagation();
+        return;
+      }
       const target = event.target.closest("a[href]");
       if (!target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (target.getAttribute("href").startsWith("#")) {

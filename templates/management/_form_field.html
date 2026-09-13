@@ -1,5 +1,6 @@
 {% load i18n %}
-{% load govtic %}
+{% load static govtic %}
+{% static 'img/icons.svg' as guidance_sprite %}
 {% if field.is_hidden %}{{ field }}{% else %}
 {% with form=field.form presentation=field|field_presentation %}
 <div class="{{ field|form_field_classes }}{% if field_class %} {{ field_class }}{% endif %}" data-field-name="{{ field.name }}">
@@ -7,17 +8,17 @@
     {% include "management/_control_picker.html" %}
   {% elif field.field.widget.use_fieldset %}
     <fieldset class="form-choice-group" id="{{ field.auto_id }}_group"{% if field|field_describedby %} aria-describedby="{{ field|field_describedby }}"{% endif %}>
-      <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
+      <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
       {{ field|render_field }}
     </fieldset>
   {% elif field.field.widget.input_type == 'checkbox' %}
     {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
-    <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
+    <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
     {{ field|render_field }}
   {% endif %}
   {% if presentation.description %}
-    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
+    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary><svg class="icon icon-sm" aria-hidden="true"><use href="{{ guidance_sprite }}#info"></use></svg>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
     <div class="ui-hint" id="{{ field.auto_id }}_description">{{ presentation.description }}</div>
     {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
   {% endif %}

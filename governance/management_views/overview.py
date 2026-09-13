@@ -11,6 +11,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.views.decorators.http import require_GET, require_POST
@@ -78,8 +79,19 @@ def help_center(request: HttpRequest) -> HttpResponse:
     return render(request, "management/help.html")
 
 
+def _notification_drawer_context(user) -> dict:
+    return {
+        "notifications": Notification.objects.filter(recipient=user)[:10],
+        "unread_count": Notification.objects.filter(recipient=user, read_at=None).count(),
+    }
+
+
 @login_required
 def notification_list(request: HttpRequest) -> HttpResponse:
+    if request.GET.get("_fragment") == "drawer":
+        return render(
+            request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
+        )
     notifications = Notification.objects.filter(recipient=request.user)
     query = request.GET.get("q", "").strip()
     read_state = request.GET.get("read", "").strip()
@@ -138,4 +150,10 @@ def notification_read(request: HttpRequest, pk) -> HttpResponse:
     if not notification.read_at:
         notification.read_at = timezone.now()
         notification.save(update_fields=["read_at", "updated_at"])
+    if request.headers.get("HX-Request"):
+        response = render(
+            request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
+        )
+        patch_vary_headers(response, ["HX-Request"])
+        return response
     return redirect(notification.link or "management:notification-list")

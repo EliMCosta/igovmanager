@@ -12,6 +12,19 @@
       node.classList.remove("is-dragging", "is-drag-over", "is-drop-before");
     });
   };
+  const collapsedKey = () => `work-board-collapsed:${root.dataset.workBoard}`;
+  const readCollapsed = () => {
+    try { return new Set(JSON.parse(localStorage.getItem(collapsedKey()) || "[]")); }
+    catch { return new Set(); }
+  };
+  let collapsed = readCollapsed();
+  const applyCollapsed = () => {
+    root.querySelectorAll("[data-work-column]").forEach(column => {
+      const isCollapsed = collapsed.has(column.dataset.workColumn);
+      column.classList.toggle("is-collapsed", isCollapsed);
+      column.querySelector("[data-work-collapse]")?.setAttribute("aria-expanded", String(!isCollapsed));
+    });
+  };
   const setBusy = value => {
     busy = value;
     root.setAttribute("aria-busy", String(value));
@@ -83,6 +96,7 @@
     });
   }
   function initialize() {
+    applyCollapsed();
     root.querySelectorAll("[data-work-form]").forEach(updateForm);
     root.querySelectorAll('[data-work-card][draggable="true"] a').forEach(link => { link.draggable = false; });
     root.addEventListener("change", event => {
@@ -96,6 +110,14 @@
       if (!busy && form.reportValidity()) save(form, new FormData(form));
     });
     root.addEventListener("click", async event => {
+      const toggle = event.target.closest("[data-work-collapse]");
+      if (toggle) {
+        if (collapsed.has(toggle.dataset.workCollapse)) collapsed.delete(toggle.dataset.workCollapse);
+        else collapsed.add(toggle.dataset.workCollapse);
+        try { localStorage.setItem(collapsedKey(), JSON.stringify([...collapsed])); } catch { /* Collapsed columns are a convenience; the board works without storage. */ }
+        applyCollapsed();
+        return;
+      }
       const link = event.target.closest("[data-work-more], [data-work-refresh]");
       if (!link) return;
       event.preventDefault();

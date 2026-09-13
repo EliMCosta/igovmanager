@@ -5,7 +5,10 @@
 {% include "management/_project_heading.html" %}
 {% include "management/_project_tabs.html" %}
 {% if kind == 'calendario' %}{% include "management/_project_view_selector.html" %}{% endif %}
-<div class="content-heading"><div><span class="eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}</div>
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>
+  <div class="page-header-actions">{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if kind == 'custos' %}<p>{% translate "Register costs only when there are. Values are linked directly to the delivery or to the selected work package." %}</p>{% if delivery %}<p><strong>{{ delivery.title }}</strong> · {% module_link "management:project-records" %}<a href="{% url 'management:project-records' project.pk kind %}">{% translate "See all project costs" %}</a>{% endmodule_link %}</p>{% endif %}{% endif %}
@@ -16,7 +19,7 @@
 {% if can_manage and kind == 'mudancas' and obj.state == 'PENDING' %}{% module_link "management:project-record-action" hide %}<form method="post" action="{% url 'management:project-record-action' project.pk kind obj.pk %}" class="flex gap-2 mt-4">{% csrf_token %}<label>{% translate "Justification of the decision" %} <textarea class="ui-input" name="justification" required></textarea></label><button class="ui-button ui-button-primary" name="action" value="approve">{% translate "Approve and apply" %}</button><button class="ui-button ui-button-destructive" name="action" value="reject">{% translate "Reject" %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_manage %}{% if kind == 'calendario' or kind == 'contribuicoes' %}{% module_link "management:project-record-action" hide %}<form method="post" action="{% url 'management:project-record-action' project.pk kind obj.pk %}" class="flex gap-2 mt-4">{% csrf_token %}<label>{% translate "Justification of removal" %} <input class="ui-input" name="justification" required></label><button class="ui-button ui-button-destructive" type="submit">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
 {% if obj.decision_note %}<p>{{ obj.decision_note }}</p>{% endif %}
-</article>{% empty %}<div class="panel">{% translate "No record." %}</div>{% endfor %}
+</article>{% empty %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record.") %}{% endfor %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

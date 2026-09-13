@@ -728,6 +728,14 @@ msgstr ""
 msgid "Back to the board"
 msgstr "Volver al marco"
 
+#: static/js/project-task-dialog.js:55
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: static/js/project-task-dialog.js:87
+msgid "Task details"
+msgstr "Detalles de la tarea"
+
 #: static/js/project-task-dialog.js:118
 msgid "This action is not available in the task details."
 msgstr "Esta acción no está disponible en los detalles de la tarea."
@@ -939,3 +947,37 @@ msgstr "Reabrir la entrega antes de transferirla a otra sprint."
 #: static/js/project-workspace.js
 msgid "Collapse"
 msgstr "Contraer"
+
+#: static/js/app.js
+msgid "Collapse menu"
+msgstr "Contraer menú"
+
+#: static/js/app.js
+msgid "Expand menu"
+msgstr "Expandir menú"
+
+#: static/js/command-palette.js
+msgid "Recent"
+msgstr "Recientes"
+
+#: static/js/command-palette.js
+msgid "General"
+msgstr "General"
+
+#: static/js/command-palette.js
+msgid "No pages found."
+msgstr "No se encontraron páginas."
+
+#: static/js/app.js
+msgid "Details"
+msgstr "Detalles"
+
+#: static/js/gantt-editor.js
+msgid "Gantt"
+msgstr "Gantt"
+
+#: static/js/command-palette.js
+msgid "%(count)s page found"
+msgid_plural "%(count)s pages found"
+msgstr[0] "%(count)s página encontrada"
+msgstr[1] "%(count)s páginas encontradas"

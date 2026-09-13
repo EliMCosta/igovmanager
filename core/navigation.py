@@ -50,6 +50,14 @@ SECTIONS = {
     "settings": gettext_lazy("Settings"),
 }
 
+SECTION_ICONS = {
+    "governance": "governance",
+    "management": "briefcase",
+    "portfolio": "chart",
+    "operation": "queue",
+    "settings": "settings",
+}
+
 AREAS = {
     "compliance": (gettext_lazy("Compliance"), "compliance:program-list"),
 }
@@ -1661,11 +1669,40 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
                 {
                     "key": section,
                     "label": label,
+                    "icon": SECTION_ICONS.get(section, ""),
                     "items": links,
                     "active": state["section"] == section,
                 }
             )
     return sections
+
+
+def command_palette_destinations(sections, *, show_settings: bool) -> list[dict[str, str]]:
+    """Flatten the permitted sidebar navigation into quick-navigation entries."""
+    destinations = [
+        {"label": str(ITEMS["dashboard"].label), "url": reverse("management:dashboard"), "section": ""},
+    ]
+    for section in sections:
+        for item in section["items"]:
+            destinations.append(
+                {
+                    "label": str(item["label"]),
+                    "url": item["url"],
+                    "section": str(section["label"]),
+                }
+            )
+    if show_settings:
+        destinations.append(
+            {
+                "label": str(SECTIONS["settings"]),
+                "url": reverse("management:settings-overview"),
+                "section": "",
+            }
+        )
+    for key in ("notifications", "help"):
+        item = ITEMS[key]
+        destinations.append({"label": str(item.label), "url": reverse(item.url_name), "section": ""})
+    return destinations
 
 
 def _empty_state() -> dict[str, object]:

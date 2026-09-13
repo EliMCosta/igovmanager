@@ -2,16 +2,16 @@
 {% load i18n %}
 {% block title %}{% translate "Processes" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{% translate "Processes" %}</h1><p>{% translate "governed catalog of information technology processes." %}</p></div>
-  {% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:process-create' %}">{% translate "New Case" %}</a>{% endmodule_link %}{% endif %}
-</div>
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{% translate "Processes" %}</h1><p class="page-header-description">{% translate "governed catalog of information technology processes." %}</p></div>
+  <div class="page-header-actions">{% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:process-create' %}">{% translate "New Case" %}</a>{% endmodule_link %}{% endif %}</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table ui-table-hover align-middle">
-    <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Macroprocess" %}</th><th>{% translate "Category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th><th>{% translate "Next revision" %}</th></tr></thead>
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle">
+    <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Macroprocess" %}</th><th>{% translate "Category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th><th class="ui-cell-numeric">{% translate "Next revision" %}</th></tr></thead>
     <tbody>
       {% for process in page %}
       <tr>
@@ -22,9 +22,9 @@
         <td>{{ process.unit.code }}</td>
         <td>{{ process.get_criticality_display }}</td>
         <td>{{ process.get_lifecycle_display }}</td>
-        <td>{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
+        <td class="ui-cell-numeric">{% if process.review_overdue %}<span class="text-danger">{{ process.next_review|date:"SHORT_DATE_FORMAT" }}</span>{% else %}{{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% endif %}</td>
       </tr>
-      {% empty %}<tr><td colspan="8" class="py-6 text-center text-muted">{% translate "No lawsuits found." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No lawsuits found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No lawsuits found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

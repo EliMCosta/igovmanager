@@ -1,4 +1,6 @@
-{% load i18n %}
+{% load i18n govtic %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 <section data-work-board="tasks" aria-label="{% translate "Task Kanban" %}">
 <p>{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
@@ -6,15 +8,17 @@
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Situation Tasks" %}">
 {% for column in columns %}
 <section class="project-column project-status-{{ column.id|lower }}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
-<header class="project-column-heading"><h2 class="text-sm">{{ column.label }}</h2><span class="project-column-count">{{ column.total }}</span></header>
+<header class="project-column-heading"><h2 class="text-sm">{{ column.label }}</h2><span class="project-column-tools"><span class="project-column-count">{{ column.total }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span></header>
 <div class="project-column-cards">
 {% for task in column.cards %}
 <article class="project-card" data-work-card="{{ task.pk }}" {% if task.board_actions %}draggable="true"{% endif %}>
-<div class="project-card-top"><span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% if task.board_actions %}<span aria-hidden="true">⠿</span>{% endif %}</div>
-<h3 class="text-sm">{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</h3>
-<p>{% if task.project %}{{ task.project.code }}{% else %}{% translate "Standalone" %}{% endif %}</p>
-<p>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Unaccountable" %}{% endif %}</p>
-<p{% if task.is_overdue %} class="text-danger"{% endif %}>{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}{% translate "No deadline" %}{% endif %}</p>
+<div class="project-card-top"><span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% if task.board_actions %}<span class="project-card-grip" aria-hidden="true">⠿</span>{% endif %}</div>
+<h3 class="project-card-title">{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</h3>
+<p class="project-card-context">{% if task.project %}{{ task.project.code }}{% else %}{% translate "Standalone" %}{% endif %}</p>
+<div class="project-card-meta">
+<span class="project-assignee">{% if task.assignee %}{% with assignee_name=task.assignee.get_full_name|default:task.assignee.username %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ assignee_name|initials }}</span><span title="{{ assignee_name }}">{{ assignee_name }}</span>{% endwith %}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Unaccountable" %}{% endif %}</span>
+<span class="project-due{% if task.is_overdue %} is-overdue{% endif %}">{% if task.due_date %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg><time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}{% translate "No deadline" %}{% endif %}</span>
+</div>
 {% if task.source_managed %}<p class="project-source-note">{% translate "Controlled by the source module." %}</p>{% endif %}
 {% if task.board_actions %}
 <details class="project-card-actions"><summary>{% translate "Task actions" %}</summary>

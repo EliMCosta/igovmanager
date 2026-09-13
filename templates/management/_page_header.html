@@ -1,0 +1,14 @@
+{% load i18n %}
+{% comment %}
+Standard page header. Params: eyebrow (optional), title, description (optional).
+Action buttons: place them in the page template inside
+<div class="page-header-actions">…</div> following this include, wrapped in
+the same .page-header element — or use this partial for the no-actions case.
+{% endcomment %}
+<header class="page-header">
+  <div class="page-header-main">
+    {% if eyebrow %}<span class="page-header-eyebrow">{{ eyebrow }}</span>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if description %}<p class="page-header-description">{{ description }}</p>{% endif %}
+  </div>
+</header>

@@ -4,13 +4,13 @@
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{% translate "Prepare content" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Publications" %}</span>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Publications" %}</span>
     <h1>{% translate "Prepare content" %}</h1>
-    <p>{% translate "Select an eligible source within your editorial scope. The preparation creates or updates a draft with the authorized public fields." %}</p>
+    <p class="page-header-description">{% translate "Select an eligible source within your editorial scope. The preparation creates or updates a draft with the authorized public fields." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
@@ -42,8 +42,8 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table align-middle">
-    <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th>{% translate "Action" %}</th></tr></thead>
+  <table class="ui-table ui-table-sticky align-middle">
+    <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead>
     <tbody>
       {% for item in page %}
         <tr>
@@ -53,7 +53,7 @@
           <td data-label="{% translate "Editorial status" %}">
             {% if item.publication %}<span class="ui-badge ui-tone-{{ item.publication.state|status_class }}">{{ item.publication.get_state_display }}</span>{% else %}<span class="text-muted">{% translate "Not yet prepared" %}</span>{% endif %}
           </td>
-          <td data-label="{% translate "Action" %}">
+          <td data-label="{% translate "Action" %}" class="ui-cell-actions">
             {% if item.publication.state == 'REVIEW' %}
               {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
             {% else %}
@@ -65,7 +65,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5">{% translate "No eligible source matches the selected filters." %}</td></tr>
+        <tr><td colspan="5">{% if query or selected_type or selected_unit %}{% include "management/_empty_state.html" with icon="filter" title=_("No eligible source matches the selected filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No eligible source matches the selected filters.") variant="compact" %}{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

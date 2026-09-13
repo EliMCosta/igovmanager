@@ -47,6 +47,30 @@
     document.addEventListener('click', event => { if (!details.contains(event.target)) close(); });
   });
 
+  // The account menu's preferences item opens the topbar preferences panel.
+  document.addEventListener('click', event => {
+    const opener = event.target.closest('[data-preferences-open]');
+    if (!opener) return;
+    const preferences = document.querySelector('[data-preferences]');
+    if (!preferences) return;
+    const popup = opener.closest('[popover]');
+    if (popup && popup.matches(':popover-open')) popup.hidePopover();
+    preferences.open = true;
+    preferences.querySelector('summary')?.focus();
+  });
+
+  document.addEventListener('click', event => {
+    const themeButton = event.target.closest('[data-theme-choice]');
+    if (themeButton && window.govticTheme) {
+      window.govticTheme.setTheme(themeButton.dataset.themeChoice);
+      return;
+    }
+    const densityButton = event.target.closest('[data-density-choice]');
+    if (densityButton && window.govticTheme) {
+      window.govticTheme.setDensity(densityButton.dataset.densityChoice);
+    }
+  });
+
   const projectApproach = document.querySelector('select[name="approach"]');
   const projectManagerRole = document.querySelector('select[name="manager_role"]');
   if (projectApproach && projectManagerRole) {
@@ -153,6 +177,125 @@
     });
   }
 
+  // Desktop icon rail: [data-sidebar-collapse] persists the collapsed state
+  // (applied pre-paint via an inline script in base.html). While collapsed,
+  // section accordions open as flyouts on hover/focus/click and the visible
+  // rail destinations get tooltips; below 1024px none of this applies and the
+  // off-canvas drawer above remains the only sidebar behavior.
+  const collapseToggle = document.querySelector("[data-sidebar-collapse]");
+  if (sidebar && collapseToggle) {
+    const desktopViewport = window.matchMedia("(min-width: 1024px)");
+    const root = document.documentElement;
+    const STORAGE_KEY = "govtic-sidebar";
+    const sections = Array.from(sidebar.querySelectorAll("details.sidebar-section"));
+    const isCollapsed = () => root.dataset.sidebar === "collapsed";
+    const railActive = () => isCollapsed() && desktopViewport.matches;
+
+    const railTooltipTargets = () => Array.from(sidebar.querySelectorAll(
+      ":scope > nav > a[href], details.sidebar-section > summary, .sidebar-footer a[href]",
+    )).filter((element) => !element.hasAttribute("data-ui-tooltip") || element.hasAttribute("data-rail-tooltip"));
+
+    const setRailTooltips = (enabled) => {
+      if (!window.GovActionUI) return;
+      if (enabled) {
+        railTooltipTargets().forEach((element) => {
+          const label = element.textContent.trim();
+          if (!label) return;
+          element.setAttribute("data-ui-tooltip", "");
+          element.setAttribute("data-rail-tooltip", "");
+          element.title = label;
+        });
+        window.GovActionUI.initialize(sidebar);
+      } else {
+        sidebar.querySelectorAll("[data-rail-tooltip]").forEach((element) => {
+          window.GovActionUI.dispose(element);
+          element.removeAttribute("data-ui-tooltip");
+          element.removeAttribute("data-rail-tooltip");
+          element.removeAttribute("title");
+        });
+      }
+    };
+
+    const syncCollapse = () => {
+      const collapsed = isCollapsed();
+      collapseToggle.setAttribute("aria-expanded", String(!collapsed));
+      const label = collapsed ? gettext("Expand menu") : gettext("Collapse menu");
+      collapseToggle.setAttribute("aria-label", label);
+      collapseToggle.title = label;
+      if (collapsed) {
+        sections.forEach((section) => { section.open = false; });
+      } else {
+        const current = sidebar.querySelector("details.sidebar-section.current-branch");
+        if (current) current.open = true;
+      }
+      setRailTooltips(railActive());
+    };
+
+    collapseToggle.addEventListener("click", () => {
+      const collapsed = !isCollapsed();
+      if (collapsed) root.dataset.sidebar = "collapsed";
+      else delete root.dataset.sidebar;
+      try {
+        if (collapsed) window.localStorage.setItem(STORAGE_KEY, "collapsed");
+        else window.localStorage.removeItem(STORAGE_KEY);
+      } catch (error) { /* storage unavailable: session-only state */ }
+      syncCollapse();
+    });
+
+    // The toggle event does not bubble; listen in the capture phase and keep
+    // a single flyout open at a time while the rail is collapsed.
+    sidebar.addEventListener("toggle", (event) => {
+      const opened = event.target;
+      if (!railActive() || !opened.open) return;
+      sections.forEach((section) => {
+        if (section !== opened) {
+          section.open = false;
+          delete section.dataset.hoverOpened;
+        }
+      });
+    }, true);
+
+    sections.forEach((section) => {
+      section.addEventListener("mouseenter", () => {
+        if (railActive() && !section.open) {
+          section.open = true;
+          // The click that follows a hover-open adopts the flyout instead of
+          // toggling it straight back to closed.
+          section.dataset.hoverOpened = "true";
+        }
+      });
+      section.addEventListener("mouseleave", () => {
+        delete section.dataset.hoverOpened;
+        if (railActive() && !section.contains(document.activeElement)) section.open = false;
+      });
+      section.querySelector("summary").addEventListener("click", (event) => {
+        if (railActive() && section.dataset.hoverOpened === "true") {
+          delete section.dataset.hoverOpened;
+          event.preventDefault();
+        }
+      });
+      section.addEventListener("focusout", (event) => {
+        if (!railActive()) return;
+        if (event.relatedTarget && section.contains(event.relatedTarget)) return;
+        section.open = false;
+      });
+    });
+
+    sidebar.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !railActive()) return;
+      const opened = sections.find((section) => section.open);
+      if (opened) {
+        event.preventDefault();
+        opened.open = false;
+        delete opened.dataset.hoverOpened;
+        opened.querySelector("summary").focus();
+      }
+    });
+
+    desktopViewport.addEventListener("change", () => setRailTooltips(railActive()));
+    syncCollapse();
+  }
+
 
 
   document.querySelectorAll("[data-auto-submit]").forEach((control) => {
@@ -227,7 +370,18 @@
     }
     if (event.target.matches("[data-track-unsaved]")) {
       event.target.dataset.submitted = "true";
+      if (submitter?.classList.contains("ui-button")) {
+        submitter.classList.add("is-loading");
+        submitter.setAttribute("aria-busy", "true");
+      }
     }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    document.querySelectorAll(".ui-button.is-loading").forEach((button) => {
+      button.classList.remove("is-loading");
+      button.removeAttribute("aria-busy");
+    });
   });
 
   const trackedForms = document.querySelectorAll(
@@ -457,5 +611,55 @@
     };
     version.addEventListener("change", updateCredentials);
     updateCredentials();
+  });
+
+  // Toast notifications. Server responses can trigger one via the HTMX
+  // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
+  // and client code can call window.govticToast(message, tone).
+  const toastRegion = () => {
+    let region = document.querySelector(".ui-toast-region");
+    if (!region) {
+      region = document.createElement("div");
+      region.className = "ui-toast-region";
+      region.setAttribute("aria-live", "polite");
+      document.body.append(region);
+    }
+    return region;
+  };
+  const TOAST_TONES = { success: "check-circle", error: "x-circle", info: "info" };
+  const showToast = (message, tone = "info") => {
+    if (!message) return;
+    const toast = document.createElement("div");
+    toast.className = `ui-toast ui-toast-${tone in TOAST_TONES ? tone : "info"}`;
+    const iconName = TOAST_TONES[tone] || "info";
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "icon");
+    icon.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    const sprite = document.body.dataset.iconSprite || "/static/img/icons.svg";
+    use.setAttribute("href", `${sprite}#${iconName}`);
+    icon.append(use);
+    const body = document.createElement("div");
+    body.className = "ui-toast-body";
+    body.textContent = message;
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.className = "ui-button ui-button-icon ui-button-quiet ui-button-small";
+    dismiss.setAttribute("aria-label", gettext("Close"));
+    dismiss.textContent = "×";
+    const remove = () => {
+      toast.classList.add("is-leaving");
+      setTimeout(() => toast.remove(), 200);
+    };
+    dismiss.addEventListener("click", remove);
+    toast.append(icon, body, dismiss);
+    toastRegion().append(toast);
+    setTimeout(remove, 6000);
+  };
+  window.govticToast = showToast;
+  document.body.addEventListener("govticToast", (event) => {
+    const detail = event.detail || {};
+    if (typeof detail === "string") showToast(detail);
+    else showToast(detail.message, detail.tone);
   });
 })();

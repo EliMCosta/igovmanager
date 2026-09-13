@@ -1,5 +1,23 @@
 {% load i18n %}
 <details class="preferences" data-preferences>
-  <summary>{% translate "Language" %}</summary>
-  <div class="preferences-panel">{% include "_language_selector.html" %}</div>
+  <summary>{% translate "Preferences" %}</summary>
+  <div class="preferences-panel">
+    <div class="preferences-group" role="group" aria-label="{% translate "Theme" %}">
+      <span class="preferences-label">{% translate "Theme" %}</span>
+      <div class="preferences-options">
+        <button type="button" class="ui-button ui-button-small" data-theme-choice="light">{% translate "Light" %}</button>
+        <button type="button" class="ui-button ui-button-small" data-theme-choice="dark">{% translate "Dark" %}</button>
+        <button type="button" class="ui-button ui-button-small" data-theme-choice="system">{% translate "System" %}</button>
+      </div>
+    </div>
+    <div class="preferences-group" role="group" aria-label="{% translate "Density" %}">
+      <span class="preferences-label">{% translate "Density" %}</span>
+      <div class="preferences-options">
+        <button type="button" class="ui-button ui-button-small" data-density-choice="comfortable">{% translate "Comfortable" %}</button>
+        <button type="button" class="ui-button ui-button-small" data-density-choice="compact">{% translate "Compact" %}</button>
+      </div>
+    </div>
+    <hr class="preferences-divider">
+    {% include "_language_selector.html" %}
+  </div>
 </details>

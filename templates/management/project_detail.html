@@ -62,17 +62,31 @@
 {% if not detailed %}
   <div class="ui-alert ui-alert-info">{% translate "This is the summary of your unit portfolio. Team, description and tasks are restricted to authorized members and managers." %}</div>
 {% else %}
-  <section class="panel mb-4">
+  <div class="detail-layout">
+    <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
+      <section class="panel">
+        <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
+        <dl class="detail-grid detail-grid-compact">
+          <div><dt>{% translate "Manager" %}</dt><dd>{{ project.manager.get_full_name|default:project.manager.username }}</dd></div>
+          {% if project.product_manager_id %}<div><dt>{% translate "Product Manager" %}</dt><dd>{{ project.product_manager.get_full_name|default:project.product_manager.username }}</dd></div>{% endif %}
+          <div><dt>{% translate "Unit" %}</dt><dd>{{ project.unit.code|default:_("Organizational") }}</dd></div>
+          <div><dt>{% translate "Approach" %}</dt><dd>{{ project.get_approach_display }}</dd></div>
+          <div><dt>{% translate "Period" %}</dt><dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
+        </dl>
+      </section>
+    </aside>
+    <div class="detail-layout-main">
+  <section class="panel">
     <div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 text-preline detail-prose">{{ project.description }}</p>
   </section>
 
-  <section class="panel mb-4">
+  <section class="panel">
     <div class="panel-heading"><h2>{% translate "Team" %}</h2><span class="ui-badge ui-tone-secondary">{{ project.memberships.count }}</span></div>
     {% if can_assign_members %}{% module_link "management:project-member-add" hide %}<form method="post" action="{% url 'management:project-member-add' project.pk %}" class="grid grid-cols-12 gap-2 mb-4">{% csrf_token %}<div class="col-span-12 md:col-span-5">{{ member_form.user }}</div><div class="col-span-12 md:col-span-5">{{ member_form.unit }}</div><div class="col-span-12 md:col-span-2"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Add" %}</button></div></form>{% endmodule_link %}{% endif %}
     <div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th>{% translate "Person" %}</th><th>{% translate "Unit represented" %}</th><th></th></tr></thead><tbody>{% for membership in project.memberships.all %}<tr><td>{{ membership.user.get_full_name|default:membership.user.username }}{% if membership.user_id == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if membership.user_id == project.product_manager_id %} <span class="ui-badge ui-tone-secondary">{% translate "Product Manager" %}</span>{% endif %}</td><td>{{ membership.unit.code|default:_("Organizational") }}</td><td>{% if can_assign_members and membership.user_id != project.manager_id and membership.user_id != project.product_manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% url 'management:project-member-remove' project.pk membership.pk %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
   </section>
 
-  <section class="panel mb-4">
+  <section class="panel">
     <div class="panel-heading"><h2>{% translate "Tasks" %}</h2><span class="ui-badge ui-tone-secondary">{{ visible_tasks|length }}</span></div>
     <div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th>{% translate "Task" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Status" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td>{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</td><td>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{% translate "To-do queue" %}{% endif %}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">{% translate "No visible tasks." %}</td></tr>{% endfor %}</tbody></table></div>
   </section>
@@ -81,6 +95,8 @@
     <div class="panel-heading"><h2>{% translate "History" %}</h2></div>
     <ol class="ui-list ui-list-numbered ui-list-flush">{% for activity in project.activities.all %}<li class="ui-list-item"><strong>{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</strong> · {{ activity.description }}{% if activity.actor %} — {{ activity.actor.get_full_name|default:activity.actor.username }}{% endif %}</li>{% empty %}<li class="ui-list-item text-muted">{% translate "No events." %}</li>{% endfor %}</ol>
   </section>
+    </div>
+  </div>
 {% endif %}
 {% include "management/_planning_relations.html" with planning_object=project %}
 {% release_relations project %}

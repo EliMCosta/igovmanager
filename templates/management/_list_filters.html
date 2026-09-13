@@ -36,4 +36,17 @@
   {% if active_filter %}{% module_link clear_filter_url hide %}<a class="filter-clear" href="{{ clear_filter_url }}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
   <span class="filter-result-count"><strong>{{ filter_total }}</strong> {% blocktranslate count count=filter_total|default:0 %}result{% plural %}results{% endblocktranslate %}</span>
 </form>
+{% if active_filter %}
+<ul class="filter-chips" aria-label="{% translate "Active filters" %}">
+  {% for control in filter_controls %}
+  {% if control.value %}
+    {% if control.type == "select" %}
+      {% for option_value, option_label in control.choices %}{% if control.value == option_value %}{% include "management/_filter_chip.html" with label=control.label value=option_label param=control.name %}{% endif %}{% endfor %}
+    {% else %}
+      {% include "management/_filter_chip.html" with label=control.label value=control.value param=control.name %}
+    {% endif %}
+  {% endif %}
+  {% endfor %}
+</ul>
+{% endif %}
 {% include "management/_filter_summary.html" %}

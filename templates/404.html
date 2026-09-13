@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{% translate "Page not found · GovTIC" %}{% endblock %}
 {% block content %}
-<section class="section-space error-page"><div class="page-container"><span class="eyebrow text-primary">{% translate "Error 404" %}</span><h1>{% translate "We can't find this page" %}</h1><p>{% translate "The address may have changed or the content is not available in its scope." %}</p><div class="flex gap-2 flex-wrap">{% if request.user.is_authenticated %}<a class="ui-button-icon ui-button ui-button-primary" href="{% url 'management:dashboard' %}" title="{% translate "Return to the management area" %}" aria-label="{% translate "Return to the management area" %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to top" %}</a>{% endif %}</div></div></section>
+<section class="section-space error-page">
+  <div class="page-container">
+    <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#search"></use></svg></span>
+    <span class="eyebrow text-primary">{% translate "Error 404" %}</span>
+    <h1>{% translate "We can't find this page" %}</h1>
+    <p>{% translate "The address may have changed or the content is not available in its scope." %}</p>
+    <div class="error-page-actions">
+      {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:dashboard' %}">{% translate "Return to the management area" %}</a><a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to top" %}</a>{% endif %}
+    </div>
+  </div>
+</section>
 {% endblock %}

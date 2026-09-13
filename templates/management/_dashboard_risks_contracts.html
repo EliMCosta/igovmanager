@@ -20,7 +20,7 @@
           {% endfor %}
         </ul>
       {% else %}
-        <div class="dashboard-chart-empty">{% module_link charts.renewals.url %}<a href="{{ charts.renewals.url }}">{% translate "No active contract in this scope." %}</a>{% endmodule_link %}</div>
+        <div class="empty-state dashboard-chart-empty">{% module_link charts.renewals.url %}<a href="{{ charts.renewals.url }}">{% translate "No active contract in this scope." %}</a>{% endmodule_link %}</div>
       {% endif %}
     </section>
   </div>

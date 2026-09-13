@@ -2,10 +2,10 @@
 {% load i18n %}
 {% block title %}{% translate "Campaigns" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div><h1>{% translate "Campaigns" %}</h1><p>{% translate "Full baseline or subset evaluations." %}</p></div>
-  {% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program that will be evaluated.") options=creation_options only %}
-</div>
+<header class="page-header">
+  <div class="page-header-main"><h1>{% translate "Campaigns" %}</h1><p class="page-header-description">{% translate "Full baseline or subset evaluations." %}</p></div>
+  <div class="page-header-actions">{% include "compliance/_creation_menu.html" with label=_("New campaign") prompt=_("Choose the program that will be evaluated.") options=creation_options only %}</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <div class="workflow-hint" role="note">
@@ -19,9 +19,9 @@
 </div>
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table">
-    <thead><tr><th>{% translate "Campaign" %}</th><th>{% translate "Program" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Time limit" %}</th><th>{% translate "Evaluations" %}</th><th>{% translate "Status" %}</th></tr></thead>
-    <tbody>{% for item in campaigns %}<tr><td>{% module_link "compliance:campaign-detail" %}<a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td>{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td><td>{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">{% translate "No campaign." %}</td></tr>{% endfor %}</tbody>
+  <table class="ui-table ui-table-sticky">
+    <thead><tr><th>{% translate "Campaign" %}</th><th>{% translate "Program" %}</th><th>{% translate "Baseline" %}</th><th class="ui-cell-numeric">{% translate "Time limit" %}</th><th class="ui-cell-numeric">{% translate "Evaluations" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <tbody>{% for item in campaigns %}<tr><td>{% module_link "compliance:campaign-detail" %}<a href="{% url 'compliance:campaign-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}</td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-numeric">{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No campaign.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No campaign.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 {% include "management/_pagination.html" %}

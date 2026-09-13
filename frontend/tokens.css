@@ -12,88 +12,274 @@
   font-display: swap;
   src: url("../vendor/fonts/ibm-plex-sans-italic.woff2") format("woff2");
 }
+
 :root {
-  color-scheme: light;
-  --gov-primary-solid: #2459b8;
-  --gov-primary-pressed: #1d4895;
-  --gov-on-solid: #fff;
-  --gov-primary: #2459b8;
-  --gov-primary-dark: #1d4895;
-  --gov-primary-deep: #183e80;
-  --gov-primary-soft: #edf3fd;
-  --gov-accent: var(--gov-primary);
-  --gov-accent-soft: var(--gov-primary-soft);
-  --gov-ink: #242b36;
-  --gov-ink-soft: #414c5c;
-  --gov-muted: #596579;
-  --gov-bg: #f6f7f9;
-  --gov-bg-strong: #e9edf2;
-  --gov-surface: #fff;
-  --gov-surface-soft: var(--gov-bg);
-  --gov-border: #dce1e8;
-  --gov-border-strong: #7c8798;
-  --gov-sidebar: #f0f2f5;
-  --gov-success: #11664e;
-  --gov-success-soft: #e0f4ec;
-  --gov-success-solid: #168365;
-  --gov-warning: #875008;
-  --gov-warning-soft: #fff1d6;
-  --gov-warning-solid: #a6600a;
-  --gov-warning-border: #a16207;
-  --gov-danger: #b02941;
-  --gov-danger-soft: #fde8ed;
-  --gov-danger-solid: #cf4058;
-  --gov-danger-border: #dc2626;
-  --gov-info: #09617e;
-  --gov-info-soft: #dff2fa;
-  --gov-info-solid: #137eaa;
-  --gov-violet: #6442a6;
-  --gov-violet-soft: #eee8fb;
-  --gov-violet-solid: #7959b9;
+  /* ------------------------------------------------------------------
+     GovTIC design tokens
+     Scales are theme-independent. Semantic aliases (the --gov-* names
+     used by components) are re-mapped in the dark theme below.
+     ------------------------------------------------------------------ */
+
+  /* Neutral scale (blue-gray) */
+  --gov-neutral-25: #fafbfc;
+  --gov-neutral-50: #f6f7f9;
+  --gov-neutral-100: #eceef2;
+  --gov-neutral-200: #dde1e8;
+  --gov-neutral-300: #c3c9d4;
+  --gov-neutral-400: #8f99ab;
+  --gov-neutral-500: #647082;
+  --gov-neutral-600: #4c5665;
+  --gov-neutral-700: #3a4350;
+  --gov-neutral-800: #272e39;
+  --gov-neutral-900: #1a2029;
+  --gov-neutral-950: #10141b;
+
+  /* Primary scale (brand blue) */
+  --gov-primary-50: #eef4fe;
+  --gov-primary-100: #dbe7fd;
+  --gov-primary-200: #bcd2fb;
+  --gov-primary-300: #8fb3f5;
+  --gov-primary-400: #5b8beb;
+  --gov-primary-500: #3568d9;
+  --gov-primary-600: #2459b8;
+  --gov-primary-700: #1d4895;
+  --gov-primary-800: #183e80;
+  --gov-primary-900: #14315f;
+
+  /* Semantic scales */
+  --gov-success-50: #e6f7f0;
+  --gov-success-100: #c8ecdd;
+  --gov-success-200: #93d8bd;
+  --gov-success-300: #57bd97;
+  --gov-success-400: #2b9c75;
+  --gov-success-500: #168365;
+  --gov-success-600: #11664e;
+  --gov-success-700: #0d5040;
+  --gov-success-800: #0b4034;
+  --gov-success-900: #083028;
+
+  --gov-warning-50: #fdf6e9;
+  --gov-warning-100: #fbeccb;
+  --gov-warning-200: #f6d78f;
+  --gov-warning-300: #eebc52;
+  --gov-warning-400: #dd9a22;
+  --gov-warning-500: #b97a10;
+  --gov-warning-600: #a6600a;
+  --gov-warning-700: #875008;
+  --gov-warning-800: #6b3f07;
+  --gov-warning-900: #4f2e06;
+
+  --gov-danger-50: #fdf0f3;
+  --gov-danger-100: #fbdde3;
+  --gov-danger-200: #f6b3c0;
+  --gov-danger-300: #ee8095;
+  --gov-danger-400: #e1546d;
+  --gov-danger-500: #cf4058;
+  --gov-danger-600: #b02941;
+  --gov-danger-700: #8f2136;
+  --gov-danger-800: #721b2c;
+  --gov-danger-900: #551421;
+
+  --gov-info-50: #ecf8fc;
+  --gov-info-100: #d1eff8;
+  --gov-info-200: #a3dff1;
+  --gov-info-300: #67c6e4;
+  --gov-info-400: #35a5cb;
+  --gov-info-500: #137eaa;
+  --gov-info-600: #09617e;
+  --gov-info-700: #084d64;
+  --gov-info-800: #073e50;
+  --gov-info-900: #062f3c;
+
+  --gov-violet-50: #f4f0fc;
+  --gov-violet-100: #e8e0fa;
+  --gov-violet-200: #d1c2f4;
+  --gov-violet-300: #b29beb;
+  --gov-violet-400: #9274dd;
+  --gov-violet-500: #7959b9;
+  --gov-violet-600: #6442a6;
+  --gov-violet-700: #503586;
+  --gov-violet-800: #3f2a6a;
+  --gov-violet-900: #2e1f4f;
+
+  /* Spacing scale (4px base) */
+  --gov-space-1: .25rem;
+  --gov-space-2: .5rem;
+  --gov-space-3: .75rem;
+  --gov-space-4: 1rem;
+  --gov-space-5: 1.25rem;
+  --gov-space-6: 1.5rem;
+  --gov-space-8: 2rem;
+  --gov-space-10: 2.5rem;
+  --gov-space-12: 3rem;
+
+  /* Typography scale */
+  --gov-text-xs: .75rem;
+  --gov-text-sm: .875rem;
+  --gov-text-md: 1rem;
+  --gov-text-lg: 1.125rem;
+  --gov-text-xl: 1.375rem;
+  --gov-text-2xl: 1.625rem;
+  --gov-text-3xl: 1.875rem;
+  --gov-leading-tight: 1.2;
+  --gov-leading-snug: 1.3;
+  --gov-leading-normal: 1.5;
+  --gov-font-regular: 400;
+  --gov-font-medium: 500;
+  --gov-font-semibold: 600;
+
+  /* Radii */
   --gov-radius-sm: .375rem;
   --gov-radius: .5rem;
-  --gov-radius-lg: .5rem;
-  --gov-shadow-sm: none;
-  --gov-shadow: 0 12px 32px rgb(31 55 89 / 14%);
+  --gov-radius-lg: .75rem;
+  --gov-radius-xl: 1rem;
+
+  /* Elevation scale */
+  --gov-elevation-0: none;
+  --gov-elevation-1: 0 1px 2px rgb(31 55 89 / 7%);
+  --gov-elevation-2: 0 1px 2px rgb(31 55 89 / 8%), 0 8px 20px -10px rgb(31 55 89 / 18%);
+  --gov-elevation-3: 0 1px 2px rgb(31 55 89 / 8%), 0 14px 32px -12px rgb(31 55 89 / 22%);
+  --gov-elevation-4: 0 2px 6px rgb(31 55 89 / 10%), 0 24px 64px -16px rgb(31 55 89 / 32%);
+  --gov-shadow-sm: var(--gov-elevation-1);
+  --gov-shadow: var(--gov-elevation-3);
+
+  /* Z-index scale */
+  --gov-z-base: 0;
+  --gov-z-sticky: 20;
+  --gov-z-header: 30;
+  --gov-z-sidebar: 40;
+  --gov-z-overlay: 50;
+  --gov-z-popover: 60;
+  --gov-z-modal: 70;
+  --gov-z-toast: 80;
+
+  /* Motion */
+  --gov-dur-instant: .06s;
+  --gov-dur-fast: .12s;
+  --gov-dur: .18s;
+  --gov-dur-slow: .28s;
+  --gov-ease: cubic-bezier(.2, .7, .3, 1);
+  --gov-ease-enter: cubic-bezier(0, 0, .2, 1);
+  --gov-ease-exit: cubic-bezier(.3, 0, 1, 1);
+
+  /* Density (comfortable default; compact overrides below) */
+  --gov-control-height: 2.5rem;
+  --gov-table-cell-padding-block: .75rem;
+  --gov-table-cell-padding-inline: .75rem;
+
+  /* ------------------------------------------------------------------
+     Semantic aliases — light theme
+     ------------------------------------------------------------------ */
+  color-scheme: light;
+  --gov-primary-solid: var(--gov-primary-600);
+  --gov-primary-pressed: var(--gov-primary-700);
+  --gov-on-solid: #fff;
+  --gov-primary: var(--gov-primary-600);
+  --gov-primary-dark: var(--gov-primary-700);
+  --gov-primary-deep: var(--gov-primary-800);
+  --gov-primary-soft: var(--gov-primary-50);
+  --gov-accent: var(--gov-primary);
+  --gov-accent-soft: var(--gov-primary-soft);
+  --gov-ink: var(--gov-neutral-800);
+  --gov-ink-soft: var(--gov-neutral-600);
+  --gov-muted: var(--gov-neutral-500);
+  --gov-bg: var(--gov-neutral-50);
+  --gov-bg-strong: var(--gov-neutral-100);
+  --gov-surface: #fff;
+  --gov-surface-soft: var(--gov-bg);
+  --gov-surface-raised: var(--gov-surface);
+  --gov-border: var(--gov-neutral-200);
+  --gov-border-soft: var(--gov-neutral-100);
+  --gov-border-strong: #7c8798;
+  --gov-sidebar: #f0f2f5;
+  --gov-hover: rgb(36 89 184 / 6%);
+  --gov-selected: var(--gov-primary-50);
+  --gov-success: var(--gov-success-600);
+  --gov-success-soft: var(--gov-success-50);
+  --gov-success-solid: var(--gov-success-500);
+  --gov-warning: var(--gov-warning-700);
+  --gov-warning-soft: var(--gov-warning-50);
+  --gov-warning-solid: var(--gov-warning-600);
+  --gov-warning-border: var(--gov-warning-700);
+  --gov-danger: var(--gov-danger-600);
+  --gov-danger-soft: var(--gov-danger-50);
+  --gov-danger-solid: var(--gov-danger-500);
+  --gov-danger-border: var(--gov-danger-500);
+  --gov-info: var(--gov-info-600);
+  --gov-info-soft: var(--gov-info-50);
+  --gov-info-solid: var(--gov-info-500);
+  --gov-violet: var(--gov-violet-600);
+  --gov-violet-soft: var(--gov-violet-50);
+  --gov-violet-solid: var(--gov-violet-500);
+  --gov-focus-ring: 0 0 0 3px color-mix(in srgb, var(--gov-primary-solid) 18%, transparent);
   --dashboard-success: var(--gov-success-solid);
   --dashboard-warning: #d69722;
   --dashboard-danger: var(--gov-danger-solid);
   --dashboard-info: #3685d4;
   --dashboard-neutral: #7e8da6;
 }
+
+/* Compact density: tighter controls and rows */
+[data-density=compact] {
+  --gov-control-height: 2.25rem;
+  --gov-table-cell-padding-block: .375rem;
+  --gov-table-cell-padding-inline: .625rem;
+}
+
 @media screen {
   :root[data-theme=dark] {
     color-scheme: dark;
-    --gov-primary: #93c5fd;
-    --gov-primary-dark: #bfdbfe;
-    --gov-primary-deep: #dbeafe;
+    --gov-elevation-1: 0 1px 2px rgb(2 8 20 / 45%);
+    --gov-elevation-2: 0 1px 2px rgb(2 8 20 / 42%), 0 8px 20px -10px rgb(2 8 20 / 50%);
+    --gov-elevation-3: 0 1px 2px rgb(2 8 20 / 40%), 0 14px 32px -12px rgb(2 8 20 / 55%);
+    --gov-elevation-4: 0 2px 6px rgb(2 8 20 / 45%), 0 24px 64px -16px rgb(2 8 20 / 65%);
+    --gov-primary: var(--gov-primary-300);
+    --gov-primary-dark: var(--gov-primary-200);
+    --gov-primary-deep: var(--gov-primary-100);
     --gov-primary-soft: #223351;
+    --gov-primary-solid: var(--gov-primary-600);
+    --gov-primary-pressed: var(--gov-primary-500);
+    --gov-on-solid: #fff;
     --gov-ink: #ecf2fc;
     --gov-ink-soft: #cedbf0;
     --gov-muted: #a5b5cd;
     --gov-bg: #14181f;
     --gov-bg-strong: #2a323f;
     --gov-surface: #1c222c;
+    --gov-surface-raised: #232b38;
     --gov-sidebar: #181d26;
     --gov-border: #384454;
+    --gov-border-soft: #2e3948;
     --gov-border-strong: #7e8da3;
+    --gov-hover: rgb(147 197 253 / 8%);
+    --gov-selected: #223351;
     --gov-success: #7bdec0;
     --gov-success-soft: #193d38;
+    --gov-success-solid: var(--gov-success-500);
     --gov-warning: #f5cd7a;
     --gov-warning-soft: #433622;
-    --gov-warning-border: #a16207;
+    --gov-warning-solid: var(--gov-warning-600);
+    --gov-warning-border: var(--gov-warning-700);
     --gov-danger: #ffadc0;
     --gov-danger-soft: #482b3b;
-    --gov-danger-border: #ef4444;
+    --gov-danger-solid: var(--gov-danger-500);
+    --gov-danger-border: var(--gov-danger-400);
     --gov-info: #8ed7f1;
     --gov-info-soft: #183c50;
+    --gov-info-solid: var(--gov-info-500);
     --gov-violet: #c7b2fc;
     --gov-violet-soft: #342d51;
-    --gov-shadow-sm: none;
-    --gov-shadow: 0 12px 32px rgb(4 12 27 / 32%);
+    --gov-violet-solid: var(--gov-violet-500);
+    --gov-focus-ring: 0 0 0 3px color-mix(in srgb, var(--gov-primary) 30%, transparent);
   }
 }
 
 @media print {
   :root, :root[data-theme=dark] { --gov-bg: #fff; --gov-bg-strong: #fff; --gov-surface: #fff; color-scheme: light; }
 }
+
+/* Shared keyframes (no-ops under reduced motion via media query in components) */
+@keyframes gov-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gov-slide-up { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
+@keyframes gov-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+@keyframes gov-spin { to { transform: rotate(1turn); } }

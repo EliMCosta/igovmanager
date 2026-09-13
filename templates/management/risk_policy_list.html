@@ -2,10 +2,10 @@
 {% load i18n %}
 {% block title %}{% translate "Risk policies" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div><h1>{% translate "Risk policies" %}</h1><p>{% translate "Thresholds, appetite, tolerance and climbing applicable to evaluations." %}</p></div>
-  {% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}
-</div>
+<header class="page-header">
+  <div class="page-header-main"><h1>{% translate "Risk policies" %}</h1><p class="page-header-description">{% translate "Thresholds, appetite, tolerance and climbing applicable to evaluations." %}</p></div>
+  <div class="page-header-actions">{% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
@@ -20,18 +20,18 @@
 {% include "management/_list_filters.html" %}
 
 <section data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table align-middle">
-    <thead><tr><th>{% translate "Version" %}</th><th>{% translate "Status" %}</th><th>{% translate "Threads" %}</th><th>{% translate "Appetite / tolerance" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Review" %}</th><th></th></tr></thead>
+  <table class="ui-table ui-table-sticky align-middle">
+    <thead><tr><th>{% translate "Version" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-numeric">{% translate "Threads" %}</th><th class="ui-cell-numeric">{% translate "Appetite / tolerance" %}</th><th class="ui-cell-numeric">{% translate "Duration" %}</th><th class="ui-cell-numeric">{% translate "Review" %}</th><th class="ui-cell-actions"></th></tr></thead>
     <tbody>
       {% for policy in policies %}
       <tr>
         <td><strong>{{ policy.version }}</strong></td>
         <td>{{ policy.get_state_display }}</td>
-        <td>{{ policy.medium_threshold }} / {{ policy.high_threshold }} / {{ policy.critical_threshold }}</td>
-        <td>{{ policy.appetite_limit }} / {{ policy.tolerance_limit }}</td>
-        <td>{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>
-        <td>{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
-        <td class="text-end">
+        <td class="ui-cell-numeric">{{ policy.medium_threshold }} / {{ policy.high_threshold }} / {{ policy.critical_threshold }}</td>
+        <td class="ui-cell-numeric">{{ policy.appetite_limit }} / {{ policy.tolerance_limit }}</td>
+        <td class="ui-cell-numeric">{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>
+        <td class="ui-cell-numeric">{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
+        <td class="ui-cell-actions">
           {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
           {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}
             {% module_link "management:risk-policy-approve" hide %}<form class="inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
@@ -40,7 +40,7 @@
           {% endif %}
         </td>
       </tr>
-      {% empty %}<tr><td colspan="7">{% translate "No registered policies." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No registered policies.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered policies.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>

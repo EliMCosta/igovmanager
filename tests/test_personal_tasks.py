@@ -214,6 +214,43 @@ def test_reading_notification_does_not_change_personal_tasks(client, unit, user_
 
 
 @pytest.mark.django_db
+def test_notification_drawer_fragment_and_htmx_mark_as_read(client, unit, user_factory):
+    owner = user_factory(role=Role.VIEWER, unit=unit)
+    notification = Notification.objects.create(
+        recipient=owner,
+        title="Contrato prestes a vencer",
+        message="O contrato encerra em 30 dias.",
+        dedup_key=f"drawer-{owner.pk}",
+    )
+    client.force_login(owner)
+
+    fragment = client.get(reverse("management:notification-list"), {"_fragment": "drawer"})
+    assert fragment.status_code == 200
+    body = fragment.content.decode()
+    assert 'id="notification-drawer-list"' in body
+    assert "Contrato prestes a vencer" in body
+    assert "notification-entry is-unread" in body
+    assert 'id="notification-pill-wrap"' in body
+    assert ">1</span>" in body
+
+    response = client.post(
+        reverse("management:notification-read", args=[notification.pk]),
+        HTTP_HX_REQUEST="true",
+    )
+    assert response.status_code == 200
+    body = response.content.decode()
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+    assert "notification-entry is-unread" not in body
+    assert 'id="notification-drawer-list"' in body
+    # The out-of-band pill update clears the topbar badge.
+    assert 'id="notification-pill-wrap" hx-swap-oob="innerHTML"></span>' in body
+
+    fallback = client.post(reverse("management:notification-read", args=[notification.pk]))
+    assert fallback.status_code == 302
+
+
+@pytest.mark.django_db
 def test_workflow_inbox_tracks_executor_reviewer_and_follower_without_notifications(
     client, unit, user_factory
 ):

@@ -1,4 +1,6 @@
 {% load i18n %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 <section data-work-board="scrum" aria-label="{% translate "Backlog frame and sprints" %}">
 <p>{% translate "Drag deliveries between the backlog and the sprints or use Delivery Actions. Drop on a card to insert before it." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
@@ -6,7 +8,7 @@
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Sprint Planning" %}">
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
-<header class="project-column-heading"><h2 class="text-sm">{% if column.sprint %}<a href="{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}</h2><span class="project-column-count">{{ column.cards|length }}</span></header>
+<header class="project-column-heading"><h2 class="text-sm">{% if column.sprint %}<a href="{% url 'management:project-scrum-detail' project.pk 'sprints' column.sprint.pk %}">{{ column.label }}</a>{% else %}{{ column.label }}{% endif %}</h2><span class="project-column-tools"><span class="project-column-count">{{ column.cards|length }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span></header>
 {% if column.sprint %}<p class="px-4 text-sm">{{ column.sprint.get_state_display }} · {{ column.sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ column.sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p>{% endif %}
 <div class="project-column-cards">
 {% for item in column.cards %}

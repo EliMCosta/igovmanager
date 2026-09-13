@@ -1,6 +1,19 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{% translate "Unauthorised access · GovTIC" %}{% endblock %}
 {% block content %}
-<section class="section-space error-page"><div class="page-container"><span class="eyebrow text-primary">{% translate "Error 403" %}</span><h1>{% translate "You don't have access to this content" %}</h1><p>{% translate "Your drive profile or scope does not allow you to perform this operation." %}</p><div class="flex gap-2 flex-wrap">{% if request.user.is_authenticated %}<a class="ui-button-icon ui-button ui-button-primary" href="{% url 'management:dashboard' %}" title="{% translate "Return to the management area" %}" aria-label="{% translate "Return to the management area" %}">{% include "_action_icon.html" with name="back" label=_("Return to the management area") %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'login' %}">{% translate "Sign in" %}</a>{% endif %}<a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a></div></div></section>
+<section class="section-space error-page">
+  <div class="page-container">
+    <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#lock"></use></svg></span>
+    <span class="eyebrow text-primary">{% translate "Error 403" %}</span>
+    <h1>{% translate "You don't have access to this content" %}</h1>
+    <p>{% translate "Your drive profile or scope does not allow you to perform this operation." %}</p>
+    <div class="error-page-actions">
+      {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:dashboard' %}">{% translate "Return to the management area" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'login' %}">{% translate "Sign in" %}</a>{% endif %}
+      <a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>
+    </div>
+  </div>
+</section>
 {% endblock %}

@@ -2,9 +2,9 @@
 {% load i18n %}
 {% block title %}{% translate "Found" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div><h1>{% translate "Findings, Answers and Provisions" %}</h1><p>{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
-</div>
+<header class="page-header">
+  <div class="page-header-main"><h1>{% translate "Findings, Answers and Provisions" %}</h1><p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
@@ -17,7 +17,7 @@
       <p class="mb-0 text-muted">{% translate "Generated automatically when approving partially compliant or non-compliant assessments." %}</p>
     </div>
   </div>
-  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message=_("No internal findings.") only %}
+  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message=_("No internal findings.") active_filter=active_filter only %}
   {% include "management/_pagination.html" with page=internal_findings page_parameter="internos" %}
 </section>
 
@@ -29,7 +29,7 @@
     </div>
     {% include "compliance/_creation_menu.html" with label=_("Register external find") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}
   </div>
-  {% include "compliance/_finding_table.html" with findings=external_findings origin_heading=_("Report · reference") empty_message=_("No external findings.") show_response_due=True only %}
+  {% include "compliance/_finding_table.html" with findings=external_findings origin_heading=_("Report · reference") empty_message=_("No external findings.") show_response_due=True active_filter=active_filter only %}
   {% include "management/_pagination.html" with page=external_findings page_parameter="externos" %}
 </section>
 {% endblock %}

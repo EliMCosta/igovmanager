@@ -155,7 +155,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           { message: `${name}: help heading hidden by the header at ${width}` }).toBeGreaterThanOrEqual(headerBottom);
       }
       await page.goto('http://frontend.test/public.html');
-      for (const width of [320, 390, 768, 1024, 1440, 1535, 1536, 1920]) {
+      for (const width of [320, 390, 768, 1024, 1279, 1280, 1440, 1535, 1536, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: overflow at ${width}`).toBe(true);
         if (width < 1536) {
@@ -167,6 +167,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           await page.keyboard.press('Escape');
           await expect(page.locator('#publicNav')).toBeHidden();
           await expect(page.locator('.public-navigation-toggle')).toBeFocused();
+        } else {
+          await expect(page.locator('.public-navigation-toggle')).toBeHidden();
+          await expect(page.locator('#publicNav')).toBeVisible();
         }
       }
       for (const fixture of ['dashboard', 'dashboard-planning', 'settings', 'users', 'services', 'form-True', 'public', 'catalog', 'detail']) {

@@ -1,6 +1,18 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
+{% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{% translate "Temporary unavailability · GovTIC" %}{% endblock %}
 {% block content %}
-<section class="section-space error-page"><div class="page-container"><span class="eyebrow text-primary">{% translate "Error 500" %}</span><h1>{% translate "Unable to complete the request" %}</h1><p>{% translate "The incident has been recorded. Try again in a few moments." %}</p><a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a></div></section>
+<section class="section-space error-page">
+  <div class="page-container">
+    <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#x-circle"></use></svg></span>
+    <span class="eyebrow text-primary">{% translate "Error 500" %}</span>
+    <h1>{% translate "Unable to complete the request" %}</h1>
+    <p>{% translate "The incident has been recorded. Try again in a few moments." %}</p>
+    <div class="error-page-actions">
+      <a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>
+    </div>
+  </div>
+</section>
 {% endblock %}

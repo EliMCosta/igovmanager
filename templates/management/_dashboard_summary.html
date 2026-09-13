@@ -30,13 +30,13 @@
             <thead><tr><th>{% translate "Priority" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Time limit" %}</th></tr></thead>
             <tbody>
               {% for item in priorities %}
-                <tr><td><span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% endmodule_link %}<small>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td></tr>
+                <tr><td><span class="ui-badge ui-tone-{{ item.tone }}">{{ item.domain }}</span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% endmodule_link %}<small{% if item.urgency == 0 %} class="is-overdue"{% endif %}>{{ item.state }}</small></td><td>{{ item.unit }}</td><td>{% if item.due_date %}<time datetime="{{ item.due_date|date:'Y-m-d' }}">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
       {% else %}
-        <div class="dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "No critical priority identified in this scope." %}</span></div>
+        <div class="empty-state empty-state-compact dashboard-list-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg><span>{% translate "No critical priority identified in this scope." %}</span></div>
       {% endif %}
     </section>
   </div>

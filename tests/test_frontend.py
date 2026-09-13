@@ -537,6 +537,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     code="PRJ-1",
                     title="Modernização",
                     approach="HYBRID",
+                    manager=SimpleNamespace(get_full_name="Ana Gestora", username="ana"),
                     _meta=SimpleNamespace(model_name="fixture", label_lower="fixture.project"),
                 ),
                 "tab": "trabalho",
@@ -641,6 +642,15 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         planned_start=date(2026, 3, 1),
         planned_end=date(2027, 3, 14),
         unit=SimpleNamespace(code="TIC"),
+        manager=SimpleNamespace(get_full_name="Ana Gestora", username="ana"),
+        manager_id="00000000-0000-0000-0000-0000000000a1",
+        product_manager_id=None,
+        product_manager=None,
+        get_manager_role_display="Gestor do projeto",
+        memberships=SimpleNamespace(count=0, all=[]),
+        activities=SimpleNamespace(all=[]),
+        description="",
+        legacy_unplanned=False,
         _meta=SimpleNamespace(model_name="fixture", label_lower="fixture.project"),
     )
     for status, label in [

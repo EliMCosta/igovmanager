@@ -283,30 +283,30 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     assert response.status_code == 200
     expected_navigation_order = (
         ">Visão geral<",
-        "<summary>Governança</summary>",
+        '<span class="sidebar-label">Governança</span>',
         ">Documentos direcionadores<",
         ">Planejamento de TI<",
         ">Decisões e supervisão<",
         ">Organização<",
-        "<summary>Gestão</summary>",
+        '<span class="sidebar-label">Gestão</span>',
         ">Riscos<",
         ">Indicadores e IMR<",
         ">Mudanças<",
         ">Continuidade<",
         ">Desempenho de fornecedores<",
         ">Topologia e impacto<",
-        "<summary>Portfólio</summary>",
+        '<span class="sidebar-label">Portfólio</span>',
         ">Serviços<",
         ">Processos<",
         ">Fornecedores<",
         ">Contratos<",
-        "<summary>Operação</summary>",
+        '<span class="sidebar-label">Operação</span>',
         ">Publicações<",
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
-    management_start = content.index("<summary>Gestão</summary>")
-    portfolio_start = content.index("<summary>Portfólio</summary>")
+    management_start = content.index('<span class="sidebar-label">Gestão</span>')
+    portfolio_start = content.index('<span class="sidebar-label">Portfólio</span>')
     assert ">Topologia e impacto<" in content[management_start:portfolio_start]
 
     service = Service.objects.create(

@@ -117,6 +117,20 @@ def page_url(context, parameter: str, page_number: int) -> str:
 
 
 @register.simple_tag(takes_context=True)
+def querystring_without(context, *parameters: str) -> str:
+    """Current query string without the given parameters, resetting pagination."""
+    request = context.get("request")
+    if request is None:
+        return ""
+    query = request.GET.copy()
+    stale = [key for key in query if key in parameters or key.startswith("page")]
+    for key in stale:
+        query.pop(key, None)
+    encoded = query.urlencode()
+    return f"?{encoded}" if encoded else request.path
+
+
+@register.simple_tag(takes_context=True)
 def nav_attrs(context, *route_names: str, base_class: str = ""):
     """Mark the navigation entry that owns the current route."""
     request = context.get("request")
@@ -232,6 +246,11 @@ def localized_date(value) -> str:
 @register.filter
 def pretty_json(value) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)
+
+
+@register.filter
+def initials(value) -> str:
+    return "".join(word[0] for word in str(value or "").split()[:2]).upper()
 
 
 @register.filter

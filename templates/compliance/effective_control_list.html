@@ -2,13 +2,13 @@
 {% load i18n %}
 {% block title %}{% translate "Effective controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading">
-  <div>
-    <span class="eyebrow text-primary">{% translate "Compliance · Traceability" %}</span>
+<header class="page-header">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Compliance · Traceability" %}</span>
     <h1>{% translate "Effective controls" %}</h1>
-    <p>{% translate "Controls of the existing baselines and the last approved result that composes the panels." %}</p>
+    <p class="page-header-description">{% translate "Controls of the existing baselines and the last approved result that composes the panels." %}</p>
   </div>
-</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
@@ -73,7 +73,7 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-hover align-middle mb-0">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0">
     <thead><tr><th>{% translate "Program" %}</th><th>{% translate "Control" %}</th><th>{% translate "Class / fonts" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}</th><th>{% translate "Implementation" %}</th><th>{% translate "Tests" %}</th><th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}</th><th>{% translate "Exception" %}</th><th>{% translate "Last effective approved evaluation" %}</th></tr></thead>
     <tbody>
       {% for row in page %}
@@ -93,7 +93,7 @@
             {% else %}<span class="text-muted">{% translate "Not evaluated" %}</span>{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="8" class="py-12 text-center text-muted">{% translate "No control corresponds to the applied filters." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8">{% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No control corresponds to the applied filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No control corresponds to the applied filters.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

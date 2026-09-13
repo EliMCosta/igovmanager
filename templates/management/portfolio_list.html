@@ -2,11 +2,14 @@
 {% load i18n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Portfolio" %}</span><h1>{{ title }}</h1></div>{% if can_create %}<a class="ui-button ui-button-primary" href="{{ create_url }}">{{ create_label }}</a>{% endif %}</div>
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{{ title }}</h1></div>
+  <div class="page-header-actions">{% if can_create %}<a class="ui-button ui-button-primary" href="{{ create_url }}">{{ create_label }}</a>{% endif %}</div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-hover align-middle"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th></tr></thead><tbody>{% for record in page %}<tr><td><a href="{% url detail_route record.pk %}">{{ record.name }}</a></td><td>{{ record.unit }}</td><td>{{ record.owner|default:"—" }}</td><td>{{ record.get_criticality_display }}</td><td>{{ record.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No record found." %}</td></tr>{% endfor %}</tbody></table></div>
+<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-hover ui-table-sticky align-middle"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th></tr></thead><tbody>{% for record in page %}<tr><td><a href="{% url detail_route record.pk %}">{{ record.name }}</a></td><td>{{ record.unit }}</td><td>{{ record.owner|default:"—" }}</td><td>{{ record.get_criticality_display }}</td><td>{{ record.get_lifecycle_display }}</td></tr>{% empty %}<tr><td colspan="5">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}
 {% if external_nodes %}<section class="panel mt-4"><div class="panel-heading"><h2>{% translate "External references" %}</h2>{% module_link "management:topology-inventory-list" %}<a href="{% url 'management:topology-inventory-list' %}">{% translate "View topology inventory" %}</a>{% endmodule_link %}</div>{% for node in external_nodes %}<p>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ node.pk }}">{{ node.label }}</a>{% endmodule_link %} · {{ node.external_source }}</p>{% endfor %}</section>{% endif %}
 {% endblock %}

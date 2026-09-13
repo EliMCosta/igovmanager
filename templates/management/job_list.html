@@ -3,7 +3,9 @@
 {% load govtic %}
 {% block title %}{% translate "Processing queue" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Operation" %}</span><h1>{% translate "Processing queue" %}</h1><p>{% translate "Follow pending work, in execution, completed and with error." %}</p></div></div>
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Operation" %}</span><h1>{% translate "Processing queue" %}</h1><p class="page-header-description">{% translate "Follow pending work, in execution, completed and with error." %}</p></div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
@@ -19,9 +21,9 @@
   <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-<div data-scroll-region class="panel ui-table-scroll operational-table"><table class="ui-table align-middle"><thead><tr><th>{% translate "Type" %}</th><th>{% translate "Status" %}</th><th>{% translate "Attempted" %}</th><th>{% translate "Schedule" %}</th><th>{% translate "Conclusion" %}</th><th>{% translate "Error" %}</th></tr></thead><tbody>
-{% for job in page %}<tr><td data-label="{% translate "Type" %}">{% module_link "management:job-detail" %}<a href="{% url 'management:job-detail' job.pk %}"><code>{{ job.job_type }}</code></a>{% endmodule_link %}<small class="block text-muted">{{ job.pk }}</small></td><td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span></td><td data-label="{% translate "Attempted" %}">{{ job.attempts }}/{{ job.max_attempts }}</td><td data-label="{% translate "Schedule" %}">{{ job.run_at|date:"DATETIME_FORMAT" }}</td><td data-label="{% translate "Conclusion" %}">{{ job.finished_at|date:"DATETIME_FORMAT"|default:"—" }}</td><td data-label="{% translate "Error" %}" class="job-error">{{ job.sanitized_error|truncatechars:160|default:"—" }}</td></tr>
-{% empty %}<tr><td colspan="6">{% translate "No work matches the filters." %}</td></tr>{% endfor %}
+<div data-scroll-region class="panel ui-table-scroll operational-table"><table class="ui-table ui-table-sticky align-middle"><thead><tr><th>{% translate "Type" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-numeric">{% translate "Attempted" %}</th><th class="ui-cell-numeric">{% translate "Schedule" %}</th><th class="ui-cell-numeric">{% translate "Conclusion" %}</th><th>{% translate "Error" %}</th></tr></thead><tbody>
+{% for job in page %}<tr><td data-label="{% translate "Type" %}">{% module_link "management:job-detail" %}<a href="{% url 'management:job-detail' job.pk %}"><code>{{ job.job_type }}</code></a>{% endmodule_link %}<small class="block text-muted">{{ job.pk }}</small></td><td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span></td><td data-label="{% translate "Attempted" %}" class="ui-cell-numeric">{{ job.attempts }}/{{ job.max_attempts }}</td><td data-label="{% translate "Schedule" %}" class="ui-cell-numeric">{{ job.run_at|date:"DATETIME_FORMAT" }}</td><td data-label="{% translate "Conclusion" %}" class="ui-cell-numeric">{{ job.finished_at|date:"DATETIME_FORMAT"|default:"—" }}</td><td data-label="{% translate "Error" %}" class="job-error">{{ job.sanitized_error|truncatechars:160|default:"—" }}</td></tr>
+{% empty %}<tr><td colspan="6">{% if query or selected_status %}{% include "management/_empty_state.html" with icon="filter" title=_("No work matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No work matches the filters.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" %}
 {% endblock %}

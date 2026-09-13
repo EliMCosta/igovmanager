@@ -1,10 +1,10 @@
 {% load govtic %}
-{% form_layout form form_sections as layout %}
+{% if not layout %}{% form_layout form form_sections as layout %}{% endif %}
 {% for field in layout.hidden_fields %}{{ field }}{% endfor %}
 {% for group in layout.sections %}
   {% if group.secondary %}
   <details class="form-section"{% if group.open %} open{% endif %}>
-    <summary>{{ group.title }}</summary>
+    <summary id="{{ group.fields.0.auto_id }}_section">{{ group.title }}</summary>
   {% else %}
   <section class="form-section" aria-labelledby="{{ group.fields.0.auto_id }}_section">
     <h2 id="{{ group.fields.0.auto_id }}_section">{{ group.title }}</h2>

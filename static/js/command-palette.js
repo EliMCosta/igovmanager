@@ -1,0 +1,213 @@
+(() => {
+  "use strict";
+
+  // Quick navigation palette: opens with Ctrl/Cmd+K, "/" outside editable
+  // fields, or the topbar search button ([data-dialog-open="command-palette"]).
+  // Destinations are rendered by the server in the command-palette-entries
+  // JSON island and already respect the user's capabilities.
+
+  const dialog = document.getElementById("command-palette");
+  const input = document.getElementById("command-palette-input");
+  const results = document.getElementById("command-palette-results");
+  const status = document.getElementById("command-palette-status");
+  const dataIsland = document.getElementById("command-palette-entries");
+  if (!dialog || !input || !results || !status || !dataIsland) return;
+
+  let entries = [];
+  try {
+    const parsed = JSON.parse(dataIsland.textContent);
+    if (Array.isArray(parsed)) entries = parsed.filter((entry) => entry && entry.url && entry.label);
+  } catch (error) {
+    entries = [];
+  }
+
+  const RECENTS_KEY = "govtic-palette-recent";
+  const normalize = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  const readRecents = () => {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(RECENTS_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  };
+  const recordVisit = (entry) => {
+    if (!entry || !entry.url) return;
+    const recents = readRecents().filter((item) => item.url !== entry.url);
+    recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", at: Date.now() });
+    try {
+      window.localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 8)));
+    } catch (error) { /* storage unavailable: recents are kept only in memory */ }
+  };
+  recordVisit(entries.find((entry) => entry.url === window.location.pathname));
+
+  const filterEntries = (query) => {
+    const tokens = normalize(query).split(/\s+/).filter(Boolean);
+    if (!tokens.length) return entries.slice();
+    const scored = [];
+    for (const entry of entries) {
+      const label = normalize(entry.label);
+      const haystack = `${label} ${normalize(entry.section)}`;
+      if (!tokens.every((token) => haystack.includes(token))) continue;
+      let score = 10;
+      if (tokens.every((token) => label.startsWith(token))) score = 0;
+      else if (tokens.every((token) => label.includes(token))) score = 3;
+      scored.push({ entry, score });
+    }
+    scored.sort((a, b) => a.score - b.score || a.entry.label.length - b.entry.label.length);
+    return scored.map((item) => item.entry);
+  };
+
+  let sequence = 0;
+  const options = () => Array.from(results.querySelectorAll('[role="option"]'));
+
+  const setActive = (option) => {
+    results.querySelectorAll('[aria-selected="true"]').forEach((item) => item.setAttribute("aria-selected", "false"));
+    if (option) {
+      option.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+  };
+
+  const render = () => {
+    const query = input.value.trim();
+    const matches = filterEntries(query);
+    results.replaceChildren();
+    let firstOption = null;
+
+    const makeOption = (entry) => {
+      const option = document.createElement("a");
+      option.className = "command-palette-option";
+      option.href = entry.url;
+      option.id = `command-palette-option-${++sequence}`;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      const label = document.createElement("span");
+      label.className = "command-palette-option-label";
+      label.textContent = entry.label;
+      option.append(label);
+      if (entry.section) {
+        const section = document.createElement("span");
+        section.className = "command-palette-option-section";
+        section.textContent = entry.section;
+        option.append(section);
+      }
+      option.addEventListener("click", () => recordVisit(entry));
+      firstOption = firstOption || option;
+      return option;
+    };
+    const makeGroup = (title) => {
+      const group = document.createElement("div");
+      group.className = "command-palette-group";
+      group.setAttribute("role", "presentation");
+      const heading = document.createElement("p");
+      heading.className = "command-palette-heading";
+      heading.textContent = title;
+      group.append(heading);
+      return group;
+    };
+
+    let listed = matches;
+    if (!query) {
+      const recents = readRecents()
+        .map((recent) => entries.find((entry) => entry.url === recent.url))
+        .filter(Boolean);
+      if (recents.length) {
+        const group = makeGroup(gettext("Recent"));
+        recents.forEach((entry) => group.append(makeOption(entry)));
+        results.append(group);
+        listed = matches.filter((entry) => !recents.some((recent) => recent.url === entry.url));
+      }
+    }
+    const groups = new Map();
+    listed.forEach((entry) => {
+      const key = entry.section || "";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    });
+    for (const [section, items] of groups) {
+      const group = makeGroup(section || gettext("General"));
+      items.forEach((entry) => group.append(makeOption(entry)));
+      results.append(group);
+    }
+    if (!matches.length) {
+      const empty = document.createElement("p");
+      empty.className = "command-palette-empty";
+      empty.textContent = gettext("No pages found.");
+      results.append(empty);
+    }
+    status.textContent = matches.length
+      ? interpolate(ngettext("%(count)s page found", "%(count)s pages found", matches.length), { count: matches.length }, true)
+      : gettext("No pages found.");
+    setActive(firstOption);
+  };
+
+  const moveActive = (delta) => {
+    const list = options();
+    if (!list.length) return;
+    const current = list.findIndex((option) => option.getAttribute("aria-selected") === "true");
+    const next = current < 0
+      ? (delta > 0 ? 0 : list.length - 1)
+      : (current + delta + list.length) % list.length;
+    setActive(list[next]);
+  };
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") { event.preventDefault(); moveActive(1); } else if (event.key === "ArrowUp") { event.preventDefault(); moveActive(-1); } else if (event.key === "Home") { event.preventDefault(); setActive(options()[0] || null); } else if (event.key === "End") { event.preventDefault(); setActive(options().at(-1) || null); } else if (event.key === "Enter") {
+      const active = results.querySelector('[aria-selected="true"]') || options()[0];
+      if (active) {
+        event.preventDefault();
+        active.click();
+      }
+    }
+  });
+  input.addEventListener("input", render);
+
+  const openPalette = () => {
+    input.value = "";
+    render();
+    window.govticDialog.open("command-palette");
+    input.focus({ preventScroll: true });
+  };
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (dialog.open) input.focus({ preventScroll: true });
+      else openPalette();
+      return;
+    }
+    if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !dialog.open) {
+      const target = event.target;
+      const editable = target && (
+        target.isContentEditable || target.closest?.("input, textarea, select")
+      );
+      if (!editable) {
+        event.preventDefault();
+        openPalette();
+      }
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest('[data-dialog-open="command-palette"]');
+    if (!opener) return;
+    input.value = "";
+    render();
+    requestAnimationFrame(() => input.focus({ preventScroll: true }));
+  });
+
+  dialog.addEventListener("close", () => {
+    input.value = "";
+    setActive(null);
+  });
+
+  render();
+})();

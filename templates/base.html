@@ -17,7 +17,7 @@
   <script src="{% url 'javascript-catalog' %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
 </head>
-<body class="{% block body_class %}public-body{% endblock %}">
+<body class="{% block body_class %}public-body{% endblock %}" data-icon-sprite="{% static 'img/icons.svg' %}">
   <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
   <header class="public-header">
     <nav class="public-navigation public-navigation-expand" aria-label="{% translate "Main navigation" %}">
@@ -69,6 +69,7 @@
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script src="{% static 'js/action-ui.js' %}"></script>
+  <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>

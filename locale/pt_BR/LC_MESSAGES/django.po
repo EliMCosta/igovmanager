@@ -36109,3 +36109,111 @@ msgstr "Definição do teste"
 
 msgid "Validity and review"
 msgstr "Vigência e revisão"
+
+#: templates/management/form.html:19
+msgid "Form sections"
+msgstr "Seções do formulário"
+
+#: templates/_preferences.html
+msgid "Preferences"
+msgstr "Preferências"
+
+#: templates/_preferences.html
+msgid "Theme"
+msgstr "Tema"
+
+#: templates/_preferences.html
+msgid "Light"
+msgstr "Claro"
+
+#: templates/_preferences.html
+msgid "Dark"
+msgstr "Escuro"
+
+#: templates/_preferences.html
+msgid "System"
+msgstr "Sistema"
+
+#: templates/_preferences.html
+msgid "Density"
+msgstr "Densidade"
+
+#: templates/_preferences.html
+msgid "Comfortable"
+msgstr "Confortável"
+
+#: templates/_preferences.html
+msgid "Compact"
+msgstr "Compacto"
+
+#: templates/management/base.html
+msgid "Collapse menu"
+msgstr "Recolher menu"
+
+#: templates/management/base.html
+msgid "Account menu"
+msgstr "Menu da conta"
+
+#: templates/management/base.html
+msgid "Quick navigation"
+msgstr "Navegação rápida"
+
+#: templates/management/base.html
+msgid "Search pages"
+msgstr "Buscar páginas"
+
+#: templates/management/base.html
+msgid "Search pages (Ctrl+K)"
+msgstr "Buscar páginas (Ctrl+K)"
+
+#: templates/management/base.html
+msgid "Search pages..."
+msgstr "Buscar páginas…"
+
+#: templates/management/base.html
+msgid "Available pages"
+msgstr "Páginas disponíveis"
+
+#: templates/management/base.html
+msgid "View all notifications"
+msgstr "Ver todas as notificações"
+
+#: templates/management/_list_filters.html
+msgid "Active filters"
+msgstr "Filtros ativos"
+
+#: templates/management/_list_filters.html
+msgid "Remove filter %(label)s"
+msgstr "Remover filtro %(label)s"
+
+#: templates/management/_empty_state.html
+msgid "Adjust or clear the filters to see more results."
+msgstr "Ajuste ou limpe os filtros para ver mais resultados."
+
+#: templates/management/_empty_state.html
+msgid "No contracts found for the active filters."
+msgstr "Nenhum contrato encontrado para os filtros ativos."
+
+#: templates/management/_empty_state.html
+msgid "No indicators found for the active filters."
+msgstr "Nenhum indicador encontrado para os filtros ativos."
+
+#: templates/management/_empty_state.html
+msgid "No programs found for the active filters."
+msgstr "Nenhum programa encontrado para os filtros ativos."
+
+#: templates/management/_empty_state.html
+msgid "No projects found for the active filters."
+msgstr "Nenhum projeto encontrado para os filtros ativos."
+
+#: templates/management/_empty_state.html
+msgid "No risks found for the active filters."
+msgstr "Nenhum risco encontrado para os filtros ativos."
+
+#: templates/management/_empty_state.html
+msgid "No tasks found for the active filters."
+msgstr "Nenhuma tarefa encontrada para os filtros ativos."
+
+#: governance/models.py
+msgid "Next revision:"
+msgstr "Próxima revisão:"

@@ -2,11 +2,14 @@
 {% load i18n %}
 {% block title %}{% translate "Organizational units" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{% translate "Settings" %}</span><h1>{% translate "Organizational units" %}</h1><p>{% translate "Structure used to delimit records and assignments. Disable units instead of deleting history." %}</p></div><a class="ui-button ui-button-primary" href="{% url 'management:unit-create' %}">{% translate "New Unit" %}</a></div>
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1>{% translate "Organizational units" %}</h1><p class="page-header-description">{% translate "Structure used to delimit records and assignments. Disable units instead of deleting history." %}</p></div>
+  <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% url 'management:unit-create' %}">{% translate "New Unit" %}</a></div>
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% include "management/_list_filters.html" %}
-<section class="panel"><div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Upper unit" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead><tbody>{% for item in units %}<tr><td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.parent|default:'—' }}</td><td>{{ item.active|yesno:_("Active, Inactive") }}</td><td><a href="{% url 'management:unit-edit' item.pk %}">{% translate "Edit" %}</a></td></tr>{% empty %}<tr><td colspan="5">{% translate "No unit." %}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><div data-scroll-region class="ui-table-scroll"><table class="ui-table ui-table-sticky"><thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Upper unit" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions"></th></tr></thead><tbody>{% for item in units %}<tr><td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.parent|default:'—' }}</td><td>{{ item.active|yesno:_("Active, Inactive") }}</td><td class="ui-cell-actions"><a href="{% url 'management:unit-edit' item.pk %}">{% translate "Edit" %}</a></td></tr>{% empty %}<tr><td colspan="5">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No unit.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No unit.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
 {% include "management/_pagination.html" %}
 {% endblock %}
 

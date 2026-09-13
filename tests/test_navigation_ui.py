@@ -249,7 +249,7 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
     assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 1
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r"<summary>Portfólio</summary>",
+        r'<summary>.*?<span class="sidebar-label">Portfólio</span></summary>',
         sidebar,
     )
 
@@ -257,10 +257,10 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
 def test_management_sections_are_collapsible_and_keep_the_existing_order():
     sidebar = _sidebar(_render_management_base("management:dashboard"))
     labels = (
-        "<summary>Governança</summary>",
-        "<summary>Gestão</summary>",
-        "<summary>Portfólio</summary>",
-        "<summary>Operação</summary>",
+        '<span class="sidebar-label">Governança</span>',
+        '<span class="sidebar-label">Gestão</span>',
+        '<span class="sidebar-label">Portfólio</span>',
+        '<span class="sidebar-label">Operação</span>',
     )
 
     positions = [sidebar.index(label) for label in labels]
@@ -325,7 +325,7 @@ def test_compliance_uses_one_navigation_entry(route_name, kwargs):
     assert sidebar.count('aria-current="page"') == 1
     assert f'<a class="active" aria-current="page" href="{reverse("compliance:program-list")}">' in sidebar
     assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 1
-    assert "<summary>Gestão</summary>" in sidebar
+    assert '<span class="sidebar-label">Gestão</span>' in sidebar
     assert "<span>Conformidade</span>" in sidebar
     assert 'class="sidebar-subsection' not in sidebar
     assert 'class="sidebar-nav-branch' not in sidebar
@@ -351,7 +351,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
     )
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r"<summary>Governança</summary>",
+        r'<summary>.*?<span class="sidebar-label">Governança</span></summary>',
         sidebar,
     )
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
@@ -472,7 +472,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     assert "Exportações de contratos" not in sidebar
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r"<summary>Operação</summary>",
+        r'<summary>.*?<span class="sidebar-label">Operação</span></summary>',
         sidebar,
     )
 
@@ -578,7 +578,7 @@ def test_sidebar_preserves_role_visibility_without_empty_sections():
     assert "Cadastros auxiliares" not in sidebar
     assert "Auditoria" not in sidebar
     assert "Publicações" in sidebar
-    assert "<summary>Operação</summary>" in sidebar
+    assert '<span class="sidebar-label">Operação</span>' in sidebar
 
 
 def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():
@@ -966,7 +966,7 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
 )
 def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
     sidebar = _sidebar(_render_management_base(route))
-    branch = sidebar[sidebar.index("<summary>Governança</summary>") :].split("</details>", 1)[0]
+    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split("</details>", 1)[0]
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
         "Documentos direcionadores",

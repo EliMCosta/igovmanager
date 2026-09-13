@@ -11,12 +11,13 @@
   <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
+  <script>try{if(window.localStorage.getItem("govtic-sidebar")==="collapsed")document.documentElement.dataset.sidebar="collapsed"}catch(error){}</script>
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
 </head>
-<body class="management-body">
+<body class="management-body" data-icon-sprite="{% static 'img/icons.svg' %}">
   <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
   <div class="management-shell">
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
@@ -37,7 +38,7 @@
         </a>
         {% for section in management_sidebar %}
           <details class="sidebar-section{% if section.active %} current-branch{% endif %}"{% if section.active %} open{% endif %}>
-            <summary>{{ section.label }}</summary>
+            <summary><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ section.icon }}"></use></svg><span class="sidebar-label">{{ section.label }}</span></summary>
             <div class="sidebar-section-items" data-navigation-section="{{ section.key }}">
               {% for item in section.items %}
                 <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
@@ -73,6 +74,9 @@
         <button class="sidebar-toggle" type="button" data-sidebar-toggle aria-controls="managementSidebar" aria-expanded="false" aria-label="{% translate "Open Menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
         </button>
+        <button class="sidebar-collapse" type="button" data-sidebar-collapse aria-controls="managementSidebar" aria-expanded="true" aria-label="{% translate "Collapse menu" %}" title="{% translate "Collapse menu" %}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#sidebar"></use></svg>
+        </button>
         <div class="topbar-context">
           <strong>{% translate "Management area" %}</strong>
           <span>{% translate "ICT Governance" %}</span>
@@ -92,28 +96,81 @@
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
+          <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages" %}" title="{% translate "Search pages (Ctrl+K)" %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+          </button>
           {% include "_preferences.html" %}
           <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
-          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
+          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" data-dialog-open="notification-drawer" hx-get="{% url 'management:notification-list' %}?_fragment=drawer" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
-            {% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}
+            <span id="notification-pill-wrap">{% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}</span>
           </a>
-          <div class="user-summary">
-            <span class="user-avatar" aria-hidden="true">{{ user_name|slice:':1' }}</span>
-            <span class="user-copy"><strong>{{ user_name }}</strong><span>{% translate "Active session" %}</span></span>
-          </div>
-          <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="ui-button ui-button-secondary logout-button" type="submit" title="{% translate "Exit the platform" %}">
-              <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
-              <span class="sr-only">{% translate "Sign out" %}</span>
+          <div class="user-menu">
+            <button class="user-menu-toggle" type="button" data-menu-toggle aria-controls="user-menu-popup" aria-expanded="false" aria-label="{% translate "Account menu" %}" title="{% translate "Account menu" %}">
+              <span class="ui-avatar" aria-hidden="true">{{ user_name|slice:':1' }}</span>
             </button>
-          </form>
+            <div class="ui-menu-popup user-menu-popup" id="user-menu-popup" popover="auto">
+              <div class="user-menu-identity">
+                <span class="ui-avatar ui-avatar-lg" aria-hidden="true">{{ user_name|slice:':1' }}</span>
+                <span class="user-menu-identity-copy">
+                  <strong>{{ user_name }}</strong>
+                  {% if request.user.email %}<span>{{ request.user.email }}</span>{% endif %}
+                </span>
+              </div>
+              <hr class="ui-menu-divider">
+              <button class="ui-menu-item" type="button" data-preferences-open>
+                <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
+                {% translate "Preferences" %}
+              </button>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="ui-menu-item" type="submit" title="{% translate "Exit the platform" %}">
+                  <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
+                  {% translate "Sign out" %}
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
         {% endwith %}
       </header>
+
+      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title">
+        <div class="ui-dialog-header">
+          <h2 id="command-palette-title">{% translate "Quick navigation" %}</h2>
+          <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
+          </button>
+        </div>
+        <div class="ui-dialog-body command-palette-body">
+          <div class="command-palette-field">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
+            <input class="ui-input" id="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "Search pages..." %}" aria-label="{% translate "Search pages" %}">
+            <kbd aria-hidden="true">Esc</kbd>
+          </div>
+          <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages" %}"></div>
+          <p class="sr-only" id="command-palette-status" role="status"></p>
+        </div>
+      </dialog>
+
+      <dialog class="ui-dialog ui-dialog-drawer notification-drawer" id="notification-drawer" aria-labelledby="notification-drawer-title">
+        <div class="ui-dialog-header">
+          <h2 id="notification-drawer-title">{% translate "Notifications" %}</h2>
+          <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">
+            <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
+          </button>
+        </div>
+        <div class="ui-dialog-body" id="notification-drawer-body">
+          <p class="notification-drawer-loading"><span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}…</p>
+        </div>
+        <div class="ui-dialog-footer notification-drawer-footer">
+          <a class="ui-button ui-button-secondary" href="{% url 'management:notification-list' %}">{% translate "View all notifications" %}</a>
+        </div>
+      </dialog>
+
+      {{ command_palette_entries|json_script:"command-palette-entries" }}
 
       <main id="conteudo" class="management-content" tabindex="-1">
         {% management_breadcrumbs %}
@@ -133,7 +190,9 @@
   <template data-action-icon="fullscreen">{% include "_action_icon.html" with name="fullscreen" label=_("Full screen") %}</template>
   <template data-action-icon="exit_fullscreen">{% include "_action_icon.html" with name="exit_fullscreen" label=_("Back to project") %}</template>
   <script src="{% static 'js/action-ui.js' %}"></script>
+  <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'js/command-palette.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
