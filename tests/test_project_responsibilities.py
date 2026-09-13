@@ -32,12 +32,10 @@ def project_values(user_factory):
     ("approach", "manager_role", "valid"),
     [
         ("TRADITIONAL", "PROJECT_MANAGER", True),
-        ("HYBRID", "PROJECT_MANAGER", True),
         ("SCRUM", "SCRUM_MASTER", True),
         ("SCRUM", "TECHNICAL_LEAD", True),
         ("SCRUM", "PROJECT_MANAGER", False),
         ("TRADITIONAL", "SCRUM_MASTER", False),
-        ("HYBRID", "TECHNICAL_LEAD", False),
     ],
 )
 def test_project_roles_in_service_form_and_api(client, project_values, approach, manager_role, valid):
@@ -54,7 +52,7 @@ def test_project_roles_in_service_form_and_api(client, project_values, approach,
     if valid:
         project = create_project(**values)
         assert project.manager_role == manager_role
-        assert project.product_manager is None
+        assert not project.product_managers.exists()
         assert project.memberships.filter(user=values["manager"]).exists()
     else:
         with pytest.raises(ValidationError, match="manager_role"):
@@ -65,7 +63,6 @@ def test_project_roles_in_service_form_and_api(client, project_values, approach,
     "approach,manager_role",
     [
         ("TRADITIONAL", "PROJECT_MANAGER"),
-        ("HYBRID", "PROJECT_MANAGER"),
         ("SCRUM", "SCRUM_MASTER"),
         ("SCRUM", "TECHNICAL_LEAD"),
     ],
@@ -77,24 +74,24 @@ def test_principal_is_always_required(project_values, approach, manager_role):
         )
 
 
-def test_product_manager_membership_and_validation(project_values, user_factory):
-    product_manager = user_factory(role="VIEWER")
-    project = create_project(**project_values, product_manager=product_manager)
-    assert can_view_project_detail(product_manager, project)
-    membership = project.memberships.get(user=product_manager)
-    with pytest.raises(ValidationError, match="responsável"):
-        membership.delete()
-    with pytest.raises(ValidationError, match="responsável"), transaction.atomic():
-        project.memberships.filter(pk=membership.pk).delete()
-    product_manager.is_active = False
-    with pytest.raises(ValidationError, match="gestão"):
-        product_manager.save()
-    project = update_project(actor=project_values["actor"], project=project, product_manager=None)
-    membership.refresh_from_db()
-    membership.delete()
-    product_manager.save()
+def test_product_manager_participation_follows_portfolio(project_values, user_factory):
+    from tests.planning_helpers import link_project_product
+    from tests.test_work import grant_work_management
+
+    owner = user_factory(role="VIEWER")
+    grant_work_management(owner)
+    project = create_project(**project_values)
+    product = link_project_product(project, owner)
+    assert can_view_project_detail(owner, project)
+    assert not project.memberships.filter(user=owner).exists()
+    replacement = user_factory(role="VIEWER")
+    grant_work_management(replacement)
+    product.owner = replacement
+    product.save()
+    assert not can_view_project_detail(owner, project)
+    assert can_view_project_detail(replacement, project)
     with pytest.raises(ValidationError, match="product_manager"):
-        update_project(actor=project_values["actor"], project=project, product_manager=product_manager)
+        update_project(actor=project_values["actor"], project=project, product_manager=owner)
 
 
 def test_changing_approach_requires_matching_role(client, project_values):
@@ -146,7 +143,6 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
     project = create_project(
         actor=creator,
         manager=manager,
-        product_manager=product_manager,
         unit=unit,
         code="OWNER-ACCESS",
         title="Projeto com gestão delimitada",
@@ -165,6 +161,9 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
     assert not project.memberships.filter(user=creator).exists()
     cost_url = reverse("management:project-resource-create", args=[project.pk, "custos"])
     cost_values = {"delivery": str(package.pk), "description": "Suporte", "estimated": "100", "actual": "0"}
+    from tests.planning_helpers import link_project_product
+
+    link_project_product(project, product_manager)
     for user in (creator, manager):
         assert can_manage_project(user, project)
         assert can_view_task(user, package)

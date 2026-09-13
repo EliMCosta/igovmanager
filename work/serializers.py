@@ -5,7 +5,7 @@ from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from governance.portfolio_serializers import PortfolioReferencesMixin
+from governance.portfolio_serializers import PORTFOLIO_FIELDS, PortfolioReferencesMixin
 
 from .models import (
     Project,
@@ -137,6 +137,27 @@ class TaskRequirementSerializer(serializers.Serializer):
 
 
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+    portfolio_fields = (*PORTFOLIO_FIELDS, "services")
+    product_managers = serializers.SerializerMethodField()
+
+    def get_product_managers(self, obj) -> list[dict]:
+        from .project_configuration import project_product_managers
+
+        request = self.context.get("request")
+        if not request or not can_view_project_detail(request.user, obj):
+            return []
+        return [
+            {"id": owner.pk, "name": owner.get_full_name() or owner.username}
+            for owner in project_product_managers(obj, request.user)
+        ]
+
+    def to_internal_value(self, data):
+        if "product_manager" in data:
+            raise serializers.ValidationError(
+                {"product_manager": gettext("Owners are now defined in the portfolio.")}
+            )
+        return super().to_internal_value(data)
+
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
@@ -187,7 +208,9 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "unit",
             "manager",
             "manager_role",
-            "product_manager",
+            "product_managers",
+            "services",
+            "okr_enabled",
             "products",
             "priority",
             "priority_label",

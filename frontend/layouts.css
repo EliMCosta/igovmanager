@@ -4153,6 +4153,10 @@ a.panel:focus-visible {
     flex-direction: column;
   }
 
+  .page-header.content-heading > .page-header-main {
+    flex-basis: auto;
+  }
+
   .creation-menu > summary {
     width: 100%;
   }

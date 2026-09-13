@@ -29,6 +29,7 @@ from .models import (
     WorkPriority,
 )
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
+from .project_configuration import OKR_RESOURCES, portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
 from .project_queries import checkin_results, cost_totals, workspace_data
 from .project_services import (
@@ -97,7 +98,7 @@ def workspace(request, pk, tab):
 
         return scrum_workspace(request, project, tab)
     task_links_enabled = availability_for_request(request).enabled("tasks")
-    if tab == "okrs" and project.approach == "TRADITIONAL":
+    if tab == "okrs" and not project.okr_visible:
         raise Http404
     data = workspace_data(project, request.user, unit_scope=active_unit_scope(request.user))
     rows = data["tasks"]
@@ -205,6 +206,9 @@ def workspace(request, pk, tab):
     context = {
         "project": project,
         "tab": tab,
+        "portfolio_rows": portfolio_rows(project, request.user) if tab == "equipe" else [],
+        "product_managers": project_product_managers(project, request.user) if tab == "equipe" else [],
+        "team_members": project_team(project, request.user) if tab == "equipe" else [],
         "can_manage": can_manage_project(request.user, project),
         "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
@@ -381,13 +385,15 @@ def resource_list(request, pk, kind):
             "title": RESOURCE_LABELS[kind],
             "records": rows,
             "delivery": delivery,
-            "can_manage": can_manage_project(request.user, project),
+            "can_manage": can_manage_project(request.user, project)
+            and (kind not in OKR_RESOURCES or project.okr_enabled),
             "can_add": (
                 checkin_results(project, request.user).exists()
                 if kind == "check-ins"
                 else can_manage_project(request.user, project)
             )
-            and not (kind == "abertura" and records),
+            and not (kind == "abertura" and records)
+            and (kind not in OKR_RESOURCES or project.okr_enabled),
             "tab": "okrs"
             if kind in {"ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"}
             else "gestao",
@@ -402,6 +408,8 @@ def resource_edit(request, pk, kind, record_pk=None):
     project = project_for_request(request, pk)
     if kind != "check-ins" and not can_manage_project(request.user, project):
         raise PermissionDenied
+    if kind in OKR_RESOURCES and not project.okr_enabled:
+        raise PermissionDenied(gettext("Enable OKRs in project settings to edit these records."))
     instance = get_object_or_404(resource_queryset(kind, project), pk=record_pk) if record_pk else None
     form = record_form(
         kind,

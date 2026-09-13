@@ -148,8 +148,8 @@ class OKRCycle(TimeStampedUUIDModel):
         return self.title
 
     def clean(self):
-        if self.project.approach == "TRADITIONAL":
-            raise ValidationError(gettext("Select the Traditional + OKR or Agile approach in the project."))
+        if not self.project.okr_enabled:
+            raise ValidationError(gettext("Enable OKRs in project settings to edit these records."))
         if (
             self.start_date
             and self.end_date

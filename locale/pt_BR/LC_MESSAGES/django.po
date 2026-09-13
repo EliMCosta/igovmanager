@@ -36217,3 +36217,72 @@ msgstr "Nenhuma tarefa encontrada para os filtros ativos."
 #: governance/models.py
 msgid "Next revision:"
 msgstr "Próxima revisão:"
+
+msgid "Enable OKRs"
+msgstr "Habilitar OKRs"
+
+msgid "General data and responsibilities"
+msgstr "Dados gerais e responsabilidades"
+
+msgid "Approach and resources"
+msgstr "Abordagem e recursos"
+
+msgid "Products and services"
+msgstr "Produtos e serviços"
+
+msgid "Product and service owners"
+msgstr "Responsáveis pelos produtos e serviços"
+
+msgid "Portfolio owner"
+msgstr "Responsável no portfólio"
+
+msgid "No owner"
+msgstr "Sem responsável"
+
+msgid "Project settings"
+msgstr "Configurações do projeto"
+
+msgid "Save settings"
+msgstr "Salvar configurações"
+
+msgid "Configure the project resources and the products and services it develops or evolves."
+msgstr "Configure os recursos do projeto e os produtos e serviços que ele desenvolve ou evolui."
+
+msgid "Select the items developed or evolved by this project. Their owners come from the portfolio."
+msgstr "Selecione os itens desenvolvidos ou evoluídos neste projeto. Seus responsáveis são definidos no portfólio."
+
+msgid "Disabling preserves existing records for consultation."
+msgstr "Ao desabilitar, os registros existentes são preservados para consulta."
+
+msgid "Close the active OKR cycle before disabling OKRs."
+msgstr "Encerre o ciclo de OKRs ativo antes de desabilitar o recurso."
+
+msgid "Enable OKRs in project settings to edit these records."
+msgstr "Habilite OKRs nas configurações do projeto para editar estes registros."
+
+msgid "OKRs are disabled. Existing records are available for consultation."
+msgstr "OKRs desabilitados. Os registros existentes estão disponíveis para consulta."
+
+msgid "Select at least one product or service before starting or resuming the project."
+msgstr "Selecione ao menos um produto ou serviço antes de iniciar ou retomar o projeto."
+
+msgid "%(item)s needs an active owner in the portfolio."
+msgstr "%(item)s precisa de um responsável ativo no portfólio."
+
+msgid "A restricted portfolio item needs an active owner. Contact its administrator."
+msgstr "Um item restrito do portfólio precisa de um responsável ativo. Contate seu administrador."
+
+msgid "Portfolio configuration pending"
+msgstr "Configuração do portfólio pendente"
+
+msgid "Owners are now defined in the portfolio."
+msgstr "Os responsáveis agora são definidos no portfólio."
+
+msgid "A linked portfolio item is out of your scope."
+msgstr "Um item vinculado do portfólio está fora do seu escopo."
+
+msgid "Automatic participation from the portfolio. Consultation follows existing access permissions."
+msgstr "Participação automática pelo portfólio. A consulta respeita as permissões de acesso existentes."
+
+msgid "Traditional: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
+msgstr "Tradicional: gestor do projeto. Ágil: Scrum Master ou líder técnico, conforme a responsabilidade. O Scrum Master atua na eficácia do Scrum; o líder técnico orienta o trabalho técnico."

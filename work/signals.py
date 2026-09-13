@@ -153,12 +153,6 @@ def ensure_project_manager_membership(sender, instance: Project, created=False, 
         user=instance.manager,
         defaults={"unit": instance.unit, "added_by": instance.created_by},
     )
-    if instance.product_manager_id:
-        ProjectMember.objects.get_or_create(
-            project=instance,
-            user=instance.product_manager,
-            defaults={"unit": instance.unit, "added_by": instance.created_by},
-        )
 
 
 @receiver(pre_save, sender=AccessRole)
@@ -257,11 +251,7 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
         return
     if not sender.objects.filter(pk=instance.pk, is_active=True).exists():
         return
-    if (
-        Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES)
-        .filter(Q(manager=instance) | Q(product_manager=instance))
-        .exists()
-    ):
+    if Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES).filter(manager=instance).exists():
         raise ValidationError(gettext("Transfer the management of open projects before deactivating."))
     if _open_tasks().filter(assignee=instance).exists():
         raise ValidationError(gettext("Reassign open tasks before disabling the user."))
@@ -325,7 +315,7 @@ def protect_assignment_removal(sender, instance: RoleAssignment, **kwargs):
 
 @receiver(pre_delete, sender=ProjectMember)
 def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
-    if instance.user_id in {instance.project.manager_id, instance.project.product_manager_id}:
+    if instance.user_id == instance.project.manager_id:
         raise ValidationError(
             gettext("Change the person responsible for the project before removing it from the team.")
         )

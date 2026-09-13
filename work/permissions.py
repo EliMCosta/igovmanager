@@ -14,6 +14,7 @@ from .models import (
     TaskOrigin,
     TaskPoolPolicy,
 )
+from .project_configuration import is_portfolio_participant
 
 
 def _scope_value(unit_id) -> str:
@@ -63,6 +64,10 @@ def can_manage_project(user, project: Project, *, action: str = "update") -> boo
     )
 
 
+def can_configure_project(user, project: Project) -> bool:
+    return any(can_manage_project(user, project, action=action) for action in ("update", "assign", "execute"))
+
+
 def can_create_project(user, unit_id) -> bool:
     return bool(
         user.is_authenticated
@@ -89,6 +94,7 @@ def can_view_project_detail(user, project: Project) -> bool:
         and (
             user.pk in {project.created_by_id, project.manager_id}
             or project.memberships.filter(user=user).exists()
+            or is_portfolio_participant(user, project)
         )
     )
 
@@ -281,7 +287,9 @@ def can_view_task(user, task: Task) -> bool:
     if task.followers.filter(user=user).exists():
         return True
     if task.project_id and (
-        task.project.manager_id == user.pk or task.project.memberships.filter(user=user).exists()
+        task.project.manager_id == user.pk
+        or task.project.memberships.filter(user=user).exists()
+        or is_portfolio_participant(user, task.project)
     ):
         return True
     return can_manage_task(user, task) or can_claim_task(user, task)
@@ -323,6 +331,8 @@ def task_queryset_for_user(
         Q(assignee=user)
         | Q(followers__user=user)
         | Q(project__memberships__user=user)
+        | Q(project__products__owner=user)
+        | Q(project__services__owner=user)
         | Q(origin=TaskOrigin.OPERATION)
         | managed
     )
@@ -360,6 +370,8 @@ def task_queryset_for_user(
                 | Q(project__manager=user)
                 | Q(project__created_by=user)
                 | Q(project__memberships__user=user)
+                | Q(project__products__owner=user)
+                | Q(project__services__owner=user)
             )
         )
     automatic_ids = candidates.filter(automatic_access).values("pk")

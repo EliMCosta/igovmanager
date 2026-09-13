@@ -38,6 +38,7 @@ from .models import (
     TaskStructure,
 )
 from .permissions import can_manage_project, can_manage_task, can_view_project_detail, can_view_task
+from .project_configuration import OKR_RESOURCES, require_okr_enabled
 
 
 class ProjectConflict(ValidationError):
@@ -945,6 +946,8 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     require_detail(actor, project)
+    if kind in OKR_RESOURCES:
+        require_okr_enabled(project)
     model = RESOURCE_MODELS[kind]
     if model != OKRCheckIn:
         require_manager(actor, project)
@@ -1031,6 +1034,7 @@ def transition_cycle(*, actor, cycle, action, justification=""):
     lock_graph()
     cycle = OKRCycle.objects.select_for_update().get(pk=cycle.pk)
     require_manager(actor, cycle.project)
+    require_okr_enabled(cycle.project)
     if action == "activate" and cycle.state == OKRCycle.State.DRAFT:
         objectives = list(cycle.objectives.all())
         if not objectives or any(not obj.key_results.exists() for obj in objectives):
@@ -1088,6 +1092,7 @@ def carry_objective(*, actor, objective, target_cycle):
     objective = OKRObjective.objects.select_for_update().get(pk=objective.pk)
     target_cycle = OKRCycle.objects.select_for_update().get(pk=target_cycle.pk)
     require_manager(actor, objective.cycle.project)
+    require_okr_enabled(objective.cycle.project)
     if (
         objective.cycle.project_id != target_cycle.project_id
         or target_cycle.state != OKRCycle.State.DRAFT
@@ -1201,6 +1206,8 @@ def baseline_visible(actor, baseline):
 def remove_resource(*, actor, project, kind, instance, justification):
     lock_graph()
     require_manager(actor, project)
+    if kind in OKR_RESOURCES:
+        require_okr_enabled(Project.objects.get(pk=project.pk))
     if kind not in {"calendario", "contribuicoes"}:
         raise ValidationError(gettext("This record must be preserved in history."))
     instance = RESOURCE_MODELS[kind].objects.select_for_update().get(pk=instance.pk)

@@ -50,6 +50,7 @@ from .models import (
 )
 from .permissions import (
     can_claim_task,
+    can_configure_project,
     can_execute_task,
     can_manage_project,
     can_manage_task,
@@ -60,6 +61,7 @@ from .permissions import (
     project_queryset_for_user,
     task_queryset_for_user,
 )
+from .project_configuration import portfolio_issues, portfolio_rows, project_product_managers, project_team
 from .services import (
     add_attachment,
     add_checklist_item,
@@ -233,18 +235,11 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     context = {
         "project": project,
         "detailed": detailed,
+        "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
+        "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
+        "product_managers": project_product_managers(project, request.user) if detailed else [],
+        "team_members": project_team(project, request.user) if detailed else [],
         "can_manage": can_manage_project(request.user, project),
-        "can_execute_project": can_manage_project(request.user, project, action="execute"),
-        "can_assign_members": can_manage_project(request.user, project, action="assign"),
-        "can_create_task": detailed
-        and project.status not in {"COMPLETED", "CANCELLED"}
-        and has_action_capability(
-            request.user,
-            CapabilityCode.TASKS_MANAGE,
-            "create",
-            unit_id=str(project.unit_id) if project.unit_id else "",
-        ),
-        "member_form": ProjectMemberForm(),
         "visible_tasks": visible_tasks,
     }
     return render(request, "management/project_detail.html", context)
@@ -253,8 +248,14 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def project_edit(request: HttpRequest, pk) -> HttpResponse:
     project = get_object_or_404(Project, pk=pk)
-    if not can_manage_project(request.user, project):
+    if not can_configure_project(request.user, project):
         raise PermissionDenied
+    can_manage = can_manage_project(request.user, project)
+    if request.method == "POST" and not can_manage:
+        raise PermissionDenied
+    scope = active_unit_scope(request.user)
+    if scope is not None and not scope.contains(project.unit_id):
+        raise Http404(gettext("Project outside the unit analyzed."))
     form = ProjectForm(request.POST or None, instance=project, actor=request.user)
     if request.method == "POST" and form.is_valid():
         try:
@@ -263,12 +264,28 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             _add_form_error(form, exc)
         else:
             messages.success(request, gettext("Project updated."))
-            return redirect("management:project-detail", pk=project.pk)
+            return redirect("management:project-edit", pk=project.pk)
     return render(
         request,
-        "management/form.html",
+        "management/project_settings.html",
         {
             "form": form,
+            "project": project,
+            "tab": "configuracoes",
+            "can_manage": can_manage,
+            "can_execute_project": can_manage_project(request.user, project, action="execute"),
+            "can_assign_members": can_manage_project(request.user, project, action="assign"),
+            "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
+            and has_action_capability(
+                request.user,
+                CapabilityCode.TASKS_MANAGE,
+                "create",
+                unit_id=str(project.unit_id) if project.unit_id else "",
+            ),
+            "team_members": project_team(project, request.user),
+            "member_form": ProjectMemberForm(auto_id="id_project_member_%s"),
+            "portfolio_rows": portfolio_rows(project, request.user),
+            "portfolio_issues": portfolio_issues(project, request.user),
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
@@ -300,7 +317,7 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
         messages.error(request, _validation_text(exc))
     else:
         messages.success(request, gettext("Status of updated project."))
-    return redirect("management:project-detail", pk=project.pk)
+    return redirect("management:project-edit", pk=project.pk)
 
 
 @login_required
@@ -317,7 +334,7 @@ def project_member_add(request: HttpRequest, pk) -> HttpResponse:
             messages.success(request, gettext("Participant added."))
     else:
         messages.error(request, gettext("Review the participant's data."))
-    return redirect("management:project-detail", pk=project.pk)
+    return redirect("management:project-edit", pk=project.pk)
 
 
 @login_required
@@ -331,7 +348,7 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
         messages.error(request, _validation_text(exc))
     else:
         messages.success(request, gettext("Participant removed."))
-    return redirect("management:project-detail", pk=project.pk)
+    return redirect("management:project-edit", pk=project.pk)
 
 
 @login_required

@@ -30,22 +30,36 @@ class StyledModelForm(StyledFormMixin, forms.ModelForm):
         self._style_fields()
 
 
+def portfolio_choice_label(item):
+    owner = item.owner
+    name = (owner.get_full_name() or owner.username) if owner else gettext("No owner")
+    if owner and not owner.is_active:
+        name += " · " + gettext("Inactive")
+    return f"{item.name} — {name}"
+
+
 class ProjectForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Identification"), "fields": ("code", "title", "description")},
         {
-            "title": gettext_lazy("Scope and responsibility"),
-            "fields": ("unit", "manager_role", "manager", "product_manager"),
+            "title": gettext_lazy("General data and responsibilities"),
+            "fields": (
+                "code",
+                "title",
+                "description",
+                "unit",
+                "manager",
+                "manager_role",
+                "priority",
+                "planned_start",
+                "planned_end",
+                "institutional_objective",
+            ),
         },
         {
-            "title": gettext_lazy("Delivery approach"),
-            "fields": ("approach", "scrum_enabled", "priority", "planned_start", "planned_end"),
+            "title": gettext_lazy("Approach and resources"),
+            "fields": ("approach", "okr_enabled", "scrum_enabled"),
         },
-        {
-            "title": gettext_lazy("Alignment"),
-            "fields": ("institutional_objective", "products"),
-            "secondary": True,
-        },
+        {"title": gettext_lazy("Products and services"), "fields": ("products", "services")},
     )
     field_presentation = {
         "code": {"size": "medium"},
@@ -64,8 +78,9 @@ class ProjectForm(StyledModelForm):
             "scrum_enabled",
             "manager_role",
             "manager",
-            "product_manager",
             "products",
+            "services",
+            "okr_enabled",
             "priority",
             "institutional_objective",
             "planned_start",
@@ -89,9 +104,8 @@ class ProjectForm(StyledModelForm):
         }
         help_texts = {
             "manager_role": gettext_lazy(
-                "Traditional and Traditional + OKR: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
+                "Traditional: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
             ),
-            "product_manager": "Opcional.",
             "approach": gettext_lazy(
                 "Agile allows optionally enabling Product Backlog and Sprints. Disable preserves the logs for query."
             ),
@@ -113,11 +127,18 @@ class ProjectForm(StyledModelForm):
         self.fields["manager"].queryset = (
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
-        self.fields["product_manager"].queryset = self.fields["manager"].queryset
-        self.fields["products"].queryset = (
-            scope_queryset(self.fields["products"].queryset, actor)
-            if actor
-            else self.fields["products"].queryset.none()
+        for name in ("products", "services"):
+            self.fields[name].queryset = (
+                scope_queryset(self.fields[name].queryset, actor).select_related("owner")
+                if actor
+                else self.fields[name].queryset.none()
+            )
+            self.fields[name].label_from_instance = portfolio_choice_label
+            self.fields[name].help_text = gettext(
+                "Select the items developed or evolved by this project. Their owners come from the portfolio."
+            )
+        self.fields["okr_enabled"].help_text = gettext(
+            "Disabling preserves existing records for consultation."
         )
         self.fields["institutional_objective"].queryset = project_objective_queryset(
             actor, current_id=getattr(self.instance, "institutional_objective_id", None)

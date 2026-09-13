@@ -1,0 +1,77 @@
+{% extends "management/base.html" %}
+{% load i18n static govtic %}
+{% block title %}{% translate "Project settings" %} · {{ project.code }}{% endblock %}
+{% block content %}
+{% include "management/_project_heading.html" %}
+{% include "management/_project_tabs.html" %}
+<div class="content-heading"><div><h2>{% translate "Project settings" %}</h2><p>{% translate "Configure the project resources and the products and services it develops or evolves." %}</p></div></div>
+{% include "management/_project_portfolio.html" %}
+{% if can_manage %}
+<div class="panel form-panel">
+  <form method="post" novalidate data-track-unsaved>
+    {% csrf_token %}
+    {% include "management/_form_errors.html" %}
+    {% include "management/_form_sections.html" %}
+    <div class="form-actions-sticky">
+      <button class="ui-button ui-button-primary" type="submit">{% translate "Save settings" %}</button>
+      <a class="ui-button ui-button-secondary" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+      <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% url 'management:project-task-create' project.pk %}">{% translate "New Task" %}</a>{% endmodule_link %}{% endif %}
+<section class="panel">
+  <div class="panel-heading"><h2>{% translate "Team" %}</h2></div>
+  {% if can_assign_members %}{% module_link "management:project-member-add" hide %}
+  <form method="post" action="{% url 'management:project-member-add' project.pk %}" class="grid grid-cols-12 gap-2 mb-4">
+    {% csrf_token %}
+    <div class="col-span-12 md:col-span-5">{{ member_form.user.label_tag }}{{ member_form.user }}</div>
+    <div class="col-span-12 md:col-span-5">{{ member_form.unit.label_tag }}{{ member_form.unit }}</div>
+    <div class="col-span-12 md:col-span-2 self-end"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Add" %}</button></div>
+  </form>
+  {% endmodule_link %}{% endif %}
+  {% include "management/_project_team.html" %}
+</section>
+  {% if can_execute_project and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}
+  <section class="panel project-transitions">
+    <div class="panel-heading"><h2>{% translate "Change situation" %}</h2><span class="project-transition-status">{% translate "Current situation:" %} <strong>{{ project.get_status_display }}</strong></span></div>
+    <div class="project-transition-actions" data-action-menu-scope>
+      {% if project.status == 'PLANNED' or project.status == 'PAUSED' %}
+      {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'activate' %}">
+        {% csrf_token %}
+        <button class="ui-button ui-button-primary" type="submit">{% if project.status == 'PAUSED' %}{% translate "Resume Project" %}{% else %}{% translate "Start Project" %}{% endif %}</button>
+      </form>{% endmodule_link %}
+      {% endif %}
+      {% if project.status == 'ACTIVE' %}
+      <details class="workflow-action" name="project-transition" data-secondary-action>
+        <summary class="ui-button ui-button-secondary">{% translate "Pause Project" %}</summary>
+        {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'pause' %}" class="workflow-popover">
+          {% csrf_token %}
+          <p class="text-sm text-muted">{% translate "The project can be resumed later." %}</p>
+          <label class="ui-label" for="project-pause-reason">{% translate "Reason for pause (required)" %}</label>
+          <textarea class="ui-input mb-4" id="project-pause-reason" name="justification" rows="3" required></textarea>
+          <button class="ui-button ui-button-secondary" type="submit">{% translate "Confirm pause" %}</button>
+        </form>{% endmodule_link %}
+      </details>
+      {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'complete' %}">
+        {% csrf_token %}
+        <button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Can you confirm the completion of the project? This action closes the project and cannot be undone." %}">{% translate "Conclude project" %}</button>
+      </form>{% endmodule_link %}
+      {% endif %}
+      <details class="workflow-action" name="project-transition" data-secondary-action data-destructive>
+        <summary class="ui-button ui-button-destructive">{% translate "Cancel Project" %}</summary>
+        {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'cancel' %}" class="workflow-popover">
+          {% csrf_token %}
+          <p class="text-sm text-muted">{% translate "This action closes the project and cannot be undone. All tasks need to be closed." %}</p>
+          <label class="ui-label" for="project-cancel-reason">{% translate "Reason for cancellation (required)" %}</label>
+          <textarea class="ui-input mb-4" id="project-cancel-reason" name="justification" rows="3" required></textarea>
+          <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% translate "Confirm cancellation" %}</button>
+        </form>{% endmodule_link %}
+      </details>
+    </div>
+  </section>
+  {% endif %}
+
+{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}

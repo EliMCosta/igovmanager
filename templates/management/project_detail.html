@@ -6,8 +6,8 @@
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
-  {% if can_manage or can_create_task %}<div class="flex gap-2 flex-wrap mb-4">{% if can_manage %}{% module_link "management:project-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:project-edit' project.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-task-create' project.pk %}">{% translate "New Task" %}</a>{% endmodule_link %}{% endif %}</div>{% endif %}
 
+{% if detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
 {% if project.legacy_unplanned %}<p class="ui-alert ui-alert-info">{% translate "Project prior to integrated planning. Existing implementation has been preserved; link the next initiatives to current planning." %}</p>{% endif %}
 
 <div class="project-overview">
@@ -15,47 +15,7 @@
   <article class="metric-card compact"><span>{% translate "Progress" %}</span><strong>{{ project.progress_percent }}%</strong></article>
   <article class="metric-card compact"><span>{% translate "Health" %}</span><strong class="metric-state">{% if project.health == 'OVERDUE' %}{% translate "Late" %}{% elif project.health == 'ATTENTION' %}{% translate "Warning" %}{% elif project.health == 'ON_TRACK' %}{% translate "On track" %}{% else %}{{ project.get_status_display }}{% endif %}</strong></article>
   <article class="metric-card compact"><span>{% translate "Period" %}</span><strong class="metric-date"><span>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }}</span> – <span>{{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span></strong></article>
-  {% if detailed and can_execute_project and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}
-  <section class="panel project-transitions">
-    <div class="panel-heading"><h2>{% translate "Change situation" %}</h2><span class="project-transition-status">{% translate "Current situation:" %} <strong>{{ project.get_status_display }}</strong></span></div>
-    <div class="project-transition-actions" data-action-menu-scope>
-      {% if project.status == 'PLANNED' or project.status == 'PAUSED' %}
-      {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'activate' %}">
-        {% csrf_token %}
-        <button class="ui-button ui-button-primary" type="submit">{% if project.status == 'PAUSED' %}{% translate "Resume Project" %}{% else %}{% translate "Start Project" %}{% endif %}</button>
-      </form>{% endmodule_link %}
-      {% endif %}
-      {% if project.status == 'ACTIVE' %}
-      <details class="workflow-action" name="project-transition" data-secondary-action>
-        <summary class="ui-button ui-button-secondary">{% translate "Pause Project" %}</summary>
-        {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'pause' %}" class="workflow-popover">
-          {% csrf_token %}
-          <p class="text-sm text-muted">{% translate "The project can be resumed later." %}</p>
-          <label class="ui-label" for="project-pause-reason">{% translate "Reason for pause (required)" %}</label>
-          <textarea class="ui-input mb-4" id="project-pause-reason" name="justification" rows="3" required></textarea>
-          <button class="ui-button ui-button-secondary" type="submit">{% translate "Confirm pause" %}</button>
-        </form>{% endmodule_link %}
-      </details>
-      {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'complete' %}">
-        {% csrf_token %}
-        <button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Can you confirm the completion of the project? This action closes the project and cannot be undone." %}">{% translate "Conclude project" %}</button>
-      </form>{% endmodule_link %}
-      {% endif %}
-      <details class="workflow-action" name="project-transition" data-secondary-action data-destructive>
-        <summary class="ui-button ui-button-destructive">{% translate "Cancel Project" %}</summary>
-        {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'cancel' %}" class="workflow-popover">
-          {% csrf_token %}
-          <p class="text-sm text-muted">{% translate "This action closes the project and cannot be undone. All tasks need to be closed." %}</p>
-          <label class="ui-label" for="project-cancel-reason">{% translate "Reason for cancellation (required)" %}</label>
-          <textarea class="ui-input mb-4" id="project-cancel-reason" name="justification" rows="3" required></textarea>
-          <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% translate "Confirm cancellation" %}</button>
-        </form>{% endmodule_link %}
-      </details>
-    </div>
-  </section>
-  {% else %}
   <article class="metric-card compact"><span>{% translate "Status" %}</span><strong class="metric-state">{{ project.get_status_display }}</strong></article>
-  {% endif %}
 </div>
 </div>
 
@@ -68,7 +28,7 @@
         <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
         <dl class="detail-grid detail-grid-compact">
           <div><dt>{% translate "Manager" %}</dt><dd>{{ project.manager.get_full_name|default:project.manager.username }}</dd></div>
-          {% if project.product_manager_id %}<div><dt>{% translate "Product Manager" %}</dt><dd>{{ project.product_manager.get_full_name|default:project.product_manager.username }}</dd></div>{% endif %}
+          {% if product_managers %}<div><dt>{% translate "Product and service owners" %}</dt><dd>{% for owner in product_managers %}{{ owner.get_full_name|default:owner.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
           <div><dt>{% translate "Unit" %}</dt><dd>{{ project.unit.code|default:_("Organizational") }}</dd></div>
           <div><dt>{% translate "Approach" %}</dt><dd>{{ project.get_approach_display }}</dd></div>
           <div><dt>{% translate "Period" %}</dt><dd>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</dd></div>
@@ -81,9 +41,8 @@
   </section>
 
   <section class="panel">
-    <div class="panel-heading"><h2>{% translate "Team" %}</h2><span class="ui-badge ui-tone-secondary">{{ project.memberships.count }}</span></div>
-    {% if can_assign_members %}{% module_link "management:project-member-add" hide %}<form method="post" action="{% url 'management:project-member-add' project.pk %}" class="grid grid-cols-12 gap-2 mb-4">{% csrf_token %}<div class="col-span-12 md:col-span-5">{{ member_form.user }}</div><div class="col-span-12 md:col-span-5">{{ member_form.unit }}</div><div class="col-span-12 md:col-span-2"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Add" %}</button></div></form>{% endmodule_link %}{% endif %}
-    <div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th>{% translate "Person" %}</th><th>{% translate "Unit represented" %}</th><th></th></tr></thead><tbody>{% for membership in project.memberships.all %}<tr><td>{{ membership.user.get_full_name|default:membership.user.username }}{% if membership.user_id == project.manager_id %} <span class="ui-badge ui-tone-primary">{{ project.get_manager_role_display }}</span>{% endif %}{% if membership.user_id == project.product_manager_id %} <span class="ui-badge ui-tone-secondary">{% translate "Product Manager" %}</span>{% endif %}</td><td>{{ membership.unit.code|default:_("Organizational") }}</td><td>{% if can_assign_members and membership.user_id != project.manager_id and membership.user_id != project.product_manager_id %}{% module_link "management:project-member-remove" hide %}<form method="post" action="{% url 'management:project-member-remove' project.pk membership.pk %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this person from the project team?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="panel-heading"><h2>{% translate "Team" %}</h2><span class="ui-badge ui-tone-secondary">{{ team_members|length }}</span></div>
+    {% include "management/_project_team.html" with can_assign_members=False %}
   </section>
 
   <section class="panel">

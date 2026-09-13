@@ -59,7 +59,9 @@ def test_optional_activation_and_history(scrum_setup):
     assert project.scrum_visible
     with pytest.raises(ValidationError, match="Habilite"):
         act(actor, project, "archive", item=item.pk)
-    project = update_project(actor=actor, project=project, approach="HYBRID", manager_role="PROJECT_MANAGER")
+    project = update_project(
+        actor=actor, project=project, approach="TRADITIONAL", okr_enabled=True, manager_role="PROJECT_MANAGER"
+    )
     assert scrum_data(project, actor)["backlog"][0]["title"] == item.title
     with pytest.raises(ValidationError):
         update_project(actor=actor, project=project, scrum_enabled=True)
@@ -77,7 +79,8 @@ def test_approach_requires_separate_deactivation(scrum_setup):
         update_project(
             actor=actor,
             project=project,
-            approach="HYBRID",
+            approach="TRADITIONAL",
+            okr_enabled=True,
             manager_role="PROJECT_MANAGER",
             scrum_enabled=False,
         )

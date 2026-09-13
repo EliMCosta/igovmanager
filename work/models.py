@@ -38,7 +38,6 @@ class ProjectStatus(models.TextChoices):
 
 class ProjectApproach(models.TextChoices):
     TRADITIONAL = "TRADITIONAL", gettext_lazy("Traditional")
-    HYBRID = "HYBRID", gettext_lazy("Traditional + OKR")
     SCRUM = "SCRUM", gettext_lazy("Agile")
 
 
@@ -95,6 +94,10 @@ class Project(TimeStampedUUIDModel):
     products = models.ManyToManyField(
         "governance.Product", blank=True, related_name="projects", verbose_name=gettext_lazy("Products")
     )
+    services = models.ManyToManyField(
+        "governance.Service", blank=True, related_name="projects", verbose_name=gettext_lazy("Services")
+    )
+    okr_enabled = models.BooleanField(gettext_lazy("Enable OKRs"), default=False)
     scrum_enabled = models.BooleanField(gettext_lazy("Enable Scrum resources"), default=False)
     approach = models.CharField(
         gettext_lazy("Approach"),
@@ -127,14 +130,6 @@ class Project(TimeStampedUUIDModel):
         max_length=16,
         choices=ProjectManagerRole.choices,
         default=ProjectManagerRole.PROJECT_MANAGER,
-    )
-    product_manager = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="product_managed_work_projects",
-        verbose_name=gettext_lazy("Product Manager"),
     )
     priority = models.CharField(
         max_length=12,
@@ -197,7 +192,7 @@ class Project(TimeStampedUUIDModel):
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(approach__in=["TRADITIONAL", "HYBRID"], manager_role="PROJECT_MANAGER")
+                    Q(approach="TRADITIONAL", manager_role="PROJECT_MANAGER")
                     | Q(approach="SCRUM", manager_role__in=["SCRUM_MASTER", "TECHNICAL_LEAD"])
                 ),
                 name="work_project_approach_manager_role",
@@ -210,6 +205,16 @@ class Project(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
+
+    @property
+    def okr_visible(self):
+        return self.okr_enabled or self.okr_cycles.exists()
+
+    @property
+    def product_managers(self):
+        from .project_configuration import project_product_managers
+
+        return project_product_managers(self)
 
     @property
     def scrum_visible(self):
@@ -232,9 +237,9 @@ class Project(TimeStampedUUIDModel):
                 {"manager_role": gettext("Traditional approaches require a project manager.")}
             )
         if not self._state.adding:
-            if self.approach == ProjectApproach.TRADITIONAL and self.okr_cycles.exists():
+            if not self.okr_enabled and self.okr_cycles.filter(state="ACTIVE").exists():
                 raise ValidationError(
-                    gettext("A project with OKR cycles must maintain Traditional + OKR or Agile approach.")
+                    {"okr_enabled": gettext("Close the active OKR cycle before disabling OKRs.")}
                 )
             if (
                 self.planned_start
@@ -252,14 +257,6 @@ class Project(TimeStampedUUIDModel):
                 {
                     "manager": gettext(
                         "The principal must be active and act within the scope of the leading unit."
-                    )
-                }
-            )
-        if self.product_manager_id and not _user_acts_in_scope(self.product_manager, self.unit_id):
-            raise ValidationError(
-                {
-                    "product_manager": gettext(
-                        "The product manager shall be active and act within the scope of the leading unit."
                     )
                 }
             )
@@ -384,7 +381,7 @@ class ProjectMember(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.user_id in {self.project.manager_id, self.project.product_manager_id}:
+        if self.user_id == self.project.manager_id:
             raise ValidationError(
                 gettext("Change the person responsible for the project before removing it from the team.")
             )

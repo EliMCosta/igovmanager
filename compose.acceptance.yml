@@ -157,7 +157,10 @@ services:
     cpus: 1.0
     mem_limit: 512m
     image: docker.io/glpi/glpi:10.0.26
-    command: ["php", "/acceptance/bootstrap-glpi.php"]
+    command:
+      - "/bin/sh"
+      - "-ec"
+      - "php /acceptance/bootstrap-glpi.php && touch /tmp/acceptance-bootstrap-complete && exec tail -f /dev/null"
     environment:
       <<: *glpi_environment
       GLPI_CRONTAB_ENABLED: "0"
@@ -169,6 +172,11 @@ services:
     depends_on:
       glpi:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/acceptance-bootstrap-complete"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
     restart: "no"
 
   glpi-tls:
@@ -195,13 +203,18 @@ services:
   glpi-ca:
     image: docker.io/library/caddy:2-alpine
     entrypoint: ["/bin/sh", "-ec"]
-    command: ["cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt"]
+    command: ["cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt && exec tail -f /dev/null"]
     volumes:
       - acceptance_glpi_tls_data:/data:ro
       - acceptance_glpi_ca:/ca
     depends_on:
       glpi-tls:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /ca/root.crt"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
     restart: "no"
 
   mailpit:
@@ -256,7 +269,7 @@ services:
     mem_limit: 2g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
     build: .
-    command: ["./deploy/acceptance/init.sh"]
+    command: ["/bin/sh", "-ec", "./deploy/acceptance/init.sh && exec tail -f /dev/null"]
     environment: *app_environment
     volumes:
       - acceptance_static_data:/app/staticfiles
@@ -269,20 +282,24 @@ services:
       openldap:
         condition: service_healthy
       glpi-bootstrap:
-        condition: service_completed_successfully
+        condition: service_healthy
       glpi-tls:
         condition: service_healthy
       glpi-ca:
-        condition: service_completed_successfully
+        condition: service_healthy
       mailpit:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /app/staticfiles/.acceptance-initialized"]
+      interval: 2s
+      timeout: 2s
+      retries: 300
     restart: "no"
 
   web:
     cpus: 2.0
     mem_limit: 2g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
-    build: .
     command: ["./deploy/acceptance/start-web.sh"]
     environment: *app_environment
     volumes:
@@ -291,7 +308,7 @@ services:
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       init:
-        condition: service_completed_successfully
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/conta/saude/"]
       interval: 5s
@@ -303,7 +320,6 @@ services:
     cpus: 1.0
     mem_limit: 1g
     image: ${GOVTIC_ACCEPTANCE_IMAGE:-localhost/govtic-acceptance:local}
-    build: .
     command: ["./deploy/acceptance/start-worker.sh"]
     environment: *app_environment
     volumes:
@@ -312,7 +328,7 @@ services:
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       init:
-        condition: service_completed_successfully
+        condition: service_healthy
       web:
         condition: service_healthy
     restart: unless-stopped
@@ -363,11 +379,11 @@ services:
       - acceptance_playwright_state:/work/.acceptance-state
     depends_on:
       init:
-        condition: service_completed_successfully
+        condition: service_healthy
       proxy:
         condition: service_healthy
       glpi-bootstrap:
-        condition: service_completed_successfully
+        condition: service_healthy
 
 volumes:
   acceptance_postgres_data:

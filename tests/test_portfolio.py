@@ -195,7 +195,7 @@ def test_project_product_links_are_scoped_and_do_not_change_managers(unit, other
         products=[own],
     )
     assert list(project.products.all()) == [own]
-    assert project.product_manager_id is None and own.owner_id == actor.pk
+    assert list(project.product_managers) == [actor] and own.owner_id == actor.pk
     with pytest.raises(PermissionDenied):
         update_project(actor=actor, project=project, products=[foreign])
     assert list(project.products.all()) == [own]

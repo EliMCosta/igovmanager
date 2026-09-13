@@ -67,7 +67,8 @@ def project_setup(user_factory):
         manager=actor,
         planned_start=today - timedelta(days=60),
         planned_end=today + timedelta(days=365),
-        approach="HYBRID",
+        approach="TRADITIONAL",
+        okr_enabled=True,
     )
     plan_execution(project=project)
     project = transition_project(actor=actor, project=project, target_status="ACTIVE")
@@ -189,7 +190,7 @@ def test_team_link_uses_assignment_permission(project_setup, client):
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "equipe"]))
     assert response.status_code == 200
-    assert "Administrar equipe na visão geral" in response.content.decode()
+    assert reverse("management:project-edit", args=[project.pk]) in response.content.decode()
 
 
 @pytest.mark.parametrize("tab", [None, "trabalho", "kanban", "gantt"])
@@ -204,7 +205,7 @@ def test_closed_project_hides_task_creation(project_setup, client, tab):
     )
     response = client.get(url)
     assert response.status_code == 200
-    assert not response.context["can_create_task"]
+    assert not response.context.get("can_create_task", False)
     assert reverse("management:project-task-create", args=[project.pk]) not in response.content.decode()
 
 
@@ -1332,7 +1333,6 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     "approach,role",
     [
         ("TRADITIONAL", "PROJECT_MANAGER"),
-        ("HYBRID", "PROJECT_MANAGER"),
         ("SCRUM", "SCRUM_MASTER"),
         ("SCRUM", "TECHNICAL_LEAD"),
     ],
@@ -1345,7 +1345,9 @@ def test_project_risk_follows_current_manager(project_setup, user_factory, appro
     replacement = user_factory(role="ADMIN")
     product_manager = user_factory(role="ADMIN")
     project.approach, project.manager_role = approach, role
-    project.product_manager = product_manager
+    from tests.planning_helpers import link_project_product
+
+    link_project_product(project, product_manager)
     project.save()
     risk = save_resource(
         actor=actor,
@@ -1394,7 +1396,7 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
         save_resource(actor=restricted, project=project, kind="riscos", values=values)
 
 
-@pytest.mark.parametrize("approach", ["TRADITIONAL", "HYBRID", "SCRUM"])
+@pytest.mark.parametrize("approach", ["TRADITIONAL", "SCRUM"])
 def test_scope_separates_deliverables_from_schedule(project_setup, client, approach):
     actor, project = project_setup
     project.approach = approach

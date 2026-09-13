@@ -185,17 +185,41 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
         raise PermissionDenied(gettext("You can't change this task."))
 
 
-def _set_project_products(actor, project, products):
+def _set_project_portfolio(actor, project, name, items):
     from core.permissions import scope_queryset
-    from governance.models import Product
 
-    products = list(products)
-    visible = scope_queryset(Product.objects.all(), actor)
-    if any(not visible.filter(pk=product.pk).exists() for product in products):
-        raise PermissionDenied(gettext("A linked product is out of its scope."))
+    relation = getattr(project, name)
+    items = list(items)
+    visible = scope_queryset(relation.model.objects.all(), actor)
+    requested = {item.pk for item in items}
+    if requested - set(visible.filter(pk__in=requested).values_list("pk", flat=True)):
+        raise PermissionDenied(gettext("A linked portfolio item is out of your scope."))
     # Preserve links outside the editor's scope instead of silently deleting them.
-    project.products.remove(*project.products.filter(pk__in=visible.values("pk")))
-    project.products.add(*products)
+    relation.remove(*relation.filter(pk__in=visible.values("pk")))
+    relation.add(*items)
+
+
+def _project_configuration_snapshot(project):
+    fields = (
+        "title",
+        "description",
+        "manager_id",
+        "manager_role",
+        "priority",
+        "planned_start",
+        "planned_end",
+        "institutional_objective_id",
+        "approach",
+        "okr_enabled",
+        "scrum_enabled",
+    )
+    return {
+        **{name: str(getattr(project, name)) for name in fields},
+        **{
+            name: sorted(str(pk) for pk in getattr(project, name).values_list("pk", flat=True))
+            for name in ("products", "services")
+        },
+    }
 
 
 def _validate_project_objective(actor, objective):
@@ -225,7 +249,8 @@ def create_project(
     approach="TRADITIONAL",
     scrum_enabled=False,
     manager_role="PROJECT_MANAGER",
-    product_manager=None,
+    okr_enabled=False,
+    services=(),
     products=(),
 ) -> Project:
     from .project_services import lock_graph
@@ -245,7 +270,7 @@ def create_project(
         description=description,
         manager=manager,
         manager_role=manager_role,
-        product_manager=product_manager,
+        okr_enabled=okr_enabled,
         planned_start=planned_start,
         planned_end=planned_end,
         unit=unit,
@@ -258,13 +283,20 @@ def create_project(
     )
     project.full_clean()
     project.save()
-    _set_project_products(actor, project, products)
+    _set_project_portfolio(actor, project, "products", products)
+    _set_project_portfolio(actor, project, "services", services)
     ProjectMember.objects.get_or_create(
         project=project,
         user=manager,
         defaults={"unit": unit, "added_by": actor},
     )
-    _project_activity(project, actor, "CREATED", gettext("Project created."))
+    _project_activity(
+        project,
+        actor,
+        "CREATED",
+        gettext("Project created."),
+        metadata={"after": _project_configuration_snapshot(project)},
+    )
     return project
 
 
@@ -286,7 +318,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "description",
         "manager",
         "manager_role",
-        "product_manager",
+        "okr_enabled",
         "priority",
         "planned_start",
         "planned_end",
@@ -294,6 +326,9 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "approach",
         "scrum_enabled",
     }
+    if "product_manager" in changes:
+        raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
+    before = _project_configuration_snapshot(project)
     before_manager = project.manager_id
     for field, value in changes.items():
         if field in controlled:
@@ -301,15 +336,29 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     project.updated_by = actor
     project.full_clean()
     project.save()
-    if "products" in changes:
-        _set_project_products(actor, project, changes["products"])
+    for name in ("products", "services"):
+        if name in changes:
+            _set_project_portfolio(actor, project, name, changes[name])
+    after = _project_configuration_snapshot(project)
+    if project.status == ProjectStatus.ACTIVE and any(
+        before[name] != after[name] for name in ("products", "services")
+    ):
+        from .project_configuration import require_portfolio_ready
+
+        require_portfolio_ready(project, actor)
     if before_manager != project.manager_id:
         ProjectMember.objects.get_or_create(
             project=project,
             user=project.manager,
             defaults={"unit": project.unit, "added_by": actor},
         )
-    _project_activity(project, actor, "UPDATED", gettext("Project data updated."))
+    _project_activity(
+        project,
+        actor,
+        "UPDATED",
+        gettext("Project data updated."),
+        metadata={"before": before, "after": after},
+    )
     return project
 
 
@@ -321,6 +370,10 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="execute"):
         raise PermissionDenied(gettext("You can't run this project."))
+    if target_status == ProjectStatus.ACTIVE:
+        from .project_configuration import require_portfolio_ready
+
+        require_portfolio_ready(project, actor)
     if target_status == ProjectStatus.COMPLETED:
         charter = getattr(project, "charter", None)
         if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):

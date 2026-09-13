@@ -176,6 +176,11 @@ def test_acceptance_compose_defaults_to_complete_automatic_initialization():
     assert initializer.index("python manage.py migrate --noinput") < initializer.index(
         "python manage.py bootstrap_acceptance"
     )
+    assert "service_completed_successfully" not in compose
+    assert compose.count("build: .") == 1
+    assert 'test: ["CMD-SHELL", "test -f /app/staticfiles/.acceptance-initialized"]' in compose
+    assert 'test: ["CMD-SHELL", "test -f /tmp/acceptance-bootstrap-complete"]' in compose
+    assert 'test: ["CMD-SHELL", "test -s /ca/root.crt"]' in compose
 
 
 def test_ldap_role_map_file_is_exclusive_validated_and_required_to_be_an_object(monkeypatch, tmp_path):
@@ -528,7 +533,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert software.approach == "SCRUM" and software.scrum_enabled
     assert software.manager_role == "SCRUM_MASTER"
     assert software.manager == context.users["bruno.governanca"]
-    assert software.product_manager == context.users["katia.tic"]
+    assert list(software.product_managers) == [context.users["katia.tic"]]
     assert software.backlog_items.count() == 8
     assert software.tasks.filter(structure_type="ACTIVITY").count() == 16
     assert set(software.tasks.filter(structure_type="ACTIVITY").values_list("status", flat=True)) == set(

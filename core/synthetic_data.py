@@ -2220,6 +2220,7 @@ def _seed_work(context: SyntheticContext) -> None:
     project = create_project(
         actor=admin,
         code="ACE-PRJ-01",
+        products=[context.product],
         title="Redundância do Portal de Serviços",
         description="Executar a ação ACE-ACAO-01: redundância, recuperação e validação do portal.",
         manager=bruno,
@@ -2414,6 +2415,7 @@ def _seed_work(context: SyntheticContext) -> None:
     training = create_project(
         actor=admin,
         code="ACE-PRJ-02",
+        products=[context.product],
         title="Capacitação em recuperação de serviços",
         description="Preparar a capacitação prevista em ACE-PESSOAL-01 para operação do ambiente redundante.",
         manager=bruno,
@@ -2562,7 +2564,6 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         description="Desenvolver o software do portal em incrementos: autenticação, solicitações, notificações e acompanhamento dos serviços digitais.",
         manager=bruno,
         manager_role="SCRUM_MASTER",
-        product_manager=katia,
         products=[context.product],
         approach="SCRUM",
         scrum_enabled=True,
@@ -2578,6 +2579,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         created_by=admin,
     )
     add_project_member(actor=admin, project=project, user=diego, unit=context.units["TIC"])
+    add_project_member(actor=admin, project=project, user=katia, unit=context.units["TIC"])
     project = transition_project(actor=admin, project=project, target_status="ACTIVE")
     sprints = []
     for title, goal, start, end in (
@@ -3205,7 +3207,7 @@ def _seed_glpi(context: SyntheticContext) -> None:
 
 def _verify_execution_data() -> None:
     software = Project.objects.filter(code="ACE-PRJ-03", approach="SCRUM", scrum_enabled=True).first()
-    if software is None or software.manager_role != "SCRUM_MASTER" or not software.product_manager_id:
+    if software is None or software.manager_role != "SCRUM_MASTER" or not software.product_managers.exists():
         raise CommandError("Projeto de software Scrum ausente ou incompleto no dataset.")
     if not (
         software.backlog_items.count() >= 8

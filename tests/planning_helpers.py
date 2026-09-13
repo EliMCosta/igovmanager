@@ -157,6 +157,28 @@ def planned_objective(
     return objective
 
 
+def link_project_product(project, owner=None):
+    from core.models import OrganizationUnit
+    from governance.models import Product
+
+    unit = (
+        project.unit
+        or OrganizationUnit.objects.get_or_create(
+            code="PROJECT-PORTFOLIO", defaults={"name": "Portfólio de projetos"}
+        )[0]
+    )
+    product = Product.objects.create(
+        name=f"Produto {project.code}",
+        description="Escopo do projeto",
+        purpose="Entrega",
+        expected_results="Evolução",
+        unit=unit,
+        owner=owner or project.manager,
+    )
+    project.products.add(product)
+    return product
+
+
 def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None):
     """Seed an approved commitment for tests of downstream domain behavior.
 
@@ -173,6 +195,8 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
         return
     if indicator and m.PlanningAction.objects.filter(linked_indicators=indicator).exists():
         return
+    if project and not project.products.exists() and not project.services.exists():
+        link_project_product(project)
     if project and PlanningActionProjectLink.objects.filter(project=project).exists():
         return
     m.PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP", "is_default": True})

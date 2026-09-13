@@ -431,7 +431,7 @@ _route("management", "pool-policy-edit", "tasks", gettext_lazy("Edit Task Queue 
 _route("management", "project-list", "projects")
 _route("management", "project-create", "projects", gettext_lazy("New Project"))
 _route("management", "project-detail", "projects", gettext_lazy("Project"), label_source="project.code")
-_route("management", "project-edit", "projects", gettext_lazy("Edit Project"))
+_route("management", "project-edit", "projects", gettext_lazy("Project settings"))
 _routes(
     "management",
     "projects",

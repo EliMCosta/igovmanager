@@ -13,10 +13,12 @@ PORTFOLIO_FIELDS = (
 
 
 class PortfolioReferencesMixin:
+    portfolio_fields = PORTFOLIO_FIELDS
+
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
-        for name in PORTFOLIO_FIELDS:
+        for name in self.portfolio_fields:
             field = fields.get(name)
             relation = getattr(field, "child_relation", field)
             if relation is not None and getattr(relation, "queryset", None) is not None:
@@ -41,7 +43,7 @@ class PortfolioReferencesMixin:
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
-        for name in PORTFOLIO_FIELDS:
+        for name in self.portfolio_fields:
             if name not in data:
                 continue
             field = instance._meta.get_field(name)
