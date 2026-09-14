@@ -71,7 +71,7 @@ BRANCHES = {
 ITEMS = {
     "releases": NavigationItem(
         "releases",
-        gettext_lazy("Versions and releases"),
+        gettext_lazy("Releases"),
         "management:release-list",
         "management",
         icon="change",
@@ -1830,7 +1830,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
 
 def management_navigation_state(request, *, compliance_access: bool = False) -> dict[str, object]:
-    resolver_match = getattr(request, "resolver_match", None)
+    resolver_match = getattr(request, "catalog_navigation_match", None) or getattr(request, "resolver_match", None)
     if resolver_match is None:
         return _empty_state()
     owner = ROUTES.get((resolver_match.namespace or "", resolver_match.url_name or ""))
@@ -1888,6 +1888,8 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
             current["label_prefix"] = owner.label_prefix
         breadcrumbs.append(current)
 
+    if getattr(request, "catalog_breadcrumbs", None):
+        breadcrumbs = breadcrumbs[:-1] + request.catalog_breadcrumbs
     state["breadcrumbs"] = breadcrumbs
     state["local_navigation"] = _local_navigation(state, compliance_access=compliance_access)
     availability = getattr(request, "module_availability", None)
@@ -1966,4 +1968,4 @@ for _release_route in (
     "release-version-download",
     "release-project-create",
 ):
-    _route("management", _release_route, "releases", current_label=gettext_lazy("Versions and releases"))
+    _route("management", _release_route, "releases", current_label=gettext_lazy("Releases"))

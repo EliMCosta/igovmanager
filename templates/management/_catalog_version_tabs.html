@@ -1,0 +1,5 @@
+{% load i18n %}
+{% if catalog_can_read %}<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Catalog item' %}">
+<a class="ui-tab{% if catalog_tab == 'overview' %} active{% endif %}"{% if catalog_tab == 'overview' %} aria-current="page"{% endif %} href="{{ catalog_overview_url }}">{% translate "Overview" %}</a>
+<a class="ui-tab{% if catalog_tab == 'versions' %} active{% endif %}"{% if catalog_tab == 'versions' %} aria-current="page"{% endif %} href="{{ catalog_versions_url }}">{% translate "Versions" %}</a>
+</nav>{% endif %}

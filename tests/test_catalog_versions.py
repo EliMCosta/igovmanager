@@ -1,0 +1,274 @@
+import pytest
+from django.urls import reverse
+
+from core.models import AccessRole, Capability, ModuleConfiguration, RoleAssignment
+from governance.catalog_versions import TARGETS, item_url
+from governance.models import (
+    Application,
+    ConfigurationItem,
+    GuidingDocument,
+    GuidingDocumentRevision,
+    Product,
+    Service,
+)
+from governance.release_models import DeploymentState, DeploymentTarget, ItemVersion, TechnicalDocument
+from governance.services.releases import create_version
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def actor(user_factory, unit):
+    actor = user_factory(role=None)
+    role = AccessRole.objects.create(code="CATALOG_VERSIONS", name="Catalog versions")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+    return actor
+
+
+@pytest.fixture(params=list(TARGETS))
+def catalog_item(request, actor, unit):
+    field = request.param
+    models = {
+        "product": Product,
+        "service": Service,
+        "application": Application,
+        "configuration_item": ConfigurationItem,
+        "technical_document": TechnicalDocument,
+        "guiding_document": GuidingDocument,
+    }
+    values = {"unit": unit, "owner": actor}
+    if field == "guiding_document":
+        values.update(code="GUIDE", kind="POLICY")
+    elif field == "technical_document":
+        values.update(code="TECH", title="Technical manual", description="Manual")
+    else:
+        values.update(name="Catalog item", description="Description")
+        if field == "product":
+            values.update(purpose="Purpose", expected_results="Results")
+        if field == "service":
+            values.update(service_type="BUSINESS")
+    return field, models[field].objects.create(**values)
+
+
+def make_revision(actor, item):
+    from compliance.models import SCFCatalogRelease
+
+    catalog, _ = SCFCatalogRelease.objects.get_or_create(
+        version="catalog-versions",
+        defaults={"source_hash": "a" * 64, "source_name": "fixture.csv", "imported_by": actor},
+    )
+    revision = GuidingDocumentRevision.objects.create(
+        catalog_release=catalog,
+        document=item,
+        revision=item.revisions.count() + 1,
+        title="Guidance",
+        summary="Summary",
+        issuer="Issuer",
+        reference="REF",
+        source_kind="LINK",
+        url="https://example.org/policy",
+        created_by=actor,
+    )
+
+    revision.state = "REVIEW"
+    revision.save()
+    item.revisions.filter(state="APPROVED").update(state="SUPERSEDED")
+    revision.state = "APPROVED"
+    revision.save()
+    return revision
+
+
+def make_version(actor, item, label="1.0"):
+    if isinstance(item, GuidingDocument):
+        return create_version(
+            actor=actor, target=item, label=label, guiding_revision=make_revision(actor, item)
+        )
+    return create_version(actor=actor, target=item, label=label)
+
+
+def test_item_tabs_and_version_context(client, actor, catalog_item):
+    field, item = catalog_item
+    client.force_login(actor)
+    url = item_url(field, item)
+    overview = client.get(url)
+    assert overview.status_code == 200
+    assert overview.context["catalog_tab"] == "overview"
+    assert overview.context["catalog_can_read"]
+    empty = client.get(url, {"tab": "versions"})
+    assert empty.status_code == 200
+    assert empty.context["version_page"].paginator.count == 0
+    version = make_version(actor, item)
+    listing = client.get(url, {"tab": "versions"})
+    assert list(listing.context["version_page"]) == [version]
+    detail = client.get(reverse("management:release-record", args=["versions", version.pk]))
+    assert detail.status_code == 200
+    assert detail.context["catalog_item"] == item
+    assert detail.context["catalog_tab"] == "versions"
+    assert detail.context["management_navigation"]["breadcrumbs"][-1]["url"] == url + "?tab=versions"
+    for form_url in [
+        listing.context["catalog_create_url"],
+        reverse("management:release-version-edit", args=[version.pk]),
+    ]:
+        response = client.get(form_url)
+        assert response.status_code == 200
+        assert response.context["form"].fields["target"].disabled
+        assert response.context["cancel_url"] == url + "?tab=versions"
+    legacy = client.get(
+        reverse("management:release-workspace", args=["versions"]), {"target": version.target_key, "page": 2}
+    )
+    assert legacy.status_code == 302
+    assert legacy.url == url + "?page=2&tab=versions"
+
+
+def test_item_creation_edit_and_tampering(client, actor, catalog_item):
+    field, item = catalog_item
+    client.force_login(actor)
+    origin = make_version(actor, item)
+    url = reverse("management:release-version-create") + f"?target={field}:{item.pk}"
+    data = {"label": "2.0", "notes": "Notes", "url": ""}
+    if field == "guiding_document":
+        data["guiding_revision"] = str(make_revision(actor, item).pk)
+    else:
+        data.update(
+            {f"content_{key}": value if value is not None else "" for key, value in origin.content.items()}
+        )
+    response = client.post(url, {**data, "target": "product:00000000-0000-0000-0000-000000000000"})
+    assert response.status_code == 404
+    response = client.post(url, data)
+    assert response.status_code == 302, getattr(response, "context", None) and response.context["form"].errors
+    version = ItemVersion.objects.get(label="2.0", **{field: item})
+    assert response.url == reverse("management:release-record", args=["versions", version.pk])
+    data["notes"] = "Edited notes"
+    response = client.post(reverse("management:release-version-edit", args=[version.pk]), data)
+    assert response.status_code == 302
+    version.refresh_from_db()
+    assert version.notes == "Edited notes"
+
+
+def test_item_pagination_and_availability(client, actor, catalog_item, unit):
+    field, item = catalog_item
+    client.force_login(actor)
+    first = make_version(actor, item)
+    for number in range(30):
+        make_version(actor, item, label=f"draft-{number:02}")
+    url = item_url(field, item)
+    response = client.get(url, {"tab": "versions", "page": 2, "q": "retained"})
+    assert list(response.context["version_page"]) == [first]
+    assert "q=retained" in response.context["version_page_query"]
+    for environment, audience in [("TEST", "Pilot"), ("PRODUCTION", "Public")]:
+        destination = DeploymentTarget.objects.create(unit=unit, environment=environment, audience=audience)
+        DeploymentState.objects.create(
+            target_environment=destination, installed=first, available=first, **{field: item}
+        )
+    overview = client.get(url)
+    assert len(overview.context["catalog_deployments"]) == 2
+    assert all(row.available_id == first.pk for row in overview.context["catalog_deployments"])
+
+
+def test_item_permissions_and_disabled_modules(client, actor, catalog_item):
+    field, item = catalog_item
+    client.force_login(actor)
+    version = make_version(actor, item)
+    url = item_url(field, item)
+    role = AccessRole.objects.get(pk="CATALOG_VERSIONS")
+    # Derive the capability prefix from the service contract.
+    from governance.services.releases import VERSION_CAP
+
+    prefix = VERSION_CAP.rsplit(".", 1)[0]
+    role.capabilities.remove(*Capability.objects.filter(code__in=[prefix + ".create", prefix + ".update"]))
+    response = client.get(url, {"tab": "versions"})
+    assert response.status_code == 200
+    assert not response.context["catalog_create_url"]
+    assert client.get(reverse("management:release-version-edit", args=[version.pk])).status_code == 403
+    role.capabilities.remove(*Capability.objects.filter(code__startswith=prefix + "."))
+    assert client.get(url, {"tab": "versions"}).status_code == 403
+    assert client.get(url).status_code == 200
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["releases"]})
+    assert client.get(url, {"tab": "versions"}).status_code == 403
+    if field != "technical_document":
+        assert client.get(url).status_code == 200
+
+
+def test_global_index_is_read_only_and_invalid_targets_fail(client, actor, catalog_item):
+    field, item = catalog_item
+    client.force_login(actor)
+    version = make_version(actor, item)
+    url = reverse("management:release-workspace", args=["versions"])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert not response.context["can_create"]
+    assert response.context["rows"][0]["version_label"] == version.label
+    for target in ["unknown:bad", field + ":bad", field + ":00000000-0000-0000-0000-000000000000"]:
+        assert client.get(url, {"target": target}).status_code == 404
+        assert client.get(reverse("management:release-version-create"), {"target": target}).status_code == 404
+
+
+def test_foreign_scope_and_item_module_are_enforced(client, actor, catalog_item, other_unit, user_factory):
+    from core.module_access import html_requirements
+
+    field, item = catalog_item
+    version = make_version(actor, item)
+    url = item_url(field, item)
+    outsider = user_factory(role=None)
+    RoleAssignment.objects.create(
+        user=outsider, role=AccessRole.objects.get(pk="CATALOG_VERSIONS"), unit=other_unit
+    )
+    client.force_login(outsider)
+    assert client.get(url, {"tab": "versions"}).status_code == 404
+    assert client.get(reverse("management:release-record", args=["versions", version.pk])).status_code == 404
+    assert (
+        client.get(reverse("management:release-version-create"), {"target": version.target_key}).status_code
+        == 404
+    )
+    client.force_login(actor)
+    route = TARGETS[field][0].split(":")[1]
+    modules = html_requirements("management", route)
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": list(modules)})
+    assert client.get(reverse("management:release-record", args=["versions", version.pk])).status_code == 403
+
+
+def test_version_navigation_rejects_mismatched_or_malformed_context(client, actor, catalog_item):
+    field, item = catalog_item
+    version = make_version(actor, item)
+    client.force_login(actor)
+    detail = reverse("management:release-record", args=["versions", version.pk])
+    create = reverse("management:release-version-create")
+    assert client.get(detail, {"target": "invalid"}).status_code == 404
+    assert client.get(detail, {"other": "invalid"}).status_code == 404
+    assert client.get(create, {"origin": "invalid"}).status_code == 404
+    assert client.get(create, {"origin": version.pk, "target": "invalid"}).status_code == 404
+
+
+def test_hidden_release_and_deployment_records_are_not_exposed(client, actor, catalog_item, unit):
+    from governance.release_models import Release, ReleaseItem
+    from governance.services.releases import EXECUTE_CAP, RELEASE_CAP
+
+    field, item = catalog_item
+    version = make_version(actor, item)
+    release = Release.objects.create(
+        code="HIDDEN",
+        title="Hidden release",
+        unit=unit,
+        owner=actor,
+        justification="Reason",
+        acceptance_criteria="Checks",
+        communication="Notify",
+        deployment_plan="Deploy",
+        rollback_plan="Restore",
+    )
+    ReleaseItem.objects.create(release=release, version=version)
+    destination = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Hidden audience")
+    DeploymentState.objects.create(target_environment=destination, installed=version, **{field: item})
+    role = AccessRole.objects.get(pk="CATALOG_VERSIONS")
+    for capability in [EXECUTE_CAP, RELEASE_CAP]:
+        role.capabilities.remove(
+            *Capability.objects.filter(code__startswith=capability.rsplit(".", 1)[0] + ".")
+        )
+    client.force_login(actor)
+    response = client.get(reverse("management:release-record", args=["versions", version.pk]))
+    assert response.status_code == 200
+    assert "Hidden release" not in response.content.decode()
+    overview = client.get(item_url(field, item))
+    assert not list(overview.context["catalog_deployments"])
+    assert "Hidden audience" not in overview.content.decode()

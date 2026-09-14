@@ -17,6 +17,7 @@ for (const width of [1440, 768, 390]) {
         const base = `/management/projects/${fixture.project}`;
         await page.goto(`${base}/edit/`);
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        await expect(page.locator('select[name="products"], select[name="services"]')).toHaveCount(0);
         const editor = page.locator('[data-project-catalog-links]');
         const item = editor.locator(`[data-catalog-item="${fixture.product}"]`);
         await item.evaluate(element => { element.open = true; });

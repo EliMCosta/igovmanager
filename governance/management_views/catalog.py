@@ -159,12 +159,18 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
     service = get_object_or_404(
         scope_queryset(Service.objects.select_related("unit", "owner"), request.user), pk=pk
     )
+    from governance.catalog_versions import item_context
+
+    catalog_context = item_context(request, "service", service)
+    if catalog_context["catalog_tab"] == "versions":
+        return render(request, "management/catalog_versions.html", catalog_context)
     visible_nodes = scoped_topology_nodes(request.user)
     processes = impacted_it_processes(service.topology_node, visible_nodes=visible_nodes)
     return render(
         request,
         "management/service_detail.html",
         {
+            **catalog_context,
             "service": service,
             "processes": processes,
             "supporting_products": scope_queryset(

@@ -17061,7 +17061,7 @@ msgstr "instantáneas de aprobación"
 #: governance/release_models.py:390 governance/services/attention.py:75
 #: integrations/release_transport.py:320 integrations/release_transport.py:358
 msgid "Releases"
-msgstr "Comunicados"
+msgstr "Lanzamientos"
 
 #: governance/release_models.py:412
 msgid "Release item"
@@ -36945,3 +36945,24 @@ msgstr "Cambiar el enfoque restablece las vistas habilitadas y la programación 
 
 msgid "Return to tasks"
 msgstr "Volver a las tareas"
+
+msgid "All versions"
+msgstr "Todas las versiones"
+
+msgid "Version availability"
+msgstr "Disponibilidad de versiones"
+
+msgid "No versions yet."
+msgstr "Todavía no hay versiones."
+
+msgid "No confirmed version availability."
+msgstr "No hay disponibilidad de versión confirmada."
+
+msgid "Project contributions"
+msgstr "Contribuciones del proyecto"
+
+msgid "Select the versions and releases this project contributes to. Products and services are linked automatically."
+msgstr "Seleccione las versiones y los lanzamientos a los que contribuye este proyecto. Los productos y servicios se vinculan automáticamente."
+
+msgid "Link this item without a version"
+msgstr "Vincular este elemento sin una versión"

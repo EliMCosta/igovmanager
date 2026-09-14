@@ -41,7 +41,7 @@ class CatalogLinksWidget(forms.Widget):
         selected = {str(row["version"]): {str(pk) for pk in row.get("releases", [])} for row in (value or [])}
         items = deepcopy(self.items)
         for item in items:
-            item["selected"] = False
+            item["selected"] = item["item_only"]
             for version in item["versions"]:
                 version["selected"] = version["id"] in selected
                 item["selected"] |= version["selected"]
@@ -55,7 +55,7 @@ class CatalogLinksField(forms.Field):
     widget = CatalogLinksWidget
 
     def __init__(self, **kwargs):
-        super().__init__(required=False, label=gettext_lazy("Versions and releases"), **kwargs)
+        super().__init__(required=False, label=gettext_lazy("Project contributions"), **kwargs)
 
     def clean(self, value):
         # IDs and cross-record validity are rechecked inside the save transaction.
@@ -94,10 +94,32 @@ def configure_catalog_field(form, actor):
                 "releases": release_choices.get(version.pk, []),
             }
         )
+    project = form.instance
+    existing = not project._state.adding
+    linked = {
+        kind: set(str(pk) for pk in getattr(project, kind).values_list("pk", flat=True))
+        if existing
+        else set()
+        for kind in ("products", "services")
+    }
+    contributed = {
+        kind: set(
+            str(pk) for pk in project.version_links.values_list("version__" + kind[:-1] + "_id", flat=True)
+        )
+        if existing
+        else set()
+        for kind in ("products", "services")
+    }
     field.widget.items = [
         {
             "id": str(item.pk),
             "kind": kind,
+            "item_only": (
+                str(item.pk)
+                in (forms.SelectMultiple().value_from_datadict(form.data, {}, "version_links_" + kind) or [])
+                if form.is_bound
+                else str(item.pk) in linked[kind] - contributed[kind]
+            ),
             "label": item.name,
             "owner": item.owner.get_full_name() or item.owner.username if item.owner else gettext("No owner"),
             "versions": by_item.get((kind, str(item.pk)), []),

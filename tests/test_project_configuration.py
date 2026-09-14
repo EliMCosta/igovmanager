@@ -61,7 +61,8 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     assert response.status_code == 200
     body = response.content.decode()
     assert 'name="product_manager"' not in body
-    assert 'name="services"' in body and 'name="okr_enabled"' in body
+    assert 'name="services"' not in body and 'name="okr_enabled"' in body
+    assert "data-project-catalog-links" in body
     assert "data-project-tabs" in body and 'aria-current="page"' in body
     navigation = body.split("data-project-tabs", 1)[1].split("</nav>", 1)[0]
     assert re.findall(r'href="([^"]+)"', navigation)[-2:] == [
@@ -146,7 +147,7 @@ def test_hidden_links_preserved_and_not_exposed(setup_project, other_unit, user_
     client.force_login(actor)
     data = client.get(f"/api/v1/projects/{project.pk}/").json()
     assert data["services"] == [] and data["product_managers"] == []
-    assert hidden.pk not in ProjectForm(instance=project, actor=actor).fields[
+    assert hidden.pk not in ProjectForm(instance=project, actor=actor).catalog_item_fields[
         "services"
     ].queryset.values_list("pk", flat=True)
     assert not can_view_project_detail(other, project)
@@ -273,7 +274,8 @@ def test_settings_post_and_audit(setup_project, client):
         "planned_start": "2026-01-01",
         "planned_end": "2027-12-31",
         "okr_enabled": "on",
-        "services": [str(service.pk)],
+        "version_links_present": "1",
+        "version_links_services": [str(service.pk)],
     }
     response = client.post(reverse("management:project-edit", args=[project.pk]), values)
     assert response.status_code == 302

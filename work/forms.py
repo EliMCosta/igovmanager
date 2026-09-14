@@ -74,7 +74,7 @@ class ProjectForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Products, services, versions and releases"),
-            "fields": ("products", "services", "version_links"),
+            "fields": ("version_links",),
         },
     )
     field_presentation = {
@@ -170,6 +170,7 @@ class ProjectForm(StyledModelForm):
             self.fields.pop("kanban_enabled")
         self.actor = actor
         configure_catalog_field(self, actor)
+        self.catalog_item_fields = {name: self.fields.pop(name) for name in ("products", "services")}
         self.fields["okr_enabled"].help_text = gettext(
             "Disabling preserves existing records for consultation."
         )
@@ -196,14 +197,36 @@ class ProjectForm(StyledModelForm):
                 values.update(defaults)
         if not values.get("default_scheduling_mode"):
             values["default_scheduling_mode"] = self.instance.default_scheduling_mode
+        editable = {v["id"] for item in self.fields["version_links"].widget.items for v in item["versions"]}
+        if values.get("version_links") is not None:
+            selected_versions = {row["version"] for row in values["version_links"]}
+            for kind, field in self.catalog_item_fields.items():
+                selected_items = set(
+                    forms.SelectMultiple().value_from_datadict(self.data, {}, "version_links_" + kind) or []
+                )
+                selected_items.update(
+                    item["id"]
+                    for item in self.fields["version_links"].widget.items
+                    if item["kind"] == kind
+                    and any(version["id"] in selected_versions for version in item["versions"])
+                )
+                # A contribution outside this editor remains attached to its parent item.
+                if not self.instance._state.adding:
+                    retained = self.instance.version_links.exclude(version_id__in=editable).values_list(
+                        "version__" + kind[:-1] + "_id", flat=True
+                    )
+                    selected_items.update(
+                        str(pk) for pk in field.queryset.filter(pk__in=retained).values_list("pk", flat=True)
+                    )
+                try:
+                    values[kind] = field.clean(list(selected_items))
+                except forms.ValidationError as exc:
+                    self.add_error("version_links", exc)
         if values.get("version_links") is None:
             values.pop("version_links", None)
         elif not self.instance._state.adding:
             from .catalog_links import configuration_links
 
-            editable = {
-                v["id"] for item in self.fields["version_links"].widget.items for v in item["versions"]
-            }
             values["version_links"].extend(
                 row
                 for row in configuration_links(self.instance, self.actor)

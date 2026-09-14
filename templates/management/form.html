@@ -4,10 +4,12 @@
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+{% include "management/_catalog_version_heading.html" %}
 <div class="content-heading">
   <div><h1>{{ title }}</h1><p>{% if description %}{{ description }} {% endif %} {% translate "Required fields are marked with an asterisk (*)." %}</p></div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_catalog_version_tabs.html" %}
 
 <div class="panel form-panel">
   {% form_layout form form_sections as layout %}

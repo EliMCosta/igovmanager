@@ -104,14 +104,19 @@ def portfolio_detail(request, pk, *, kind):
     record = get_object_or_404(
         scope_queryset(model.objects.select_related("unit", "owner"), request.user), pk=pk
     )
+    from governance.catalog_versions import item_context
+
+    catalog_context = item_context(request, kind.replace("-", "_"), record)
+    if catalog_context["catalog_tab"] == "versions":
+        return render(request, "management/catalog_versions.html", catalog_context)
     visible = scoped_topology_nodes(request.user)
     node = record.topology_node
     edges = TopologyEdge.objects.filter(
         Q(source=node) | Q(target=node), source__in=visible, target__in=visible
     ).select_related("source", "target")
     context = {
+        **catalog_context,
         "record": record,
-        "version_target": kind.replace("-", "_"),
         "title": title,
         "is_product": kind == "product",
         "edges": edges,

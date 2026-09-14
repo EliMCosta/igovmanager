@@ -336,6 +336,11 @@ def _latest_approved_measurements_by_year(indicator_ids: list) -> dict:
 @login_required
 def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
     item = _guiding_document_for_user(request, pk)
+    from governance.catalog_versions import item_context
+
+    catalog_context = item_context(request, "guiding_document", item)
+    if catalog_context["catalog_tab"] == "versions":
+        return render(request, "management/catalog_versions.html", catalog_context)
     revisions = list(
         item.revisions.select_related(
             "catalog_release",
@@ -449,6 +454,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         request,
         "management/guiding_document_detail.html",
         {
+            **catalog_context,
             "item": item,
             "selected_revision": selected_revision,
             "display_revision": selected_revision or item.current_revision,

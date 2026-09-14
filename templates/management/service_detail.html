@@ -2,7 +2,6 @@
 {% load i18n %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
-{% module_link "management:release-workspace" hide %}<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4"><a class="ui-tab" href="{% url 'management:release-workspace' 'versions' %}?target=service:{{ service.pk }}">{% translate "Versions and releases" %}</a><a class="ui-tab" href="{% url 'management:release-version-create' %}?target=service:{{ service.pk }}">{% translate "Develop new version" %}</a></nav>{% endmodule_link %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="flex gap-2">
@@ -11,6 +10,8 @@
   </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_catalog_version_tabs.html" %}
+{% include "management/_catalog_availability.html" %}
 
 <div class="panel">
   <section class="detail-section" aria-labelledby="service-description-title">

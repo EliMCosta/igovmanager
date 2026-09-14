@@ -10,7 +10,16 @@ from django.test import Client
 from django.utils import timezone
 
 from core.models import AccessRole, Capability, OrganizationUnit, RoleAssignment
-from governance.models import ChangeAssessment, Product, ReferenceValue, Service
+from governance.catalog_versions import item_url
+from governance.models import (
+    Application,
+    ChangeAssessment,
+    ConfigurationItem,
+    GuidingDocument,
+    Product,
+    ReferenceValue,
+    Service,
+)
 from governance.release_api import upload_artifact
 from governance.release_models import (
     DeploymentTarget,
@@ -148,11 +157,33 @@ for position, environment, audience, title in [
         StageItem.objects.create(stage=stage, item=item)
     stages.append(str(stage.pk))
     targets.append(str(target.pk))
+application = Application.objects.create(
+    name="Catalog application", description="Application description", unit=unit, owner=actor
+)
+configuration_item = ConfigurationItem.objects.create(
+    name="Catalog configuration item", description="Configuration description", unit=unit, owner=actor
+)
+guiding_document = GuidingDocument.objects.create(
+    code=f"GUIDE-{suffix}", kind="POLICY", unit=unit, owner=actor
+)
+
+catalog_items = [
+    {"url": item_url(field, item), "field": field, "pk": str(item.pk)}
+    for field, item in [
+        ("product", product),
+        ("service", service),
+        ("application", application),
+        ("configuration_item", configuration_item),
+        ("technical_document", manual),
+        ("guiding_document", guiding_document),
+    ]
+]
 client = Client()
 client.force_login(actor)
 print(
     json.dumps(
         {
+            "catalog_items": catalog_items,
             "session": client.session.session_key,
             "actor": actor.pk,
             "release": str(release.pk),

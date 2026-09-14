@@ -718,9 +718,7 @@ def test_guiding_document_links_to_its_versions(release_actor, unit, client):
     client.force_login(release_actor)
     response = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
     assert response.status_code == 200
-    url = (
-        reverse("management:release-workspace", args=["versions"]) + f"?target=guiding_document:{document.pk}"
-    )
+    url = reverse("management:guiding-document-detail", args=[document.pk]) + "?tab=versions"
     assert f'href="{url}"' in response.content.decode()
     assert client.get(url).status_code == 200
 

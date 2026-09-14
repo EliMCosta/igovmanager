@@ -306,7 +306,6 @@ def test_settings_atomic_validation_and_no_javascript_submission(catalog_project
         "priority": "NORMAL",
         "planned_start": project.planned_start.isoformat(),
         "planned_end": project.planned_end.isoformat(),
-        "products": [str(s["new"].product_id)],
         "version_links_present": "1",
         "version_links_versions": [str(s["old"].pk)],
         "version_links_releases_" + str(s["old"].pk): [str(s["release"].pk)],
@@ -323,6 +322,52 @@ def test_settings_atomic_validation_and_no_javascript_submission(catalog_project
         response.context["form"].errors if response.context else response.content
     )
     assert configuration_links(project, s["actor"]) == selection(s)
+
+
+@pytest.mark.parametrize("item_only", [False, True])
+def test_unified_settings_derive_and_remove_item_links(catalog_project, client, item_only):
+    s, project = catalog_project
+    client.force_login(s["actor"])
+    url = reverse("management:project-edit", args=[project.pk])
+    response = client.get(url)
+    form = response.context["form"]
+    assert "products" not in form.fields and "services" not in form.fields
+    values = {
+        "title": project.title,
+        "description": project.description,
+        "manager": s["actor"].pk,
+        "manager_role": "PROJECT_MANAGER",
+        "approach": "TRADITIONAL",
+        "priority": "NORMAL",
+        "planned_start": project.planned_start.isoformat(),
+        "planned_end": project.planned_end.isoformat(),
+        "version_links_present": "1",
+    }
+    key = "version_links_products" if item_only else "version_links_versions"
+    values[key] = [str(s["new"].product_id if item_only else s["new"].pk)]
+    response = client.post(url, values)
+    assert response.status_code == 302, response.context["form"].errors
+    assert project.products.filter(pk=s["new"].product_id).exists()
+    assert project.version_links.exists() is not item_only
+    editor = client.get(url).context["form"].fields["version_links"].widget
+    item = next(item for item in editor.items if item["id"] == str(s["new"].product_id))
+    assert item["item_only"] is item_only
+    values.pop(key)
+    assert client.post(url, values).status_code == 302
+    assert not project.products.exists()
+    assert not project.version_links.exists()
+
+
+def test_omitted_editor_preserves_portfolio_memberships(catalog_project, client):
+    s, project = catalog_project
+    save_links(s, project)
+    from django.http import QueryDict
+
+    form = ProjectForm(data=QueryDict(""), instance=project, actor=s["actor"])
+    form.is_valid()
+    assert "products" not in form.cleaned_data
+    assert "services" not in form.cleaned_data
+    assert "version_links" not in form.cleaned_data
 
 
 @pytest.mark.django_db(transaction=True)

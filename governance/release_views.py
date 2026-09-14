@@ -1,5 +1,7 @@
 """Server-rendered release workspace using the same services as the API."""
 
+from uuid import UUID
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -17,6 +19,13 @@ from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.localization import localized_date
 from governance import release_api as api
+from governance.catalog_versions import (
+    TARGETS,
+    item_context,
+    related_version,
+    resolve_target,
+    version_context,
+)
 from governance.forms import FIELD_LABELS
 from governance.release_models import (
     TARGET_FIELDS,
@@ -35,7 +44,7 @@ from work.release_models import ReleaseDelivery, VersionProject
 
 RESOURCES = {
     "releases": (Release, api.ReleaseSerializer, gettext_lazy("Launches")),
-    "versions": (ItemVersion, api.VersionSerializer, gettext_lazy("Versions")),
+    "versions": (ItemVersion, api.VersionSerializer, gettext_lazy("All versions")),
     "documents": (TechnicalDocument, api.DocumentSerializer, gettext_lazy("Technical documents")),
     "targets": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
     "executors": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
@@ -66,6 +75,11 @@ def row_data(kind, obj):
     else:
         label = str(obj)
     return {
+        **(
+            {"target": obj.target, "target_type": TARGETS[obj.target_field][1], "version_label": obj.label}
+            if kind == "versions"
+            else {}
+        ),
         "label": label,
         "url": detail_url(kind, obj),
         "state": obj.get_state_display() if hasattr(obj, "get_state_display") else "",
@@ -85,8 +99,6 @@ def workspace(request, kind="releases"):
     queryset = api.scoped(request.user, model)
     query = request.GET.get("q", "").strip()
     if request.GET.get("project") and kind in {"releases", "versions"}:
-        from uuid import UUID
-
         from work.permissions import project_queryset_for_user
 
         try:
@@ -108,13 +120,17 @@ def workspace(request, kind="releases"):
             ).distinct()
     if kind == "versions":
         if request.GET.get("target"):
-            field, _, pk = request.GET["target"].partition(":")
-            if field not in TARGET_FIELDS:
-                raise Http404
-            queryset = queryset.filter(**{field: pk})
+            field, target = resolve_target(request, request.GET["target"])
+            context = item_context(request, field, target, version_screen=True)
+            query = request.GET.copy()
+            query.pop("target", None)
+            query["tab"] = "versions"
+            return redirect(context["catalog_overview_url"] + "?" + query.urlencode())
         if request.GET.get("project"):
             queryset = queryset.filter(project_links__project_id=request.GET["project"])
-    page = Paginator(queryset.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    if kind == "versions":
+        queryset = queryset.select_related(*TARGET_FIELDS)
+    page = Paginator(queryset.order_by("-created_at", "-pk"), 30).get_page(request.GET.get("page"))
     stages = (
         api.scoped(request.user, ReleaseStage).order_by("planned_start")[:100] if kind == "releases" else []
     )
@@ -135,7 +151,8 @@ def workspace(request, kind="releases"):
             ],
             "states": Release.State.choices,
             "selected_state": request.GET.get("state", ""),
-            "can_create": has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "create"),
+            "can_create": kind != "versions"
+            and has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "create"),
         },
     )
 
@@ -190,6 +207,28 @@ def edit_record(request, kind, pk=None):
     form = edit_form(
         model, serializer_class, request.user, request.POST or None, request.FILES or None, instance, initial
     )
+    contextual_version = related_version(instance) if instance else None
+    if not instance and kind in {"dependencies", "projects", "deliveries"}:
+        parameter, related_model = {
+            "dependencies": ("source", ItemVersion),
+            "projects": ("version", ItemVersion),
+            "deliveries": ("contribution", VersionProject),
+        }[kind]
+        if key := request.GET.get(parameter):
+            try:
+                key = UUID(key)
+            except ValueError as exc:
+                raise Http404 from exc
+            parent = get_object_or_404(api.scoped(request.user, related_model), pk=key)
+            contextual_version = related_version(parent)
+    catalog_context = version_context(request, contextual_version) if contextual_version else {}
+    if contextual_version and kind in {"dependencies", "projects", "deliveries"}:
+        parameter = {"dependencies": "source", "projects": "version", "deliveries": "contribution"}[kind]
+        bound_pk = getattr(instance, f"{parameter}_id") if instance else key
+        if request.method == "POST" and request.POST.get(parameter, str(bound_pk)) != str(bound_pk):
+            raise Http404
+        form.fields[parameter].initial = bound_pk
+        form.fields[parameter].disabled = True
     # Preserve a write-only secret before ModelForm's model validation.
     if request.method == "POST" and kind == "executors" and instance and not request.POST.get("secret"):
         data = request.POST.copy()
@@ -223,9 +262,12 @@ def edit_record(request, kind, pk=None):
         {
             "title": (gettext("Edit") if pk else gettext("New")) + f" · {title}",
             "form": form,
-            "cancel_url": detail_url(kind, instance)
+            "cancel_url": detail_url("versions", contextual_version)
+            if contextual_version
+            else detail_url(kind, instance)
             if instance
             else reverse("management:release-workspace", args=[kind]),
+            **catalog_context,
         },
     )
 
@@ -233,33 +275,58 @@ def edit_record(request, kind, pk=None):
 @login_required
 def version_edit(request, pk=None):
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk) if pk else None
+    if request.GET.get("origin"):
+        try:
+            UUID(request.GET["origin"])
+        except ValueError as exc:
+            raise Http404 from exc
     origin = (
         get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.GET["origin"])
         if request.GET.get("origin")
         else None
     )
     selection = (
-        version.target_key
-        if version
-        else origin.target_key
-        if origin
-        else request.POST.get("target") or request.GET.get("target") or ""
+        version.target_key if version else origin.target_key if origin else request.GET.get("target", "")
     )
+    if version and origin and version.target_key != origin.target_key:
+        raise Http404
+    if selection and request.GET.get("target", selection) != selection:
+        raise Http404
+    if request.method == "POST" and request.POST.get("target", selection) != selection:
+        raise Http404
     choices, targets = [], {}
-    for name in TARGET_FIELDS:
-        model = ItemVersion._meta.get_field(name).related_model
-        for target in api.scoped(request.user, model):
-            key = f"{name}:{target.pk}"
-            targets[key] = target
-            label = {
-                "product": gettext("Product"),
-                "service": gettext("Service"),
-                "application": gettext("Application"),
-                "configuration_item": gettext("Configuration Item"),
-                "technical_document": gettext("Technical document"),
-                "guiding_document": gettext("Reference document"),
-            }[name]
-            choices.append((key, f"{label} · {target}"))
+    catalog_context = {}
+    if selection:
+        field_name, target = resolve_target(request, selection)
+        catalog_context = item_context(request, field_name, target, version_screen=True)
+        from core.permissions import has_action_capability
+
+        if not has_action_capability(
+            request.user,
+            services.VERSION_CAP,
+            "update" if version else "create",
+            unit_id=str(target.unit_id or ""),
+        ):
+            raise PermissionDenied
+        if version and version.state != ItemVersion.State.DRAFT:
+            raise PermissionDenied
+        targets[selection] = target
+        choices.append((selection, f"{TARGETS[field_name][1]} · {target}"))
+    else:
+        if request.method == "POST":
+            raise Http404
+        from core.module_access import availability_for_request
+        from core.permissions import has_action_capability
+
+        for name, (route, label) in TARGETS.items():
+            if not availability_for_request(request).route_enabled(route):
+                continue
+            model = ItemVersion._meta.get_field(name).related_model
+            for target in api.scoped(request.user, model):
+                if has_action_capability(
+                    request.user, services.VERSION_CAP, "create", unit_id=str(target.unit_id or "")
+                ):
+                    choices.append((f"{name}:{target.pk}", f"{label} · {target}"))
 
     class VersionForm(forms.Form):
         target = forms.ChoiceField(label=gettext("Catalog item"), choices=choices)
@@ -273,7 +340,7 @@ def version_edit(request, pk=None):
     target = targets.get(selection)
     initial = {"target": selection}
     form = VersionForm(request.POST or None, request.FILES or None, initial=initial)
-    if version or origin:
+    if target:
         form.fields["target"].disabled = True
     if target:
         field_name = selection.split(":")[0]
@@ -355,7 +422,8 @@ def version_edit(request, pk=None):
         {
             "title": gettext("Edit Version") if pk else gettext("New version"),
             "form": form,
-            "cancel_url": reverse("management:release-workspace", args=["versions"]),
+            "cancel_url": catalog_context["catalog_versions_url"],
+            **catalog_context,
         },
     )
 
@@ -374,6 +442,12 @@ def record_detail(request, kind="releases", pk=None):
         "groups": groups,
         "actions": actions,
     }
+    if kind == "documents":
+        context.update(item_context(request, "technical_document", obj))
+        if context["catalog_tab"] == "versions":
+            return render(request, "management/catalog_versions.html", context)
+    elif contextual_version := related_version(obj):
+        context.update(version_context(request, contextual_version))
     if kind == "releases":
         for child_kind, queryset, parameter in (
             ("items", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
@@ -453,6 +527,10 @@ def record_detail(request, kind="releases", pk=None):
             api.scoped(request.user, ItemVersion).filter(**obj.target_values()).exclude(pk=obj.pk)
         )
         if request.GET.get("other"):
+            try:
+                UUID(request.GET["other"])
+            except ValueError as exc:
+                raise Http404 from exc
             other = get_object_or_404(context["comparison_choices"], pk=request.GET["other"])
             context["comparison"] = [
                 (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), other.content[key], value)
@@ -490,22 +568,14 @@ def record_detail(request, kind="releases", pk=None):
             actions.append(("approve-version", gettext("Approve version"), False))
         if obj.state != "RETIRED" and not obj.installed_at.exists() and not obj.available_at.exists():
             actions.append(("retire", gettext("Remove Version"), False))
-        context["new_version_url"] = reverse("management:release-version-create") + f"?origin={obj.pk}"
+        context["new_version_url"] = (
+            reverse("management:release-version-create") + f"?origin={obj.pk}"
+            if context["catalog_create_url"]
+            else ""
+        )
         context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
         context["download_url"] = (
             reverse("management:release-version-download", args=[obj.pk]) if obj.file else ""
-        )
-    elif kind == "documents":
-        groups.append(
-            {
-                "title": gettext_lazy("Document Versions"),
-                "rows": [
-                    row_data("versions", row)
-                    for row in api.scoped(request.user, ItemVersion).filter(technical_document=obj)
-                ],
-                "create": reverse("management:release-version-create")
-                + f"?target=technical_document:{obj.pk}",
-            }
         )
     elif kind == "projects":
         groups.append(
@@ -633,6 +703,8 @@ def record_action(request, kind, pk, operation):
     if kind not in RESOURCES:
         raise Http404
     obj = get_object_or_404(api.scoped(request.user, RESOURCES[kind][0]), pk=pk)
+    if contextual_version := related_version(obj):
+        version_context(request, contextual_version)
     allowed = {
         ("releases", "close"): (services.close_release, "release", True),
         ("releases", "cancel"): (services.cancel_release, "release", True),
@@ -670,6 +742,7 @@ def record_action(request, kind, pk, operation):
 @login_required
 def version_download(request, pk):
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    version_context(request, version)
     if not version.file:
         raise Http404
     from django.http import HttpResponse
@@ -696,6 +769,7 @@ def project_create(request, pk):
     from work.services import create_project
 
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    catalog_context = version_context(request, version)
     form = ProjectForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
         try:
@@ -715,5 +789,6 @@ def project_create(request, pk):
             "title": format_lazy(gettext_lazy("New project · {value0}"), value0=f"{version}"),
             "form": form,
             "cancel_url": detail_url("versions", version),
+            **catalog_context,
         },
     )

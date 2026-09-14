@@ -2,9 +2,10 @@
 {% load i18n %}
 {% block title %}{{ record.name }}{% endblock %}
 {% block content %}
-{% module_link "management:release-workspace" hide %}<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4"><a class="ui-tab" href="{% url 'management:release-workspace' 'versions' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Versions and releases" %}</a><a class="ui-tab" href="{% url 'management:release-version-create' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Develop new version" %}</a></nav>{% endmodule_link %}
 <div class="content-heading"><div><span class="eyebrow text-primary">{{ title }}</span><h1>{{ record.name }}</h1><p>{{ record.unit }}</p></div>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{{ edit_url }}">{% translate "Edit" %}</a>{% endif %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_catalog_version_tabs.html" %}
+{% include "management/_catalog_availability.html" %}
 
 <section class="panel"><h2>{% translate "Description" %}</h2><p class="detail-prose">{{ record.description|linebreaksbr }}</p><dl class="detail-grid"><div><dt>{% translate "Owner" %}</dt><dd>{{ record.owner|default:"—" }}</dd></div><div><dt>{% translate "Criticality" %}</dt><dd>{{ record.get_criticality_display }}</dd></div><div><dt>{% translate "Lifecycle" %}</dt><dd>{{ record.get_lifecycle_display }}</dd></div><div><dt>{% translate "Public" %}</dt><dd>{{ record.audience|default:"—" }}</dd></div></dl>
 {% if is_product %}<h2>{% translate "Purpose" %}</h2><p>{{ record.purpose|linebreaksbr }}</p><h2>{% translate "Expected results" %}</h2><p>{{ record.expected_results|linebreaksbr }}</p>{% else %}<h2>{% translate "Operation and support" %}</h2><dl class="detail-grid"><div><dt>{% translate "Schedule" %}</dt><dd>{{ record.service_hours|default:"—" }}</dd></div><div><dt>{% translate "Support" %}</dt><dd>{{ record.support_contact|default:"—" }}</dd></div><div><dt>{% translate "Target availability" %}</dt><dd>{{ record.availability_target|default_if_none:"—" }}%</dd></div><div><dt>{% translate "RTO / RPO" %}</dt><dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd></div></dl>{% endif %}</section>
