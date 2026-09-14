@@ -270,6 +270,10 @@ Os volumes nomeados permanecem após os testes para inspeção. Isso inclui banc
 podman compose -f compose.acceptance.yml down -v
 ```
 
+O projeto de aceite se chama `govtic-acceptance`, com rede `govtic-acceptance_default`, separado da pilha de produção. `-p` e `COMPOSE_PROJECT_NAME` substituem esse nome; use o mesmo projeto ao subir e derrubar a pilha. Ambientes antigos criados como `govtic` precisam ser encerrados com `podman compose -p govtic -f compose.acceptance.yml down -v` antes da primeira subida com o novo nome.
+
+Para comandos auxiliares, use `podman compose -f compose.acceptance.yml exec web ...` ou `podman compose -f compose.acceptance.yml run --rm --no-deps web ...`. Não deixe contêineres criados manualmente com `podman run --network ...` conectados à rede: eles não pertencem ao projeto e impedem sua remoção mesmo após `down`. Encerre esses auxiliares antes do reset; `--remove-orphans` não inclui contêineres sem os rótulos do projeto Compose.
+
 ## Pilha completa com Podman
 
 A implantação de produção usa web/worker sem privilégios de proprietário, migrações explícitas, OpenTelemetry via OTLP/HTTPS e backups Restic em RustFS externo. Configure `.env.example` em um arquivo protegido, imagens por digest, senhas distintas, TLS e endpoints reais conforme [Operação](docs/operations.md).

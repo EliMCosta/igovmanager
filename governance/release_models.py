@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
@@ -424,12 +424,21 @@ class ReleaseItem(ValidatedRecord):
     def __str__(self):
         return f"{self.release.code} · {self.version}"
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from governance.services.releases import lock_releases
+
+        lock_releases()
+        return super().save(*args, **kwargs)
+
     def clean(self):
         if not self.release_id or not self.version_id:
             return
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and previous.release_id != self.release_id:
             raise ValidationError(gettext("The bond to release is unchangeable."))
+        if previous and previous.version_id != self.version_id and self.project_links.exists():
+            raise ValidationError(gettext("Remove project links before changing the release version."))
         if (
             previous
             and previous.version_id != self.version_id

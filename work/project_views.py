@@ -4,7 +4,6 @@ from uuid import UUID
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Sum
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -31,7 +30,7 @@ from .models import (
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
 from .project_configuration import OKR_RESOURCES, portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
-from .project_queries import checkin_results, cost_totals, workspace_data
+from .project_queries import checkin_results, cost_totals, project_scope_rows, workspace_data
 from .project_services import (
     RESOURCE_MODELS,
     ProjectConflict,
@@ -160,15 +159,6 @@ def workspace(request, pk, tab):
         row["priority_label"] = WorkPriority(row["priority"]).label
         row["assignee_initials"] = "".join(word[0] for word in row["assignee_name"].split()[:2]).upper()
         row["url"] = reverse("management:task-detail", args=[row["id"]])
-    if tab == "trabalho":
-        costs = {
-            str(item["delivery_id"]): item
-            for item in project.costs.filter(delivery_id__in=[row["id"] for row in rows])
-            .values("delivery_id")
-            .annotate(estimated=Sum("estimated"), actual=Sum("actual"))
-        }
-        for row in rows:
-            row["costs"] = costs.get(row["id"])
     scheduled_rows = [row for row in rows if row["start"] and row["end"]]
     scheduled_ids = {row["id"] for row in scheduled_rows}
     visible_ids = {row["id"] for row in rows}
@@ -216,7 +206,7 @@ def workspace(request, pk, tab):
             request.user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
         ),
         "rows": rows,
-        "scope_rows": [row for row in rows if row["type"] == "PACKAGE"],
+        "scope_rows": project_scope_rows(project, rows),
         "execution_rows": [
             {
                 **row,

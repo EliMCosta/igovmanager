@@ -171,6 +171,83 @@ def test_empty_groups_and_empty_delivery(ppm):
     assert data.row(project)["metrics"]["deliveries_done"] == 0
 
 
+@pytest.mark.parametrize(
+    "status,task_status,end_days,task_days,expected",
+    [
+        ("ACTIVE", "DONE", 7, None, "ON_TRACK"),
+        ("ACTIVE", "TODO", 7, None, "ATTENTION"),
+        ("ACTIVE", "BLOCKED", 30, None, "ATTENTION"),
+        ("ACTIVE", "DONE", -1, None, "OVERDUE"),
+        ("ACTIVE", "TODO", 30, -1, "OVERDUE"),
+        ("ACTIVE", "DONE", 30, -1, "ON_TRACK"),
+        ("COMPLETED", "DONE", -1, -1, "COMPLETED"),
+        ("CANCELLED", "CANCELLED", -1, -1, "CANCELLED"),
+    ],
+)
+def test_project_list_health_filter_matches_display(ppm, client, status, task_status, end_days, task_days, expected):
+    actor, project, _, _, _, _ = ppm
+    today = timezone.localdate()
+    Project.objects.filter(pk=project.pk).update(
+        status=status, planned_start=today - timedelta(days=30), planned_end=today + timedelta(days=end_days)
+    )
+    project.refresh_from_db()
+    Task.objects.create(
+        project=project,
+        parent=project.tasks.get(),
+        title="Health regression activity",
+        structure_type="ACTIVITY",
+        status=task_status,
+        due_date=today + timedelta(days=task_days) if task_days is not None else None,
+        assignee=actor,
+        created_by=actor,
+    )
+    assert project.health == expected
+    assert ManagementData(actor).project_metrics[project.pk]["automatic_health"] == expected
+    client.force_login(actor)
+    for health in ("ON_TRACK", "ATTENTION", "OVERDUE", "ACTION_REQUIRED"):
+        response = client.get(
+            reverse("management:project-list"), {"status": status, "automatic_health": health}
+        )
+        assert response.status_code == 200
+        matches = expected in {"ATTENTION", "OVERDUE"} if health == "ACTION_REQUIRED" else expected == health
+        assert [record.pk for record in response.context["page"]] == ([project.pk] if matches else [])
+        if matches:
+            assert response.context["page"][0].health == expected
+
+
+@pytest.mark.parametrize("kind", ["products", "services"])
+def test_project_description_search_respects_portfolio_ownership(ppm, client, user_factory, unit, other_unit, kind):
+    from governance.models import Product, Service, ServiceType
+    from work.permissions import can_view_project_detail
+
+    actor, project, _, _, _, role = ppm
+    owner = user_factory(role=role)
+    summary_reader = user_factory(role=role)
+    outside_reader = user_factory(role=role, unit=other_unit)
+    Project.objects.filter(pk=project.pk).update(status="ACTIVE", description="unique-description-search")
+    project.refresh_from_db()
+    values = {"name": "Linked resource", "description": "Resource description", "unit": unit, "owner": owner}
+    resource = (
+        Product.objects.create(**values, purpose="Purpose", expected_results="Results")
+        if kind == "products"
+        else Service.objects.create(**values, service_type=ServiceType.BUSINESS)
+    )
+    getattr(project, kind).add(resource)
+    assert can_view_project_detail(owner, project)
+    for reader, expected in ((owner, [project.pk]), (summary_reader, []), (outside_reader, [])):
+        client.force_login(reader)
+        response = client.get(reverse("management:project-list"), {"q": "unique-description-search"})
+        assert response.status_code == 200
+        assert [record.pk for record in response.context["page"]] == expected
+    resource.owner = actor
+    resource.save(update_fields=["owner"])
+    client.force_login(owner)
+    response = client.get(reverse("management:project-list"), {"q": "unique-description-search"})
+    assert not response.context["page"].object_list
+    response = client.get(reverse("management:project-list"), {"q": project.code})
+    assert [record.pk for record in response.context["page"]] == [project.pk]
+
+
 def test_scope_summary_does_not_grant_task_access(ppm, user_factory, unit, other_unit):
     actor, project, program, portfolio, values, role = ppm
     reader = user_factory(role=role)
@@ -201,8 +278,11 @@ def test_dashboard_and_forms(ppm, client):
     client.force_login(actor)
     associate(actor=actor, parent=program, child=project)
     associate(actor=actor, parent=portfolio, child=program)
+    overview = reverse("management:ppm-dashboard")
+    response = client.get(overview, {"view": "gantt", "health": "ATTENTION"})
+    assert response.status_code == 302
+    assert response.url == f"{reverse('management:project-list')}?view=gantt&report_health=ATTENTION"
     for path in [
-        reverse("management:ppm-dashboard"),
         reverse("management:ppm-detail", args=["program", program.pk]),
         reverse("management:ppm-detail", args=["portfolio", portfolio.pk]),
         reverse("management:ppm-detail", args=["project", project.pk]),
@@ -211,6 +291,20 @@ def test_dashboard_and_forms(ppm, client):
             response = client.get(path, {"view": mode})
             assert response.status_code == 200
             assert b"Gest" in response.content
+    response = client.get(
+        reverse("management:project-list"),
+        {"status": "PLANNED", "program": program.pk},
+    )
+    assert response.status_code == 200
+    assert [record.pk for record in response.context["page"]] == [project.pk]
+    assert b"PPM-G1" in response.content and b"PPM-F1" in response.content
+    assert b"Relations and dependencies" not in response.content
+    gantt = client.get(
+        reverse("management:project-list"),
+        {"status": "PLANNED", "program": program.pk, "view": "gantt"},
+    )
+    assert gantt.status_code == 200
+    assert b'"code": "PPM-P1"' in gantt.content
     report_url = reverse("management:ppm-action", args=["project", project.pk, "report"])
     assert client.get(report_url).status_code == 405
     assert client.post(report_url, {"comment": "Novo informe", "health": "CRITICAL"}).status_code == 302
@@ -222,7 +316,11 @@ def test_dashboard_and_forms(ppm, client):
     assert response.status_code == 302, (
         response.context["form"].errors if response.context else response.content
     )
-    response = client.get(reverse("management:ppm-dashboard"), {"start": "2026-12-31", "end": "2026-01-01"})
+    response = client.get(
+        reverse("management:ppm-dashboard"),
+        {"start": "2026-12-31", "end": "2026-01-01"},
+        follow=True,
+    )
     assert response.status_code == 400
 
 

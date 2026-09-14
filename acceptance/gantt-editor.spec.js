@@ -26,7 +26,7 @@ async function setup(page, overrides = {}, edit = true) {
   const data = { project: "test", version: "base-version", actor: 1, can_edit: true, can_create: true, new_task_capabilities: { manage: true, execute: true, cancel: true, assign: true }, start: "2026-09-01", end: "2026-12-31", tasks, dependencies: [],
     users: [{ id: 1, label: "Equipe" }], roles: [], capabilities: [], ...overrides };
   await page.goto("about:blank");
-  await page.setContent(`<section class="project-timeline" style="--project-color: #287a73" data-project-viewport>
+  await page.setContent(`<section class="project-timeline" style="--project-color: #287a73" data-project-viewport data-gantt-columns-user="1" data-gantt-columns-project="test">
     <div class="project-view-toolbar"><h2>Cronograma</h2><div class="project-timeline-controls">
     <div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
     <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
@@ -48,6 +48,7 @@ async function setup(page, overrides = {}, edit = true) {
   await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });
   await page.addScriptTag({ path: "static/js/gantt-groups.js" });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
+  await page.addScriptTag({ path: "static/js/gantt-columns.js" });
   await page.addScriptTag({ path: "static/js/gantt-editor.js" });
   if (edit) await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
   return data;
@@ -453,3 +454,79 @@ for (const mode of ["consulta", "edição"]) {
     await expect(page.locator('.project-package-shadows')).toHaveCount(1);
   });
 }
+
+
+test("columns preserve draft selection and show undo/redo dates", async ({ page }) => {
+  await setup(page);
+  await select(page, "first");
+  await page.keyboard.press("Alt+ArrowRight");
+  const pending = await page.locator("[data-gantt-editor-message]").textContent();
+  await page.locator(".gantt-columns-menu summary").click();
+  await page.locator('[data-gantt-column="start"]').check();
+  const cell = page.locator('[data-gantt-row="first"] [data-gantt-column-cell="start"]');
+  const moved = await cell.textContent();
+  await expect(page.locator('[data-gantt-row="first"]')).toHaveClass(/is-selected/);
+  await expect(page.locator("[data-gantt-editor-message]")).toHaveText(pending);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-gantt-undo]").click();
+  await expect(cell).not.toHaveText(moved);
+  await page.locator("[data-gantt-redo]").click();
+  await expect(cell).toHaveText(moved);
+});
+
+test("all columns keep chart rows aligned in dark mode and after collapse", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await page.locator('.gantt-columns-menu summary').click();
+  for (const id of ['start', 'end', 'assignee', 'status', 'type']) await page.locator(`[data-gantt-column="${id}"]`).check();
+  await page.keyboard.press('Escape');
+  const row = await page.locator('[data-gantt-row="first"]').boundingBox();
+  const bar = await page.locator('.bar-wrapper[data-id="first"] .bar').boundingBox();
+  expect(Math.abs(row.y + row.height / 2 - bar.y - bar.height / 2)).toBeLessThan(2);
+  const list = page.locator('[data-gantt-list]');
+  await list.evaluate(el => { el.scrollLeft = 100; });
+  await page.locator('.gantt-columns-menu summary').click();
+  await page.locator('[data-gantt-column="progress"]').uncheck();
+  expect(await list.evaluate(el => el.scrollLeft)).toBe(100);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-hierarchy-all="collapse"]').click();
+  await expect(page.locator('[data-gantt-row]')).toHaveCount(1);
+  await page.locator('[data-hierarchy-all="expand"]').click();
+  await expect(page.locator('[data-gantt-row="first"] [data-gantt-column-cell]')).toHaveCount(5);
+  await page.screenshot({path:'/tmp/govtic-gantt-columns-dark.png'});
+});
+
+for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and editing at ${theme} theme`, async ({ page }) => {
+  await setup(page, {}, false);
+  await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
+  const width = () => page.locator('#project-gantt .gantt-container').evaluate(el => parseFloat(el.style.getPropertyValue('--gv-column-width')));
+  const zoomIn = page.locator('[data-gantt-zoom="0.25"]');
+  const zoomOut = page.locator('[data-gantt-zoom="-0.25"]');
+  const reset = page.locator('[data-gantt-zoom="0"]');
+  expect(await width()).toBe(140);
+  await zoomIn.click();
+  expect(await width()).toBe(175);
+  await expect(reset).toHaveText('125%');
+  await page.locator('[data-gantt-scale]').selectOption('Month');
+  expect(await width()).toBe(150);
+  await page.getByRole('button', { name: 'Editar Gantt', exact: true }).click();
+  expect(await width()).toBe(150);
+  await zoomIn.click();
+  expect(await width()).toBe(180);
+  await expect(page.locator('[data-gantt-review]')).toBeDisabled();
+  await expect(page.locator('.gantt-move-target').first()).toBeVisible();
+  await reset.click();
+  expect(await width()).toBe(120);
+  await zoomOut.click(); await zoomOut.click();
+  await expect(zoomOut).toBeDisabled();
+  expect(await width()).toBe(60);
+  for (let i = 0; i < 6; i++) await zoomIn.click();
+  await expect(zoomIn).toBeDisabled();
+  expect(await width()).toBe(240);
+  await reset.focus(); await page.keyboard.press('Enter');
+  expect(await width()).toBe(120);
+  await expect(page.locator('#project-gantt .tick.thick').first()).toHaveCSS('stroke-width', '1.2px');
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(zoomIn).toBeInViewport();
+  await page.screenshot({path: `test-results/gantt-zoom-${theme}.png`});
+});

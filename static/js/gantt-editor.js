@@ -189,6 +189,7 @@
       row.addEventListener("dblclick", event => { if (!event.ctrlKey && !connection) taskPanel(task.id); });
       list.append(row);
     }
+    root.ganttColumns?.render(list, rows);
     host.replaceChildren(); chart = null;
     if (!rows.length) {
       host.append(node("p", gettext("No item programmed in this selection. Use New task or select an item without programming."), { class: "p-3" }));
@@ -208,6 +209,7 @@
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
       is_weekend: day => !working(key(day)), holidays: { "var(--gov-bg-strong)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
     });
+    root.ganttZoom?.apply(chart);
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
       const task = current(wrapper.dataset.id), bar = wrapper.querySelector(".bar");
       wrapper.setAttribute("role", "button"); wrapper.setAttribute("tabindex", "0");
@@ -699,6 +701,7 @@
       const replacement = previous.cloneNode(true); previous.replaceWith(replacement);
       replacement.addEventListener("click", () => { collapsed = replacement.dataset.hierarchyAll === "collapse" ? new Set(tasks.filter(isGroup).map(task => task.id)) : new Set(); draw(); });
     }
+    if (root.ganttZoom) root.ganttZoom.redraw = () => { endConnection(false); draw(); };
     derive(); draw();
     if (oldScroll && chart) { chart.$container.scrollLeft = oldScroll.left; chart.$container.scrollTop = oldScroll.top; }
     scale.addEventListener("change", () => { endConnection(false); draw(); });

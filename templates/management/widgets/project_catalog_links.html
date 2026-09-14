@@ -1,0 +1,29 @@
+{% load i18n %}
+<div id="{{ widget.attrs.id }}" data-project-catalog-links>
+  <input type="hidden" name="{{ widget.name }}_present" value="1">
+  <p class="text-sm text-muted">{% translate "Select products and services above, then optionally choose their versions and releases. Only selected releases belong to this project." %}</p>
+  {% if widget.restricted %}<p class="ui-alert ui-alert-info" role="status">{% translate "Some existing links are managed elsewhere or outside your access. They will be preserved." %}</p>{% endif %}
+  <p data-catalog-empty class="text-sm text-muted" hidden>{% translate "Select a product or service to configure its versions." %}</p>
+  {% for item in widget.items %}
+  <details class="form-section" data-catalog-item="{{ item.id }}" data-catalog-kind="{{ item.kind }}"{% if item.selected %} open{% endif %}>
+    <summary>{{ item.label }} · {% if item.kind == 'products' %}{% translate "Product" %}{% else %}{% translate "Service" %}{% endif %} · {{ item.owner }}</summary>
+    {% for version in item.versions %}
+    <div data-catalog-version class="py-2">
+      <label class="flex items-center gap-2" for="{{ widget.attrs.id }}_version_{{ version.id }}">
+        <input class="ui-choice" type="checkbox" id="{{ widget.attrs.id }}_version_{{ version.id }}" name="{{ widget.name }}_versions" value="{{ version.id }}" data-version-toggle{% if version.selected %} checked{% endif %}>
+        <span>{% translate "Version" %} {{ version.label }} · {{ version.state }}</span>
+      </label>
+      <fieldset class="mt-2" data-version-releases>
+        <legend class="text-sm">{% blocktranslate with label=version.label %}Releases for version {{ label }}{% endblocktranslate %}</legend>
+        {% for release in version.releases %}
+        <label class="flex items-center gap-2 py-2" for="{{ widget.attrs.id }}_release_{{ version.id }}_{{ release.id }}">
+          <input class="ui-choice" type="checkbox" id="{{ widget.attrs.id }}_release_{{ version.id }}_{{ release.id }}" name="{{ widget.name }}_releases_{{ version.id }}" value="{{ release.id }}"{% if release.selected %} checked{% endif %}>
+          <span>{{ release.label }} · {{ release.state }}</span>
+        </label>
+        {% empty %}<p class="text-sm text-muted">{% translate "No releases available for this version. You can link the version now." %}</p>{% endfor %}
+      </fieldset>
+    </div>
+    {% empty %}<p class="text-sm text-muted">{% translate "No versions available. The item can remain linked without a version." %}</p>{% endfor %}
+  </details>
+  {% empty %}<p class="text-sm text-muted">{% translate "No catalog items available within your access." %}</p>{% endfor %}
+</div>

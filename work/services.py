@@ -188,18 +188,24 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
 def _set_project_portfolio(actor, project, name, items):
     from core.permissions import scope_queryset
 
+    from .catalog_links import module_enabled
+
     relation = getattr(project, name)
     items = list(items)
     visible = scope_queryset(relation.model.objects.all(), actor)
+    if not module_enabled(name):
+        visible = visible.none()
     requested = {item.pk for item in items}
     if requested - set(visible.filter(pk__in=requested).values_list("pk", flat=True)):
         raise PermissionDenied(gettext("A linked portfolio item is out of your scope."))
     # Preserve links outside the editor's scope instead of silently deleting them.
-    relation.remove(*relation.filter(pk__in=visible.values("pk")))
+    relation.remove(*relation.filter(pk__in=visible.values("pk")).exclude(pk__in=requested))
     relation.add(*items)
 
 
 def _project_configuration_snapshot(project):
+    from .catalog_links import snapshot
+
     fields = (
         "title",
         "description",
@@ -214,6 +220,7 @@ def _project_configuration_snapshot(project):
         "scrum_enabled",
     )
     return {
+        "version_links": snapshot(project),
         **{name: str(getattr(project, name)) for name in fields},
         **{
             name: sorted(str(pk) for pk in getattr(project, name).values_list("pk", flat=True))
@@ -252,10 +259,11 @@ def create_project(
     okr_enabled=False,
     services=(),
     products=(),
+    version_links=None,
 ) -> Project:
-    from .project_services import lock_graph
+    from .catalog_links import lock_catalog_links, replace_links, validate_memberships
 
-    lock_graph()
+    lock_catalog_links()
     if not has_action_capability(
         actor,
         CapabilityCode.PROJECTS_MANAGE,
@@ -285,6 +293,9 @@ def create_project(
     project.save()
     _set_project_portfolio(actor, project, "products", products)
     _set_project_portfolio(actor, project, "services", services)
+    if version_links is not None and version_links != []:
+        replace_links(actor=actor, project=project, links=version_links)
+    validate_memberships(project)
     ProjectMember.objects.get_or_create(
         project=project,
         user=manager,
@@ -302,9 +313,9 @@ def create_project(
 
 @transaction.atomic
 def update_project(*, actor, project: Project, **changes) -> Project:
-    from .project_services import lock_graph
+    from .catalog_links import lock_catalog_links, replace_links, validate_memberships
 
-    lock_graph()
+    lock_catalog_links()
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="update"):
         raise PermissionDenied(gettext("You can't run this project."))
@@ -330,6 +341,9 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
     before = _project_configuration_snapshot(project)
     before_manager = project.manager_id
+    # Authorize catalog edits against the locked project before transferring ownership.
+    if "version_links" in changes:
+        replace_links(actor=actor, project=project, links=changes["version_links"])
     for field, value in changes.items():
         if field in controlled:
             setattr(project, field, value)
@@ -339,6 +353,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     for name in ("products", "services"):
         if name in changes:
             _set_project_portfolio(actor, project, name, changes[name])
+    validate_memberships(project)
     after = _project_configuration_snapshot(project)
     if project.status == ProjectStatus.ACTIVE and any(
         before[name] != after[name] for name in ("products", "services")

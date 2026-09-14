@@ -213,3 +213,24 @@ def workspace_data(project, actor, *, unit_scope=None):
 def cost_totals(project):
     values = project.costs.aggregate(estimated=Sum("estimated"), actual=Sum("actual"))
     return {key: value or Decimal(0) for key, value in values.items()}
+
+
+def project_scope_rows(project, rows):
+    scope_rows = [dict(row) for row in rows if row["type"] == TaskStructure.PACKAGE]
+    by_id = {row["id"]: row for row in scope_rows}
+    costs = {
+        str(item["delivery_id"]): item
+        for item in project.costs.filter(delivery_id__in=by_id)
+        .values("delivery_id")
+        .annotate(estimated=Sum("estimated"), actual=Sum("actual"))
+    }
+    for row in scope_rows:
+        ancestors = []
+        parent = by_id.get(row["parent"])
+        while parent:
+            ancestors.append(parent["id"])
+            parent = by_id.get(parent["parent"])
+        row["ancestors"] = " ".join(ancestors)
+        row["depth"] = len(ancestors)
+        row["costs"] = costs.get(row["id"])
+    return scope_rows

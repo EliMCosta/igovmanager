@@ -84,14 +84,27 @@ def workspace(request, kind="releases"):
         raise PermissionDenied
     queryset = api.scoped(request.user, model)
     query = request.GET.get("q", "").strip()
+    if request.GET.get("project") and kind in {"releases", "versoes"}:
+        from uuid import UUID
+
+        from work.permissions import project_queryset_for_user
+
+        try:
+            project_id = UUID(request.GET["project"])
+        except ValueError as exc:
+            raise Http404 from exc
+        get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=project_id)
     if kind == "releases":
         if query:
             queryset = queryset.filter(Q(code__icontains=query) | Q(title__icontains=query))
         if request.GET.get("state") in Release.State.values:
             queryset = queryset.filter(state=request.GET["state"])
         if request.GET.get("project"):
+            from work.catalog_links import visible_releases
+
             queryset = queryset.filter(
-                items__version__project_links__project_id=request.GET["project"]
+                pk__in=visible_releases(request.user),
+                items__project_links__contribution__project_id=request.GET["project"],
             ).distinct()
     if kind == "versoes":
         if request.GET.get("target"):
@@ -688,7 +701,9 @@ def project_create(request, pk):
             with transaction.atomic():
                 services.require_version(request.user, version, "update")
                 project = create_project(actor=request.user, **form.cleaned_data)
-                VersionProject.objects.create(version=version, project=project)
+                from work.catalog_links import link_version
+
+                link_version(actor=request.user, version=version, project=project)
             return redirect("management:project-detail", pk=project.pk)
         except ValidationError as exc:
             form.add_error(None, str(exc))

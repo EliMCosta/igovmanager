@@ -275,6 +275,43 @@
         list.style.height = `${chart.$container.clientHeight}px`;
         if (selectedId) selectTask(selectedId);
       };
+      const root = host.closest(".project-timeline");
+      const zoom = document.createElement("div");
+      zoom.className = "gantt-navigation-buttons";
+      zoom.setAttribute("role", "group");
+      zoom.setAttribute("aria-label", gettext("Zoom"));
+      let factor = 1;
+      const zoomButtons = [];
+      for (const [label, text, value] of [[gettext("Zoom out"), "−", -0.25], [gettext("Reset zoom"), "100%", 0], [gettext("Zoom in"), "+", 0.25]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ui-button ui-button-small ui-button-secondary";
+        button.textContent = text; button.title = label; button.setAttribute("aria-label", label);
+        button.dataset.ganttZoom = String(value);
+        button.addEventListener("click", () => {
+          const container = root.querySelector(".gantt-container");
+          const previous = factor;
+          const center = container ? container.scrollLeft + container.clientWidth / 2 : 0;
+          factor = value ? Math.min(2, Math.max(0.5, factor + value)) : 1;
+          zoomButtons[0].disabled = factor === 0.5;
+          zoomButtons[1].textContent = `${Math.round(factor * 100)}%`;
+          zoomButtons[2].disabled = factor === 2;
+          root.ganttZoom.redraw();
+          const updated = root.querySelector(".gantt-container");
+          if (updated) updated.scrollLeft = center * factor / previous - updated.clientWidth / 2;
+        });
+        zoomButtons.push(button); zoom.append(button);
+      }
+      root.querySelector("[data-gantt-scale]").parentElement.append(zoom);
+      root.ganttZoom = {
+        apply(target) {
+          const width = (target.config.view_mode.column_width || 45) * factor;
+          if (target.config.column_width === width) return;
+          target.options.column_width = width;
+          target.change_view_mode(undefined, true);
+        },
+        redraw() { this.apply(chart); decorateBars(); },
+      };
       decorateBars();
       document.addEventListener("project-hierarchy-change", () => {
         const visibleIds = new Set(hierarchyRows.filter(row => !row.hidden).map(row => row.dataset.hierarchyRow));
@@ -313,7 +350,9 @@
         selectTask(id);
       });
       document.querySelector("[data-gantt-scale]").addEventListener("change", event => {
+        chart.options.column_width = null;
         chart.change_view_mode(event.target.value);
+        root.ganttZoom.apply(chart);
         decorateBars();
         if (selectedId) chart.set_scroll_position(byId.get(selectedId).start);
       });

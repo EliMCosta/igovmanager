@@ -74,7 +74,7 @@
       window.GanttDependencies.render(chart, edges, key => byKey.get(key)?.name || key);
       host.querySelectorAll('.gantt-dependency-target').forEach(target => target.remove());
     }
-    document.getElementById('ppm-gantt-status').textContent = interpolate(gettext("%(value0)s items with dates; %(value1)s without dates or out of period. Operational dependencies and off-cut relationships are listed below."), {value0: scheduled.length, value1: shown.length-scheduled.length}, true);
+    document.getElementById('ppm-gantt-status').textContent = interpolate(gettext("%(value0)s items with dates; %(value1)s without dates or out of period. Operational dependencies and visible relations are drawn in the schedule."), {value0: scheduled.length, value1: shown.length-scheduled.length}, true);
   }
   scale.onchange = () => {remember(); render();};
   document.getElementById('ppm-expand').onclick = () => {collapsed.clear(); remember(); render();};

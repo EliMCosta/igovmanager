@@ -905,7 +905,12 @@ def test_release_milestones_roll_up_to_program_portfolio_and_gantt(release_setup
         planned_end=timezone.localdate() + timedelta(days=10),
     )
     project = create_project(actor=s["actor"], code="PROJ-REL", **values)
-    VersionProject.objects.create(project=project, version=s["new"])
+    contribution = VersionProject.objects.create(project=project, version=s["new"])
+    from work.release_models import ProjectReleaseLink
+
+    ProjectReleaseLink.objects.create(
+        contribution=contribution, item=ReleaseItem.objects.get(release=s["release"], version=s["new"])
+    )
     program = save_group(
         actor=s["actor"],
         kind="program",

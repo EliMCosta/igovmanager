@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from governance.forms import ApplicationForm, ConfigurationItemForm, ProductForm
@@ -51,13 +51,19 @@ def portfolio_list(request, *, kind):
     model, _, capability, title, create_label = CATALOGS[kind]
     records = scope_queryset(model.objects.select_related("unit", "owner"), request.user)
     query = request.GET.get("q", "").strip()
-    lifecycle = request.GET.get("lifecycle", "")
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="lifecycle",
+        choices=Lifecycle.choices,
+        clear_url=reverse(f"management:{kind}-list"),
+    )
+    lifecycle = status_tabs["status_filter_selected"]
     if query:
         records = records.filter(Q(name__icontains=query) | Q(description__icontains=query))
-    if lifecycle in Lifecycle.values:
+    if status_tabs["status_filter_invalid"]:
+        records = records.none()
+    elif lifecycle:
         records = records.filter(lifecycle=lifecycle)
-    else:
-        lifecycle = ""
     page = _page(request, records)
     filters = list_filter_context(
         clear_url=reverse(f"management:{kind}-list"),
@@ -65,11 +71,8 @@ def portfolio_list(request, *, kind):
         filter_id=f"{kind}-filters",
         controls=[
             search_filter("q", gettext("Search"), query, placeholder=gettext("Name or description")),
-            choice_filter(
-                "lifecycle", gettext("Lifecycle"), lifecycle, Lifecycle.choices, empty_label=gettext("All")
-            ),
         ],
-        active_labels=[query or None, dict(Lifecycle.choices).get(lifecycle)],
+        active_labels=[query or None],
     )
     return render(
         request,
@@ -88,8 +91,10 @@ def portfolio_list(request, *, kind):
             "create_url": reverse(f"management:{kind}-create"),
             "detail_route": f"management:{kind}-detail",
             "can_create": has_action_capability(request.user, capability, "create"),
+            **status_tabs,
             **filters,
         },
+        status=400 if status_tabs["status_filter_invalid"] else 200,
     )
 
 

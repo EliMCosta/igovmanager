@@ -386,7 +386,9 @@ class ReleaseResourceViewSet(
 
     @transaction.atomic
     def save_record(self, serializer, *, creating):
-        services.lock_releases()
+        from work.catalog_links import lock_catalog_links
+
+        lock_catalog_links()
         model = serializer.Meta.model
         values = serializer.validated_data.copy()
         relations = {key: values.pop(key) for key in list(values) if model._meta.get_field(key).many_to_many}
@@ -403,7 +405,14 @@ class ReleaseResourceViewSet(
             project = instance.project if model is VersionProject else instance.contribution.project
             if not can_manage_project(self.request.user, project):
                 raise PermissionDenied(gettext("It is necessary to manage the contributing project."))
-        instance.save()
+        if model is VersionProject and creating:
+            from work.catalog_links import link_version
+
+            instance = link_version(
+                actor=self.request.user, project=instance.project, version=instance.version
+            )
+        else:
+            instance.save()
         for key, rows in relations.items():
             getattr(instance, key).set(rows)
         serializer.instance = instance
@@ -443,7 +452,9 @@ class VersionViewSet(ReleaseResourceViewSet):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             project = run(create_project, actor=request.user, **serializer.validated_data)
-            VersionProject.objects.create(version=version, project=project)
+            from work.catalog_links import link_version
+
+            link_version(actor=request.user, version=version, project=project)
         return Response(ProjectSerializer(project, context={"request": request}).data, status=201)
 
     @extend_schema(request=None, responses=VersionSerializer)

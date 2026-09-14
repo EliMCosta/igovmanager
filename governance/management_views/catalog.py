@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, list_filter_context, search_filter, status_tabs_context
 from core.models import (
     CapabilityCode,
 )
@@ -58,14 +58,27 @@ def service_list(request: HttpRequest) -> HttpResponse:
     queryset = scope_queryset(Service.objects.select_related("unit", "owner"), request.user)
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
-    lifecycle = request.GET.get("lifecycle", "").strip()
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="lifecycle",
+        choices=Lifecycle.choices,
+        clear_url=reverse("management:service-list"),
+        conflicts={
+            "focus": {
+                "active": Lifecycle.ACTIVE,
+                "high": Lifecycle.ACTIVE,
+                "critical": Lifecycle.ACTIVE,
+            }
+        },
+    )
+    lifecycle = status_tabs["status_filter_selected"]
     if focus not in {"", "active", "high", "critical"}:
         focus = ""
-    if lifecycle not in {"", *Lifecycle.values}:
-        lifecycle = ""
     if query:
         queryset = queryset.filter(Q(name__icontains=query) | Q(description__icontains=query))
-    if lifecycle:
+    if status_tabs["status_filter_invalid"]:
+        queryset = queryset.none()
+    elif lifecycle:
         queryset = queryset.filter(lifecycle=lifecycle)
     if focus == "active":
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
@@ -96,18 +109,10 @@ def service_list(request: HttpRequest) -> HttpResponse:
                 ],
                 empty_label=gettext("Complete catalogue"),
             ),
-            choice_filter(
-                "lifecycle",
-                gettext("Lifecycle"),
-                lifecycle,
-                Lifecycle.choices,
-                empty_label=gettext("All cycles"),
-            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
-            dict(Lifecycle.choices).get(lifecycle),
         ],
     )
     return render(
@@ -118,8 +123,10 @@ def service_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "focus": focus,
             "lifecycle": lifecycle,
+            **status_tabs,
             **filters,
         },
+        status=400 if status_tabs["status_filter_invalid"] else 200,
     )
 
 
@@ -228,11 +235,23 @@ def process_list(request: HttpRequest) -> HttpResponse:
     )
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
-    lifecycle = request.GET.get("lifecycle", "").strip()
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="lifecycle",
+        choices=Lifecycle.choices,
+        clear_url=reverse("management:process-list"),
+        conflicts={
+            "focus": {
+                "active": Lifecycle.ACTIVE,
+                "high": Lifecycle.ACTIVE,
+                "critical": Lifecycle.ACTIVE,
+                "overdue": "",
+            }
+        },
+    )
+    lifecycle = status_tabs["status_filter_selected"]
     if focus not in {"", "active", "high", "critical", "overdue"}:
         focus = ""
-    if lifecycle not in {"", *Lifecycle.values}:
-        lifecycle = ""
     if query:
         queryset = queryset.filter(
             Q(code__icontains=query)
@@ -240,7 +259,9 @@ def process_list(request: HttpRequest) -> HttpResponse:
             | Q(description__icontains=query)
             | Q(purpose__icontains=query)
         )
-    if lifecycle:
+    if status_tabs["status_filter_invalid"]:
+        queryset = queryset.none()
+    elif lifecycle:
         queryset = queryset.filter(lifecycle=lifecycle)
     if focus == "active":
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE)
@@ -280,18 +301,10 @@ def process_list(request: HttpRequest) -> HttpResponse:
                 ],
                 empty_label=gettext("Complete catalogue"),
             ),
-            choice_filter(
-                "lifecycle",
-                gettext("Lifecycle"),
-                lifecycle,
-                Lifecycle.choices,
-                empty_label=gettext("All cycles"),
-            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
-            dict(Lifecycle.choices).get(lifecycle),
         ],
     )
     return render(
@@ -302,8 +315,10 @@ def process_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "focus": focus,
             "lifecycle": lifecycle,
+            **status_tabs,
             **filters,
         },
+        status=400 if status_tabs["status_filter_invalid"] else 200,
     )
 
 
@@ -391,16 +406,23 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_suppliers(request.user)
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
-    status = request.GET.get("status", "").strip()
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="status",
+        choices=SupplierStatus.choices,
+        clear_url=reverse("management:supplier-list"),
+        conflicts={"focus": {"visible": "", "blocked": SupplierStatus.BLOCKED}},
+    )
+    status = status_tabs["status_filter_selected"]
     if focus not in {"", "visible", "blocked"}:
         focus = ""
-    if status not in {"", *SupplierStatus.values}:
-        status = ""
     if query:
         queryset = queryset.filter(
             Q(legal_name__icontains=query) | Q(trade_name__icontains=query) | Q(tax_id__icontains=query)
         )
-    if status:
+    if status_tabs["status_filter_invalid"]:
+        queryset = queryset.none()
+    elif status:
         queryset = queryset.filter(status=status)
     if focus == "blocked":
         queryset = queryset.filter(status=SupplierStatus.BLOCKED)
@@ -427,18 +449,10 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
                 [("visible", gettext("Visible in my scope")), ("blocked", gettext("Imped"))],
                 empty_label=gettext("Everyone in my scope"),
             ),
-            choice_filter(
-                "status",
-                gettext("Status"),
-                status,
-                SupplierStatus.choices,
-                empty_label=gettext("All situations"),
-            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
-            dict(SupplierStatus.choices).get(status),
         ],
     )
     return render(
@@ -449,8 +463,10 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "focus": focus,
             "status": status,
+            **status_tabs,
             **filters,
         },
+        status=400 if status_tabs["status_filter_invalid"] else 200,
     )
 
 

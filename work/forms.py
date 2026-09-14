@@ -7,6 +7,7 @@ from django.utils.translation import gettext, gettext_lazy
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
 from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids, scope_queryset
 
+from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
 from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
 
@@ -39,6 +40,8 @@ def portfolio_choice_label(item):
 
 
 class ProjectForm(StyledModelForm):
+    version_links = CatalogLinksField()
+
     layout_sections = (
         {
             "title": gettext_lazy("General data and responsibilities"),
@@ -59,7 +62,10 @@ class ProjectForm(StyledModelForm):
             "title": gettext_lazy("Approach and resources"),
             "fields": ("approach", "okr_enabled", "scrum_enabled"),
         },
-        {"title": gettext_lazy("Products and services"), "fields": ("products", "services")},
+        {
+            "title": gettext_lazy("Products, services, versions and releases"),
+            "fields": ("products", "services", "version_links"),
+        },
     )
     field_presentation = {
         "code": {"size": "medium"},
@@ -137,6 +143,8 @@ class ProjectForm(StyledModelForm):
             self.fields[name].help_text = gettext(
                 "Select the items developed or evolved by this project. Their owners come from the portfolio."
             )
+        self.actor = actor
+        configure_catalog_field(self, actor)
         self.fields["okr_enabled"].help_text = gettext(
             "Disabling preserves existing records for consultation."
         )
@@ -147,6 +155,23 @@ class ProjectForm(StyledModelForm):
         if self.instance and not self.instance._state.adding:
             self.fields["code"].disabled = True
             self.fields["unit"].disabled = True
+
+    def clean(self):
+        values = super().clean()
+        if values.get("version_links") is None:
+            values.pop("version_links", None)
+        elif not self.instance._state.adding:
+            from .catalog_links import configuration_links
+
+            editable = {
+                v["id"] for item in self.fields["version_links"].widget.items for v in item["versions"]
+            }
+            values["version_links"].extend(
+                row
+                for row in configuration_links(self.instance, self.actor)
+                if row["version"] not in editable
+            )
+        return values
 
 
 class ProjectMemberForm(StyledModelForm):

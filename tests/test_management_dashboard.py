@@ -444,6 +444,48 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
 
 
 @pytest.mark.django_db
+def test_dashboard_contract_links_include_all_active_statuses(client, unit, other_unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Dashboard contracts supplier")
+    contracts = [
+        Contract.objects.create(
+            number=str(index), year=2026, object=status.label, supplier=supplier, unit=unit, status=status
+        )
+        for index, status in enumerate(ContractStatus, start=1)
+        if status != ContractStatus.CLOSED
+    ]
+    Contract.objects.create(
+        number="inactive", year=2026, object="Inactive", supplier=supplier, unit=unit, active=False
+    )
+    Contract.objects.create(
+        number="outside", year=2026, object="Outside scope", supplier=supplier, unit=other_unit
+    )
+    Contract.objects.filter(pk__in=[contract.pk for contract in contracts]).update(
+        current_end_date=timezone.localdate() + timedelta(days=100), current_value=Decimal("100.00")
+    )
+    client.force_login(owner)
+    response = client.get(reverse("management:dashboard"))
+    chart = response.context["charts"]["renewals"]
+    assert chart["total"] == len(contracts)
+    contract_metric = next(
+        metric
+        for domain in response.context["domain_overview"]
+        for metric in domain["items"]
+        if metric["label"] == "Contratos ativos"
+    )
+    for url in (chart["url"], contract_metric["url"], contract_metric["details"][0]["url"]):
+        listing = client.get(url)
+        assert listing.status_code == 200
+        assert {contract.pk for contract in listing.context["page"]} == {contract.pk for contract in contracts}
+        assert listing.context["filter_summary"] == Decimal("100.00") * len(contracts)
+    for segment in chart["segments"]:
+        listing = client.get(segment["url"])
+        assert listing.status_code == 200
+        assert listing.context["filter_total"] == segment["count"]
+
+
+@pytest.mark.django_db
 def test_risk_list_preserves_controls_and_combines_all_selected_filters(
     client,
     unit,
@@ -717,6 +759,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     assert kpi["tone"] == "danger"
     assert kpi["format"] == "number"
     assert kpi["url"] == kpi["value_url"] == kpi["detail_url"]
+    assert "status=" in kpi["url"]
 
     filtered = client.get(kpi["value_url"])
 
@@ -1188,6 +1231,13 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
         item["title"] for item in response.context["priorities"] if item["domain"] == "Processos"
     }
     assert process_titles == {"ACTIVE · Processo ACTIVE"}
+    process_item = next(
+        item
+        for item in response.context["domain_overview"][1]["items"]
+        if item["label"] == "Processos ativos"
+    )
+    overdue = next(item for item in process_item["details"] if item["label"] == "revisão(ões) vencida(s)")
+    assert "lifecycle=" in overdue["url"]
 
 
 @pytest.mark.django_db
@@ -1322,6 +1372,8 @@ def test_dashboard_counts_unlinked_suppliers_visible_to_global_users(client, use
     )
     assert supplier_item["value"] == 1
     assert supplier_item["detail"] == "1 impedido(s)"
+    assert "status=" in supplier_item["url"]
+    assert "status=BLOCKED" in supplier_item["details"][0]["url"]
 
 
 @pytest.mark.django_db
@@ -1482,6 +1534,8 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
         projects[key].pk for key in ["OVERDUE", "ATTENTION"]
     }
     assert listing.context["selected_health"] == "ACTION_REQUIRED"
+    assert "status=ACTIVE" in metrics["Projetos em atenção"]["url"]
+    assert "automatic_health=ACTION_REQUIRED" in metrics["Projetos em atenção"]["url"]
 
 
 @pytest.mark.django_db

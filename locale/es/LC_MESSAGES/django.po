@@ -36565,3 +36565,101 @@ msgstr "Participación automática desde el portafolio. La consulta respeta los 
 
 msgid "Traditional: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
 msgstr "Tradicional: gestor del proyecto. Ágil: Scrum Master o líder técnico, según la responsabilidad. El Scrum Master promueve la eficacia de Scrum; el líder técnico orienta el trabajo técnico."
+
+msgid "Filter by status"
+msgstr "Filtrar por estado"
+
+#, python-format
+msgid "The selected %(parameter)s is invalid. Choose one of the available statuses."
+msgstr "El valor seleccionado para %(parameter)s no es válido. Elija uno de los estados disponibles."
+
+msgid "Executive report health"
+msgstr "Evaluación del informe ejecutivo"
+
+msgid "Back to Projects"
+msgstr "Volver a Proyectos"
+
+msgid "Expand items to inspect deliveries and milestones. Open a project to edit dates."
+msgstr "Expanda los elementos para consultar entregas e hitos. Abra un proyecto para editar las fechas."
+
+msgid "Schedule items"
+msgstr "Elementos del cronograma"
+
+msgid "No program."
+msgstr "Ningún programa."
+
+msgid "Products, services, versions and releases"
+msgstr "Productos, servicios, versiones y lanzamientos"
+
+msgid "Configure project resources and link the products, services, versions and releases it contributes to."
+msgstr "Configure los recursos del proyecto y vincule los productos, servicios, versiones y lanzamientos a los que contribuye."
+
+msgid "Select products and services above, then optionally choose their versions and releases. Only selected releases belong to this project."
+msgstr "Seleccione los productos y servicios arriba y, si lo desea, elija sus versiones y lanzamientos. Solo los lanzamientos seleccionados pertenecen a este proyecto."
+
+msgid "Some existing links are managed elsewhere or outside your access. They will be preserved."
+msgstr "Algunos vínculos existentes se gestionan en otro módulo o están fuera de su acceso. Se conservarán."
+
+msgid "Select a product or service to configure its versions."
+msgstr "Seleccione un producto o servicio para configurar sus versiones."
+
+msgid "No catalog items available within your access."
+msgstr "No hay elementos del catálogo disponibles dentro de su acceso."
+
+msgid "No versions available. The item can remain linked without a version."
+msgstr "No hay versiones disponibles. El elemento puede permanecer vinculado sin una versión."
+
+msgid "No releases available for this version. You can link the version now."
+msgstr "No hay lanzamientos disponibles para esta versión. Puede vincular la versión ahora."
+
+msgid "No release selected"
+msgstr "Ningún lanzamiento seleccionado"
+
+msgid "No version selected"
+msgstr "Ninguna versión seleccionada"
+
+#, python-format
+msgid "Releases for version %(label)s"
+msgstr "Lanzamientos de la versión %(label)s"
+
+msgid "A release with project deliveries cannot be unlinked."
+msgstr "Un lanzamiento con entregas del proyecto no se puede desvincular."
+
+msgid "A version with deliveries cannot be removed."
+msgstr "No se puede eliminar una versión con entregas."
+
+msgid "Project version linked."
+msgstr "Versión vinculada al proyecto."
+
+msgid "Provide unique versions and valid release IDs."
+msgstr "Indique versiones sin duplicados e identificadores de lanzamientos válidos."
+
+msgid "Remove project links before changing the release version."
+msgstr "Quite los vínculos con proyectos antes de cambiar la versión del lanzamiento."
+
+msgid "Remove the existing release link before adding another."
+msgstr "Quite el vínculo de lanzamiento existente antes de agregar otro."
+
+msgid "Remove the item's version contributions before unlinking the item."
+msgstr "Quite las contribuciones a las versiones del elemento antes de desvincularlo."
+
+msgid "Select a release containing the contribution version."
+msgstr "Seleccione un lanzamiento que contenga la versión de la contribución."
+
+msgid "Select a version within your access."
+msgstr "Seleccione una versión dentro de su acceso."
+
+msgid "Select releases containing the selected version."
+msgstr "Seleccione lanzamientos que contengan la versión seleccionada."
+
+msgid "Select releases within your access."
+msgstr "Seleccione lanzamientos dentro de su acceso."
+
+msgid "Select versions within your access."
+msgstr "Seleccione versiones dentro de su acceso."
+
+msgid "This version has restricted release links and must be retained."
+msgstr "Esta versión tiene vínculos con lanzamientos restringidos y debe conservarse."
+
+msgid "You cannot edit this project's catalog links."
+msgstr "No puede editar los vínculos de este proyecto con el catálogo."

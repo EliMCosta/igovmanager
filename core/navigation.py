@@ -1951,7 +1951,7 @@ _route(
 _route("compliance", "assessment-rta", "compliance", current_label=gettext_lazy("Audit test report"))
 
 for _ppm_route in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action"):
-    _route("management", _ppm_route, "projects", current_label=gettext_lazy("Programs and portfolios"))
+    _route("management", _ppm_route, "projects", current_label=gettext_lazy("Projects"))
 
 for _release_route in (
     "release-list",

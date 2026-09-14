@@ -1,0 +1,33 @@
+{% load i18n govtic %}
+<section class="panel project-scope mb-4" aria-label="{% translate "Analytical Project Structure" %}">
+  <div class="project-view-toolbar"><div><h2 class="text-base">{% translate "EAP — Project Analytical Structure" %}</h2><p>{% translate "Project → deliveries → work packages. The work package is the last level of scope decomposition." %}</p></div>{% include "management/_project_hierarchy_controls.html" %}</div>
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table project-scope-table">
+    <thead><tr><th scope="col">{% translate "Delivery or work package" %}</th><th scope="col">{% translate "Acceptance criteria" %}</th><th scope="col">{% translate "Costs" %}</th>{% if can_manage and not scope_readonly %}<th scope="col" class="project-scope-actions">{% translate "Actions" %}</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for row in scope_rows %}
+      <tr data-hierarchy-row="{{ row.id }}" data-ancestors="{{ row.ancestors }}"{% if row.structure_label == 'Entrega' %} class="project-scope-delivery"{% endif %}>
+        <td><div class="project-structure-item" style="--task-depth: {{ row.depth }}">
+          {% include "management/_project_hierarchy_toggle.html" %}
+          <div class="project-scope-item-copy"><small class="project-structure-label">{{ row.structure_label }}</small>{% if scope_readonly %}{{ row.title }}{% else %}{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' row.id %}">{{ row.title }}</a>{% endmodule_link %}{% endif %}</div>
+        </div></td>
+        <td class="project-scope-criteria">{% if row.acceptance_criteria %}{{ row.acceptance_criteria|linebreaksbr }}{% else %}<span class="text-muted">{% translate "Not reported" %}</span>{% endif %}</td>
+        <td>
+          {% if row.costs %}
+          {% if scope_readonly %}
+          <div class="project-scope-costs">
+            <span><small>{% translate "Estimated" %}</small><strong>{{ row.costs.estimated|money }}</strong></span>
+            <span><small>{% translate "Directed" %}</small><strong>{{ row.costs.actual|money }}</strong></span>
+          </div>
+          {% else %}
+          {% module_link "management:project-records" %}<a class="project-scope-costs" href="{% url 'management:project-records' project.pk 'custos' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}View costs for {{ value0 }}{% endblocktranslate %}">
+            <span><small>{% translate "Estimated" %}</small><strong>{{ row.costs.estimated|money }}</strong></span>
+            <span><small>{% translate "Directed" %}</small><strong>{{ row.costs.actual|money }}</strong></span>
+          </a>{% endmodule_link %}
+          {% endif %}
+          {% else %}<span class="project-scope-no-costs">{% translate "No registered costs" %}</span>{% endif %}
+        </td>
+        {% if can_manage and not scope_readonly %}<td class="project-scope-actions">{% if row.can_order %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:task-edit' row.id %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:project-resource-create' project.pk 'custos' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}Add cost to {{ value0 }}{% endblocktranslate %}"><span aria-hidden="true">+</span> {% translate "Add cost" %}</a>{% endmodule_link %}</td>{% endif %}
+      </tr>
+    {% empty %}<tr><td colspan="{% if can_manage and not scope_readonly %}4{% else %}3{% endif %}" class="project-scope-empty">{% translate "No delivery or work package found." %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>

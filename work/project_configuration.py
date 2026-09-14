@@ -54,7 +54,11 @@ def project_team(project, actor):
 
 def portfolio_rows(project, actor):
     rows = []
+    from .catalog_links import module_enabled
+
     for name, route in (("products", "product-detail"), ("services", "service-detail")):
+        if not module_enabled(name):
+            continue
         rows.extend(
             {
                 "item": item,
@@ -63,6 +67,25 @@ def portfolio_rows(project, actor):
             }
             for item in scope_queryset(getattr(project, name).all(), actor).select_related("owner")
         )
+    from .catalog_links import visible_releases, visible_versions
+    from .release_models import ProjectReleaseLink
+
+    versions = {v.pk: v for v in visible_versions(actor).filter(project_links__project=project)}
+    releases = visible_releases(actor)
+    by_version = {}
+    for link in ProjectReleaseLink.objects.filter(
+        contribution__project=project,
+        item__release__in=releases,
+        contribution__version_id__in=versions,
+    ).select_related("item__release"):
+        by_version.setdefault(link.contribution.version_id, []).append(link.item.release)
+    for row in rows:
+        field = "product_id" if row["kind"] == "products" else "service_id"
+        row["versions"] = [
+            {"item": version, "releases": by_version.get(version.pk, [])}
+            for version in versions.values()
+            if getattr(version, field) == row["item"].pk
+        ]
     return rows
 
 

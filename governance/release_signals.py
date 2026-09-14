@@ -103,6 +103,9 @@ def protect_dependency_delete(sender, instance, **kwargs):
 @receiver(pre_delete, sender=ReleaseItem)
 @receiver(pre_delete, sender=StageItem)
 def protect_release_item_delete(sender, instance, **kwargs):
+    from governance.services.releases import lock_releases
+
+    lock_releases()
     release = instance.release if isinstance(instance, ReleaseItem) else instance.stage.release
     if Release.objects.get(pk=release.pk).state != "DRAFT" or (
         isinstance(instance, StageItem) and instance.stage.actual_start

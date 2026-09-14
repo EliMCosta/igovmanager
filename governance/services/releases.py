@@ -937,10 +937,11 @@ def artifact_reference(version, operation_id=None):
 
 @transaction.atomic
 def accept_delivery(*, actor, delivery, notes):
+    from work.catalog_links import lock_catalog_links
     from work.permissions import can_manage_project
     from work.release_models import ReleaseDelivery
 
-    lock_releases()
+    lock_catalog_links()
     delivery = (
         ReleaseDelivery.objects.select_for_update()
         .select_related("task", "contribution__project", "contribution__version")

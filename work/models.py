@@ -326,16 +326,37 @@ class Project(TimeStampedUUIDModel):
 
     @property
     def health(self) -> str:
+        return self.health_from_tasks(self.tasks.all())
+
+    def health_from_tasks(self, tasks, *, today=None) -> str:
+        """Use the same health rules for a project and batched portfolio queries."""
         if self.status in TERMINAL_PROJECT_STATUSES:
             return self.status
-        today = timezone.localdate()
-        open_tasks = self.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
-        if self.planned_end < today or open_tasks.filter(due_date__lt=today).exists():
+        today = today or timezone.localdate()
+        if self.planned_end < today:
             return "OVERDUE"
-        if open_tasks.filter(status=TaskStatus.BLOCKED).exists() or (
-            self.planned_end <= today + timedelta(days=14) and self.progress_percent < 100
-        ):
+        tasks = list(tasks)
+        open_tasks = [task for task in tasks if task.status not in TERMINAL_TASK_STATUSES]
+        if any(task.due_date and task.due_date < today for task in open_tasks):
+            return "OVERDUE"
+        if any(task.status == TaskStatus.BLOCKED for task in open_tasks):
             return "ATTENTION"
+        if self.planned_end <= today + timedelta(days=14):
+            parents = {task.parent_id for task in tasks}
+            leaves = [
+                task
+                for task in tasks
+                if task.structure_type == TaskStructure.ACTIVITY
+                and task.pk not in parents
+                and task.status != TaskStatus.CANCELLED
+            ]
+            progress = (
+                round(sum(task.status == TaskStatus.DONE for task in leaves) * 100 / len(leaves))
+                if leaves
+                else 0
+            )
+            if progress < 100:
+                return "ATTENTION"
         return "ON_TRACK"
 
 
@@ -1008,6 +1029,7 @@ from .project_models import (  # noqa: E402, F401
     TaskDependency,
 )
 from .release_models import (  # noqa: E402, F401
+    ProjectReleaseLink,
     ReleaseDelivery,
     VersionProject,
 )

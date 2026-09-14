@@ -63,8 +63,8 @@
         const childBar = wrappers.get(descendant.id)?.querySelector(".bar");
         if (childBar) bottom = Math.max(bottom, Number(childBar.getAttribute("y")) + Number(childBar.getAttribute("height")) + 8);
       }
-      const top = originalY + originalHeight;
-      if (bottom > top) shadows.append(svgNode("rect", {
+      const top = summaryY + 2;
+      if (bottom > originalY + originalHeight) shadows.append(svgNode("rect", {
         x, y: top, width, height: bottom - top, class: "project-package-shadow", "data-package-shadow": task.id,
       }));
     }

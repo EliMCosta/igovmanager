@@ -136,7 +136,35 @@ class TaskRequirementSerializer(serializers.Serializer):
     label = serializers.CharField()
 
 
+class ProjectVersionLinkSerializer(serializers.Serializer):
+    version = serializers.UUIDField()
+    releases = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
+
+
+@extend_schema_field(ProjectVersionLinkSerializer(many=True))
+class ProjectVersionLinksField(serializers.Field):
+    def get_attribute(self, instance):
+        return instance
+
+    def to_representation(self, instance):
+        from .catalog_links import configuration_links
+
+        request = self.context.get("request")
+        return (
+            configuration_links(instance, request.user)
+            if request and can_view_project_detail(request.user, instance)
+            else []
+        )
+
+    def to_internal_value(self, data):
+        serializer = ProjectVersionLinkSerializer(data=data, many=True)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+    version_links = ProjectVersionLinksField(required=False)
+
     portfolio_fields = (*PORTFOLIO_FIELDS, "services")
     product_managers = serializers.SerializerMethodField()
 
@@ -224,6 +252,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "scrum_enabled",
             "outcomes",
             "release_summary",
+            "version_links",
             "progress",
             "health",
             "team",

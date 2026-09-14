@@ -27,7 +27,7 @@ for (const width of [1440, 768, 390]) {
       const labels = await page.locator('[data-project-tabs] a').allTextContents();
       expect(labels.map(label => label.trim())).toEqual([
         'Visão geral', 'Escopo e tarefas', 'Backlog de Produto', 'Sprints', 'OKRs',
-        'Versões e lançamentos', 'Equipe', 'Gestão', 'Configurações', 'Histórico',
+        'Equipe', 'Gestão', 'Configurações', 'Histórico',
       ]);
       await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
       if (width === 768) {

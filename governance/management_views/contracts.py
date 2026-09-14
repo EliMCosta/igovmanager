@@ -20,7 +20,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import choice_filter, list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import (
     has_action_capability,
@@ -49,6 +49,7 @@ from governance.management_views.common import (
 from governance.models import (
     Contract,
     ContractPerformanceReview,
+    ContractStatus,
     GovernanceSettings,
     IndicatorMeasurement,
     MeasurementState,
@@ -86,6 +87,21 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     state = request.GET.get("state", "").strip()
     horizon = request.GET.get("horizon", "").strip()
     focus = request.GET.get("focus", "").strip()
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="status",
+        choices=ContractStatus.choices,
+        clear_url=reverse("management:contract-list"),
+        default=ContractStatus.NORMAL,
+        conflicts={
+            "focus": {
+                "active": "",
+                "action-required": "",
+                "critical-action": "",
+            }
+        },
+    )
+    contract_status = status_tabs["status_filter_selected"]
     if state not in {"", *RenewalState.values}:
         state = ""
     if horizon not in {"", "90", "180", "365"}:
@@ -96,6 +112,10 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(
             Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
         )
+    if status_tabs["status_filter_invalid"]:
+        queryset = queryset.none()
+    elif contract_status:
+        queryset = queryset.filter(status=contract_status)
     if focus in {"active", "action-required", "critical-action"}:
         queryset = queryset.filter(active=True)
     if focus == "action-required":
@@ -188,12 +208,15 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             "state": state,
             "horizon": horizon,
             "focus": focus,
+            "contract_status": contract_status,
             "filter_summary": summary_value,
             "filter_summary_label": gettext("Current value of the set"),
             "filter_summary_format": "currency",
             "has_filter_summary": bool(query or focus or state or horizon),
+            **status_tabs,
             **filters,
         },
+        status=400 if status_tabs["status_filter_invalid"] else 200,
     )
 
 

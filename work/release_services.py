@@ -15,10 +15,15 @@ from work.adapters import SourceTaskSpec, register_adapter
 def project_release_rows(actor, project_ids):
     from governance.release_api import scoped
     from governance.services.releases import delivery_blockers
+    from work.catalog_links import module_enabled, visible_releases
+
+    if not module_enabled("releases"):
+        return []
 
     stages = (
         scoped(actor, ReleaseStage)
-        .filter(items__version__project_links__project_id__in=project_ids)
+        .filter(release__in=visible_releases(actor))
+        .filter(items__project_links__contribution__project_id__in=project_ids)
         .select_related("release", "target")
         .distinct()
         .order_by("planned_start")
@@ -26,9 +31,9 @@ def project_release_rows(actor, project_ids):
     return [
         {
             "project_ids": list(
-                stage.items.filter(version__project_links__project_id__in=project_ids).values_list(
-                    "version__project_links__project_id", flat=True
-                )
+                stage.items.filter(project_links__contribution__project_id__in=project_ids)
+                .values_list("project_links__contribution__project_id", flat=True)
+                .distinct()
             ),
             "id": str(stage.pk),
             "title": str(stage),

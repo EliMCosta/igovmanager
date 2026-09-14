@@ -34,6 +34,31 @@ from .ppm_services import (
 
 @login_required
 def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
+    if kind is None:
+        query = request.GET.copy()
+        if "health" in query and "report_health" not in query:
+            report_health = query.get("health", "")
+            query.pop("health", None)
+            query["report_health"] = report_health
+        supported = {
+            "q",
+            "portfolio",
+            "program",
+            "unit",
+            "manager",
+            "status",
+            "report_health",
+            "automatic_health",
+            "start",
+            "end",
+            "unassigned",
+            "view",
+            "page",
+        }
+        for parameter in set(query) - supported:
+            query.pop(parameter, None)
+        destination = reverse("management:project-list")
+        return redirect(f"{destination}?{query.urlencode()}" if query else destination)
     if not any(has_action_capability(request.user, cap, "read") for cap in CAPABILITIES.values()):
         raise PermissionDenied
     subject = resolve(request.user, kind, pk) if kind else None
@@ -70,7 +95,7 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
         "can_create_program": has_action_capability(request.user, CAPABILITIES["program"], "create"),
         "can_create_portfolio": has_action_capability(request.user, CAPABILITIES["portfolio"], "create"),
     }
-    context["dashboard_url"] = record_url(subject) if subject else reverse("management:ppm-dashboard")
+    context["dashboard_url"] = record_url(subject)
     context["action_query"] = request.GET.urlencode()
     context["standalone_rows"] = [row for row in payload["rows"] if row["kind"] == "project"]
     query = request.GET.copy()

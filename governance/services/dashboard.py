@@ -113,7 +113,7 @@ CONTRACT_ACTION_STATES = (
 
 
 def _filtered_url(route_name: str, **filters) -> str:
-    query = urlencode({key: value for key, value in filters.items() if value not in {None, ""}})
+    query = urlencode({key: value for key, value in filters.items() if value is not None})
     url = reverse(route_name)
     return f"{url}?{query}" if query else url
 
@@ -729,6 +729,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         segment["url"] = _filtered_url(
             "management:contract-list",
             focus="active",
+            status="",
             state=segment["key"],
         )
 
@@ -1131,9 +1132,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             ),
             "icon": "contracts",
             "tone": "danger" if critical_action_total else "default",
-            "url": _filtered_url("management:contract-list", focus="critical-action"),
-            "value_url": _filtered_url("management:contract-list", focus="critical-action"),
-            "detail_url": _filtered_url("management:contract-list", focus="critical-action"),
+            "url": _filtered_url("management:contract-list", focus="critical-action", status=""),
+            "value_url": _filtered_url("management:contract-list", focus="critical-action", status=""),
+            "detail_url": _filtered_url("management:contract-list", focus="critical-action", status=""),
             "format": "number",
         },
     ]
@@ -1191,7 +1192,9 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "label": gettext("Projects at attention"),
                     "value": sum(project.health in {"OVERDUE", "ATTENTION"} for project in active_projects),
                     "url": _filtered_url(
-                        "management:project-list", status=WorkProjectStatus.ACTIVE, health="ACTION_REQUIRED"
+                        "management:project-list",
+                        status=WorkProjectStatus.ACTIVE,
+                        automatic_health="ACTION_REQUIRED",
                     ),
                 },
                 {
@@ -1219,7 +1222,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                         {
                             "value": process_counts["overdue"],
                             "label": gettext("revision(s) expired"),
-                            "url": _filtered_url("management:process-list", focus="overdue"),
+                            "url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
                         },
                     ],
                 },
@@ -1227,12 +1230,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "label": gettext("Displayed suppliers"),
                     "value": supplier_count,
                     "detail": f"{blocked_supplier_count} impedido(s)",
-                    "url": _filtered_url("management:supplier-list", focus="visible"),
+                    "url": _filtered_url("management:supplier-list", focus="visible", status=""),
                     "details": [
                         {
                             "value": blocked_supplier_count,
                             "label": "impedido(s)",
-                            "url": _filtered_url("management:supplier-list", focus="blocked"),
+                            "url": _filtered_url(
+                                "management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED
+                            ),
                         }
                     ],
                 },
@@ -1241,13 +1246,13 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "value": contract_metrics["total"],
                     "detail": current_value,
                     "detail_format": "currency",
-                    "url": _filtered_url("management:contract-list", focus="active"),
+                    "url": _filtered_url("management:contract-list", focus="active", status=""),
                     "details": [
                         {
                             "value": current_value,
                             "format": "currency",
                             "label": gettext("under management"),
-                            "url": _filtered_url("management:contract-list", focus="active"),
+                            "url": _filtered_url("management:contract-list", focus="active", status=""),
                         }
                     ],
                 },
@@ -1317,7 +1322,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "renewals": {
                 "total": contract_metrics["total"],
                 "segments": renewal_segments,
-                "url": _filtered_url("management:contract-list", focus="active"),
+                "url": _filtered_url("management:contract-list", focus="active", status=""),
             },
         },
         "domain_overview": domain_overview,

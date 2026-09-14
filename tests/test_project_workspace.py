@@ -90,6 +90,9 @@ def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_s
     assert f'href="{reverse("management:task-detail", args=[task.pk])}"' not in body
     assert "data-gantt-editor-toolbar" not in body
     assert 'id="project-gantt-editor-data"' not in body
+    assert "js/gantt-columns.js" in body
+    assert f'data-gantt-columns-user="{actor.pk}"' in body
+    assert f'data-gantt-columns-project="{project.pk}"' in body
 
 
 def task_for(actor, project, title, **values):
@@ -1437,9 +1440,29 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert by_id[str(child.pk)]["depth"] == 1
     assert by_id[str(milestone.pk)]["structure_label"] == "Marco"
     html = response.content.decode()
-    eap = html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
+    assert 'aria-label="Estrutura Analítica do Projeto"' not in html
+    assert activity.title in html and milestone.title in html
+    eap_url = reverse("management:project-workspace", args=[project.pk, "gestao"])
+    assert ">EAP</a>" not in html
+    response = client.get(eap_url)
+    assert response.status_code == 200
+    eap_html = response.content.decode()
+    assert 'aria-current="page" href="' + eap_url + '">Gestão</a>' in eap_html
+    assert 'aria-label="Tarefas e marcos"' not in eap_html
+    eap = eap_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
     assert delivery.title in eap and package.title in eap
     assert activity.title not in eap and milestone.title not in eap
+    edit_url = reverse("management:task-edit", args=[package.pk])
+    assert edit_url in eap
+    overview = client.get(reverse("management:project-detail", args=[project.pk]))
+    assert overview.status_code == 200
+    overview_html = overview.content.decode()
+    readonly_eap = overview_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
+    assert delivery.title in readonly_eap and package.title in readonly_eap
+    assert activity.title not in readonly_eap and milestone.title not in readonly_eap
+    assert "<a " not in readonly_eap and "<form" not in readonly_eap
+    assert "project-scope-actions" not in readonly_eap
+    assert '<h2>Tarefas</h2>' not in overview_html
     gantt_url = reverse("management:project-workspace", args=[project.pk, "gantt"])
     assert f'href="{gantt_url}">Gantt</a>' in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
@@ -1456,7 +1479,7 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     package = task_for(actor, project, "Pacote com orçamento", structure_type="PACKAGE")
     empty = task_for(actor, project, "Pacote sem orçamento", structure_type="PACKAGE")
     client.force_login(actor)
-    workspace_url = reverse("management:project-workspace", args=[project.pk, "trabalho"])
+    workspace_url = reverse("management:project-workspace", args=[project.pk, "gestao"])
     create_url = reverse("management:project-resource-create", args=[project.pk, "custos"])
     list_url = reverse("management:project-records", args=[project.pk, "custos"])
     response = client.get(workspace_url)

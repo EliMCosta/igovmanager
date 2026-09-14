@@ -1,0 +1,11 @@
+{% load i18n %}
+{% if status_filter_invalid %}
+<div class="ui-alert ui-alert-danger" role="alert">
+  {% blocktranslate with parameter=status_filter_parameter %}The selected {{ parameter }} is invalid. Choose one of the available statuses.{% endblocktranslate %}
+</div>
+{% endif %}
+<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Filter by status' %}">
+  {% for tab in status_filter_tabs %}
+  <a class="ui-tab{% if tab.active %} active{% endif %}"{% if tab.active %} aria-current="page"{% endif %} href="{{ tab.url }}">{{ tab.label }}</a>
+  {% endfor %}
+</nav>

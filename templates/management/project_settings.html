@@ -4,8 +4,8 @@
 {% block content %}
 {% include "management/_project_heading.html" %}
 {% include "management/_project_tabs.html" %}
-<div class="content-heading"><div><h2>{% translate "Project settings" %}</h2><p>{% translate "Configure the project resources and the products and services it develops or evolves." %}</p></div></div>
-{% include "management/_project_portfolio.html" %}
+<div class="content-heading"><div><h2>{% translate "Project settings" %}</h2><p>{% translate "Configure project resources and link the products, services, versions and releases it contributes to." %}</p></div></div>
+{% include "management/_project_portfolio.html" with hide_portfolio_rows=can_manage %}
 {% if can_manage %}
 <div class="panel form-panel">
   <form method="post" novalidate data-track-unsaved>
@@ -74,4 +74,4 @@
   {% endif %}
 
 {% endblock %}
-{% block scripts %}{{ block.super }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}
+{% block scripts %}{{ block.super }}{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}

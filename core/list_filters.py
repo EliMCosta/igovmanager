@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from urllib.parse import urlencode
 
 from django.utils.translation import gettext
 
@@ -70,4 +71,45 @@ def list_filter_context(
         "active_filter": " · ".join(str(label) for label in active_labels if label),
         "clear_filter_url": clear_url,
         "filter_id": filter_id,
+    }
+
+
+def status_tabs_context(
+    params,
+    *,
+    parameter: str,
+    choices: Iterable[tuple[object, object]],
+    clear_url: str,
+    default: str = "ACTIVE",
+    conflicts: dict[str, dict[str, str]] | None = None,
+) -> dict:
+    """Build canonical status tabs while preserving unrelated query filters."""
+    choices = [(str(value), str(label)) for value, label in choices]
+    values = {value for value, _ in choices}
+    raw_value = params.get(parameter) if parameter in params else default
+    invalid = raw_value not in {"", *values}
+    selected = None if invalid else raw_value
+
+    ordered = sorted(choices, key=lambda choice: choice[0] != default)
+    ordered.append(("", gettext("All")))
+    tabs = []
+    for value, label in ordered:
+        query = params.copy()
+        query.pop("page", None)
+        query[parameter] = value
+        for conflict_parameter, requirements in (conflicts or {}).items():
+            conflict_value = query.get(conflict_parameter, "")
+            required_status = requirements.get(conflict_value)
+            if required_status is not None and required_status != value:
+                query.pop(conflict_parameter, None)
+        tabs.append({"value": value, "label": label, "url": f"?{query.urlencode()}", "active": value == selected})
+
+    clear_query = {parameter: selected if selected is not None else default}
+    clear_filter_url = f"{clear_url}?{urlencode(clear_query)}"
+    return {
+        "status_filter_parameter": parameter,
+        "status_filter_selected": selected,
+        "status_filter_invalid": invalid,
+        "status_filter_tabs": tabs,
+        "status_filter_clear_url": clear_filter_url,
     }

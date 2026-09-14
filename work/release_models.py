@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
@@ -31,12 +31,58 @@ class VersionProject(ValidatedRecord):
     def __str__(self):
         return f"{self.project.code} · {self.version}"
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from work.catalog_links import lock_catalog_links
+
+        lock_catalog_links()
+        result = super().save(*args, **kwargs)
+        for field in ("product", "service"):
+            target_id = getattr(self.version, field + "_id")
+            if target_id:
+                getattr(self.project, field + "s").add(target_id)
+        return result
+
     def clean(self):
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and (previous.version_id != self.version_id or previous.project_id != self.project_id):
             raise ValidationError(
                 gettext("The link between project and version is immutable; register another contribution.")
             )
+
+
+class ProjectReleaseLink(ValidatedRecord):
+    contribution = models.ForeignKey(VersionProject, on_delete=models.PROTECT, related_name="release_links")
+    item = models.ForeignKey("governance.ReleaseItem", on_delete=models.PROTECT, related_name="project_links")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["contribution", "item"], name="project_release_link_unique")
+        ]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from governance.services.releases import lock_releases
+
+        lock_releases()
+        return super().save(*args, **kwargs)
+
+    def clean(self):
+        from governance.release_models import ReleaseItem
+
+        contribution_version = (
+            VersionProject.objects.filter(pk=self.contribution_id)
+            .values_list("version_id", flat=True)
+            .first()
+        )
+        item_version = (
+            ReleaseItem.objects.filter(pk=self.item_id).values_list("version_id", flat=True).first()
+        )
+        if contribution_version and item_version and contribution_version != item_version:
+            raise ValidationError(gettext("Select a release containing the contribution version."))
+        old = type(self).objects.filter(pk=self.pk).first()
+        if old and (old.contribution_id != self.contribution_id or old.item_id != self.item_id):
+            raise ValidationError(gettext("Remove the existing release link before adding another."))
 
 
 class ReleaseDelivery(ValidatedRecord):
@@ -89,6 +135,15 @@ class ReleaseDelivery(ValidatedRecord):
                 name="release_delivery_version_unique",
             ),
         ]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        from work.catalog_links import ensure_delivery_link, lock_catalog_links
+
+        lock_catalog_links()
+        result = super().save(*args, **kwargs)
+        ensure_delivery_link(self)
+        return result
 
     def clean(self):
         if not self.task_id or not self.contribution_id:

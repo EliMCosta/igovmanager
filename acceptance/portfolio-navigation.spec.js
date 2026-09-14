@@ -1,0 +1,89 @@
+const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
+const { login } = require("./helpers");
+
+const portfolioLists = [
+  "/gestao/projetos/",
+  "/gestao/servicos/",
+  "/gestao/produtos/",
+  "/gestao/aplicacoes/",
+  "/gestao/itens-configuracao/",
+  "/gestao/processos/",
+  "/gestao/fornecedores/",
+  "/gestao/contratos/",
+];
+
+test("portfolio lists share responsive status navigation and Projects owns the overview", async ({ page }, testInfo) => {
+  test.setTimeout(180000);
+  await login(page, "admin.local");
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate(value => window.govticTheme.setTheme(value), theme);
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of portfolioLists) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const statusNavigation = page.locator("nav.ui-tabs-line").filter({
+          has: page.getByRole("link", { name: "Ativo", exact: true }),
+        });
+        await expect(statusNavigation).toBeVisible();
+        await expect(statusNavigation.getByRole("link", { name: "Ativo", exact: true })).toHaveAttribute(
+          "aria-current",
+          "page",
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+        await statusNavigation.getByRole("link", { name: "Ativo", exact: true }).focus();
+        await expect(statusNavigation.getByRole("link", { name: "Ativo", exact: true })).toBeFocused();
+        if (path === "/gestao/projetos/") {
+          await expect(page.getByRole("heading", { name: "Projetos", exact: true })).toBeVisible();
+          expect(await page.getByText("Relações e dependências", { exact: true }).count()).toBe(0);
+          expect(await page.getByRole("link", { name: "Programas e portfólios", exact: true }).count()).toBe(0);
+        }
+      }
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/gestao/projetos/?status=ACTIVE&q=NO-SUCH-PORTFOLIO-RECORD");
+  await expect(
+    page.getByRole("heading", { name: "Nenhum projeto encontrado para os filtros ativos." }),
+  ).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await expect(page.locator("nav.ui-tabs-line")).toBeVisible();
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(
+    accessibility.violations,
+    JSON.stringify(accessibility.violations.map(violation => violation.id)),
+  ).toEqual([]);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+
+  const plannedTab = page.getByRole("link", { name: "Planejada", exact: true });
+  await plannedTab.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/status=PLANNED/);
+
+  await page.goto("/gestao/projetos/?status=PLANNED&q=projeto&page=2");
+  const activeUrl = new URL(
+    await page.getByRole("link", { name: "Ativo", exact: true }).getAttribute("href"),
+    page.url(),
+  );
+  expect(activeUrl.searchParams.get("q")).toBe("projeto");
+  expect(activeUrl.searchParams.has("page")).toBe(false);
+  await page.goto("/gestao/projetos/?status=&view=gantt");
+  await expect(page.locator("#ppm-gantt svg.gantt")).toBeVisible();
+  await page.getByText("Programas e portfólios", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Portfólios", exact: true })).toBeVisible();
+  if (testInfo.project.name === "chromium") {
+    await page.screenshot({ path: "test-results/portfolio-projects-gantt.png", fullPage: true });
+  }
+
+  await page.goto("/gestao/gestao-portfolios/?view=gantt&health=ATTENTION");
+  await expect(page).toHaveURL(/\/gestao\/projetos\/\?view=gantt&report_health=ATTENTION$/);
+  expect(errors).toEqual([]);
+});

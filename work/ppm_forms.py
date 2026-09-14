@@ -124,6 +124,7 @@ class FilterForm(forms.Form):
         label=gettext_lazy("Automatic signals"),
         choices=[
             ("", gettext_lazy("All")),
+            ("ACTION_REQUIRED", gettext_lazy("In attention or delayed")),
             ("OVERDUE", gettext_lazy("Late")),
             ("ATTENTION", gettext_lazy("Warning")),
             ("ON_TRACK", gettext_lazy("On track")),

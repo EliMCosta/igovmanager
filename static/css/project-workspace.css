@@ -337,3 +337,26 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 #project-gantt .gantt .project-status-cancelled .bar { stroke-dasharray: 4 3; }
 #project-gantt .gantt .grid-row:nth-child(even) { fill: color-mix(in srgb, var(--gov-bg) 55%, var(--gov-surface)); }
 @media print { .project-column, .project-card, .project-timeline { box-shadow: none; print-color-adjust: exact; } .project-column.is-collapsed > .project-column-cards { display: flex; } }
+
+/* Configurable columns share tracks without changing timeline row heights. */
+.gantt-columns-menu { position: relative; }
+.gantt-columns-menu summary { cursor: pointer; list-style: none; }
+.gantt-columns-menu summary::-webkit-details-marker { display: none; }
+.gantt-columns-options { position: absolute; top: 100%; left: 0; z-index: 30; width: 15rem; padding: .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); box-shadow: var(--gov-shadow-sm); }
+.project-timeline-controls .gantt-columns-options label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .65rem; font-size: .875rem; }
+.gantt-columns-list { min-width: 0; }
+.gantt-columns-list .project-gantt-list-heading,
+.gantt-columns-list .project-gantt-row { display: grid; grid-template-columns: var(--gantt-columns-grid); gap: 0; min-width: var(--gantt-columns-width); padding-inline: .5rem; }
+.gantt-columns-list .project-gantt-list-heading { box-sizing: border-box; }
+.gantt-columns-name { display: flex; align-items: center; gap: .4rem; min-width: 0; padding-left: calc(min(var(--task-depth), 5) * .8rem); }
+.gantt-column-cell { padding-inline: .5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--gov-text-sm); }
+.gantt-columns-list [data-gantt-column-cell="progress"] { text-align: right; }
+.gantt-columns-list .project-gantt-list-heading > span { padding-inline: .5rem; }
+.gantt-columns-list .project-gantt-list-heading > span:last-child { display: block; }
+.gantt-columns-list .project-gantt-locate { flex: 0 0 2rem; width: 2rem; height: 2rem; display: grid; place-items: center; margin-inline: .25rem; }
+.gantt-columns-list .project-gantt-locate:focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .gantt-columns-list .project-gantt-locate { opacity: 0; }
+  .gantt-columns-list .project-gantt-row:is(:hover, :focus-within) .project-gantt-locate { opacity: 1; }
+}
+.gantt-columns-menu :is(summary, input, button):focus-visible { outline: 2px solid var(--gov-primary); outline-offset: 2px; }

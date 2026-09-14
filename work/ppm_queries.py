@@ -2,7 +2,6 @@
 
 from collections import Counter, defaultdict
 from copy import copy
-from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -137,7 +136,13 @@ class ManagementData:
             self.reports.setdefault(f"{kind}:{getattr(report, kind + '_id')}", report_data(report))
         self.detail_ids = set(
             visible(actor, "project")
-            .filter(Q(created_by=actor) | Q(manager=actor) | Q(memberships__user=actor))
+            .filter(
+                Q(created_by=actor)
+                | Q(manager=actor)
+                | Q(memberships__user=actor)
+                | Q(products__owner=actor)
+                | Q(services__owner=actor)
+            )
             .values_list("pk", flat=True)
         )
         self.tasks = defaultdict(list)
@@ -150,6 +155,7 @@ class ManagementData:
         today = timezone.localdate()
         for pk, project in self.objects["project"].items():
             tasks = self.tasks[pk]
+            health = project.health_from_tasks(tasks, today=today)
             calculate_rollup(tasks)
             parents = {task.parent_id for task in tasks}
             leaves = [
@@ -162,26 +168,13 @@ class ManagementData:
                 for t in tasks
                 if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
             ]
-            overdue = project.status not in {"COMPLETED", "CANCELLED"} and (
-                project.planned_end < today
-                or any(t.due_date and t.due_date < today and not t.is_terminal for t in tasks)
-            )
-            attention = project.status not in {"COMPLETED", "CANCELLED"} and (
-                any(t.status == "BLOCKED" for t in tasks) or project.planned_end <= today + timedelta(days=14)
-            )
             self.project_metrics[pk] = {
                 "deliveries_total": len(deliveries),
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),
                 "tasks_total": len(leaves),
                 "tasks_done": sum(t.status == "DONE" for t in leaves),
-                "overdue": bool(overdue),
-                "automatic_health": "OVERDUE"
-                if overdue
-                else "ATTENTION"
-                if attention
-                else project.status
-                if project.status in {"COMPLETED", "CANCELLED"}
-                else "ON_TRACK",
+                "overdue": health == "OVERDUE",
+                "automatic_health": health,
             }
         self.relations = []
         self.pending = defaultdict(int)
@@ -328,7 +321,8 @@ class ManagementData:
             report = self.reports.get(graph_key(obj))
             if (
                 filters.get("q")
-                and filters["q"].casefold() not in f"{obj.code} {obj.title}".casefold()
+                and filters["q"].casefold()
+                not in f"{obj.code} {obj.title} {obj.description if pk in self.detail_ids else ''}".casefold()
                 and pk not in matched_program_projects
                 or filters.get("unit")
                 and obj.unit_id != filters["unit"].pk
@@ -338,7 +332,10 @@ class ManagementData:
                 and obj.status != filters["status"]
                 or filters.get("health")
                 and (report or {}).get("health", "NONE") != filters["health"]
+                or filters.get("automatic_health") == "ACTION_REQUIRED"
+                and self.project_metrics[pk]["automatic_health"] not in {"OVERDUE", "ATTENTION"}
                 or filters.get("automatic_health")
+                and filters["automatic_health"] != "ACTION_REQUIRED"
                 and self.project_metrics[pk]["automatic_health"] != filters["automatic_health"]
                 or filters.get("start")
                 and obj.planned_end < filters["start"]

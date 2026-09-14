@@ -1,5 +1,0 @@
-{% load i18n %}
-<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate "Organisation of projects" %}">
-  {% module_link "management:project-list" hide %}<a class="ui-tab{% if projects_section != 'groups' %} active{% endif %}"{% if projects_section != 'groups' %} aria-current="page"{% endif %} href="{% url 'management:project-list' %}">{% translate "Projects" %}</a>{% endmodule_link %}
-  {% if can_view_ppm or projects_section == 'groups' %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-tab{% if projects_section == 'groups' %} active{% endif %}"{% if projects_section == 'groups' %} aria-current="page"{% endif %} href="{% url 'management:ppm-dashboard' %}">{% translate "Programs and portfolios" %}</a>{% endmodule_link %}{% endif %}
-</nav>

@@ -1,8 +1,9 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{{ project.code }}{% endblock %}
 {% load release_links %}
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
@@ -45,15 +46,8 @@
     {% include "management/_project_team.html" with can_assign_members=False %}
   </section>
 
-  <section class="panel">
-    <div class="panel-heading"><h2>{% translate "Tasks" %}</h2><span class="ui-badge ui-tone-secondary">{{ visible_tasks|length }}</span></div>
-    <div data-scroll-region class="ui-table-scroll"><table class="ui-table align-middle"><thead><tr><th>{% translate "Task" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Status" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>{% for task in visible_tasks %}<tr><td>{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</td><td>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{% translate "To-do queue" %}{% endif %}</td><td>{{ task.get_status_display }}</td><td>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">{% translate "No visible tasks." %}</td></tr>{% endfor %}</tbody></table></div>
-  </section>
+  {% include "management/_project_scope.html" with scope_readonly=True %}
 
-  <section class="panel">
-    <div class="panel-heading"><h2>{% translate "History" %}</h2></div>
-    <ol class="ui-list ui-list-numbered ui-list-flush">{% for activity in project.activities.all %}<li class="ui-list-item"><strong>{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</strong> · {{ activity.description }}{% if activity.actor %} — {{ activity.actor.get_full_name|default:activity.actor.username }}{% endif %}</li>{% empty %}<li class="ui-list-item text-muted">{% translate "No events." %}</li>{% endfor %}</ol>
-  </section>
     </div>
   </div>
 {% endif %}
@@ -62,3 +56,5 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+
+{% block scripts %}{{ block.super }}<script src="{% static 'js/project-workspace.js' %}" defer></script>{% endblock %}

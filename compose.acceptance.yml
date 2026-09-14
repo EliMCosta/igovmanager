@@ -1,3 +1,6 @@
+# Keep acceptance resources separate from production and local helper containers.
+name: govtic-acceptance
+
 x-app-environment: &app_environment
   ACCEPTANCE_MODE: "true"
   LOAD_SYNTHETIC_DATA: ${LOAD_SYNTHETIC_DATA:-true}

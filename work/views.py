@@ -19,7 +19,9 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
+from core.list_filters import status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
+from core.module_access import availability_for_request
 from core.permissions import apply_active_unit_scope, has_action_capability
 from core.unit_scope import active_unit_scope
 
@@ -97,7 +99,10 @@ def _validation_text(exc: ValidationError) -> str:
 
 
 def _add_form_error(form, exc: ValidationError) -> None:
-    form.add_error(None, _validation_text(exc))
+    if hasattr(exc, "message_dict") and set(exc.message_dict) == {"version_links"} and "version_links" in form.fields:
+        form.add_error("version_links", exc.message_dict["version_links"])
+    else:
+        form.add_error(None, _validation_text(exc))
 
 
 def _task_for_user(user, pk) -> Task:
@@ -122,61 +127,151 @@ def _task_for_user(user, pk) -> Task:
 
 @login_required
 def project_list(request: HttpRequest) -> HttpResponse:
-    queryset = (
-        project_queryset_for_user(request.user)
-        .select_related("institutional_objective")
-        .prefetch_related("tasks", "memberships")
+    status_tabs = status_tabs_context(
+        request.GET,
+        parameter="status",
+        choices=ProjectStatus.choices,
+        clear_url=reverse("management:project-list"),
     )
-    queryset = apply_active_unit_scope(queryset, request.user)
-    query = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "").strip()
-    health = request.GET.get("health", "").strip()
-    unit_id = request.GET.get("unit", "").strip()
-    if query:
-        detailed_ids = project_queryset_for_user(request.user, detail=True).values("pk")
-        queryset = queryset.filter(
-            Q(code__icontains=query)
-            | Q(title__icontains=query)
-            | Q(pk__in=detailed_ids, description__icontains=query)
+    selected_status = status_tabs["status_filter_selected"]
+    ppm_enabled = availability_for_request(request).enabled("ppm")
+    can_view_ppm = ppm_enabled and any(
+        has_action_capability(request.user, capability, "read")
+        for capability in (
+            CapabilityCode.PROJECTS_MANAGE,
+            CapabilityCode.PROGRAMS_MANAGE,
+            CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
         )
-    if status in ProjectStatus.values:
-        queryset = queryset.filter(status=status)
+    )
+    selected_view = request.GET.get("view", "list")
+    selected_view = selected_view if can_view_ppm and selected_view in {"list", "gantt"} else "list"
+    params = request.GET.copy()
+    params["status"] = selected_status or ""
+    if "automatic_health" not in params and params.get("health"):
+        params["automatic_health"] = params["health"]
+    params["health"] = params.get("report_health", "")
+
+    filter_form = None
+    filter_invalid = status_tabs["status_filter_invalid"]
+    programs = []
+    portfolios = []
+    gantt_rows = []
+    gantt_relations = []
+    if can_view_ppm:
+        from .ppm_forms import FilterForm
+        from .ppm_queries import ManagementData
+
+        filter_form = FilterForm(params, actor=request.user)
+        filter_invalid = filter_invalid or not filter_form.is_valid()
+        data = ManagementData(request.user)
+        programs = list(data.objects["program"].values())
+        portfolios = list(data.objects["portfolio"].values())
+        if filter_invalid:
+            project_ids = []
+        else:
+            project_ids = sorted(
+                data.filter_ids(filter_form.cleaned_data),
+                key=lambda pk: (data.objects["project"][pk].code, str(pk)),
+            )
+        page = Paginator(project_ids, 30).get_page(request.GET.get("page"))
+        projects = [data.objects["project"][pk] for pk in page.object_list]
+        page.object_list = projects
+        rows = [data.row(project) for project in projects]
+        if selected_view == "gantt":
+            gantt_rows = data.gantt_rows(
+                rows,
+                filter_form.cleaned_data.get("start") if not filter_invalid else None,
+                filter_form.cleaned_data.get("end") if not filter_invalid else None,
+            )
+            page_keys = {row["key"] for row in rows}
+            gantt_relations = [
+                relation
+                for relation in [*data.relations, *data.operational]
+                if relation["source"] in page_keys or relation["target"] in page_keys
+            ]
     else:
-        status = ""
-    if unit_id:
-        queryset = queryset.filter(unit_id=unit_id)
-    projects = list(queryset)
-    if health == "ACTION_REQUIRED":
-        projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]
-    elif health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
-        projects = [project for project in projects if project.health == health]
-    else:
-        health = ""
-    for project in projects:
+        queryset = (
+            project_queryset_for_user(request.user)
+            .select_related("institutional_objective")
+            .prefetch_related("tasks", "memberships")
+        )
+        queryset = apply_active_unit_scope(queryset, request.user)
+        query = request.GET.get("q", "").strip()
+        automatic_health = params.get("automatic_health", "").strip()
+        unit_id = request.GET.get("unit", "").strip()
+        if query:
+            detailed_ids = project_queryset_for_user(request.user, detail=True).values("pk")
+            queryset = queryset.filter(
+                Q(code__icontains=query)
+                | Q(title__icontains=query)
+                | Q(pk__in=detailed_ids, description__icontains=query)
+            )
+        if status_tabs["status_filter_invalid"]:
+            queryset = queryset.none()
+        elif selected_status:
+            queryset = queryset.filter(status=selected_status)
+        if unit_id:
+            queryset = queryset.filter(unit_id=unit_id)
+        projects = list(queryset)
+        if automatic_health == "ACTION_REQUIRED":
+            projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]
+        elif automatic_health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
+            projects = [project for project in projects if project.health == automatic_health]
+        page = _page(request, projects)
+
+    for project in page:
         project.detail_visible = can_view_project_detail(request.user, project)
         if project.detail_visible:
             from .project_queries import outcomes
 
             project.outcomes = outcomes(project, request.user)
+    view_query = request.GET.copy()
+    view_query.pop("page", None)
+    view_query["view"] = "list"
+    list_query = view_query.urlencode()
+    view_query["view"] = "gantt"
+    gantt_query = view_query.urlencode()
     context = {
-        "page": _page(request, projects),
-        "query": query,
-        "selected_status": status,
-        "selected_health": health,
-        "selected_unit": unit_id,
-        "statuses": ProjectStatus.choices,
-        "units": OrganizationUnit.objects.filter(active=True),
-        "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
-        "can_view_ppm": any(
-            has_action_capability(request.user, capability, "read")
-            for capability in (
-                CapabilityCode.PROJECTS_MANAGE,
-                CapabilityCode.PROGRAMS_MANAGE,
-                CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+        "page": page,
+        "query": request.GET.get("q", "").strip(),
+        "automatic_health": params.get("automatic_health", "").strip(),
+        "selected_health": params.get("automatic_health", "").strip(),
+        "selected_unit": request.GET.get("unit", "").strip(),
+        "filter_form": filter_form,
+        "filter_invalid": filter_invalid,
+        "advanced_filters": any(
+            request.GET.get(name)
+            for name in (
+                "portfolio",
+                "program",
+                "unit",
+                "manager",
+                "report_health",
+                "automatic_health",
+                "health",
+                "start",
+                "end",
+                "unassigned",
             )
         ),
+        "project_clear_url": f"{reverse('management:project-list')}?status={selected_status or ''}&view={selected_view}",
+        "selected_view": selected_view,
+        "list_query": list_query,
+        "gantt_query": gantt_query,
+        "programs": programs,
+        "portfolios": portfolios,
+        "gantt_rows": gantt_rows,
+        "gantt_relations": gantt_relations,
+        "units": OrganizationUnit.objects.filter(active=True),
+        "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
+        "can_create_program": can_view_ppm
+        and has_action_capability(request.user, CapabilityCode.PROGRAMS_MANAGE, "create"),
+        "can_create_portfolio": can_view_ppm
+        and has_action_capability(request.user, CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE, "create"),
+        "can_view_ppm": can_view_ppm,
+        **status_tabs,
     }
-    return render(request, "management/project_list.html", context)
+    return render(request, "management/project_list.html", context, status=400 if filter_invalid else 200)
 
 
 @login_required
@@ -211,8 +306,6 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         Project.objects.select_related("unit", "manager", "institutional_objective").prefetch_related(
             "memberships__user",
             "memberships__unit",
-            "tasks__assignee",
-            "tasks__unit",
             "activities__actor",
         ),
         pk=pk,
@@ -223,12 +316,10 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     if scope is not None and not scope.contains(project.unit_id):
         raise Http404(gettext("Project outside the unit analyzed."))
     detailed = can_view_project_detail(request.user, project)
-    visible_tasks = (
-        [
-            task
-            for task in project.tasks.all()
-            if can_view_task(request.user, task) and (scope is None or scope.contains(task.unit_id))
-        ]
+    from .project_queries import project_scope_rows, workspace_data
+
+    scope_rows = (
+        project_scope_rows(project, workspace_data(project, request.user, unit_scope=scope)["tasks"])
         if detailed
         else []
     )
@@ -240,7 +331,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "product_managers": project_product_managers(project, request.user) if detailed else [],
         "team_members": project_team(project, request.user) if detailed else [],
         "can_manage": can_manage_project(request.user, project),
-        "visible_tasks": visible_tasks,
+        "scope_rows": scope_rows,
     }
     return render(request, "management/project_detail.html", context)
 

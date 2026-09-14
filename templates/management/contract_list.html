@@ -19,6 +19,7 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% include "management/_status_tabs.html" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-hover ui-table-sticky align-middle"><thead><tr><th>{% translate "Contract" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Duration" %}</th><th>{% translate "Renewal" %}</th><th class="ui-cell-numeric">{% translate "Current value" %}</th></tr></thead><tbody>
 {% for contract in page %}<tr><td>{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' contract.pk %}">{{ contract.display_number }}</a>{% endmodule_link %}</td><td>{{ contract.supplier.legal_name }}</td><td>{{ contract.unit.code }}</td><td>{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td><td><span class="ui-badge ui-tone-{{ contract.renewal_state|status_class }}">{{ contract.renewal_state.label }}</span></td><td class="ui-cell-numeric">{{ contract.current_value|money }}</td></tr>{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No contracts found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No contract found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}

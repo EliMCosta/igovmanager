@@ -1,10 +1,13 @@
+/* Override the unlayered vendor strokes for readable period boundaries. */
+:is(#project-gantt, #ppm-gantt) .gantt .tick { stroke-width: .8 !important; }
+:is(#project-gantt, #ppm-gantt) .gantt .tick.thick { stroke-width: 1.2 !important; }
 /* Shared Frappe Gantt adapter; inherited tokens also support print. */
 #project-gantt, #ppm-gantt {
   --g-arrow-color: var(--gov-neutral-400);
   --g-bar-color: var(--gov-primary-500);
   --g-bar-border: var(--gov-primary-700);
-  --g-tick-color-thick: var(--gov-border);
-  --g-tick-color: var(--gov-bg-strong);
+  --g-tick-color-thick: color-mix(in srgb, var(--gov-muted) 45%, var(--gov-border));
+  --g-tick-color: var(--gov-border);
   --g-actions-background: var(--gov-bg-strong);
   --g-border-color: var(--gov-border);
   --g-text-muted: var(--gov-muted);
@@ -3084,6 +3087,10 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .form-choice-group { min-width: 0; margin: 0; padding: 0; border: 0; }
 .form-choice-group > legend { float: none; width: auto; }
 .form-choice-group > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--gov-space-1) var(--gov-space-4); padding: var(--gov-space-3); border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-bg); }
+.form-choice-group > [data-project-catalog-links] { display: block; }
+[data-project-catalog-links] > p { margin-bottom: var(--gov-space-4); }
+[data-project-catalog-links] [data-version-releases] { padding-inline-start: var(--gov-space-6); min-width: 0; }
+[data-project-catalog-links] legend { color: var(--gov-ink-soft); }
 .form-choice-group label[for] { display: flex; gap: var(--gov-space-2); align-items: center; margin: 0; padding: .375rem var(--gov-space-1); border-radius: var(--gov-radius-sm); font-size: var(--gov-text-sm); color: var(--gov-ink-soft); cursor: pointer; }
 .form-choice-group label:not([for]) { display: block; margin-bottom: var(--gov-space-2); color: var(--gov-ink-soft); font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); }
 .form-choice-group input[type=checkbox], .form-choice-group input[type=radio] { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; accent-color: var(--gov-primary-solid); }

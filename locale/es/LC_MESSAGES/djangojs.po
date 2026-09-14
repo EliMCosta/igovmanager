@@ -666,11 +666,10 @@ msgstr "Operaciones operacionales"
 #: static/js/ppm-gantt.js:73
 msgid ""
 "%(value0)s items with dates; %(value1)s without dates or out of period. "
-"Operational dependencies and off-cut relationships are listed below."
+"Operational dependencies and visible relations are drawn in the schedule."
 msgstr ""
-"%(value0)s artículos con fechas; %(value1)s sin fechas o fuera del período. "
-"A continuación se enumeran las dependencias operacionales y las relaciones "
-"fuera de control."
+"%(value0)s elementos con fechas; %(value1)s sin fechas o fuera del período. "
+"Las dependencias operativas y las relaciones visibles se dibujan en el cronograma."
 
 #: static/js/ppm-usability.js:14
 msgid "Dates filled in. Review and save to confirm the change."
@@ -981,3 +980,39 @@ msgid "%(count)s page found"
 msgid_plural "%(count)s pages found"
 msgstr[0] "%(count)s página encontrada"
 msgstr[1] "%(count)s páginas encontradas"
+
+#: static/js/gantt-columns.js
+msgid "Columns"
+msgstr "Columnas"
+
+#: static/js/gantt-columns.js
+msgid "Reset columns"
+msgstr "Restablecer columnas"
+
+#: static/js/gantt-columns.js
+msgid "Planned start date"
+msgstr "Fecha de inicio planificada"
+
+#: static/js/gantt-columns.js
+msgid "Planned end date"
+msgstr "Fecha de fin planificada"
+
+#: static/js/gantt-columns.js
+msgid "Responsible person"
+msgstr "Responsable"
+
+#: static/js/gantt-columns.js
+msgid "Schedule item"
+msgstr "Elemento del cronograma"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom out"
+msgstr "Reducir zoom"
+
+msgid "Reset zoom"
+msgstr "Restablecer zoom"
+
+msgid "Zoom in"
+msgstr "Ampliar zoom"
