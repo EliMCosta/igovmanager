@@ -13,6 +13,7 @@
   {% form_layout form form_sections as layout %}
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
     {% csrf_token %}
+    {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
     {% include "management/_form_errors.html" %}
     <div class="form-sections-layout">
       {% if layout.sections|length > 1 %}
@@ -26,7 +27,7 @@
       <div class="form-sections-layout-main">{% include "management/_form_sections.html" with layout=layout %}</div>
     </div>
     <div class="form-actions-sticky">
-      <button class="ui-button ui-button-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {{ submit_label|default:_("Save") }}</button>
+      <button class="ui-button ui-button-primary" type="submit"{% if submit_confirmation %} data-confirm="{{ submit_confirmation }}"{% endif %}><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% if form.schedule_preview %}{% translate "Apply reviewed changes" %}{% else %}{{ submit_label|default:_("Save") }}{% endif %}</button>
       {% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>

@@ -41,6 +41,7 @@ async function setup(page, kind = "tasks") {
       return new Response(html, { headers: { "Content-Type": "text/html" } });
     };
   }, html);
+  await page.addScriptTag({ path: "static/js/kanban-drag-preview.js" });
   await page.addScriptTag({ path: "static/js/work-boards.js" });
 }
 
@@ -52,6 +53,8 @@ for (const source of ["h3 a", "p"]) {
     expect((await page.evaluate(() => window.moves))[0]).toMatchObject({ action: "start", version: "v1" });
     await expect(page.locator('[data-work-column="TODO"] [data-work-card="a"]')).toHaveCount(1);
     await expect(page.getByRole("status")).toHaveText("Movimentação recusada.");
+    await expect(page.getByRole("status")).toHaveClass(/is-error/);
+    await expect(page.getByRole("status")).toBeInViewport();
   });
 }
 
@@ -79,6 +82,7 @@ test("tasks: conflicts refresh the board and preserve filters", async ({ page })
   await expect.poll(() => page.evaluate(() => window.reads.length)).toBe(1);
   expect((await page.evaluate(() => window.reads))[0]).toContain("view=kanban");
   await expect(page.getByRole("status")).toHaveText("Movimentação recusada.");
+  await expect(page.getByRole("status")).toHaveClass(/is-error/);
 });
 
 test("tasks: loading more preserves the address and actions after refresh", async ({ page }) => {

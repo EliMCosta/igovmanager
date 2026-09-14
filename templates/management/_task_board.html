@@ -14,9 +14,11 @@
 <article class="project-card" data-work-card="{{ task.pk }}" {% if task.board_actions %}draggable="true"{% endif %}>
 <div class="project-card-top"><span class="project-priority project-priority-{{ task.priority|lower }}">{{ task.get_priority_display }}</span>{% if task.board_actions %}<span class="project-card-grip" aria-hidden="true">⠿</span>{% endif %}</div>
 <h3 class="project-card-title">{% module_link "management:task-detail" %}<a href="{% url 'management:task-detail' task.pk %}">{{ task.title }}</a>{% endmodule_link %}</h3>
+{% for warning in task.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
+
 <p class="project-card-context">{% if task.project %}{{ task.project.code }}{% else %}{% translate "Standalone" %}{% endif %}</p>
 <div class="project-card-meta">
-<span class="project-assignee">{% if task.assignee %}{% with assignee_name=task.assignee.get_full_name|default:task.assignee.username %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ assignee_name|initials }}</span><span title="{{ assignee_name }}">{{ assignee_name }}</span>{% endwith %}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Unaccountable" %}{% endif %}</span>
+<span class="project-assignee">{% if task.assignee %}{% with assignee_name=task.assignee.get_full_name|default:task.assignee.username %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ assignee_name|initials }}</span><span title="{{ assignee_name }}">{{ assignee_name }}</span>{% endwith %}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{{ task.unassigned_label }}{% endif %}</span>
 <span class="project-due{% if task.is_overdue %} is-overdue{% endif %}">{% if task.due_date %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg><time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}{% translate "No deadline" %}{% endif %}</span>
 </div>
 {% if task.source_managed %}<p class="project-source-note">{% translate "Controlled by the source module." %}</p>{% endif %}
@@ -24,7 +26,7 @@
 <details class="project-card-actions"><summary>{% translate "Task actions" %}</summary>
 <form method="post" action="{% url 'management:task-board-move' task.pk %}?{{ request.GET.urlencode }}" data-work-form>
 {% csrf_token %}<input type="hidden" name="version" value="{{ task.updated_at|date:'c' }}">
-<label for="action-{{ task.pk }}">{% translate "Action" %}</label><select class="ui-select" id="action-{{ task.pk }}" name="action">{% for value,label in task.board_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+<label for="action-{{ task.pk }}">{% translate "Action" %}</label>{% if task.project_id %}<select class="ui-select" id="action-{{ task.pk }}" name="target_status">{% for option in task.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>{% else %}<select class="ui-select" id="action-{{ task.pk }}" name="action">{% for value,label in task.board_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>{% endif %}
 <div data-work-reason><label for="reason-{{ task.pk }}">{% translate "Reason" %}</label><textarea class="ui-input" id="reason-{{ task.pk }}" name="justification"></textarea></div>
 <button class="ui-button ui-button-small ui-button-secondary mt-2" type="submit">{% translate "Apply" %}</button>
 </form></details>

@@ -6,7 +6,12 @@
   if (!root) return;
   let busy = false;
   let dragged = null;
-  const announce = message => { root.querySelector("[data-work-announcement]").textContent = message; };
+  const announce = (message, error = false) => {
+    const announcement = root.querySelector("[data-work-announcement]");
+    announcement.classList.toggle("is-error", error);
+    announcement.textContent = message;
+    if (error) announcement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   const clearDrag = () => {
     root.querySelectorAll(".is-dragging, .is-drag-over, .is-drop-before").forEach(node => {
       node.classList.remove("is-dragging", "is-drag-over", "is-drop-before");
@@ -63,9 +68,9 @@
         root.tabIndex = -1;
         root.focus({ preventScroll: true });
       }
-      announce(result.message || gettext("Could not move card."));
+      announce(result.message || gettext("Could not move card."), !response.ok);
     } catch (error) {
-      announce(error.message || gettext("Connection failure. Update the frame before trying again."));
+      announce(error.message || gettext("Connection failure. Update the frame before trying again."), true);
       root.querySelector("[data-work-refresh]").hidden = false;
     } finally {
       setBusy(false);
@@ -74,10 +79,11 @@
   }
   function updateForm(form) {
     if (root.dataset.workBoard === "tasks") {
-      const required = reasons.has(form.elements.namedItem("action").value);
-      form.querySelector("[data-work-reason]").hidden = !required;
+      const select = form.elements.target_status || form.elements.namedItem("action");
+      const required = form.elements.target_status ? select.selectedOptions[0]?.dataset.reasonRequired === "true" : reasons.has(select.value);
+      form.querySelector("[data-work-reason]").hidden = !form.elements.target_status && !required;
       form.elements.justification.required = required;
-      form.elements.justification.disabled = !required;
+      form.elements.justification.disabled = !form.elements.target_status && !required;
     } else {
       const destination = form.elements.destination.value;
       for (const option of form.elements.before.options) {
@@ -128,7 +134,7 @@
         if (link.href) history.replaceState(null, "", link.href);
         announce(gettext("Frame updated."));
       } catch (error) {
-        announce(error.message);
+        announce(error.message, true);
       } finally { setBusy(false); }
     });
     root.addEventListener("dragstart", event => {
@@ -162,12 +168,14 @@
       const form = card.querySelector("[data-work-form]");
       const data = new FormData(form);
       if (root.dataset.workBoard === "tasks") {
-        const action = actions[column.dataset.workColumn];
-        if (column === card.closest("[data-work-column]") || ![...form.elements.namedItem("action").options].some(option => option.value === action)) {
-          announce(gettext("Movement unavailable for this situation.")); return;
+        const select = form.elements.target_status || form.elements.namedItem("action");
+        const action = form.elements.target_status ? column.dataset.workColumn : actions[column.dataset.workColumn];
+        const option = [...select.options].find(option => option.value === action);
+        if (column === card.closest("[data-work-column]") || !option || option.disabled) {
+          announce(option?.dataset.denial || gettext("Movement unavailable for this situation."), true); return;
         }
-        data.set("action", action);
-        if (reasons.has(action)) {
+        data.set(select.name, action);
+        if (form.elements.target_status ? option.dataset.reasonRequired === "true" : reasons.has(action)) {
           setBusy(true);
           const reason = await justification();
           setBusy(false);
@@ -176,7 +184,7 @@
         }
       } else {
         if (![...form.elements.destination.options].some(option => option.value === column.dataset.workColumn)) {
-          announce(gettext("Reopen the delivery before transferring it to another sprint.")); return;
+          announce(gettext("Reopen the delivery before transferring it to another sprint."), true); return;
         }
         const reference = event.target.closest("[data-work-card]");
         if (reference === card) return;

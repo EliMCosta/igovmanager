@@ -36828,3 +36828,120 @@ msgstr "documento"
 
 msgid "Unable to change language. Please try again."
 msgstr "No se pudo cambiar el idioma. Inténtelo de nuevo."
+
+msgid "Task workflow"
+msgstr "Flujo de tareas"
+
+msgid "These rules apply to everyone, including the project manager, in every task view."
+msgstr "Estas reglas se aplican a todos, incluido el gestor del proyecto, en todas las vistas de tareas."
+
+msgid "Allowed transitions by source and destination"
+msgstr "Transiciones permitidas por origen y destino"
+
+msgid "From / To"
+msgstr "Origen / Destino"
+
+msgid "No change"
+msgstr "Sin cambios"
+
+msgid "A status has no outgoing transition. Save only if this restriction is intentional."
+msgstr "Un estado no tiene salida. Guarde solo si esta restricción es intencional."
+
+msgid "Additional restrictions"
+msgstr "Restricciones adicionales"
+
+msgid "Save task workflow"
+msgstr "Guardar flujo de tareas"
+
+msgid "Restore defaults"
+msgstr "Restaurar valores predeterminados"
+
+msgid "Allow"
+msgstr "Permitir"
+
+msgid "Require justification"
+msgstr "Exigir justificación"
+
+msgid "Disallow"
+msgstr "No permitir"
+
+msgid "Require a complete checklist to finish"
+msgstr "Exigir checklist completo para finalizar"
+
+msgid "Require dependencies before starting or finishing"
+msgstr "Exigir dependencias satisfechas para iniciar o finalizar"
+
+msgid "Prevent reopening predecessors with executed successors"
+msgstr "Impedir reabrir predecesoras con sucesoras iniciadas o finalizadas"
+
+msgid "Require acceptance criteria to finish milestones"
+msgstr "Exigir criterios de aceptación para finalizar hitos"
+
+msgid "Invalid task workflow: provide every transition and all four boolean restrictions."
+msgstr "Flujo de tareas inválido: indique todas las transiciones y las cuatro restricciones booleanas."
+
+msgid "Supply either an action or a target status, never both."
+msgstr "Indique una acción o un estado de destino, nunca ambos."
+
+msgid "The task is already in this status."
+msgstr "La tarea ya está en este estado."
+
+msgid "Change this task in the source module."
+msgstr "Cambie esta tarea en el módulo de origen."
+
+msgid "This transition is disabled in the project task workflow."
+msgstr "Esta transición no está permitida en el flujo de tareas del proyecto."
+
+msgid "A justification is required for this transition."
+msgstr "Esta transición requiere justificación."
+
+msgid "Pending dependency: predecessor event or working-day interval not satisfied."
+msgstr "Dependencia pendiente: evento de la predecesora o intervalo de días laborables no satisfecho."
+
+msgid "The task workflow has changed. Reload settings before saving."
+msgstr "El flujo de tareas ha cambiado. Recargue la configuración antes de guardar."
+
+msgid "Supply the workflow with its version."
+msgstr "Indique el flujo con su versión."
+
+msgid "A new task workflow must start at version 1."
+msgstr "Un nuevo flujo de tareas debe comenzar en la versión 1."
+
+msgid "Change status"
+msgstr "Cambiar estado"
+
+msgid "Enable Gantt view"
+msgstr "Habilitar vista Gantt"
+
+msgid "Enable Kanban view"
+msgstr "Habilitar vista Kanban"
+
+msgid "Optional. Leave empty for a standalone task."
+msgstr "Opcional. Deje vacío para una tarea independiente."
+
+msgid "Optional until execution. Eligible team members can claim unassigned tasks."
+msgstr "Opcional hasta la ejecución. Los miembros elegibles del equipo pueden asumir tareas sin asignar."
+
+msgid "Assignment requirements"
+msgstr "Requisitos de asignación"
+
+msgid "Scheduling"
+msgstr "Programación"
+
+msgid "This view is disabled in project Settings."
+msgstr "Esta vista está deshabilitada en la Configuración del proyecto."
+
+msgid "Before switching to Traditional, place every task and milestone in a delivery and give every item an owner or assignment-pool requirement."
+msgstr "Antes de cambiar a Tradicional, vincule cada tarea e hito a una entrega y defina un responsable o requisito de cola para cada elemento."
+
+msgid "Assign or claim this task before executing it."
+msgstr "Asigne o asuma esta tarea antes de ejecutarla."
+
+msgid "Create a task now; add an owner, hierarchy and dates when needed."
+msgstr "Cree una tarea ahora; añada responsable, jerarquía y fechas cuando sea necesario."
+
+msgid "Changing approach resets enabled views and scheduling for future tasks: Traditional uses Gantt and automatic scheduling; Agile uses Kanban and manual scheduling. Existing tasks and workflow rules are preserved. Backlog and Sprints are optional in Agile."
+msgstr "Cambiar el enfoque restablece las vistas habilitadas y la programación de nuevas tareas: Tradicional usa Gantt y programación automática; Ágil usa Kanban y programación manual. Se conservan las tareas existentes y las reglas de flujo. Backlog y Sprints son opcionales en Ágil."
+
+msgid "Return to tasks"
+msgstr "Volver a las tareas"

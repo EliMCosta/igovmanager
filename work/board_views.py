@@ -61,8 +61,10 @@ def task_columns(request, tasks):
             Task.objects.filter(parent_id__in=[t.pk for t in cards]).values_list("parent_id", flat=True)
         )
         for task in cards:
+            task_capabilities = capabilities(request.user, task, grouped)
+            task.transitions = task_capabilities["transitions"]
             task.board_actions = [
-                (a, ACTION_LABELS[a]) for a in capabilities(request.user, task, grouped)["actions"]
+                (a, ACTION_LABELS[a]) for a in task_capabilities["actions"]
             ]
         query = request.GET.copy()
         query[parameter] = str(page + 1)
@@ -79,7 +81,7 @@ def task_columns(request, tasks):
 
 
 @transaction.atomic
-def move_task(*, actor, task, version, action, justification=""):
+def move_task(*, actor, task, version, action="", target_status=None, justification=""):
     lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     if not task_queryset_for_user(actor).filter(pk=task.pk).exists():
@@ -90,7 +92,9 @@ def move_task(*, actor, task, version, action, justification=""):
         expected = None
     if expected is None or expected != task.updated_at:
         raise ProjectConflict(gettext("The card has changed; the frame needs to be updated."))
-    return transition_task(actor=actor, task=task, action=action, justification=justification)
+    return transition_task(
+        actor=actor, task=task, action=action, target_status=target_status, justification=justification
+    )
 
 
 @login_required
@@ -106,14 +110,15 @@ def task_move(request, pk):
     )
     status = 200
     try:
-        move_task(
+        changed = move_task(
             actor=request.user,
             task=task,
             version=request.POST.get("version"),
             action=request.POST.get("action", ""),
+            target_status=request.POST.get("target_status") or None,
             justification=request.POST.get("justification", ""),
         )
-        message = gettext("Task status updated.")
+        message = " ".join([gettext("Task status updated."), *getattr(changed, "transition_warnings", [])])
     except ValidationError as exc:
         status = 409 if isinstance(exc, ProjectConflict) else 400
         message = " ".join(exc.messages)

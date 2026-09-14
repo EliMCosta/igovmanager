@@ -261,6 +261,7 @@ from integrations.models import (
 from work.models import BacklogItem, PlanningActionProjectLink, Project, Sprint, Task, TaskOrigin
 from work.project_models import TaskDependency
 from work.project_services import create_baseline, save_dependency, save_resource
+from work.scheduling import SchedulePreviewRequired
 from work.scrum_services import save_scrum, scrum_action
 from work.services import (
     add_attachment,
@@ -361,6 +362,13 @@ SMOKE_CONTROLS = {
     ),
 }
 INSTITUTIONAL_CONTROL_CODES = ("TPM-08", "TPM-05", "PES-07.3", "IAC-19")
+
+
+def _save_reviewed_dependency(**kwargs):
+    try:
+        return save_dependency(**kwargs)
+    except SchedulePreviewRequired as exc:
+        return save_dependency(**kwargs, preview_token=exc.preview["token"])
 
 
 def _smoke_controls(release):
@@ -2394,9 +2402,9 @@ def _seed_work(context: SyntheticContext) -> None:
         description="Operational go-live decision after the recovery exercise.",
         acceptance_criteria="User departments and ICT approve minutes containing RTO/RPO results.",
     )
-    save_dependency(actor=admin, predecessor=tasks[1], successor=tasks[4], lag=1)
-    save_dependency(actor=admin, predecessor=tasks[2], successor=tasks[4])
-    save_dependency(actor=admin, predecessor=tasks[4], successor=portal_acceptance)
+    _save_reviewed_dependency(actor=admin, predecessor=tasks[1], successor=tasks[4], lag=1)
+    _save_reviewed_dependency(actor=admin, predecessor=tasks[2], successor=tasks[4])
+    _save_reviewed_dependency(actor=admin, predecessor=tasks[4], successor=portal_acceptance)
     _seed_project_records(
         context,
         project,
@@ -2524,7 +2532,9 @@ def _seed_work(context: SyntheticContext) -> None:
         start_date=training.planned_end,
         due_date=training.planned_end,
     )
-    save_dependency(actor=admin, predecessor=organization, successor=material, dependency_type="SS")
+    _save_reviewed_dependency(
+        actor=admin, predecessor=organization, successor=material, dependency_type="SS"
+    )
     for predecessor, successor in (
         (organization, ready),
         (material, ready),
@@ -2532,7 +2542,7 @@ def _seed_work(context: SyntheticContext) -> None:
         (workshop, evaluation),
         (evaluation, finished),
     ):
-        save_dependency(actor=admin, predecessor=predecessor, successor=successor)
+        _save_reviewed_dependency(actor=admin, predecessor=predecessor, successor=successor)
     _seed_project_records(
         context,
         training,
@@ -2676,18 +2686,10 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     deliveries = []
     future_tasks = []
     for title, criteria, implementation, validation, sprint_index, actions in stories:
-        if not deliveries:
-            initial = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
-            item = save_scrum(
-                actor=admin, project=project, kind="backlog", values={"delivery_id": initial.pk}
-            )
-        else:
-            item = None
         item = save_scrum(
             actor=admin,
             project=project,
             kind="backlog",
-            pk=item.pk if item else None,
             values={
                 "title": title,
                 "description": f"Service Portal software increment: {title.lower()}.",
@@ -2762,9 +2764,19 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
         description="Increment review with the product owner.",
         acceptance_criteria="Requests, permissions, dashboard, and protocol demonstrated and accepted in testing.",
     )
-    save_dependency(actor=admin, predecessor=future_tasks[0], successor=future_tasks[1], dependency_type="SS")
-    save_dependency(actor=admin, predecessor=future_tasks[2], successor=future_tasks[3], dependency_type="SS")
-    save_dependency(actor=admin, predecessor=future_tasks[3], successor=milestone)
+    _save_reviewed_dependency(
+        actor=admin,
+        predecessor=future_tasks[0],
+        successor=future_tasks[1],
+        dependency_type="SS",
+    )
+    _save_reviewed_dependency(
+        actor=admin,
+        predecessor=future_tasks[2],
+        successor=future_tasks[3],
+        dependency_type="SS",
+    )
+    _save_reviewed_dependency(actor=admin, predecessor=future_tasks[3], successor=milestone)
     _seed_project_records(
         context,
         project,

@@ -279,6 +279,9 @@ def test_milestones_holidays_and_status_requirements(project_setup):
     from work.services import add_checklist_item
 
     actor, project = project_setup
+    project.task_workflow["require_milestone_criteria"] = True
+    project.task_workflow["require_checklist"] = True
+    project.save()
     day = date.fromisoformat(working(project))
     milestone = task_for(actor, project, "Marco", structure_type="MILESTONE", start_date=day, due_date=day)
     bad = review(
@@ -306,7 +309,9 @@ def test_milestones_holidays_and_status_requirements(project_setup):
         project,
         [{"type": "dates", "ref": str(task.pk), "start": day.isoformat(), "end": day.isoformat()}],
     )
-    assert any("úteis" in error for error in bad["conflicts"])
+    assert not bad["conflicts"]
+    changed = next(c for c in bad["changes"] if c["id"] == str(task.pk))
+    assert changed["after"]["start"] > day.isoformat()
 
 
 def test_api_contract_authorization_and_expiry(project_setup, client, user_factory, monkeypatch):
@@ -354,7 +359,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
 
 
 def test_external_impacts_are_reviewed_but_audit_stays_in_its_project(project_setup):
-    from work.project_services import save_dependency
+    from tests.planning_helpers import save_reviewed_dependency as save_dependency
     from work.services import create_project
 
     actor, project = project_setup
@@ -390,10 +395,12 @@ def test_external_impacts_are_reviewed_but_audit_stays_in_its_project(project_se
     assert second.start_date > date.fromisoformat(moved)
 
 
-def test_fixed_external_successor_rejects_the_entire_draft(project_setup):
-    from work.project_services import save_dependency
+def test_fixed_external_successor_warns_and_preserves_source_dates(project_setup):
+    from tests.planning_helpers import save_reviewed_dependency as save_dependency
 
     actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
     day = date.fromisoformat(working(project))
     calendar = WorkCalendar(project)
     first = task_for(actor, project, "Predecessora", start_date=day, due_date=day)
@@ -411,8 +418,8 @@ def test_fixed_external_successor_rejects_the_entire_draft(project_setup):
             {"type": "dates", "ref": str(first.pk), "start": moved, "end": moved},
         ],
     )
-    assert result["token"] is None
-    assert any("fixa" in error for error in result["conflicts"])
+    assert result["token"] and not result["conflicts"]
+    assert result["warnings"]
     first.refresh_from_db()
     assert first.title == "Predecessora"
 
@@ -441,7 +448,7 @@ def test_audit_resolves_temporary_references(project_setup):
 
 
 def test_existing_external_dependency_can_change_lag_but_not_endpoints(project_setup):
-    from work.project_services import save_dependency
+    from tests.planning_helpers import save_reviewed_dependency as save_dependency
     from work.services import create_project
 
     actor, project = project_setup

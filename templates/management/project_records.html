@@ -2,13 +2,19 @@
 {% load i18n %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+{% if kind == 'calendar' %}<div class="workspace-compact-header">{% endif %}
 {% include "management/_project_heading.html" %}
 {% include "management/_project_tabs.html" %}
-{% if kind == 'calendar' %}{% include "management/_project_view_selector.html" %}{% endif %}
-<header class="page-header">
+{% if kind == 'calendar' %}</div>
+<h2 class="sr-only">{{ title }}</h2>
+<div class="workspace-toolbar">{% include "management/_project_view_selector.html" %}
+{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary ms-auto" href="{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+</div>
+{% endif %}
+{% if kind != 'calendar' %}<header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{{ project.code }}</span><h2>{{ title }}</h2></div>
   <div class="page-header-actions">{% if can_add %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-resource-create' project.pk kind %}{% if delivery %}?delivery={{ delivery.pk }}{% endif %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}</div>
-</header>
+</header>{% endif %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if kind == 'costs' %}<p>{% translate "Register costs only when there are. Values are linked directly to the delivery or to the selected work package." %}</p>{% if delivery %}<p><strong>{{ delivery.title }}</strong> · {% module_link "management:project-records" %}<a href="{% url 'management:project-records' project.pk kind %}">{% translate "See all project costs" %}</a>{% endmodule_link %}</p>{% endif %}{% endif %}

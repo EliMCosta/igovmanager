@@ -7,6 +7,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from tests.planning_helpers import save_reviewed_dependency as save_dependency
 from tests.test_gantt_editor import review
 from tests.test_project_workspace import project_setup as make_project_setup
 from tests.test_project_workspace import task_for
@@ -20,7 +21,6 @@ from work.project_services import (
     guard_execution_reset,
     guard_transition,
     move_card,
-    save_dependency,
 )
 from work.services import transition_task
 
@@ -49,7 +49,7 @@ def test_four_types_preserve_working_duration(project_setup, kind, expected):
     )
     successor = task_for(actor, project, "Destino", start_date=monday, due_date=monday + timedelta(days=1))
     dep = TaskDependency(predecessor=predecessor, successor=successor, dependency_type=kind, created_by=actor)
-    changes, conflicts = calculate_schedule(
+    changes, conflicts, warnings = calculate_schedule(
         projects=[project],
         tasks={str(t.pk): t for t in [predecessor, successor]},
         dependencies=[dep],
@@ -119,6 +119,8 @@ def test_start_and_finish_gates_and_missing_execution_history(project_setup):
 
 def test_finish_dependency_can_be_added_after_start_and_edit_omission_preserves_type(project_setup):
     actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
     first = task_for(actor, project, "Origem")
     second = task_for(actor, project, "Destino")
     second = transition_task(actor=actor, task=second, action="start")
@@ -158,13 +160,13 @@ def test_draft_execution_sequence_matches_apply(project_setup):
     assert second.status == "IN_PROGRESS"
 
 
-def test_actual_start_survives_wait_and_resets_on_reopen(project_setup):
+def test_actual_start_survives_wait_and_reopen(project_setup):
     actor, project = project_setup
     task = task_for(actor, project, "Execução")
     task = transition_task(actor=actor, task=task, action="done")
     assert execution_start(task) == timezone.localdate()
     task = transition_task(actor=actor, task=task, action="reopen", justification="Novo ciclo")
-    assert execution_start(task) is None
+    assert execution_start(task) == timezone.localdate()
     task = transition_task(actor=actor, task=task, action="start")
     task = transition_task(actor=actor, task=task, action="wait", justification="Aguardando")
     assert execution_start(task) == timezone.localdate()
@@ -180,10 +182,10 @@ def test_unknown_execution_is_not_replaced_by_planned_start(project_setup):
     successor = task_for(actor, project, "Destino")
     dep = TaskDependency(predecessor=task, successor=successor, dependency_type="SS", created_by=actor)
     assert not dependency_ready(dep)
-    _, conflicts = calculate_schedule(
+    _, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [task, successor]}, dependencies=[dep], changes={}
     )
-    assert any("histórico insuficiente" in conflict for conflict in conflicts)
+    assert any("insufficient execution history" in conflict for conflict in warnings)
 
 
 def test_finish_constraints_use_successor_holidays_and_fixed_tasks_conflict(project_setup):
@@ -197,17 +199,17 @@ def test_finish_constraints_use_successor_holidays_and_fixed_tasks_conflict(proj
     first = task_for(actor, project, "Origem", start_date=monday, due_date=monday + timedelta(days=4))
     second = task_for(actor, project, "Destino", start_date=monday, due_date=monday + timedelta(days=1))
     dep = TaskDependency(predecessor=first, successor=second, dependency_type="FF", lag=1, created_by=actor)
-    changes, conflicts = calculate_schedule(
+    changes, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
     )
     assert not conflicts
     assert changes[0]["start"] == (monday + timedelta(days=4)).isoformat()
     assert changes[0]["end"] == (monday + timedelta(days=7)).isoformat()
     second.status = "IN_PROGRESS"
-    _, conflicts = calculate_schedule(
+    _, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
     )
-    assert any("fixa" in conflict for conflict in conflicts)
+    assert any("fixed or manual" in conflict for conflict in warnings)
 
 
 def test_api_create_default_and_patch_preserves_type(project_setup, client):
@@ -220,6 +222,17 @@ def test_api_create_default_and_patch_preserves_type(project_setup, client):
         data={"predecessor": str(first.pk), "successor": str(second.pk), "lag": 0},
         content_type="application/json",
     )
+    if response.status_code == 409:
+        response = client.post(
+            url,
+            data={
+                "predecessor": str(first.pk),
+                "successor": str(second.pk),
+                "lag": 0,
+                "preview_token": response.json()["error"]["detail"]["token"],
+            },
+            content_type="application/json",
+        )
     assert response.status_code == 200
     assert response.json()[0]["dependency_type"] == "FS"
     dep = TaskDependency.objects.get(pk=response.json()[0]["id"])
@@ -228,6 +241,16 @@ def test_api_create_default_and_patch_preserves_type(project_setup, client):
     response = client.patch(
         f"{url}{dep.pk}/", data={"lag": 1, "justification": "Aguardar"}, content_type="application/json"
     )
+    if response.status_code == 409:
+        response = client.patch(
+            f"{url}{dep.pk}/",
+            data={
+                "lag": 1,
+                "justification": "Aguardar",
+                "preview_token": response.json()["error"]["detail"]["token"],
+            },
+            content_type="application/json",
+        )
     assert response.status_code == 200
     assert response.json()["dependency_type"] == "SS"
 
@@ -255,7 +278,7 @@ def test_actual_start_later_than_plan_is_used_for_start_constraints(project_setu
         actor, project, "Destino", start_date=today - timedelta(days=5), due_date=today - timedelta(days=5)
     )
     dep = TaskDependency(predecessor=first, successor=second, dependency_type="SS", lag=1, created_by=actor)
-    changes, conflicts = calculate_schedule(
+    changes, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
     )
     assert not conflicts
@@ -269,7 +292,9 @@ def test_early_execution_releases_dependency_from_actual_event(project_setup, ki
     actor, project = project_setup
     today = timezone.localdate()
     planned = today + timedelta(days=20)
-    first = task_for(actor, project, "Origem antecipada", start_date=planned, due_date=planned)
+    first = task_for(
+        actor, project, "Origem antecipada", start_date=planned, due_date=planned, scheduling_mode="MANUAL"
+    )
     second = task_for(actor, project, "Destino", start_date=planned, due_date=planned)
     first = transition_task(actor=actor, task=first, action="done")
     dep = TaskDependency(predecessor=first, successor=second, dependency_type=kind, lag=lag, created_by=actor)
@@ -304,12 +329,14 @@ def test_schedule_uses_actual_events_when_predecessor_executed_early(project_set
     actor, project = project_setup
     today = timezone.localdate()
     planned = today + timedelta(days=20)
-    first = task_for(actor, project, "Origem antecipada", start_date=planned, due_date=planned)
+    first = task_for(
+        actor, project, "Origem antecipada", start_date=planned, due_date=planned, scheduling_mode="MANUAL"
+    )
     day = WorkCalendar(project).add(today, 1)
     second = task_for(actor, project, "Destino", start_date=day, due_date=day)
     first = transition_task(actor=actor, task=first, action="done")
     dep = TaskDependency(predecessor=first, successor=second, dependency_type=kind, created_by=actor)
-    changes, conflicts = calculate_schedule(
+    changes, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
     )
     assert not conflicts
@@ -354,11 +381,13 @@ def test_typed_batch_rollback_preserves_relations_and_audit(project_setup, monke
 
 def test_finish_dependency_does_not_prevent_reset_before_successor_finishes(project_setup):
     actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
     first, second = [task_for(actor, project, name) for name in ["Origem", "Destino"]]
     first = transition_task(actor=actor, task=first, action="done")
     second = transition_task(actor=actor, task=second, action="start")
     save_dependency(actor=actor, predecessor=first, successor=second, dependency_type="FF")
     first = transition_task(actor=actor, task=first, action="reopen", justification="Nova execução")
     assert first.status == "TODO"
-    with pytest.raises(ValidationError, match="conclusão"):
+    with pytest.raises(ValidationError, match="Dependência pendente"):
         transition_task(actor=actor, task=second, action="done")

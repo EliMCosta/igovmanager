@@ -7,10 +7,12 @@
 <div class="content-heading"><div><h2>{% translate "Project settings" %}</h2><p>{% translate "Configure project resources and link the products, services, versions and releases it contributes to." %}</p></div></div>
 {% include "management/_project_portfolio.html" with hide_portfolio_rows=can_manage %}
 {% if can_manage %}
+{% include "management/_project_task_workflow.html" %}
 <div class="panel form-panel">
   <form method="post" novalidate data-track-unsaved>
     {% csrf_token %}
     {% include "management/_form_errors.html" %}
+    {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
     {% include "management/_form_sections.html" %}
     <div class="form-actions-sticky">
       <button class="ui-button ui-button-primary" type="submit">{% translate "Save settings" %}</button>
@@ -74,4 +76,4 @@
   {% endif %}
 
 {% endblock %}
-{% block scripts %}{{ block.super }}{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'js/task-workflow-settings.js' %}" defer></script>{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}

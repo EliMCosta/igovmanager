@@ -84,6 +84,7 @@ from .services import (
     update_project,
     update_task,
 )
+from .task_workflow import transition_options
 
 
 def _page(request: HttpRequest, records, *, per_page: int = 30):
@@ -99,6 +100,11 @@ def _validation_text(exc: ValidationError) -> str:
 
 
 def _add_form_error(form, exc: ValidationError) -> None:
+    from .scheduling import SchedulePreviewRequired
+
+    if isinstance(exc, SchedulePreviewRequired):
+        form.schedule_preview = exc.preview
+        return
     if (
         hasattr(exc, "message_dict")
         and set(exc.message_dict) == {"version_links"}
@@ -351,12 +357,32 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
     scope = active_unit_scope(request.user)
     if scope is not None and not scope.contains(project.unit_id):
         raise Http404(gettext("Project outside the unit analyzed."))
-    form = ProjectForm(request.POST or None, instance=project, actor=request.user)
-    if request.method == "POST" and form.is_valid():
+    from .forms import ProjectTaskWorkflowForm
+
+    workflow_post = request.method == "POST" and request.POST.get("settings_section") == "task_workflow"
+    workflow_form = ProjectTaskWorkflowForm(
+        request.POST if workflow_post else None, project=project, auto_id="id_workflow_%s"
+    )
+    form = ProjectForm(
+        request.POST if request.method == "POST" and not workflow_post else None,
+        instance=project,
+        actor=request.user,
+    )
+    active_form = workflow_form if workflow_post else form
+    response_status = 200
+    if request.method == "POST" and active_form.is_valid():
         try:
-            project = update_project(actor=request.user, project=project, **form.cleaned_data)
+            project = update_project(
+                actor=request.user,
+                project=project,
+                preview_token=request.POST.get("preview_token"),
+                **active_form.cleaned_data,
+            )
         except ValidationError as exc:
-            _add_form_error(form, exc)
+            from .project_services import ProjectConflict
+
+            response_status = 409 if isinstance(exc, ProjectConflict) else 200
+            _add_form_error(active_form, exc)
         else:
             messages.success(request, gettext("Project updated."))
             return redirect("management:project-edit", pk=project.pk)
@@ -365,6 +391,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         "management/project_settings.html",
         {
             "form": form,
+            "workflow_form": workflow_form,
             "project": project,
             "tab": "settings",
             "can_manage": can_manage,
@@ -385,6 +412,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),
         },
+        status=response_status,
     )
 
 
@@ -578,7 +606,12 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
             project=project,
             structure_type="PACKAGE",
         )
-    form = TaskForm(request.POST or None, actor=request.user, project=project)
+    form = TaskForm(
+        request.POST or None,
+        actor=request.user,
+        project=project,
+        initial={"parent": parent} if parent else None,
+    )
     if not project or parent:
         form.fields["structure_type"].choices = [("ACTIVITY", gettext("Task"))]
         form.fields["structure_type"].initial = "ACTIVITY"
@@ -590,7 +623,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         if project:
             data["project"] = project
         try:
-            task = create_task(actor=request.user, **data)
+            task = create_task(actor=request.user, preview_token=request.POST.get("preview_token"), **data)
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
@@ -606,10 +639,12 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext("New Project Item") if project else gettext("New Task"),
+            "title": gettext("New Project Item") if project and not project.is_agile else gettext("New Task"),
             "eyebrow": gettext("Management"),
             "description": (
-                gettext("Register a delivery, a work package, a task or a milestone.")
+                gettext("Create a task now; add an owner, hierarchy and dates when needed.")
+                if project and project.is_agile
+                else gettext("Register a delivery, a work package, a task or a milestone.")
                 if project
                 else gettext("The task may be personal, distributed or intended for a queue of tasks.")
             ),
@@ -654,6 +689,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_execute": can_execute_task(request.user, task),
         "is_following": task.followers.filter(user=request.user).exists(),
         "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}),
+        "transitions": transition_options(request.user, task),
         "reason_form": ReasonForm(),
         "checklist_form": ChecklistItemForm(),
         "comment_form": CommentForm(),
@@ -769,10 +805,12 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         data = {
             key: value
             for key, value in form.cleaned_data.items()
-            if key not in {"assignee", "required_role", "required_capability"}
+            if key not in {"assignee", "required_role", "required_capability"} and key in form.changed_data
         }
         try:
-            task = update_task(actor=request.user, task=task, **data)
+            task = update_task(
+                actor=request.user, task=task, preview_token=request.POST.get("preview_token"), **data
+            )
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
@@ -800,16 +838,19 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
 def task_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     try:
-        transition_task(
+        changed = transition_task(
             actor=request.user,
             task=task,
-            action=action,
+            action="" if action == "transition" else action,
+            target_status=request.POST.get("target_status") or None,
             justification=request.POST.get("justification", ""),
         )
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
         messages.success(request, gettext("Task status updated."))
+        for warning in getattr(changed, "transition_warnings", []):
+            messages.warning(request, warning)
     return redirect("management:task-detail", pk=task.pk)
 
 

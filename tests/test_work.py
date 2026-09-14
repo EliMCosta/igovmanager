@@ -81,6 +81,9 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
         start_date=today,
         due_date=today + timedelta(days=5),
     )
+    from tests.test_task_workflow import policy
+
+    policy(admin, project, require_checklist=True)
     item = add_checklist_item(actor=manager, task=task, title="Validar aceite")
 
     with pytest.raises(ValidationError, match="checklist"):

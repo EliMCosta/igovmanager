@@ -263,7 +263,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
 
     manager = project_values["actor"]
     member = user_factory()
-    project = create_project(**project_values)
+    project = create_project(**project_values, kanban_enabled=True)
     plan_execution(project=project)
     project = transition_project(actor=manager, project=project, target_status="ACTIVE")
     add_project_member(actor=manager, project=project, user=member, unit=project.unit)

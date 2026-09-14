@@ -152,7 +152,7 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
 
 
 @pytest.mark.django_db
-def test_project_period_cannot_leave_existing_task_outside_it(unit, user_factory):
+def test_project_target_can_precede_calculated_forecast(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     grant_work_management(admin)
@@ -178,12 +178,10 @@ def test_project_period_cannot_leave_existing_task_outside_it(unit, user_factory
         due_date=today + timedelta(days=20),
     )
 
-    with pytest.raises(ValidationError, match="tarefas fora"):
-        update_project(
-            actor=admin,
-            project=project,
-            planned_end=today + timedelta(days=10),
-        )
+    updated = update_project(actor=admin, project=project, planned_end=today + timedelta(days=10))
+    assert updated.planned_end == today + timedelta(days=10)
+    assert updated.forecast_finish > updated.planned_end
+    assert updated.forecast_variance > 0
 
 
 @pytest.mark.django_db
@@ -480,16 +478,17 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
         planned_end=today + timedelta(days=10),
     )
 
-    with pytest.raises(ValidationError, match="período do projeto"):
-        create_task(
-            actor=manager,
-            project=project,
-            unit=unit,
-            title="Começa depois do projeto",
-            assignee=manager,
-            start_date=today + timedelta(days=11),
-        )
-    with pytest.raises(ValidationError, match="período do projeto"):
+    overrun = create_task(
+        actor=manager,
+        project=project,
+        unit=unit,
+        title="Começa depois do projeto",
+        assignee=manager,
+        start_date=today + timedelta(days=11),
+    )
+    assert overrun.start_date > project.planned_end
+    assert overrun.schedule_warnings
+    with pytest.raises(ValidationError):
         create_task(
             actor=manager,
             project=project,
@@ -509,6 +508,7 @@ def test_project_rejects_out_of_period_dates_and_reopening_after_closure(
         assignee=manager,
         due_date=today + timedelta(days=5),
     )
+    transition_task(actor=manager, task=overrun, action="done")
     transition_task(actor=manager, task=task, action="done")
     transition_project(actor=admin, project=project, target_status=ProjectStatus.COMPLETED)
 

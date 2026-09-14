@@ -4682,3 +4682,38 @@ a.panel:focus-visible {
   .public-introduction { padding-block: var(--gov-space-4); }
   .public-summary { break-inside: avoid; }
 }
+
+.task-workflow-matrix { width: 100%; margin-block: 1rem; }
+.task-workflow-matrix td, .task-workflow-matrix th { padding: .35rem; }
+.task-workflow-matrix select { width: 100%; min-width: 0; font-size: .75rem; padding-inline: .4rem 1.4rem; }
+.workflow-cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 64rem) {
+  .task-workflow-matrix, .task-workflow-matrix tbody, .task-workflow-matrix tr, .task-workflow-matrix td { display: block; }
+  .task-workflow-matrix thead { display: none; }
+  .task-workflow-matrix tr { margin-block: 1rem; }
+  .task-workflow-matrix th { display: block; text-align: start; }
+  .workflow-cell-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: block; }
+}
+
+/* Shared compact project headers and view/filter toolbars. */
+.workspace-compact-header { min-width: 0; margin-bottom: .5rem; }
+.workspace-compact-header .content-heading { min-width: 0; max-width: 100%; }
+.workspace-compact-header :is(.page-header-main, .page-header-actions) { max-width: 100%; }
+.workspace-compact-header :is(.ui-chip, .page-header-actions .ui-button) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.management-content .workspace-compact-header .content-heading { margin-bottom: .375rem; }
+.workspace-compact-header .detail-header-meta { margin-top: .25rem; }
+.workspace-compact-header .project-schedule-summary { gap: .25rem .75rem; margin-block: .375rem; }
+.workspace-compact-header .project-schedule-summary > .ui-chip { padding-inline: 0; border: 0; background: transparent; }
+.workspace-progress { color: var(--gov-ink-soft); font-size: var(--gov-text-sm); }
+.workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-width: 0; margin-bottom: .5rem; }
+.workspace-toolbar .project-view-selector { flex: 0 1 auto; margin: 0; min-width: 0; }
+.workspace-toolbar .filter-toolbar { flex: 1 1 32rem; margin: 0; padding: 0; }
+.workspace-toolbar .filter-search { flex: 1 1 12rem; max-width: 26rem; }
+.workspace-toolbar .ui-button { min-height: 2.25rem; padding: .375rem .75rem; font-size: .8125rem; }
+@media (max-width: 767.98px), (pointer: coarse) {
+  .workspace-toolbar :is(.ui-button, .ui-input, .ui-select, .filter-toggle) { min-height: 2.75rem; }
+}
+@media (max-width: 767.98px) {
+  .workspace-toolbar .filter-toolbar { flex-basis: 100%; }
+  .workspace-toolbar .filter-search { flex-basis: 100%; max-width: none; }
+}

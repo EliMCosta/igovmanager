@@ -7,6 +7,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -19,6 +20,13 @@ from core.models import (
     RoleAssignment,
     TimeStampedUUIDModel,
 )
+
+from .task_workflow import default_task_workflow, validate_task_workflow
+
+
+class SchedulingMode(models.TextChoices):
+    MANUAL = "MANUAL", gettext_lazy("Manual")
+    AUTO = "AUTO", gettext_lazy("Automatic")
 
 
 class WorkPriority(models.TextChoices):
@@ -91,6 +99,31 @@ def _user_acts_in_scope(user, unit_id) -> bool:
 
 
 class Project(TimeStampedUUIDModel):
+    gantt_enabled = models.BooleanField(gettext_lazy("Enable Gantt view"), default=True)
+    kanban_enabled = models.BooleanField(gettext_lazy("Enable Kanban view"), default=False)
+
+    def __init__(self, *args, **kwargs):
+        # Database hydration supplies positional field values. Only new, keyword
+        # instances need defaults selected from their approach.
+        if not args:
+            from .project_configuration import approach_defaults
+
+            for name, value in approach_defaults(kwargs.get("approach", "TRADITIONAL")).items():
+                kwargs.setdefault(name, value)
+        super().__init__(*args, **kwargs)
+
+    @property
+    def is_agile(self):
+        return self.approach == ProjectApproach.SCRUM
+
+    @property
+    def default_work_view(self):
+        preferred = "kanban" if self.is_agile else "gantt"
+        other = "gantt" if self.is_agile else "kanban"
+        return next((view for view in (preferred, other) if getattr(self, f"{view}_enabled")), "work")
+
+    task_workflow = models.JSONField(default=default_task_workflow, validators=[validate_task_workflow])
+    task_workflow_version = models.PositiveIntegerField(default=1, editable=False)
     products = models.ManyToManyField(
         "governance.Product", blank=True, related_name="projects", verbose_name=gettext_lazy("Products")
     )
@@ -137,6 +170,10 @@ class Project(TimeStampedUUIDModel):
         default=WorkPriority.NORMAL,
         verbose_name=gettext_lazy("Priority"),
     )
+    default_scheduling_mode = models.CharField(
+        max_length=6, choices=SchedulingMode.choices, default=SchedulingMode.AUTO
+    )
+    schedule_needs_recalculation = models.BooleanField(default=False, editable=False)
     planned_start = models.DateField(verbose_name=gettext_lazy("Planned Start"))
     planned_end = models.DateField(verbose_name=gettext_lazy("Planned End"))
     status = models.CharField(
@@ -170,6 +207,15 @@ class Project(TimeStampedUUIDModel):
         related_name="updated_work_projects",
         verbose_name=gettext_lazy("Updated by"),
     )
+
+    @property
+    def forecast_finish(self):
+        return self.tasks.exclude(status="CANCELLED").aggregate(value=models.Max("due_date"))["value"]
+
+    @property
+    def forecast_variance(self):
+        finish = self.forecast_finish
+        return (finish - self.planned_end).days if finish else None
 
     class Meta:
         verbose_name = gettext_lazy("Project")
@@ -224,6 +270,14 @@ class Project(TimeStampedUUIDModel):
         from .scrum_services import validate_project_scrum
 
         validate_project_scrum(self)
+        if not self._state.adding and not self.is_agile:
+            previous_approach = (
+                type(self).objects.filter(pk=self.pk).values_list("approach", flat=True).first()
+            )
+            if previous_approach == ProjectApproach.SCRUM:
+                from .project_configuration import validate_traditional_tasks
+
+                validate_traditional_tasks(self)
         if self.approach == ProjectApproach.SCRUM:
             if self.manager_role not in {
                 ProjectManagerRole.SCRUM_MASTER,
@@ -267,19 +321,6 @@ class Project(TimeStampedUUIDModel):
             if previous and previous.unit_id != self.unit_id:
                 raise ValidationError({"unit": gettext("The project's leading unit is immutable.")})
             if (
-                self.planned_start
-                and self.planned_end
-                and self.tasks.filter(
-                    Q(start_date__lt=self.planned_start)
-                    | Q(start_date__gt=self.planned_end)
-                    | Q(due_date__lt=self.planned_start)
-                    | Q(due_date__gt=self.planned_end)
-                ).exists()
-            ):
-                raise ValidationError(
-                    gettext("The new period would leave tasks outside the planned dates of the project.")
-                )
-            if (
                 self.status in TERMINAL_PROJECT_STATUSES
                 and self.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
             ):
@@ -292,7 +333,7 @@ class Project(TimeStampedUUIDModel):
         creating = self._state.adding
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
-        if creating:
+        if creating and not self.is_agile:
             Task.objects.create(
                 project=self,
                 unit=self.unit,
@@ -475,8 +516,21 @@ class Task(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Origin"),
     )
     domain = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Domain"))
-    start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start date"))
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit"))
+    scheduling_mode = models.CharField(
+        max_length=6, choices=SchedulingMode.choices, default=SchedulingMode.MANUAL
+    )
+    working_duration = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(36500)],
+        verbose_name=gettext_lazy("Duration (working days)"),
+    )
+    earliest_start = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Start no earlier than")
+    )
+    deadline = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
+    start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Scheduled start"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Scheduled finish"))
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -531,6 +585,45 @@ class Task(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Updated by"),
     )
 
+    @property
+    def schedule_warnings(self) -> list[str]:
+        from .project_services import WorkCalendar, dependency_bound, execution_start
+
+        warnings = []
+        if self.deadline and not self.is_terminal and self.deadline < timezone.localdate():
+            warnings.append(gettext("Task deadline has passed."))
+        if self.start_date and self.earliest_start and self.start_date < self.earliest_start:
+            warnings.append(gettext("Scheduled start precedes the earliest-start constraint."))
+        if self.due_date and self.deadline and self.due_date > self.deadline:
+            warnings.append(gettext("Scheduled finish exceeds the task deadline."))
+        if self.project_id and self.due_date and self.due_date > self.project.planned_end:
+            warnings.append(gettext("Scheduled finish exceeds the approved project target."))
+        if self.project_id and self.start_date and self.due_date:
+            dependencies = getattr(self, "_schedule_dependencies", None)
+            if dependencies is None:
+                dependencies = self.incoming_dependencies.select_related("predecessor").prefetch_related(
+                    "predecessor__activities"
+                )
+            calendar = WorkCalendar(self.project)
+            for dep in dependencies:
+                predecessor = dep.predecessor
+                finish = (
+                    timezone.localtime(predecessor.closed_at).date()
+                    if predecessor.status == "DONE" and predecessor.closed_at
+                    else predecessor.due_date
+                )
+                bound = dependency_bound(
+                    dep,
+                    execution_start(predecessor) or predecessor.start_date,
+                    finish,
+                    calendar,
+                )
+                event = self.start_date if dep.dependency_type[1] == "S" else self.due_date
+                if bound and event < bound:
+                    warnings.append(gettext("Scheduled dates conflict with a dependency."))
+                    break
+        return warnings
+
     class Meta:
         verbose_name = gettext_lazy("Task")
         verbose_name_plural = gettext_lazy("Tasks")
@@ -557,6 +650,7 @@ class Task(TimeStampedUUIDModel):
                     Q(assignee__isnull=False)
                     | Q(required_role__isnull=False)
                     | Q(required_capability__isnull=False)
+                    | Q(project__isnull=False)
                 ),
                 name="work_task_has_assignment_target",
             ),
@@ -580,6 +674,14 @@ class Task(TimeStampedUUIDModel):
     @property
     def is_terminal(self) -> bool:
         return self.status in TERMINAL_TASK_STATUSES
+
+    @property
+    def unassigned_label(self):
+        return (
+            gettext("To-do queue")
+            if self.required_role_id or self.required_capability_id
+            else gettext("Unassigned")
+        )
 
     @property
     def is_overdue(self) -> bool:
@@ -620,7 +722,11 @@ class Task(TimeStampedUUIDModel):
             raise ValidationError(gettext("Select a role or permission, never both."))
         if self.required_role_id and not self.required_role.active:
             raise ValidationError({"required_role": gettext("The required role must be active.")})
-        if not self.assignee_id and not (self.required_role_id or self.required_capability_id):
+        if (
+            not self.assignee_id
+            and not (self.required_role_id or self.required_capability_id)
+            and not (self.project_id and self.project.is_agile)
+        ):
             raise ValidationError(gettext("Inform a responsible person or a required function."))
         if self.assignee_id and not self.assignee.is_active:
             raise ValidationError({"assignee": gettext("The person responsible must be active.")})
@@ -645,17 +751,9 @@ class Task(TimeStampedUUIDModel):
                 )
             if self.status not in TERMINAL_TASK_STATUSES and self.project.status in TERMINAL_PROJECT_STATUSES:
                 raise ValidationError({"project": gettext("Closed project cannot have open task.")})
-            if self.start_date and not (
-                self.project.planned_start <= self.start_date <= self.project.planned_end
-            ):
+            if self.start_date and self.start_date < self.project.planned_start:
                 raise ValidationError(
-                    {"start_date": gettext("The initial date shall be within the project period.")}
-                )
-            if self.due_date and not (
-                self.project.planned_start <= self.due_date <= self.project.planned_end
-            ):
-                raise ValidationError(
-                    {"due_date": gettext("The deadline should be within the project period.")}
+                    {"start_date": gettext("Scheduled start cannot precede the project start.")}
                 )
             if (
                 self.assignee_id
@@ -682,6 +780,10 @@ class Task(TimeStampedUUIDModel):
         lock_graph()
         resolve_parent(self)
         validate_hierarchy(self)
+        if not (self.assignee_id or self.required_role_id or self.required_capability_id) and not (
+            self.project_id and self.project.is_agile
+        ):
+            raise ValidationError(gettext("Inform a responsible person or a required function."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):

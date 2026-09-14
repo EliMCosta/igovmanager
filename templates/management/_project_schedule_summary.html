@@ -1,0 +1,8 @@
+{% load i18n %}
+<div class="detail-header-meta project-schedule-summary" aria-label="{% translate 'Project schedule' %}">
+<span class="ui-chip">{% translate "Target finish" %}: {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span>
+<span class="ui-chip">{% translate "Forecast finish" %}: {{ project.forecast_finish|date:"SHORT_DATE_FORMAT"|default:'—' }}</span>
+{% if project.forecast_variance != None %}<span class="ui-chip">{% translate "Variance (calendar days)" %}: {{ project.forecast_variance }}</span>{% endif %}
+{% if project.schedule_needs_recalculation %}<span class="ui-badge ui-tone-warning">{% translate "Schedule needs recalculation" %}</span>{% endif %}
+{% if show_progress %}<span class="workspace-progress">{% translate "Implementation:" %} {{ outcomes.execution }}%{% if project.approach != 'TRADITIONAL' %} {% translate "· OKR range:" %} {% if outcomes.okr_progress != None %}{{ outcomes.okr_progress|floatformat:1 }}%{% else %}{% translate "No active cycle" %}{% endif %} {% translate "· Measurement coverage:" %} {{ outcomes.measurement_coverage }}%{% endif %}</span>{% endif %}
+</div>

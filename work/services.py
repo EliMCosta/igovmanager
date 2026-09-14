@@ -140,6 +140,17 @@ def _task_activity(
     *,
     metadata: dict | None = None,
 ) -> TaskActivity:
+    if event_type in {
+        "STATUS_CHANGED",
+        "SOURCE_CREATED",
+        "SOURCE_REOPENED",
+        "SOURCE_UPDATED",
+        "SOURCE_CLOSED",
+        "SOURCE_REASSIGNED",
+    }:
+        from .scheduling import mark_schedule_dirty
+
+        mark_schedule_dirty(task)
     return TaskActivity.objects.create(
         task=task,
         actor=actor,
@@ -214,12 +225,17 @@ def _project_configuration_snapshot(project):
         "priority",
         "planned_start",
         "planned_end",
+        "default_scheduling_mode",
         "institutional_objective_id",
         "approach",
+        "gantt_enabled",
+        "kanban_enabled",
         "okr_enabled",
         "scrum_enabled",
     )
     return {
+        "task_workflow": project.task_workflow,
+        "task_workflow_version": project.task_workflow_version,
         "version_links": snapshot(project),
         **{name: str(getattr(project, name)) for name in fields},
         **{
@@ -260,9 +276,17 @@ def create_project(
     services=(),
     products=(),
     version_links=None,
+    task_workflow=None,
+    task_workflow_version=1,
+    default_scheduling_mode=None,
+    gantt_enabled=None,
+    kanban_enabled=None,
+    preview_token=None,
 ) -> Project:
     from .catalog_links import lock_catalog_links, replace_links, validate_memberships
 
+    if preview_token:
+        raise ValidationError(gettext("Preview tokens apply to existing project edits."))
     lock_catalog_links()
     if not has_action_capability(
         actor,
@@ -272,7 +296,20 @@ def create_project(
     ):
         raise PermissionDenied(gettext("You cannot create projects in this scope."))
     _validate_project_objective(actor, institutional_objective)
+    from .project_configuration import approach_defaults
+    from .task_workflow import default_task_workflow
+
+    defaults = approach_defaults(approach)
+
+    if task_workflow_version != 1:
+        raise ValidationError(gettext("A new task workflow must start at version 1."))
     project = Project(
+        default_scheduling_mode=defaults["default_scheduling_mode"]
+        if default_scheduling_mode is None
+        else default_scheduling_mode,
+        gantt_enabled=defaults["gantt_enabled"] if gantt_enabled is None else gantt_enabled,
+        kanban_enabled=defaults["kanban_enabled"] if kanban_enabled is None else kanban_enabled,
+        task_workflow=default_task_workflow() if task_workflow is None else task_workflow,
         code=code,
         title=title,
         description=description,
@@ -325,6 +362,9 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     ):
         _validate_project_objective(actor, changes["institutional_objective"])
     controlled = {
+        "gantt_enabled",
+        "kanban_enabled",
+        "default_scheduling_mode",
         "title",
         "description",
         "manager",
@@ -339,8 +379,47 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     }
     if "product_manager" in changes:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
+    preview_token = changes.pop("preview_token", None)
     before = _project_configuration_snapshot(project)
+    if "approach" in changes and changes["approach"] != project.approach:
+        from .project_configuration import approach_defaults
+
+        changes.update(approach_defaults(changes["approach"]))
+    if "task_workflow" in changes:
+        from .project_services import ProjectConflict
+        from .task_workflow import validate_task_workflow
+
+        if "task_workflow_version" not in changes:
+            raise ValidationError(gettext("Supply the workflow with its version."))
+        if changes["task_workflow_version"] != project.task_workflow_version:
+            raise ProjectConflict(gettext("The task workflow has changed. Reload settings before saving."))
+        validate_task_workflow(changes["task_workflow"])
+        project.task_workflow = changes["task_workflow"]
+        project.task_workflow_version += 1
+    elif "task_workflow_version" in changes:
+        raise ValidationError(gettext("Supply the workflow with its version."))
     before_manager = project.manager_id
+    from copy import copy
+
+    from .scheduling import persist_calculation, review_mutation
+
+    calculation = None
+    if preview_token or any(
+        name in changes and changes[name] != getattr(project, name)
+        for name in ("planned_start", "planned_end")
+    ):
+        candidate = copy(project)
+        for name in ("planned_start", "planned_end"):
+            if name in changes:
+                setattr(candidate, name, changes[name])
+        candidate.full_clean()
+        calculation = review_mutation(
+            actor=actor,
+            project=project,
+            project_override=candidate,
+            preview_token=preview_token,
+            request_values=changes,
+        )
     # Authorize catalog edits against the locked project before transferring ownership.
     if "version_links" in changes:
         replace_links(actor=actor, project=project, links=changes["version_links"])
@@ -354,6 +433,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         if name in changes:
             _set_project_portfolio(actor, project, name, changes[name])
     validate_memberships(project)
+    persist_calculation(actor, project, calculation)
     after = _project_configuration_snapshot(project)
     if project.status == ProjectStatus.ACTIVE and any(
         before[name] != after[name] for name in ("products", "services")
@@ -525,6 +605,11 @@ def create_task(
     structure_type="ACTIVITY",
     position=0,
     acceptance_criteria="",
+    scheduling_mode=None,
+    working_duration=None,
+    earliest_start=None,
+    deadline=None,
+    preview_token=None,
 ) -> Task:
     from .project_services import lock_graph
 
@@ -545,6 +630,10 @@ def create_task(
         description=description,
         priority=priority,
         kind=kind,
+        scheduling_mode=scheduling_mode or (project.default_scheduling_mode if project else "MANUAL"),
+        working_duration=working_duration,
+        earliest_start=earliest_start,
+        deadline=deadline,
         start_date=start_date,
         due_date=due_date,
         assignee=assignee,
@@ -561,6 +650,36 @@ def create_task(
     from .hierarchy import resolve_parent
 
     resolve_parent(task, actor)
+    from .project_services import WorkCalendar, calculate_schedule
+    from .scheduling import normalize_task
+
+    values = {"start_date": start_date} if start_date else {}
+    if due_date is not None:
+        values["due_date"] = due_date
+    if project and task.scheduling_mode == "AUTO" and task.start_date is None and due_date is not None:
+        task.start_date = WorkCalendar(project).next_working(earliest_start or project.planned_start)
+    if working_duration is not None:
+        values["working_duration"] = working_duration
+    if earliest_start is not None:
+        values["earliest_start"] = earliest_start
+    if (
+        task.scheduling_mode == "AUTO"
+        and working_duration is None
+        and not (task.start_date and task.due_date)
+    ):
+        task.working_duration = 1 if task.structure_type != "MILESTONE" else 0
+    normalize_task(task, values, creating=True)
+    if project and task.structure_type != "PACKAGE":
+        calculated, conflicts, _ = calculate_schedule(
+            projects=[project], tasks={str(task.pk): task}, dependencies=[], changes={}
+        )
+        if conflicts:
+            raise ValidationError(conflicts)
+        if calculated:
+            from datetime import date
+
+            task.start_date = date.fromisoformat(calculated[0]["start"])
+            task.due_date = date.fromisoformat(calculated[0]["end"])
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", gettext("Job created."))
@@ -583,6 +702,9 @@ def update_task(*, actor, task: Task, **changes) -> Task:
 
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+    if changes.get("project") is not None:
+        # Approach may have changed since the form or serializer loaded its choices.
+        changes["project"] = Project.objects.select_for_update().get(pk=changes["project"].pk)
     if task.is_terminal and task.structure_type != "PACKAGE":
         raise ValidationError(gettext("Closed tasks are immutable."))
     if task.source_managed:
@@ -599,7 +721,11 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         raise PermissionDenied(gettext("You do not have permission to edit this task."))
     if not self_owned and not can_manage_task(actor, task):
         raise PermissionDenied(gettext("You cannot edit this task."))
-    editable = {
+    from .scheduling import FIELDS, normalize_task, persist_calculation, review_mutation
+
+    preview_token = changes.pop("preview_token", None)
+    original_mode = task.scheduling_mode
+    editable = FIELDS | {
         "project",
         "unit",
         "title",
@@ -612,6 +738,11 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "structure_type",
         "position",
         "acceptance_criteria",
+    }
+    actual_changes = {
+        field: value
+        for field, value in changes.items()
+        if field in editable and getattr(task, field) != value
     }
     previous_project_id = task.project_id
     previous_unit_id = task.unit_id
@@ -637,8 +768,22 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     )
     if is_group(task) and dates_changed:
         raise ValidationError(gettext("Group dates are calculated by the children."))
-    if dates_changed and (task.incoming_dependencies.exists() or task.outgoing_dependencies.exists()):
-        raise ValidationError(gettext("Use the schedule simulation to change connected dates."))
+    calculation = None
+    calendar_changed = "project" in actual_changes and task.scheduling_mode == "AUTO"
+    scheduling_changed = dates_changed or calendar_changed or any(field in actual_changes for field in FIELDS)
+    if scheduling_changed or preview_token:
+        if task.project_id and (task.status != "TODO" or is_group(task)):
+            raise ValidationError(gettext("Only uninitiated leaf tasks can be rescheduled."))
+        normalize_task(task, actual_changes)
+    if (scheduling_changed or preview_token) and task.project_id:
+        calculation = review_mutation(
+            actor=actor,
+            project=task.project,
+            candidate=task,
+            preview_token=preview_token,
+            request_values={"task": str(task.pk), **changes},
+            force=original_mode != task.scheduling_mode and task.scheduling_mode == "AUTO",
+        )
     task.updated_by = actor
     from .hierarchy import resolve_parent
 
@@ -647,6 +792,8 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     task.save()
     if previous_project_id and previous_project_id != task.project_id:
         rollup(Project.objects.get(pk=previous_project_id))
+    persist_calculation(actor, task.project, calculation)
+    task.refresh_from_db()
     _task_activity(task, actor, "UPDATED", gettext("Task data updated."))
     return task
 
@@ -744,7 +891,19 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise PermissionDenied(gettext("You can't return this task."))
     from .project_services import guard_execution_reset
 
-    guard_execution_reset(task)
+    previous_status = task.status
+    if task.project_id:
+        from .project_services import execution_not_started, execution_start
+
+        if task.status != TaskStatus.TODO:
+            prepare_task_transition(
+                actor=actor, task=task, target_status=TaskStatus.TODO, justification=justification
+            )
+        else:
+            task._gantt_execution_start = execution_start(task)
+            task._gantt_execution_unstarted = execution_not_started(task)
+    else:
+        guard_execution_reset(task)
     previous = task.assignee
     task.assignee = None
     task.status = TaskStatus.TODO
@@ -760,7 +919,24 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         actor,
         "RETURNED_TO_POOL",
         gettext("Job returned to the queue."),
-        metadata={"from": getattr(previous, "pk", None), "justification": justification},
+        metadata={
+            "from": getattr(previous, "pk", None),
+            "justification": justification,
+            **(
+                {
+                    "from": previous_status,
+                    "to": task.status,
+                    "previous_assignee": getattr(previous, "pk", None),
+                    "policy_version": task.project.task_workflow_version,
+                    "execution_start": task._gantt_execution_start.isoformat()
+                    if task._gantt_execution_start
+                    else None,
+                    "execution_unstarted": task._gantt_execution_unstarted,
+                }
+                if task.project_id
+                else {}
+            ),
+        },
     )
     return task
 
@@ -775,29 +951,66 @@ def _require_task_executor(actor, task: Task) -> None:
 def _require_task_planning(task: Task) -> None:
     if not task.project_id or task.project.legacy_unplanned:
         return
-    started = task.status in {TaskStatus.IN_PROGRESS, TaskStatus.WAITING}
-    if task.status == TaskStatus.BLOCKED:
-        latest = (
-            task.activities.filter(
-                event_type="STATUS_CHANGED",
-                metadata__to__in=[TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING],
-            )
-            .order_by("-created_at")
-            .first()
-        )
-        started = latest is not None and latest.metadata["to"] != TaskStatus.TODO
+    from .project_services import execution_not_started
+
+    started = not execution_not_started(task)
     if not started:
         from governance.services.pdca import require_project
 
-        if task.project.status != ProjectStatus.ACTIVE:
+        if task.project.status != ProjectStatus.ACTIVE and not task.is_terminal:
             raise ValidationError(gettext("Activate the project before performing the task."))
         require_project(task.project)
 
 
-def prepare_task_transition(*, actor, task, action, justification="", dependencies=None, grouped=None):
+def prepare_task_transition(
+    *, actor, task, action="", target_status=None, justification="", dependencies=None, grouped=None
+):
     """Validate and change an in-memory task; persistence belongs to the caller."""
     action = action.strip().casefold()
     justification = justification.strip()
+    from .task_workflow import ACTIONS, resolve_target
+
+    if action and target_status:
+        resolve_target(action, target_status)
+    if task.project_id:
+        from .project_services import execution_not_started, execution_start, validate_draft_task
+        from .task_workflow import TERMINAL, evaluate_project_transition
+
+        target = resolve_target(action, target_status)
+        cycle_start = execution_start(task)
+        unstarted = execution_not_started(task)
+        task.transition_warnings = evaluate_project_transition(
+            actor=actor,
+            task=task,
+            target=target,
+            justification=justification,
+            dependencies=dependencies,
+            grouped=grouped,
+        )
+        if target in {"IN_PROGRESS", "DONE"}:
+            from governance.models import GovernanceRisk, RiskTreatmentAction
+            from governance.services.institutional_risks import require_treatment
+
+            link = RiskTreatmentAction.objects.filter(task=task).select_related("risk").first()
+            if link:
+                require_treatment(GovernanceRisk.objects.select_for_update().get(pk=link.risk_id))
+        task._gantt_execution_start = cycle_start or (
+            timezone.localdate() if unstarted and target in {"IN_PROGRESS", "DONE"} else None
+        )
+        task._gantt_execution_unstarted = unstarted and target not in {"IN_PROGRESS", "DONE"}
+        task.status = target
+        task.status_note = justification
+        task.closed_at = timezone.now() if target in TERMINAL else None
+        task.updated_by = actor
+        if dependencies is None:
+            task.full_clean()
+        else:
+            validate_draft_task(task, dependencies)
+        return task
+    if target_status:
+        action = next(
+            key for key, value in ACTIONS.items() if value == resolve_target(target_status=target_status)
+        )
     permission_action = {
         "start": "execute",
         "wait": "execute",
@@ -922,15 +1135,22 @@ def prepare_task_transition(*, actor, task, action, justification="", dependenci
 
 
 @transaction.atomic
-def transition_task(*, actor, task: Task, action: str, justification: str = "") -> Task:
+def transition_task(
+    *, actor, task: Task, action: str = "", target_status=None, justification: str = ""
+) -> Task:
     from .project_services import lock_graph
 
     lock_graph()
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     previous = task.status
+    previous_closed = task.closed_at
     action = action.strip().casefold()
     justification = justification.strip()
-    prepare_task_transition(actor=actor, task=task, action=action, justification=justification)
+    prepare_task_transition(
+        actor=actor, task=task, action=action, target_status=target_status, justification=justification
+    )
+    if previous == task.status:
+        return task
     task.save()
     _task_activity(
         task,
@@ -939,7 +1159,24 @@ def transition_task(*, actor, task: Task, action: str, justification: str = "") 
         gettext("Situation changed from {value0} to {value1}.").format(
             value0=f"{TaskStatus(previous).label}", value1=f"{task.get_status_display()}"
         ),
-        metadata={"from": previous, "to": task.status, "justification": justification},
+        metadata={
+            "from": previous,
+            "to": task.status,
+            "justification": justification,
+            **(
+                {
+                    "policy_version": task.project.task_workflow_version,
+                    "execution_start": task._gantt_execution_start.isoformat()
+                    if task._gantt_execution_start
+                    else None,
+                    "execution_unstarted": task._gantt_execution_unstarted,
+                    "previous_closed_at": previous_closed.isoformat() if previous_closed else None,
+                    "closed_at": task.closed_at.isoformat() if task.closed_at else None,
+                }
+                if task.project_id
+                else {}
+            ),
+        },
     )
     if task.status == TaskStatus.BLOCKED:
         recipients = {follower.user for follower in task.followers.select_related("user")}

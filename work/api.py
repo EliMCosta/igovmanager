@@ -20,6 +20,7 @@ from .permissions import (
     project_queryset_for_user,
     task_queryset_for_user,
 )
+from .project_serializers import SchedulePreviewResponseSerializer, TaskTransitionSerializer
 from .serializers import (
     AssignmentInputSerializer,
     ChecklistInputSerializer,
@@ -64,6 +65,24 @@ def _run(function, /, *args, **kwargs):
     except TaskClaimConflict:
         raise
     except DjangoValidationError as exc:
+        from .scheduling import SchedulePreviewRequired
+
+        if isinstance(exc, SchedulePreviewRequired):
+            from rest_framework.exceptions import APIException
+
+            error = APIException()
+            error.status_code = 409
+            error.detail = exc.preview
+            raise error from exc
+
+        from .project_services import ProjectConflict
+
+        if isinstance(exc, ProjectConflict):
+            from rest_framework.exceptions import APIException
+
+            conflict = APIException(_validation_detail(exc))
+            conflict.status_code = 409
+            raise conflict from exc
         raise ValidationError(_validation_detail(exc)) from exc
 
 
@@ -91,6 +110,10 @@ class ProjectViewSet(
         project = _run(create_project, actor=request.user, **serializer.validated_data)
         return Response(self.get_serializer(project).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(
+        responses={200: ProjectSerializer, 409: SchedulePreviewResponseSerializer},
+        description="Schedule changes that move tasks require a preview. Resubmit the unchanged edit with preview_token from error.detail.",
+    )
     def update(self, request, *args, **kwargs):
         project = self.get_object()
         if not can_manage_project(request.user, project):
@@ -188,6 +211,10 @@ class TaskViewSet(viewsets.ModelViewSet):
         task = _run(create_task, actor=request.user, **serializer.validated_data)
         return Response(self.get_serializer(task).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(
+        responses={200: TaskSerializer, 409: SchedulePreviewResponseSerializer},
+        description="Dependent date changes or conversion to automatic scheduling require review. Resubmit the unchanged edit with preview_token from error.detail.",
+    )
     def update(self, request, *args, **kwargs):
         task = self.get_object()
         serializer = self.get_serializer(task, data=request.data, partial=kwargs.get("partial", False))
@@ -235,6 +262,16 @@ class TaskViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(task).data)
 
+    @extend_schema(request=TaskTransitionSerializer, responses=TaskSerializer)
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        payload = TaskTransitionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        task = _run(transition_task, actor=request.user, task=self.get_object(), **payload.validated_data)
+        return Response(
+            {**self.get_serializer(task).data, "warnings": getattr(task, "transition_warnings", [])}
+        )
+
     def _transition(self, request, action_name):
         payload = ReasonInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -243,6 +280,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             actor=request.user,
             task=self.get_object(),
             action=action_name,
+            target_status=request.data.get("target_status"),
             justification=payload.validated_data.get("justification", ""),
         )
         return Response(self.get_serializer(task).data)

@@ -374,39 +374,31 @@
   if (!board) return;
   document.querySelector("[data-board-compact]").addEventListener("change", event => board.classList.toggle("is-compact", event.target.checked));
   const announcement = document.querySelector("[data-board-announcement]");
+  const announce = (message, error = false) => {
+    announcement.classList.toggle("is-error", error);
+    announcement.textContent = message;
+    if (error) announcement.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   let dragged = null;
+  let dropHandled = false;
   let pendingForm = null;
   const reasonDialog = document.querySelector("[data-move-dialog]");
-  const reasonLabels = {
-    wait: gettext("Reason for waiting"),
-    block: gettext("Reason for blocking"),
-    cancel: gettext("Reason for cancellation"),
-    reopen: gettext("Reason for reopening"),
-  };
   const updateAction = form => {
-    const action = form.elements.action.value;
-    const reasonLabel = reasonLabels[action];
+    const option = form.elements.target_status.selectedOptions[0];
+    const required = option.dataset.reasonRequired === "true";
     const reason = form.querySelector("[data-action-reason]");
-    reason.hidden = !reasonLabel;
-    reason.querySelector("label").textContent = reasonLabel ? interpolate(gettext("%(value0)s (required)"), {value0: reasonLabel}, true) : gettext("Reason");
-    form.elements.justification.required = Boolean(reasonLabel);
-    form.elements.justification.placeholder = reasonLabel ? gettext("Explain why") : "";
-    form.elements.justification.disabled = !reasonLabel;
+    reason.hidden = !form.elements.target_status.value;
+    reason.querySelector("label").textContent = required ? gettext("Reason (required)") : gettext("Reason");
+    form.elements.justification.required = required;
+    form.elements.justification.disabled = !form.elements.target_status.value;
     const button = form.querySelector("[data-action-submit]");
-    button.disabled = form.elements.action.selectedOptions[0].disabled;
-    button.textContent = button.disabled ? gettext("Select an action") : action ? form.elements.action.selectedOptions[0].textContent : gettext("Move to the end");
-    button.classList.toggle("ui-button-destructive", action === "cancel");
-    button.classList.toggle("ui-button-secondary", action !== "cancel");
-    form.querySelector("[data-action-help]").textContent = button.disabled
-      ? gettext("Choose an action to change the task status.")
-      : action === "cancel"
-      ? gettext("The task will be marked as cancelled. The card will continue in the project history.")
-      : action ? gettext("Change the task status and move the card to the corresponding column.")
-        : gettext("Move the card to the end of the current column without changing its status.");
+    button.disabled = option.disabled;
+    button.textContent = option.textContent;
+    form.querySelector("[data-action-help]").textContent = option.dataset.warnings || "";
   };
   board.querySelectorAll(".project-card-form").forEach(form => {
     updateAction(form);
-    form.elements.action.addEventListener("change", () => {
+    form.elements.target_status.addEventListener("change", () => {
       form.elements.justification.value = "";
       form.elements.before.value = "";
       updateAction(form);
@@ -417,7 +409,7 @@
     pendingForm = form;
     reasonDialog.returnValue = "";
     reasonDialog.querySelector("textarea").value = "";
-    reasonDialog.querySelector("[data-move-description]").textContent = `${form.closest("[data-task]").querySelector("h4").textContent} · ${form.elements.action.selectedOptions[0].textContent}`;
+    reasonDialog.querySelector("[data-move-description]").textContent = `${form.closest("[data-task]").querySelector("h4").textContent} · ${form.elements.target_status.selectedOptions[0].textContent}`;
     reasonDialog.showModal();
   };
   reasonDialog.addEventListener("close", () => {
@@ -428,11 +420,11 @@
       form.elements.justification.value = reason;
       form.requestSubmit();
     } else if (form) {
-      form.elements.action.value = "";
+      form.elements.target_status.value = "";
       form.elements.before.value = "";
       updateAction(form);
       form.closest("details").querySelector("summary").focus();
-      announcement.textContent = gettext("Move cancelled.");
+      announce(gettext("Move cancelled."));
     }
   });
   let submitting = false;
@@ -440,12 +432,12 @@
     event.preventDefault();
     if (submitting) return;
     const form = event.target;
-    if (["wait", "block", "cancel", "reopen"].includes(form.elements.action.value) && !form.elements.justification.value.trim()) {
+    if (form.elements.target_status.selectedOptions[0].dataset.reasonRequired === "true" && !form.elements.justification.value.trim()) {
       requestReason(form);
     } else {
       submitting = true;
       board.setAttribute("aria-busy", "true");
-      announcement.textContent = gettext("Applying move...");
+      announce(gettext("Applying move..."));
       try {
         const response = await fetch(form.getAttribute("action"), {
           method: "POST",
@@ -460,9 +452,9 @@
         if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
         window.location.assign(result.url);
       } catch (error) {
-        announcement.textContent = error instanceof TypeError
+        announce(error instanceof TypeError
           ? gettext("Connection failure. Unable to confirm the move. Refresh the board before trying again.")
-          : error.message;
+          : error.message, true);
       } finally {
         submitting = false;
         board.removeAttribute("aria-busy");
@@ -482,20 +474,20 @@
     const card = event.target.closest("[data-task]");
     if (submitting || !card?.draggable || !card.querySelector("[data-card-handle]")) { event.preventDefault(); return; }
     dragged = card;
+    dropHandled = false;
     event.dataTransfer.setData("text/plain", dragged.dataset.task);
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setDragImage(dragged, 30, 20);
     dragged.classList.add("is-dragging");
-    announcement.textContent = interpolate(gettext("Moving %(value0)s, drop it in a column."), {value0: dragged.querySelector("h4").textContent}, true);
+    announce(interpolate(gettext("Moving %(value0)s, drop it in a column."), {value0: dragged.querySelector("h4").textContent}, true));
   });
   const dropPosition = event => {
-    const card = event.target.closest("[data-task]");
-    if (!card || card === dragged) return { card: null, before: "" };
-    const rect = card.getBoundingClientRect();
-    const after = event.clientY > rect.top + rect.height / 2;
-    let next = after ? card.nextElementSibling : card;
-    if (next === dragged) next = next.nextElementSibling;
-    return { card, after, before: next?.dataset.task || "" };
+    const column = event.target.closest("[data-status]");
+    const cards = [...column.querySelectorAll("[data-task]")].filter(card => card !== dragged);
+    const next = cards.find(card => {
+      const rect = card.getBoundingClientRect();
+      return event.clientY <= rect.top + rect.height / 2;
+    });
+    return { card: next || cards.at(-1), after: !next, before: next?.dataset.task || "" };
   };
   board.addEventListener("dragover", event => {
     const column = event.target.closest("[data-status]");
@@ -521,25 +513,25 @@
     event.preventDefault();
     clearDropHints();
     if (event.target.closest("[data-task]") === dragged) return;
+    dropHandled = true;
     const form = dragged.querySelector("form");
     const previous = dragged.closest("[data-status]").dataset.status;
     const target = column.dataset.status;
-    const actions = { TODO: "reopen", IN_PROGRESS: "start", WAITING: "wait", BLOCKED: "block", DONE: "done", CANCELLED: "cancel" };
-    const action = previous === target ? "" : actions[target];
-    if (![...form.elements.action.options].some(option => option.value === action && !option.disabled)) {
-      announcement.textContent = previous === "TODO" && target === "WAITING"
-        ? gettext("The task needs to be in progress before waiting. To register an impediment before starting, use Locked and inform the reason.")
-        : gettext("Unavailable move to your profile or the current status of the task. Please refer to the options in Task Actions.");
+    const action = previous === target ? "" : target;
+    const option = [...form.elements.target_status.options].find(option => option.value === action);
+    if (!option || option.disabled) {
+      announce(option?.dataset.denial || gettext("You do not have permission for this move. Check the options in Task actions."), true);
       return;
     }
-    form.elements.action.value = action;
+    form.elements.target_status.value = action;
     form.elements.justification.value = "";
     updateAction(form);
     form.elements.before.value = dropPosition(event).before;
-    if (reasonLabels[action]) requestReason(form);
+    if (option.dataset.reasonRequired === "true") requestReason(form);
     else form.requestSubmit();
   });
   board.addEventListener("dragend", () => {
+    if (dragged && !dropHandled) announce(gettext("Move cancelled."));
     if (dragged) dragged.classList.remove("is-dragging");
     dragged = null;
     clearDropHints();

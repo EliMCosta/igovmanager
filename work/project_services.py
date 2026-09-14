@@ -242,13 +242,28 @@ class WorkCalendar:
     def add(self, day, count):
         direction = 1 if count >= 0 else -1
         while count:
-            day += timedelta(days=direction)
+            try:
+                day += timedelta(days=direction)
+            except OverflowError as exc:
+                raise ValidationError(gettext("Schedule exceeds the supported calendar range.")) from exc
             if self.working(day):
                 count -= direction
         return day
 
+    def next_working(self, day):
+        return day if self.working(day) else self.add(day, 1)
+
     def duration(self, start, end):
-        return sum(self.working(start + timedelta(days=i)) for i in range((end - start).days + 1))
+        days = (end - start).days + 1
+        if days <= 0:
+            return 0
+        weeks, remainder = divmod(days, 7)
+        count = weeks * 5 + sum((start.weekday() + i) % 7 < 5 for i in range(remainder))
+        return count + sum(
+            int(working) - int(day.weekday() < 5)
+            for day, working in self.exceptions.items()
+            if start <= day <= end
+        )
 
 
 def execution_start(task):
@@ -259,6 +274,13 @@ def execution_start(task):
     for event in sorted(task.activities.all(), key=lambda event: (event.created_at, str(event.pk))):
         target = event.metadata.get("to") if event.event_type in {"STATUS_CHANGED", "SOURCE_CLOSED"} else None
         previous = event.metadata.get("from")
+        if "policy_version" in event.metadata:
+            from datetime import date
+
+            value = event.metadata.get("execution_start")
+            started = date.fromisoformat(value) if value else None
+            unstarted = event.metadata["execution_unstarted"]
+            continue
         if (
             event.event_type
             in {"CREATED", "SOURCE_CREATED", "RETURNED_TO_POOL", "SOURCE_REOPENED", "SOURCE_REASSIGNED"}
@@ -281,6 +303,11 @@ def execution_start(task):
 def execution_not_started(task):
     if execution_start(task) is not None:
         return False
+    if hasattr(task, "_gantt_execution_unstarted"):
+        return task._gantt_execution_unstarted
+    event = task.activities.order_by("-created_at", "-pk").filter(event_type="STATUS_CHANGED").first()
+    if event and "policy_version" in event.metadata:
+        return event.metadata["execution_unstarted"]
     if task.status in {TaskStatus.TODO, TaskStatus.CANCELLED}:
         return True
     if task.status == TaskStatus.BLOCKED:
@@ -296,9 +323,7 @@ def dependency_bound(dependency, start, end, calendar):
     if origin is None:
         return None
     result = calendar.add(origin, dependency.lag + (dependency.dependency_type == "FS"))
-    while not calendar.working(result):
-        result += timedelta(days=1)
-    return result
+    return calendar.next_working(result)
 
 
 def dependency_ready(dependency, today=None):
@@ -340,11 +365,21 @@ def validate_executed_dependency(dependency):
         if event is None and execution_not_started(successor):
             return
     if event is None or not dependency_ready(dependency, event):
-        raise ValidationError(
-            gettext(
-                "The relationship would invalidate an already executed event from the successor; check the execution history."
-            )
+        message = gettext(
+            "The relationship would invalidate an already executed event from the successor; check the execution history."
         )
+        if successor.project_id and not successor.project.task_workflow["require_dependencies"]:
+            return [message]
+        raise ValidationError(message)
+    return []
+
+
+def successor_event_executed(dependency):
+    return (
+        dependency.successor.status == TaskStatus.DONE
+        if dependency.dependency_type[1] == "F"
+        else not execution_not_started(dependency.successor)
+    )
 
 
 def guard_execution_reset(task, dependencies=None):
@@ -354,12 +389,7 @@ def guard_execution_reset(task, dependencies=None):
     for dep in outgoing:
         if dep.predecessor_id != task.pk:
             continue
-        successor = dep.successor
-        executed = (
-            successor.status == TaskStatus.DONE
-            if dep.dependency_type[1] == "F"
-            else not execution_not_started(successor)
-        )
+        executed = successor_event_executed(dep)
         if executed:
             raise ValidationError(
                 gettext("Resumption would invalidate a successor already initiated or completed.")
@@ -405,6 +435,7 @@ def save_dependency(
     justification="",
     remove=False,
     dependency_type=None,
+    preview_token=None,
 ):
     lock_graph()
     if instance is not None:
@@ -436,12 +467,35 @@ def save_dependency(
     )
     dependency.predecessor, dependency.successor, dependency.lag = predecessor, successor, lag
     dependency.dependency_type = dependency_type or dependency.dependency_type
+    from .scheduling import persist_calculation, review_mutation
+
+    if not remove:
+        dependency.clean_fields()
+        dependency.clean()
+        dependency.transition_warnings = validate_executed_dependency(dependency) or []
+    calculation = review_mutation(
+        actor=actor,
+        project=successor.project,
+        dependency=dependency,
+        remove=remove,
+        preview_token=preview_token,
+        request_values={
+            "dependency": str(instance.pk) if instance else "new",
+            "predecessor": str(predecessor.pk),
+            "successor": str(successor.pk),
+            "lag": lag,
+            "type": dependency.dependency_type,
+            "remove": remove,
+            "justification": justification,
+        },
+    )
     if remove:
         dependency.delete()
     else:
         dependency.full_clean()
-        validate_executed_dependency(dependency)
+        dependency.transition_warnings = validate_executed_dependency(dependency) or []
         dependency.save()
+    persist_calculation(actor, successor.project, calculation)
     for project in {predecessor.project, successor.project}:
         record(
             project,
@@ -463,12 +517,17 @@ def save_dependency(
 def schedule_snapshot(projects):
     tasks = Task.objects.filter(project__in=projects).prefetch_related("activities").order_by("pk")
     return {
+        "as_of": timezone.localdate().isoformat(),
         "projects": [
             {
                 "id": str(p.pk),
                 "start": p.planned_start.isoformat(),
                 "end": p.planned_end.isoformat(),
                 "version": p.updated_at.isoformat(),
+                "default_scheduling_mode": p.default_scheduling_mode,
+                "needs_recalculation": p.schedule_needs_recalculation,
+                "workflow": p.task_workflow,
+                "status": p.status,
             }
             for p in sorted(projects, key=lambda p: str(p.pk))
         ],
@@ -483,7 +542,13 @@ def schedule_snapshot(projects):
                 "start": t.start_date.isoformat() if t.start_date else None,
                 "end": t.due_date.isoformat() if t.due_date else None,
                 "version": t.updated_at.isoformat(),
+                "source_managed": t.source_managed,
+                "execution_unstarted": execution_not_started(t),
                 "status": t.status,
+                "scheduling_mode": t.scheduling_mode,
+                "working_duration": t.working_duration,
+                "earliest_start": t.earliest_start.isoformat() if t.earliest_start else None,
+                "deadline": t.deadline.isoformat() if t.deadline else None,
                 "closed_at": t.closed_at.isoformat() if t.closed_at else None,
                 "execution_start": start.isoformat() if (start := execution_start(t)) else None,
             }
@@ -531,103 +596,125 @@ def connected_projects(project):
 
 
 def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=None):
-    """Calculate dates from model instances, including an unsaved Gantt draft."""
-    dates = {key: (task.start_date, task.due_date) for key, task in tasks.items()}
+    """Pure forward scheduling: manual dates are anchors, automatic dates are ASAP."""
+    dependencies = list(dependencies)
+    project_dates = project_dates or {}
     calendars = {p.pk: WorkCalendar(p) for p in projects}
-    conflicts = []
-    grouped_ids = {str(t.parent_id) for t in tasks.values() if t.parent_id}
+    dates = {key: (t.start_date, t.due_date) for key, t in tasks.items()}
+    grouped = {str(t.parent_id) for t in tasks.values() if t.parent_id}
     fixed = {
         key
-        for key, task in tasks.items()
-        if task.status != TaskStatus.TODO
-        or task.source_managed
-        or key in grouped_ids
-        or task.structure_type == TaskStructure.PACKAGE
+        for key, t in tasks.items()
+        if t.status != TaskStatus.TODO
+        or t.source_managed
+        or key in grouped
+        or t.structure_type == TaskStructure.PACKAGE
     }
+    constraints = {key: t.earliest_start for key, t in tasks.items()}
+    durations = {key: t.working_duration for key, t in tasks.items()}
+    warnings, conflicts = [], []
     for key, change in changes.items():
-        if key not in tasks:
-            raise ValidationError(gettext("Job off schedule."))
-        if key in fixed:
-            raise ValidationError(
-                gettext("Groupers and tasks initiated, closed or external cannot be rescheduled.")
-            )
+        if key not in tasks or key in fixed:
+            raise ValidationError(gettext("Only uninitiated, locally managed leaf tasks can be rescheduled."))
         start, end = change["start"], change["end"]
-        calendar = calendars[tasks[key].project_id]
-        if start > end or not calendar.working(start) or not calendar.working(end):
+        cal = calendars[tasks[key].project_id]
+        if start > end:
             raise ValidationError(gettext("Report ordered dates on business days."))
         if tasks[key].structure_type == TaskStructure.MILESTONE and start != end:
             raise ValidationError(gettext("A milestone has a zero-duration."))
-        dates[key] = (start, end)
-    outgoing, indegree = defaultdict(list), dict.fromkeys(tasks, 0)
+        dates[key] = start, end
+        durations[key] = (
+            0 if tasks[key].structure_type == TaskStructure.MILESTONE else cal.duration(start, end)
+        )
+        if tasks[key].scheduling_mode == "AUTO":
+            constraints[key] = start
+    incoming, outgoing = defaultdict(list), defaultdict(list)
+    indegree = dict.fromkeys(tasks, 0)
     for dep in dependencies:
         left, right = str(dep.predecessor_id), str(dep.successor_id)
-        outgoing[left].append((right, dep))
+        if left not in tasks or right not in tasks:
+            raise ValidationError(gettext("Dependency outside the available schedule."))
+        incoming[right].append(dep)
+        outgoing[left].append(right)
         indegree[right] += 1
     queue = deque(sorted(key for key in tasks if not indegree[key]))
     processed = 0
     while queue:
         key = queue.popleft()
         processed += 1
-        for right, dep in outgoing[key]:
-            start, end = dates[right]
-            finish = dates[key][1]
-            if not all((start, end, finish)):
-                conflicts.append(gettext("Dependency with no full dates."))
+        task = tasks[key]
+        cal = calendars[task.project_id]
+        start, end = dates[key]
+        duration = durations[key]
+        if duration is None and start and end:
+            duration = 0 if task.structure_type == TaskStructure.MILESTONE else cal.duration(start, end)
+        anchor = project_dates.get(str(task.project_id), {}).get("start", task.project.planned_start)
+        earliest = max(anchor, constraints[key] or anchor)
+        earliest = cal.next_working(earliest)
+        manual_violation = bool(start and start < earliest)
+        for dep in incoming[key]:
+            predecessor = tasks[str(dep.predecessor_id)]
+            left_start, left_end = dates[str(predecessor.pk)]
+            actual_start = execution_start(predecessor)
+            if actual_start:
+                left_start = actual_start
+            if predecessor.status == TaskStatus.DONE and predecessor.closed_at:
+                left_end = timezone.localtime(predecessor.closed_at).date()
+            if (
+                dep.dependency_type[0] == "S" and not actual_start and not execution_not_started(predecessor)
+            ) or (
+                dep.dependency_type[0] == "F"
+                and predecessor.status == TaskStatus.DONE
+                and not predecessor.closed_at
+            ):
+                warnings.append(
+                    gettext(
+                        "%(task)s: insufficient execution history; scheduled dates are used for forecasting."
+                    )
+                    % {"task": predecessor.title}
+                )
+            bound = dependency_bound(dep, left_start, left_end, cal)
+            if bound is None or duration is None:
+                conflicts.append(gettext("Dependency requires complete dates or a calculable duration."))
+                continue
+            event = start if dep.dependency_type[1] == "S" else end
+            manual_violation = manual_violation or bool(event and event < bound)
+            if dep.dependency_type[1] == "F":
+                bound = cal.add(bound, -max(0, duration - 1))
+            earliest = max(earliest, bound)
+        if task.scheduling_mode == "AUTO" and key not in fixed:
+            if (
+                duration is None
+                or duration < 0
+                or (duration == 0 and task.structure_type != TaskStructure.MILESTONE)
+            ):
+                conflicts.append(
+                    gettext("%(task)s: automatic scheduling requires a valid working duration.")
+                    % {"task": task.title}
+                )
             else:
-                calendar = calendars[tasks[right].project_id]
-                if (
-                    dep.dependency_type[0] == "F"
-                    and tasks[key].status == TaskStatus.DONE
-                    and not tasks[key].closed_at
-                ):
-                    conflicts.append(
-                        gettext("{value0}: insufficient history to determine effective termination.").format(
-                            value0=f"{tasks[key].title}"
-                        )
-                    )
-                if tasks[key].status == TaskStatus.DONE and tasks[key].closed_at:
-                    finish = timezone.localtime(tasks[key].closed_at).date()
-                origin_start = dates[key][0]
-                actual_start = execution_start(tasks[key])
-                if (
-                    dep.dependency_type[0] == "S"
-                    and actual_start is None
-                    and not execution_not_started(tasks[key])
-                ):
-                    conflicts.append(
-                        gettext("{value0}: insufficient history to determine the effective start.").format(
-                            value0=f"{tasks[key].title}"
-                        )
-                    )
-                if actual_start:
-                    origin_start = actual_start
-                earliest = dependency_bound(dep, origin_start, finish, calendar)
-                if earliest is None:
-                    conflicts.append(gettext("Insufficient history or dates to calculate dependency."))
-                    earliest = start
-                if dep.dependency_type[1] == "F":
-                    earliest = calendar.add(earliest, -max(0, calendar.duration(start, end) - 1))
-                if start < earliest:
-                    if right in fixed:
-                        conflicts.append(
-                            gettext("{value0}: fixed task conflicted with precedence.").format(
-                                value0=f"{tasks[right].title}"
-                            )
-                        )
-                    else:
-                        duration = calendar.duration(start, end)
-                        dates[right] = (
-                            earliest,
-                            earliest
-                            if tasks[right].structure_type == TaskStructure.MILESTONE
-                            else calendar.add(earliest, max(0, duration - 1)),
-                        )
+                dates[key] = earliest, cal.add(earliest, max(0, duration - 1))
+        elif manual_violation:
+            warnings.append(
+                gettext("%(task)s: fixed or manual dates conflict with scheduling constraints.")
+                % {"task": task.title}
+            )
+        for right in outgoing[key]:
             indegree[right] -= 1
             if not indegree[right]:
                 queue.append(right)
     if processed != len(tasks):
         raise ValidationError(gettext("The schedule contains a cycle."))
-    project_dates = project_dates or {}
+    # Include derived summary dates in the reviewed result without mutating inputs.
+    from copy import copy
+
+    rolled = []
+    for key, task in tasks.items():
+        item = copy(task)
+        item.start_date, item.due_date = dates[key]
+        rolled.append(item)
+    for item in calculate_rollup(rolled):
+        dates[str(item.pk)] = item.start_date, item.due_date
     if set(project_dates) - {str(p.pk) for p in projects}:
         raise ValidationError(gettext("Project off schedule."))
     for item in projects:
@@ -635,18 +722,24 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
         if limits["start"] > limits["end"]:
             raise ValidationError(gettext("Invalid project period."))
         for key, task in tasks.items():
-            if task.project_id == item.pk and key not in grouped_ids:
-                if any(day and not limits["start"] <= day <= limits["end"] for day in dates[key]):
-                    conflicts.append(
-                        gettext("{value0}: explicitly include a period that carries out all tasks.").format(
-                            value0=f"{item.code}"
-                        )
-                    )
+            if task.project_id != item.pk or key in grouped:
+                continue
+            start, end = dates[key]
+            if start and start < limits["start"]:
+                conflicts.append(gettext("Scheduled start cannot precede the project start."))
+            if end and end > limits["end"]:
+                warnings.append(
+                    gettext("%(task)s: forecast exceeds the approved project target.") % {"task": task.title}
+                )
+            if task.deadline and not task.is_terminal and task.deadline < timezone.localdate():
+                warnings.append(gettext("%(task)s: task deadline has passed.") % {"task": task.title})
+            if end and task.deadline and end > task.deadline:
+                warnings.append(
+                    gettext("%(task)s: forecast exceeds the task deadline.") % {"task": task.title}
+                )
         if item.okr_cycles.filter(Q(start_date__lt=limits["start"]) | Q(end_date__gt=limits["end"])).exists():
             conflicts.append(
-                gettext("{value0}: the period would leave OKR cycles out of the project.").format(
-                    value0=f"{item.code}"
-                )
+                gettext("The period would leave OKR cycles outside the approved project period.")
             )
     proposed = [
         {
@@ -660,7 +753,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
         for key, (start, end) in dates.items()
         if (start, end) != (tasks[key].start_date, tasks[key].due_date)
     ]
-    return proposed, list(dict.fromkeys(conflicts))
+    return proposed, list(dict.fromkeys(conflicts)), list(dict.fromkeys(warnings))
 
 
 def simulate_schedule(*, actor, project, changes, project_dates=None):
@@ -678,7 +771,7 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
             gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
         )
     snapshot = schedule_snapshot(projects)
-    proposed, conflicts = calculate_schedule(
+    proposed, conflicts, warnings = calculate_schedule(
         projects=projects,
         tasks=tasks,
         dependencies=TaskDependency.objects.filter(predecessor_id__in=tasks, successor_id__in=tasks),
@@ -697,6 +790,7 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
     }
     return {
         "changes": proposed,
+        "warnings": warnings,
         "conflicts": list(dict.fromkeys(conflicts)),
         "project_dates": payload["project_dates"],
         "token": signing.dumps(payload, salt="work.schedule"),
@@ -731,15 +825,24 @@ def apply_schedule(*, actor, project, token):
         Project.objects.filter(pk=key).update(
             planned_start=val["start"], planned_end=val["end"], updated_by=actor, updated_at=timezone.now()
         )
+    from .scheduling import normalize_task
+
+    for key, edit in changes.items():
+        task = Task.objects.get(pk=key)
+        task.start_date, task.due_date = edit["start"], edit["end"]
+        normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
+        task.full_clean()
+        task.save()
     for change in result["changes"]:
         task = Task.objects.get(pk=change["id"])
         task.start_date, task.due_date = (
-            date.fromisoformat(change["start"]),
-            date.fromisoformat(change["end"]),
+            date.fromisoformat(change["start"]) if change["start"] else None,
+            date.fromisoformat(change["end"]) if change["end"] else None,
         )
         task.updated_by = actor
         task.full_clean()
         task.save()
+    Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
     for item in projects:
         rollup(item)
         record(
@@ -787,12 +890,15 @@ def create_baseline(*, actor, project, title, justification):
 
 
 @transaction.atomic
-def move_card(*, actor, task, version, action="", justification="", before=None):
+def move_card(*, actor, task, version, action="", target_status=None, justification="", before=None):
     from .services import transition_task
 
     lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
     require_detail(actor, task.project)
+    from .project_configuration import require_project_view
+
+    require_project_view(task.project, "kanban")
     if not can_view_task(actor, task):
         raise PermissionDenied(gettext("Restricted assignment."))
     try:
@@ -803,8 +909,16 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
         raise ProjectConflict(gettext("The card changed; update the frame."))
     if is_group(task):
         raise ValidationError(gettext("Groupers aren't cards."))
-    if action:
-        task = transition_task(actor=actor, task=task, action=action, justification=justification)
+    from .task_workflow import resolve_target
+
+    if action and target_status:
+        resolve_target(action, target_status)
+    if target_status == task.status:
+        target_status = None
+    if action or target_status:
+        task = transition_task(
+            actor=actor, task=task, action=action, target_status=target_status, justification=justification
+        )
     elif not has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
@@ -942,7 +1056,7 @@ def can_reference(actor, obj):
 
 
 @transaction.atomic
-def save_resource(*, actor, project, kind, values, instance=None, justification=""):
+def save_resource(*, actor, project, kind, values, instance=None, justification="", preview_token=None):
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     require_detail(actor, project)
@@ -1003,7 +1117,21 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         if linked and not can_reference(actor, linked):
             raise PermissionDenied(gettext("Organizational reference outside your access."))
     obj.full_clean()
+    from .scheduling import persist_calculation, review_mutation
+
+    calculation = (
+        review_mutation(
+            actor=actor,
+            project=project,
+            calendar=obj,
+            preview_token=preview_token,
+            request_values={"calendar": str(instance.pk) if instance else "new", **values},
+        )
+        if kind == "calendar"
+        else None
+    )
     obj.save()
+    persist_calculation(actor, project, calculation)
     if isinstance(obj, OKRCycle):
         if (
             OKRCheckIn.objects.filter(key_result__objective__cycle=obj)
@@ -1129,7 +1257,7 @@ def carry_objective(*, actor, objective, target_cycle):
 
 
 @transaction.atomic
-def decide_change(*, actor, change, approve, justification):
+def decide_change(*, actor, change, approve, justification, preview_token=None):
     from .services import update_project
 
     lock_graph()
@@ -1137,23 +1265,48 @@ def decide_change(*, actor, change, approve, justification):
     require_manager(actor, change.project)
     if change.state != "PENDING" or not justification.strip():
         raise ValidationError(gettext("The decision requires pending request and justification."))
+    calculation = None
     if approve:
+        from copy import copy
+
+        from .scheduling import applying_schedule, persist_calculation, review_mutation
+
+        dates = {
+            key: getattr(change, key) for key in ("planned_start", "planned_end") if getattr(change, key)
+        }
+        if dates:
+            candidate = copy(change.project)
+            for key, value in dates.items():
+                setattr(candidate, key, value)
+            candidate.full_clean()
+            calculation = review_mutation(
+                actor=actor,
+                project=change.project,
+                project_override=candidate,
+                preview_token=preview_token,
+                request_values={
+                    "change": str(change.pk),
+                    "version": change.updated_at.isoformat(),
+                    "justification": justification,
+                    **dates,
+                },
+            )
         if change.proposed_scope:
             charter = ProjectCharter.objects.select_for_update().filter(project=change.project).first()
             if charter is None:
                 raise ValidationError(gettext("List the opening term before changing its scope."))
             charter.scope = change.proposed_scope
             charter.save()
-        dates = {
-            key: getattr(change, key) for key in ("planned_start", "planned_end") if getattr(change, key)
-        }
         if dates:
-            update_project(actor=actor, project=change.project, **dates)
+            with applying_schedule():
+                update_project(actor=actor, project=change.project, **dates)
         if change.cost_id:
             cost = ProjectCost.objects.select_for_update().get(pk=change.cost_id)
             cost.estimated = change.proposed_estimated
             cost.full_clean()
             cost.save()
+    if approve:
+        persist_calculation(actor, change.project, calculation)
     change.state = "APPROVED" if approve else "REJECTED"
     change.decision_note, change.decided_by, change.decided_at = justification, actor, timezone.now()
     change.save()
@@ -1203,7 +1356,7 @@ def baseline_visible(actor, baseline):
 
 
 @transaction.atomic
-def remove_resource(*, actor, project, kind, instance, justification):
+def remove_resource(*, actor, project, kind, instance, justification, preview_token=None):
     lock_graph()
     require_manager(actor, project)
     if kind in OKR_RESOURCES:
@@ -1221,7 +1374,22 @@ def remove_resource(*, actor, project, kind, instance, justification):
     if isinstance(instance, KRContribution) and not can_view_task(actor, instance.task):
         raise PermissionDenied(gettext("Restricted assignment."))
     before = {field: str(getattr(instance, field)) for field in RESOURCE_FIELDS[kind]}
+    from .scheduling import persist_calculation, review_mutation
+
+    calculation = (
+        review_mutation(
+            actor=actor,
+            project=project,
+            calendar=instance,
+            remove=True,
+            preview_token=preview_token,
+            request_values={"remove_calendar": str(instance.pk), "reason": justification},
+        )
+        if kind == "calendar"
+        else None
+    )
     instance.delete()
+    persist_calculation(actor, project, calculation)
     record(
         project,
         actor,

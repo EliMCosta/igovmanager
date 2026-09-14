@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
@@ -54,7 +54,11 @@ class TaskDependency(TimeStampedUUIDModel):
         related_name="incoming_dependencies",
         verbose_name=gettext_lazy("Successor"),
     )
-    lag = models.PositiveIntegerField(gettext_lazy("Interval (working days)"), default=0)
+    lag = models.IntegerField(
+        gettext_lazy("Lead / lag (working days)"),
+        default=0,
+        validators=[MinValueValidator(-3650), MaxValueValidator(3650)],
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
     )

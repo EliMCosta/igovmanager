@@ -52,6 +52,7 @@ def main():
         planned_start=today - timedelta(days=30),
         planned_end=today + timedelta(days=180),
         approach="TRADITIONAL",
+        kanban_enabled=True,
         okr_enabled=True,
     )
     from tests import planning_helpers

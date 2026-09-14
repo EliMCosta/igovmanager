@@ -70,7 +70,9 @@ def form_layout(form, supplied_sections=None):
                     "title": definition["title"],
                     "fields": fields,
                     "secondary": secondary,
-                    "open": not secondary or any(f.errors or _has_value(f) for f in fields),
+                    "open": not secondary
+                    or any(f.errors for f in fields)
+                    or definition.get("open", any(_has_value(f) for f in fields)),
                 }
             )
     remaining = [field for field in form.visible_fields() if field.name not in used]

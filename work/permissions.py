@@ -154,7 +154,7 @@ def user_meets_task_requirement(user, task: Task) -> bool:
             unit_id=_scope_value(task.unit_id),
         )
     else:
-        eligible = False
+        eligible = bool(task.project_id and task.project.is_agile and not task.source_managed)
     if not eligible or not task.project_id:
         return eligible
     return task.project.memberships.filter(user=user, unit_id=task.unit_id).exists()
@@ -225,6 +225,13 @@ def can_claim_task(user, task: Task) -> bool:
     if task.project_id and task.project.status != ProjectStatus.ACTIVE:
         return False
     policy = task_pool_policy(task)
+    if (
+        task.project_id
+        and task.project.is_agile
+        and not task.source_managed
+        and not (task.required_role_id or task.required_capability_id)
+    ):
+        return user_meets_task_requirement(user, task)
     return bool(policy and policy.self_claim_enabled and user_meets_task_requirement(user, task))
 
 

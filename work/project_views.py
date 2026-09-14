@@ -73,8 +73,10 @@ def project_for_request(request, pk):
     return project
 
 
-def workspace_url(project, tab="work"):
-    return reverse("management:project-workspace", args=[project.pk, tab])
+def workspace_url(project, tab=None):
+    if tab in {"gantt", "kanban"} and not getattr(project, f"{tab}_enabled"):
+        tab = None
+    return reverse("management:project-workspace", args=[project.pk, tab or project.default_work_view])
 
 
 @login_required
@@ -92,6 +94,9 @@ def workspace(request, pk, tab):
     }:
         raise Http404
     project = project_for_request(request, pk)
+    from .project_configuration import require_project_view
+
+    require_project_view(project, tab)
     if tab in {"backlog", "sprints"}:
         from .scrum_views import workspace as scrum_workspace
 
@@ -422,9 +427,12 @@ def resource_edit(request, pk, kind, record_pk=None):
                 values=values,
                 instance=instance,
                 justification=reason,
+                preview_token=request.POST.get("preview_token"),
             )
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            from .views import _add_form_error
+
+            _add_form_error(form, exc)
         else:
             messages.success(request, gettext("Record saved."))
             if kind == "costs":
@@ -494,7 +502,9 @@ def schedule_edit(request, pk):
                 project_dates=limits,
             )
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            from .views import _add_form_error
+
+            _add_form_error(form, exc)
     return render(
         request,
         "management/project_schedule.html",
@@ -526,9 +536,18 @@ def dependency_edit(request, pk, dependency_pk=None):
         form.fields.pop("remove")
     if request.method == "POST" and form.is_valid():
         try:
-            save_dependency(actor=request.user, instance=instance, **form.cleaned_data)
+            dependency = save_dependency(
+                actor=request.user,
+                instance=instance,
+                preview_token=request.POST.get("preview_token"),
+                **form.cleaned_data,
+            )
+            for warning in getattr(dependency, "transition_warnings", []):
+                messages.warning(request, warning)
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            from .views import _add_form_error
+
+            _add_form_error(form, exc)
         else:
             return redirect(workspace_url(project, "gantt"))
     return render(
@@ -550,7 +569,9 @@ def baseline_create(request, pk):
         try:
             create_baseline(actor=request.user, project=project, **form.cleaned_data)
         except ValidationError as exc:
-            form.add_error(None, "; ".join(exc.messages))
+            from .views import _add_form_error
+
+            _add_form_error(form, exc)
         else:
             return redirect(workspace_url(project, "gantt"))
     return render(
@@ -568,17 +589,23 @@ def baseline_create(request, pk):
 @require_POST
 def card_move(request, pk, task_pk):
     project = project_for_request(request, pk)
+    from .project_configuration import require_project_view
+
+    require_project_view(project, "kanban")
     task = get_object_or_404(Task, project=project, pk=task_pk)
     json_response = request.headers.get("Accept") == "application/json"
     try:
-        move_card(
+        changed = move_card(
             actor=request.user,
             task=task,
             version=request.POST.get("version", ""),
             action=request.POST.get("action", ""),
+            target_status=request.POST.get("target_status") or None,
             justification=request.POST.get("justification", ""),
             before=request.POST.get("before") or None,
         )
+        for warning in getattr(changed, "transition_warnings", []):
+            messages.warning(request, warning)
     except PermissionDenied as exc:
         if json_response:
             return JsonResponse({"error": str(exc)}, status=403)
@@ -610,6 +637,7 @@ def record_action(request, pk, kind, record_pk):
                 kind=kind,
                 instance=obj,
                 justification=request.POST.get("justification", ""),
+                preview_token=request.POST.get("preview_token"),
             )
         elif kind == "cycles":
             cycle = get_object_or_404(OKRCycle, pk=record_pk, project=project)
@@ -632,9 +660,26 @@ def record_action(request, pk, kind, record_pk):
                 change=obj,
                 approve=request.POST["action"] == "approve",
                 justification=request.POST.get("justification", ""),
+                preview_token=request.POST.get("preview_token"),
             )
         else:
             raise Http404
     except ValidationError as exc:
+        from .scheduling import SchedulePreviewRequired
+
+        if isinstance(exc, SchedulePreviewRequired):
+            return render(
+                request,
+                "management/schedule_confirmation.html",
+                {
+                    "preview": exc.preview,
+                    "submitted": [
+                        (k, v)
+                        for k, v in request.POST.items()
+                        if k not in {"csrfmiddlewaretoken", "preview_token"}
+                    ],
+                    "cancel_url": reverse("management:project-records", args=[pk, kind]),
+                },
+            )
         messages.error(request, "; ".join(exc.messages))
     return redirect("management:project-records", pk=pk, kind=kind)

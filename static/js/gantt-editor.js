@@ -20,7 +20,6 @@
   const duration = task => { let count = 0; for (let day = task.start; day <= task.end; day = add(day, 1)) if (working(day)) count++; return Math.max(1, count); };
   const escape = value => { const span = document.createElement("span"); span.textContent = value; return span.innerHTML; };
   const labels = { TODO: gettext("To do"), IN_PROGRESS: gettext("In progress"), WAITING: gettext("Waiting"), BLOCKED: gettext("Blocked"), DONE: gettext("Completed"), CANCELLED: gettext("Cancelled") };
-  const actions = { start: gettext("Start / resume"), wait: gettext("Wait"), block: gettext("Block"), done: gettext("Finish"), cancel: gettext("Cancel Task"), reopen: gettext("Reopen") };
   const targets = { start: "IN_PROGRESS", wait: "WAITING", block: "BLOCKED", done: "DONE", cancel: "CANCELLED", reopen: "TODO" };
   const storageKey = `gantt-view:${base.project}`;
   let active = false, busy = false, selected = null, selectedLink = null, linking = null, pointer = null;
@@ -30,7 +29,7 @@
   let visibleIds = new Set([...root.querySelectorAll("[data-gantt-row]")].map(row => row.dataset.ganttRow));
   const initialVisibleIds = new Set(visibleIds);
   let collapsed = new Set();
-  let previewChanges = [], nextRef = 0;
+  let previewChanges = [], previewTransitions = {}, nextRef = 0;
   const operations = () => history.flat();
   const defaultDay = () => {
     const today = key(new Date()), day = today < base.start ? base.start : today > base.end ? base.end : today;
@@ -61,17 +60,20 @@
         task = { id: op.ref, title: op.title, start: op.start, end: op.end, type: op.structure_type,
           parent: op.parent || null, status: "TODO", assignee: op.assignee, progress: 0, priority: "NORMAL",
           capabilities: clone(base.new_task_capabilities), required_role: op.required_role, required_capability: op.required_capability,
+          scheduling_mode: op.scheduling_mode || base.default_scheduling_mode || "AUTO", working_duration:op.working_duration ?? null, earliest_start:op.earliest_start || null, deadline:op.deadline || null,
           acceptance_criteria: op.acceptance_criteria || "", source_managed: false };
         tasks.push(task); visibleIds.add(task.id);
       } else if (op.type === "update") task.title = op.title;
+      else if (op.type === "scheduling") Object.assign(task, op);
       else if (op.type === "dates") { task.start = op.start; task.end = op.end; visibleIds.add(task.id); }
       else if (op.type === "assign") { task.assignee = op.assignee; if (op.assignee === null) task.status = "TODO"; }
-      else if (op.type === "transition") task.status = targets[op.action];
+      else if (op.type === "transition") task.status = op.target_status || targets[op.action];
       else if (op.type === "dependency") {
         dependencies = dependencies.filter(dep => dep.id !== op.ref);
         dependencies.push({ id: op.ref, predecessor: op.predecessor, successor: op.successor, lag: op.lag, dependency_type: op.dependency_type || base.dependencies.find(dep => dep.id === op.ref)?.dependency_type || "FS" });
       } else if (op.type === "remove_dependency") dependencies = dependencies.filter(dep => dep.id !== op.ref);
     }
+    for (const task of tasks) if (previewTransitions[task.id]) task.capabilities.transitions = previewTransitions[task.id];
     for (const change of previewChanges) if (change.kind === "task" && current(change.id)) Object.assign(current(change.id), change.after);
     const roll = task => {
       const children = tasks.filter(child => child.parent === task.id);
@@ -90,7 +92,7 @@
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
     for (const task of tasks) {
-      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : gettext("To-do queue"));
+      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : (task.required_role || task.required_capability ? gettext("To-do queue") : gettext("Unassigned")));
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
       task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work Package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
@@ -118,7 +120,7 @@
   function push(batch) {
     if (busy || !batch.length) return;
     if (operations().length + batch.length > 200) { say(gettext("The draft has reached the limit of changes. Apply or undo changes before continuing.")); return; }
-    history.push(batch); future = []; reviewToken = null; previewChanges = [];
+    history.push(batch); future = []; reviewToken = null; previewChanges = []; previewTransitions = {};
     derive(); draw(); controls(); say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
   }
 
@@ -180,7 +182,7 @@
       if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
         class: `project-gantt-kind project-gantt-kind-${task.structure_role.toLowerCase()}`, "aria-hidden": "true", title: task.structure_label,
       }));
-      description.append([task.structure_label, task.status_label, task.assignee_name || gettext("To-do queue")].filter(Boolean).join(" · "));
+      description.append([task.structure_label, task.status_label, task.assignee_name || (task.required_role || task.required_capability ? gettext("To-do queue") : gettext("Unassigned"))].filter(Boolean).join(" · "));
       copy.append(title, description);
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
@@ -260,26 +262,27 @@
     const wrap = node("label", null, { class: "gantt-editor-field" }); wrap.append(node("span", label));
     const input = node(choices ? "select" : "input", null, { name, class: "ui-input" });
     if (choices) for (const choice of choices) input.append(node("option", choice.label, { value: choice.id }));
-    else input.type = ["start", "end"].includes(name) ? "date" : name === "lag" ? "number" : "text";
+    else input.type = ["start", "end", "earliest_start", "deadline"].includes(name) ? "date" : ["lag", "working_duration"].includes(name) ? "number" : "text";
     input.value = value ?? ""; wrap.append(input); form.append(wrap); return input;
   }
   function draftActions(task) {
-    if (isGroup(task)) return [];
-    const allowed = [];
-    if (task.capabilities.execute) {
-      if (["TODO", "WAITING", "BLOCKED"].includes(task.status)) allowed.push("start");
-      if (task.status === "IN_PROGRESS") allowed.push("wait");
-      if (["TODO", "IN_PROGRESS", "WAITING"].includes(task.status)) allowed.push("block");
-      if (!["DONE", "CANCELLED"].includes(task.status) && !task.source_managed) allowed.push("done");
-    }
-    if (!task.source_managed) {
-      if (["DONE", "CANCELLED"].includes(task.status)) { if (task.capabilities.manage) allowed.push("reopen"); }
-      else if (task.capabilities.cancel) allowed.push("cancel");
-    }
-    return allowed;
+    return (task.capabilities.transitions || []).filter(option => option.allowed && option.target_status !== task.status);
   }
-  function taskPanel(id = null, initialDay = null) {
+  async function taskPanel(id = null, initialDay = null) {
     if (busy) return;
+    if (id && operations().some(op => ["transition", "assign", "dependency", "remove_dependency"].includes(op.type))) {
+      busy = true;
+      try {
+        const result = await request(toolbar.dataset.simulateUrl, {version: base.version, operations: operations()});
+        if (result.conflicts.length) { say(result.conflicts.join(" ")); }
+        else {
+          previewChanges = result.changes;
+          previewTransitions = result.transitions || {};
+          derive();
+        }
+      } catch (error) { say(error.message); return; }
+      finally { busy = false; }
+    }
     const task = id ? current(id) : null;
     if (!task && !base.can_create) { say(gettext("You are not allowed to create tasks in this project.")); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
@@ -295,16 +298,22 @@
     const title = field(form, gettext("Title"), "title", task?.title || ""); title.required = true; title.maxLength = 240;
     const start = field(form, gettext("Start"), "start", task?.start || initialDay || defaultDay()); start.required = true;
     const end = field(form, gettext("End"), "end", task?.end || initialDay || start.value); end.required = true;
-    for (const input of [start, end]) { input.min = base.start; input.max = base.end; }
-    const assignee = field(form, gettext("Owner"), "assignee", task?.assignee ?? base.actor, [{ id: "", label: gettext("To-do queue") }, ...base.users]);
+    for (const input of [start, end]) { input.min = base.start;  }
+    const mode = field(form, gettext("Scheduling mode"), "scheduling_mode", task?.scheduling_mode || base.default_scheduling_mode || "AUTO", [{id:"MANUAL",label:gettext("Manual")},{id:"AUTO",label:gettext("Automatic")}]);
+    const duration = field(form, gettext("Duration (working days)"), "working_duration", task?.working_duration ?? ""); duration.min = 0;
+    const earliest = field(form, gettext("Start no earlier than"), "earliest_start", task?.earliest_start || "");
+    const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
+    form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"small text-muted"}));
+    if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task);
+    const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("To-do queue") }, ...base.users]);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action;
     if (!task) {
       type = field(form, gettext("Type"), "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: gettext("Task") }, { id: "MILESTONE", label: gettext("Milestone") }]);
       const parents = base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
       const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
-      parent = field(form, gettext("Parent item"), "parent", deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
-      parent.required = true;
+      parent = field(form, gettext("Parent item"), "parent", base.approach !== "SCRUM" && deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
+      parent.required = base.approach !== "SCRUM";
       form.append(node("p", gettext("For simple steps of a task, prefer the checklist. Subtasks remain available."), { class: "small text-muted" }));
       type.addEventListener("change", () => {
         for (const option of parent.options) {
@@ -323,7 +332,8 @@
       assignee.disabled = task.source_managed || ["DONE", "CANCELLED"].includes(task.status) || !task.capabilities.assign;
       start.disabled = end.disabled = !canDates(task);
       if (task.type === "MILESTONE") { end.disabled = true; start.addEventListener("change", () => { end.value = start.value; }); }
-      action = field(form, gettext("Change status"), "action", "", [{ id: "", label: gettext("Keep status") }, ...draftActions(task).map(value => ({ id: value, label: actions[value] }))]);
+      action = field(form, gettext("Change status"), "action", "", [{ id: "", label: gettext("Keep status") }, ...draftActions(task).map(option => ({ id: option.target_status, label: option.label }))]);
+      for (const option of task.capabilities.transitions || []) if (!option.allowed) form.append(node("p", `${option.label}: ${option.reason}`));
       content.append(button(gettext("Dependencies"), () => dependencyPanel(id)));
       if (!canDates(task)) form.append(node("p", task.capabilities.reason || gettext("Dates unavailable for this task.")));
     }
@@ -333,22 +343,25 @@
       event.preventDefault();
       if (busy) return;
       const batch = [];
-      if (!task || canDates(task)) {
-        if (start.value > end.value || !working(start.value) || !working(end.value)) { error.textContent = gettext("Report ordered dates on business days."); return; }
+      if (!task || (canDates(task) && (start.value !== task.start || end.value !== task.end))) {
+        if (start.value > end.value) { error.textContent = gettext("Report ordered dates on business days."); return; }
       }
       if (!task) {
-        if (!assignee.value && !role.value && !capability.value) { error.textContent = gettext("Inform a responsible person or a required function."); return; }
+        if (base.approach !== "SCRUM" && !assignee.value && !role.value && !capability.value) { error.textContent = gettext("Inform a responsible person or a required function."); return; }
         if (role.value && capability.value) { error.textContent = gettext("Select a role or permission, never both."); return; }
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
-          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value });
+          required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
       } else {
         if (!title.disabled && title.value !== task.title) batch.push({ type: "update", ref: id, title: title.value });
         if (!start.disabled && (start.value !== task.start || end.value !== task.end)) batch.push({ type: "dates", ref: id, start: start.value, end: end.value });
+        const scheduling = {scheduling_mode:mode.value, working_duration:duration.value === "" ? null : Number(duration.value), earliest_start:earliest.value || null, deadline:deadline.value || null};
+        const edited = Object.fromEntries(Object.entries(scheduling).filter(([key,value]) => value !== (task[key] ?? null)));
+        if (!mode.disabled && Object.keys(edited).length) batch.push({type:"scheduling",ref:id,...edited});
         if (!assignee.disabled && String(assignee.value) !== String(task.assignee ?? "")) batch.push({ type: "assign", ref: id, assignee: assignee.value ? Number(assignee.value) : null, justification: reason.value });
-        if (action.value) batch.push({ type: "transition", ref: id, action: action.value, justification: reason.value });
-        if (batch.some(op => (op.type === "assign" && op.assignee === null) || (op.type === "transition" && ["wait", "block", "cancel", "reopen"].includes(op.action))) && !reason.value.trim()) { error.textContent = gettext("Please state the justification for the action."); return; }
+        if (action.value) batch.push({ type: "transition", ref: id, target_status: action.value, justification: reason.value });
+        if (batch.some(op => (op.type === "assign" && op.assignee === null) || (op.type === "transition" && task.capabilities.transitions?.find(option => option.target_status === op.target_status)?.reason_required)) && !reason.value.trim()) { error.textContent = gettext("Please state the justification for the action."); return; }
       }
       closePanel(); push(batch);
     });
@@ -366,7 +379,8 @@
     const successor = field(form, gettext("Successor"), "successor", dep?.successor || successorId || "", [{ id: "", label: gettext("Select") }, ...choices.filter(choice => !current(choice.id).source_managed)]);
     if (external) { predecessor.disabled = true; successor.disabled = true; }
     const dependencyType = field(form, gettext("Type of dependency"), "dependency_type", dep?.dependency_type || "FS", [{ id: "FS", label: gettext("FS · Finish → Start") }, { id: "SS", label: gettext("SS · Start → Start") }, { id: "FF", label: gettext("FF · Finish → Finish") }, { id: "SF", label: gettext("SF · Start → Finish") }]);
-    const lag = field(form, gettext("Interval in business days"), "lag", dep?.lag || 0); lag.min = 0; lag.max = 3650; lag.required = true;
+    const lag = field(form, gettext("Lead / lag (working days)"), "lag", dep?.lag || 0); lag.min = -3650; lag.max = 3650; lag.required = true;
+    const lagHelp = node("p", gettext("Whole working days in the successor project calendar. Negative values are lead time; positive values are lag. Execution restrictions still require recorded actual events."), {id:"gantt-lag-help", class:"ui-help"}); form.append(lagHelp); lag.setAttribute("aria-describedby",lagHelp.id);
     const reason = field(form, gettext("Justification of the change/removal"), "justification"); reason.required = !!dep;
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     const commit = deleting => {
@@ -423,17 +437,19 @@
     try { sessionStorage.setItem(storageKey, JSON.stringify(viewState())); } catch { /* The saved data remains valid when browser storage is unavailable. */ }
     history = []; future = []; window.location.reload();
   }
+  $("[data-gantt-edit-actions]", toolbar).append(button(gettext("Recalculate schedule"), () => push([{type:"recalculate", ref:base.project || "schedule"}])));
   async function review() {
     if (busy || !history.length) return;
     busy = true; controls(); say(gettext("Reviewing changes and dependencies..."));
     try {
       const result = await request(toolbar.dataset.simulateUrl, { version: base.version, operations: operations() });
       reviewToken = result.token;
-      previewChanges = result.changes; derive(); draw();
+      previewChanges = result.changes; previewTransitions = result.transitions || {}; derive(); draw();
       const content = panel(gettext("Review Gantt changes"));
       if (result.conflicts.length) {
         for (const conflict of result.conflicts) content.append(node("p", conflict, { role: "alert", class: "project-text-overdue" }));
       } else {
+        for (const warning of result.warnings || []) content.append(node("p", warning, {class:"ui-alert ui-alert-warning"}));
         content.append(node("p", interpolate(gettext("%(value0)s affected items. Includes indirect changes and items outside the current filters."), {value0: result.changes.length}, true)));
         const table = node("table", null, { class: "table" });
         const head = node("tr", null); for (const title of [gettext("Item"), gettext("Before"), gettext("After")]) head.append(node("th", title));
@@ -441,11 +457,13 @@
         const body = node("tbody", null);
         const describe = (value, kind) => {
           if (!value) return gettext("Does not exist");
+          if (kind === "calendar") return `${value.date} · ${value.label} · ${value.working ? gettext("Working day") : gettext("Non-working day")}`;
           if (kind === "dependency") return interpolate(gettext("%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"), {value0: current(value.predecessor)?.title || base.tasks.find(task => task.id === value.predecessor)?.title || value.predecessor, value1: current(value.successor)?.title || value.successor, value2: value.dependency_type || "FS", value3: value.lag}, true);
           const type = value.structure_label;
+          const scheduling = [value.scheduling_mode, value.working_duration != null && `${value.working_duration} ${gettext("working days")}`, value.earliest_start && `${gettext("Start no earlier than")}: ${value.earliest_start}`, value.deadline && `${gettext("Deadline")}: ${value.deadline}`].filter(Boolean).join(" · ");
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
-          return [value.title, type, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || gettext("To-do queue"), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
+          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("To-do queue") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);
@@ -466,6 +484,7 @@
         content.append(apply);
       }
       const back = button(gettext("Back to draft"), closePanel); content.append(back);
+      for (const warning of result.warnings || []) content.append(node("p", warning));
       say(result.conflicts.length ? gettext("Correct the conflicts to apply.") : gettext("Review ready. Check the impacts before applying."));
     } catch (error) {
       say(error.message);
@@ -478,7 +497,7 @@
           const fresh = await request(toolbar.dataset.dataUrl);
           if (!fresh.can_edit) throw new Error(fresh.reason);
           const previous = clone(base);
-          Object.assign(base, fresh); reviewToken = null; previewChanges = [];
+          Object.assign(base, fresh); reviewToken = null; previewChanges = []; previewTransitions = {};
           try { derive(); } catch (error) { Object.assign(base, previous); derive(); throw error; }
           draw(); closePanel();
           say(gettext("Updated base. Review again to compare your draft with current data."));
@@ -679,7 +698,7 @@
     if (busy) return;
     const from = redo ? future : history, to = redo ? history : future;
     if (!from.length) return;
-    to.push(from.pop()); reviewToken = null; previewChanges = []; derive(); draw(); controls();
+    to.push(from.pop()); reviewToken = null; previewChanges = []; previewTransitions = {}; derive(); draw(); controls();
     say(interpolate(ngettext("%(value0)s pending change.", "%(value0)s pending changes.", operations().length), {value0: operations().length}, true));
   }
   function startEditing() {

@@ -245,6 +245,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
+        "SchedulingModeEnum": "work.models.SchedulingMode.choices",
         "ProjectStatusEnum": "work.models.ProjectStatus.choices",
         "ManagementReferenceKindEnum": [("project", "project"), ("program", "program")],
         "SprintStateEnum": "work.scrum_models.SprintState.choices",

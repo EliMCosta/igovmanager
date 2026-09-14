@@ -1,0 +1,292 @@
+"""Shared scheduling inputs and reviewed mutations for project entry points."""
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date
+
+from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils.translation import gettext
+
+from .models import Project, Task, TaskDependency
+
+_applying = ContextVar("applying_project_schedule", default=False)
+FIELDS = {"scheduling_mode", "working_duration", "earliest_start", "deadline"}
+
+
+@contextmanager
+def applying_schedule():
+    token = _applying.set(True)
+    try:
+        yield
+    finally:
+        _applying.reset(token)
+
+
+class SchedulePreviewRequired(ValidationError):
+    def __init__(self, preview):
+        self.preview = {"code": "schedule_preview_required", **preview}
+        super().__init__(gettext("Review the schedule changes before applying."))
+
+
+def normalize_task(task, values, *, creating=False):
+    from .project_services import WorkCalendar
+
+    if not task.project_id and task.scheduling_mode == "AUTO":
+        raise ValidationError(gettext("Automatic scheduling requires a project calendar."))
+    if not task.project_id or task.structure_type == "PACKAGE":
+        task.scheduling_mode = "MANUAL"
+        return
+    calendar = WorkCalendar(task.project)
+    if task.start_date and task.start_date < task.project.planned_start:
+        raise ValidationError(gettext("Scheduled start cannot precede the project start."))
+    start_only = (
+        not creating
+        and task.scheduling_mode == "AUTO"
+        and "start_date" in values
+        and "due_date" not in values
+    )
+    if task.start_date and task.due_date and task.start_date > task.due_date and not start_only:
+        raise ValidationError(gettext("Report ordered dates on business days."))
+    if start_only and task.structure_type == "MILESTONE":
+        task.due_date = task.start_date
+    if (
+        task.structure_type == "MILESTONE"
+        and task.start_date
+        and task.due_date
+        and task.start_date != task.due_date
+    ):
+        raise ValidationError(gettext("Milestones need the same start and end date."))
+    if task.structure_type == "MILESTONE":
+        task.working_duration = 0
+    elif (
+        task.start_date
+        and task.due_date
+        and (
+            task.working_duration is None
+            or (
+                not start_only
+                and {"start_date", "due_date"} & values.keys()
+                and "working_duration" not in values
+            )
+        )
+    ):
+        task.working_duration = calendar.duration(task.start_date, task.due_date) or (
+            1 if task.scheduling_mode == "AUTO" else None
+        )
+    task.working_duration = task._meta.get_field("working_duration").clean(task.working_duration, task)
+    if start_only and task.start_date and task.working_duration is not None:
+        task.due_date = calendar.add(task.start_date, max(0, task.working_duration - 1))
+    if task.scheduling_mode == "AUTO" and "start_date" in values and "earliest_start" not in values:
+        task.earliest_start = task.start_date
+    if task.scheduling_mode == "AUTO" and task.working_duration is None:
+        raise ValidationError(
+            gettext("Automatic scheduling requires a duration or complete scheduled dates.")
+        )
+    if task.structure_type != "MILESTONE" and task.working_duration is not None and task.working_duration < 1:
+        raise ValidationError(gettext("An activity requires at least one working day."))
+
+
+def review_mutation(
+    *,
+    actor,
+    project,
+    candidate=None,
+    dependency=None,
+    remove=False,
+    calendar=None,
+    preview_token=None,
+    request_values=None,
+    force=False,
+    project_override=None,
+):
+    """Return a read-only calculation, or request confirmation. Called under graph lock."""
+    from .permissions import can_view_task
+    from .project_services import (
+        ProjectConflict,
+        calculate_schedule,
+        connected_projects,
+        fingerprint,
+        require_manager,
+        schedule_snapshot,
+    )
+
+    if _applying.get():
+        return None
+    project_ids = {p.pk for p in connected_projects(project)}
+    if dependency:
+        project_ids.update(p.pk for p in connected_projects(dependency.predecessor.project))
+    projects = list(Project.objects.filter(pk__in=project_ids).order_by("pk"))
+    for item in projects:
+        require_manager(actor, item)
+        if item.status in {"COMPLETED", "CANCELLED"}:
+            raise ValidationError(gettext("A connected project is closed."))
+    tasks = {
+        str(t.pk): t
+        for t in Task.objects.filter(project__in=projects)
+        .select_related("project")
+        .prefetch_related("activities")
+    }
+    if any(not can_view_task(actor, t) for t in tasks.values()):
+        raise PermissionDenied(gettext("The schedule contains restricted tasks."))
+    version = fingerprint(schedule_snapshot(projects))
+    before = {key: (t.start_date, t.due_date) for key, t in tasks.items()}
+    if project_override is not None:
+        projects = [project_override if p.pk == project_override.pk else p for p in projects]
+    if candidate:
+        tasks[str(candidate.pk)] = candidate
+    deps = list(
+        TaskDependency.objects.filter(successor__project__in=projects).select_related(
+            "predecessor", "successor__project"
+        )
+    )
+    if dependency:
+        deps = [d for d in deps if d.pk != dependency.pk]
+        if not remove:
+            deps.append(dependency)
+    for dep in deps:
+        dep.predecessor = tasks[str(dep.predecessor_id)]
+        dep.successor = tasks[str(dep.successor_id)]
+    if calendar:
+        owner = next(p for p in projects if p.pk == calendar.project_id)
+        rows = [c for c in owner.calendar_exceptions.all() if c.pk != calendar.pk]
+        if not remove:
+            rows.append(calendar)
+        owner._prefetched_objects_cache = {"calendar_exceptions": rows}
+    project_map = {p.pk: p for p in projects}
+    for task in tasks.values():
+        task.project = project_map[task.project_id]
+    changes, conflicts, warnings = calculate_schedule(
+        projects=projects, tasks=tasks, dependencies=deps, changes={}
+    )
+    if conflicts:
+        raise ValidationError(conflicts)
+    if candidate and candidate.scheduling_mode == "AUTO":
+        warnings.append(
+            gettext(
+                "Automatic scheduling uses %(duration)s working days and starts no earlier than %(start)s."
+            )
+            % {
+                "duration": candidate.working_duration,
+                "start": candidate.earliest_start or candidate.project.planned_start,
+            }
+        )
+    # The initiating candidate can have edited dates even when it does not need propagation.
+    effective = {c["id"]: c for c in changes}
+    if candidate:
+        key = str(candidate.pk)
+        if key not in effective and before.get(key) != (candidate.start_date, candidate.due_date):
+            effective[key] = {
+                "id": key,
+                "title": candidate.title,
+                "start": candidate.start_date.isoformat() if candidate.start_date else None,
+                "end": candidate.due_date.isoformat() if candidate.due_date else None,
+            }
+    changes = []
+    for key, change in effective.items():
+        old = before.get(key, (None, None))
+        changes.append(
+            {
+                **change,
+                "before_start": old[0].isoformat() if old[0] else None,
+                "before_end": old[1].isoformat() if old[1] else None,
+                "project": str(tasks[key].project_id),
+                "project_code": tasks[key].project.code,
+                "reason": gettext("Calendar, duration, earliest start and dependency calculation."),
+            }
+        )
+
+    def serialized(value):
+        if isinstance(value, dict):
+            return {k: serialized(v) for k, v in value.items()}
+        from uuid import UUID
+
+        from django.db.models import QuerySet
+
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, (list, tuple, QuerySet)):
+            return [serialized(v) for v in value]
+        return (
+            str(value.pk) if hasattr(value, "pk") else value.isoformat() if isinstance(value, date) else value
+        )
+
+    request_key = fingerprint(serialized(request_values or {}))
+    digest = fingerprint({"changes": changes, "warnings": warnings})
+    payload = {
+        "actor": actor.pk,
+        "project": str(project.pk),
+        "version": version,
+        "request": request_key,
+        "review": digest,
+    }
+    preview = {
+        "changes": changes,
+        "projects": [str(p.pk) for p in projects],
+        "warnings": warnings,
+        "conflicts": [],
+        "token": signing.dumps(payload, salt="work.schedule.mutation", compress=True),
+    }
+    if preview_token:
+        try:
+            accepted = signing.loads(preview_token, salt="work.schedule.mutation", max_age=3600)
+        except signing.BadSignature as exc:
+            raise ProjectConflict(gettext("The preview expired or is invalid; review again.")) from exc
+        if accepted.get("actor") != actor.pk:
+            raise PermissionDenied(gettext("This preview belongs to another user."))
+        if accepted != payload:
+            raise ProjectConflict(gettext("The schedule or submitted edit changed; review again."))
+    elif force or any(
+        (not candidate or c["id"] != str(candidate.pk))
+        and tasks[c["id"]].structure_type != "PACKAGE"
+        and not any(str(t.parent_id) == c["id"] for t in tasks.values())
+        for c in changes
+    ):
+        raise SchedulePreviewRequired(preview)
+    return preview
+
+
+def persist_calculation(actor, project, calculation):
+    from .project_services import record, rollup
+
+    if calculation is None:
+        return
+    affected = {project.pk, *calculation.get("projects", [])}
+    for change in calculation["changes"]:
+        task = Task.objects.get(pk=change["id"])
+        task.start_date = date.fromisoformat(change["start"]) if change["start"] else None
+        task.due_date = date.fromisoformat(change["end"]) if change["end"] else None
+        task.updated_by = actor
+        task.full_clean()
+        task.save()
+        affected.add(task.project_id)
+    for item in Project.objects.filter(pk__in=affected):
+        rollup(item)
+        item.schedule_needs_recalculation = False
+        item.save(update_fields=["schedule_needs_recalculation"])
+        record(
+            item,
+            actor,
+            "SCHEDULE_APPLIED",
+            gettext("Schedule recalculated."),
+            {"changes": [c for c in calculation["changes"] if c["project"] == str(item.pk)]},
+        )
+
+
+def mark_schedule_dirty(task):
+    if not task.project_id:
+        return
+    if (
+        task.project.is_agile
+        and task.scheduling_mode == "MANUAL"
+        and not task.start_date
+        and not task.due_date
+        and not task.incoming_dependencies.exists()
+        and not task.outgoing_dependencies.exists()
+    ):
+        return
+    from .project_services import connected_projects
+
+    Project.objects.filter(pk__in=[p.pk for p in connected_projects(task.project)]).update(
+        schedule_needs_recalculation=True
+    )

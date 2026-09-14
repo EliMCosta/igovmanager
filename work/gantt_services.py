@@ -13,7 +13,7 @@ from django.utils.translation import gettext
 from core.models import AccessRole, Capability, CapabilityCode
 from core.permissions import has_action_capability
 
-from .models import Project, Task, TaskDependency, TaskStatus, TaskStructure
+from .models import CalendarException, Project, Task, TaskDependency, TaskStatus, TaskStructure
 from .permissions import (
     can_execute_task,
     can_manage_project,
@@ -39,6 +39,7 @@ from .project_services import (
     validate_draft_task,
     validate_executed_dependency,
 )
+from .scheduling import FIELDS, applying_schedule, normalize_task
 from .services import (
     assign_task,
     create_task,
@@ -53,6 +54,9 @@ SALT = "work.gantt"
 
 def _load(actor, project):
     require_detail(actor, project)
+    from .project_configuration import require_project_view
+
+    require_project_view(project, "gantt")
     projects = connected_projects(project)
     tasks = {
         str(task.pk): task
@@ -105,7 +109,17 @@ def capabilities(actor, task, grouped):
                 actions.append("reopen")
             elif not task.is_terminal and can_manage_task(actor, task, action="delete"):
                 actions.append("cancel")
+    from .task_workflow import ACTIONS, transition_options
+
+    transitions = transition_options(actor, task, grouped) if task.pk else []
+    if task.project_id and transitions:
+        actions = [
+            action
+            for action, target in ACTIONS.items()
+            if any(option["target_status"] == target and option["allowed"] for option in transitions)
+        ]
     return {
+        "transitions": transitions,
         "manage": can_manage_task(actor, task),
         "execute": can_execute_task(actor, task),
         "cancel": can_manage_task(actor, task, action="delete"),
@@ -155,6 +169,7 @@ def editor_data(*, actor, project):
             if allowed
             else gettext("The edition requires management access to the complete schedule and open project."),
             "actor": actor.pk,
+            "default_scheduling_mode": project.default_scheduling_mode,
             "start": project.planned_start.isoformat(),
             "end": project.planned_end.isoformat(),
             "users": [],
@@ -194,6 +209,10 @@ def _task_values(task):
         "title": task.title,
         "start": task.start_date.isoformat() if task.start_date else None,
         "end": task.due_date.isoformat() if task.due_date else None,
+        "scheduling_mode": task.scheduling_mode,
+        "working_duration": task.working_duration,
+        "earliest_start": task.earliest_start.isoformat() if task.earliest_start else None,
+        "deadline": task.deadline.isoformat() if task.deadline else None,
         "status": task.status,
         "assignee": task.assignee_id,
         "type": task.structure_type,
@@ -204,7 +223,7 @@ def _task_values(task):
         "acceptance_criteria": task.acceptance_criteria,
         "assignee_name": (task.assignee.get_full_name() or task.assignee.username)
         if task.assignee
-        else gettext("To-do queue"),
+        else task.unassigned_label,
     }
 
 
@@ -236,7 +255,7 @@ def _check_dependency(dep, dependencies, grouped):
         for other in dependencies.values()
     ):
         raise ValidationError(gettext("This dependence already exists."))
-    validate_executed_dependency(dep)
+    return validate_executed_dependency(dep) or []
 
 
 @transaction.atomic
@@ -254,9 +273,18 @@ def _preview(*, actor, project, version, operations):
     refs = {task.pk: key for key, task in tasks.items()}
     before_deps = {key: _dependency_values(dep, refs) for key, dep in dependencies.items()}
     steps = []
+    warnings = []
+    calendars = {p.pk: list(p.calendar_exceptions.all()) for p in projects}
+    calendar_refs = {str(c.pk): c.pk for rows in calendars.values() for c in rows}
+    before_calendars = {
+        str(c.pk): {"date": c.date.isoformat(), "working": c.working, "label": c.label}
+        for rows in calendars.values()
+        for c in rows
+    }
     for index, op in enumerate(operations):
         try:
             kind, ref = op["type"], op["ref"]
+            direct = None
             grouped = {task.parent_id for task in tasks.values() if task.parent_id}
             if kind == "create":
                 if not has_action_capability(
@@ -267,9 +295,9 @@ def _preview(*, actor, project, version, operations):
                     raise ValidationError(gettext("Invalid or duplicate new task reference."))
                 from .hierarchy import default_delivery
 
-                parent = (
-                    _related(Task, op.get("parent")) if op.get("parent") else default_delivery(project, actor)
-                )
+                parent = _related(Task, op.get("parent"))
+                if parent is None and not project.is_agile:
+                    parent = default_delivery(project, actor)
                 if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
                     raise PermissionDenied(gettext("Grouper out of the project."))
                 if parent:
@@ -284,6 +312,10 @@ def _preview(*, actor, project, version, operations):
                     project=project,
                     unit=project.unit,
                     title=op["title"],
+                    scheduling_mode=op.get("scheduling_mode", project.default_scheduling_mode),
+                    working_duration=op.get("working_duration"),
+                    earliest_start=op.get("earliest_start"),
+                    deadline=op.get("deadline"),
                     start_date=op["start"],
                     due_date=op["end"],
                     structure_type=op["structure_type"],
@@ -295,6 +327,10 @@ def _preview(*, actor, project, version, operations):
                     created_by=actor,
                     updated_by=actor,
                 )
+                normalize_task(
+                    task, {"start_date": op["start"], **{k: op[k] for k in FIELDS if k in op}}, creating=True
+                )
+                direct = task
                 validate_draft_task(task, dependencies.values())
                 task._state.adding = False
                 tasks[ref] = task
@@ -340,8 +376,34 @@ def _preview(*, actor, project, version, operations):
                         ),
                         created_by=actor,
                     )
-                    _check_dependency(dep, dependencies, grouped)
+                    warnings.extend(_check_dependency(dep, dependencies, grouped))
                     dependencies[ref] = dep
+            elif kind in {"calendar", "remove_calendar"}:
+                rows = calendars[project.pk]
+                current = next((c for c in rows if c.pk == calendar_refs.get(ref)), None)
+                if kind == "remove_calendar" and current is None:
+                    raise ValidationError(gettext("Calendar exception not found."))
+                rows = [c for c in rows if c.pk != calendar_refs.get(ref)]
+                if kind == "calendar":
+                    item = CalendarException(
+                        id=current.pk if current else uuid5(project.pk, ref),
+                        project=project,
+                        date=op["date"],
+                        working=op["working"],
+                        label=op["label"],
+                    )
+                    if any(c.date == item.date for c in rows):
+                        raise ValidationError(gettext("A calendar exception already exists for this date."))
+                    rows.append(item)
+                    calendar_refs[ref] = item.pk
+                calendars[project.pk] = rows
+                for owner in projects:
+                    owner._prefetched_objects_cache = {"calendar_exceptions": calendars[owner.pk]}
+                owners = {p.pk: p for p in projects}
+                for candidate in tasks.values():
+                    candidate.project = owners[candidate.project_id]
+            elif kind == "recalculate":
+                pass
             else:
                 task = tasks.get(ref)
                 if not task or task.project_id != project.pk:
@@ -350,14 +412,27 @@ def _preview(*, actor, project, version, operations):
                     prepare_task_transition(
                         actor=actor,
                         task=task,
-                        action=op["action"],
+                        action=op.get("action", ""),
+                        target_status=op.get("target_status"),
                         justification=op.get("justification", ""),
                         dependencies=list(dependencies.values()),
                         grouped=grouped,
                     )
-                elif kind == "dates":
+                    warnings.extend(task.transition_warnings)
+                elif kind in {"dates", "scheduling"}:
                     if not capabilities(actor, task, grouped)["dates"]:
                         raise ValidationError(capabilities(actor, task, grouped)["reason"])
+                    values = {k: op[k] for k in FIELDS if k in op}
+                    if kind == "dates":
+                        if op["start"] < task.project.planned_start or op["start"] > op["end"]:
+                            raise ValidationError(
+                                gettext("Report ordered dates within the project start boundary.")
+                            )
+                        values.update(start_date=op["start"], due_date=op["end"])
+                    for name, value in values.items():
+                        setattr(task, name, value)
+                    normalize_task(task, values)
+                    direct = task
                 elif kind == "update":
                     if not capabilities(actor, task, grouped)["edit"]:
                         raise ValidationError(gettext("This task does not allow editing data."))
@@ -376,28 +451,38 @@ def _preview(*, actor, project, version, operations):
                             raise ValidationError(
                                 gettext("Please state the justification for returning to the queue.")
                             )
-                        from .project_services import guard_execution_reset
-
-                        guard_execution_reset(task, dependencies.values())
-                        task._gantt_execution_start = None
-                        task._gantt_execution_unstarted = True
-                        task.status, task.closed_at = TaskStatus.TODO, None
+                        if task.status != TaskStatus.TODO:
+                            prepare_task_transition(
+                                actor=actor,
+                                task=task,
+                                target_status=TaskStatus.TODO,
+                                justification=op["justification"],
+                                dependencies=list(dependencies.values()),
+                                grouped=grouped,
+                            )
+                            warnings.extend(task.transition_warnings)
                     validate_draft_task(task, dependencies.values())
             # Recalculate after each scheduling operation, preserving ordered status transitions.
             schedule = []
-            if kind in {"create", "dates", "dependency", "remove_dependency"}:
+            if kind in {
+                "create",
+                "dates",
+                "scheduling",
+                "dependency",
+                "remove_dependency",
+                "calendar",
+                "remove_calendar",
+                "recalculate",
+            }:
                 ids = {str(t.pk): t for t in tasks.values()}
-                changes = (
-                    {str(tasks[ref].pk): {"start": op["start"], "end": op["end"]}}
-                    if kind in {"create", "dates"}
-                    else {}
-                )
-                schedule, conflicts = calculate_schedule(
+                changes = {}
+                schedule, conflicts, schedule_warnings = calculate_schedule(
                     projects=projects,
                     tasks=ids,
                     dependencies=dependencies.values(),
                     changes=changes,
                 )
+                warnings.extend(schedule_warnings)
                 if conflicts:
                     raise ValidationError(conflicts)
                 for change in schedule:
@@ -408,8 +493,23 @@ def _preview(*, actor, project, version, operations):
                     )
                     validate_draft_task(target, dependencies.values())
                 schedule = [{**change, "id": refs[UUID(change["id"])]} for change in schedule]
+            if direct is not None:
+                schedule = [c for c in schedule if c["id"] != ref]
+                schedule.append(
+                    {
+                        "id": ref,
+                        "start": direct.start_date.isoformat() if direct.start_date else None,
+                        "end": direct.due_date.isoformat() if direct.due_date else None,
+                    }
+                )
             calculate_rollup(list(tasks.values()))
-            steps.append({"operation": op, "schedule": schedule})
+            steps.append(
+                {
+                    "operation": op,
+                    "schedule": schedule,
+                    "inputs": {k: getattr(direct, k) for k in FIELDS} if direct else None,
+                }
+            )
         except ValidationError as exc:
             raise ValidationError(
                 [
@@ -452,7 +552,32 @@ def _preview(*, actor, project, version, operations):
                     ),
                 }
             )
-    return changes, steps, projects
+    after_calendars = {
+        str(c.pk): {"date": c.date.isoformat(), "working": c.working, "label": c.label}
+        for rows in calendars.values()
+        for c in rows
+    }
+    calendar_ref_by_id = {str(pk): ref for ref, pk in calendar_refs.items()}
+    for key in sorted(before_calendars.keys() | after_calendars.keys()):
+        if before_calendars.get(key) != after_calendars.get(key):
+            changes.append(
+                {
+                    "kind": "calendar",
+                    "id": calendar_ref_by_id[key],
+                    "title": gettext("Calendar exception"),
+                    "before": before_calendars.get(key),
+                    "after": after_calendars.get(key),
+                    "project": str(project.pk),
+                }
+            )
+    from .task_workflow import transition_options
+
+    grouped = {task.parent_id for task in tasks.values() if task.parent_id}
+    transitions = {
+        ref: transition_options(actor, task, grouped, dependencies=list(dependencies.values()))
+        for ref, task in tasks.items()
+    }
+    return changes, steps, projects, list(dict.fromkeys(warnings)), transitions
 
 
 def simulate_gantt(*, actor, project, version, operations):
@@ -461,7 +586,9 @@ def simulate_gantt(*, actor, project, version, operations):
     payload = GanttSimulationSerializer(data={"version": version, "operations": operations})
     payload.is_valid(raise_exception=True)
     try:
-        changes, _, _ = _preview(actor=actor, project=project, **payload.validated_data)
+        changes, _, _, warnings, transitions = _preview(
+            actor=actor, project=project, **payload.validated_data
+        )
     except ProjectConflict:
         raise
     except ValidationError as exc:
@@ -472,10 +599,18 @@ def simulate_gantt(*, actor, project, version, operations):
         salt=SALT,
         compress=True,
     )
-    return {"changes": changes, "conflicts": [], "token": token, "version": version}
+    return {
+        "changes": changes,
+        "transitions": transitions,
+        "warnings": warnings,
+        "conflicts": [],
+        "token": token,
+        "version": version,
+    }
 
 
 @transaction.atomic
+@applying_schedule()
 def apply_gantt(*, actor, project, token):
     from .gantt_serializers import GanttSimulationSerializer
 
@@ -492,7 +627,7 @@ def apply_gantt(*, actor, project, token):
     project.refresh_from_db()
     parsed = GanttSimulationSerializer(data=payload)
     parsed.is_valid(raise_exception=True)
-    changes, steps, projects = _preview(actor=actor, project=project, **parsed.validated_data)
+    changes, steps, projects, warnings, _ = _preview(actor=actor, project=project, **parsed.validated_data)
     if fingerprint(changes) != payload["review"]:
         raise ProjectConflict(gettext("The impacts have changed; review again before applying."))
     ids = {}
@@ -553,15 +688,58 @@ def apply_gantt(*, actor, project, token):
                     justification=op.get("justification", ""),
                 )
                 ids[ref] = str(dep.pk)
+        elif kind in {"calendar", "remove_calendar"}:
+            from .project_services import remove_resource, save_resource
+
+            instance = (
+                CalendarException.objects.filter(pk=ids.get(ref, ref)).first()
+                if ref in ids or not ref.startswith("calendar:")
+                else None
+            )
+            if kind == "remove_calendar":
+                remove_resource(
+                    actor=actor,
+                    project=project,
+                    kind="calendar",
+                    instance=instance,
+                    justification=op["justification"],
+                )
+            else:
+                reason = op.pop("justification", "")
+                instance = save_resource(
+                    actor=actor,
+                    project=project,
+                    kind="calendar",
+                    instance=instance,
+                    values=op,
+                    justification=reason,
+                )
+                ids[ref] = str(instance.pk)
+        if step["inputs"]:
+            task = task_for(ref)
+            for name, value in step["inputs"].items():
+                setattr(task, name, value)
+            task.save()
         for change in step["schedule"]:
             task = task_for(change["id"])
             task.start_date, task.due_date = (
-                date.fromisoformat(change["start"]),
-                date.fromisoformat(change["end"]),
+                date.fromisoformat(change["start"]) if change["start"] else None,
+                date.fromisoformat(change["end"]) if change["end"] else None,
             )
             task.updated_by = actor
             task.full_clean()
             task.save()
+        if kind in {
+            "create",
+            "recalculate",
+            "dates",
+            "scheduling",
+            "dependency",
+            "remove_dependency",
+            "calendar",
+            "remove_calendar",
+        }:
+            Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
         for item in projects:
             rollup(item)
     committed_changes = deepcopy(changes)
@@ -589,6 +767,7 @@ def apply_gantt(*, actor, project, token):
     return {
         "changes": committed_changes,
         "conflicts": [],
+        "warnings": warnings,
         "token": None,
         "version": _version(connected_projects(project)),
         "ids": ids,

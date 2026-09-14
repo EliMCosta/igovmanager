@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_project_schedule_summary.html" %}
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
 
 {% if detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
@@ -57,4 +58,4 @@
 
 {% block local_navigation %}{% endblock %}
 
-{% block scripts %}{{ block.super }}<script src="{% static 'js/project-workspace.js' %}" defer></script>{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script>{% endblock %}

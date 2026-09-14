@@ -1,0 +1,11 @@
+{% load i18n %}
+<section class="panel" aria-label="{% translate 'Schedule preview' %}" data-schedule-preview>
+  <h2>{% translate "Review schedule changes" %}</h2>
+  <p>{% translate "Saving applies this edit and the following date changes together. Changing the edit requires a new review." %}</p>
+  <input type="hidden" name="preview_token" value="{{ preview.token }}">
+  {% for warning in preview.warnings %}<p class="message message-warning">{{ warning }}</p>{% endfor %}
+  <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Schedule changes' %}"><table class="ui-table">
+    <thead><tr><th>{% translate "Project" %}</th><th>{% translate "Task" %}</th><th>{% translate "Previous dates" %}</th><th>{% translate "Scheduled dates" %}</th><th>{% translate "Reason" %}</th></tr></thead>
+    <tbody>{% for change in preview.changes %}<tr><td>{{ change.project_code }}</td><td>{{ change.title }}</td><td>{{ change.before_start|default:'—' }} → {{ change.before_end|default:'—' }}</td><td>{{ change.start|default:'—' }} → {{ change.end|default:'—' }}</td><td>{{ change.reason }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No date changes. Review the scheduling mode change." %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>

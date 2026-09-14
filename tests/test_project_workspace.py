@@ -14,6 +14,7 @@ from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.models import ReferenceValue, ReferenceValueKind
 from tests.planning_helpers import plan_execution
+from tests.planning_helpers import save_reviewed_dependency as save_dependency
 from work.models import (
     CalendarException,
     KRContribution,
@@ -33,7 +34,6 @@ from work.project_services import (
     dependency_conflicts,
     emit_okr_reminders,
     move_card,
-    save_dependency,
     save_resource,
     simulate_schedule,
     transition_cycle,
@@ -41,6 +41,13 @@ from work.project_services import (
 from work.services import create_project, create_task, transition_project, transition_task, update_task
 
 pytestmark = pytest.mark.django_db
+
+
+def offered_transition(html, target):
+    import re
+
+    option = re.search(r'<option value="' + target + r'"[^>]*>', html)
+    return bool(option and "disabled" not in option.group())
 
 
 @pytest.fixture
@@ -68,6 +75,7 @@ def project_setup(user_factory):
         planned_start=today - timedelta(days=60),
         planned_end=today + timedelta(days=365),
         approach="TRADITIONAL",
+        kanban_enabled=True,
         okr_enabled=True,
     )
     plan_execution(project=project)
@@ -170,7 +178,7 @@ def test_kanban_execution_without_order_permission(project_setup, client):
     assert response.status_code == 200
     html = response.content.decode()
     assert "data-card-handle" in html
-    assert '<option value="start">' in html
+    assert offered_transition(html, "IN_PROGRESS")
     assert "Mover para o fim da coluna</option>" not in html
     assert not response.context["rows"][0]["can_order"]
     moved = client.post(
@@ -311,12 +319,19 @@ def test_work_package_dates_follow_activity_boundaries(project_setup):
     package = task_for(actor, project, "Pacote", structure_type="PACKAGE", parent=delivery)
     today = timezone.localdate()
     first = task_for(
-        actor, project, "Primeira", parent=package, start_date=today, due_date=today + timedelta(days=2)
+        actor,
+        project,
+        "Primeira",
+        parent=package,
+        scheduling_mode="MANUAL",
+        start_date=today,
+        due_date=today + timedelta(days=2),
     )
     last = task_for(
         actor,
         project,
         "Última",
+        scheduling_mode="MANUAL",
         parent=package,
         start_date=today + timedelta(days=4),
         due_date=today + timedelta(days=8),
@@ -349,7 +364,7 @@ def test_hierarchy_rejects_cycles_and_cross_project_parents(project_setup):
         update_task(actor=actor, task=a, parent=b)
     with pytest.raises(ValidationError, match="mesmo projeto"):
         create_task(actor=actor, title="Pessoal", assignee=actor, parent=a)
-    with pytest.raises(ValidationError, match="mesma data"):
+    with pytest.raises(ValidationError, match="same start|mesma data"):
         task_for(actor, project, "Marco inválido", structure_type="MILESTONE")
 
 
@@ -395,6 +410,8 @@ def test_dependency_service_rejects_standalone_tasks(project_setup, standalone_s
 
 def test_dependency_cycle_date_validation_and_execution_guard(project_setup):
     actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
     a, b, c = [task_for(actor, project, title) for title in "ABC"]
     save_dependency(actor=actor, predecessor=a, successor=b)
     save_dependency(actor=actor, predecessor=b, successor=c, lag=1)
@@ -436,7 +453,7 @@ def test_simulate_apply_atomic_and_stale_proposal(project_setup):
         changes={str(a.pk): {"start": start + timedelta(days=2), "end": start + timedelta(days=3)}},
     )
     assert not proposal["conflicts"]
-    assert len(proposal["changes"]) == 2
+    assert {change["id"] for change in proposal["changes"]} == {str(a.pk), str(b.pk), str(a.parent_id)}
     a.refresh_from_db()
     assert a.start_date == start
     apply_schedule(actor=actor, project=project, token=proposal["token"])
@@ -450,12 +467,14 @@ def test_simulate_apply_atomic_and_stale_proposal(project_setup):
     )
     with pytest.raises(ValidationError, match="imutáveis"):
         baseline.save()
-    with pytest.raises(ValidationError, match="simulação"):
+    with pytest.raises(ValidationError, match="Review the schedule"):
         update_task(actor=actor, task=a, due_date=start + timedelta(days=10))
 
 
-def test_fixed_successor_conflict_prevents_partial_application(project_setup):
+def test_fixed_successor_warns_without_moving_executed_dates(project_setup):
     actor, project = project_setup
+    project.task_workflow["require_dependencies"] = True
+    project.save()
     start = timezone.localdate()
     while start.weekday() != 0:
         start += timedelta(days=1)
@@ -470,11 +489,12 @@ def test_fixed_successor_conflict_prevents_partial_application(project_setup):
         project=project,
         changes={str(a.pk): {"start": start + timedelta(days=2), "end": start + timedelta(days=2)}},
     )
-    assert proposal["conflicts"]
-    with pytest.raises(ValidationError):
-        apply_schedule(actor=actor, project=project, token=proposal["token"])
+    assert not proposal["conflicts"] and proposal["warnings"]
+    apply_schedule(actor=actor, project=project, token=proposal["token"])
     a.refresh_from_db()
-    assert a.start_date == start
+    assert a.start_date == start + timedelta(days=2)
+    b.refresh_from_db()
+    assert b.start_date == start + timedelta(days=1)
 
 
 @pytest.mark.parametrize("decreasing,value", [(False, Decimal(25)), (True, Decimal(75))])
@@ -741,13 +761,20 @@ def test_workspace_summary_uses_filtered_leaves_and_excludes_finished_overdue(pr
         actor,
         project,
         "Portal pendente",
+        scheduling_mode="MANUAL",
         parent=package,
         start_date=yesterday,
         due_date=yesterday,
         priority="URGENT",
     )
     done = task_for(
-        actor, project, "Portal entregue", parent=package, start_date=yesterday, due_date=yesterday
+        actor,
+        project,
+        "Portal entregue",
+        scheduling_mode="MANUAL",
+        parent=package,
+        start_date=yesterday,
+        due_date=yesterday,
     )
     transition_task(actor=actor, task=done, action="start")
     done.refresh_from_db()
@@ -764,7 +791,15 @@ def test_gantt_omits_filtered_predecessors_and_lists_unscheduled_tasks(project_s
     actor, project = project_setup
     predecessor = task_for(actor, project, "Preparação")
     successor = task_for(actor, project, "Entrega programada", priority="HIGH")
-    unscheduled = task_for(actor, project, "Sem programação", start_date=None, due_date=None, priority="HIGH")
+    unscheduled = task_for(
+        actor,
+        project,
+        "Sem programação",
+        start_date=None,
+        due_date=None,
+        priority="HIGH",
+        scheduling_mode="MANUAL",
+    )
     save_dependency(actor=actor, predecessor=predecessor, successor=successor)
     client.force_login(actor)
     response = client.get(
@@ -796,6 +831,8 @@ def test_card_move_preserves_workspace_filters(project_setup, client, as_json):
 @pytest.mark.parametrize("stale", [False, True])
 def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, stale):
     actor, project = project_setup
+    project.task_workflow["transitions"]["TODO"]["WAITING"] = "deny"
+    project.save()
     task = task_for(actor, project, "Tarefa pendente")
     client.force_login(actor)
     response = client.post(
@@ -803,7 +840,7 @@ def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, 
         {"version": "" if stale else task.updated_at.isoformat(), "action": "wait"},
         headers={"Accept": "application/json"} if as_json else {},
     )
-    message = "O cartão mudou" if stale else "Somente tarefa em andamento"
+    message = "O cartão mudou" if stale else "Esta transição não é permitida"
     if as_json:
         assert response.status_code == (409 if stale else 400)
         assert message in response.json()["error"]
@@ -837,10 +874,10 @@ def test_kanban_only_offers_authorized_actions(project_setup, client, user_facto
     assert response.status_code == 200
     html = response.content.decode()
     assert ("data-card-handle" in html) == (viewer != "member")
-    assert ('<option value="start">' in html) == (viewer in {"assignee", "project_manager"})
-    assert ('<option value="cancel">' in html) == (viewer != "member")
-    assert '<option value="reopen">' not in html
-    assert '<option value="wait">' not in html
+    assert offered_transition(html, "IN_PROGRESS") == (viewer in {"assignee", "project_manager"})
+    assert offered_transition(html, "CANCELLED") == (viewer != "member")
+    assert not offered_transition(html, "TODO")
+    assert offered_transition(html, "WAITING") == (viewer in {"assignee", "project_manager"})
     if viewer == "member":
         assert 'class="project-card-form"' not in html
     task.refresh_from_db()
@@ -864,7 +901,7 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
         ("reopen", "TODO"),
     ]:
         board = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
-        assert f'<option value="{action}">' in board.content.decode()
+        assert offered_transition(board.content.decode(), status)
         response = client.post(
             reverse("management:project-card-move", args=[project.pk, task.pk]),
             {
@@ -897,7 +934,11 @@ def test_kanban_actions_respect_explicit_permissions(project_setup, client, perm
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
     for action in {"start", "block", "done", "cancel"}:
-        assert (f'<option value="{action}">' in response.content.decode()) == (action not in hidden_actions)
+        from work.task_workflow import ACTIONS
+
+        assert offered_transition(response.content.decode(), ACTIONS[action]) == (
+            action not in hidden_actions
+        )
 
 
 @pytest.mark.parametrize("as_json", [False, True])

@@ -1026,3 +1026,21 @@ msgid "%s filter selected"
 msgid_plural "%s filters selected"
 msgstr[0] "%s filtro selecionado"
 msgstr[1] "%s filtros selecionados"
+
+msgid "Reopen the task in To do before moving it to another status. A reason for reopening is required."
+msgstr "Reabra a tarefa em A fazer antes de movê-la para outro estado. É necessário informar o motivo da reabertura."
+
+msgid "Only completed or cancelled tasks can return to To do. To pause this task, use Waiting or Blocked."
+msgstr "Somente tarefas concluídas ou canceladas podem voltar para A fazer. Para pausar esta tarefa, use Aguardando ou Bloqueada."
+
+msgid "Resume the task in In progress before moving it to Waiting."
+msgstr "Retome a tarefa em Em andamento antes de movê-la para Aguardando."
+
+msgid "You do not have permission for this move. Check the options in Task actions."
+msgstr "Você não tem permissão para esta movimentação. Consulte as opções em Ações da tarefa."
+
+msgid "Reason (required)"
+msgstr "Justificativa (obrigatória)"
+
+msgid "Unassigned"
+msgstr "Não designado"

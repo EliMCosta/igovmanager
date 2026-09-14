@@ -42,6 +42,9 @@ def portfolio_choice_label(item):
 class ProjectForm(StyledModelForm):
     version_links = CatalogLinksField()
 
+    class Media:
+        js = ("js/project-approach-settings.js",)
+
     layout_sections = (
         {
             "title": gettext_lazy("General data and responsibilities"),
@@ -60,7 +63,14 @@ class ProjectForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Approach and resources"),
-            "fields": ("approach", "okr_enabled", "scrum_enabled"),
+            "fields": (
+                "approach",
+                "gantt_enabled",
+                "kanban_enabled",
+                "okr_enabled",
+                "scrum_enabled",
+                "default_scheduling_mode",
+            ),
         },
         {
             "title": gettext_lazy("Products, services, versions and releases"),
@@ -81,6 +91,9 @@ class ProjectForm(StyledModelForm):
             "description",
             "unit",
             "approach",
+            "gantt_enabled",
+            "kanban_enabled",
+            "default_scheduling_mode",
             "scrum_enabled",
             "manager_role",
             "manager",
@@ -109,11 +122,18 @@ class ProjectForm(StyledModelForm):
             "planned_end": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
+            "planned_start": gettext_lazy("Scheduling anchor for automatic tasks."),
+            "planned_end": gettext_lazy(
+                "Approved target finish. A later forecast shows a warning without changing this target."
+            ),
+            "default_scheduling_mode": gettext_lazy(
+                "Applies only to newly created tasks. Existing task modes and dates remain unchanged."
+            ),
             "manager_role": gettext_lazy(
                 "Traditional: project manager. Agile: Scrum Master or technical leader, as the responsibility. Scrum Master acts in the effectiveness of Scrum; technical leader guides technical work."
             ),
             "approach": gettext_lazy(
-                "Agile allows optionally enabling Product Backlog and Sprints. Disable preserves the logs for query."
+                "Changing approach resets enabled views and scheduling for future tasks: Traditional uses Gantt and automatic scheduling; Agile uses Kanban and manual scheduling. Existing tasks and workflow rules are preserved. Backlog and Sprints are optional in Agile."
             ),
         }
 
@@ -143,6 +163,11 @@ class ProjectForm(StyledModelForm):
             self.fields[name].help_text = gettext(
                 "Select the items developed or evolved by this project. Their owners come from the portfolio."
             )
+        self.fields["default_scheduling_mode"].required = False
+        if self.instance._state.adding:
+            # View customization belongs in Settings after the project exists.
+            self.fields.pop("gantt_enabled")
+            self.fields.pop("kanban_enabled")
         self.actor = actor
         configure_catalog_field(self, actor)
         self.fields["okr_enabled"].help_text = gettext(
@@ -158,6 +183,19 @@ class ProjectForm(StyledModelForm):
 
     def clean(self):
         values = super().clean()
+        if values.get("approach"):
+            from .project_configuration import approach_defaults
+
+            defaults = approach_defaults(values["approach"])
+            if self.instance._state.adding:
+                for name in ("gantt_enabled", "kanban_enabled"):
+                    setattr(self.instance, name, defaults[name])
+                if not values.get("default_scheduling_mode"):
+                    values["default_scheduling_mode"] = defaults["default_scheduling_mode"]
+            elif values["approach"] != self.instance.approach:
+                values.update(defaults)
+        if not values.get("default_scheduling_mode"):
+            values["default_scheduling_mode"] = self.instance.default_scheduling_mode
         if values.get("version_links") is None:
             values.pop("version_links", None)
         elif not self.instance._state.adding:
@@ -204,6 +242,10 @@ class TaskForm(StyledModelForm):
                 "priority",
                 "start_date",
                 "due_date",
+                "scheduling_mode",
+                "working_duration",
+                "earliest_start",
+                "deadline",
             ),
         },
         {"title": gettext_lazy("Acceptance"), "fields": ("acceptance_criteria",)},
@@ -229,6 +271,10 @@ class TaskForm(StyledModelForm):
             "acceptance_criteria",
             "start_date",
             "due_date",
+            "scheduling_mode",
+            "working_duration",
+            "earliest_start",
+            "deadline",
             "assignee",
             "required_role",
             "required_capability",
@@ -240,13 +286,25 @@ class TaskForm(StyledModelForm):
             "description": gettext_lazy("Description"),
             "priority": gettext_lazy("Priority"),
             "kind": gettext_lazy("Type of liability"),
-            "start_date": gettext_lazy("Start date"),
-            "due_date": gettext_lazy("Time limit"),
+            "start_date": gettext_lazy("Scheduled start"),
+            "due_date": gettext_lazy("Scheduled finish"),
             "assignee": gettext_lazy("Owner"),
             "required_role": gettext_lazy("Required role"),
             "required_capability": gettext_lazy("Permission requested"),
         }
         help_texts = {
+            "scheduling_mode": gettext_lazy(
+                "Automatic dates follow calendars and dependencies. Manual dates remain fixed."
+            ),
+            "working_duration": gettext_lazy("Whole working days; milestones have zero duration."),
+            "start_date": gettext_lazy("Editing an automatic start sets an earliest-start constraint."),
+            "due_date": gettext_lazy("Editing an automatic finish changes its working-day duration."),
+            "earliest_start": gettext_lazy(
+                "Leave empty to schedule as soon as possible. Editing automatic start dates sets this constraint."
+            ),
+            "deadline": gettext_lazy(
+                "A target that warns about lateness without restricting scheduled dates."
+            ),
             "structure_type": (
                 gettext_lazy(
                     "Delivery is at the bottom of the project and contains work packages, tasks and milestones. Packages do not contain other packages. Tasks correspond to schedule executable activities and milestones indicate events of zero duration on the schedule."
@@ -263,6 +321,8 @@ class TaskForm(StyledModelForm):
             "description": forms.Textarea(attrs={"rows": 5}),
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "due_date": forms.DateInput(attrs={"type": "date"}),
+            "earliest_start": forms.DateInput(attrs={"type": "date"}),
+            "deadline": forms.DateInput(attrs={"type": "date"}),
         }
 
     def __init__(self, *args, actor=None, project=None, **kwargs):
@@ -282,6 +342,9 @@ class TaskForm(StyledModelForm):
                 current_project = None
         elif project is None and self.instance.project_id:
             current_project = self.instance.project
+        if current_project and self.instance._state.adding:
+            self.fields["scheduling_mode"].initial = current_project.default_scheduling_mode
+        self.fields["scheduling_mode"].required = False
         self.fields["parent"].queryset = (
             task_queryset_for_user(actor)
             .filter(project=current_project, source_managed=False)
@@ -299,7 +362,12 @@ class TaskForm(StyledModelForm):
             )
         elif structure_type == "MILESTONE":
             self.fields["parent"].queryset = self.fields["parent"].queryset.filter(structure_type="PACKAGE")
-        if current_project and self.instance._state.adding and structure_type != "PACKAGE":
+        if (
+            current_project
+            and not current_project.is_agile
+            and self.instance._state.adding
+            and structure_type != "PACKAGE"
+        ):
             from .hierarchy import default_delivery
 
             try:
@@ -325,13 +393,79 @@ class TaskForm(StyledModelForm):
             self.fields["unit"].initial = project.unit
         if actor and not self.is_bound and not project and self.instance._state.adding:
             self.fields["assignee"].initial = actor
+        if current_project and current_project.is_agile:
+            self.layout_sections = (
+                {
+                    "title": gettext_lazy("Task"),
+                    "fields": ("title", "description", "priority", "assignee", "project", "unit"),
+                },
+                {
+                    "title": gettext_lazy("Hierarchy"),
+                    "fields": ("kind", "structure_type", "parent", "position"),
+                    "secondary": True,
+                    "open": bool(
+                        self["parent"].value()
+                        or self["structure_type"].value() != "ACTIVITY"
+                        or self["kind"].value() != "EXECUTE"
+                        or self["position"].value()
+                    ),
+                },
+                {
+                    "title": gettext_lazy("Scheduling"),
+                    "fields": (
+                        "start_date",
+                        "due_date",
+                        "scheduling_mode",
+                        "working_duration",
+                        "earliest_start",
+                        "deadline",
+                    ),
+                    "secondary": True,
+                    "open": any(
+                        self[name].value()
+                        for name in (
+                            "start_date",
+                            "due_date",
+                            "working_duration",
+                            "earliest_start",
+                            "deadline",
+                        )
+                    )
+                    or self["scheduling_mode"].value() == "AUTO",
+                },
+                {
+                    "title": gettext_lazy("Assignment requirements"),
+                    "fields": ("required_role", "required_capability"),
+                    "secondary": True,
+                },
+                {"title": gettext_lazy("Acceptance"), "fields": ("acceptance_criteria",), "secondary": True},
+            )
+            for name in ("kind", "structure_type", "position"):
+                self.fields[name].required = False
+            self.fields["parent"].help_text = gettext("Optional. Leave empty for a standalone task.")
+            self.fields["assignee"].help_text = gettext(
+                "Optional until execution. Eligible team members can claim unassigned tasks."
+            )
 
     def clean(self):
         cleaned = super().clean()
         project = cleaned.get("project")
+        if not cleaned.get("scheduling_mode"):
+            cleaned["scheduling_mode"] = (
+                self.instance.scheduling_mode
+                if not self.instance._state.adding
+                else project.default_scheduling_mode
+                if project
+                else "MANUAL"
+            )
         if project and cleaned.get("unit") is None:
             cleaned["unit"] = project.unit
-        if project and cleaned.get("structure_type") != "PACKAGE" and not cleaned.get("parent"):
+        if (
+            project
+            and not project.is_agile
+            and cleaned.get("structure_type") != "PACKAGE"
+            and not cleaned.get("parent")
+        ):
             if self.instance._state.adding:
                 from .hierarchy import default_delivery
 
@@ -343,8 +477,30 @@ class TaskForm(StyledModelForm):
         capability = cleaned.get("required_capability")
         if role and capability:
             raise forms.ValidationError(gettext("Select a role or permission, never both."))
-        if not assignee and not (role or capability):
+        if not assignee and not (role or capability) and not (project and project.is_agile):
             raise forms.ValidationError(gettext("Inform a responsible person or a required function."))
+        if project and project.is_agile:
+            for name, default in (("kind", "EXECUTE"), ("structure_type", "ACTIVITY"), ("position", 0)):
+                if cleaned.get(name) in (None, ""):
+                    cleaned[name] = default
+        if (
+            not self.errors
+            and not self.instance._state.adding
+            and cleaned.get("scheduling_mode") == "AUTO"
+            and "start_date" in self.changed_data
+            and "due_date" not in self.changed_data
+        ):
+            from copy import copy
+
+            from django.forms.models import construct_instance
+
+            from .scheduling import normalize_task
+
+            candidate = construct_instance(self, copy(self.instance), self._meta.fields, self._meta.exclude)
+            normalize_task(candidate, {name: cleaned[name] for name in self.changed_data if name in cleaned})
+            # Validate the derived finish while retaining the submitted change set
+            # for the service's locked recalculation and preview confirmation.
+            cleaned["due_date"] = candidate.due_date
         return cleaned
 
 
@@ -429,3 +585,77 @@ class TaskPoolPolicyForm(StyledModelForm):
         if bool(cleaned.get("required_role")) == bool(cleaned.get("required_capability")):
             raise forms.ValidationError(gettext("Select exactly a role or permission."))
         return cleaned
+
+
+class ProjectTaskWorkflowForm(forms.Form):
+    task_workflow_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+    def __init__(self, *args, project, **kwargs):
+        from .models import TaskStatus
+        from .task_workflow import RESTRICTIONS, STATUSES, default_task_workflow
+
+        super().__init__(*args, **kwargs)
+        defaults = default_task_workflow()
+        self.initial["task_workflow_version"] = project.task_workflow_version
+        self.rows = []
+        choices = [
+            ("allow", gettext_lazy("Allow")),
+            ("reason", gettext_lazy("Require justification")),
+            ("deny", gettext_lazy("Disallow")),
+        ]
+        for source in STATUSES:
+            cells = []
+            for target in STATUSES:
+                if source == target:
+                    cells.append(None)
+                    continue
+                name = f"transition_{source}_{target}"
+                self.fields[name] = forms.ChoiceField(
+                    label=f"{TaskStatus(source).label} → {TaskStatus(target).label}",
+                    choices=choices,
+                    initial=project.task_workflow["transitions"][source][target],
+                    widget=forms.Select(
+                        attrs={
+                            "class": "ui-select",
+                            "data-workflow-default": defaults["transitions"][source][target],
+                        }
+                    ),
+                )
+                cells.append(self[name])
+            self.rows.append((TaskStatus(source).label, cells))
+        labels = [
+            gettext_lazy("Require a complete checklist to finish"),
+            gettext_lazy("Require dependencies before starting or finishing"),
+            gettext_lazy("Prevent reopening predecessors with executed successors"),
+            gettext_lazy("Require acceptance criteria to finish milestones"),
+        ]
+        for name, label in zip(RESTRICTIONS, labels, strict=True):
+            self.fields[name] = forms.BooleanField(
+                required=False,
+                label=label,
+                initial=project.task_workflow[name],
+                widget=forms.CheckboxInput(attrs={"data-workflow-default": "false"}),
+            )
+        self.restrictions = [self[name] for name in RESTRICTIONS]
+        self.status_labels = [TaskStatus(status).label for status in STATUSES]
+
+    def clean(self):
+        from .task_workflow import RESTRICTIONS, STATUSES, validate_task_workflow
+
+        data = super().clean()
+        if self.errors:
+            return data
+        policy = {
+            "transitions": {
+                source: {
+                    target: data.pop(f"transition_{source}_{target}")
+                    for target in STATUSES
+                    if target != source
+                }
+                for source in STATUSES
+            },
+            **{name: data.pop(name) for name in RESTRICTIONS},
+        }
+        validate_task_workflow(policy)
+        data["task_workflow"] = policy
+        return data

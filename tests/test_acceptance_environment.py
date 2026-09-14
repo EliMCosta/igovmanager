@@ -549,7 +549,6 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         assert TaskDependency.objects.filter(predecessor__project=seeded_project).count() >= 3
         for view, extra_args in (
             ("project-workspace", ["work"]),
-            ("project-workspace", ["gantt"]),
             ("project-schedule", []),
             ("project-records", ["costs"]),
         ):
@@ -557,6 +556,14 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
                 client.get(reverse(f"management:{view}", args=[seeded_project.pk, *extra_args])).status_code
                 == 200
             )
+        for workspace_view, enabled in (
+            ("gantt", seeded_project.gantt_enabled),
+            ("kanban", seeded_project.kanban_enabled),
+        ):
+            response = client.get(
+                reverse("management:project-workspace", args=[seeded_project.pk, workspace_view])
+            )
+            assert response.status_code == (200 if enabled else 404)
     client.force_login(context.users["bruno.governanca"])
     software = Project.objects.get(code="ACE-PRJ-03")
     assert software.approach == "SCRUM" and software.scrum_enabled

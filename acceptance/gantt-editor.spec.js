@@ -12,7 +12,8 @@ async function setup(page, overrides = {}, edit = true) {
     { id: "fixed", title: "Em execução", type: "ACTIVITY", parent: "stage", status: "IN_PROGRESS" },
     { id: "milestone", title: "Publicação", type: "MILESTONE", parent: "stage", end: "2026-09-09" },
   ].map(item => ({ start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 1, assignee_name: "Equipe",
-    capabilities: { manage: true, execute: true, cancel: true, assign: true, edit: true, dates: true, reason: "Datas indisponíveis" }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
+    scheduling_mode: "MANUAL", working_duration: null, earliest_start: null, deadline: null,
+    capabilities: { manage: true, execute: true, cancel: true, assign: true, edit: true, dates: true, reason: "Datas indisponíveis", transitions: ["TODO", "IN_PROGRESS", "WAITING", "BLOCKED", "DONE", "CANCELLED"].map(target_status => ({target_status, label: target_status, allowed: true, reason_required: target_status === "CANCELLED"})) }, progress: 0, status_label: "A fazer", priority_label: "Normal", priority: "NORMAL", url: "#", dependencies: [], ...item }));
   if (overrides.groupFixture) {
     tasks.splice(4, 0, { ...tasks[3], id: "subtask", title: "Conferir validação", parent: "second" });
     tasks.find(task => task.id === "second").group = true;
@@ -60,13 +61,14 @@ async function select(page, id) {
 
 test("manager executes another owner's task in the draft", async ({ page }) => {
   await setup(page, { actor: 2 });
+  await page.route("https://gantt.test/gantt/simulate/", route => route.fulfill({json: {conflicts: [], changes: [], transitions: {}, token: "review"}}));
   await select(page, "first");
   await page.keyboard.press("Enter");
-  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("start");
+  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("IN_PROGRESS");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   await select(page, "first");
   await page.keyboard.press("Enter");
-  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("wait");
+  await page.getByRole("combobox", { name: "Alterar situação", exact: true }).selectOption("WAITING");
   await page.getByLabel("Justificativa (quando exigida)").fill("Aguardando validação");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   await expect(page.locator("[data-gantt-editor-message]")).toContainText("2 alterações pendentes");
@@ -181,7 +183,7 @@ test("creation, edits, links, review, and network failure preserve the draft", a
   const arrow = page.locator(".gantt-dependency-target");
   await arrow.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Intervalo em dias úteis").fill("2");
+  await page.getByLabel("Lead / lag (working days)", {exact:true}).fill("2");
   await page.getByLabel("Justificativa da alteração / remoção").fill("Aguardar validação");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   let request;
@@ -540,4 +542,60 @@ for (const theme of ['light', 'dark']) test(`zoom preserves scale, rows and edit
   await page.setViewportSize({width: 390, height: 844});
   await expect(zoomIn).toBeInViewport();
   await page.screenshot({path: `test-results/gantt-zoom-${theme}.png`});
+});
+
+test("status-only edits preserve an unassigned task and its existing weekend dates", async ({ page }) => {
+  await setup(page, {tasks: [{id: "first", title: "Tarefa na fila", type: "ACTIVITY", parent: null,
+    start: "2026-09-12", end: "2026-09-13", status: "TODO", assignee: null, dependencies: [], scheduling_mode:"MANUAL", working_duration:null, earliest_start:null, deadline:null,
+    capabilities: {manage: true, execute: true, assign: true, transitions: [{target_status: "WAITING", label: "Aguardando", allowed: true, reason_required: false}]}}]});
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", {name: "Responsável", exact: true})).toHaveValue("");
+  await page.getByRole("combobox", {name: "Alterar situação", exact: true}).selectOption("WAITING");
+  await page.getByRole("button", {name: "Adicionar ao rascunho", exact: true}).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  let operations;
+  await page.route("**/gantt/simulate/", async route => {
+    operations = route.request().postDataJSON().operations;
+    await route.fulfill({json: {changes: [], conflicts: [], token: "review"}});
+  });
+  await page.getByRole("button", {name: "Revisar e aplicar", exact: true}).click();
+  expect(operations).toEqual([{type: "transition", ref: "first", target_status: "WAITING", justification: ""}]);
+});
+
+test("scheduling mode and duration are explicit draft edits", async ({ page }) => {
+  await setup(page);
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  await page.locator('select[name="scheduling_mode"]').selectOption("AUTO");
+  await page.locator('input[name="working_duration"]').fill("3");
+  await page.locator('input[name="deadline"]').fill("2026-09-30");
+  await page.getByRole("button", {name: "Adicionar ao rascunho", exact:true}).click();
+  let operations;
+  await page.route("**/gantt/simulate/", async route => {
+    operations = route.request().postDataJSON().operations;
+    await route.fulfill({json:{changes:[], warnings:[], conflicts:[], token:"review"}});
+  });
+  await page.getByRole("button", {name:"Revisar e aplicar",exact:true}).click();
+  expect(operations).toEqual([{type:"scheduling",ref:"first",scheduling_mode:"AUTO",working_duration:3,deadline:"2026-09-30"}]);
+});
+
+test("Agile Gantt creates an unassigned task without a parent", async ({ page }) => {
+  await setup(page, {approach: "SCRUM", default_scheduling_mode: "MANUAL", tasks: []});
+  await page.locator("[data-gantt-new]").click();
+  await page.locator('input[name="title"]').fill("Independent Agile task");
+  await page.locator('select[name="assignee"]').selectOption("");
+  await expect(page.locator('select[name="parent"]')).toHaveValue("");
+  await expect(page.locator('select[name="parent"]')).not.toHaveAttribute("required");
+  await page.getByRole("button", {name: "Adicionar ao rascunho", exact: true}).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  let operations;
+  await page.route("**/gantt/simulate/", async route => {
+    operations = route.request().postDataJSON().operations;
+    await route.fulfill({json: {changes: [], conflicts: [], token: "review"}});
+  });
+  await page.getByRole("button", {name: "Revisar e aplicar", exact: true}).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(operations).toHaveLength(1);
+  expect(operations[0]).toMatchObject({type: "create", parent: null, assignee: null, scheduling_mode: "MANUAL"});
 });

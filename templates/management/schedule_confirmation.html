@@ -1,0 +1,7 @@
+{% extends "management/base.html" %}{% load i18n %}
+{% block content %}<form method="post">{% csrf_token %}
+{% for name,value in submitted %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% include "management/_schedule_preview.html" %}
+<button class="ui-button ui-button-primary" type="submit">{% translate "Apply reviewed changes" %}</button>
+<a class="ui-button" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+</form>{% endblock %}

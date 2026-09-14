@@ -7,13 +7,16 @@
 {% block content %}
 {% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
 <link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
+<div class="workspace-compact-header">
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_project_schedule_summary.html" with show_progress=True %}
 {% include "management/_project_tabs.html" %}
-{% if tab == 'work' or tab == 'kanban' or tab == 'gantt' %}{% include "management/_project_view_selector.html" %}{% endif %}
-<p>{% translate "Implementation:" %} {{ outcomes.execution }}%{% if project.approach != 'TRADITIONAL' %} {% translate "· OKR range:" %} {% if outcomes.okr_progress != None %}{{ outcomes.okr_progress|floatformat:1 }}%{% else %}{% translate "No active cycle" %}{% endif %} {% translate "· Measurement coverage:" %} {{ outcomes.measurement_coverage }}%{% endif %}</p>
+</div>
 {% if tab == 'work' or tab == 'kanban' or tab == 'gantt' or tab == 'management' %}
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Work filters" %}" data-project-filters>
+<div class="workspace-toolbar">
+{% if tab != 'management' %}{% include "management/_project_view_selector.html" %}{% endif %}
+<form method="get" class="filter-toolbar" aria-label="{% translate "Work filters" %}" data-project-filters>
   <div class="filter-search"><label class="sr-only" for="filter-q">{% translate "Search" %}</label><input id="filter-q" name="q" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Search project item..." %}" type="search"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -33,8 +36,9 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if request.GET %}{% module_link "management:project-workspace" hide %}<a class="filter-clear" href="{% url 'management:project-workspace' project.pk tab %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% url 'management:project-task-create' project.pk %}">{% translate "New Project Item" %}</a>{% endmodule_link %}{% endif %}
+  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if request.GET %}{% module_link "management:project-workspace" hide %}<a class="filter-clear" href="{% url 'management:project-workspace' project.pk tab %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a data-task-create class="ui-button ui-button-primary ms-auto" href="{% url 'management:project-task-create' project.pk %}">{% if project.is_agile %}{% translate "New Task" %}{% else %}{% translate "New Project Item" %}{% endif %}</a>{% endmodule_link %}{% endif %}
 </form>
+</div>
 {% endif %}
 {% if tab == 'kanban' or tab == 'gantt' %}
 <div class="project-summary" aria-label="{% translate "Summary of filtered items" %}">
@@ -67,7 +71,7 @@
 {% endif %}
 {% release_relations project %}
 {% endblock %}
-{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-columns.js' %}" defer></script><script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}
+{% block scripts %}{{ block.super }}{% if tab == 'gantt' %}<script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script>{% endif %}<script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/gantt-groups.js' %}" defer></script><script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/project-workspace.js' %}" defer></script><script src="{% static 'js/project-task-dialog.js' %}" defer></script>{% if tab == 'gantt' %}<script src="{% static 'js/gantt-columns.js' %}" defer></script><script src="{% static 'js/gantt-editor.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

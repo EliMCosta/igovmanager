@@ -10,6 +10,39 @@ from core.permissions import scope_queryset
 OKR_RESOURCES = {"cycles", "objectives", "key-results", "check-ins", "contributions"}
 
 
+def approach_defaults(approach):
+    agile = approach == "SCRUM"
+    return {
+        "gantt_enabled": not agile,
+        "kanban_enabled": agile,
+        "default_scheduling_mode": "MANUAL" if agile else "AUTO",
+    }
+
+
+def require_project_view(project, view):
+    from django.http import Http404
+
+    if view in {"gantt", "kanban"} and not getattr(project, f"{view}_enabled"):
+        raise Http404(gettext("This view is disabled in project Settings."))
+
+
+def validate_traditional_tasks(project):
+    """Preflight an approach change without rewriting existing task records."""
+    incompatible = project.tasks.filter(
+        (Q(parent__isnull=True) & ~Q(structure_type="PACKAGE"))
+        | Q(assignee__isnull=True, required_role__isnull=True, required_capability__isnull=True)
+    )
+    if incompatible.exists():
+        raise ValidationError(
+            {
+                "approach": gettext(
+                    "Before switching to Traditional, place every task and milestone in a delivery "
+                    "and give every item an owner or assignment-pool requirement."
+                )
+            }
+        )
+
+
 def project_product_managers(project, actor=None):
     products, services = project.products.all(), project.services.all()
     if actor is not None:

@@ -1,15 +1,34 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
-from .models import TaskDependency
+from .models import SchedulingMode, TaskDependency
 from .project_serializers import WorkspaceSerializer
 
 
 class GanttOperationSerializer(serializers.Serializer):
     type = serializers.ChoiceField(
-        choices=["create", "update", "dates", "assign", "transition", "dependency", "remove_dependency"]
+        choices=[
+            "create",
+            "update",
+            "dates",
+            "assign",
+            "transition",
+            "dependency",
+            "remove_dependency",
+            "scheduling",
+            "calendar",
+            "remove_calendar",
+            "recalculate",
+        ]
     )
     ref = serializers.CharField(max_length=80)
+    scheduling_mode = serializers.ChoiceField(choices=SchedulingMode.choices, required=False)
+    working_duration = serializers.IntegerField(min_value=0, max_value=36500, required=False, allow_null=True)
+    earliest_start = serializers.DateField(required=False, allow_null=True)
+    deadline = serializers.DateField(required=False, allow_null=True)
+    date = serializers.DateField(required=False)
+    working = serializers.BooleanField(required=False)
+    label = serializers.CharField(required=False, max_length=160)
     title = serializers.CharField(max_length=240, required=False)
     start = serializers.DateField(required=False)
     end = serializers.DateField(required=False)
@@ -19,6 +38,9 @@ class GanttOperationSerializer(serializers.Serializer):
     parent = serializers.UUIDField(required=False, allow_null=True)
     structure_type = serializers.ChoiceField(choices=["ACTIVITY", "MILESTONE"], required=False)
     acceptance_criteria = serializers.CharField(required=False, allow_blank=True)
+    from .models import TaskStatus
+
+    target_status = serializers.ChoiceField(choices=TaskStatus.choices, required=False)
     action = serializers.ChoiceField(
         choices=["start", "wait", "block", "done", "cancel", "reopen"], required=False
     )
@@ -26,18 +48,32 @@ class GanttOperationSerializer(serializers.Serializer):
     predecessor = serializers.CharField(required=False, max_length=80)
     successor = serializers.CharField(required=False, max_length=80)
     dependency_type = serializers.ChoiceField(choices=TaskDependency.Type.choices, required=False)
-    lag = serializers.IntegerField(required=False, min_value=0, max_value=3650)
+    lag = serializers.IntegerField(required=False, min_value=-3650, max_value=3650)
 
     def validate(self, attrs):
         fields = {
             "create": (
                 {"title", "start", "end", "structure_type"},
-                {"assignee", "required_role", "required_capability", "parent", "acceptance_criteria"},
+                {
+                    "assignee",
+                    "required_role",
+                    "required_capability",
+                    "parent",
+                    "acceptance_criteria",
+                    "scheduling_mode",
+                    "working_duration",
+                    "earliest_start",
+                    "deadline",
+                },
             ),
+            "scheduling": (set(), {"scheduling_mode", "working_duration", "earliest_start", "deadline"}),
+            "calendar": ({"date", "working", "label"}, {"justification"}),
+            "remove_calendar": ({"justification"}, set()),
+            "recalculate": (set(), set()),
             "update": ({"title"}, set()),
             "dates": ({"start", "end"}, set()),
             "assign": ({"assignee"}, {"justification"}),
-            "transition": ({"action"}, {"justification"}),
+            "transition": (set(), {"action", "target_status", "justification"}),
             "dependency": ({"predecessor", "successor", "lag"}, {"justification", "dependency_type"}),
             "remove_dependency": ({"justification"}, set()),
         }
@@ -45,6 +81,13 @@ class GanttOperationSerializer(serializers.Serializer):
         supplied = set(attrs)
         if required - set(attrs) or supplied - required - optional - {"type", "ref"}:
             raise serializers.ValidationError(gettext("Fields incompatible with the operation."))
+        if attrs["type"] == "transition":
+            from .project_serializers import TaskTransitionSerializer
+
+            payload = TaskTransitionSerializer(
+                data={key: attrs[key] for key in ("action", "target_status", "justification") if key in attrs}
+            )
+            payload.is_valid(raise_exception=True)
         return attrs
 
     def to_representation(self, instance):
@@ -62,6 +105,7 @@ class GanttSimulationSerializer(serializers.Serializer):
 
 
 class GanttEditorSerializer(WorkspaceSerializer):
+    default_scheduling_mode = serializers.CharField()
     version = serializers.CharField()
     can_edit = serializers.BooleanField()
     can_create = serializers.BooleanField()
@@ -77,6 +121,10 @@ class GanttEditorSerializer(WorkspaceSerializer):
 
 
 class GanttResultSerializer(serializers.Serializer):
+    transitions = serializers.DictField(
+        child=serializers.ListField(child=serializers.DictField()), required=False
+    )
+    warnings = serializers.ListField(child=serializers.CharField(), required=False)
     changes = serializers.ListField(child=serializers.DictField())
     conflicts = serializers.ListField(child=serializers.CharField())
     token = serializers.CharField(allow_null=True)

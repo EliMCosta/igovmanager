@@ -22,7 +22,13 @@ def default_delivery(project, actor=None):
 
 
 def resolve_parent(task, actor=None):
-    if task.project_id and task.structure_type != "PACKAGE" and not task.parent_id and task._state.adding:
+    if (
+        task.project_id
+        and not task.project.is_agile
+        and task.structure_type != "PACKAGE"
+        and not task.parent_id
+        and task._state.adding
+    ):
         task.parent = default_delivery(task.project, actor)
     if actor is not None and task.parent_id:
         from .permissions import can_view_task
@@ -36,7 +42,12 @@ def validate_hierarchy(task):
 
     if task.structure_type != "ACTIVITY" and not task.project_id:
         raise ValidationError(gettext("Packages and milestones require a project."))
-    if task.project_id and task.structure_type != "PACKAGE" and not task.parent_id:
+    if (
+        task.project_id
+        and not task.project.is_agile
+        and task.structure_type != "PACKAGE"
+        and not task.parent_id
+    ):
         raise ValidationError({"parent": gettext("Project tasks and milestones must belong to a delivery.")})
     if task.parent_id:
         parent = task.parent
@@ -75,6 +86,7 @@ def validate_hierarchy(task):
         and previous.structure_type == "PACKAGE"
         and previous.parent_id is None
         and previous.project_id
+        and not previous.project.is_agile
     ):
         loses_delivery = (
             task.project_id != previous.project_id or task.parent_id or task.structure_type != "PACKAGE"

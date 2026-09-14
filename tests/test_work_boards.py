@@ -90,6 +90,9 @@ def test_task_board_standalone_transition_and_stale_version(project_setup, clien
 
 def test_task_board_rejects_dependency_source_and_disabled_module(project_setup, client):
     actor, project = project_setup
+    from tests.test_task_workflow import policy
+
+    policy(actor, project, require_dependencies=True)
     predecessor = task_for(actor, project, "Dependência")
     task = task_for(actor, project, "Dependente")
     TaskDependency.objects.create(

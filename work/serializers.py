@@ -164,6 +164,10 @@ class ProjectVersionLinksField(serializers.Field):
 
 
 class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
+    forecast_finish = serializers.DateField(read_only=True)
+    forecast_variance = serializers.IntegerField(read_only=True, allow_null=True)
+    task_workflow_version = serializers.IntegerField(required=False, min_value=1)
     version_links = ProjectVersionLinksField(required=False)
 
     portfolio_fields = (*PORTFOLIO_FIELDS, "services")
@@ -238,6 +242,15 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "manager",
             "manager_role",
             "product_managers",
+            "task_workflow",
+            "task_workflow_version",
+            "default_scheduling_mode",
+            "gantt_enabled",
+            "kanban_enabled",
+            "preview_token",
+            "schedule_needs_recalculation",
+            "forecast_finish",
+            "forecast_variance",
             "services",
             "okr_enabled",
             "products",
@@ -302,6 +315,21 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
 
 
 class TaskSerializer(serializers.ModelSerializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
+    schedule_warnings = serializers.ReadOnlyField()
+
+    transitions = serializers.SerializerMethodField()
+    warnings = serializers.SerializerMethodField()
+
+    def get_transitions(self, obj) -> list[dict]:
+        from .task_workflow import transition_options
+
+        request = self.context.get("request")
+        return transition_options(request.user, obj) if request else []
+
+    def get_warnings(self, obj) -> list[str]:
+        return getattr(obj, "transition_warnings", [])
+
     version = serializers.DateTimeField(source="updated_at", read_only=True)
     contributions = serializers.SerializerMethodField()
 
@@ -351,6 +379,8 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = [
+            "transitions",
+            "warnings",
             "id",
             "project",
             "unit",
@@ -374,6 +404,12 @@ class TaskSerializer(serializers.ModelSerializer):
             "domain",
             "start_date",
             "due_date",
+            "scheduling_mode",
+            "working_duration",
+            "earliest_start",
+            "deadline",
+            "preview_token",
+            "schedule_warnings",
             "overdue",
             "assignee",
             "required_role",
@@ -432,7 +468,8 @@ class TaskSerializer(serializers.ModelSerializer):
         assignee = attrs.get("assignee", getattr(self.instance, "assignee", None))
         if role and capability:
             raise serializers.ValidationError(gettext("Select role or permission, never both."))
-        if not assignee and not (role or capability):
+        project = attrs.get("project", getattr(self.instance, "project", None))
+        if not assignee and not (role or capability) and not (project and project.is_agile):
             raise serializers.ValidationError(gettext("Report responsible or function required."))
         if self.instance:
             if self.instance.source_managed and attrs:

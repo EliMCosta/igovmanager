@@ -103,7 +103,15 @@ class DependencyForm(StyledFormMixin, forms.Form):
     )
     predecessor = forms.ModelChoiceField(label=gettext_lazy("Predecessor"), queryset=Task.objects.none())
     successor = forms.ModelChoiceField(label=gettext_lazy("Successor"), queryset=Task.objects.none())
-    lag = forms.IntegerField(label=gettext_lazy("Interval in business days"), min_value=0, initial=0)
+    lag = forms.IntegerField(
+        label=gettext_lazy("Lead / lag (working days)"),
+        min_value=-3650,
+        max_value=3650,
+        initial=0,
+        help_text=gettext_lazy(
+            "Whole working days in the successor project calendar. Negative values are lead time; positive values are lag. Execution restrictions still require recorded actual events."
+        ),
+    )
     justification = forms.CharField(label=gettext_lazy("Justification of change/removal"), required=False)
     remove = forms.BooleanField(label=gettext_lazy("Remove Dependency"), required=False)
 

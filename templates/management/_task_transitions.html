@@ -1,0 +1,15 @@
+{% load i18n %}
+<details class="workflow-action task-action" data-secondary-action><summary class="ui-button ui-button-secondary">{% translate "Change status" %}</summary>
+<div class="workflow-popover">
+{% for option in transitions %}
+{% if option.allowed %}
+<form method="post" action="{% url 'management:task-transition' task.pk 'transition' %}">
+{% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
+{% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
+<label for="transition-reason-{{ option.target_status }}">{{ option.label }} · {% if option.reason_required %}{% translate "Reason (required)" %}{% else %}{% translate "Reason" %}{% endif %}</label>
+<input class="ui-input" id="transition-reason-{{ option.target_status }}" name="justification" {% if option.reason_required %}required{% endif %}>
+<button class="ui-button ui-button-secondary" type="submit">{{ option.label }}</button>
+</form>
+{% else %}<p>{{ option.label }} — {{ option.reason }}</p>{% endif %}
+{% endfor %}
+</div></details>

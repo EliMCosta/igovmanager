@@ -38,7 +38,10 @@
       navigation.addEventListener("click", (event) => {
         const link = event.target.closest('a[href^="#"]');
         const entry = entries.find((candidate) => candidate.link === link);
-        if (entry) activate(entry.link);
+        if (entry) {
+          if (entry.section.tagName === "DETAILS") entry.section.open = true;
+          activate(entry.link);
+        }
       });
 
       const observer = new IntersectionObserver(update, { rootMargin: "-20% 0px -55% 0px" });

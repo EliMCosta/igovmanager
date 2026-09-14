@@ -5,6 +5,7 @@
 {% block content %}
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_project_schedule_summary.html" %}
 {% include "management/_project_tabs.html" %}
 {% if not project.scrum_enabled %}<p class="ui-alert ui-alert-info">{% translate "Scrum features disabled. Records available for query only." %}</p>{% endif %}
 <div class="panel-heading"><h2>{% if tab == 'backlog' %}{% translate "Product Backlog" %}{% else %}{% translate "Sprints" %}{% endif %}</h2>
@@ -34,6 +35,6 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if board_view %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}"><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if board_view %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}"><script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

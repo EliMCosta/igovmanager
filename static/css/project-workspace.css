@@ -8,7 +8,7 @@
 .project-status-dot { display: inline-block; flex: 0 0 auto; width: .55rem; height: .55rem; border-radius: 50%; background: var(--project-color); }
 
 .project-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: 0 .15rem; margin-bottom: 1.4rem; font-size: .875rem; color: var(--gov-ink-soft); }
-.project-summary strong { font-size: 1.15rem; margin-right: .25rem; font-variant-numeric: tabular-nums; }
+.project-summary strong { font-size: inherit; margin-right: .25rem; font-variant-numeric: tabular-nums; }
 .project-summary-done { color: var(--gov-success); }
 .project-summary-overdue { color: var(--gov-danger); }
 .project-summary-blocked { color: var(--gov-warning); }
@@ -83,8 +83,9 @@
 .project-board.is-compact .project-card-parent, .project-board.is-compact .project-assignee > span:last-child { display: none; }
 .project-board.is-compact .project-card-top, .project-board.is-compact .project-card :is(h3, h4) { margin-bottom: .4rem; }
 .project-card.is-dragging { opacity: .55; box-shadow: var(--gov-elevation-3); }
-.project-board-announcement { flex-shrink: 0; margin: 0 0 .5rem; color: var(--gov-ink-soft); font-size: .875rem; }
-.project-board-announcement:empty { display: none; }
+.project-board-announcement { flex-shrink: 0; min-height: 1lh; margin: 0 0 .5rem; color: var(--gov-ink-soft); font-size: .875rem; }
+.project-board-announcement:empty { visibility: hidden; }
+[data-board-announcement].is-error, [data-work-announcement].is-error { color: var(--gov-danger); font-weight: 600; }
 .project-column.is-drag-over { box-shadow: inset 0 0 0 2px var(--project-color); }
 .project-card.is-drop-before { box-shadow: 0 -4px 0 var(--project-color); }
 .project-card.is-drop-after { box-shadow: 0 4px 0 var(--project-color); }
@@ -242,8 +243,7 @@
 .gantt-is-editing .current-highlight { pointer-events: none; }
 
 /* Keep both work views within the space below the project controls. */
-.management-content:has([data-project-viewport]) > .filter-toolbar { margin-bottom: .5rem !important; }
-.management-content:has([data-project-viewport]) .project-summary { margin-bottom: .65rem; gap: .35rem 1rem; }
+.management-content:has([data-project-viewport]) .project-summary { margin-bottom: .65rem; gap: .25rem .75rem; }
 [data-project-viewport] { display: flex; flex-direction: column; height: max(22rem, calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); min-height: 0; }
 [data-project-viewport] > :not(.project-board):not(.project-gantt-layout) { flex-shrink: 0; }
 [data-project-viewport] .project-view-toolbar { gap: .5rem; }
@@ -259,7 +259,9 @@
 [data-project-viewport] .gantt-container { overscroll-behavior: contain; }
 [data-project-viewport] .project-gantt-legend { padding: .4rem .8rem; }
 [data-project-viewport] .project-gantt-selection { padding: .5rem .8rem; min-height: 0; max-height: 25%; overflow-y: auto; }
-[data-project-viewport] .project-view-toolbar { padding-block: .5rem; }
+[data-project-viewport] .project-view-toolbar { padding-block: .375rem; }
+.project-board-view .project-view-toolbar > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.project-board-view .project-view-toolbar h2 { margin: 0; }
 html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 [data-project-viewport][data-project-view-mode="workspace"] {
   position: fixed; z-index: 1030; box-sizing: border-box;
@@ -331,7 +333,8 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-card-progress strong { color: var(--project-ink); font-variant-numeric: tabular-nums; }
 .project-card-progress .ui-progress { height: .35rem; background: var(--project-soft); }
 .project-card-progress .ui-progress-bar { background: var(--project-color); }
-.project-summary > span { display: inline-flex; align-items: baseline; padding: .3rem .65rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); }
+.project-summary > span { display: inline-flex; align-items: baseline; }
+.project-summary > span + span::before { content: "·"; color: var(--gov-muted); margin-inline-end: .75rem; }
 .project-timeline .project-view-toolbar { background: var(--gov-primary-soft); }
 .project-gantt-row:not(.is-selected):hover { background: var(--project-soft); }
 #project-gantt .gantt .project-status-cancelled .bar { stroke-dasharray: 4 3; }

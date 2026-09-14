@@ -73,6 +73,18 @@ def workspace_data(project, actor, *, unit_scope=None):
     )
     from .project_services import dependency_ready
 
+    project._prefetched_objects_cache = {
+        **getattr(project, "_prefetched_objects_cache", {}),
+        "calendar_exceptions": list(project.calendar_exceptions.all()),
+    }
+    by_successor = {}
+    for dep in incoming:
+        dep.successor.project = project
+        by_successor.setdefault(dep.successor_id, []).append(dep)
+    for task in tasks:
+        task.project = project
+        task._schedule_dependencies = by_successor.get(task.pk, [])
+
     blocked_start, blocked_finish = set(), set()
     pending_dependencies = {}
     for dep in incoming:
@@ -106,6 +118,7 @@ def workspace_data(project, actor, *, unit_scope=None):
     def visit(task, depth=0):
         from .gantt_services import capabilities
 
+        task_capabilities = capabilities(actor, task, grouped_ids)
         structure_label = task_structure_label(task, activity_ids=activity_ids)
         rows.append(
             {
@@ -127,12 +140,18 @@ def workspace_data(project, actor, *, unit_scope=None):
                 "assignee": task.assignee_id,
                 "assignee_name": task.assignee.get_full_name() or task.assignee.username
                 if task.assignee
-                else gettext("To-do queue"),
+                else task.unassigned_label,
                 "unit": str(task.unit_id) if task.unit_id else "",
                 "start": task.start_date.isoformat() if task.start_date else None,
                 "end": task.due_date.isoformat() if task.due_date else None,
+                "scheduling_mode": task.scheduling_mode,
+                "working_duration": task.working_duration,
+                "earliest_start": task.earliest_start.isoformat() if task.earliest_start else None,
+                "deadline": task.deadline.isoformat() if task.deadline else None,
+                "schedule_warnings": task.schedule_warnings,
                 "version": task.updated_at.isoformat(),
-                "board_actions": capabilities(actor, task, grouped_ids)["actions"],
+                "board_actions": task_capabilities["actions"],
+                "transitions": task_capabilities["transitions"],
                 "can_order": can_manage_task(actor, task),
                 "source_managed": task.source_managed,
                 "source_url": task.source_url,

@@ -260,3 +260,13 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
             "public": {"management": {"annexes": [], "commitments": []}},
         },
     )
+
+
+def save_reviewed_dependency(**kwargs):
+    from work.project_services import save_dependency
+    from work.scheduling import SchedulePreviewRequired
+
+    try:
+        return save_dependency(**kwargs)
+    except SchedulePreviewRequired as exc:
+        return save_dependency(**kwargs, preview_token=exc.preview["token"])

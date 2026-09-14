@@ -5,6 +5,8 @@ from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS
 
 
 class ProjectRecordSerializer(serializers.ModelSerializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
@@ -28,7 +30,7 @@ for resource, model in RESOURCE_MODELS.items():
         "objectives": ["original"],
         "changes": ["state", "decision_note", "decided_by", "decided_at"],
     }.get(resource, [])
-    fields = ["id", *RESOURCE_FIELDS[resource], *extras, "created_at", "updated_at"]
+    fields = ["id", *RESOURCE_FIELDS[resource], *extras, "created_at", "updated_at", "preview_token"]
     # The charter already has a persisted justification field.
     if "justification" not in fields:
         fields.append("justification")
@@ -55,11 +57,27 @@ for resource, model in RESOURCE_MODELS.items():
 
 
 class DependencySerializer(serializers.ModelSerializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
+
+    warnings = serializers.SerializerMethodField()
+
+    def get_warnings(self, obj) -> list[str]:
+        from django.core.exceptions import ValidationError
+
+        from .project_services import validate_executed_dependency
+
+        try:
+            return validate_executed_dependency(obj) or []
+        except ValidationError as exc:
+            return exc.messages
+
     justification = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = TaskDependency
         fields = [
+            "warnings",
+            "preview_token",
             "id",
             "predecessor",
             "successor",
@@ -73,7 +91,31 @@ class DependencySerializer(serializers.ModelSerializer):
         validators = []
 
 
+class TaskTransitionSerializer(serializers.Serializer):
+    from .models import TaskStatus
+
+    target_status = serializers.ChoiceField(choices=TaskStatus.choices, required=False)
+    action = serializers.ChoiceField(
+        choices=["", "start", "wait", "block", "done", "cancel", "reopen"], required=False, default=""
+    )
+    justification = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        from django.core.exceptions import ValidationError
+
+        from .task_workflow import resolve_target
+
+        try:
+            resolve_target(attrs.get("action", ""), attrs.get("target_status"))
+        except ValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return attrs
+
+
 class MoveCardSerializer(serializers.Serializer):
+    from .models import TaskStatus
+
+    target_status = serializers.ChoiceField(choices=TaskStatus.choices, required=False)
     task = serializers.PrimaryKeyRelatedField(queryset=Task.objects.all())
     version = serializers.CharField()
     action = serializers.ChoiceField(
@@ -107,6 +149,7 @@ class SimulationChangeSerializer(serializers.Serializer):
 
 
 class SimulationResultSerializer(serializers.Serializer):
+    warnings = serializers.ListField(child=serializers.CharField())
     changes = SimulationChangeSerializer(many=True)
     conflicts = serializers.ListField(child=serializers.CharField())
     project_dates = serializers.DictField(child=DatesSerializer())
@@ -119,6 +162,7 @@ class BaselineInputSerializer(serializers.Serializer):
 
 
 class JustificationSerializer(serializers.Serializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
     justification = serializers.CharField()
 
 
@@ -141,12 +185,15 @@ class CarrySerializer(serializers.Serializer):
 
 
 class DecisionSerializer(serializers.Serializer):
+    preview_token = serializers.CharField(required=False, write_only=True)
     approve = serializers.BooleanField()
     justification = serializers.CharField()
 
 
 class WorkspaceSerializer(serializers.Serializer):
     """Read model for the three synchronized project views."""
+
+    warnings = serializers.ListField(child=serializers.CharField(), required=False)
 
     project = serializers.UUIDField()
     approach = serializers.CharField()
@@ -170,3 +217,24 @@ class ScheduleBaselineSerializer(serializers.Serializer):
                 for dep in instance.snapshot.get("dependencies", [])
             ],
         }
+
+
+class SchedulePreviewDetailSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["schedule_preview_required"])
+    changes = serializers.ListField(child=serializers.DictField())
+    projects = serializers.ListField(child=serializers.UUIDField())
+    warnings = serializers.ListField(child=serializers.CharField())
+    conflicts = serializers.ListField(child=serializers.CharField())
+    token = serializers.CharField(
+        help_text="Resubmit the unchanged mutation with this value as preview_token."
+    )
+
+
+class SchedulePreviewErrorSerializer(serializers.Serializer):
+    status = serializers.IntegerField()
+    detail = SchedulePreviewDetailSerializer()
+    request_id = serializers.CharField()
+
+
+class SchedulePreviewResponseSerializer(serializers.Serializer):
+    error = SchedulePreviewErrorSerializer()

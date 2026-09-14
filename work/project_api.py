@@ -23,6 +23,7 @@ from .project_serializers import (
     MoveCardSerializer,
     ProjectOutcomeSerializer,
     ScheduleBaselineSerializer,
+    SchedulePreviewResponseSerializer,
     SimulationResultSerializer,
     SimulationSerializer,
     WorkspaceSerializer,
@@ -57,32 +58,44 @@ def run(function, **kwargs):
     except ProjectConflict as exc:
         raise Conflict(exc.messages) from exc
     except DjangoValidationError as exc:
+        from .scheduling import SchedulePreviewRequired
+
+        if isinstance(exc, SchedulePreviewRequired):
+            error = APIException()
+            error.status_code = 409
+            error.detail = exc.preview
+            raise error from exc
         raise ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages) from exc
 
 
 class ProjectWorkspaceMixin:
+    def _view_project(self, view):
+        from .project_configuration import require_project_view
+
+        project = self.get_object()
+        require_project_view(project, view)
+        return project
+
     @extend_schema(responses=GanttEditorSerializer)
     @action(detail=True, pagination_class=None, methods=["get"], url_path="gantt/data")
     def gantt_data(self, request, pk=None):
-        return Response(editor_data(actor=request.user, project=self.get_object()))
+        return Response(editor_data(actor=request.user, project=self._view_project("gantt")))
 
     @extend_schema(request=GanttSimulationSerializer, responses=GanttResultSerializer)
     @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/simulate")
     def gantt_simulate(self, request, pk=None):
+        project = self._view_project("gantt")
         payload = GanttSimulationSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        return Response(
-            run(simulate_gantt, actor=request.user, project=self.get_object(), **payload.validated_data)
-        )
+        return Response(run(simulate_gantt, actor=request.user, project=project, **payload.validated_data))
 
     @extend_schema(request=ApplyScheduleSerializer, responses=GanttResultSerializer)
     @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/apply")
     def gantt_apply(self, request, pk=None):
+        project = self._view_project("gantt")
         payload = ApplyScheduleSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        return Response(
-            run(apply_gantt, actor=request.user, project=self.get_object(), **payload.validated_data)
-        )
+        return Response(run(apply_gantt, actor=request.user, project=project, **payload.validated_data))
 
     @extend_schema(responses=WorkspaceSerializer)
     @action(detail=True, pagination_class=None, methods=["get"], url_path="work")
@@ -97,13 +110,15 @@ class ProjectWorkspaceMixin:
     @extend_schema(request=MoveCardSerializer, responses=WorkspaceSerializer)
     @action(detail=True, pagination_class=None, methods=["post"], url_path="kanban/move")
     def move(self, request, pk=None):
-        project = self.get_object()
+        project = self._view_project("kanban")
         payload = MoveCardSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if payload.validated_data["task"].project_id != project.pk:
             raise PermissionDenied(gettext("Job of another project."))
-        run(move_card, actor=request.user, **payload.validated_data)
-        return Response(workspace_data(project, request.user))
+        task = run(move_card, actor=request.user, **payload.validated_data)
+        return Response(
+            {**workspace_data(project, request.user), "warnings": getattr(task, "transition_warnings", [])}
+        )
 
     @extend_schema(request=SimulationSerializer, responses=SimulationResultSerializer)
     @action(detail=True, pagination_class=None, methods=["post"], url_path="schedule/simulate")
@@ -142,7 +157,10 @@ class ProjectWorkspaceMixin:
         ]
         return Response(ScheduleBaselineSerializer(visible, many=True).data)
 
-    @extend_schema(request=DependencySerializer, responses=DependencySerializer(many=True))
+    @extend_schema(
+        request=DependencySerializer,
+        responses={200: DependencySerializer(many=True), 409: SchedulePreviewResponseSerializer},
+    )
     @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="dependencies")
     def dependencies(self, request, pk=None):
         project = self.get_object()
@@ -162,8 +180,16 @@ class ProjectWorkspaceMixin:
         ]
         return Response(DependencySerializer(records, many=True).data)
 
-    @extend_schema(methods=["PATCH"], request=DependencySerializer, responses=DependencySerializer)
-    @extend_schema(methods=["DELETE"], request=JustificationSerializer, responses={204: None})
+    @extend_schema(
+        methods=["PATCH"],
+        request=DependencySerializer,
+        responses={200: DependencySerializer, 409: SchedulePreviewResponseSerializer},
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        request=JustificationSerializer,
+        responses={204: None, 409: SchedulePreviewResponseSerializer},
+    )
     @action(
         detail=True,
         pagination_class=None,
@@ -257,6 +283,7 @@ def record_endpoint(kind, *, detail=False):
                 kind=kind,
                 instance=instance,
                 justification=reason,
+                preview_token=request.data.get("preview_token"),
             )
             return Response(status=204)
         if request.method != "GET":
@@ -273,6 +300,7 @@ def record_endpoint(kind, *, detail=False):
                 values=values,
                 instance=instance,
                 justification=reason,
+                preview_token=request.data.get("preview_token"),
             )
             return Response(
                 serializer_class(instance, context={"request": request}).data, status=200 if detail else 201
@@ -292,16 +320,22 @@ def record_endpoint(kind, *, detail=False):
     endpoint.__name__ = name
     path = kind + (r"/(?P<record_pk>[0-9a-f-]+)" if detail else "")
     if detail:
-        endpoint = extend_schema(methods=["PATCH"], request=serializer_class, responses=serializer_class)(
-            endpoint
-        )
-        endpoint = extend_schema(methods=["DELETE"], request=JustificationSerializer, responses={204: None})(
-            endpoint
-        )
+        endpoint = extend_schema(
+            methods=["PATCH"],
+            request=serializer_class,
+            responses={200: serializer_class, 409: SchedulePreviewResponseSerializer},
+        )(endpoint)
+        endpoint = extend_schema(
+            methods=["DELETE"],
+            request=JustificationSerializer,
+            responses={204: None, 409: SchedulePreviewResponseSerializer},
+        )(endpoint)
     else:
         endpoint = extend_schema(methods=["GET"], responses=serializer_class(many=True))(endpoint)
         endpoint = extend_schema(
-            methods=["POST"], request=serializer_class, responses={201: serializer_class}
+            methods=["POST"],
+            request=serializer_class,
+            responses={201: serializer_class, 409: SchedulePreviewResponseSerializer},
         )(endpoint)
     return action(
         detail=True,
