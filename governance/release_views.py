@@ -515,7 +515,19 @@ def record_detail(request, kind="releases", pk=None):
         if obj.state in {"PLANNED", "BLOCKED"} and obj.release.state in {"APPROVED", "RUNNING"}:
             actions.append(("execute", gettext("Run in Window"), False))
         if obj.state == "DEPLOYED":
-            actions.append(("accept-stage", gettext("Accept and make available"), True))
+            actions.append(
+                (
+                    "accept-stage",
+                    gettext("Record functional acceptance")
+                    if obj.activation_required
+                    else gettext("Accept and make available"),
+                    True,
+                )
+            )
+            if obj.activation_required and obj.functional_accepted_at:
+                actions.append(("activate", gettext("Activate for users"), True))
+        if obj.state == "ACCEPTED" and obj.activation_required:
+            actions.append(("deactivate", gettext("Deactivate for users"), True))
         if obj.state in {"DEPLOYED", "ACCEPTED", "FAILED"}:
             actions.append(("rollback", gettext("Request reversion"), True))
     elif kind == "versions":
@@ -611,6 +623,8 @@ def record_detail(request, kind="releases", pk=None):
         "approve-version": (services.VERSION_CAP, "approve"),
         "execute": (services.EXECUTE_CAP, "execute"),
         "rollback": (services.ROLLBACK_CAP, "execute"),
+        "activate": (services.EXECUTE_CAP, "execute"),
+        "deactivate": (services.ROLLBACK_CAP, "execute"),
         "accept-stage": (services.RELEASE_CAP, "approve"),
         "accept-delivery": ("portfolio.projects.manage", "update"),
     }
@@ -714,6 +728,8 @@ def record_action(request, kind, pk, operation):
         ("versions", "approve-version"): (services.approve_version, "version", False),
         ("stages", "execute"): (services.start_execution, "stage", False),
         ("stages", "rollback"): (services.start_execution, "stage", True),
+        ("stages", "activate"): (services.start_execution, "stage", True),
+        ("stages", "deactivate"): (services.start_execution, "stage", True),
         ("stages", "accept-stage"): (services.accept_stage, "stage", True),
         ("deliveries", "accept-delivery"): (services.accept_delivery, "delivery", True),
     }
@@ -732,6 +748,8 @@ def record_action(request, kind, pk, operation):
                 kwargs["notes"] = request.POST.get("notes", "")
             if operation == "rollback":
                 kwargs["action"] = "ROLLBACK"
+            elif operation in {"activate", "deactivate"}:
+                kwargs["action"] = operation.upper()
             fn(**kwargs)
         messages.success(request, gettext("Operation registered."))
     except ValidationError as exc:

@@ -11,6 +11,12 @@ from governance.release_models import ValidatedRecord
 
 
 class ReleaseExecutor(ValidatedRecord):
+    protocol_version = models.PositiveSmallIntegerField(
+        default=1, choices=[(1, "1"), (2, "2")], verbose_name=gettext_lazy("Protocol version")
+    )
+    supports_activation = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Supports activation and deactivation")
+    )
     name = models.CharField(gettext_lazy("Name"), max_length=120)
     unit = models.ForeignKey(
         "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
@@ -33,12 +39,17 @@ class ReleaseExecutor(ValidatedRecord):
         from integrations.release_transport import validate_endpoint
 
         validate_endpoint(self.endpoint, resolve=False)
+        if self.supports_activation and self.protocol_version != 2:
+            raise ValidationError(gettext("Activation requires executor protocol version 2."))
         if len(self.secret) < 32:
             raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
         old = type(self).objects.filter(pk=self.pk).first()
         if (
             old
-            and any(getattr(old, f) != getattr(self, f) for f in ("endpoint", "secret", "unit_id"))
+            and any(
+                getattr(old, f) != getattr(self, f)
+                for f in ("endpoint", "secret", "unit_id", "protocol_version", "supports_activation")
+            )
             and self.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
         ):
             raise ValidationError(gettext("Do not change the connection while there are pending executions."))
@@ -70,7 +81,12 @@ class ReleaseExecution(ValidatedRecord):
     )
     action = models.CharField(
         max_length=12,
-        choices=[("DEPLOY", gettext_lazy("Deploy")), ("ROLLBACK", gettext_lazy("Revert"))],
+        choices=[
+            ("DEPLOY", gettext_lazy("Deploy")),
+            ("ROLLBACK", gettext_lazy("Revert")),
+            ("ACTIVATE", gettext_lazy("Activate")),
+            ("DEACTIVATE", gettext_lazy("Deactivate")),
+        ],
         verbose_name=gettext_lazy("Plan action"),
     )
     state = models.CharField(

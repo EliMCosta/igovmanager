@@ -1,6 +1,23 @@
 """Explicit ownership of API resources; actions inherit their resource module."""
 
 API_MODULES = {
+    "governance.service_management_api.ConfigurationObservationViewSet": ("service-management",),
+    "governance.service_management_api.ExecutionEvidenceCollectionViewSet": ("service-management",),
+    **{
+        f"governance.service_management_api.{name}ViewSet": ("service-management",)
+        for name in (
+            "ProcessPractice",
+            "ServiceBenefit",
+            "ChangePolicy",
+            "ChangeReview",
+            "ServiceAgreement",
+            "ServiceObservation",
+            "ServiceImprovement",
+            "ProcessCapabilityAssessment",
+            "OperationalRecord",
+            "OperationalRule",
+        )
+    },
     "work.ppm_api.ProgramViewSet": ("ppm",),
     "work.ppm_api.PortfolioViewSet": ("ppm",),
     "work.ppm_api.ConsolidatedViewSet": ("ppm",),

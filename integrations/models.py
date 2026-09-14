@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -28,6 +29,20 @@ class SyncState(models.TextChoices):
 
 
 class GLPIConnection(TimeStampedUUIDModel):
+    operational_unit = models.ForeignKey(
+        "core.OrganizationUnit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Operational projection unit"),
+    )
+    operational_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Operational projection owner"),
+    )
     name = models.CharField(max_length=120, unique=True, verbose_name=gettext_lazy("Name"))
     base_url = models.URLField(verbose_name=gettext_lazy("GLPI Base Address"))
     supplier_tax_country = models.CharField(
@@ -87,6 +102,24 @@ class GLPIConnection(TimeStampedUUIDModel):
     def clean(self) -> None:
         from django.core.exceptions import ValidationError
 
+        if bool(self.operational_unit_id) != bool(self.operational_owner_id):
+            raise ValidationError(gettext("Operational integration requires both a unit and an owner."))
+        if self.operational_owner_id:
+            from core.models import CapabilityCode
+            from core.permissions import has_action_capability
+
+            if not self.operational_owner.is_active or not has_action_capability(
+                self.operational_owner,
+                CapabilityCode.SERVICES_MANAGE,
+                "create",
+                unit_id=str(self.operational_unit_id),
+            ):
+                raise ValidationError(
+                    gettext(
+                        "The operational owner must have service management permission in the selected unit."
+                    )
+                )
+
         if not self.verify_tls:
             raise ValidationError({"verify_tls": "TLS certificate verification cannot be disabled."})
         from integrations.security import validate_configured_base_url
@@ -123,6 +156,7 @@ class GLPIConnection(TimeStampedUUIDModel):
 
 
 class ExternalEntityType(models.TextChoices):
+    PROBLEM = "PROBLEM", gettext_lazy("Problem")
     CI = "CI", gettext_lazy("Configuration Item")
     TICKET = "TICKET", gettext_lazy("Ticket")
     CHANGE = "CHANGE", gettext_lazy("Change")
@@ -218,6 +252,7 @@ class GLPIWebhookSubscription(TimeStampedUUIDModel):
                 "Contract_Item",
                 "Ticket",
                 "Change",
+                "Problem",
             )
         ],
     )
@@ -265,6 +300,12 @@ class WebhookEvent(ImmutableIdentityModel):
         ]
 
 
+from .operational_models import (  # noqa: E402, F401
+    OperationalRecord,
+    OperationalReferral,
+    OperationalRule,
+    OperationalUpdate,
+)
 from .release_models import (  # noqa: E402, F401
     ReleaseCallback,
     ReleaseExecution,

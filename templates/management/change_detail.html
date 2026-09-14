@@ -18,12 +18,12 @@
         <summary class="ui-button ui-button-primary">{% translate "Evaluate impact" %}</summary>
         {% module_link "management:change-assess" hide %}<form method="post" action="{% url 'management:change-assess' change.pk %}" class="workflow-popover">
           {% csrf_token %}
-          <label class="ui-label">{% translate "Responsible for the decision" %}
+          {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% translate "Responsible for the decision" %}
             <select class="ui-select" name="reviewer" required>
               <option value="">{% translate "Select" %}</option>
               {% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}
             </select>
-          </label>
+          </label>{% else %}<p>{{ change.policy }}</p>{% endif %}
           <button class="ui-button ui-button-primary">{% translate "Voluntary allocation impact and send" %}</button>
         </form>{% endmodule_link %}
       </details>

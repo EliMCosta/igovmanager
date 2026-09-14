@@ -1,0 +1,669 @@
+"""Explicit policies and service outcomes, shared by HTTP and management views."""
+
+import hashlib
+import json
+from datetime import timedelta
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
+from governance.service_management_models import (
+    ChangePolicy,
+    ChangeReview,
+    ConfigurationObservation,
+    ExecutionEvidenceCollection,
+    ProcessCapabilityAssessment,
+    ProcessPractice,
+    ServiceAgreement,
+    ServiceBenefit,
+    ServiceImprovement,
+    ServiceObservation,
+)
+from governance.services.review_support import notify, record_transition
+from integrations.operational_models import OperationalRecord, OperationalRule
+
+CAPABILITIES = {
+    OperationalRecord: CapabilityCode.SERVICES_MANAGE,
+    OperationalRule: CapabilityCode.SERVICES_MANAGE,
+    ConfigurationObservation: CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
+    ExecutionEvidenceCollection: CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+    ProcessPractice: CapabilityCode.PROCESSES_MANAGE,
+    ProcessCapabilityAssessment: CapabilityCode.PROCESSES_MANAGE,
+    ServiceBenefit: CapabilityCode.SERVICES_MANAGE,
+    ChangePolicy: CapabilityCode.CHANGES_MANAGE,
+    ChangeReview: CapabilityCode.CHANGES_MANAGE,
+    ServiceAgreement: CapabilityCode.SERVICES_MANAGE,
+    ServiceObservation: CapabilityCode.INDICATORS_MANAGE,
+    ServiceImprovement: CapabilityCode.GOVERNANCE_MANAGE,
+}
+
+
+def require(actor, record, action):
+    capability = CAPABILITIES[type(record)]
+    if isinstance(record, (ChangePolicy, ChangeReview)) and action in {"approve", "review"}:
+        capability = CapabilityCode.CHANGES_REVIEW
+    elif isinstance(record, ServiceAgreement) and action == "approve":
+        capability = CapabilityCode.GOVERNANCE_MANAGE
+    if (
+        not actor
+        or not actor.is_active
+        or not has_action_capability(actor, capability, action, unit_id=str(record.unit_id))
+    ):
+        raise PermissionDenied(_("You do not have permission for this action in this unit."))
+
+
+def can_read(actor, model):
+    roles = (
+        (CAPABILITIES[model], CapabilityCode.CHANGES_REVIEW)
+        if model in {ChangePolicy, ChangeReview}
+        else (CAPABILITIES[model],)
+    )
+    return any(has_action_capability(actor, role, "read") for role in roles)
+
+
+def visible(actor, model):
+    roles = (CAPABILITIES[model],)
+    if model in {ChangePolicy, ChangeReview}:
+        roles += (CapabilityCode.CHANGES_REVIEW,)
+    return scope_queryset(model.objects.all(), actor, roles=roles)
+
+
+def digest(value):
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, default=str, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def change_context(change):
+    from django.db.models import Q
+
+    from governance.models import TopologyNode, TopologyReachability
+    from governance.services.oversight import CRITICALITY_SCORE
+
+    targets = list(change.target_nodes.select_related("service", "process"))
+    ancestors = TopologyReachability.objects.filter(descendant__in=targets).values("ancestor_id")
+    impacted = TopologyNode.objects.filter(
+        Q(pk__in=ancestors) | Q(pk__in=[n.pk for n in targets])
+    ).select_related("service", "process")
+    from governance.services.releases import stage_versions
+
+    stages = [
+        {
+            "id": str(stage.pk),
+            "target": str(stage.target_id),
+            "environment": stage.target.environment,
+            "audience": stage.target.audience,
+            "executor": str(stage.executor_id),
+            "endpoint": stage.executor.endpoint,
+            "start": stage.planned_start.isoformat(),
+            "end": stage.planned_end.isoformat(),
+            "required": stage.required,
+            "activation_required": stage.activation_required,
+            "versions": sorted((str(v.pk), v.sha256) for v in stage_versions(stage)),
+        }
+        for stage in change.release_stages.select_related("target", "executor").order_by("pk")
+    ]
+    return {
+        "stages": stages,
+        "class": change.operational_class,
+        "policy": str(change.policy_id or ""),
+        "owner": change.owner_id,
+        "requester": change.requester_id,
+        "start": change.planned_start.isoformat(),
+        "end": change.planned_end.isoformat(),
+        "likelihood": change.likelihood,
+        "impact": change.impact_score,
+        "targets": sorted(str(node.pk) for node in targets),
+        "criticality": sorted(
+            (str(n.pk), CRITICALITY_SCORE.get((n.service or n.process).criticality, 1))
+            for n in targets
+            if n.service_id or n.process_id
+        ),
+        "dependencies": sorted(
+            (str(n.pk), (n.service or n.process).criticality if n.service_id or n.process_id else "")
+            for n in impacted
+        ),
+        "preconditions": change.precondition_evidence,
+        "tests": change.test_evidence,
+        "emergency": change.emergency_reason,
+        "review_due": str(change.review_due or ""),
+    }
+
+
+def policy_blockers(change, *, authorization=False):
+    errors = []
+    policy = change.policy
+    now = timezone.now()
+    if not policy or not policy.approved_at or policy.revoked_at:
+        return [_("Select an approved, active change policy.")]
+    if policy.unit_id != change.unit_id:
+        return [_("The policy belongs to another unit.")]
+    if not policy.valid_from <= now < policy.valid_until or policy.review_due < timezone.localdate():
+        errors.append(_("The change policy has expired or requires review."))
+    if change.planned_start < policy.valid_from or change.planned_end > policy.valid_until:
+        errors.append(_("The change window is outside policy validity."))
+    try:
+        require(policy.approved_by, policy, "approve")
+    except PermissionDenied:
+        errors.append(_("The policy authority no longer has permission."))
+    if policy.approved_by_id in {change.owner_id, change.requester_id, change.assessed_by_id}:
+        errors.append(_("The policy authority must be independent of this change."))
+    if not change.precondition_evidence.strip() or not change.test_evidence.strip():
+        errors.append(_("Record evidence of preconditions and successful tests."))
+    targets = set(change.target_nodes.values_list("pk", flat=True))
+    if not targets or not targets <= set(policy.allowed_nodes.values_list("pk", flat=True)):
+        errors.append(_("The change exceeds the authorized scope."))
+    if change.risk_score is None or change.risk_score > policy.max_risk_score:
+        errors.append(_("The assessed risk exceeds the policy limit."))
+    if (change.planned_end - change.planned_start).total_seconds() > policy.max_duration_minutes * 60:
+        errors.append(_("The change window exceeds the policy duration limit."))
+    from governance.services.oversight import _overlapping_changes
+
+    conflicts = _overlapping_changes(
+        change,
+        {str(item.get("id")) for item in change.impact_snapshot.get("services", [])},
+        {str(item.get("id")) for item in change.impact_snapshot.get("processes", [])},
+        {str(pk) for pk in targets},
+        policy.approved_by,
+    )
+    if conflicts:
+        errors.append(_("Resolve conflicting changes before automatic authorization."))
+    if authorization:
+        uses = policy.authorizations.exclude(change=change).values("change_id").distinct().count()
+        if uses >= policy.max_uses:
+            errors.append(_("The policy usage limit has been reached."))
+    return errors
+
+
+@transaction.atomic
+def approve_record(*, actor, record):
+    record = type(record).objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "approve")
+    if record.owner_id == actor.pk:
+        raise ValidationError(_("Approval requires an independent authority."))
+    if record.approved_at:
+        raise ValidationError(_("This revision is already approved."))
+    record.full_clean()
+    if isinstance(record, ChangePolicy):
+        nodes = list(record.allowed_nodes.all())
+        if not nodes or any(str(node.unit_id or "") != str(record.unit_id) for node in nodes):
+            raise ValidationError(_("Select an explicit scope belonging to the policy unit."))
+        if record.valid_until <= timezone.now() or record.review_due < timezone.localdate():
+            raise ValidationError(_("Approve a policy with current validity and review date."))
+    record.approved_by, record.approved_at = actor, timezone.now()
+    record.save()
+    record_transition(record, actor, "APPROVE")
+    return record
+
+
+@transaction.atomic
+def revoke_policy(*, actor, record, notes):
+    from governance.services.releases import lock_releases
+
+    lock_releases()
+    record = ChangePolicy.objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "approve")
+    if not notes.strip() or not record.approved_at:
+        raise ValidationError(_("Revocation requires an approved policy and a reason."))
+    record.revoked_at = timezone.now()
+    record.save()
+    record_transition(record, actor, "REVOKE", metadata={"notes": notes})
+    return record
+
+
+def capture_authorization(change, actor, *, automatic=False):
+    from governance.service_management_models import ChangeAuthorization
+
+    if change.policy_id:
+        ChangePolicy.objects.select_for_update().get(pk=change.policy_id)
+    if change.policy_id and (
+        not change.policy.approved_at
+        or change.policy.revoked_at
+        or not change.policy.valid_from <= timezone.now() < change.policy.valid_until
+    ):
+        raise ValidationError(_("Select an approved, active change policy."))
+    if change.operational_class == "EMERGENCY":
+        if (
+            not change.emergency_reason.strip()
+            or not change.review_due
+            or change.review_due < timezone.localdate()
+        ):
+            raise ValidationError(_("Emergency changes require a reason and a post-change review deadline."))
+    if change.operational_class == "STANDARD":
+        errors = policy_blockers(change, authorization=True)
+        if errors:
+            raise ValidationError(errors)
+    context = change_context(change)
+    change.authorization_snapshot = {
+        "context": context,
+        "digest": digest(context),
+        "authority": actor.pk,
+        "policy_revision": change.policy.revision if change.policy_id else None,
+        "automatic": automatic,
+        "at": timezone.now().isoformat(),
+    }
+    change.save(update_fields=["authorization_snapshot", "updated_at"])
+    ChangeAuthorization.objects.create(
+        change=change, policy=change.policy, authority=actor, snapshot=change.authorization_snapshot
+    )
+
+
+@transaction.atomic
+def authorize_standard(*, actor, change):
+    from governance.models import ChangeAssessment
+    from governance.services.oversight import assess_change
+    from governance.services.releases import lock_releases
+
+    lock_releases()
+    change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+    if change.operational_class != "STANDARD" or not change.policy_id:
+        raise ValidationError(_("Select a standard change and its policy."))
+    policy = ChangePolicy.objects.select_for_update().get(pk=change.policy_id)
+    if not policy.approved_by_id:
+        raise ValidationError(_("The policy has not been approved."))
+    change = assess_change(change, actor, policy.approved_by)
+    errors = policy_blockers(change, authorization=True)
+    if errors:
+        raise ValidationError(errors)
+    if policy.mode == "OBSERVE":
+        record_transition(
+            change, actor, "POLICY_OBSERVATION", metadata={"policy": str(policy.pk), "eligible": True}
+        )
+        return change
+    capture_authorization(change, policy.approved_by, automatic=True)
+    change.status, change.decision_by, change.decision_at = "APPROVED", policy.approved_by, timezone.now()
+    change.decision_notes = _("Authorized by the approved standard change policy.")
+    change.save()
+    record_transition(change, actor, "AUTOMATIC_AUTHORIZATION", metadata=change.authorization_snapshot)
+    return change
+
+
+def authorization_blockers(change):
+    if not change.authorization_snapshot:
+        if change.operational_class != "NORMAL" or change.policy_id:
+            return [_("The change has no recorded authorization.")]
+        if change.decision_by_id and (
+            not change.decision_by.is_active
+            or not has_action_capability(
+                change.decision_by, CapabilityCode.CHANGES_REVIEW, "approve", unit_id=str(change.unit_id)
+            )
+        ):
+            return [_("The change authority no longer has permission.")]
+        return []
+    errors = []
+    if change.authorization_snapshot.get("digest") != digest(change_context(change)):
+        errors.append(_("The change context changed; obtain a new authorization."))
+    if change.operational_class == "STANDARD":
+        errors.extend(policy_blockers(change))
+    elif change.policy_id and (change.policy.revoked_at or change.policy.valid_until <= timezone.now()):
+        errors.append(_("The authorizing policy is no longer valid."))
+    if change.decision_by_id and (
+        not change.decision_by.is_active
+        or not has_action_capability(
+            change.decision_by, CapabilityCode.CHANGES_REVIEW, "approve", unit_id=str(change.unit_id)
+        )
+    ):
+        errors.append(_("The change authority no longer has permission."))
+    return errors
+
+
+def ensure_change_review(change):
+    if (
+        change.operational_class != "EMERGENCY"
+        and change.status != "FAILED"
+        and not change.release_stages.filter(state__in=["FAILED", "ROLLED_BACK"]).exists()
+    ):
+        return None
+    review, _created = ChangeReview.objects.get_or_create(
+        change=change,
+        defaults={
+            "title": change.title,
+            "unit": change.unit,
+            "owner": change.owner,
+            "due_date": change.review_due or timezone.localdate() + timedelta(days=2),
+        },
+    )
+    return review
+
+
+def consolidate_change(change):
+    from governance.models import ChangeAssessment
+
+    change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+    stages = change.release_stages.filter(required=True)
+    if (
+        change.status == "APPROVED"
+        and stages.exists()
+        and not stages.exclude(state__in=["ACCEPTED", "FAILED", "ROLLED_BACK"]).exists()
+    ):
+        change.status = (
+            "FAILED" if stages.filter(state__in=["FAILED", "ROLLED_BACK"]).exists() else "IMPLEMENTED"
+        )
+        change.save(update_fields=["status", "updated_at"])
+        record_transition(change, None, "CONSOLIDATE", metadata={"outcome": change.status})
+    ensure_change_review(change)
+
+
+@transaction.atomic
+def verify_record(*, actor, record, notes, effective=True):
+    record = type(record).objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "review")
+    if actor.pk == record.owner_id or not notes.strip():
+        raise ValidationError(_("Verification requires an independent reviewer and evidence."))
+    if isinstance(record, ChangeReview):
+        if record.verified_at:
+            raise ValidationError(_("This review is already complete."))
+        if record.change.status not in {"IMPLEMENTED", "FAILED", "CANCELLED"}:
+            raise ValidationError(_("Complete the change before its post-change review."))
+        record.evidence = notes.strip()
+    else:
+        record.verification, record.effective = notes.strip(), effective
+    record.verified_by, record.verified_at = actor, timezone.now()
+    record.save()
+    record_transition(record, actor, "VERIFY", metadata={"effective": effective, "evidence": notes})
+    return record
+
+
+@transaction.atomic
+def ingest_observation(*, actor, values):
+    from governance.models import IndicatorMeasurement
+
+    agreement = ServiceAgreement.objects.select_for_update().get(pk=values["agreement"].pk)
+    record = ServiceObservation(**values)
+    require(actor, record, "create")
+    if not agreement.approved_at:
+        raise ValidationError(_("Measurements require an approved agreement."))
+    if record.period_start.date() < agreement.valid_from or record.period_end.date() > agreement.valid_until:
+        raise ValidationError(_("The measurement period is outside the agreement validity."))
+    record.digest = digest({k: getattr(v, "pk", v) for k, v in values.items()})
+    prior = ServiceObservation.objects.filter(
+        unit=record.unit, source=record.source, external_id=record.external_id
+    ).first()
+    if prior:
+        if prior.digest != record.digest:
+            raise ValidationError(_("This source event was already received with different content."))
+        return prior
+    record.save()
+    if record.quality == "COMPLETE":
+        measurement = IndicatorMeasurement(
+            indicator=agreement.indicator,
+            period_start=record.period_start.date(),
+            period_end=record.period_end.date(),
+            actual_value=record.availability,
+            source_reference=f"{record.source}:{record.external_id}"[:180],
+            notes=record.evidence,
+            measured_by=actor,
+        )
+        measurement.full_clean()
+        measurement.save()
+        record.measurement = measurement
+        record.save()
+    breach = (
+        (record.availability is not None and record.availability < agreement.availability_target)
+        or (record.response_minutes is not None and record.response_minutes > agreement.response_minutes)
+        or (
+            record.resolution_minutes is not None and record.resolution_minutes > agreement.resolution_minutes
+        )
+    )
+    if breach:
+        ServiceImprovement.objects.get_or_create(
+            source_key=f"observation:{record.pk}",
+            defaults={
+                "title": _("Investigate service level breach"),
+                "unit": record.unit,
+                "owner": agreement.owner,
+                "service": agreement.service,
+                "observation": record,
+                "due_date": timezone.localdate() + timedelta(days=7),
+                "expected_result": _("Restore the agreed service level and verify effectiveness."),
+            },
+        )
+    record_transition(record, actor, "RECEIVE", metadata={"source": record.source, "digest": record.digest})
+    return record
+
+
+def schedule_reviews():
+    today = timezone.localdate()
+    for model, field in (
+        (ChangePolicy, "review_due"),
+        (ChangeReview, "due_date"),
+        (ServiceImprovement, "due_date"),
+    ):
+        records = model.objects.filter(**{f"{field}__lte": today})
+        if model is ChangePolicy:
+            records = records.filter(approved_at__isnull=False, revoked_at__isnull=True)
+        elif model is ServiceImprovement:
+            records = records.exclude(effective=True)
+        else:
+            records = records.filter(verified_at__isnull=True)
+        for record in records:
+            notify(
+                record.owner,
+                key=f"service-review:{record._meta.model_name}:{record.pk}:{today}",
+                title=_("Service governance review due"),
+                message=record.title,
+                link="/management/service-management/",
+            )
+    for practice in ProcessPractice.objects.all():
+        assessed_on = (
+            practice.assessments.order_by("-assessed_on").values_list("assessed_on", flat=True).first()
+        )
+        due = (assessed_on or practice.created_at.date()) + timedelta(days=practice.review_interval_days)
+        if due <= today:
+            notify(
+                practice.owner,
+                key=f"process-practice-review:{practice.pk}:{due}",
+                title=_("Service governance review due"),
+                message=practice.title,
+                link=f"/management/service-management/practices/{practice.pk}/",
+            )
+    return {"date": str(today)}
+
+
+@transaction.atomic
+def create_improvement_task(*, actor, record):
+    from work.services import create_task
+
+    record = ServiceImprovement.objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "update")
+    if record.effective is True:
+        raise ValidationError(_("This improvement is already verified."))
+    if not record.task_id:
+        record.task = create_task(
+            actor=actor,
+            title=record.title,
+            assignee=record.owner,
+            project=record.project,
+            unit=record.unit,
+            description=record.expected_result,
+            due_date=record.due_date,
+        )
+        record.save()
+        record_transition(record, actor, "CREATE_TASK", metadata={"task": str(record.task_id)})
+    return record
+
+
+@transaction.atomic
+def observe_configuration(*, actor, values):
+    from governance.release_models import DeploymentState
+    from governance.services.releases import lock_releases
+
+    lock_releases()
+    record = ConfigurationObservation(**values)
+    require(actor, record, "create")
+    previous = ConfigurationObservation.objects.filter(
+        unit=record.unit, source=record.source, external_id=record.external_id
+    ).first()
+    if previous:
+        if any(getattr(previous, name) != value for name, value in values.items()):
+            raise ValidationError(_("This source event was already received with different content."))
+        return previous
+    record.deployment = DeploymentState.objects.select_for_update().get(pk=record.deployment_id)
+    record.expected_version_id = record.deployment.installed_id
+    record.drift = record.observed_version_id != record.expected_version_id
+    record.save()
+    if record.drift:
+        ServiceImprovement.objects.get_or_create(
+            source_key=f"configuration:{record.pk}",
+            defaults={
+                "title": _("Reconcile observed configuration"),
+                "owner": record.owner,
+                "unit": record.unit,
+                "expected_result": record.evidence,
+                "due_date": timezone.localdate() + timedelta(days=2),
+            },
+        )
+    record_transition(record, actor, "OBSERVE_CONFIGURATION", metadata={"drift": record.drift})
+    return record
+
+
+def queue_execution_evidence(operation):
+    from core.models import BackgroundJob
+
+    for collection in ExecutionEvidenceCollection.objects.filter(stage=operation.stage, enabled=True):
+        BackgroundJob.enqueue(
+            "service_management.collect_evidence",
+            {"collection_id": str(collection.pk), "execution_id": str(operation.pk)},
+            unique_key=f"execution-evidence:{collection.pk}:{operation.pk}",
+        )
+    if operation.action == "DEPLOY" and operation.state == "FAILED" and operation.stage.change_id:
+        policy = operation.stage.change.policy
+        if policy and policy.automatic_rollback:
+            BackgroundJob.enqueue(
+                "service_management.rollback",
+                {"execution_id": str(operation.pk)},
+                unique_key=f"policy-rollback:{operation.pk}",
+            )
+
+
+@transaction.atomic
+def collect_execution_evidence(collection_id, execution_id):
+    from django.conf import settings
+
+    from compliance.services.evidence import create_evidence
+    from governance.service_management_models import CollectedExecutionEvidence
+    from governance.services.releases import require as require_release
+    from integrations.release_models import ReleaseExecution
+
+    collection = ExecutionEvidenceCollection.objects.select_for_update().get(pk=collection_id, enabled=True)
+    operation = ReleaseExecution.objects.get(pk=execution_id, stage=collection.stage)
+    previous = CollectedExecutionEvidence.objects.filter(collection=collection, execution=operation).first()
+    if previous:
+        return {"evidence_id": str(previous.evidence_id)}
+    require_release(collection.owner, "governance.release_execution.manage", "read", collection.unit_id)
+    if operation.state not in {"SUCCEEDED", "FAILED"} or not operation.result:
+        raise ValidationError(_("Evidence collection requires a confirmed execution result."))
+    assessment = collection.test_execution.assessment
+    evidence_context = {
+        "execution": str(operation.pk),
+        "action": operation.action,
+        "destination": operation.payload.get("destination"),
+        "items": [
+            {
+                "item_key": item["item_key"],
+                "version_id": item.get("version_id"),
+                "sha256": item.get("sha256") or item.get("artifact", {}).get("sha256"),
+            }
+            for item in operation.payload.get("items", [])
+        ],
+        "result": operation.result,
+    }
+    evidence_digest = digest(evidence_context)
+    evidence = create_evidence(
+        actor=collection.owner,
+        program=assessment.campaign.program,
+        assessment=assessment,
+        test_execution=collection.test_execution,
+        title=collection.title,
+        description=json.dumps(
+            {**evidence_context, "sha256": evidence_digest},
+            ensure_ascii=False,
+        ),
+        url=settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+        + f"/management/releases/records/stages/{collection.stage_id}/",
+    )
+    CollectedExecutionEvidence.objects.create(
+        collection=collection, execution=operation, evidence=evidence, digest=evidence_digest
+    )
+    return {"evidence_id": str(evidence.pk)}
+
+
+def continuity_improvement(exercise, actor):
+    if (
+        exercise.outcome not in {"PARTIAL", "FAILED"}
+        and exercise.met_rto is not False
+        and exercise.met_rpo is not False
+    ):
+        return None
+    item, _created = ServiceImprovement.objects.get_or_create(
+        source_key=f"continuity:{exercise.pk}",
+        defaults={
+            "title": _("Investigate continuity deviation"),
+            "unit": exercise.plan.unit,
+            "owner": exercise.led_by,
+            "service": exercise.plan.service,
+            "continuity_exercise": exercise,
+            "expected_result": exercise.corrective_actions
+            or _("Restore recovery objectives and verify them in a new exercise."),
+            "due_date": exercise.action_due or timezone.localdate() + timedelta(days=7),
+        },
+    )
+    record_transition(item, actor, "CONTINUITY_DEVIATION", metadata={"exercise": str(exercise.pk)})
+    return item
+
+
+@transaction.atomic
+def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, recommendation, notes):
+    from governance.models import Contract, ContractPerformanceReview, IndicatorMeasurement
+    from governance.services.oversight import CONTRACT_WRITE_ROLES, _contract_review_totals, _require_action
+
+    require(actor, agreement, "read")
+    if (
+        not agreement.approved_at
+        or not agreement.contract_id
+        or not reference_month
+        or gross_amount is None
+        or not notes.strip()
+    ):
+        raise ValidationError(
+            _(
+                "Select an approved contracted agreement and provide the month, gross amount and review rationale."
+            )
+        )
+    _require_action(actor, CONTRACT_WRITE_ROLES, "create", agreement.unit_id)
+    Contract.objects.select_for_update().get(pk=agreement.contract_id)
+    measurements = IndicatorMeasurement.objects.filter(
+        serviceobservation__agreement=agreement,
+        state="APPROVED",
+        indicator__contract_id=agreement.contract_id,
+        period_end__year=reference_month.year,
+        period_end__month=reference_month.month,
+    )
+    if not measurements.exists():
+        raise ValidationError(
+            _("Approve contract-linked service measurements before preparing the contractual review.")
+        )
+    if ContractPerformanceReview.objects.filter(
+        contract=agreement.contract, reference_month=reference_month
+    ).exists():
+        raise ValidationError(
+            _("A review already exists for this contract and month. Open the existing review.")
+        )
+    review = ContractPerformanceReview(
+        contract=agreement.contract,
+        reference_month=reference_month,
+        prepared_by=actor,
+        gross_amount=gross_amount,
+        summary=notes.strip(),
+        recommendation=recommendation,
+    )
+    review.full_clean()
+    review.save()
+    review.measurements.set(measurements)
+    _contract_review_totals(review)
+    record_transition(review, actor, "PREPARE_FROM_SERVICE", metadata={"agreement": str(agreement.pk)})
+    return review

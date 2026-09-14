@@ -428,6 +428,9 @@ def stage_snapshot(stage):
         "required": stage.required,
         "versions": sorted(str(v.pk) for v in stage_versions(stage)),
         "deliveries": delivery_fingerprint(stage),
+        **({"activation_required": True} if stage.activation_required else {}),
+        **({"acceptance_owner": stage.acceptance_owner_id} if stage.acceptance_owner_id else {}),
+        **({"support_instructions": stage.support_instructions} if stage.support_changed else {}),
     }
 
 
@@ -507,6 +510,16 @@ def readiness(stage, *, execution=False, actor=None):
     except ValidationError as exc:
         errors.extend(exc.messages)
     errors.extend(delivery_blockers(stage))
+    if stage.support_changed and not stage.support_instructions.strip():
+        errors.append(gettext("Record updated support instructions before delivery."))
+    if stage.activation_required and not (
+        stage.executor.protocol_version == 2 and stage.executor.supports_activation
+    ):
+        errors.append(gettext("Select an executor supporting external activation."))
+    if stage.change_id and stage.change.status == "APPROVED":
+        from governance.services.service_management import authorization_blockers
+
+        errors.extend(authorization_blockers(stage.change))
     if stage.target.environment == DeploymentTarget.Environment.PRODUCTION:
         change = stage.change
         if not change or change.status != "APPROVED":
@@ -665,7 +678,11 @@ def accept_stage(*, actor, stage, notes):
     lock_releases()
     stage = ReleaseStage.objects.select_for_update().select_related("release", "target").get(pk=stage.pk)
     require(actor, RELEASE_CAP, "approve", stage.unit_id)
-    if actor.pk != stage.release.owner_id or stage.state != ReleaseStage.State.DEPLOYED or not notes.strip():
+    if (
+        actor.pk != (stage.acceptance_owner_id or stage.release.owner_id)
+        or stage.state != ReleaseStage.State.DEPLOYED
+        or not notes.strip()
+    ):
         raise ValidationError(
             gettext("The person responsible shall record the acceptance of an implemented step.")
         )
@@ -673,6 +690,12 @@ def accept_stage(*, actor, stage, notes):
     errors = delivery_blockers(stage) + version_readiness(versions, on_date=timezone.localdate(), actor=actor)
     if errors:
         raise ValidationError(errors)
+    if stage.activation_required:
+        stage.functional_accepted_at = timezone.now()
+        stage.accepted_by, stage.acceptance_notes = actor, notes.strip()
+        stage.save()
+        event(stage.release, actor, "FUNCTIONAL_ACCEPTANCE", notes, stage)
+        return stage
     states = state_map(stage.target)
     proposed = {key: row.available for key, row in states.items() if row.confirmed_at and row.available}
     proposed.update({v.target_key: v for v in versions})
@@ -692,6 +715,10 @@ def accept_stage(*, actor, stage, notes):
     ):
         project_catalog(versions)
     event(stage.release, actor, "ACCEPTED", notes, stage)
+    if stage.change_id:
+        from governance.services.service_management import consolidate_change
+
+        consolidate_change(stage.change)
     release = stage.release
     if (
         not release.stages.filter(required=True).exclude(state="ACCEPTED").exists()
@@ -795,6 +822,10 @@ def validate_rollback(stage, actor):
 @audit_artifact_failures
 @transaction.atomic
 def start_execution(*, actor, stage, action="DEPLOY", notes=""):
+    if action in {"ACTIVATE", "DEACTIVATE"}:
+        from governance.services.release_activation import start_activation
+
+        return start_activation(actor=actor, stage=stage, action=action, notes=notes)
     from integrations.release_models import ReleaseExecution
 
     lock_releases()
@@ -869,7 +900,7 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
     if not callback_base:
         raise ValidationError(gettext("Set up the public callback URL for releases."))
     operation.payload = {
-        "schema_version": 1,
+        "schema_version": stage.executor.protocol_version,
         "operation_id": str(operation.pk),
         "release_id": str(stage.release_id),
         "stage_id": str(stage.pk),

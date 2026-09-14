@@ -6782,6 +6782,30 @@ class ChangeStatus(models.TextChoices):
 
 
 class ChangeAssessment(TimeStampedUUIDModel):
+    operational_class = models.CharField(
+        max_length=12,
+        choices=[
+            ("NORMAL", gettext_lazy("Normal")),
+            ("STANDARD", gettext_lazy("Standard")),
+            ("EMERGENCY", gettext_lazy("Emergency")),
+        ],
+        default="NORMAL",
+        verbose_name=gettext_lazy("Operational classification"),
+    )
+    policy = models.ForeignKey(
+        "governance.ChangePolicy",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Change policy"),
+    )
+    authorization_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+    precondition_evidence = models.TextField(blank=True, verbose_name=gettext_lazy("Precondition evidence"))
+    test_evidence = models.TextField(blank=True, verbose_name=gettext_lazy("Test evidence"))
+    emergency_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Emergency justification"))
+    review_due = models.DateField(
+        null=True, blank=True, verbose_name=gettext_lazy("Post-change review deadline")
+    )
     external_reference = models.CharField(
         max_length=80,
         blank=True,
@@ -6892,6 +6916,10 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.external_reference = self.external_reference.strip().upper()
+        if self.policy_id and self.policy.unit_id != self.unit_id:
+            raise ValidationError({"policy": gettext("The policy belongs to another unit.")})
+        if self.operational_class == "STANDARD" and not self.policy_id:
+            raise ValidationError({"policy": gettext("Select a standard change and its policy.")})
         _validate_reference(
             self.change_type if self.change_type_id else None, ReferenceValueKind.CHANGE_TYPE, "change_type"
         )
@@ -8074,4 +8102,18 @@ from .release_models import (  # noqa: E402, F401
     StageItem,
     TechnicalDocument,
     VersionDependency,
+)
+from .service_management_models import (  # noqa: E402, F401
+    ChangeAuthorization,
+    ChangePolicy,
+    ChangeReview,
+    CollectedExecutionEvidence,
+    ConfigurationObservation,
+    ExecutionEvidenceCollection,
+    ProcessCapabilityAssessment,
+    ProcessPractice,
+    ServiceAgreement,
+    ServiceBenefit,
+    ServiceImprovement,
+    ServiceObservation,
 )

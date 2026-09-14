@@ -36687,3 +36687,690 @@ msgstr "Selecione as versões e os lançamentos para os quais este projeto contr
 
 msgid "Link this item without a version"
 msgstr "Vincular este item sem uma versão"
+
+msgid "A dated operational record requires a source update timestamp."
+msgstr "Um registro operacional datado exige a data de atualização na origem."
+
+msgid "A review already exists for this contract and month. Open the existing review."
+msgstr "Já existe uma avaliação para este contrato e mês. Abra a avaliação existente."
+
+msgid "A revoked policy cannot be restored."
+msgstr "Uma política revogada não pode ser restaurada."
+
+msgid "Acceptance owner"
+msgstr "Responsável pelo aceite"
+
+msgid "Action recorded."
+msgstr "Ação registrada."
+
+msgid "Activate"
+msgstr "Ativar"
+
+msgid "Activate for users"
+msgstr "Ativar para os usuários"
+
+msgid "Activation is outside the authorized window."
+msgstr "A ativação está fora da janela autorizada."
+
+msgid "Activation requires an approved change."
+msgstr "A ativação exige uma mudança aprovada."
+
+msgid "Activation requires executor protocol version 2."
+msgstr "A ativação exige a versão 2 do protocolo do executor."
+
+msgid "All recorded history in your authorized scope. Missing observations are not counted as success."
+msgstr "Todo o histórico registrado no seu escopo autorizado. Ausência de medições não conta como sucesso."
+
+msgid "Allowed scope"
+msgstr "Escopo permitido"
+
+msgid "Applicability rationale"
+msgstr "Justificativa de aplicabilidade"
+
+msgid "Approval requires an independent authority."
+msgstr "A aprovação exige uma autoridade independente."
+
+msgid "Approve a policy with current validity and review date."
+msgstr "Aprove uma política com vigência e data de revisão atuais."
+
+msgid "Approve contract-linked service measurements before preparing the contractual review."
+msgstr "Aprove as medições de serviço vinculadas ao contrato antes de preparar a avaliação contratual."
+
+msgid "Approved agreements are immutable; create another revision."
+msgstr "Acordos aprovados são imutáveis; crie outra revisão."
+
+msgid "Approved policies are immutable; create another revision."
+msgstr "Políticas aprovadas são imutáveis; crie outra revisão."
+
+msgid "Approved revisions are immutable."
+msgstr "Revisões aprovadas são imutáveis."
+
+msgid "Assessment criteria"
+msgstr "Critérios de avaliação"
+
+msgid "Assessment date"
+msgstr "Data da avaliação"
+
+msgid "Assessment rationale"
+msgstr "Justificativa da avaliação"
+
+msgid "Audience"
+msgstr "Público"
+
+msgid "Authorization history is immutable."
+msgstr "O histórico de autorizações é imutável."
+
+msgid "Authorization policy"
+msgstr "Política de autorização"
+
+msgid "Authorization to availability (hours)"
+msgstr "Da autorização à disponibilização (horas)"
+
+msgid "Authorize automatic rollback"
+msgstr "Autorizar reversão automática"
+
+msgid "Authorized by the approved standard change policy."
+msgstr "Autorizada pela política aprovada de mudança padrão."
+
+msgid "Automatic rollback has not been authorized."
+msgstr "A reversão automática não foi autorizada."
+
+msgid "Automation mode"
+msgstr "Modo de automação"
+
+msgid "Availability (%)"
+msgstr "Disponibilidade (%)"
+
+msgid "Availability confirmed by the executor."
+msgstr "Disponibilidade confirmada pelo executor."
+
+msgid "Calculation method"
+msgstr "Método de cálculo"
+
+msgid "Capability assessments are immutable; record a new assessment."
+msgstr "Avaliações de capacidade são imutáveis; registre uma nova avaliação."
+
+msgid "Change policies"
+msgstr "Políticas de mudança"
+
+msgid "Change policy"
+msgstr "Política de mudança"
+
+msgid "Complete"
+msgstr "Completa"
+
+msgid "Complete all mandatory release stages before closing the change."
+msgstr "Conclua todas as etapas obrigatórias do lançamento antes de encerrar a mudança."
+
+msgid "Complete measurements (%)"
+msgstr "Medições completas (%)"
+
+msgid "Complete observations require all three measurements."
+msgstr "Observações completas exigem as três medições."
+
+msgid "Complete the change before its post-change review."
+msgstr "Conclua a mudança antes da avaliação posterior."
+
+msgid "Configuration observations"
+msgstr "Observações de configuração"
+
+msgid "Configuration observations are immutable."
+msgstr "Observações de configuração são imutáveis."
+
+msgid "Configure an active operational owner with permission in the projection unit."
+msgstr "Configure um responsável operacional ativo com permissão na unidade da projeção."
+
+msgid "Configure the release callback URL."
+msgstr "Configure a URL de retorno dos lançamentos."
+
+msgid "Confirm incident association"
+msgstr "Confirmar associação do incidente"
+
+msgid "Confirmed associated incidents"
+msgstr "Incidentes associados confirmados"
+
+msgid "Continual improvement"
+msgstr "Melhoria contínua"
+
+msgid "Create execution task"
+msgstr "Criar tarefa de execução"
+
+msgid "Create record"
+msgstr "Criar registro"
+
+msgid "Current capability"
+msgstr "Capacidade atual"
+
+msgid "Data quality"
+msgstr "Qualidade dos dados"
+
+msgid "Deactivate"
+msgstr "Desativar"
+
+msgid "Deactivate for users"
+msgstr "Desativar para os usuários"
+
+msgid "Describe the supporting supplier commitment."
+msgstr "Descreva o compromisso de suporte do fornecedor."
+
+msgid "Due date"
+msgstr "Prazo"
+
+msgid "Effective"
+msgstr "Eficaz"
+
+msgid "Effective improvements (%)"
+msgstr "Melhorias eficazes (%)"
+
+msgid "Effectiveness evidence"
+msgstr "Evidência de eficácia"
+
+msgid "Emergency changes require a reason and a post-change review deadline."
+msgstr "Mudanças emergenciais exigem justificativa e prazo para avaliação posterior."
+
+msgid "Emergency justification"
+msgstr "Justificativa de emergência"
+
+msgid "Entry criteria"
+msgstr "Critérios de entrada"
+
+msgid "Evidence collection requires a confirmed execution result."
+msgstr "A coleta de evidências exige um resultado de execução confirmado."
+
+msgid "Execution evidence collection"
+msgstr "Coleta de evidências de execução"
+
+msgid "Exit criteria"
+msgstr "Critérios de saída"
+
+msgid "Expected analysis result"
+msgstr "Resultado esperado da análise"
+
+msgid "Expected benefit"
+msgstr "Benefício esperado"
+
+msgid "External activation required"
+msgstr "Exige ativação externa"
+
+msgid "Failed changes (%)"
+msgstr "Mudanças com falha (%)"
+
+msgid "Framework version"
+msgstr "Versão do referencial"
+
+msgid "Further improvement required"
+msgstr "Exige melhoria adicional"
+
+msgid "GLPI operations"
+msgstr "Operação no GLPI"
+
+msgid "Incident"
+msgstr "Incidente"
+
+msgid "Incomplete"
+msgstr "Incompleta"
+
+msgid "Integrated improvement queue"
+msgstr "Fila integrada de melhorias"
+
+msgid "Invalid agreement validity."
+msgstr "Vigência do acordo inválida."
+
+msgid "Invalid operational record type or identifier."
+msgstr "Tipo ou identificador do registro operacional inválido."
+
+msgid "Investigate continuity deviation"
+msgstr "Investigar desvio de continuidade"
+
+msgid "Investigate service level breach"
+msgstr "Investigar descumprimento do nível de serviço"
+
+msgid "Knowledge or known error URL"
+msgstr "URL de conhecimento ou erro conhecido"
+
+msgid "Latest measurement"
+msgstr "Última medição"
+
+msgid "Maximum duration (minutes)"
+msgstr "Duração máxima (minutos)"
+
+msgid "Maximum risk score"
+msgstr "Pontuação máxima de risco"
+
+msgid "Maximum uses"
+msgstr "Limite de utilizações"
+
+msgid "Measurements require an approved agreement."
+msgstr "Medições exigem um acordo aprovado."
+
+msgid "No records. Configure the service responsibilities and policies to begin."
+msgstr "Nenhum registro. Configure as responsabilidades e políticas do serviço para começar."
+
+msgid "Observations are immutable; submit a new source event."
+msgstr "Observações são imutáveis; envie um novo evento de origem."
+
+msgid "Observe"
+msgstr "Observar"
+
+msgid "Observed at"
+msgstr "Observado em"
+
+msgid "Only policies can be revoked."
+msgstr "Somente políticas podem ser revogadas."
+
+msgid "Operational analysis rules"
+msgstr "Regras de análise operacional"
+
+msgid "Operational classification"
+msgstr "Classificação operacional"
+
+msgid "Operational governance"
+msgstr "Governança operacional"
+
+msgid "Operational integration requires both a unit and an owner."
+msgstr "A integração operacional exige uma unidade e um responsável."
+
+msgid "Operational projection owner"
+msgstr "Responsável pela projeção operacional"
+
+msgid "Operational projection unit"
+msgstr "Unidade da projeção operacional"
+
+msgid "Operational rules require positive periods and occurrence counts."
+msgstr "Regras operacionais exigem períodos e quantidades de ocorrências positivos."
+
+msgid "Period end"
+msgstr "Fim do período"
+
+msgid "Period start"
+msgstr "Início do período"
+
+msgid "Planning review"
+msgstr "Avaliação do planejamento"
+
+msgid "Policy evaluation recorded."
+msgstr "Avaliação da política registrada."
+
+msgid "Policy targets must belong to the same unit."
+msgstr "Os alvos da política devem pertencer à mesma unidade."
+
+msgid "Post-change review deadline"
+msgstr "Prazo da avaliação posterior à mudança"
+
+msgid "Post-change reviews"
+msgstr "Avaliações posteriores às mudanças"
+
+msgid "Precondition evidence"
+msgstr "Evidência das pré-condições"
+
+msgid "Preconditions"
+msgstr "Pré-condições"
+
+msgid "Prepare contractual review"
+msgstr "Preparar avaliação contratual"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Problem"
+msgstr "Problema"
+
+msgid "Process capability"
+msgstr "Capacidade dos processos"
+
+msgid "Process practices"
+msgstr "Práticas dos processos"
+
+msgid "Production requires an approved change."
+msgstr "Produção exige uma mudança aprovada."
+
+msgid "Protocol version"
+msgstr "Versão do protocolo"
+
+msgid "Queued"
+msgstr "Na fila"
+
+msgid "Reason and evidence"
+msgstr "Justificativa e evidência"
+
+msgid "Reconcile observed configuration"
+msgstr "Reconciliar configuração observada"
+
+msgid "Record evidence of preconditions and successful tests."
+msgstr "Registre evidências das pré-condições e dos testes bem-sucedidos."
+
+msgid "Record functional acceptance"
+msgstr "Registrar aceite funcional"
+
+msgid "Record functional acceptance before activation."
+msgstr "Registre o aceite funcional antes da ativação."
+
+msgid "Record updated support instructions before delivery."
+msgstr "Registre instruções de suporte atualizadas antes da entrega."
+
+msgid "Refer a problem or request to a visible change in the same unit."
+msgstr "Encaminhe um problema ou solicitação para uma mudança visível na mesma unidade."
+
+msgid "Reference code"
+msgstr "Código de referência"
+
+msgid "Release planning changed after authorization."
+msgstr "O planejamento do lançamento mudou após a autorização."
+
+msgid "Required tests"
+msgstr "Testes obrigatórios"
+
+msgid "Resolution (minutes)"
+msgstr "Resolução (minutos)"
+
+msgid "Resolution target (minutes)"
+msgstr "Meta de resolução (minutos)"
+
+msgid "Resolve conflicting changes before automatic authorization."
+msgstr "Resolva conflitos entre mudanças antes da autorização automática."
+
+msgid "Response (minutes)"
+msgstr "Resposta (minutos)"
+
+msgid "Response target (minutes)"
+msgstr "Meta de resposta (minutos)"
+
+msgid "Responsibilities, evidence and results across the service lifecycle."
+msgstr "Responsabilidades, evidências e resultados ao longo do ciclo de vida do serviço."
+
+msgid "Restore recovery objectives and verify them in a new exercise."
+msgstr "Restabeleça os objetivos de recuperação e verifique-os em um novo exercício."
+
+msgid "Restore the agreed service level and verify effectiveness."
+msgstr "Restabeleça o nível de serviço acordado e verifique a eficácia."
+
+msgid "Restricted record"
+msgstr "Registro restrito"
+
+msgid "Review date"
+msgstr "Data de revisão"
+
+msgid "Review deadline"
+msgstr "Prazo de revisão"
+
+msgid "Review interval (days)"
+msgstr "Intervalo de revisão (dias)"
+
+msgid "Revocation requires an approved policy and a reason."
+msgstr "A revogação exige uma política aprovada e uma justificativa."
+
+msgid "Revoke policy"
+msgstr "Revogar política"
+
+msgid "Rollback plan"
+msgstr "Plano de reversão"
+
+msgid "Select a candidate deployment and explain the confirmed association."
+msgstr "Selecione uma implantação candidata e explique a associação confirmada."
+
+msgid "Select a confirmed stage and record the operation reason."
+msgstr "Selecione uma etapa confirmada e registre a justificativa da operação."
+
+msgid "Select a problem from the same GLPI connection."
+msgstr "Selecione um problema da mesma conexão GLPI."
+
+msgid "Select a service agreement."
+msgstr "Selecione um acordo de serviço."
+
+msgid "Select a standard change and its policy."
+msgstr "Selecione uma mudança padrão e sua política."
+
+msgid "Select an active owner."
+msgstr "Selecione um responsável ativo."
+
+msgid "Select an agreement for the linked service."
+msgstr "Selecione um acordo para o serviço vinculado."
+
+msgid "Select an approved contracted agreement and provide the month, gross amount and review rationale."
+msgstr "Selecione um acordo aprovado vinculado a contrato e informe o mês, o valor bruto e a justificativa da avaliação."
+
+msgid "Select an approved, active change policy."
+msgstr "Selecione uma política de mudança aprovada e ativa."
+
+msgid "Select an availability indicator expressed as a minimum percentage in this unit."
+msgstr "Selecione um indicador de disponibilidade em percentual mínimo nesta unidade."
+
+msgid "Select an executor supporting external activation."
+msgstr "Selecione um executor que suporte ativação externa."
+
+msgid "Select an explicit scope belonging to the policy unit."
+msgstr "Selecione um escopo explícito pertencente à unidade da política."
+
+msgid "Select an improvement."
+msgstr "Selecione uma melhoria."
+
+msgid "Select an operational record."
+msgstr "Selecione um registro operacional."
+
+msgid "Select records from the same unit."
+msgstr "Selecione registros da mesma unidade."
+
+msgid "Service agreements"
+msgstr "Acordos de serviço"
+
+msgid "Service benefits"
+msgstr "Benefícios dos serviços"
+
+msgid "Service calendar and exclusions"
+msgstr "Calendário do serviço e exclusões"
+
+msgid "Service governance"
+msgstr "Governança de serviços"
+
+msgid "Service governance review due"
+msgstr "Revisão de governança de serviços pendente"
+
+msgid "Service improvement"
+msgstr "Melhoria de serviço"
+
+msgid "Service level compliance (%)"
+msgstr "Cumprimento do nível de serviço (%)"
+
+msgid "Service management"
+msgstr "Gestão de serviços"
+
+msgid "Service measurements"
+msgstr "Medições de serviço"
+
+msgid "Service outcomes"
+msgstr "Resultados dos serviços"
+
+msgid "Source event identifier"
+msgstr "Identificador do evento de origem"
+
+msgid "Standard changes (%)"
+msgstr "Mudanças padrão (%)"
+
+msgid "Supplier commitments"
+msgstr "Compromissos dos fornecedores"
+
+msgid "Support instructions changed"
+msgstr "Instruções de suporte alteradas"
+
+msgid "Supports activation and deactivation"
+msgstr "Suporta ativação e desativação"
+
+msgid "Target capability"
+msgstr "Capacidade pretendida"
+
+msgid "Test evidence"
+msgstr "Evidência dos testes"
+
+msgid "The acceptance authority changed."
+msgstr "O responsável pelo aceite mudou."
+
+msgid "The assessed risk exceeds the policy limit."
+msgstr "O risco avaliado excede o limite da política."
+
+msgid "The authorizing policy is no longer valid."
+msgstr "A política que fundamentou a autorização não está mais vigente."
+
+msgid "The available version no longer matches this stage."
+msgstr "A versão disponível não corresponde mais a esta etapa."
+
+msgid "The change authority no longer has permission."
+msgstr "A autoridade da mudança não possui mais permissão."
+
+msgid "The change context changed; obtain a new authorization."
+msgstr "O contexto da mudança foi alterado; obtenha uma nova autorização."
+
+msgid "The change exceeds the authorized scope."
+msgstr "A mudança excede o escopo autorizado."
+
+msgid "The change has no recorded authorization."
+msgstr "A mudança não possui autorização registrada."
+
+msgid "The change policy has expired or requires review."
+msgstr "A política de mudança venceu ou exige revisão."
+
+msgid "The change window exceeds the policy duration limit."
+msgstr "A janela da mudança excede a duração permitida pela política."
+
+msgid "The change window is outside policy validity."
+msgstr "A janela da mudança está fora da vigência da política."
+
+msgid "The collection owner must be the assessment executor."
+msgstr "O responsável pela coleta deve ser o executor da avaliação."
+
+msgid "The compliance assessment belongs to another unit."
+msgstr "A avaliação de conformidade pertence a outra unidade."
+
+msgid "The deployment belongs to another unit."
+msgstr "A implantação pertence a outra unidade."
+
+msgid "The destination has an unconfirmed operation."
+msgstr "O destino possui uma operação não confirmada."
+
+msgid "The installed version no longer matches this stage."
+msgstr "A versão instalada não corresponde mais a esta etapa."
+
+msgid "The measurement period is outside the agreement validity."
+msgstr "O período da medição está fora da vigência do acordo."
+
+msgid "The measurement period must have a positive duration."
+msgstr "O período da medição deve ter duração positiva."
+
+msgid "The observed version belongs to another catalog item."
+msgstr "A versão observada pertence a outro item do catálogo."
+
+msgid "The operational event contains an invalid date."
+msgstr "O evento operacional contém uma data inválida."
+
+msgid "The operational owner must have service management permission in the selected unit."
+msgstr "O responsável operacional deve ter permissão de gestão de serviços na unidade selecionada."
+
+msgid "The policy authority must be independent of this change."
+msgstr "A autoridade da política deve ser independente desta mudança."
+
+msgid "The policy authority no longer has permission."
+msgstr "A autoridade da política não possui mais permissão."
+
+msgid "The policy belongs to another unit."
+msgstr "A política pertence a outra unidade."
+
+msgid "The policy has not been approved."
+msgstr "A política não foi aprovada."
+
+msgid "The policy usage limit has been reached."
+msgstr "O limite de utilizações da política foi atingido."
+
+msgid "The projection unit cannot change for existing operational records."
+msgstr "A unidade da projeção não pode mudar para registros operacionais existentes."
+
+msgid "The record belongs to another unit."
+msgstr "O registro pertence a outra unidade."
+
+msgid "The release is not authorized."
+msgstr "O lançamento não está autorizado."
+
+msgid "The scope of an approved policy is immutable."
+msgstr "O escopo de uma política aprovada é imutável."
+
+msgid "The unit of an existing record is immutable."
+msgstr "A unidade de um registro existente é imutável."
+
+msgid "This improvement is already verified."
+msgstr "Esta melhoria já foi verificada."
+
+msgid "This record does not have an approval action."
+msgstr "Este registro não possui uma ação de aprovação."
+
+msgid "This record does not have an effectiveness review."
+msgstr "Este registro não possui uma avaliação de eficácia."
+
+msgid "This record is created by its source workflow."
+msgstr "Este registro é criado pelo fluxo de origem."
+
+msgid "This record is immutable; use its review action or create a new assessment."
+msgstr "Este registro é imutável; use a ação de revisão ou crie uma nova avaliação."
+
+msgid "This review is already complete."
+msgstr "Esta avaliação já foi concluída."
+
+msgid "This revision is already approved."
+msgstr "Esta revisão já está aprovada."
+
+msgid "This source already has a linked change."
+msgstr "Esta origem já possui uma mudança vinculada."
+
+msgid "This source event was already received with different content."
+msgstr "Este evento de origem já foi recebido com conteúdo diferente."
+
+msgid "This stage does not support external activation."
+msgstr "Esta etapa não suporta ativação externa."
+
+msgid "Tickets must identify incident or request type."
+msgstr "Os chamados devem identificar o tipo incidente ou solicitação."
+
+msgid "Up to 100 pending records per source. Open the source module for its full history."
+msgstr "Até 100 registros pendentes por origem. Abra o módulo de origem para consultar o histórico completo."
+
+msgid "Updated support instructions"
+msgstr "Instruções de suporte atualizadas"
+
+msgid "Valid from"
+msgstr "Vigente a partir de"
+
+msgid "Validity must end after it starts."
+msgstr "A vigência deve terminar após seu início."
+
+msgid "Verification evidence"
+msgstr "Evidência de verificação"
+
+msgid "Verification recorded"
+msgstr "Verificação registrada"
+
+msgid "Verification requires an independent reviewer and evidence."
+msgstr "A verificação exige um avaliador independente e evidência."
+
+msgid "Verified improvements are immutable."
+msgstr "Melhorias verificadas são imutáveis."
+
+msgid "Verify effectiveness"
+msgstr "Verificar eficácia"
+
+msgid "You do not have permission for this action in this unit."
+msgstr "Você não tem permissão para esta ação nesta unidade."
+
+msgid "Measurement coverage — last 30 days"
+msgstr "Cobertura de medições — últimos 30 dias"
+
+msgid "Supplier availability commitment (%)"
+msgstr "Compromisso de disponibilidade do fornecedor (%)"
+
+msgid "Supplier response commitment (minutes)"
+msgstr "Compromisso de resposta do fornecedor (minutos)"
+
+msgid "Supplier resolution commitment (minutes)"
+msgstr "Compromisso de resolução do fornecedor (minutos)"
+
+msgid "Supplier commitments do not cover all service targets."
+msgstr "Os compromissos do fornecedor não cobrem todas as metas do serviço."
+
+msgid "Create change"
+msgstr "Criar mudança"

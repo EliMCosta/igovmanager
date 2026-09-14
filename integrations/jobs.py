@@ -37,14 +37,19 @@ def sync_connection(payload: dict) -> dict:
     seen_pages = set()
     try:
         client = client_for(connection)
-        for entity_type, item_type in SYNC_RESOURCES:
+        resources = list(SYNC_RESOURCES)
+        if connection.operational_unit_id:
+            resources += [("TICKET", "Ticket"), ("PROBLEM", "Problem"), ("CHANGE", "Change")]
+        for entity_type, item_type in resources:
             start = 0
             while True:
                 if time.monotonic() >= deadline:
                     raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
                 if pages >= settings.GLPI_SYNC_MAX_PAGES:
                     raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
-                items = client.list(item_type, start=start, limit=200)
+                operational = item_type in {"Ticket", "Problem", "Change"} and connection.operational_unit_id
+                read_client = getattr(client, "legacy", client) if operational else client
+                items = read_client.list(item_type, start=start, limit=200)
                 pages += 1
                 fingerprint = (
                     item_type,
@@ -100,6 +105,13 @@ def sync_connection(payload: dict) -> dict:
     return {"processed": processed, "pushed": pushed}
 
 
+@job_handler("glpi.governance_update")
+def governance_update(payload):
+    from integrations.operations import send_governance_update
+
+    return send_governance_update(payload["update_id"])
+
+
 @job_handler("glpi.process_webhook")
 def process_webhook(payload: dict) -> dict:
     event = WebhookEvent.objects.select_related("connection").get(pk=payload["event_id"])
@@ -128,7 +140,12 @@ def process_webhook(payload: dict) -> dict:
         if not event.connection.enabled:
             raise ValidationError(gettext("The connection is disabled."))
         client = client_for(event.connection)
-        incoming = client.get(item_type, external_id)
+        read_client = (
+            getattr(client, "legacy", client)
+            if item_type in {"Ticket", "Problem", "Change"} and event.connection.operational_unit_id
+            else client
+        )
+        incoming = read_client.get(item_type, external_id)
         incoming = {**incoming, "id": incoming.get("id") or external_id}
         mapping = sync_external_item(
             event.connection,

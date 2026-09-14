@@ -2827,7 +2827,22 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
 
 
 class ChangeAssessmentViewSet(ScopedModelViewSet):
-    action_permission_names = {"submit": "execute", "cancel": "execute", "replan": "execute"}
+    @decorators.action(detail=True, methods=["post"], url_path="authorize-standard")
+    def authorize_standard(self, request, pk=None):
+        from governance.services.service_management import authorize_standard
+
+        try:
+            change = authorize_standard(actor=request.user, change=self.get_object())
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(change).data)
+
+    action_permission_names = {
+        "submit": "execute",
+        "cancel": "execute",
+        "replan": "execute",
+        "authorize_standard": "execute",
+    }
     admin_actions = {"reassign"}
     queryset = ChangeAssessment.objects.select_related(
         "unit",

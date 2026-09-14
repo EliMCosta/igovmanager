@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.db.models import (
     Q,
 )
@@ -140,18 +141,67 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         )
         if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
             raise PermissionDenied(gettext("Replan the change before changing the scope or window."))
-    form = ChangeAssessmentForm(request.POST or None, instance=change)
+    source = None
+    initial = {}
+    if not change and request.GET.get("source"):
+        from governance.services.service_management import visible
+        from integrations.operational_models import OperationalRecord
+
+        source = get_object_or_404(
+            visible(request.user, OperationalRecord),
+            pk=request.GET["source"],
+            kind__in=["PROBLEM", "REQUEST"],
+        )
+        if not has_action_capability(
+            request.user, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(source.unit_id)
+        ):
+            raise PermissionDenied
+        if source.change_id:
+            return redirect("management:change-detail", pk=source.change_id)
+        initial = {
+            "title": source.title,
+            "description": source.title + "\n" + source.source_url,
+            "glpi_url": source.source_url,
+            "unit": source.unit_id,
+            "owner": request.user.pk,
+            "requester": request.user.pk,
+        }
+        if source.component_id:
+            initial["target_nodes"] = [source.component_id]
+        elif source.service_id:
+            from governance.models import TopologyNode
+
+            initial["target_nodes"] = list(
+                TopologyNode.objects.filter(service_id=source.service_id).values_list("pk", flat=True)
+            )
+    form = ChangeAssessmentForm(request.POST or None, instance=change, initial=initial)
     _limit_form_units(
         form,
         request.user,
         *CHANGE_WRITE_ROLES,
         action="update" if change else "create",
     )
+    from governance.service_management_models import ChangePolicy
+    from governance.services.service_management import visible
+
+    form.fields["policy"].queryset = visible(request.user, ChangePolicy)
     form.fields["target_nodes"].queryset = scoped_topology_nodes(request.user)
     if request.method == "POST" and form.is_valid():
-        item = form.save()
-        messages.success(request, gettext("Change saved. Execute evaluation to freeze impact."))
-        return redirect("management:change-detail", pk=item.pk)
+        try:
+            with transaction.atomic():
+                if source:
+                    source = type(source).objects.select_for_update().get(pk=source.pk)
+                    if source.change_id:
+                        return redirect("management:change-detail", pk=source.change_id)
+                item = form.save()
+                if source:
+                    from integrations.operations import refer_to_change
+
+                    refer_to_change(actor=request.user, record=source, change=item)
+            messages.success(request, gettext("Change saved. Execute evaluation to freeze impact."))
+            return redirect("management:change-detail", pk=item.pk)
+        except ValidationError as exc:
+            form.add_error(None, exc)
     return render(
         request,
         "management/form.html",
@@ -226,6 +276,12 @@ def change_assess(request: HttpRequest, pk) -> HttpResponse:
         *CHANGE_WRITE_ROLES,
     )
     try:
+        if change.operational_class == "STANDARD":
+            from governance.services.service_management import authorize_standard
+
+            authorize_standard(actor=request.user, change=change)
+            messages.success(request, gettext("Policy evaluation recorded."))
+            return redirect("management:change-detail", pk=change.pk)
         reviewer = _posted_reviewer(
             request,
             roles=CHANGE_REVIEW_ROLES,

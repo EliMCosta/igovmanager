@@ -1,0 +1,154 @@
+"""Confirm external availability independently from installation and functional acceptance."""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import BackgroundJob
+from governance.release_models import Release, ReleaseStage
+from governance.services import releases
+from governance.services.service_management import authorization_blockers, consolidate_change
+from integrations.release_models import ReleaseExecution
+
+
+def validate_activation(stage, actor, action):
+    releases.require(
+        actor,
+        releases.EXECUTE_CAP if action == "ACTIVATE" else releases.ROLLBACK_CAP,
+        "execute",
+        stage.unit_id,
+    )
+    if (
+        not stage.activation_required
+        or not stage.executor.enabled
+        or not stage.executor.supports_activation
+        or stage.executor.protocol_version != 2
+    ):
+        raise ValidationError(_("This stage does not support external activation."))
+    if not stage.functional_accepted_at or not stage.accepted_by_id:
+        raise ValidationError(_("Record functional acceptance before activation."))
+    releases.require(stage.accepted_by, releases.RELEASE_CAP, "approve", stage.unit_id)
+    if stage.accepted_by_id != (stage.acceptance_owner_id or stage.release.owner_id):
+        raise ValidationError(_("The acceptance authority changed."))
+    if action == "ACTIVATE":
+        releases.require(stage.release.approved_by, releases.RELEASE_CAP, "approve", stage.unit_id)
+        if releases.release_snapshot(stage.release) != stage.release.approval_snapshot:
+            raise ValidationError(_("Release planning changed after authorization."))
+        if stage.release.state not in {"APPROVED", "RUNNING"}:
+            raise ValidationError(_("The release is not authorized."))
+        if not stage.planned_start <= timezone.now() < stage.planned_end:
+            raise ValidationError(_("Activation is outside the authorized window."))
+        if stage.change_id:
+            if stage.change.status != "APPROVED":
+                raise ValidationError(_("Activation requires an approved change."))
+            blockers = authorization_blockers(stage.change)
+            if blockers:
+                raise ValidationError(blockers)
+        if stage.target.environment == "PRODUCTION" and not stage.change_id:
+            raise ValidationError(_("Production requires an approved change."))
+    current = releases.state_map(stage.target)
+    proposed = {k: row.available for k, row in current.items() if row.available_id}
+    for version in releases.stage_versions(stage):
+        releases.require_version(actor, version)
+        row = current.get(version.target_key)
+        if not row or row.installed_id != version.pk:
+            raise ValidationError(_("The installed version no longer matches this stage."))
+        if action == "ACTIVATE":
+            proposed[version.target_key] = version
+        else:
+            if row.available_id != version.pk:
+                raise ValidationError(_("The available version no longer matches this stage."))
+            proposed.pop(version.target_key, None)
+    releases.resolve_dependencies(proposed)
+
+
+@transaction.atomic
+def start_activation(*, actor, stage, action, notes):
+    releases.lock_releases()
+    stage = ReleaseStage.objects.select_for_update().get(pk=stage.pk)
+    if stage.state != ("DEPLOYED" if action == "ACTIVATE" else "ACCEPTED") or not notes.strip():
+        raise ValidationError(_("Select a confirmed stage and record the operation reason."))
+    validate_activation(stage, actor, action)
+    if ReleaseExecution.objects.filter(
+        stage__target=stage.target, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+    ).exists():
+        raise ValidationError(_("The destination has an unconfirmed operation."))
+    if not settings.RELEASE_CALLBACK_BASE_URL:
+        raise ValidationError(_("Configure the release callback URL."))
+    operation = ReleaseExecution(
+        stage=stage,
+        executor=stage.executor,
+        action=action,
+        requested_by=actor,
+        bindings={"previous_stage_state": stage.state},
+    )
+    operation.payload = {
+        "schema_version": 2,
+        "operation_id": str(operation.pk),
+        "release_id": str(stage.release_id),
+        "stage_id": str(stage.pk),
+        "action": action,
+        "destination": {
+            "id": str(stage.target_id),
+            "environment": stage.target.environment,
+            "audience": stage.target.audience,
+        },
+        "items": [
+            {"item_key": v.target_key, "version_id": str(v.pk), "sha256": v.sha256}
+            for v in releases.stage_versions(stage)
+        ],
+        "callback_url": settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+        + reverse("release-callback", args=[operation.pk]),
+    }
+    operation.save()
+    stage.state = "RUNNING"
+    stage.save()
+    BackgroundJob.enqueue(
+        "release.dispatch",
+        {"execution_id": str(operation.pk)},
+        unique_key=f"release-execution:{operation.pk}",
+    )
+    releases.event(stage.release, actor, action, notes, stage)
+    return operation
+
+
+def finish_activation(operation, data):
+    stage = operation.stage
+    current = releases.state_map(stage.target)
+    for result in data["items"]:
+        if result["status"] == "SUCCEEDED":
+            row = current[result["item_key"]]
+            row.available_id = result["version_id"] if operation.action == "ACTIVATE" else None
+            row.confirmation_notes = result["evidence"]
+            row.confirmed_at, row.confirmed_by = timezone.now(), operation.requested_by
+            row.save()
+    stage.state = (
+        ("ACCEPTED" if operation.action == "ACTIVATE" else "DEPLOYED")
+        if data["status"] == "SUCCEEDED"
+        else "FAILED"
+    )
+    if stage.state == "ACCEPTED":
+        stage.accepted_at = timezone.now()
+    stage.save()
+    operation.state, operation.result, operation.completed_at = data["status"], data, timezone.now()
+    operation.save()
+    releases.event(stage.release, None, stage.state, _("Availability confirmed by the executor."), stage)
+    from governance.services.service_management import queue_execution_evidence
+
+    queue_execution_evidence(operation)
+    if (
+        stage.state == "ACCEPTED"
+        and stage.target.environment == "PRODUCTION"
+        and stage.target.audience in stage.target.GENERAL_AUDIENCES
+    ):
+        releases.project_catalog(releases.stage_versions(stage))
+    if stage.change_id:
+        consolidate_change(stage.change)
+    if not stage.release.stages.filter(required=True).exclude(state="ACCEPTED").exists():
+        release = stage.release
+        release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
+        release.save()
+    return {"accepted": True}

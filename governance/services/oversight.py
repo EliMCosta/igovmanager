@@ -300,6 +300,10 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
 
 @transaction.atomic
 def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str) -> ChangeAssessment:
+    from governance.services.releases import lock_releases
+    from governance.services.service_management import capture_authorization
+
+    lock_releases()
     change = (
         ChangeAssessment.objects.select_for_update(of=("self",))
         .select_related("decision_reviewer")
@@ -317,6 +321,8 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
     )
     if not notes.strip():
         raise ValidationError(gettext("Record the justification for the decision."))
+    if approve:
+        capture_authorization(change, actor)
     change.status = ChangeStatus.APPROVED if approve else ChangeStatus.REJECTED
     change.decision_by = actor
     change.decision_at = timezone.now()
@@ -345,6 +351,9 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
 
 @transaction.atomic
 def close_change(change, actor, *, outcome, notes):
+    from governance.services.releases import lock_releases
+
+    lock_releases()
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
         raise ValidationError(gettext("The user cannot close changes in this scope."))
@@ -360,6 +369,11 @@ def close_change(change, actor, *, outcome, notes):
     notes = notes.strip()
     if not notes:
         raise ValidationError(gettext("Tell the result or justification of the change."))
+    if (
+        outcome == ChangeStatus.IMPLEMENTED
+        and change.release_stages.filter(required=True).exclude(state="ACCEPTED").exists()
+    ):
+        raise ValidationError(gettext("Complete all mandatory release stages before closing the change."))
     change.status = outcome
     if outcome == ChangeStatus.RETURNED:
         change.returned_by = actor
@@ -368,6 +382,9 @@ def close_change(change, actor, *, outcome, notes):
     else:
         change.implementation_notes = notes
     change.save()
+    from governance.services.service_management import ensure_change_review
+
+    ensure_change_review(change)
     record_transition(
         change, actor, "REPLAN" if outcome == ChangeStatus.RETURNED else outcome, metadata={"notes": notes}
     )
@@ -1238,6 +1255,9 @@ def complete_continuity_exercise(
             "updated_at",
         ]
     )
+    from governance.services.service_management import continuity_improvement
+
+    continuity_improvement(exercise, actor)
     record_transition(exercise, actor, "COMPLETE", metadata={"outcome": outcome})
     return exercise
 

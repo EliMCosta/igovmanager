@@ -138,6 +138,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         "Contract",
         "Ticket",
         "Change",
+        "Problem",
     }
 
     def __init__(self, connection: GLPIConnection):
@@ -553,6 +554,7 @@ class V11GLPIClient(BaseGLPIClient):
         "Software": "Assets/Software",
         "Ticket": "Assistance/Ticket",
         "Change": "Assistance/Change",
+        "Problem": "Assistance/Problem",
     }
     LEGACY_TYPES = {
         "Supplier",

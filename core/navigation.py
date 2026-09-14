@@ -69,6 +69,13 @@ BRANCHES = {
 }
 
 ITEMS = {
+    "service-management": NavigationItem(
+        "service-management",
+        gettext_lazy("Service management"),
+        "management:service-management",
+        "management",
+        icon="services",
+    ),
     "releases": NavigationItem(
         "releases",
         gettext_lazy("Releases"),
@@ -402,6 +409,19 @@ def _routes(
 
 
 _route("management", "dashboard", "dashboard")
+for _service_route in (
+    "service-management",
+    "service-management-list",
+    "service-management-create",
+    "service-management-detail",
+    "service-management-edit",
+):
+    _route(
+        "management",
+        _service_route,
+        "service-management",
+        None if _service_route == "service-management" else gettext_lazy("Service management"),
+    )
 _route("management", "unit-scope-select", "dashboard")
 _route("management", "task-list", "tasks")
 _route("management", "task-create", "tasks", gettext_lazy("New Task"))
@@ -1830,7 +1850,9 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
 
 def management_navigation_state(request, *, compliance_access: bool = False) -> dict[str, object]:
-    resolver_match = getattr(request, "catalog_navigation_match", None) or getattr(request, "resolver_match", None)
+    resolver_match = getattr(request, "catalog_navigation_match", None) or getattr(
+        request, "resolver_match", None
+    )
     if resolver_match is None:
         return _empty_state()
     owner = ROUTES.get((resolver_match.namespace or "", resolver_match.url_name or ""))

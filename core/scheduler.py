@@ -21,6 +21,10 @@ def schedule_periodic_jobs() -> int:
     today = timezone.localdate().isoformat()
     created = 0
     _, was_created = BackgroundJob.enqueue(
+        "service_management.reviews", unique_key=f"service-management-reviews:{today}", priority=44
+    )
+    created += int(was_created)
+    _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",
         priority=40,

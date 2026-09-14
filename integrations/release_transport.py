@@ -47,7 +47,7 @@ class CallbackItemSerializer(serializers.Serializer):
 
 
 class CallbackInputSerializer(serializers.Serializer):
-    schema_version = serializers.ChoiceField(choices=[1])
+    schema_version = serializers.ChoiceField(choices=[1, 2])
     operation_id = serializers.UUIDField()
     event_id = serializers.CharField(max_length=120)
     sequence = serializers.IntegerField(min_value=1)
@@ -112,7 +112,7 @@ def dispatch_release(payload):
         try:
             require(
                 operation.requested_by,
-                EXECUTE_CAP if operation.action == "DEPLOY" else ROLLBACK_CAP,
+                EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,
                 "execute",
                 stage.unit_id,
             )
@@ -136,14 +136,31 @@ def dispatch_release(payload):
                     raise ValidationError(
                         gettext("The facilities have changed since the operation was cleared.")
                     )
+            elif operation.action in {"ACTIVATE", "DEACTIVATE"}:
+                from governance.services.release_activation import validate_activation
+
+                validate_activation(stage, operation.requested_by, operation.action)
             else:
+                if operation.bindings.get("automatic_policy"):
+                    from governance.services.service_management import authorization_blockers
+
+                    policy = stage.change.policy if stage.change_id else None
+                    if (
+                        not policy
+                        or str(policy.pk) != operation.bindings["automatic_policy"]
+                        or not policy.automatic_rollback
+                    ):
+                        raise ValidationError(gettext("Automatic rollback has not been authorized."))
+                    errors = authorization_blockers(stage.change)
+                    if errors:
+                        raise ValidationError(errors)
                 validate_rollback(stage, operation.requested_by)
         except (PermissionDenied, ValidationError) as exc:
             operation.state = "CANCELLED"
             operation.error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
             operation.save()
             stage.state = (
-                operation.bindings["previous_stage_state"] if operation.action == "ROLLBACK" else "BLOCKED"
+                operation.bindings["previous_stage_state"] if operation.action != "DEPLOY" else "BLOCKED"
             )
             stage.blocker = operation.error
             stage.save()
@@ -213,7 +230,9 @@ def apply_callback(*, execution_id, data, digest):
         "items",
     }:
         raise ValidationError(gettext("Invalid callback."))
-    if data.get("schema_version") != 1 or data.get("operation_id") != str(operation.pk):
+    if data.get("schema_version") != operation.payload.get("schema_version", 1) or data.get(
+        "operation_id"
+    ) != str(operation.pk):
         raise ValidationError(gettext("Invalid contract version or operation."))
     event_id, sequence, status = data.get("event_id"), data.get("sequence"), data.get("status")
     if (
@@ -274,6 +293,10 @@ def apply_callback(*, execution_id, data, digest):
         operation.stage.save()
         operation.save()
         return {"accepted": True}
+    if operation.action in {"ACTIVATE", "DEACTIVATE"}:
+        from governance.services.release_activation import finish_activation
+
+        return finish_activation(operation, data)
     stage = operation.stage
     versions = {v.target_key: v for v in stage_versions(stage)}
     current = state_map(stage.target)
@@ -310,6 +333,13 @@ def apply_callback(*, execution_id, data, digest):
     ):
         project_catalog(restored_versions)
     event(stage.release, None, stage.state, gettext("Result confirmed by the executioner."), stage)
+    from governance.services.service_management import queue_execution_evidence
+
+    queue_execution_evidence(operation)
+    if stage.change_id:
+        from governance.services.service_management import consolidate_change
+
+        consolidate_change(stage.change)
     return {"accepted": True}
 
 

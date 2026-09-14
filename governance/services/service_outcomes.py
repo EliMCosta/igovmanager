@@ -1,0 +1,188 @@
+"""Read projections of outcomes and existing improvement workflows."""
+
+from django.db.models import Count, F, Q
+from django.utils.translation import gettext as _
+
+from core.models import CapabilityCode
+from core.permissions import scope_queryset
+from governance.models import ChangeAssessment, PlanningImprovement
+from governance.service_management_models import ServiceImprovement, ServiceObservation
+from governance.services.service_management import visible
+from integrations.operational_models import OperationalRecord
+
+
+def ratio(numerator, denominator):
+    return round(100 * numerator / denominator, 2) if denominator else None
+
+
+def outcomes(actor):
+    changes = scope_queryset(ChangeAssessment.objects.all(), actor)
+    count = changes.aggregate(
+        total=Count("pk"),
+        standard=Count("pk", filter=Q(operational_class="STANDARD")),
+        finished=Count("pk", filter=Q(status__in=["IMPLEMENTED", "FAILED"])),
+        failed=Count("pk", filter=Q(status="FAILED")),
+    )
+    observations = visible(actor, ServiceObservation)
+    complete = observations.filter(quality="COMPLETE")
+    breaches = complete.filter(
+        Q(availability__lt=F("agreement__availability_target"))
+        | Q(response_minutes__gt=F("agreement__response_minutes"))
+        | Q(resolution_minutes__gt=F("agreement__resolution_minutes"))
+    )
+    improvements = visible(actor, ServiceImprovement)
+    operations = scope_queryset(
+        OperationalRecord.objects.all(), actor, capability=CapabilityCode.SERVICES_MANAGE
+    )
+    durations = []
+    for change in (
+        changes.filter(status="IMPLEMENTED").exclude(decision_at=None).prefetch_related("release_stages")
+    ):
+        dates = [s.accepted_at for s in change.release_stages.all() if s.accepted_at]
+        if dates:
+            durations.append(max(0, (max(dates) - change.decision_at).total_seconds() / 3600))
+    return {
+        "changes": count["total"],
+        "standard_percent": ratio(count["standard"], count["total"]),
+        "change_failure_percent": ratio(count["failed"], count["finished"]),
+        "authorization_to_availability_hours": round(sum(durations) / len(durations), 2)
+        if durations
+        else None,
+        "confirmed_incidents": operations.filter(kind="INCIDENT", correlation_confirmed=True).count(),
+        "measurement_coverage_percent": ratio(complete.count(), observations.count()),
+        "agreement_compliance_percent": ratio(complete.count() - breaches.count(), complete.count()),
+        "effective_improvements_percent": ratio(
+            improvements.filter(effective=True).count(), improvements.filter(effective__isnull=False).count()
+        ),
+        "latest_measurement": observations.order_by("-period_end")
+        .values_list("period_end", flat=True)
+        .first(),
+    }
+
+
+def improvement_queue(actor):
+    from compliance.permissions import scoped_findings
+    from governance.grc_models import RiskTreatmentAction
+    from governance.services.planning import scoped_planning_cycles
+
+    rows = []
+    for item in visible(actor, ServiceImprovement).exclude(effective=True).select_related("owner")[:100]:
+        rows.append(
+            {
+                "title": item.title,
+                "origin": _("Service improvement"),
+                "owner": str(item.owner),
+                "due": item.due_date,
+                "url": f"/management/service-management/improvements/{item.pk}/",
+            }
+        )
+    from governance.models import PlanningAction
+    from governance.service_management_api import related_queryset
+
+    cycles = scoped_planning_cycles(actor)
+    for item in PlanningImprovement.objects.filter(
+        review__period__plan_revision__plan__cycle__in=cycles,
+        review__action__in=related_queryset(actor, PlanningAction),
+        completed_at__isnull=True,
+    ).select_related("owner", "review__period")[:100]:
+        rows.append(
+            {
+                "title": item.description,
+                "origin": _("Planning review"),
+                "owner": str(item.owner),
+                "due": item.due_date,
+                "url": f"/management/governance/planning/revisions/{item.review.period.plan_revision_id}/pdca/",
+            }
+        )
+    # Keep finding and risk lifecycle authority in their existing modules.
+    for finding in scoped_findings(actor).filter(risk_disposition="PENDING")[:100]:
+        from django.urls import reverse
+
+        rows.append(
+            {
+                "title": str(finding),
+                "origin": _("Compliance finding"),
+                "owner": str(finding.owner),
+                "due": None,
+                "url": reverse("compliance:finding-detail", args=[finding.pk]),
+            }
+        )
+    from governance.models import GovernanceRisk
+    from work.permissions import task_queryset_for_user
+
+    for action in RiskTreatmentAction.objects.filter(
+        risk__in=scope_queryset(GovernanceRisk.objects.all(), actor),
+        task__in=task_queryset_for_user(actor).exclude(status__in=["DONE", "CANCELLED"]),
+    ).select_related("task")[:100]:
+        rows.append(
+            {
+                "title": action.task.title,
+                "origin": _("Risk treatment"),
+                "owner": str(action.task.assignee or ""),
+                "due": action.task.due_date,
+                "url": f"/management/tasks/{action.task_id}/",
+            }
+        )
+    return rows
+
+
+def agreement_coverage(actor, period_start, period_end):
+    from governance.service_management_models import ServiceAgreement
+
+    rows = []
+    for agreement in visible(actor, ServiceAgreement).filter(
+        approved_at__isnull=False, valid_from__lte=period_end.date(), valid_until__gte=period_start.date()
+    ):
+        from datetime import datetime, time, timedelta
+
+        from django.utils import timezone
+
+        start = max(period_start, timezone.make_aware(datetime.combine(agreement.valid_from, time.min)))
+        end = min(
+            period_end,
+            timezone.make_aware(datetime.combine(agreement.valid_until + timedelta(days=1), time.min)),
+        )
+        observations = visible(actor, ServiceObservation).filter(
+            agreement=agreement, period_start__lt=end, period_end__gt=start
+        )
+        complete = observations.filter(quality="COMPLETE").order_by("period_start")
+        covered_seconds = 0
+        covered_until = start
+        for observation in complete:
+            left, right = max(start, observation.period_start), min(end, observation.period_end)
+            if right > max(left, covered_until):
+                covered_seconds += (right - max(left, covered_until)).total_seconds()
+                covered_until = right
+        coverage_percent = ratio(covered_seconds, (end - start).total_seconds())
+        gaps = []
+        if (
+            agreement.supplier_availability is not None
+            and agreement.supplier_availability < agreement.availability_target
+        ):
+            gaps.append("availability")
+        if (
+            agreement.supplier_response_minutes is not None
+            and agreement.supplier_response_minutes > agreement.response_minutes
+        ):
+            gaps.append("response")
+        if (
+            agreement.supplier_resolution_minutes is not None
+            and agreement.supplier_resolution_minutes > agreement.resolution_minutes
+        ):
+            gaps.append("resolution")
+        rows.append(
+            {
+                "agreement": str(agreement.pk),
+                "title": agreement.title,
+                "period_start": period_start,
+                "period_end": period_end,
+                "quality": "COMPLETE"
+                if coverage_percent == 100
+                else "INCOMPLETE"
+                if observations.exists()
+                else "NO_DATA",
+                "coverage_percent": coverage_percent,
+                "supplier_gaps": gaps,
+            }
+        )
+    return rows

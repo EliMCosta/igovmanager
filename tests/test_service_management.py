@@ -1,0 +1,763 @@
+import hashlib
+import json
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from core.models import RoleAssignment
+from governance.models import ChangeAssessment, ReferenceValue, TopologyNode
+from governance.release_models import DeploymentState
+from governance.service_management_models import ChangePolicy, ServiceImprovement
+from governance.services import service_management as services
+from governance.services.oversight import assess_change, decide_change
+from governance.services.releases import accept_stage, approve_release, start_execution
+from integrations.models import GLPIConnection
+from integrations.operational_models import OperationalRecord
+from integrations.operations import import_record
+from integrations.release_transport import apply_callback
+from tests import test_grc_integration as grc_fixtures
+from tests import test_releases as release_fixtures
+
+catalog_factory = grc_fixtures.catalog_factory
+local_baseline = grc_fixtures.local_baseline
+
+dispatch = release_fixtures.dispatch
+release_actor = release_fixtures.release_actor
+release_reviewer = release_fixtures.release_reviewer
+release_setup = release_fixtures.release_setup
+
+pytestmark = pytest.mark.django_db
+
+
+def make_change(s, unit, **values):
+    record = ChangeAssessment.objects.create(
+        title="Service change",
+        unit=unit,
+        owner=s["actor"],
+        requester=s["actor"],
+        change_type=ReferenceValue.objects.get_or_create(
+            kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+        )[0],
+        planned_start=timezone.now() - timedelta(minutes=1),
+        planned_end=timezone.now() + timedelta(minutes=20),
+        likelihood=1,
+        **values,
+    )
+    record.target_nodes.add(TopologyNode.objects.get(product=s["new"].product))
+    return record
+
+
+def make_policy(s, unit, **values):
+    record = ChangePolicy.objects.create(
+        title="Approved routine",
+        unit=unit,
+        owner=s["actor"],
+        code="ROUTINE",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup verified",
+        test_plan="Health check",
+        rollback_plan="Restore snapshot",
+        review_due=timezone.localdate() + timedelta(days=20),
+        **values,
+    )
+    record.allowed_nodes.add(TopologyNode.objects.get(product=s["new"].product))
+    return services.approve_record(actor=s["reviewer"], record=record)
+
+
+def result(operation, status="SUCCEEDED", event_id="done"):
+    data = {
+        "schema_version": operation.payload["schema_version"],
+        "operation_id": str(operation.pk),
+        "event_id": event_id,
+        "sequence": 1,
+        "status": status,
+        "items": [
+            {
+                "item_key": i["item_key"],
+                "version_id": i["version_id"],
+                "status": status,
+                "evidence": "Confirmed by target",
+            }
+            for i in operation.payload["items"]
+        ],
+    }
+    return apply_callback(
+        execution_id=operation.pk, data=data, digest=hashlib.sha256(json.dumps(data).encode()).hexdigest()
+    )
+
+
+def test_standard_policy_authorizes_only_eligible_occurrence(release_setup, unit):
+    s = release_setup
+    policy = make_policy(s, unit, mode="AUTOMATIC")
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup hash",
+        test_evidence="Passing health check",
+    )
+    authorized = services.authorize_standard(actor=s["actor"], change=change)
+    assert authorized.status == "APPROVED"
+    assert authorized.authorization_snapshot["automatic"] is True
+    assert services.authorization_blockers(authorized) == []
+    another = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="Tests",
+    )
+    with pytest.raises(ValidationError):
+        services.authorize_standard(actor=s["actor"], change=another)
+
+
+def test_observation_mode_does_not_authorize(release_setup, unit):
+    s = release_setup
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=make_policy(s, unit),
+        precondition_evidence="Backup",
+        test_evidence="Tests",
+    )
+    change = services.authorize_standard(actor=s["actor"], change=change)
+    assert change.status == "ASSESSED"
+    assert change.authorization_snapshot == {}
+
+
+def test_policy_revocation_and_context_drift_block_execution(release_setup, unit):
+    s = release_setup
+    policy = make_policy(s, unit, mode="AUTOMATIC")
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="Tests",
+    )
+    change = services.authorize_standard(actor=s["actor"], change=change)
+    change.likelihood = 5
+    assert services.authorization_blockers(change)
+    change.refresh_from_db()
+    services.revoke_policy(actor=s["reviewer"], record=policy, notes="Suspend template")
+    change.refresh_from_db()
+    assert services.authorization_blockers(change)
+
+
+def test_approval_requires_independent_authority(release_setup, unit):
+    policy = make_policy(release_setup, unit)
+    policy.preconditions = "Changed"
+    with pytest.raises(ValidationError):
+        policy.save()
+    with pytest.raises(ValidationError):
+        policy.allowed_nodes.clear()
+
+
+def test_emergency_requires_review_deadline(release_setup, unit):
+    s = release_setup
+    change = make_change(s, unit, operational_class="EMERGENCY")
+    change = assess_change(change, s["actor"], s["reviewer"])
+    with pytest.raises(ValidationError):
+        decide_change(change, s["reviewer"], approve=True, notes="Urgent")
+
+
+def test_external_activation_does_not_publish_on_functional_acceptance(release_setup):
+    s = release_setup
+    s["executor"].protocol_version = 2
+    s["executor"].supports_activation = True
+    s["executor"].save()
+    s["stage"].activation_required = True
+    s["stage"].acceptance_owner = s["reviewer"]
+    s["stage"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    dispatch(op)
+    result(op)
+    accept_stage(actor=s["reviewer"], stage=s["stage"], notes="Functional tests passed")
+    assert not DeploymentState.objects.filter(
+        target_environment=s["target"], available__isnull=False
+    ).exists()
+    activation = start_execution(
+        actor=s["actor"], stage=s["stage"], action="ACTIVATE", notes="Make available"
+    )
+    dispatch(activation)
+    result(activation)
+    assert (
+        DeploymentState.objects.filter(target_environment=s["target"], available__isnull=False).count() == 2
+    )
+    assert result(activation) == {"duplicate": True}
+
+
+def test_activation_rechecks_acceptance_authority_at_dispatch(release_setup):
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    s["stage"].activation_required, s["stage"].acceptance_owner = True, s["reviewer"]
+    s["stage"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    op = start_execution(actor=s["actor"], stage=s["stage"])
+    dispatch(op)
+    result(op)
+    accept_stage(actor=s["reviewer"], stage=s["stage"], notes="Accepted")
+    activation = start_execution(actor=s["actor"], stage=s["stage"], action="ACTIVATE", notes="Activate")
+    RoleAssignment.objects.filter(user=s["reviewer"]).delete()
+    from integrations.release_transport import dispatch_release
+
+    dispatch_release({"execution_id": str(activation.pk)})
+    activation.refresh_from_db()
+    assert activation.state == "CANCELLED"
+
+
+def test_improvement_completion_requires_effectiveness_evidence(release_setup, unit):
+    s = release_setup
+    item = ServiceImprovement.objects.create(
+        title="Restore target",
+        owner=s["actor"],
+        unit=unit,
+        source_key="test",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    with pytest.raises(ValidationError):
+        services.verify_record(actor=s["actor"], record=item, notes="Done")
+    item = services.verify_record(actor=s["reviewer"], record=item, notes="Still fails", effective=False)
+    assert item.effective is False
+    item = services.verify_record(
+        actor=s["reviewer"], record=item, notes="Observation confirms restored service", effective=True
+    )
+    assert item.effective is True
+
+
+def test_glpi_projection_retains_local_governance_and_ignores_old_events(release_setup, unit):
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Operational GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    payload = {
+        "id": 42,
+        "type": 1,
+        "name": "Service incident",
+        "status": 2,
+        "priority": 4,
+        "date_mod": "2026-09-14T12:00:00Z",
+    }
+    record = import_record(connection, "Ticket", payload)
+    record.service = s["service"].service
+    record.save()
+    repeated = import_record(
+        connection, "Ticket", {**payload, "status": 1, "date_mod": "2026-09-13T12:00:00Z"}
+    )
+    assert repeated.pk == record.pk and repeated.status == "2"
+    assert repeated.service_id == record.service_id
+    assert OperationalRecord.objects.count() == 1
+
+
+def test_service_management_views_and_api_are_scoped(client, release_setup, unit, other_unit, user_factory):
+    s = release_setup
+    policy = make_policy(s, unit)
+    client.force_login(s["actor"])
+    assert client.get("/management/service-management/policies/").status_code == 200
+    assert client.get(f"/management/service-management/policies/{policy.pk}/").status_code == 200
+    assert client.get("/management/service-management/policies/create/").status_code == 200
+    assert client.get("/api/v1/service-management/policies/").status_code == 200
+    other = user_factory(role=None)
+    RoleAssignment.objects.create(user=other, role=s["actor"].role_assignments.first().role, unit=other_unit)
+    client.force_login(other)
+    assert client.get(f"/api/v1/service-management/policies/{policy.pk}/").status_code == 404
+    assert client.get(f"/management/service-management/policies/{policy.pk}/").status_code == 404
+
+
+def make_agreement(s, unit, contract=None):
+    from decimal import Decimal
+
+    from governance.models import PerformanceIndicator
+    from governance.service_management_models import ServiceAgreement
+
+    indicator = PerformanceIndicator.objects.create(
+        code="SLA-TEST",
+        name="Availability",
+        description="Measured availability",
+        unit=unit,
+        owner=s["actor"],
+        service=s["service"].service if not contract else None,
+        contract=contract,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=ReferenceValue.objects.get_or_create(
+            kind="INDICATOR_UNIT", code="PERCENT", defaults={"label": "Percent"}
+        )[0],
+        direction="AT_LEAST",
+        target_value=Decimal("99.50"),
+        warning_value=Decimal("99.00"),
+        periodicity="MONTHLY",
+        calculation_method="External measurement",
+    )
+    agreement = ServiceAgreement.objects.create(
+        title="Citizen service",
+        unit=unit,
+        owner=s["actor"],
+        service=s["service"].service,
+        audience="Citizens",
+        valid_from=timezone.localdate() - timedelta(days=30),
+        valid_until=timezone.localdate() + timedelta(days=30),
+        calendar="24x7",
+        contract=contract,
+        supplier_commitment="Contracted service levels" if contract else "",
+        availability_target="99.50",
+        response_minutes=30,
+        resolution_minutes=120,
+        indicator=indicator,
+    )
+    return services.approve_record(actor=s["reviewer"], record=agreement)
+
+
+def observation_values(s, unit, agreement, **extra):
+    return dict(
+        title="Measured service",
+        unit=unit,
+        owner=s["actor"],
+        agreement=agreement,
+        source="monitor",
+        external_id="event-1",
+        period_start=timezone.now() - timedelta(days=1),
+        period_end=timezone.now(),
+        method="Monitor probe",
+        evidence="Monitor export SHA-256",
+        quality="INCOMPLETE",
+        response_minutes=60,
+        **extra,
+    )
+
+
+def test_incomplete_measurement_opens_one_improvement_without_fake_availability(release_setup, unit):
+    from governance.service_management_models import ServiceObservation
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    values = observation_values(s, unit, agreement)
+    record = services.ingest_observation(actor=s["actor"], values=values)
+    assert record.measurement_id is None
+    assert ServiceImprovement.objects.filter(observation=record).count() == 1
+    assert services.ingest_observation(actor=s["actor"], values=values).pk == record.pk
+    assert ServiceObservation.objects.count() == 1
+    with pytest.raises(ValidationError):
+        services.ingest_observation(actor=s["actor"], values={**values, "response_minutes": 61})
+    from governance.services.service_outcomes import outcomes
+
+    assert outcomes(s["actor"])["agreement_compliance_percent"] is None
+
+
+def test_observation_http_replay_is_idempotent(client, release_setup, unit):
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    values = observation_values(s, unit, agreement)
+    data = {
+        key: str(value.pk)
+        if hasattr(value, "pk")
+        else value.isoformat()
+        if hasattr(value, "isoformat")
+        else value
+        for key, value in values.items()
+    }
+    client.force_login(s["actor"])
+    first = client.post("/api/v1/service-management/observations/", data, content_type="application/json")
+    assert first.status_code == 201, first.content
+    repeated = client.post("/api/v1/service-management/observations/", data, content_type="application/json")
+    assert repeated.status_code == 201, repeated.content
+    assert repeated.json()["id"] == first.json()["id"]
+
+
+def test_standard_authorization_api_uses_execute_permission(client, release_setup, unit):
+    s = release_setup
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=make_policy(s, unit, mode="AUTOMATIC"),
+        precondition_evidence="Backup",
+        test_evidence="Passed",
+    )
+    client.force_login(s["actor"])
+    response = client.post(f"/api/v1/governance/changes/{change.pk}/authorize-standard/")
+    assert response.status_code == 200, response.content
+    assert response.json()["status"] == "APPROVED"
+
+
+def test_glpi_writeback_recovers_confirmation_without_second_submission(release_setup, unit):
+    from unittest.mock import MagicMock, patch
+
+    from integrations.glpi import GLPIError
+    from integrations.operational_models import OperationalUpdate
+    from integrations.operations import refer_to_change, send_governance_update
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Writeback",
+        direction="BIDIRECTIONAL",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(connection, "Problem", {"id": 5, "name": "Problem", "status": 2})
+    refer_to_change(actor=s["actor"], record=record, change=make_change(s, unit))
+    item = OperationalUpdate.objects.get(record=record)
+    remote = MagicMock()
+    remote.list.return_value = []
+    remote.create.side_effect = GLPIError("Remote response lost")
+    with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+        with pytest.raises(GLPIError):
+            send_governance_update(item.pk)
+        with pytest.raises(GLPIError):
+            send_governance_update(item.pk)
+        assert remote.create.call_count == 1
+        remote.list.return_value = [{"id": 71, "content": f"[GovTIC:{item.event_key}]"}]
+        assert send_governance_update(item.pk) == {"state": "SENT"}
+        assert remote.create.call_count == 1
+
+
+def test_postgresql_policy_history_cannot_be_overwritten(release_setup, unit):
+    from django.db import DatabaseError, connection, transaction
+
+    if connection.vendor != "postgresql":
+        pytest.skip("Requires PostgreSQL")
+    policy = make_policy(release_setup, unit)
+    with pytest.raises(DatabaseError), transaction.atomic():
+        ChangePolicy.objects.filter(pk=policy.pk).update(max_uses=99)
+    with pytest.raises(DatabaseError), transaction.atomic():
+        ChangePolicy.allowed_nodes.through.objects.filter(changepolicy=policy).delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_postgresql_policy_usage_serializes_concurrent_authorizations(release_setup, unit):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections, connection
+
+    if connection.vendor != "postgresql":
+        pytest.skip("Requires PostgreSQL")
+    s = release_setup
+    policy = make_policy(s, unit, mode="AUTOMATIC")
+    changes = [
+        make_change(
+            s,
+            unit,
+            operational_class="STANDARD",
+            policy=policy,
+            precondition_evidence="Backup",
+            test_evidence="Passed",
+        )
+        for _ in range(2)
+    ]
+    changes[1].planned_start += timedelta(minutes=30)
+    changes[1].planned_end += timedelta(minutes=30)
+    changes[1].save()
+    barrier = Barrier(2)
+
+    def authorize(pk):
+        close_old_connections()
+        try:
+            barrier.wait(timeout=10)
+            services.authorize_standard(actor=s["actor"], change=ChangeAssessment.objects.get(pk=pk))
+            return True
+        except ValidationError:
+            return False
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(authorize, [item.pk for item in changes]))
+    assert sorted(results) == [False, True]
+    assert policy.authorizations.count() == 1
+
+
+def test_complete_observation_creates_draft_indicator_and_explicit_coverage(release_setup, unit):
+    from decimal import Decimal
+
+    from governance.services.service_outcomes import agreement_coverage
+
+    s = release_setup
+    agreement = make_agreement(s, unit)
+    values = observation_values(s, unit, agreement, availability=Decimal("98.50"), resolution_minutes=80)
+    values["quality"] = "COMPLETE"
+    record = services.ingest_observation(actor=s["actor"], values=values)
+    assert record.measurement.actual_value == Decimal("98.50")
+    assert record.measurement.state == "DRAFT"
+    rows = agreement_coverage(s["actor"], values["period_start"], values["period_end"])
+    assert rows[0]["quality"] == "COMPLETE"
+    rows = agreement_coverage(s["actor"], values["period_start"] - timedelta(days=1), values["period_end"])
+    assert rows[0]["quality"] == "INCOMPLETE"
+
+
+def test_new_release_scope_invalidates_recorded_change_authorization(release_setup, unit):
+    s = release_setup
+    change = make_change(s, unit)
+    change = assess_change(change, s["actor"], s["reviewer"])
+    change = decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
+    assert services.authorization_blockers(change) == []
+    s["stage"].change = change
+    s["stage"].save()
+    assert services.authorization_blockers(change)
+
+
+def test_observed_configuration_drift_does_not_replace_expected_state(release_setup, unit):
+    s = release_setup
+    from governance.services.releases import confirm_baseline
+
+    confirm_baseline(
+        actor=s["actor"], target=s["target"], version=s["old"], notes="Confirmed installed baseline"
+    )
+    row = DeploymentState.objects.get(target_environment=s["target"], product=s["new"].product)
+    original = row.installed_id
+    values = dict(
+        title="Observed environment",
+        unit=unit,
+        owner=s["actor"],
+        deployment=row,
+        observed_version=s["new"],
+        observed_at=timezone.now(),
+        source="inventory",
+        external_id="scan-1",
+        evidence="Signed inventory scan",
+    )
+    observed = services.observe_configuration(actor=s["actor"], values=values)
+    row.refresh_from_db()
+    assert row.installed_id == original
+    assert observed.drift is True
+    assert services.observe_configuration(actor=s["actor"], values=values).pk == observed.pk
+    assert ServiceImprovement.objects.filter(source_key=f"configuration:{observed.pk}").count() == 1
+
+
+def test_problem_can_start_one_change_with_prefilled_context(client, release_setup, unit):
+    from django.urls import reverse
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Problem source",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(
+        connection, "Problem", {"id": 8, "name": "Investigate recurring outage", "status": 2}
+    )
+    client.force_login(s["actor"])
+    url = reverse("management:change-create") + f"?source={record.pk}"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["form"].initial["title"] == record.title
+    reference = ReferenceValue.objects.get_or_create(
+        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+    )[0]
+    values = dict(
+        title=record.title,
+        description="Investigate and correct the confirmed operational problem",
+        unit=str(unit.pk),
+        owner=s["actor"].pk,
+        requester=s["actor"].pk,
+        change_type=str(reference.pk),
+        planned_start=timezone.now().isoformat(),
+        planned_end=(timezone.now() + timedelta(minutes=30)).isoformat(),
+        likelihood=1,
+        operational_class="NORMAL",
+        target_nodes=[str(TopologyNode.objects.get(product=s["new"].product).pk)],
+    )
+    response = client.post(url, values)
+    assert response.status_code == 302, response.context["form"].errors
+    record.refresh_from_db()
+    assert record.change.title == record.title
+    assert client.post(url, values).status_code == 302
+    assert ChangeAssessment.objects.count() == 1
+    assert (
+        client.get(
+            reverse("management:service-management-detail", args=["operations", record.pk])
+        ).status_code
+        == 200
+    )
+
+
+def test_operational_analysis_referrals_are_deduplicated(release_setup, unit):
+    from integrations.operational_models import OperationalReferral, OperationalRule
+    from integrations.operations import evaluate_rules
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Rule source",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(
+        connection,
+        "Ticket",
+        {
+            "id": 9,
+            "type": 1,
+            "name": "Failure",
+            "status": 2,
+            "priority": 4,
+            "date": timezone.now().isoformat(),
+        },
+    )
+    record.service = s["service"].service
+    record.save()
+    OperationalRule.objects.create(
+        title="Analyze recurrence",
+        unit=unit,
+        owner=s["actor"],
+        service=record.service,
+        kind="INCIDENT",
+        occurrences=1,
+        enabled=True,
+        expected_result="Identify the cause",
+    )
+    evaluate_rules(record)
+    evaluate_rules(record)
+    assert OperationalReferral.objects.count() == 1
+    assert ServiceImprovement.objects.count() == 1
+
+
+def test_execution_evidence_is_collected_once_with_authorized_destination(
+    release_setup, local_baseline, user_factory
+):
+    from compliance.services.workflow import start_campaign
+    from core.models import Role
+    from governance.service_management_models import CollectedExecutionEvidence, ExecutionEvidenceCollection
+    from tests.procedure_helpers import prepare_procedures
+
+    s = release_setup
+    manager, baseline, _item = local_baseline
+    grc_fixtures.activate(baseline, manager)
+    prepare_procedures(baseline.program)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    campaign = start_campaign(
+        program=baseline.program,
+        name="Service evidence",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=7),
+        actor=manager,
+        reviewer=reviewer,
+    )
+    assessment = campaign.assessments.get()
+    RoleAssignment.objects.create(
+        user=assessment.executor, role=s["actor"].role_assignments.first().role, unit=s["release"].unit
+    )
+    collection = ExecutionEvidenceCollection.objects.create(
+        title="Deployment confirmation",
+        unit=s["release"].unit,
+        owner=assessment.executor,
+        stage=s["stage"],
+        test_execution=assessment.test_runs.first(),
+    )
+    approve_release(actor=s["actor"], release=s["release"])
+    operation = start_execution(actor=s["actor"], stage=s["stage"])
+    dispatch(operation)
+    result(operation)
+    first = services.collect_execution_evidence(collection.pk, operation.pk)
+    assert services.collect_execution_evidence(collection.pk, operation.pk) == first
+    item = CollectedExecutionEvidence.objects.get(collection=collection)
+    evidence = json.loads(item.evidence.description)
+    assert evidence["destination"]["id"] == str(s["target"].pk)
+    assert evidence["result"]["status"] == "SUCCEEDED"
+
+
+def test_service_measurements_prepare_contract_draft_without_automatic_acceptance(release_setup, unit):
+    from decimal import Decimal
+
+    from governance.models import Contract, Supplier
+    from governance.services.oversight import approve_measurement, submit_measurement
+    from tests.planning_helpers import plan_execution
+
+    s = release_setup
+    supplier = Supplier.objects.create(legal_name="Service supplier")
+    contract = Contract.objects.create(
+        number="SERVICE-1", year=2026, object="Service provision", supplier=supplier, unit=unit
+    )
+    agreement = make_agreement(s, unit, contract=contract)
+    values = observation_values(s, unit, agreement, availability=Decimal("99.90"), resolution_minutes=80)
+    values["quality"], values["response_minutes"] = "COMPLETE", 10
+    record = services.ingest_observation(actor=s["actor"], values=values)
+    args = dict(
+        actor=s["actor"],
+        agreement=agreement,
+        reference_month=timezone.localdate().replace(day=1),
+        gross_amount=Decimal("100"),
+        recommendation="ACCEPT",
+        notes="Review imported service evidence",
+    )
+    with pytest.raises(ValidationError):
+        services.prepare_contract_review(**args)
+    plan_execution(indicator=agreement.indicator)
+    submit_measurement(record.measurement, s["actor"], s["reviewer"])
+    approve_measurement(record.measurement, s["reviewer"])
+    review = services.prepare_contract_review(**args)
+    assert review.state == "DRAFT"
+    assert review.approved_at is None
+    assert review.measurements.get().pk == record.measurement_id
+
+
+def test_authorization_context_is_internal_and_incident_association_is_rechecked(client, release_setup, unit):
+    from governance.serializers import ChangeAssessmentSerializer
+    from integrations.operations import confirm_correlation
+
+    s = release_setup
+    change = make_change(s, unit)
+    change = assess_change(change, s["actor"], s["reviewer"])
+    change = decide_change(change, s["reviewer"], approve=True, notes="Authorized")
+    data = ChangeAssessmentSerializer(change).data
+    assert "context" not in data["authorization_snapshot"]
+    assert data["authorization_snapshot"]["digest"] == change.authorization_snapshot["digest"]
+    approve_release(actor=s["actor"], release=s["release"])
+    operation = start_execution(actor=s["actor"], stage=s["stage"])
+    dispatch(operation)
+    result(operation)
+    connection = GLPIConnection.objects.create(
+        name="Incident association",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(
+        connection, "Ticket", {"id": 12, "type": 1, "status": 2, "date": timezone.now().isoformat()}
+    )
+    record.service, record.stage = s["service"].service, s["stage"]
+    record.save()
+    confirm_correlation(actor=s["actor"], record=record, notes="Confirmed after investigation")
+    client.force_login(s["actor"])
+    response = client.patch(
+        f"/api/v1/service-management/operations/{record.pk}/",
+        {"service": None},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    record.refresh_from_db()
+    assert record.correlation_confirmed is False

@@ -1,0 +1,340 @@
+"""Scoped service-management interfaces shared with server-rendered forms."""
+
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
+from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
+
+from core.models import CapabilityCode, OrganizationUnit
+from core.permissions import scope_queryset
+from governance import service_management_models as m
+from governance.release_api import run
+from governance.release_api import scoped as release_scoped
+from governance.services import service_management as services
+from integrations.operational_models import OperationalRecord, OperationalRule
+
+RESOURCES = {
+    "practices": (m.ProcessPractice, _("Process practices")),
+    "benefits": (m.ServiceBenefit, _("Service benefits")),
+    "policies": (m.ChangePolicy, _("Change policies")),
+    "reviews": (m.ChangeReview, _("Post-change reviews")),
+    "agreements": (m.ServiceAgreement, _("Service agreements")),
+    "observations": (m.ServiceObservation, _("Service measurements")),
+    "improvements": (m.ServiceImprovement, _("Continual improvement")),
+    "capability": (m.ProcessCapabilityAssessment, _("Process capability")),
+    "operations": (OperationalRecord, _("GLPI operations")),
+    "rules": (OperationalRule, _("Operational analysis rules")),
+    "configuration-observations": (m.ConfigurationObservation, _("Configuration observations")),
+    "evidence-collections": (m.ExecutionEvidenceCollection, _("Execution evidence collection")),
+}
+
+
+def related_queryset(actor, model):
+    from governance.models import ContinuityExercise, PlanningAction
+    from governance.services.planning import can_view_cycle, scoped_planning_cycles
+
+    if model in services.CAPABILITIES:
+        return services.visible(actor, model)
+    if model._meta.label_lower == "compliance.testexecution":
+        from compliance.permissions import scoped_assessments
+
+        return model.objects.filter(assessment__in=scoped_assessments(actor))
+    if model is OrganizationUnit:
+        from core.permissions import globally_scoped, permitted_unit_ids
+
+        caps = (*services.CAPABILITIES.values(), CapabilityCode.CHANGES_REVIEW)
+        return (
+            model.objects.all()
+            if globally_scoped(actor, caps)
+            else model.objects.filter(pk__in=permitted_unit_ids(actor, caps))
+        )
+    if model is get_user_model():
+        return release_scoped(actor, model)
+    if model is PlanningAction:
+        from governance.pdca_views import visible_actions
+
+        cycles = scoped_planning_cycles(actor)
+        allowed = []
+        for action in model.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
+            "plan_revision__plan__cycle"
+        ):
+            if (
+                can_view_cycle(actor, action.plan_revision.plan.cycle)
+                and visible_actions(action.plan_revision, actor).filter(pk=action.pk).exists()
+            ):
+                allowed.append(action.pk)
+        return model.objects.filter(pk__in=allowed)
+    if model is ContinuityExercise:
+        from governance.models import ContinuityPlan
+
+        return model.objects.filter(plan__in=scope_queryset(ContinuityPlan.objects.all(), actor))
+    return release_scoped(actor, model)
+
+
+class ManagementSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        actor = request.user if request else None
+        for field in fields.values():
+            relation = getattr(field, "child_relation", field)
+            if getattr(relation, "queryset", None) is not None:
+                relation.queryset = (
+                    related_queryset(actor, relation.queryset.model) if actor else relation.queryset.none()
+                )
+        return fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        for field in instance._meta.get_fields():
+            if not field.is_relation or field.name not in data:
+                continue
+            permitted = related_queryset(self.context["request"].user, field.related_model)
+            related = getattr(instance, field.name)
+            if field.many_to_many:
+                data[field.name] = [
+                    str(pk) for pk in related.filter(pk__in=permitted).values_list("pk", flat=True)
+                ]
+            elif related is not None and not permitted.filter(pk=related.pk).exists():
+                data[field.name] = None
+        if isinstance(instance, OperationalRecord):
+            from governance.release_models import ReleaseStage
+            from integrations.operational_models import OperationalUpdate
+            from integrations.operations import candidate_stages
+
+            data["candidate_stages"] = (
+                [
+                    str(pk)
+                    for pk in candidate_stages(instance)
+                    .filter(pk__in=related_queryset(request.user, ReleaseStage))
+                    .values_list("pk", flat=True)
+                ]
+                if (request := self.context.get("request"))
+                else []
+            )
+            data["writeback"] = list(
+                OperationalUpdate.objects.filter(record=instance)
+                .order_by("-created_at")
+                .values("id", "state", "error", "remote_id")[:10]
+            )
+        return data
+
+    def validate(self, attrs):
+        actor = self.context["request"].user
+        instance = self.instance or self.Meta.model()
+        for name, value in attrs.items():
+            if not isinstance(value, list):
+                setattr(instance, name, value)
+        services.require(actor, instance, "update" if self.instance else "create")
+        if self.instance and isinstance(
+            instance,
+            (m.ChangeReview, m.ServiceObservation, m.ProcessCapabilityAssessment, m.ConfigurationObservation),
+        ):
+            raise serializers.ValidationError(
+                _("This record is immutable; use its review action or create a new assessment.")
+            )
+        if self.instance and getattr(instance, "approved_at", None):
+            raise serializers.ValidationError(_("Approved revisions are immutable."))
+        if isinstance(instance, m.ServiceImprovement) and not instance.source_key:
+            instance.source_key = f"manual:{uuid4()}"
+            attrs["source_key"] = instance.source_key
+        # Validate field, unit and model invariants before saving any relations.
+        try:
+            instance.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        for field in instance._meta.many_to_many:
+            for value in attrs.get(field.name, []):
+                if str(getattr(value, "unit_id", "")) != str(instance.unit_id):
+                    raise serializers.ValidationError({field.name: _("Select records from the same unit.")})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        if self.Meta.model is m.ConfigurationObservation:
+            return run(
+                services.observe_configuration, actor=self.context["request"].user, values=validated_data
+            )
+        if self.Meta.model is m.ServiceObservation:
+            return run(services.ingest_observation, actor=self.context["request"].user, values=validated_data)
+        return run(super().create, validated_data=validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        instance = type(instance).objects.select_for_update().get(pk=instance.pk)
+        if isinstance(instance, OperationalRecord):
+            from integrations.operations import evaluate_rules, import_service_measurement, refer_to_change
+
+            change = validated_data.pop("change", instance.change)
+            if instance.change_id and (not change or change.pk != instance.change_id):
+                raise serializers.ValidationError(_("This source already has a linked change."))
+            if any(
+                field in validated_data and validated_data[field] != getattr(instance, field)
+                for field in ("stage", "service", "component")
+            ):
+                instance.correlation_confirmed, instance.correlation_notes = False, ""
+            instance = run(super().update, instance=instance, validated_data=validated_data)
+            if change:
+                instance = run(
+                    refer_to_change, actor=self.context["request"].user, record=instance, change=change
+                )
+            run(evaluate_rules, record=instance)
+            run(import_service_measurement, record=instance)
+            return instance
+        return run(super().update, instance=instance, validated_data=validated_data)
+
+
+def serializer_for(model):
+    read_only = [f.name for f in model._meta.fields if not f.editable] + ["id", "created_at", "updated_at"]
+    if model is m.ServiceImprovement:
+        read_only += ["verification"]
+    if model is OperationalRecord:
+        read_only += [
+            "title",
+            "connection",
+            "external_type",
+            "external_id",
+            "kind",
+            "status",
+            "priority",
+            "opened_at",
+            "resolved_at",
+            "source_updated_at",
+            "received_at",
+            "source_responsible",
+            "source_url",
+        ]
+    meta = {"model": model, "fields": "__all__", "read_only_fields": read_only}
+    if model in {m.ServiceObservation, m.ConfigurationObservation}:
+        meta["validators"] = []  # The ingestion service reconciles duplicate source events.
+    return type(
+        f"{model.__name__}Serializer",
+        (ManagementSerializer,),
+        {"Meta": type("Meta", (), meta)},
+    )
+
+
+class ManagedViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    mixins.UpdateModelMixin,
+    viewsets.GenericViewSet,
+):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.serializer_class.Meta.model.objects.none()
+        return services.visible(self.request.user, self.serializer_class.Meta.model)
+
+    @decorators.action(detail=False, methods=["get"], url_path="coverage")
+    def coverage(self, request):
+        from governance.services.service_outcomes import agreement_coverage
+
+        start = serializers.DateTimeField().run_validation(request.query_params.get("period_start"))
+        end = serializers.DateTimeField().run_validation(request.query_params.get("period_end"))
+        if end <= start:
+            raise serializers.ValidationError(_("The measurement period must have a positive duration."))
+        return response.Response(agreement_coverage(request.user, start, end))
+
+    @decorators.action(detail=False, methods=["get"])
+    def outcomes(self, request):
+        from governance.services.service_outcomes import outcomes
+
+        return response.Response(outcomes(request.user))
+
+    @decorators.action(detail=True, methods=["post"], url_path="prepare-contract-review")
+    def prepare_contract_review(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, m.ServiceAgreement):
+            raise serializers.ValidationError(_("Select a service agreement."))
+        from governance.models import AcceptanceRecommendation
+
+        review = run(
+            services.prepare_contract_review,
+            actor=request.user,
+            agreement=record,
+            reference_month=serializers.DateField().run_validation(request.data.get("reference_month")),
+            gross_amount=serializers.DecimalField(
+                max_digits=20, decimal_places=4, min_value=0
+            ).run_validation(request.data.get("gross_amount")),
+            recommendation=serializers.ChoiceField(choices=AcceptanceRecommendation.choices).run_validation(
+                request.data.get("recommendation")
+            ),
+            notes=str(request.data.get("notes", "")),
+        )
+        return response.Response({"review": str(review.pk), "state": review.state}, status=201)
+
+    @decorators.action(detail=True, methods=["post"], url_path="create-task")
+    def create_task(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, m.ServiceImprovement):
+            raise serializers.ValidationError(_("Select an improvement."))
+        record = run(services.create_improvement_task, actor=request.user, record=record)
+        return response.Response(self.get_serializer(record).data)
+
+    def perform_create(self, serializer):
+        if serializer.Meta.model in {OperationalRecord, m.ChangeReview}:
+            raise serializers.ValidationError(_("This record is created by its source workflow."))
+        serializer.save()
+
+    @decorators.action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, (m.ChangePolicy, m.ServiceAgreement)):
+            raise serializers.ValidationError(_("This record does not have an approval action."))
+        record = run(services.approve_record, actor=request.user, record=record)
+        return response.Response(self.get_serializer(record).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, m.ChangePolicy):
+            raise serializers.ValidationError(_("Only policies can be revoked."))
+        record = run(
+            services.revoke_policy,
+            actor=request.user,
+            record=record,
+            notes=str(request.data.get("notes", "")),
+        )
+        return response.Response(self.get_serializer(record).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def verify(self, request, pk=None):
+        record = self.get_object()
+        if not isinstance(record, (m.ServiceImprovement, m.ChangeReview)):
+            raise serializers.ValidationError(_("This record does not have an effectiveness review."))
+        value = serializers.BooleanField().run_validation(request.data.get("effective", True))
+        record = run(
+            services.verify_record,
+            actor=request.user,
+            record=record,
+            notes=str(request.data.get("notes", "")),
+            effective=value,
+        )
+        return response.Response(self.get_serializer(record).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def correlate(self, request, pk=None):
+        from integrations.operations import confirm_correlation
+
+        record = self.get_object()
+        if not isinstance(record, OperationalRecord):
+            raise serializers.ValidationError(_("Select an operational record."))
+        record = run(
+            confirm_correlation, actor=request.user, record=record, notes=str(request.data.get("notes", ""))
+        )
+        return response.Response(self.get_serializer(record).data)
+
+
+VIEWSETS = {}
+for key, (model, _title) in RESOURCES.items():
+    VIEWSETS[key] = type(
+        f"{model.__name__}ViewSet",
+        (ManagedViewSet,),
+        {"__module__": __name__, "serializer_class": serializer_for(model), "queryset": model.objects.none()},
+    )

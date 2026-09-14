@@ -1,7 +1,7 @@
 from django.urls import path
 
 from compliance import views as compliance_views
-from governance import grc_views, pdca_views, release_views
+from governance import grc_views, pdca_views, release_views, service_management_views
 from governance.management_views import (
     catalog,
     changes,
@@ -27,6 +27,25 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("service-management/", service_management_views.workspace, name="service-management"),
+    path(
+        "service-management/<str:kind>/", service_management_views.workspace, name="service-management-list"
+    ),
+    path(
+        "service-management/<str:kind>/create/",
+        service_management_views.edit,
+        name="service-management-create",
+    ),
+    path(
+        "service-management/<str:kind>/<uuid:pk>/",
+        service_management_views.detail,
+        name="service-management-detail",
+    ),
+    path(
+        "service-management/<str:kind>/<uuid:pk>/edit/",
+        service_management_views.edit,
+        name="service-management-edit",
+    ),
     path("releases/", release_views.workspace, name="release-list"),
     path("releases/catalog/<str:kind>/", release_views.workspace, name="release-workspace"),
     path("releases/versions/create/", release_views.version_edit, name="release-version-create"),

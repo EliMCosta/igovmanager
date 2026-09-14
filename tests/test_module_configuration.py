@@ -7,7 +7,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
 from django.template import Context, Template
 from django.template.loader import render_to_string
-from django.test import Client, RequestFactory
+from django.test import Client, RequestFactory, SimpleTestCase
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
 from core.models import AuditEvent, ModuleConfiguration, Role
@@ -195,7 +195,6 @@ def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
     ("template_name", "chart_key", "module", "route"),
     [
         ("_dashboard_compliance_chart.html", "", "compliance-programs", "compliance:program-list"),
-        ("_dashboard_planning.html", "objectives", "planning-objectives", "management:objective-list"),
         ("_dashboard_risks_contracts.html", "renewals", "contracts-register", "management:contract-list"),
     ],
 )
@@ -219,6 +218,39 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
     assert 'style="--segment-size: 100%"' in body
     assert 'title="Ativo: 1"' in body
     assert ('class="dashboard-segment-link"' in body) is not disabled
+    assert (f'href="{url}"' in body) is not disabled
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disabled):
+    request = RequestFactory().get("/management/")
+    request.module_availability = ModuleAvailability(["planning-objectives"] if disabled else [])
+    url = reverse("management:objective-list")
+    chart = {
+        "total": 8,
+        "segments": [
+            {"count": 3, "percent": 37.5, "tone": "success", "label": "Ativo", "url": url},
+            {"count": 5, "percent": 62.5, "tone": "neutral", "label": "Concluído", "url": url},
+        ],
+    }
+    body = render_to_string(
+        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}}
+    )
+    html = SimpleTestCase()
+    for segment in chart["segments"]:
+        label = (
+            '<span class="dashboard-bar-label">'
+            f"<span>{segment['label']}</span><strong>{segment['count']}</strong></span>"
+        )
+        track = (
+            '<span class="dashboard-bar-track" aria-hidden="true">'
+            f'<span class="dashboard-segment-{segment["tone"]}" '
+            f'style="--segment-size: {segment["percent"]}%"></span></span>'
+        )
+        html.assertInHTML(label, body)
+        html.assertInHTML(track, body)
+        if not disabled:
+            html.assertInHTML(f'<a href="{url}">{label}{track}</a>', body)
     assert (f'href="{url}"' in body) is not disabled
 
 

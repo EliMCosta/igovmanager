@@ -2249,6 +2249,17 @@ class IndicatorMeasurementForm(StyledModelForm):
 class ChangeAssessmentForm(StyledModelForm):
     layout_sections = (
         {
+            "title": gettext_lazy("Authorization policy"),
+            "fields": (
+                "operational_class",
+                "policy",
+                "precondition_evidence",
+                "test_evidence",
+                "emergency_reason",
+                "review_due",
+            ),
+        },
+        {
             "title": gettext_lazy("Identification"),
             "fields": ("external_reference", "title", "description", "glpi_url"),
         },
@@ -2508,6 +2519,10 @@ class ImportUploadForm(forms.Form):
 
 class GLPIConnectionForm(StyledModelForm):
     layout_sections = (
+        {
+            "title": gettext_lazy("Operational governance"),
+            "fields": ("operational_unit", "operational_owner"),
+        },
         {
             "title": gettext_lazy("Connection"),
             "fields": (

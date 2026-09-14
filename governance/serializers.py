@@ -1676,6 +1676,15 @@ class IndicatorMeasurementSerializer(ValidatedModelSerializer):
 
 
 class ChangeAssessmentSerializer(ValidatedModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # The complete authorization context may include dependent units. Its
+        # digest and decision remain public within the change's authorized scope.
+        data["authorization_snapshot"] = {
+            key: value for key, value in instance.authorization_snapshot.items() if key != "context"
+        }
+        return data
+
     risk_score = serializers.IntegerField(read_only=True)
     risk_level = serializers.CharField(read_only=True)
 

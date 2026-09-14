@@ -85,8 +85,12 @@ from governance.pdca_api import (
     PlanningProposalViewSet,
     PlanningReviewViewSet,
 )
+from governance.service_management_api import VIEWSETS
 
 router = DefaultRouter()
+
+for resource, viewset in VIEWSETS.items():
+    router.register(f"service-management/{resource}", viewset, basename=f"service-management-{resource}")
 router.register("governance/risk-programs", RiskProgramViewSet, basename="risk-program")
 router.register("governance/risk-referrals", RiskReferralViewSet, basename="risk-referral")
 router.register("governance/grc-reports", GRCReportViewSet, basename="grc-report")

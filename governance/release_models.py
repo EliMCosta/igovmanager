@@ -458,6 +458,25 @@ class ReleaseItem(ValidatedRecord):
 
 
 class ReleaseStage(ValidatedRecord):
+    acceptance_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assigned_release_acceptances",
+        verbose_name=gettext_lazy("Acceptance owner"),
+    )
+    activation_required = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("External activation required")
+    )
+    support_changed = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Support instructions changed")
+    )
+    support_instructions = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Updated support instructions")
+    )
+    functional_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     class State(models.TextChoices):
         PLANNED = "PLANNED", gettext_lazy("Planned")
         BLOCKED = "BLOCKED", gettext_lazy("Blocked")
@@ -540,6 +559,10 @@ class ReleaseStage(ValidatedRecord):
         old = type(self).objects.filter(pk=self.pk).first()
         fields = (
             "release_id",
+            "acceptance_owner_id",
+            "activation_required",
+            "support_changed",
+            "support_instructions",
             "position",
             "title",
             "target_id",

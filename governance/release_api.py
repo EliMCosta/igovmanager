@@ -251,6 +251,11 @@ StageSerializer = model_serializer(
         "planned_start",
         "planned_end",
         "required",
+        "acceptance_owner",
+        "activation_required",
+        "support_changed",
+        "support_instructions",
+        "functional_accepted_at",
         "state",
         "actual_start",
         "actual_end",
@@ -259,7 +264,16 @@ StageSerializer = model_serializer(
         "acceptance_notes",
         "blocker",
     ],
-    ["state", "actual_start", "actual_end", "accepted_by", "accepted_at", "acceptance_notes", "blocker"],
+    [
+        "state",
+        "actual_start",
+        "actual_end",
+        "accepted_by",
+        "accepted_at",
+        "acceptance_notes",
+        "blocker",
+        "functional_accepted_at",
+    ],
 )
 StageItemSerializer = model_serializer("StageItemSerializer", StageItem, ["id", "stage", "item"])
 TargetSerializer = model_serializer(
@@ -291,7 +305,17 @@ StateSerializer = model_serializer(
 ExecutorSerializer = model_serializer(
     "ExecutorSerializer",
     ReleaseExecutor,
-    ["id", "name", "unit", "endpoint", "secret", "enabled", "timeout_minutes"],
+    [
+        "id",
+        "name",
+        "unit",
+        "endpoint",
+        "secret",
+        "enabled",
+        "timeout_minutes",
+        "protocol_version",
+        "supports_activation",
+    ],
 )
 ExecutionSerializer = model_serializer(
     "ExecutionSerializer",
@@ -625,6 +649,28 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
     @action(detail=True, methods=["post"])
     def execute(self, request, pk=None):
         result = run(services.start_execution, actor=request.user, stage=self.get_object())
+        return Response(ExecutionSerializer(result).data, status=202)
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        result = run(
+            services.start_execution,
+            actor=request.user,
+            stage=self.get_object(),
+            action="ACTIVATE",
+            notes=str(request.data.get("notes", "")),
+        )
+        return Response(ExecutionSerializer(result).data, status=202)
+
+    @action(detail=True, methods=["post"])
+    def deactivate(self, request, pk=None):
+        result = run(
+            services.start_execution,
+            actor=request.user,
+            stage=self.get_object(),
+            action="DEACTIVATE",
+            notes=str(request.data.get("notes", "")),
+        )
         return Response(ExecutionSerializer(result).data, status=202)
 
     @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)

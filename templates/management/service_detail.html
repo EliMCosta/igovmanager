@@ -5,6 +5,7 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }}</p></div>
   <div class="flex gap-2">
+    <a class="ui-button ui-button-secondary" href="{% url 'management:service-management-list' 'benefits' %}?service={{ service.pk }}">{% translate "Service governance" %}</a>
     {% if 'portfolio.services.update' in capabilities %}{% module_link "management:service-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:service-edit' service.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'SERVICE' service.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>

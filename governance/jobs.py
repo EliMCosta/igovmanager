@@ -14,6 +14,52 @@ from governance.services.planning import generate_plan_artifacts, schedule_plann
 from governance.services.risks import schedule_risk_reviews
 
 
+@job_handler("service_management.reviews")
+def service_management_reviews(payload):
+    from governance.services.service_management import schedule_reviews
+
+    return schedule_reviews()
+
+
+@job_handler("service_management.collect_evidence")
+def service_management_collect_evidence(payload):
+    from governance.services.service_management import collect_execution_evidence
+
+    return collect_execution_evidence(payload["collection_id"], payload["execution_id"])
+
+
+@job_handler("service_management.rollback")
+def service_management_rollback(payload):
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+
+    from governance.services.releases import lock_releases, start_execution
+    from governance.services.service_management import authorization_blockers
+    from integrations.release_models import ReleaseExecution
+
+    with transaction.atomic():
+        lock_releases()
+        operation = ReleaseExecution.objects.get(pk=payload["execution_id"])
+        stage = operation.stage
+        if stage.state != "FAILED":
+            return {"state": stage.state}
+        policy = stage.change.policy if stage.change_id else None
+        if not policy or not policy.automatic_rollback:
+            raise ValidationError("Automatic rollback has not been authorized.")
+        errors = authorization_blockers(stage.change)
+        if errors:
+            raise ValidationError(errors)
+        result = start_execution(
+            actor=operation.requested_by,
+            stage=stage,
+            action="ROLLBACK",
+            notes="Automatic rollback under the approved change policy.",
+        )
+        result.bindings["automatic_policy"] = str(policy.pk)
+        result.save(update_fields=["bindings", "updated_at"])
+        return {"execution_id": str(result.pk)}
+
+
 @job_handler("risk.schedule_reviews")
 def risk_reviews(payload: dict) -> dict:
     return schedule_risk_reviews()

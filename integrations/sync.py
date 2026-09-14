@@ -51,6 +51,7 @@ PENDING_SUPPLIER_NOTES = (PENDING_SUPPLIER_NOTE, LEGACY_PENDING_SUPPLIER_NOTE)
 
 
 WEBHOOK_ENTITY_TYPES = {
+    "problem": (ExternalEntityType.PROBLEM, "Problem"),
     "computer": (ExternalEntityType.CI, "Computer"),
     "networkequipment": (ExternalEntityType.CI, "NetworkEquipment"),
     "appliance": (ExternalEntityType.CI, "Appliance"),
@@ -575,7 +576,10 @@ def sync_external_item(
             return _mark_relation_deleted(mapping, external)
         apply_external(mapping, external, item)
         return _mark_synced(mapping, external)
-    if entity_type in {ExternalEntityType.TICKET, ExternalEntityType.CHANGE}:
+    if entity_type in {ExternalEntityType.TICKET, ExternalEntityType.CHANGE, ExternalEntityType.PROBLEM}:
+        from integrations.operations import import_record
+
+        import_record(connection, item_type, item)
         mapping.state = SyncState.SYNCED
         mapping.baseline_external = shared_external
         mapping.conflict = {}

@@ -49,6 +49,7 @@ MANAGEMENT_UNIT_SCOPE_ATTR = "_management_unit_scope_id"
 # models deliberately have no implicit scope: a new query must add its
 # permission mapping before it can expose records.
 DEFAULT_SCOPE_CAPABILITIES = {
+    "governance.changepolicy": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
     "governance.governancebody": (CapabilityCode.GOVERNANCE_MANAGE,),
     "governance.governancedecision": (CapabilityCode.GOVERNANCE_MANAGE,),
     "governance.governancerisk": (CapabilityCode.GOVERNANCE_MANAGE,),
