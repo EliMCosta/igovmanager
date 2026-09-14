@@ -215,7 +215,7 @@ def test_api_and_html(scrum_setup, client):
     )
     assert response.status_code == 200
     response = client.post(
-        base + "scrum/acoes/", {"operation": "archive", "item": item_id}, content_type="application/json"
+        base + "scrum/actions/", {"operation": "archive", "item": item_id}, content_type="application/json"
     )
     assert response.status_code == 200
     assert response.json()["backlog"][0]["state"] == "ARCHIVED"
@@ -340,7 +340,7 @@ def test_disabled_task_module_blocks_link_actions(scrum_setup, client):
     payload = {"operation": "link_task", "item": str(item.pk), "task": str(task.pk)}
     assert (
         client.post(
-            reverse("project-detail", args=[project.pk]) + "scrum/acoes/",
+            reverse("project-detail", args=[project.pk]) + "scrum/actions/",
             payload,
             content_type="application/json",
         ).status_code
@@ -374,7 +374,9 @@ def test_closed_sprint_api_reads_and_rejects_edits(scrum_setup, client):
     assert client.get(base + f"scrum/sprints/{sprint}/").status_code == 200
     for operation in ["start", "close"]:
         response = client.post(
-            base + "scrum/acoes/", {"operation": operation, "sprint": sprint}, content_type="application/json"
+            base + "scrum/actions/",
+            {"operation": operation, "sprint": sprint},
+            content_type="application/json",
         )
         assert response.status_code == 200
     assert (
@@ -604,7 +606,7 @@ def test_restricted_deliveries_hidden_across_scrum_views(scrum_setup, client, us
     )
     for operation in ("complete", "archive", "order_backlog", "allocate", "remove", "order_sprint"):
         response = client.post(
-            base + "scrum/acoes/",
+            base + "scrum/actions/",
             {"operation": operation, "item": str(item.pk), "sprint": str(sprint.pk), "direction": "up"},
             content_type="application/json",
         )

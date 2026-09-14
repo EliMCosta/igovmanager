@@ -385,7 +385,7 @@ def test_change_api_execute_permission_is_independent_of_update(
         likelihood=2,
     )
     change.target_nodes.add(target.topology_node)
-    url = f"/api/v1/governanca/mudancas/{change.pk}/submit/"
+    url = f"/api/v1/governance/changes/{change.pk}/submit/"
     client.force_login(updater)
     assert client.post(url, {"reviewer": reviewer.pk}).status_code == 403
     client.force_login(executor)
@@ -395,9 +395,9 @@ def test_change_api_execute_permission_is_independent_of_update(
     assert change.status == ChangeStatus.ASSESSED
 
     client.force_login(reviewer)
-    approved = client.post(f"/api/v1/governanca/mudancas/{change.pk}/approve/", {"notes": "Approved"})
+    approved = client.post(f"/api/v1/governance/changes/{change.pk}/approve/", {"notes": "Approved"})
     assert approved.status_code == 200, approved.content
-    url = f"/api/v1/governanca/mudancas/{change.pk}/{operation}/"
+    url = f"/api/v1/governance/changes/{change.pk}/{operation}/"
     client.force_login(updater)
     assert client.post(url, {"reason": "Changed schedule"}).status_code == 403
     client.force_login(executor)
@@ -471,7 +471,7 @@ def test_guiding_document_download_requires_export_in_document_unit(
         created_by=owner,
     )
     client.force_login(reader)
-    url = f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/download/"
+    url = f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/download/"
     assert client.get(url).status_code == 403
     grant(reader, ["governance.guiding_documents.read", "governance.guiding_documents.export"], other_unit)
     downloaded = client.get(url)
@@ -501,7 +501,7 @@ def test_planning_api_crud_permissions_are_independent(client, grant, user_facto
     RoleAssignment.objects.filter(user=actor).delete()
     role = grant(actor, ["governance.planning.read", "governance.planning.update"], unit)
     client.force_login(actor)
-    url = "/api/v1/governanca/planejamento/principios/"
+    url = "/api/v1/governance/planning/principles/"
     data = {"foundation": str(foundation.pk), "code": "NEW", "title": "New", "description": "Principle"}
     assert client.post(url, data).status_code == 403
     assert not PlanningPrinciple.objects.filter(foundation=foundation).exists()

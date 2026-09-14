@@ -34,14 +34,14 @@ def test_health_bypasses_authentication_database_and_ssl_redirect(client):
         override_settings(SECURE_SSL_REDIRECT=True),
         patch("core.health.connection.cursor", side_effect=DatabaseError("secret database detail")),
     ):
-        response = client.get("/conta/vivo/")
+        response = client.get("/account/live/")
         assert response.status_code == 200
-        for url in ("/conta/pronto/", "/conta/saude/"):
+        for url in ("/account/ready/", "/account/health/"):
             response = client.get(url)
             assert response.status_code == 503
             assert response.json() == {"status": "unavailable"}
             assert response["Cache-Control"] == "no-store"
-        assert client.post("/conta/vivo/").status_code == 405
+        assert client.post("/account/live/").status_code == 405
 
 
 def test_structured_logs_exclude_free_form_secrets_and_exception_messages():
@@ -134,7 +134,7 @@ def test_bulk_updates_users_and_redaction_are_audited():
     assert "secret" not in json.dumps(event.after)
     assert redact({"nested": [{"Authorization": "secret", "body": {"content": "private"}}]})["nested"][0][
         "body"
-    ]["content"].startswith("<protegido:")
+    ]["content"].startswith("<protected:")
     assert verify_chain()["status"] == "ok"
 
 

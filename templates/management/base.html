@@ -18,7 +18,7 @@
   <script src="{% static 'js/localization.js' %}"></script>
 </head>
 <body class="management-body" data-icon-sprite="{% static 'img/icons.svg' %}">
-  <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
+  <a class="skip-link" href="#content">{% translate "Go to content" %}</a>
   <div class="management-shell">
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
@@ -172,7 +172,7 @@
 
       {{ command_palette_entries|json_script:"command-palette-entries" }}
 
-      <main id="conteudo" class="management-content" tabindex="-1">
+      <main id="content" class="management-content" tabindex="-1">
         {% management_breadcrumbs %}
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}

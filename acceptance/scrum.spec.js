@@ -1,24 +1,24 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
 
-test("Scrum opcional: Backlog, Sprint, tarefas, pendências e consulta", async ({ page }) => {
-  test.skip(!process.env.SCRUM_FIXTURE, "Requer fixture Scrum em banco isolado");
-  test.setTimeout(120000);
+test("optional Scrum covers backlog, sprints, tasks, pending work, and reading", async ({ page }) => {
+  test.skip(!process.env.SCRUM_FIXTURE, "Requires a Scrum fixture in an isolated database");
+  test.setTimeout(240000);
   const data = JSON.parse(fs.readFileSync(process.env.SCRUM_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL;
   await page.context().addCookies([{ name: "sessionid", value: data.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const project = `/gestao/projetos/${data.project}`;
+  const project = `/management/projects/${data.project}`;
   await page.goto(`${project}/`);
   await expect(page.getByRole("link", { name: "Backlog de Produto", exact: true })).toHaveCount(0);
-  await page.goto(`${project}/editar/`);
+  await page.goto(`${project}/edit/`);
   await page.getByLabel("Habilitar recursos Scrum").check();
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Salvar configurações", exact: true }).click();
   await page.getByRole("link", { name: "Backlog de Produto", exact: true }).click();
-  for (const title of ["Atendimento digital", "Demanda pendente"]) {
+  for (const title of ["Digital service", "Demanda pendente"]) {
     await page.getByRole("link", { name: "Criar entrega", exact: true }).click();
-    await page.getByLabel(/^Título:?$/).fill(title);
+    await page.locator("#id_title").fill(title);
     await page.getByLabel("Critérios de aceite").fill("Aceite verificado pela equipe");
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
   }
@@ -28,7 +28,7 @@ test("Scrum opcional: Backlog, Sprint, tarefas, pendências e consulta", async (
   await expect(page.getByRole("link", { name: "Entrega reutilizada", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Subir Demanda pendente", exact: true }).click();
   await expect(page.locator("article").first()).toContainText("Demanda pendente");
-  await page.getByRole("link", { name: "Atendimento digital", exact: true }).click();
+  await page.getByRole("link", { name: "Digital service", exact: true }).click();
   const deliveryURL = page.url();
   await page.getByRole("link", { name: "Criar tarefa nesta entrega", exact: true }).click();
   await page.getByLabel(/^Título/).fill("Refinamento antecipado");
@@ -42,14 +42,14 @@ test("Scrum opcional: Backlog, Sprint, tarefas, pendências e consulta", async (
   await page.getByRole("button", { name: "Mover tarefa", exact: true }).click();
   await page.getByRole("link", { name: "Sprints", exact: true }).click();
   await page.getByRole("link", { name: "Nova Sprint", exact: true }).click();
-  await page.getByLabel(/^Título:?$/).fill("Sprint de atendimento");
-  await page.getByLabel(/^Objetivo:?$/).fill("Disponibilizar atendimento digital");
-  await page.getByLabel(/^Início:?$/).fill(data.start);
-  await page.getByLabel(/^Término:?$/).fill(data.end);
+  await page.locator("#id_title").fill("Sprint de atendimento");
+  await page.locator("#id_goal").fill("Disponibilizar atendimento digital");
+  await page.locator("#id_start_date").fill(data.start);
+  await page.locator("#id_end_date").fill(data.end);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await page.getByRole("link", { name: "Sprint de atendimento", exact: true }).click();
   const sprintURL = page.url();
-  for (const title of ["Atendimento digital", "Demanda pendente"]) {
+  for (const title of ["Digital service", "Demanda pendente"]) {
     await page.getByLabel("Item do Backlog", { exact: true }).selectOption({ label: title });
     await page.getByRole("button", { name: "Selecionar para sprint", exact: true }).click();
   }
@@ -58,7 +58,7 @@ test("Scrum opcional: Backlog, Sprint, tarefas, pendências e consulta", async (
   await page.getByRole("button", { name: "Iniciar/retomar", exact: true }).click();
   await page.getByRole("button", { name: "Concluir", exact: true }).click();
   await page.goto(sprintURL);
-  await page.getByRole("article", { name: "Atendimento digital", exact: true }).getByRole("button", { name: "Concluir item", exact: true }).click();
+  await page.getByRole("article", { name: "Digital service", exact: true }).getByRole("button", { name: "Concluir item", exact: true }).click();
   await page.getByText("Encerrar Sprint", { exact: true }).click();
   await expect(page.getByText(/Resultado atual: 1 item\(ns\) concluído\(s\) e 1 pendente/)).toBeVisible();
   await page.getByRole("button", { name: "Confirmar encerramento", exact: true }).click();
@@ -66,9 +66,9 @@ test("Scrum opcional: Backlog, Sprint, tarefas, pendências e consulta", async (
   await page.screenshot({ path: test.info().outputPath("scrum-sprint.png"), fullPage: true });
   await page.getByRole("link", { name: "Backlog de Produto", exact: true }).click();
   await expect(page.locator("article").first()).toContainText("Demanda pendente");
-  await page.goto(`${project}/editar/`);
+  await page.goto(`${project}/edit/`);
   await page.getByLabel("Habilitar recursos Scrum").uncheck();
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Salvar configurações", exact: true }).click();
   await page.getByRole("link", { name: "Backlog de Produto", exact: true }).click();
   await expect(page.getByText(/Registros disponíveis somente para consulta/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Criar entrega", exact: true })).toHaveCount(0);

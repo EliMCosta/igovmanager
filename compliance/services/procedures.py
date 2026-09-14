@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -72,7 +73,7 @@ def submit_revision(revision, actor, reviewer):
         key=f"procedure-review:{revision.pk}:{revision.updated_at.isoformat()}",
         title=gettext_lazy("Review test procedure"),
         message=revision.name,
-        link=f"/gestao/conformidade/testes/{revision.test_id}/revisoes/",
+        link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
     )
     from governance.services.grc_work import pending_task
 
@@ -80,7 +81,7 @@ def submit_revision(revision, actor, reviewer):
         revision,
         assignee=reviewer,
         title=format_lazy(gettext_lazy("Review procedure: {value0}"), value0=f"{revision.name}"),
-        url=f"/gestao/conformidade/testes/{revision.test_id}/revisoes/",
+        url=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
         unit_id=program.unit_id,
         kind="REVIEW",
     )
@@ -121,7 +122,7 @@ def review_revision(revision, actor, *, approve, notes=""):
         key=f"procedure-result:{revision.pk}:{revision.updated_at.isoformat()}",
         title=gettext_lazy("Procedure approved") if approve else gettext_lazy("Procedure returned"),
         message=notes or revision.name,
-        link=f"/gestao/conformidade/testes/{revision.test_id}/revisoes/",
+        link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
     )
     from governance.services.grc_work import finish_task
 

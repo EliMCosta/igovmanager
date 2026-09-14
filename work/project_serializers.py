@@ -23,10 +23,10 @@ class ProjectRecordSerializer(serializers.ModelSerializer):
 RECORD_SERIALIZERS = {}
 for resource, model in RESOURCE_MODELS.items():
     extras = {
-        "riscos": ["owner"],
-        "ciclos": ["state", "final_assessment"],
-        "objetivos": ["original"],
-        "mudancas": ["state", "decision_note", "decided_by", "decided_at"],
+        "risks": ["owner"],
+        "cycles": ["state", "final_assessment"],
+        "objectives": ["original"],
+        "changes": ["state", "decision_note", "decided_by", "decided_at"],
     }.get(resource, [])
     fields = ["id", *RESOURCE_FIELDS[resource], *extras, "created_at", "updated_at"]
     # The charter already has a persisted justification field.
@@ -38,7 +38,7 @@ for resource, model in RESOURCE_MODELS.items():
         {
             **(
                 {"owner": serializers.IntegerField(source="project.manager_id", read_only=True)}
-                if resource == "riscos"
+                if resource == "risks"
                 else {}
             ),
             "Meta": type(

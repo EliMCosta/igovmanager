@@ -142,8 +142,8 @@ def test_webhook_processing_refetches_canonical_remote_item(connection):
 
 @pytest.mark.django_db
 def test_webhook_has_no_public_challenge_endpoint(client, connection):
-    """O desafio GET devolvia HMAC(secret, dados_do_chamador) sem autenticação:
-    qualquer um obtinha assinaturas válidas para o POST (oráculo de assinatura)."""
+    """The GET challenge returned HMAC(secret, caller_data) without authentication,
+    allowing anyone to obtain valid POST signatures (a signing oracle)."""
     url = reverse("integrations:glpi-webhook", args=[connection.pk])
     response = client.get(url, {"crc_token": "qualquer-coisa"})
     assert response.status_code == 405

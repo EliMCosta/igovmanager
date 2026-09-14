@@ -318,18 +318,18 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     task = task_for(actor, project, "Original")
     api = APIClient()
     api.force_authenticate(actor)
-    prefix = f"/api/v1/projetos/{project.pk}/gantt/"
-    data = api.get(prefix + "dados/").json()
+    prefix = f"/api/v1/projects/{project.pk}/gantt/"
+    data = api.get(prefix + "data/").json()
     assert data["dependency_graph"] == []
     operation = {"type": "update", "ref": str(task.pk), "title": "Alterada"}
     response = api.post(
-        prefix + "simular/", {"version": data["version"], "operations": [operation]}, format="json"
+        prefix + "simulate/", {"version": data["version"], "operations": [operation]}, format="json"
     )
     assert response.status_code == 200
     token = response.json()["token"]
     assert token
     invalid = api.post(
-        prefix + "simular/",
+        prefix + "simulate/",
         {"version": data["version"], "operations": [{**operation, "source_managed": True}]},
         format="json",
     )
@@ -337,17 +337,17 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     expired = time.time() + 3601
     with monkeypatch.context() as patch:
         patch.setattr("django.core.signing.time.time", lambda: expired)
-        response = api.post(prefix + "aplicar/", {"token": token}, format="json")
+        response = api.post(prefix + "apply/", {"token": token}, format="json")
     assert response.status_code == 409
-    response = api.post(prefix + "aplicar/", {"token": token}, format="json")
+    response = api.post(prefix + "apply/", {"token": token}, format="json")
     assert response.status_code == 200
     assert any(row["title"] == "Alterada" for row in response.json()["workspace"]["tasks"])
     api.force_authenticate(user_factory())
     assert api.post(
-        prefix + "simular/", {"version": data["version"], "operations": [operation]}, format="json"
+        prefix + "simulate/", {"version": data["version"], "operations": [operation]}, format="json"
     ).status_code in {403, 404}
     client.force_login(actor)
-    response = client.get(f"/gestao/projetos/{project.pk}/visoes/gantt/")
+    response = client.get(f"/management/projects/{project.pk}/views/gantt/")
     assert response.status_code == 200
     assert b"gantt-editor.js" in response.content
     assert b'data-simulate-url="' in response.content

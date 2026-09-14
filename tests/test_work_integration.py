@@ -137,7 +137,7 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
     assert response.status_code == 200
     assert "Descrição reservada" not in response.content.decode()
     assert "Tarefa interna" not in response.content.decode()
-    api_response = client.get(f"/api/v1/projetos/{project.pk}/")
+    api_response = client.get(f"/api/v1/projects/{project.pk}/")
     assert api_response.status_code == 200
     assert api_response.json()["description"] == ""
     assert api_response.json()["team"] == []
@@ -655,25 +655,25 @@ def test_api_supports_comment_attachments_and_rejects_source_managed_patch(
     client.force_login(actor)
 
     comment_response = client.post(
-        f"/api/v1/tarefas/{manual.pk}/comments/",
+        f"/api/v1/tasks/{manual.pk}/comments/",
         {"body": "Comentário com anexo"},
         content_type="application/json",
     )
     assert comment_response.status_code == 201
     comment_id = comment_response.json()["id"]
     attachment_response = client.post(
-        f"/api/v1/tarefas/{manual.pk}/anexos/",
+        f"/api/v1/tasks/{manual.pk}/attachments/",
         {
             "comment": comment_id,
             "file": SimpleUploadedFile("api.txt", b"arquivo da api\n"),
         },
     )
     assert attachment_response.status_code == 201
-    detail = client.get(f"/api/v1/tarefas/{manual.pk}/").json()
+    detail = client.get(f"/api/v1/tasks/{manual.pk}/").json()
     assert detail["comments"][0]["attachments"][0]["original_name"] == "api.txt"
 
     patch_response = client.patch(
-        f"/api/v1/tarefas/{source.pk}/",
+        f"/api/v1/tasks/{source.pk}/",
         {"title": "Tentativa de sobrescrever"},
         content_type="application/json",
     )
@@ -803,7 +803,7 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
         context = collect_open_responsibilities(user, **kwargs)
         for item in context["tasks"]:
             item["title"] = "Um novo título sem identificação do módulo"
-            item["url"] = "/gestao/um-novo-endereco/"
+            item["url"] = "/management/um-novo-endereco/"
         return context
 
     monkeypatch.setattr("work.reconciliation.collect_open_responsibilities", renamed_presentation)

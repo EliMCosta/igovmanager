@@ -18,7 +18,7 @@
     </div>
   </div>
   {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message=_("No internal findings.") active_filter=active_filter only %}
-  {% include "management/_pagination.html" with page=internal_findings page_parameter="internos" %}
+  {% include "management/_pagination.html" with page=internal_findings page_parameter="internal_page" %}
 </section>
 
 <section aria-labelledby="external-findings-title">
@@ -30,7 +30,7 @@
     {% include "compliance/_creation_menu.html" with label=_("Register external find") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}
   </div>
   {% include "compliance/_finding_table.html" with findings=external_findings origin_heading=_("Report · reference") empty_message=_("No external findings.") show_response_due=True active_filter=active_filter only %}
-  {% include "management/_pagination.html" with page=external_findings page_parameter="externos" %}
+  {% include "management/_pagination.html" with page=external_findings page_parameter="external_page" %}
 </section>
 {% endblock %}
 

@@ -6,13 +6,13 @@ from core.acceptance import bootstrap_acceptance
 
 
 class Command(BaseCommand):
-    help = "Prepara identidades e integrações da pilha local de testes de aceitação."
+    help = "Prepare identities and integrations for the local acceptance test stack."
 
     def handle(self, *args, **options):
         result = bootstrap_acceptance()
         self.stdout.write(
             self.style.SUCCESS(
-                "Ambiente de aceite preparado: "
-                f"{len(result['directory_users'])} usuários LDAP e GLPI 10 validado."
+                "Acceptance environment prepared: "
+                f"{len(result['directory_users'])} LDAP users and GLPI 10 validated."
             )
         )

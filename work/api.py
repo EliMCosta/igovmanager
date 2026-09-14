@@ -108,7 +108,7 @@ class ProjectViewSet(
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed("DELETE")
 
-    @action(detail=True, methods=["post"], url_path="equipe")
+    @action(detail=True, methods=["post"], url_path="team")
     def add_member(self, request, pk=None):
         project = self.get_object()
         serializer = ProjectMemberSerializer(data=request.data)
@@ -125,7 +125,7 @@ class ProjectViewSet(
     @action(
         detail=True,
         methods=["delete"],
-        url_path=r"equipe/(?P<member_pk>[0-9a-f-]+)",
+        url_path=r"team/(?P<member_pk>[0-9a-f-]+)",
     )
     def remove_member(self, request, pk=None, member_pk=None):
         project = self.get_object()
@@ -321,7 +321,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         return Response({"id": item.pk, "completed": item.completed})
 
     @extend_schema(request={"multipart/form-data": {"type": "object"}})
-    @action(detail=True, methods=["post"], url_path="anexos")
+    @action(detail=True, methods=["post"], url_path="attachments")
     def attachment_add(self, request, pk=None):
         upload = request.FILES.get("file")
         if upload is None:
@@ -348,7 +348,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        url_path=r"anexos/(?P<attachment_pk>[0-9a-f-]+)/download",
+        url_path=r"attachments/(?P<attachment_pk>[0-9a-f-]+)/download",
     )
     def attachment_download(self, request, pk=None, attachment_pk=None):
         task = self.get_object()
@@ -382,7 +382,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["delete"],
-        url_path=r"anexos/(?P<attachment_pk>[0-9a-f-]+)",
+        url_path=r"attachments/(?P<attachment_pk>[0-9a-f-]+)",
     )
     def attachment_remove(self, request, pk=None, attachment_pk=None):
         task = self.get_object()

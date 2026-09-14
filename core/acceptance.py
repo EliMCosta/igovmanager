@@ -12,8 +12,10 @@ from django.utils.translation import gettext, gettext_lazy
 from core.access_control import ensure_access_catalog
 from core.auth import LDAPBackend
 from core.models import (
+    AccessRole,
     AssignmentSource,
     AuditEvent,
+    Capability,
     OrganizationUnit,
     Role,
     RoleAssignment,
@@ -25,6 +27,7 @@ from integrations.models import GLPIConnection, GLPIVersion, SyncDirection
 
 ACCEPTANCE_PASSWORD = "GovTicDemo!2026"
 ACCEPTANCE_ADMIN_USERNAME = "admin.local"
+ACCEPTANCE_OPERATOR_USERNAME = "operator.local"
 CONTINGENCY_ADMIN_USERNAME = "contingencia"
 GLPI_CONNECTION_NAME = gettext_lazy("GLPI 10 — Accept Local")
 
@@ -100,8 +103,7 @@ DENIED_DIRECTORY_USERNAME = "lucia.inconsistente"
 def require_acceptance_mode() -> None:
     if os.getenv("ACCEPTANCE_MODE", "").strip().lower() != "true":
         raise CommandError(
-            "Este comando só pode ser executado com ACCEPTANCE_MODE=true. "
-            "Ele não faz parte da inicialização de produção."
+            "This command requires ACCEPTANCE_MODE=true. It is not part of production startup."
         )
 
 
@@ -139,7 +141,7 @@ def _bootstrap_units_and_role_admin():
 
     username = os.getenv("ACCEPTANCE_ADMIN_USERNAME", ACCEPTANCE_ADMIN_USERNAME).strip()
     if not username:
-        raise CommandError("ACCEPTANCE_ADMIN_USERNAME não pode ser vazio.")
+        raise CommandError("ACCEPTANCE_ADMIN_USERNAME must not be empty.")
     user_model = get_user_model()
     admin, _ = user_model.objects.get_or_create(username=username)
     if UserIdentity.objects.filter(user=admin, source=UserIdentitySource.LDAP).exists():
@@ -169,6 +171,28 @@ def _bootstrap_units_and_role_admin():
         defaults={"source": AssignmentSource.LOCAL},
     )
     return units, admin
+
+
+def _bootstrap_operator() -> None:
+    """Give cross-module browser scenarios an explicit role, separate from ADMIN."""
+    require_acceptance_mode()
+    user, _ = get_user_model().objects.get_or_create(username=ACCEPTANCE_OPERATOR_USERNAME)
+    if UserIdentity.objects.filter(user=user, source=UserIdentitySource.LDAP).exists():
+        raise CommandError("The acceptance operator must not belong to LDAP.")
+    user.is_active = True
+    user.is_staff = False
+    user.is_superuser = False
+    user.set_password(_password("ACCEPTANCE_ADMIN_PASSWORD"))
+    user.save()
+    UserIdentity.objects.update_or_create(user=user, defaults={"source": UserIdentitySource.REFERENCE})
+    role, _ = AccessRole.objects.update_or_create(
+        code="ACCEPTANCE_OPERATOR",
+        defaults={"name": "Acceptance workflow operator", "active": True, "protected": False},
+    )
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.get_or_create(
+        user=user, role=role, unit=None, defaults={"source": AssignmentSource.LOCAL}
+    )
 
 
 def _bootstrap_contingency_admin() -> None:
@@ -214,8 +238,7 @@ def _materialize_directory_users() -> dict[str, object]:
             expected = sorted(identity.assignments, key=repr)
             received = sorted(assignments, key=repr)
             raise CommandError(
-                f"Papéis LDAP inesperados para {identity.username!r}: "
-                f"esperado={expected}, recebido={received}."
+                f"Unexpected LDAP roles for {identity.username!r}: expected={expected}, received={received}."
             )
         users[identity.username] = user
     denied = backend.authenticate(None, username=DENIED_DIRECTORY_USERNAME, password=password)
@@ -231,7 +254,7 @@ def _materialize_directory_users() -> dict[str, object]:
 def _configure_glpi_connection() -> GLPIConnection:
     base_url = os.getenv("GLPI10_E2E_URL", "").strip()
     if not base_url:
-        raise CommandError("GLPI10_E2E_URL é obrigatório no ambiente de aceite.")
+        raise CommandError("GLPI10_E2E_URL is required in the acceptance environment.")
     connection, _ = GLPIConnection.objects.update_or_create(
         name=GLPI_CONNECTION_NAME,
         defaults={
@@ -260,6 +283,7 @@ def _configure_glpi_connection() -> GLPIConnection:
 def bootstrap_acceptance() -> dict[str, object]:
     require_acceptance_mode()
     units, admin = _bootstrap_units_and_role_admin()
+    _bootstrap_operator()
     _bootstrap_contingency_admin()
     directory_users = _materialize_directory_users()
     connection = _configure_glpi_connection()

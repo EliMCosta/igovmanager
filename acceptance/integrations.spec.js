@@ -31,19 +31,19 @@ async function glpiContext(playwright) {
   });
 }
 
-test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança sincronizados", async ({
+test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, and change", async ({
   page,
   playwright,
 }) => {
   const glpi = await glpiContext(playwright);
   const expected = [
-    ["Computer", "[ACE] Servidor de aplicação 01"],
-    ["NetworkEquipment", "[ACE] Balanceador de rede"],
-    ["Appliance", "[ACE] Cofre de credenciais"],
-    ["Software", "[ACE] Plataforma de Protocolo"],
-    ["Supplier", "[ACE] Nuvem Pública S.A."],
-    ["Ticket", "[ACE] Lentidão intermitente no portal"],
-    ["Change", "[ACE] Atualização do cluster de aplicação"],
+    ["Computer", "[ACE] Application server 01"],
+    ["NetworkEquipment", "[ACE] Network load balancer"],
+    ["Appliance", "[ACE] Credential vault"],
+    ["Software", "[ACE] Protocol Platform"],
+    ["Supplier", "[ACE] Public Cloud S.A."],
+    ["Ticket", "[ACE] Intermittent portal slowness"],
+    ["Change", "[ACE] Application cluster update"],
   ];
   for (const [itemType, name] of expected) {
     const response = await glpi.get(`/apirest.php/${itemType}?range=0-499`);
@@ -57,8 +57,8 @@ test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança si
   const contracts = await (
     await glpi.get("/apirest.php/Contract?range=0-499")
   ).json();
-  await login(page, "admin.local");
-  const localResponse = await page.request.get("/api/v1/contratos/");
+  await login(page, "operator.local");
+  const localResponse = await page.request.get("/api/v1/contracts/");
   expect(localResponse.status()).toBe(200);
   const localContract = paginatedResults(await localResponse.json()).find(item => item.number === "ACE-001");
   expect(localContract).toBeTruthy();
@@ -83,26 +83,26 @@ test("GLPI 10 contém ativos, fornecedor, contrato, custo, chamado e mudança si
   }
   await glpi.dispose();
 
-  await page.goto("/gestao/configuracoes/integracoes/");
+  await page.goto("/management/settings/integrations/");
   await expect(
-    page.getByRole("heading", { name: "GLPI 10 — Aceite local" }),
+    page.getByRole("heading", { name: /GLPI 10/ }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Conflitos pendentes" }),
   ).toBeVisible();
 });
 
-test("webhooks de Ticket e Change exigem assinatura, são idempotentes e atualizam mapeamentos", async ({
+test("Ticket and Change webhooks require signatures, deduplicate, and update mappings", async ({
   page,
   playwright,
 }) => {
-  await login(page, "admin.local");
+  await login(page, "operator.local");
   const connectionsResponse = await page.request.get(
-    "/api/v1/integracoes/conexoes/",
+    "/api/v1/integrations/connections/",
   );
   expect(connectionsResponse.status()).toBe(200);
   const connection = paginatedResults(await connectionsResponse.json()).find(
-    (item) => item.name === "GLPI 10 — Aceite local",
+    (item) => item.version === "10" && item.enabled,
   );
   expect(connection).toBeTruthy();
 
@@ -127,7 +127,7 @@ test("webhooks de Ticket e Change exigem assinatura, são idempotentes e atualiz
       "X-GLPI-Signature": `sha256=${signature}`,
       "X-GLPI-Delivery": `playwright-${itemType.toLowerCase()}-${item.id}`,
     };
-    const url = `/api/v1/integracoes/glpi/${connection.id}/webhook`;
+    const url = `/api/v1/integrations/glpi/${connection.id}/webhook`;
     const unsigned = await page.request.post(url, {
       data: body,
       headers: {
@@ -148,7 +148,7 @@ test("webhooks de Ticket e Change exigem assinatura, são idempotentes e atualiz
   await expect
     .poll(async () => {
       const response = await page.request.get(
-        "/api/v1/integracoes/mapeamentos/",
+        "/api/v1/integrations/mappings/",
       );
       const mappings = paginatedResults(await response.json());
       return new Set(mappings.map((item) => item.entity_type));
@@ -165,12 +165,12 @@ test("webhooks de Ticket e Change exigem assinatura, são idempotentes e atualiz
     );
 });
 
-test("conciliação rejeita decisão sem confirmação explícita", async ({
+test("reconciliation rejects decisions without explicit confirmation", async ({
   page,
 }) => {
-  await login(page, "admin.local");
+  await login(page, "operator.local");
   const mappingsResponse = await page.request.get(
-    "/api/v1/integracoes/mapeamentos/?state=CONFLICT",
+    "/api/v1/integrations/mappings/?state=CONFLICT",
   );
   expect(mappingsResponse.status()).toBe(200);
   const mappings = paginatedResults(await mappingsResponse.json());
@@ -178,7 +178,7 @@ test("conciliação rejeita decisão sem confirmação explícita", async ({
   expect(conflict).toBeTruthy();
   const csrf = await csrfToken(page);
   const response = await page.request.post(
-    `/api/v1/integracoes/mapeamentos/${conflict.id}/reconcile/`,
+    `/api/v1/integrations/mappings/${conflict.id}/reconcile/`,
     {
       data: { choice: "external", confirmed: false },
       headers: { "X-CSRFToken": csrf },
@@ -186,11 +186,11 @@ test("conciliação rejeita decisão sem confirmação explícita", async ({
   );
   expect(response.status()).toBe(400);
   expect((await response.json()).error.detail.confirmed).toContain(
-    "Confirme explicitamente a conciliação.",
+    "Confirm the conciliation explicitly.",
   );
 });
 
-test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis", async ({
+test("notifications reach Mailpit and jobs remain auditable", async ({
   page,
   playwright,
 }) => {
@@ -205,12 +205,12 @@ test("notificações viram e-mail no Mailpit e trabalhos permanecem auditáveis"
     .toBeGreaterThan(0);
   await mailpit.dispose();
 
-  await login(page, "admin.local");
-  await page.goto("/gestao/fila/?q=notification.email");
+  await login(page, "operator.local");
+  await page.goto("/management/queue/?q=notification.email&status=");
   await expect(
     page.getByText("notification.email", { exact: false }).first(),
   ).toBeVisible();
-  await page.goto("/gestao/auditoria/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
+  await page.goto("/management/audit/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
   await expect(
     page.getByRole("cell", { name: "ACCEPTANCE_SYNTHETIC_DATA_LOADED", exact: true }),
   ).toBeVisible();

@@ -257,7 +257,7 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
         responsibility=ResponsibilityKind.RESPONSIBLE,
     )
     protected_update = client.patch(
-        f"/api/v1/conformidade/responsabilidades/{owner_responsibility.pk}/",
+        f"/api/v1/compliance/responsibilities/{owner_responsibility.pk}/",
         {"responsibility": ResponsibilityKind.CONSULTED},
         content_type="application/json",
     )
@@ -456,10 +456,10 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     assert client.get(reverse("management:guiding-document-list")).status_code == 200
     assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code == 200
     assert client.get(reverse("management:dashboard")).status_code == 200
-    api_document = client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/")
+    api_document = client.get(f"/api/v1/governance/guiding-documents/{document.pk}/")
     assert api_document.status_code == 200
     assert api_document.json()["current_status"] == GuidingDocumentRevisionState.APPROVED
-    api_requirements = client.get("/api/v1/conformidade/requisitos-baseline/")
+    api_requirements = client.get("/api/v1/compliance/baseline-requirements/")
     assert api_requirements.status_code == 200
     assert api_requirements.json()["results"][0]["content_hash"] == first.content_hash
 
@@ -536,7 +536,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
         revision=1,
         title="Plano Estratégico Institucional",
         summary="Direciona os resultados institucionais.",
-        issuer="Administração superior",
+        issuer="Senior management",
         reference="PEI-FLUXO-R1",
         jurisdiction="Institucional",
         approval_body=approval_body,
@@ -644,8 +644,8 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
         add_normative_requirement(baseline, revision, classification="MCR")
 
     client.force_login(author)
-    identities = client.get("/api/v1/governanca/documentos-direcionadores/objetivos-institucionais/")
-    versions = client.get("/api/v1/governanca/documentos-direcionadores/objetivos-institucionais-versoes/")
+    identities = client.get("/api/v1/governance/guiding-documents/institutional-objectives/")
+    versions = client.get("/api/v1/governance/guiding-documents/institutional-objective-versions/")
     assert identities.status_code == 200
     assert versions.status_code == 200
     assert {item["id"] for item in identities.json()["results"]} == {
@@ -669,15 +669,15 @@ def test_new_guiding_document_and_oetic_routes_replace_legacy_routes(
     assert client.get(reverse("management:guiding-document-list")).status_code == 200
     assert client.get(reverse("management:objective-list")).status_code == 200
     assert client.get(reverse("public:guiding-documents")).status_code == 200
-    assert client.get("/api/v1/governanca/documentos-direcionadores/").status_code == 200
-    assert client.get("/api/v1/governanca/planejamento/objetivos-tic/").status_code == 200
+    assert client.get("/api/v1/governance/guiding-documents/").status_code == 200
+    assert client.get("/api/v1/governance/planning/ict-objectives/").status_code == 200
 
     for legacy_url in (
-        "/gestao/governanca/normativos/",
+        "/management/governance/normativos/",
         "/normativos/",
-        "/api/v1/governanca/normativos/",
-        "/api/v1/governanca/normativos-revisoes/",
-        "/gestao/governanca/planejamento/objetivos/",
+        "/api/v1/governance/normativos/",
+        "/api/v1/governance/normativos-revisoes/",
+        "/management/governance/planning/objectives/",
     ):
         assert client.get(legacy_url).status_code == 404, legacy_url
 
@@ -898,13 +898,14 @@ def test_normative_owner_without_permission_cannot_receive_or_read_document(clie
         403,
         404,
     }
-    assert client.get(f"/api/v1/governanca/documentos-direcionadores/{document.pk}/").status_code in {
+    assert client.get(f"/api/v1/governance/guiding-documents/{document.pk}/").status_code in {
         403,
         404,
     }
-    assert client.get(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/"
-    ).status_code in {403, 404}
+    assert client.get(f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/").status_code in {
+        403,
+        404,
+    }
 
 
 @pytest.mark.django_db
@@ -1227,26 +1228,26 @@ def test_normative_api_enforces_source_and_segregated_approval(
     }
     client.force_login(author)
     invalid = client.post(
-        "/api/v1/governanca/documentos-direcionadores/revisoes/",
+        "/api/v1/governance/guiding-documents/revisions/",
         {**payload, "source_kind": "FILE"},
         content_type="application/json",
     )
     assert invalid.status_code == 400
     invalid_metadata = client.post(
-        "/api/v1/governanca/documentos-direcionadores/revisoes/",
+        "/api/v1/governance/guiding-documents/revisions/",
         {**payload, "effective_from": "2026-02-02", "effective_to": "2026-02-01"},
         content_type="application/json",
     )
     assert invalid_metadata.status_code == 400
     created = client.post(
-        "/api/v1/governanca/documentos-direcionadores/revisoes/",
+        "/api/v1/governance/guiding-documents/revisions/",
         payload,
         content_type="application/json",
     )
     assert created.status_code == 201
     revision_id = created.json()["id"]
     updated = client.patch(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
         {"title": "Diretriz atualizada pela API"},
         content_type="application/json",
     )
@@ -1255,7 +1256,7 @@ def test_normative_api_enforces_source_and_segregated_approval(
 
     other_release, _ = _catalog(author, "9")
     mismatched_catalog = client.patch(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
         {"catalog_release": str(other_release.pk)},
         content_type="application/json",
     )
@@ -1263,34 +1264,32 @@ def test_normative_api_enforces_source_and_segregated_approval(
     assert GuidingDocumentRevision.objects.get(pk=revision_id).catalog_release_id == release.pk
 
     moved = client.patch(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
         {"document": str(global_document.pk)},
         content_type="application/json",
     )
     assert moved.status_code == 400
     assert GuidingDocumentRevision.objects.get(pk=revision_id).document_id == document.pk
     submitted = client.post(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/submit/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision_id}/submit/",
         {"reviewer": approver.pk},
         content_type="application/json",
     )
     assert submitted.status_code == 200
     assert submitted.json()["content_hash"]
     assert (
-        client.post(
-            f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/approve/"
-        ).status_code
+        client.post(f"/api/v1/governance/guiding-documents/revisions/{revision_id}/approve/").status_code
         == 400
     )
 
     client.force_login(approver)
-    approved = client.post(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/approve/")
+    approved = client.post(f"/api/v1/governance/guiding-documents/revisions/{revision_id}/approve/")
     assert approved.status_code == 200
     assert approved.json()["approved_by"] == approver.pk
 
     client.force_login(global_manager)
     moved_instrument = client.patch(
-        f"/api/v1/governanca/documentos-direcionadores/{document.pk}/",
+        f"/api/v1/governance/guiding-documents/{document.pk}/",
         {"unit": str(other_unit.pk), "owner": global_manager.pk},
         content_type="application/json",
     )
@@ -1302,14 +1301,14 @@ def test_normative_api_enforces_source_and_segregated_approval(
     client.force_login(approver)
     assert (
         client.patch(
-            f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/",
+            f"/api/v1/governance/guiding-documents/revisions/{revision_id}/",
             {"title": "Tentativa"},
             content_type="application/json",
         ).status_code
         == 400
     )
     revoked = client.post(
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision_id}/revoke/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision_id}/revoke/",
         {"reason": "Diretriz substituída."},
         content_type="application/json",
     )
@@ -1338,7 +1337,7 @@ def test_baseline_requirement_api_requires_source_revision(client, user_factory)
         },
     ):
         response = client.post(
-            "/api/v1/conformidade/requisitos-baseline/",
+            "/api/v1/compliance/baseline-requirements/",
             payload,
             content_type="application/json",
         )
@@ -1364,7 +1363,7 @@ def test_institutional_governance_body_api_updates_remain_scoped(
 
     client.force_login(global_manager)
     updated = client.patch(
-        f"/api/v1/governanca/instancias/{body.pk}/",
+        f"/api/v1/governance/bodies/{body.pk}/",
         {"name": "Comitê Institucional"},
         content_type="application/json",
     )
@@ -1381,7 +1380,7 @@ def test_institutional_governance_body_api_updates_remain_scoped(
     )
     client.force_login(local_manager)
     promoted = client.patch(
-        f"/api/v1/governanca/instancias/{local_body.pk}/",
+        f"/api/v1/governance/bodies/{local_body.pk}/",
         {"unit": None, "chair": global_manager.pk},
         content_type="application/json",
     )
@@ -1412,7 +1411,7 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
     client.force_login(manager)
 
     decision = client.post(
-        "/api/v1/governanca/decisoes/",
+        "/api/v1/governance/decisions/",
         {
             "reference": "DEC-INACTIVE",
             "title": "Decisão inválida",
@@ -1429,7 +1428,7 @@ def test_api_rejects_inactive_governance_bodies(client, unit, user_factory):
     assert "decision_body" in decision.json()["error"]["detail"]
 
     revision = client.post(
-        "/api/v1/governanca/documentos-direcionadores/revisoes/",
+        "/api/v1/governance/guiding-documents/revisions/",
         {
             "document": str(document.pk),
             "title": "Política inválida",
@@ -1468,7 +1467,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     client.force_login(global_manager)
 
     member_move = client.patch(
-        f"/api/v1/governanca/instancias/{body.pk}/",
+        f"/api/v1/governance/bodies/{body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -1496,7 +1495,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     )
 
     decision_move = client.patch(
-        f"/api/v1/governanca/instancias/{decision_body.pk}/",
+        f"/api/v1/governance/bodies/{decision_body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -1505,7 +1504,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     decision_body.refresh_from_db()
     assert decision_body.unit_id == unit.pk
 
-    protected_delete = client.delete(f"/api/v1/governanca/instancias/{decision_body.pk}/")
+    protected_delete = client.delete(f"/api/v1/governance/bodies/{decision_body.pk}/")
     assert protected_delete.status_code == 400
     assert GovernanceBody.objects.filter(pk=decision_body.pk).exists()
 
@@ -1542,7 +1541,7 @@ def test_governance_body_scope_change_validates_normative_revisions(
     client.force_login(author)
 
     response = client.patch(
-        f"/api/v1/governanca/instancias/{body.pk}/",
+        f"/api/v1/governance/bodies/{body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -1806,7 +1805,7 @@ def test_normative_api_deletes_draft_pdf_from_storage(
     client.force_login(author)
     with override_settings(MEDIA_ROOT=tmp_path):
         created = client.post(
-            "/api/v1/governanca/documentos-direcionadores/revisoes/",
+            "/api/v1/governance/guiding-documents/revisions/",
             {
                 "document": str(document.pk),
                 "title": "Padrão descartável",
@@ -1825,7 +1824,7 @@ def test_normative_api_deletes_draft_pdf_from_storage(
         assert revision.file.storage.exists(file_name)
 
         with django_capture_on_commit_callbacks(execute=True):
-            deleted = client.delete(f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/")
+            deleted = client.delete(f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/")
 
         assert deleted.status_code == 204
         assert not revision.file.storage.exists(file_name)

@@ -347,7 +347,7 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
         "management/form.html",
         {
             "form": form,
-            "title": f"{'Editar' if child_pk else 'Adicionar'} {label.lower()}",
+            "title": (gettext("Edit") if child_pk else gettext("Add")) + f" {label.lower()}",
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
         },

@@ -35,16 +35,16 @@ from work.release_models import ReleaseDelivery, VersionProject
 
 RESOURCES = {
     "releases": (Release, api.ReleaseSerializer, gettext_lazy("Launches")),
-    "versoes": (ItemVersion, api.VersionSerializer, gettext_lazy("Versions")),
-    "documentos": (TechnicalDocument, api.DocumentSerializer, gettext_lazy("Technical documents")),
-    "destinos": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
-    "executores": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
-    "itens": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Launch Items")),
-    "etapas": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
-    "itens-etapa": (StageItem, api.StageItemSerializer, gettext_lazy("Step Items")),
-    "dependencias": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies Accepted")),
-    "projetos": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
-    "entregas": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
+    "versions": (ItemVersion, api.VersionSerializer, gettext_lazy("Versions")),
+    "documents": (TechnicalDocument, api.DocumentSerializer, gettext_lazy("Technical documents")),
+    "targets": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
+    "executors": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
+    "items": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Launch Items")),
+    "stages": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
+    "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Step Items")),
+    "dependencies": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies Accepted")),
+    "projects": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
+    "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
 
 
@@ -53,15 +53,15 @@ def detail_url(kind, obj):
 
 
 def row_data(kind, obj):
-    if kind == "itens":
+    if kind == "items":
         label = str(obj.version)
-    elif kind == "itens-etapa":
+    elif kind == "stage-items":
         label = str(obj.item.version)
-    elif kind == "dependencias":
+    elif kind == "dependencies":
         label = f"{obj.get_relation_display()} {obj.accepted_version}"
-    elif kind == "projetos":
+    elif kind == "projects":
         label = str(obj.project)
-    elif kind == "entregas":
+    elif kind == "deliveries":
         label = str(obj.task)
     else:
         label = str(obj)
@@ -84,7 +84,7 @@ def workspace(request, kind="releases"):
         raise PermissionDenied
     queryset = api.scoped(request.user, model)
     query = request.GET.get("q", "").strip()
-    if request.GET.get("project") and kind in {"releases", "versoes"}:
+    if request.GET.get("project") and kind in {"releases", "versions"}:
         from uuid import UUID
 
         from work.permissions import project_queryset_for_user
@@ -106,7 +106,7 @@ def workspace(request, kind="releases"):
                 pk__in=visible_releases(request.user),
                 items__project_links__contribution__project_id=request.GET["project"],
             ).distinct()
-    if kind == "versoes":
+    if kind == "versions":
         if request.GET.get("target"):
             field, _, pk = request.GET["target"].partition(":")
             if field not in TARGET_FIELDS:
@@ -131,7 +131,7 @@ def workspace(request, kind="releases"):
             "tabs": [
                 (key, value[2])
                 for key, value in RESOURCES.items()
-                if key in {"releases", "versoes", "documentos", "destinos", "executores"}
+                if key in {"releases", "versions", "documents", "targets", "executors"}
             ],
             "states": Release.State.choices,
             "selected_state": request.GET.get("state", ""),
@@ -181,7 +181,7 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
 
 @login_required
 def edit_record(request, kind, pk=None):
-    if kind not in RESOURCES or kind == "versoes":
+    if kind not in RESOURCES or kind == "versions":
         raise Http404
     model, serializer_class, title = RESOURCES[kind]
     instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
@@ -191,7 +191,7 @@ def edit_record(request, kind, pk=None):
         model, serializer_class, request.user, request.POST or None, request.FILES or None, instance, initial
     )
     # Preserve a write-only secret before ModelForm's model validation.
-    if request.method == "POST" and kind == "executores" and instance and not request.POST.get("secret"):
+    if request.method == "POST" and kind == "executors" and instance and not request.POST.get("secret"):
         data = request.POST.copy()
         data["secret"] = instance.secret
         form = edit_form(model, serializer_class, request.user, data, instance=instance)
@@ -221,7 +221,7 @@ def edit_record(request, kind, pk=None):
         request,
         "management/form.html",
         {
-            "title": f"{'Editar' if pk else 'Novo'} · {title}",
+            "title": (gettext("Edit") if pk else gettext("New")) + f" · {title}",
             "form": form,
             "cancel_url": detail_url(kind, instance)
             if instance
@@ -344,7 +344,7 @@ def version_edit(request, pk=None):
                     version.save()
                 if values.get("file"):
                     api.upload_artifact(actor=request.user, version=version, upload=values["file"])
-            return redirect(detail_url("versoes", version))
+            return redirect(detail_url("versions", version))
         except ValidationError as exc:
             form.add_error(None, str(exc))
     if not target:
@@ -355,7 +355,7 @@ def version_edit(request, pk=None):
         {
             "title": gettext("Edit Version") if pk else gettext("New version"),
             "form": form,
-            "cancel_url": reverse("management:release-workspace", args=["versoes"]),
+            "cancel_url": reverse("management:release-workspace", args=["versions"]),
         },
     )
 
@@ -376,8 +376,8 @@ def record_detail(request, kind="releases", pk=None):
     }
     if kind == "releases":
         for child_kind, queryset, parameter in (
-            ("itens", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
-            ("etapas", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
+            ("items", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
+            ("stages", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
         ):
             groups.append(
                 {
@@ -422,17 +422,17 @@ def record_detail(request, kind="releases", pk=None):
             .exists()
         ):
             actions.append(("close", gettext("Accept results and close"), True))
-    elif kind == "etapas":
+    elif kind == "stages":
         context["readiness"] = services.readiness(obj, actor=request.user)
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {
                 "title": gettext_lazy("Step Items"),
                 "rows": [
-                    row_data("itens-etapa", row)
+                    row_data("stage-items", row)
                     for row in api.scoped(request.user, StageItem).filter(stage=obj)
                 ],
-                "create": reverse("management:release-create", args=["itens-etapa"]) + f"?stage={obj.pk}"
+                "create": reverse("management:release-create", args=["stage-items"]) + f"?stage={obj.pk}"
                 if obj.release.state == "DRAFT"
                 else "",
             }
@@ -444,7 +444,7 @@ def record_detail(request, kind="releases", pk=None):
             actions.append(("accept-stage", gettext("Accept and make available"), True))
         if obj.state in {"DEPLOYED", "ACCEPTED", "FAILED"}:
             actions.append(("rollback", gettext("Request reversion"), True))
-    elif kind == "versoes":
+    elif kind == "versions":
         context["content"] = [
             (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
             for key, value in obj.content.items()
@@ -463,8 +463,8 @@ def record_detail(request, kind="releases", pk=None):
 
         context["graph"] = services.version_graph(actor=request.user, version=obj)
         for child_kind, queryset, parameter in (
-            ("dependencias", api.scoped(request.user, VersionDependency).filter(source=obj), "source"),
-            ("projetos", api.scoped(request.user, VersionProject).filter(version=obj), "version"),
+            ("dependencies", api.scoped(request.user, VersionDependency).filter(source=obj), "source"),
+            ("projects", api.scoped(request.user, VersionProject).filter(version=obj), "version"),
         ):
             groups.append(
                 {
@@ -472,7 +472,7 @@ def record_detail(request, kind="releases", pk=None):
                     "rows": [row_data(child_kind, row) for row in queryset],
                     "create": reverse("management:release-create", args=[child_kind])
                     + f"?{parameter}={obj.pk}"
-                    if child_kind != "dependencias" or obj.state == "DRAFT"
+                    if child_kind != "dependencies" or obj.state == "DRAFT"
                     else "",
                 }
             )
@@ -495,32 +495,33 @@ def record_detail(request, kind="releases", pk=None):
         context["download_url"] = (
             reverse("management:release-version-download", args=[obj.pk]) if obj.file else ""
         )
-    elif kind == "documentos":
+    elif kind == "documents":
         groups.append(
             {
                 "title": gettext_lazy("Document Versions"),
                 "rows": [
-                    row_data("versoes", row)
+                    row_data("versions", row)
                     for row in api.scoped(request.user, ItemVersion).filter(technical_document=obj)
                 ],
                 "create": reverse("management:release-version-create")
                 + f"?target=technical_document:{obj.pk}",
             }
         )
-    elif kind == "projetos":
+    elif kind == "projects":
         groups.append(
             {
                 "title": gettext_lazy("Deliveries and milestones"),
                 "rows": [
-                    row_data("entregas", row)
+                    row_data("deliveries", row)
                     for row in api.scoped(request.user, ReleaseDelivery).filter(contribution=obj)
                 ],
-                "create": reverse("management:release-create", args=["entregas"]) + f"?contribution={obj.pk}",
+                "create": reverse("management:release-create", args=["deliveries"])
+                + f"?contribution={obj.pk}",
             }
         )
-    elif kind == "entregas" and not obj.accepted_at:
+    elif kind == "deliveries" and not obj.accepted_at:
         actions.append(("accept-delivery", gettext("Accept Delivery"), True))
-    elif kind == "destinos":
+    elif kind == "targets":
         context["graph"] = services.version_graph(actor=request.user, target=obj)
         context["baseline_versions"] = api.scoped(request.user, ItemVersion).filter(
             state__in=["LEGACY", "READY"]
@@ -568,7 +569,7 @@ def record_detail(request, kind="releases", pk=None):
         "change": gettext("Change"),
         "executor": gettext("Executor"),
         "project": gettext("Project"),
-        "task": "Entrega / marco",
+        "task": gettext("Delivery / milestone"),
         "origin": gettext("Previous version"),
         "guiding_revision": gettext("Document review"),
         "relation": gettext("Relationship"),
@@ -576,7 +577,7 @@ def record_detail(request, kind="releases", pk=None):
         "url": gettext("Artefact Link"),
         "sha256": gettext("File Integrity"),
         "original_name": gettext("File"),
-        "size": "Tamanho (bytes)",
+        "size": gettext("Size (bytes)"),
         "approved_by": gettext("Approved by"),
         "accepted_by": gettext("Accepted by"),
         "contribution": gettext("Project contribution"),
@@ -609,18 +610,18 @@ def record_detail(request, kind="releases", pk=None):
     editable = has_action_capability(
         request.user, api.MODEL_CAPABILITIES[model], "update", unit_id=str(api.unit_of(obj) or "")
     )
-    if kind in {"releases", "versoes"}:
+    if kind in {"releases", "versions"}:
         editable = editable and obj.state == "DRAFT"
-    elif kind == "etapas":
+    elif kind == "stages":
         editable = editable and obj.release.state == "DRAFT" and not obj.actual_start
-    elif kind == "dependencias":
+    elif kind == "dependencies":
         editable = editable and obj.source.state == "DRAFT"
-    elif kind in {"projetos", "destinos"}:
+    elif kind in {"projects", "targets"}:
         editable = False
     if editable:
         context["edit_url"] = (
             reverse("management:release-version-edit", args=[obj.pk])
-            if kind == "versoes"
+            if kind == "versions"
             else reverse("management:release-edit", args=[kind, obj.pk])
         )
     return render(request, "management/release_detail.html", context)
@@ -635,17 +636,17 @@ def record_action(request, kind, pk, operation):
     allowed = {
         ("releases", "close"): (services.close_release, "release", True),
         ("releases", "cancel"): (services.cancel_release, "release", True),
-        ("versoes", "retire"): (services.retire_version, "version", False),
+        ("versions", "retire"): (services.retire_version, "version", False),
         ("releases", "approve-release"): (services.approve_release, "release", False),
         ("releases", "replan"): (services.replan_release, "release", True),
-        ("versoes", "approve-version"): (services.approve_version, "version", False),
-        ("etapas", "execute"): (services.start_execution, "stage", False),
-        ("etapas", "rollback"): (services.start_execution, "stage", True),
-        ("etapas", "accept-stage"): (services.accept_stage, "stage", True),
-        ("entregas", "accept-delivery"): (services.accept_delivery, "delivery", True),
+        ("versions", "approve-version"): (services.approve_version, "version", False),
+        ("stages", "execute"): (services.start_execution, "stage", False),
+        ("stages", "rollback"): (services.start_execution, "stage", True),
+        ("stages", "accept-stage"): (services.accept_stage, "stage", True),
+        ("deliveries", "accept-delivery"): (services.accept_delivery, "delivery", True),
     }
     try:
-        if kind == "destinos" and operation == "confirm":
+        if kind == "targets" and operation == "confirm":
             version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.POST.get("version"))
             services.confirm_baseline(
                 actor=request.user, target=obj, version=version, notes=request.POST.get("notes", "")
@@ -713,6 +714,6 @@ def project_create(request, pk):
         {
             "title": format_lazy(gettext_lazy("New project · {value0}"), value0=f"{version}"),
             "form": form,
-            "cancel_url": detail_url("versoes", version),
+            "cancel_url": detail_url("versions", version),
         },
     )

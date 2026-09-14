@@ -392,7 +392,7 @@ def planning_relations(item, user):
                 result.append(
                     {
                         "title": str(need),
-                        "context": "Necessidade · " + need.campaign.foundation.cycle.code,
+                        "context": gettext("Need") + " · " + need.campaign.foundation.cycle.code,
                         "url": cycle_url(
                             need.campaign.foundation.cycle, "needs", foundation=need.campaign.foundation
                         )

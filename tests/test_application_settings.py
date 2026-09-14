@@ -32,11 +32,11 @@ def test_settings_navigation_uses_only_new_web_paths(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     client.force_login(admin)
 
-    assert reverse("management:settings-overview") == "/gestao/configuracoes/"
-    assert reverse("management:integration-list") == "/gestao/configuracoes/integracoes/"
-    assert reverse("management:reference-value-list") == "/gestao/configuracoes/listas/"
-    assert client.get("/gestao/cadastros/").status_code == 404
-    assert client.get("/gestao/integracoes/").status_code == 404
+    assert reverse("management:settings-overview") == "/management/settings/"
+    assert reverse("management:integration-list") == "/management/settings/integrations/"
+    assert reverse("management:reference-value-list") == "/management/settings/lists/"
+    assert client.get("/management/cadastros/").status_code == 404
+    assert client.get("/management/integrations/").status_code == 404
 
     body = client.get(reverse("management:settings-overview")).content.decode()
     assert "Usuários" in body
@@ -65,7 +65,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     assert "Novo processo" not in process_page
 
     allowed = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Serviço permitido",
             "service_type": ServiceType.BUSINESS,
@@ -77,7 +77,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
         content_type="application/json",
     )
     forbidden = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Serviço fora do escopo",
             "service_type": ServiceType.BUSINESS,
@@ -89,7 +89,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
         content_type="application/json",
     )
     unrelated = client.post(
-        "/api/v1/processos/",
+        "/api/v1/processes/",
         {"code": "PROC-X", "name": "Processo não autorizado", "unit": str(unit.pk)},
         content_type="application/json",
     )
@@ -101,7 +101,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     role.active = False
     role.save(update_fields=["active", "updated_at"])
     denied_after_deactivation = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Serviço após desativação",
             "service_type": ServiceType.BUSINESS,
@@ -122,7 +122,7 @@ def test_responsible_api_creates_exactly_one_identity_record(client, user_factor
     client.force_login(admin)
 
     response = client.post(
-        "/api/v1/configuracoes/usuarios/",
+        "/api/v1/settings/users/",
         {
             "username": "api-reference-user",
             "first_name": "Usuário",
@@ -150,16 +150,16 @@ def test_access_administration_is_global_and_default_roles_are_editable(client, 
     RoleAssignment.objects.create(user=delegated, role=delegated_role, unit=None)
     client.force_login(delegated)
 
-    assert client.get("/api/v1/configuracoes/unidades/").status_code == 200
-    assert client.get("/api/v1/configuracoes/papeis/").status_code == 403
+    assert client.get("/api/v1/settings/units/").status_code == 200
+    assert client.get("/api/v1/settings/roles/").status_code == 403
     assert client.get(reverse("management:user-list")).status_code == 403
 
     admin = user_factory(role=Role.ADMIN, unit=None)
     client.force_login(admin)
-    roles = client.get("/api/v1/configuracoes/papeis/")
+    roles = client.get("/api/v1/settings/roles/")
     assert roles.status_code == 200
     changed = client.patch(
-        f"/api/v1/configuracoes/papeis/{Role.ADMIN}/",
+        f"/api/v1/settings/roles/{Role.ADMIN}/",
         {"name": "Administrador de acessos"},
         content_type="application/json",
     )
@@ -179,9 +179,9 @@ def test_access_role_api_normalizes_code_before_uniqueness_validation(client, us
         "capabilities": [],
     }
 
-    created = client.post("/api/v1/configuracoes/papeis/", payload, content_type="application/json")
+    created = client.post("/api/v1/settings/roles/", payload, content_type="application/json")
     duplicate = client.post(
-        "/api/v1/configuracoes/papeis/",
+        "/api/v1/settings/roles/",
         {**payload, "code": " custom_reviewer "},
         content_type="application/json",
     )
@@ -321,9 +321,9 @@ def test_role_assignment_api_uses_stable_code_and_ldap_assignment_is_read_only(c
     )
     client.force_login(admin)
 
-    payload = client.get(f"/api/v1/configuracoes/atribuicoes/{assignment.pk}/").json()
+    payload = client.get(f"/api/v1/settings/assignments/{assignment.pk}/").json()
     assert payload["role"] == Role.VIEWER
-    assert client.delete(f"/api/v1/configuracoes/atribuicoes/{assignment.pk}/").status_code == 403
+    assert client.delete(f"/api/v1/settings/assignments/{assignment.pk}/").status_code == 403
     assert RoleAssignment.objects.filter(pk=assignment.pk).exists()
 
 
@@ -566,7 +566,7 @@ def test_role_assignment_api_rolls_back_when_semantic_audit_fails(client, unit, 
     ):
         with pytest.raises(RuntimeError, match="audit unavailable"):
             client.post(
-                "/api/v1/configuracoes/atribuicoes/",
+                "/api/v1/settings/assignments/",
                 {"user": target.pk, "role": Role.VIEWER, "unit": str(unit.pk)},
                 content_type="application/json",
             )
@@ -615,7 +615,7 @@ def test_matrix_change_rejects_users_who_already_hold_both_roles(client, user_fa
     RoleAssignment.objects.create(user=auditor, role=role, unit=None)
     client.force_login(admin)
     response = client.post(
-        "/api/v1/configuracoes/segregacao/",
+        "/api/v1/settings/segregation/",
         {
             "role_a": Role.AUDITOR,
             "role_b": role.code,
@@ -648,7 +648,7 @@ def test_incompatible_role_cannot_be_reactivated_through_api(client, user_factor
     client.force_login(admin)
 
     response = client.patch(
-        f"/api/v1/configuracoes/papeis/{role.code}/",
+        f"/api/v1/settings/roles/{role.code}/",
         {"active": True},
         content_type="application/json",
     )
@@ -676,7 +676,7 @@ def test_incompatibility_applies_across_distinct_units(client, unit, other_unit,
     client.force_login(admin)
 
     response = client.post(
-        "/api/v1/configuracoes/atribuicoes/",
+        "/api/v1/settings/assignments/",
         {
             "user": auditor.pk,
             "role": role.code,

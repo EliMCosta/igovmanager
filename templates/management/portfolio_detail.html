@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{{ record.name }}{% endblock %}
 {% block content %}
-{% module_link "management:release-workspace" hide %}<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4"><a class="ui-tab" href="{% url 'management:release-workspace' 'versoes' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Versions and releases" %}</a><a class="ui-tab" href="{% url 'management:release-version-create' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Develop new version" %}</a></nav>{% endmodule_link %}
+{% module_link "management:release-workspace" hide %}<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4"><a class="ui-tab" href="{% url 'management:release-workspace' 'versions' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Versions and releases" %}</a><a class="ui-tab" href="{% url 'management:release-version-create' %}?target={{ version_target }}:{{ record.pk }}">{% translate "Develop new version" %}</a></nav>{% endmodule_link %}
 <div class="content-heading"><div><span class="eyebrow text-primary">{{ title }}</span><h1>{{ record.name }}</h1><p>{{ record.unit }}</p></div>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{{ edit_url }}">{% translate "Edit" %}</a>{% endif %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

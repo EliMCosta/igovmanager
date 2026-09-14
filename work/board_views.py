@@ -22,7 +22,7 @@ from .project_services import ProjectConflict, lock_graph
 from .services import transition_task
 
 ACTION_LABELS = {
-    "start": "Iniciar / retomar",
+    "start": gettext_lazy("Start / resume"),
     "wait": gettext_lazy("Wait"),
     "block": gettext_lazy("Block"),
     "done": gettext_lazy("Finish"),

@@ -191,12 +191,12 @@ def test_team_link_uses_assignment_permission(project_setup, client):
         ]
     )
     client.force_login(actor)
-    response = client.get(reverse("management:project-workspace", args=[project.pk, "equipe"]))
+    response = client.get(reverse("management:project-workspace", args=[project.pk, "team"]))
     assert response.status_code == 200
     assert reverse("management:project-edit", args=[project.pk]) in response.content.decode()
 
 
-@pytest.mark.parametrize("tab", [None, "trabalho", "kanban", "gantt"])
+@pytest.mark.parametrize("tab", [None, "work", "kanban", "gantt"])
 def test_closed_project_hides_task_creation(project_setup, client, tab):
     actor, project = project_setup
     project = transition_project(actor=actor, project=project, target_status="CANCELLED", justification="Fim")
@@ -217,7 +217,7 @@ def okr_for(actor, project, decreasing=False):
     cycle = save_resource(
         actor=actor,
         project=project,
-        kind="ciclos",
+        kind="cycles",
         values={
             "title": "Ciclo",
             "start_date": today - timedelta(days=7),
@@ -227,13 +227,13 @@ def okr_for(actor, project, decreasing=False):
     objective = save_resource(
         actor=actor,
         project=project,
-        kind="objetivos",
+        kind="objectives",
         values={"title": "Melhorar atendimento", "owner": actor, "cycle": cycle},
     )
     result = save_resource(
         actor=actor,
         project=project,
-        kind="resultados-chave",
+        kind="key-results",
         values={
             "objective": objective,
             "title": "Tempo de atendimento" if decreasing else "Satisfação",
@@ -359,7 +359,7 @@ def test_dependency_api_rejects_standalone_predecessor(client, project_setup, ed
     first = task_for(actor, project, "Original predecessor")
     successor = task_for(actor, project, "Successor")
     standalone = create_task(actor=actor, title="Standalone predecessor", assignee=actor)
-    url = f"/api/v1/projetos/{project.pk}/dependencias/"
+    url = f"/api/v1/projects/{project.pk}/dependencies/"
     if edit:
         dependency = save_dependency(actor=actor, predecessor=first, successor=successor)
         url += f"{dependency.pk}/"
@@ -485,7 +485,7 @@ def test_okr_independent_measurements_freeze_and_corrections(project_setup, decr
     save_resource(
         actor=actor,
         project=project,
-        kind="contribuicoes",
+        kind="contributions",
         values={"key_result": result, "task": task},
         justification="Tarefa de contribuição",
     )
@@ -510,7 +510,7 @@ def test_okr_independent_measurements_freeze_and_corrections(project_setup, decr
         save_resource(
             actor=actor,
             project=project,
-            kind="resultados-chave",
+            kind="key-results",
             values={"title": "Alterado"},
             instance=result,
         )
@@ -567,7 +567,7 @@ def test_okr_coverage_clamping_and_carry(project_setup):
     second = save_resource(
         actor=actor,
         project=project,
-        kind="resultados-chave",
+        kind="key-results",
         values={
             "objective": objective,
             "title": "Outro KR",
@@ -586,7 +586,7 @@ def test_okr_coverage_clamping_and_carry(project_setup):
     target = save_resource(
         actor=actor,
         project=project,
-        kind="ciclos",
+        kind="cycles",
         values={
             "title": "Próximo ciclo",
             "start_date": cycle.end_date + timedelta(days=1),
@@ -672,7 +672,7 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
     charter = save_resource(
         actor=actor,
         project=project,
-        kind="abertura",
+        kind="charter",
         values={
             "justification": "Necessidade",
             "scope": "Escopo inicial",
@@ -683,7 +683,7 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
     cost = save_resource(
         actor=actor,
         project=project,
-        kind="custos",
+        kind="costs",
         values={
             "delivery": delivery,
             "description": "Serviço",
@@ -698,7 +698,7 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
     change = save_resource(
         actor=actor,
         project=project,
-        kind="mudancas",
+        kind="changes",
         values={
             "title": "Expandir",
             "justification": "Demanda",
@@ -721,14 +721,14 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
         decide_change(actor=actor, change=change, approve=False, justification="Rejeitado")
 
 
-@pytest.mark.parametrize("tab", ["trabalho", "kanban", "gantt", "okrs", "equipe", "historico", "gestao"])
+@pytest.mark.parametrize("tab", ["work", "kanban", "gantt", "okrs", "team", "history", "management"])
 def test_workspace_pages_and_api(project_setup, client, tab):
     actor, project = project_setup
     task_for(actor, project, "Preparar entrega")
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, tab]))
     assert response.status_code == 200
-    api = client.get(f"/api/v1/projetos/{project.pk}/trabalho/")
+    api = client.get(f"/api/v1/projects/{project.pk}/work/")
     assert api.status_code == 200
     assert any(row["title"] == "Preparar entrega" for row in api.json()["tasks"])
 
@@ -936,17 +936,17 @@ def test_resource_forms_and_api_create(project_setup, client):
     actor, project = project_setup
     client.force_login(actor)
     for kind in (
-        "calendario",
-        "ciclos",
-        "objetivos",
-        "resultados-chave",
+        "calendar",
+        "cycles",
+        "objectives",
+        "key-results",
         "check-ins",
-        "contribuicoes",
-        "abertura",
-        "partes-interessadas",
-        "custos",
-        "riscos",
-        "mudancas",
+        "contributions",
+        "charter",
+        "stakeholders",
+        "costs",
+        "risks",
+        "changes",
     ):
         assert (
             client.get(reverse("management:project-resource-create", args=[project.pk, kind])).status_code
@@ -954,7 +954,7 @@ def test_resource_forms_and_api_create(project_setup, client):
         )
         assert client.get(reverse("management:project-records", args=[project.pk, kind])).status_code == 200
     response = client.post(
-        f"/api/v1/projetos/{project.pk}/ciclos/",
+        f"/api/v1/projects/{project.pk}/cycles/",
         {
             "title": "API",
             "start_date": timezone.localdate().isoformat(),
@@ -965,7 +965,7 @@ def test_resource_forms_and_api_create(project_setup, client):
     assert response.status_code == 201, response.content
     assert response.json()["state"] == "DRAFT"
     response = client.post(
-        reverse("management:project-resource-create", args=[project.pk, "ciclos"]),
+        reverse("management:project-resource-create", args=[project.pk, "cycles"]),
         {
             "title": "Formulário",
             "start_date": timezone.localdate().isoformat(),
@@ -984,21 +984,21 @@ def test_card_version_and_permission_enforcement(project_setup, client, user_fac
         move_card(actor=actor, task=task, version=version, action="done")
     client.force_login(actor)
     response = client.post(
-        f"/api/v1/projetos/{project.pk}/kanban/mover/",
+        f"/api/v1/projects/{project.pk}/kanban/move/",
         {"task": str(task.pk), "version": version, "action": "done"},
         content_type="application/json",
     )
     assert response.status_code == 409
     task.refresh_from_db()
     response = client.post(
-        f"/api/v1/projetos/{project.pk}/kanban/mover/",
+        f"/api/v1/projects/{project.pk}/kanban/move/",
         {"task": str(task.pk), "version": task.updated_at.isoformat().replace("+00:00", "Z")},
         content_type="application/json",
     )
     assert response.status_code == 200, response.content
     outsider = user_factory()
     client.force_login(outsider)
-    assert client.get(f"/api/v1/projetos/{project.pk}/trabalho/").status_code in {403, 404}
+    assert client.get(f"/api/v1/projects/{project.pk}/work/").status_code in {403, 404}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1059,7 +1059,7 @@ def test_concurrent_card_moves_and_database_evidence_protection(project_setup):
 def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setup, client, user_factory):
     actor, project = project_setup
     client.force_login(actor)
-    for kind in ("ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes", "custos", "riscos"):
+    for kind in ("cycles", "objectives", "key-results", "check-ins", "contributions", "costs", "risks"):
         response = client.post(
             reverse("management:project-resource-create", args=[project.pk, kind]), {"title": "Incompleto"}
         )
@@ -1069,7 +1069,7 @@ def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setu
     ProjectMember.objects.create(project=project, user=other, added_by=actor)
     client.force_login(other)
     response = client.post(
-        f"/api/v1/projetos/{project.pk}/calendario/",
+        f"/api/v1/projects/{project.pk}/calendar/",
         {"date": timezone.localdate().isoformat(), "working": False, "label": "Indevido"},
         content_type="application/json",
     )
@@ -1199,7 +1199,7 @@ def test_stale_objective_cannot_add_result_to_closed_cycle(project_setup):
         save_resource(
             actor=actor,
             project=project,
-            kind="resultados-chave",
+            kind="key-results",
             justification="Ajuste",
             values={
                 "objective": objective,
@@ -1220,7 +1220,7 @@ def test_task_changes_preserve_delivery_cost_links(project_setup):
     save_resource(
         actor=actor,
         project=project,
-        kind="custos",
+        kind="costs",
         values={"delivery": package, "description": "Serviço", "estimated": Decimal(100)},
     )
     with pytest.raises(ValidationError, match="custo"):
@@ -1277,7 +1277,7 @@ def test_carry_rechecks_target_cycle_state(project_setup):
     target = save_resource(
         actor=actor,
         project=project,
-        kind="ciclos",
+        kind="cycles",
         values={
             "title": "Próximo",
             "start_date": cycle.end_date + timedelta(days=1),
@@ -1299,7 +1299,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     client.force_login(actor)
     values = {"title": "Atraso na entrega", "assessment": "Probabilidade alta", "response": "Replanejar"}
     if transport == "form":
-        url = reverse("management:project-resource-create", args=[project.pk, "riscos"])
+        url = reverse("management:project-resource-create", args=[project.pk, "risks"])
         page = client.get(url)
         form = page.context["form"]
         assert "owner" not in form.fields
@@ -1311,7 +1311,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         response = client.post(url, values)
         assert response.status_code == 302
     else:
-        url = f"/api/v1/projetos/{project.pk}/riscos/"
+        url = f"/api/v1/projects/{project.pk}/risks/"
         response = client.post(url, values, content_type="application/json")
         assert response.status_code == 201, response.content
         assert response.json()["owner"] == actor.pk
@@ -1320,7 +1320,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     values.update(title="Atraso revisado", owner=other.pk)
     if transport == "form":
         response = client.post(
-            reverse("management:project-resource-edit", args=[project.pk, "riscos", risk.pk]), values
+            reverse("management:project-resource-edit", args=[project.pk, "risks", risk.pk]), values
         )
         assert response.status_code == 302
     else:
@@ -1355,7 +1355,7 @@ def test_project_risk_follows_current_manager(project_setup, user_factory, appro
     risk = save_resource(
         actor=actor,
         project=project,
-        kind="riscos",
+        kind="risks",
         values={
             "title": "Atraso",
             "assessment": "Alta",
@@ -1368,7 +1368,7 @@ def test_project_risk_follows_current_manager(project_setup, user_factory, appro
     project.save()
     risk = ProjectRisk.objects.get(pk=risk.pk)
     assert risk.owner == replacement
-    assert RECORD_SERIALIZERS["riscos"](risk).data["owner"] == replacement.pk
+    assert RECORD_SERIALIZERS["risks"](risk).data["owner"] == replacement.pk
 
 
 def test_project_risk_institutional_reference_permissions(project_setup, unit, user_factory):
@@ -1389,14 +1389,14 @@ def test_project_risk_institutional_reference_permissions(project_setup, unit, u
         user=actor,
         role=Role.GOVERNANCE_MANAGER,
     )
-    risk = save_resource(actor=actor, project=project, kind="riscos", values=values)
+    risk = save_resource(actor=actor, project=project, kind="risks", values=values)
     assert risk.institutional_risk == institutional
     governance_assignment.delete()
     restricted = actor
-    form = record_form("riscos", actor=restricted, project=project)
+    form = record_form("risks", actor=restricted, project=project)
     assert institutional not in form.fields["institutional_risk"].queryset
     with pytest.raises(PermissionDenied, match="Referência organizacional"):
-        save_resource(actor=restricted, project=project, kind="riscos", values=values)
+        save_resource(actor=restricted, project=project, kind="risks", values=values)
 
 
 @pytest.mark.parametrize("approach", ["TRADITIONAL", "SCRUM"])
@@ -1420,7 +1420,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
         due_date=timezone.localdate(),
     )
     client.force_login(actor)
-    url = reverse("management:project-workspace", args=[project.pk, "trabalho"])
+    url = reverse("management:project-workspace", args=[project.pk, "work"])
     response = client.get(url)
     assert response.status_code == 200
     scope = response.context["scope_rows"]
@@ -1442,7 +1442,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     html = response.content.decode()
     assert 'aria-label="Estrutura Analítica do Projeto"' not in html
     assert activity.title in html and milestone.title in html
-    eap_url = reverse("management:project-workspace", args=[project.pk, "gestao"])
+    eap_url = reverse("management:project-workspace", args=[project.pk, "management"])
     assert ">EAP</a>" not in html
     response = client.get(eap_url)
     assert response.status_code == 200
@@ -1457,12 +1457,14 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     overview = client.get(reverse("management:project-detail", args=[project.pk]))
     assert overview.status_code == 200
     overview_html = overview.content.decode()
-    readonly_eap = overview_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
+    readonly_eap = overview_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[
+        0
+    ]
     assert delivery.title in readonly_eap and package.title in readonly_eap
     assert activity.title not in readonly_eap and milestone.title not in readonly_eap
     assert "<a " not in readonly_eap and "<form" not in readonly_eap
     assert "project-scope-actions" not in readonly_eap
-    assert '<h2>Tarefas</h2>' not in overview_html
+    assert "<h2>Tarefas</h2>" not in overview_html
     gantt_url = reverse("management:project-workspace", args=[project.pk, "gantt"])
     assert f'href="{gantt_url}">Gantt</a>' in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
@@ -1479,9 +1481,9 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     package = task_for(actor, project, "Pacote com orçamento", structure_type="PACKAGE")
     empty = task_for(actor, project, "Pacote sem orçamento", structure_type="PACKAGE")
     client.force_login(actor)
-    workspace_url = reverse("management:project-workspace", args=[project.pk, "gestao"])
-    create_url = reverse("management:project-resource-create", args=[project.pk, "custos"])
-    list_url = reverse("management:project-records", args=[project.pk, "custos"])
+    workspace_url = reverse("management:project-workspace", args=[project.pk, "management"])
+    create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
+    list_url = reverse("management:project-records", args=[project.pk, "costs"])
     response = client.get(workspace_url)
     assert "Sem custos cadastrados" in response.content.decode()
     assert f"{create_url}?delivery={package.pk}" in response.content.decode()
@@ -1493,7 +1495,7 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     assert response.status_code == 302
     assert response.url == f"{list_url}?delivery={package.pk}"
     cost = package.costs.get()
-    edit_url = reverse("management:project-resource-edit", args=[project.pk, "custos", cost.pk])
+    edit_url = reverse("management:project-resource-edit", args=[project.pk, "costs", cost.pk])
     assert client.post(edit_url, {**values, "actual": "350,25"}).status_code == 302
     assert (
         client.post(
@@ -1529,8 +1531,8 @@ def test_cost_package_selection_rejects_invalid_activity_and_foreign_project(pro
     )
     foreign = task_for(actor, other, "Pacote de outro projeto", structure_type="PACKAGE")
     client.force_login(actor)
-    create_url = reverse("management:project-resource-create", args=[project.pk, "custos"])
-    list_url = reverse("management:project-records", args=[project.pk, "custos"])
+    create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
+    list_url = reverse("management:project-records", args=[project.pk, "costs"])
     for invalid in ("invalid", str(activity.pk), str(foreign.pk)):
         assert client.get(create_url, {"delivery": invalid}).status_code == 404
         assert client.get(list_url, {"delivery": invalid}).status_code == 404

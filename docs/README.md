@@ -1,27 +1,28 @@
-# Documentação do GovTIC
+# GovTIC documentation
 
-O GovTIC é uma aplicação Django para governança de TIC: portfólio, contratos, documentos institucionais, planejamento, riscos, conformidade, projetos e tarefas, com portal público, API autenticada e sincronização com o GLPI.
+GovTIC is a Django ICT governance application covering portfolios, contracts, institutional documents, planning, risks, compliance, projects, and tasks, with a public portal, authenticated API, and GLPI synchronization.
 
-## Guias
+## Guides
 
-- [Histórias de usuário](historias-de-usuario.md): atores, objetivos, critérios de aceitação e referências ao código e aos testes.
-- [Arquitetura](architecture.md): componentes, domínios, interfaces, segurança e limites atuais.
-- [Modelagem de dados](modelagem-de-dados.md): entidades, relacionamentos, diagramas ER e regras de integridade.
-- [Fluxo de dados](fluxo-de-dados.md): entradas, transformações, persistência, saídas e processamento assíncrono.
-- [Fluxos da plataforma](fluxos.md): diagramas Mermaid dos ciclos de negócio, incluindo planejamento e trabalho.
-- [Desenvolvimento e testes](development.md): preparação do ambiente, execução local e verificações de qualidade.
-- [Operação](operations.md): implantação, configuração, autenticação, monitoramento, backup e restauração.
-- [Decisões arquiteturais](adr/README.md): índice dos ADRs aceitos.
+- [User stories](user-stories.md): actors, goals, acceptance criteria, and code/test references.
+- [Architecture](architecture.md): components, domains, interfaces, security, and current limits.
+- [Data model](data-model.md): entities, relationships, ER diagrams, and integrity rules.
+- [Data flow](data-flow.md): inputs, transformations, persistence, outputs, and asynchronous processing.
+- [Platform workflows](workflows.md): Mermaid diagrams of business lifecycles, including planning and work.
+- [Development and testing](development.md): environment setup, local execution, and quality checks.
+- [Operations](operations.md): deployment, configuration, authentication, monitoring, backup, and recovery.
+- [Architecture decisions](adr/README.md): accepted ADRs.
 
-Para uma primeira leitura, siga histórias → arquitetura → modelagem → fluxo de dados; consulte os fluxos de negócio para detalhar as transições. Desenvolvimento e operação orientam execução e manutenção.
+Start with stories, architecture, data model, and data flow; consult workflows for detailed transitions. Development and operations cover execution and maintenance.
 
-Esta documentação descreve a implementação inspecionada no repositório. Os modelos, migrações, serviços, permissões e testes referenciados permitem verificar suas afirmações. A API detalhada é gerada a partir do código em `/api/v1/schema/` e `/api/v1/docs/`, com autenticação.
+These guides describe the repository implementation. Referenced models, migrations, services, permissions, and tests provide supporting evidence. Detailed API documentation is generated from code at authenticated `/api/v1/schema/` and `/api/v1/docs/`.
 
-## Convenções de manutenção
+## Maintenance conventions
 
-- Mudanças de comportamento devem incluir testes automatizados.
-- Ao alterar um fluxo, revise a história e seus critérios, as relações de dados e os diagramas afetados. Novas histórias devem manter identificadores estáveis (`HU-xx`).
-- Diagramas são visões resumidas; preserve os nomes dos modelos e diferencie relações físicas, referências lógicas e dados derivados. Não descreva planos futuros como recursos implementados.
-- Mudanças de arquitetura ou de uma decisão já aceita devem criar um novo ADR; ADRs anteriores não são reescritos para ocultar o histórico.
-- Variáveis e comandos documentados devem continuar alinhados a `.env.example`, `compose.yml`, `pyproject.toml` e `package.json`.
-- Segredos, dados reais, planilhas institucionais e artefatos gerados não devem ser versionados.
+- Include automated coverage for behavior changes.
+- When changing a workflow, review its story, criteria, data relationships, and diagrams. Preserve stable story identifiers (`HU-xx`).
+- Diagrams are summaries: preserve model names and distinguish physical relations, logical references, and derived data. Do not describe future plans as implemented features.
+- Record new architectural decisions in new ADRs; do not conceal historical decisions by rewriting their substance.
+- Keep documented commands and variables aligned with `.env.example`, `compose.yml`, `pyproject.toml`, and `package.json`.
+- English is canonical; Portuguese and Spanish belong in translation catalogs and explicit localization examples. All fixed application routes remain English.
+- Do not version secrets, real data, institutional spreadsheets, or generated artifacts.

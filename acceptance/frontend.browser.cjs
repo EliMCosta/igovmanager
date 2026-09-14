@@ -18,7 +18,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         if (url.pathname === '/jsi18n/') {
           return route.fulfill({ path: '/fixtures/javascript-catalog.js', contentType: 'text/javascript' });
         }
-        if (url.pathname === '/gestao/importacoes/00000000-0000-0000-0000-000000000013/') {
+        if (url.pathname === '/management/imports/00000000-0000-0000-0000-000000000013/') {
           return route.fulfill({ path: '/fixtures/import-ready.html' });
         }
         if (url.pathname === '/search/') {
@@ -31,7 +31,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           const number = url.searchParams.get('page') === '2' || url.searchParams.get('q') === 'fast' ? 2 : 1;
           return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(`/fixtures/results-${number}.html`, 'utf8') });
         }
-        if (url.pathname === '/gestao/configuracoes/') {
+        if (url.pathname === '/management/settings/') {
           return route.fulfill({ path: '/fixtures/settings.html' });
         }
         const path = url.pathname.startsWith('/static/')
@@ -60,7 +60,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         let baseline;
-        for (const tab of ['overview', 'trabalho', 'kanban', 'gantt', 'okrs', 'equipe', 'historico', 'gestao', 'records']) {
+        for (const tab of ['overview', 'work', 'kanban', 'gantt', 'okrs', 'team', 'history', 'management', 'records']) {
           await page.goto(`http://frontend.test/project-${tab}.html`);
           await page.evaluate(() => document.fonts.ready);
           const tabs = page.getByRole('navigation', { name: 'Seções do projeto' });
@@ -298,7 +298,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.goto('http://frontend.test/settings.html');
         if (width === 390) await page.locator('[data-sidebar-toggle]').click();
         const gear = page.getByRole('link', { name: 'Configurações', exact: true });
-        await expect(gear).toHaveAttribute('href', '/gestao/configuracoes/');
+        await expect(gear).toHaveAttribute('href', '/management/settings/');
         await expect(gear).toHaveAttribute('aria-current', 'page');
         const before = await gear.boundingBox();
         expect(before.width).toBeGreaterThanOrEqual(44);
@@ -325,7 +325,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       await expect(settingsLink).toHaveAttribute('aria-current', 'location');
       await settingsLink.focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL('http://frontend.test/gestao/configuracoes/');
+      await expect(page).toHaveURL('http://frontend.test/management/settings/');
       await expect(page.getByRole('heading', { name: 'Configurações', exact: true })).toBeVisible();
       await expect(page.locator('.sidebar')).toHaveJSProperty('inert', true);
       for (const width of [390, 1440]) {

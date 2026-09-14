@@ -381,7 +381,7 @@ def test_webhook_provisioning_secret_is_returned_only_on_create(client, user_fac
 
     actor = user_factory(role=Role.ADMIN)
     client.force_login(actor)
-    url = "/api/v1/integracoes/webhook-subscriptions/"
+    url = "/api/v1/integrations/webhook-subscriptions/"
     response = client.post(url, {"connection": str(glpi.pk), "item_type": "Computer"})
     assert response.status_code == 201
     secret = response.json()["secret"]

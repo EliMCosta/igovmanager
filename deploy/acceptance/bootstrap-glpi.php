@@ -8,7 +8,7 @@ function required_environment(string $name, string $default): string
 {
     $value = trim((string) (getenv($name) ?: $default));
     if ($value === '') {
-        throw new RuntimeException(sprintf('%s não pode ser vazio.', $name));
+        throw new RuntimeException(sprintf('%s must not be empty.', $name));
     }
     return $value;
 }
@@ -30,7 +30,7 @@ if ($apiClient->getFromDBByCrit(['name' => $clientName])) {
         'is_active' => 1,
         'app_token' => $appToken,
         'app_token_date' => $now,
-        'comment' => 'Credencial determinística exclusiva do ambiente local de aceite.',
+        'comment' => 'Deterministic credential restricted to the local acceptance environment.',
     ]);
 } else {
     $saved = $apiClient->add([
@@ -38,33 +38,33 @@ if ($apiClient->getFromDBByCrit(['name' => $clientName])) {
         'is_active' => 1,
         'app_token' => $appToken,
         'app_token_date' => $now,
-        'comment' => 'Credencial determinística exclusiva do ambiente local de aceite.',
+        'comment' => 'Deterministic credential restricted to the local acceptance environment.',
     ]);
 }
 if (!$saved) {
-    throw new RuntimeException('O modelo APIClient do GLPI recusou a credencial de aceite.');
+    throw new RuntimeException('The GLPI APIClient model rejected the acceptance credential.');
 }
 
 $user = new User();
 if (!$user->getFromDBByCrit(['name' => 'glpi'])) {
-    throw new RuntimeException('O usuário administrativo glpi não foi encontrado.');
+    throw new RuntimeException('The glpi administrative user was not found.');
 }
 if (!$user->update([
     'id' => $user->getID(),
     'api_token' => $userToken,
     'api_token_date' => $now,
 ])) {
-    throw new RuntimeException('O modelo User do GLPI recusou o token de API de aceite.');
+    throw new RuntimeException('The GLPI User model rejected the acceptance API token.');
 }
 
 $key = new GLPIKey();
 $apiClient->getFromDBByCrit(['name' => $clientName]);
 $user->getFromDBByCrit(['name' => 'glpi']);
 if ($key->decrypt((string) $apiClient->fields['app_token']) !== $appToken) {
-    throw new RuntimeException('A verificação do App-Token persistido no GLPI falhou.');
+    throw new RuntimeException('Verification of the stored GLPI App-Token failed.');
 }
 if ($key->decrypt((string) $user->fields['api_token']) !== $userToken) {
-    throw new RuntimeException('A verificação do User-Token persistido no GLPI falhou.');
+    throw new RuntimeException('Verification of the stored GLPI User-Token failed.');
 }
 
-fwrite(STDOUT, "API do GLPI habilitada e tokens de aceite provisionados.\n");
+fwrite(STDOUT, "GLPI API enabled and acceptance tokens provisioned.\n");

@@ -46,7 +46,7 @@ def test_project_roles_in_service_form_and_api(client, project_values, approach,
     form = ProjectForm(data=payload)
     assert form.is_valid() is valid, form.errors
     client.force_login(values["actor"])
-    response = client.post("/api/v1/projetos/", payload)
+    response = client.post("/api/v1/projects/", payload)
     assert response.status_code == (201 if valid else 400), response.content
     values["code"] = "SERVICE-ROLES"
     if valid:
@@ -97,7 +97,7 @@ def test_product_manager_participation_follows_portfolio(project_values, user_fa
 def test_changing_approach_requires_matching_role(client, project_values):
     project = create_project(**project_values)
     client.force_login(project_values["actor"])
-    url = f"/api/v1/projetos/{project.pk}/"
+    url = f"/api/v1/projects/{project.pk}/"
     response = client.patch(url, {"approach": "SCRUM"}, content_type="application/json")
     assert response.status_code == 400
     project.refresh_from_db()
@@ -159,7 +159,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         structure_type="PACKAGE",
     )
     assert not project.memberships.filter(user=creator).exists()
-    cost_url = reverse("management:project-resource-create", args=[project.pk, "custos"])
+    cost_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
     cost_values = {"delivery": str(package.pk), "description": "Suporte", "estimated": "100", "actual": "0"}
     from tests.planning_helpers import link_project_product
 
@@ -171,7 +171,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         client.force_login(user)
         assert (
             client.patch(
-                f"/api/v1/projetos/{project.pk}/",
+                f"/api/v1/projects/{project.pk}/",
                 {"title": f"Atualizado por {user.pk}"},
                 content_type="application/json",
             ).status_code
@@ -184,7 +184,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         client.force_login(user)
         assert (
             client.patch(
-                f"/api/v1/projetos/{project.pk}/",
+                f"/api/v1/projects/{project.pk}/",
                 {"title": "Alteração indevida"},
                 content_type="application/json",
             ).status_code
@@ -196,7 +196,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
             update_project(actor=user, project=project, title="Alteração indevida")
         with pytest.raises(PermissionDenied):
             save_resource(
-                actor=user, project=project, kind="custos", values={**cost_values, "delivery": package}
+                actor=user, project=project, kind="costs", values={**cost_values, "delivery": package}
             )
         with pytest.raises(PermissionDenied):
             create_baseline(actor=user, project=project, title="Indevida", justification="Teste")
@@ -274,7 +274,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
     assert detail.context["can_edit_task"]
     assert detail.context["can_execute"]
     response = client.patch(
-        f"/api/v1/tarefas/{task.pk}/",
+        f"/api/v1/tasks/{task.pk}/",
         {"title": "Entrega revisada pelo gestor"},
         content_type="application/json",
     )
@@ -289,7 +289,7 @@ def test_project_manager_edits_and_executes_member_task(client, project_values, 
         ("done", "DONE"),
     ]:
         response = client.post(
-            f"/api/v1/tarefas/{task.pk}/{action}/", {"justification": "Atualização pelo gestor"}
+            f"/api/v1/tasks/{task.pk}/{action}/", {"justification": "Atualização pelo gestor"}
         )
         assert response.status_code == 200, response.content
         task.refresh_from_db()

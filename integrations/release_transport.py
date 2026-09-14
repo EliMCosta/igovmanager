@@ -21,7 +21,7 @@ from rest_framework.permissions import AllowAny
 from core.jobs import job_handler
 from core.outbound import pinned_request, resolve_destination
 from core.security_events import security_event
-from governance.release_models import DeploymentState
+from governance.release_models import DeploymentState, DeploymentTarget
 from governance.services.artifacts import check_artifact, verified_artifact
 from governance.services.releases import (
     EXECUTE_CAP,
@@ -306,7 +306,7 @@ def apply_callback(*, execution_id, data, digest):
     if (
         operation.action == "ROLLBACK"
         and stage.target.environment == "PRODUCTION"
-        and stage.target.audience == "Geral"
+        and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
     ):
         project_catalog(restored_versions)
     event(stage.release, None, stage.state, gettext("Result confirmed by the executioner."), stage)

@@ -74,7 +74,7 @@ def test_regenerate_compliance_tutorial(request, tmp_path, settings):
         unit,
         users["bruno"],
         code="DEMO-RISCO-01",
-        title="Acesso indevido a sistemas e dados",
+        title="Unauthorized access to systems and data",
         description="Permissões excedentes permitem acesso indevido.",
         treatment_plan="Revisar permissões e acompanhar a exposição residual.",
     )
@@ -176,7 +176,7 @@ def render_tutorial(output, date):
 </style></head><body><header><p>GOVTIC · GUIA ILUSTRADO</p><h1>Gestão de conformidade, com menos idas e voltas</h1>
 <p>10 etapas para avaliar, corrigir, reavaliar e consultar resultados. A auditoria externa tem um roteiro próprio de 13 etapas, usado quando houver demanda externa.</p>
 <p>Atualizado em DATE · 23 capturas novas · mesmas responsabilidades e revisão independente</p></header>
-<nav aria-label="Conteúdo"><a href="#preparacao">Preparação e papéis</a><a href="#interno">Fluxo principal</a><a href="#externo">Auditoria externa</a><a href="#excecoes">Situações opcionais</a><a href="#arquivos">Relatórios</a></nav><main>
+<nav aria-label="Conteúdo"><a href="#preparacao">Preparação e papéis</a><a href="#interno">Fluxo principal</a><a href="#externo">Auditoria externa</a><a href="#exceptions">Situações opcionais</a><a href="#arquivos">Relatórios</a></nav><main>
 <section id="preparacao" class="notice"><h2 style="margin-top:0">Antes de começar</h2><p>Use um programa com baseline ativa, planejamento de execução e responsáveis definidos. Cadastre os testes aplicáveis antes da campanha. Este guia começa com esses pré-requisitos preparados.</p>
 <p>As capturas foram refeitas em uma aplicação real com banco isolado de demonstração. O programa DEMO-TIC, o controle didático DEMO-ACESSO e o risco DEMO-RISCO-01 são fictícios. Os perfis reproduzem as funções do tutorial anterior. Entre no seu ambiente com a conta correspondente; os registros temporários das capturas não são links para produção nem para a stack de aceite.</p>
 <p>Todas as imagens e os relatórios estão incorporados neste HTML, para consulta offline. Abra “Ver captura da aplicação” em cada etapa. As marcações “Conferido” são pessoais, salvas apenas neste navegador.</p></section>
@@ -188,7 +188,7 @@ def render_tutorial(output, date):
 <ol class="flow" aria-label="Fluxo principal"><li>Planejar</li><li>Avaliar e evidenciar</li><li>Revisar e encaminhar</li><li>Corrigir</li><li>Reavaliar</li><li>Exportar e consultar</li></ol>
 <section class="notice"><strong>O que ficou mais simples</strong><p>O roteiro anterior tinha 45 etapas e incluía devoluções e prorrogações no percurso normal. Este tem 23 etapas ilustradas, com essas situações separadas abaixo. A contagem organiza o aprendizado; não representa uma medição de cliques ou de tempo economizado.</p><p>As operações combinadas são reais: salvar a avaliação com evidência e submeter; aprovar com encaminhamento da primeira providência; anexar comprovação e concluir; abrir reavaliação com o controle selecionado; solicitar PDF e CSV juntos. As decisões de revisão continuam humanas e independentes.</p></section>
 BODY
-<section id="excecoes" class="notice"><h2 style="margin-top:0">Situações opcionais — use somente quando necessário</h2>
+<section id="exceptions" class="notice"><h2 style="margin-top:0">Situações opcionais — use somente quando necessário</h2>
 <p><strong>Interromper a avaliação:</strong> use “Salvar rascunho” para continuar depois. Se faltarem requisitos para submissão, complete as pendências exibidas. Um arquivo inválido precisa ser corrigido antes de salvar.</p>
 <p><strong>Teste ainda não vinculado:</strong> no detalhe da avaliação, adicione um teste existente ou cadastre-o com perfil autorizado e depois o vincule. Todos os testes executados precisam de Passar ou Falhar.</p>
 <p><strong>Risco inexistente:</strong> salve o rascunho e solicite o cadastro ao gestor de riscos. Quem tiver permissão pode usar “Cadastrar novo risco”. Volte à avaliação e selecione o registro: escrever o nome na justificativa não cria o vínculo.</p>

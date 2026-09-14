@@ -337,7 +337,7 @@ def test_historical_technical_publication_stays_readable_but_cannot_be_resubmitt
     publication = Publication.objects.create(
         resource_type="SERVICE",
         resource_id=app.pk,
-        slug="historico",
+        slug="history",
         title="Histórico",
         created_by=actor,
         updated_by=actor,

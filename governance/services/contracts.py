@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy
@@ -131,7 +132,7 @@ def schedule_renewal_alerts() -> dict:
                     ),
                     "message": contract.object,
                     "severity": NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,
-                    "link": f"/gestao/contratos/{contract.pk}/",
+                    "link": reverse("management:contract-detail", kwargs={"pk": contract.pk}),
                 },
             )
             if was_created:

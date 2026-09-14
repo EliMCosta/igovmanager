@@ -225,7 +225,7 @@ def test_workspace_six_tabs_and_every_content_group_is_reachable(client, plannin
         if section == "actions":
             assert "Projetos e execução" in result.content.decode()
     response = client.get(
-        reverse("management:planning-content-create", args=["acao", revision.pk]), {"goal": action.goal_id}
+        reverse("management:planning-content-create", args=["action", revision.pk]), {"goal": action.goal_id}
     )
     assert str(response.context["form"]["goal"].value()) == str(action.goal_id)
 
@@ -248,7 +248,7 @@ def test_disposition_form_limits_needs_and_rejects_out_of_scope_posts(client, pl
         expected_outcome="Resultado",
     )
     client.force_login(manager)
-    endpoint = reverse("management:planning-content-create", args=["destinacao", revision.pk])
+    endpoint = reverse("management:planning-content-create", args=["disposition", revision.pk])
     response = client.get(endpoint)
     assert response.status_code == 200
     assert list(response.context["form"].fields["need"].queryset) == [need]
@@ -438,7 +438,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         "mode": mode,
         "createCycleUrl": reverse("management:planning-cycle-create"),
         "mobileEditUrl": reverse(
-            "management:planning-content-edit", args=["acao", source_revision.pk, source_action.pk]
+            "management:planning-content-edit", args=["action", source_revision.pk, source_action.pk]
         ),
     }
     root = Path(__file__).resolve().parents[1]
@@ -495,14 +495,14 @@ def test_api_disposition_validation_and_project_links(planning_case):
     api = APIClient()
     api.force_authenticate(manager)
     disposition = PlanningNeedDisposition.objects.get(plan_revision=revision, need=need)
-    endpoint = f"/api/v1/governanca/planejamento/destinacoes/{disposition.pk}/"
+    endpoint = f"/api/v1/governance/planning/dispositions/{disposition.pk}/"
     assert api.patch(endpoint, {"state": "DEFERRED", "reason": ""}, format="json").status_code == 400
     assert (
         api.patch(endpoint, {"state": "DEFERRED", "reason": "Aguardar capacidade"}, format="json").status_code
         == 200
     )
     creation = api.post(
-        f"/api/v1/governanca/planejamento/acoes/{action.pk}/criar-projeto/",
+        f"/api/v1/governance/planning/actions/{action.pk}/create-project/",
         {
             "code": "API-EXEC",
             "title": action.title,
@@ -514,7 +514,7 @@ def test_api_disposition_validation_and_project_links(planning_case):
         format="json",
     )
     assert creation.status_code == 201, creation.data
-    links = f"/api/v1/governanca/planejamento/acoes/{action.pk}/projetos/"
+    links = f"/api/v1/governance/planning/actions/{action.pk}/projects/"
     assert len(api.get(links).data) == 1
     assert api.post(links, {"project": creation.data["id"]}, format="json").status_code == 200
     assert PlanningActionProjectLink.objects.filter(action=action).count() == 1
@@ -679,7 +679,8 @@ def test_diagnosis_sections_and_review_sources_preserve_context(client, planning
     )
     client.force_login(manager)
     endpoint = (
-        reverse("management:planning-content-create", args=["secao-base", foundation.pk]) + "?phase=diagnosis"
+        reverse("management:planning-content-create", args=["foundation-section", foundation.pk])
+        + "?phase=diagnosis"
     )
     form_page = client.get(endpoint)
     assert list(form_page.context["form"].fields["template_section"].queryset) == [section]
@@ -745,22 +746,22 @@ def test_decision_file_download_requires_full_cycle_access(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "kind,context_field", [("meta", "strategic_objective"), ("acao", "goal"), ("marco", "action")]
+    "kind,context_field", [("goal", "strategic_objective"), ("action", "goal"), ("milestone", "action")]
 )
 def test_planning_defaults_follow_scoped_context_without_saving(client, planning_case, kind, context_field):
     manager, _, _, _, _, revision, action = planning_case
     client.force_login(manager)
-    context = {"meta": action.goal.strategic_objective, "acao": action.goal, "marco": action}[kind]
+    context = {"goal": action.goal.strategic_objective, "action": action.goal, "milestone": action}[kind]
     response = client.get(
         reverse("management:planning-content-create", args=[kind, revision.pk]), {context_field: context.pk}
     )
     assert response.status_code == 200
     form = response.context["form"]
     assert str(form[context_field].value()) == str(context.pk)
-    if kind == "meta":
+    if kind == "goal":
         assert form["target_date"].value() == min(context.target_date, revision.end_date)
         assert form["owner"].value() == context.owner_id
-    elif kind == "acao":
+    elif kind == "action":
         assert form["planned_start"].value() == revision.start_date
         assert form["planned_end"].value() == context.target_date
         assert form["owner"].value() == context.owner_id
@@ -774,7 +775,7 @@ def test_planning_defaults_follow_scoped_context_without_saving(client, planning
 def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client, planning_case):
     manager, _, _, _, _, revision, action = planning_case
     client.force_login(manager)
-    create_url = reverse("management:planning-content-create", args=["acao", revision.pk])
+    create_url = reverse("management:planning-content-create", args=["action", revision.pk])
     form = client.get(create_url).context["form"]
     assert str(form["goal"].value()) == str(action.goal_id)  # Only valid choice.
     for invalid in ["not-a-uuid", "00000000-0000-0000-0000-000000000001"]:
@@ -787,7 +788,7 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     assert form["title"].value() == "Preservar"
     assert not form["owner"].value()
     assert "goal" in form.errors
-    edit = reverse("management:planning-content-edit", args=["acao", revision.pk, action.pk])
+    edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
     form = client.get(edit, {"goal": "00000000-0000-0000-0000-000000000001"}).context["form"]
     assert str(form["goal"].value()) == str(action.goal_id)
     assert form["planned_start"].value() == action.planned_start

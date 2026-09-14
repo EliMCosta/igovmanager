@@ -25,7 +25,7 @@ if not Path(settings.DATABASES["default"]["NAME"]).name.startswith("govtic_scrum
     raise RuntimeError("Use um banco isolado com prefixo govtic_scrum_")
 suffix = uuid4().hex[:8]
 actor = get_user_model().objects.create_user(username=f"scrum.{suffix}", password="scrum-browser-local")
-role = AccessRole.objects.create(code=f"SCRUM_BROWSER_{suffix}", name="Gestor Scrum de aceitação")
+role = AccessRole.objects.create(code=f"SCRUM_BROWSER_{suffix}", name="Scrum acceptance manager")
 role.capabilities.add(
     *Capability.objects.filter(
         code__in={
@@ -40,7 +40,7 @@ project = create_project(
     actor=actor,
     code=f"SCRUM-{suffix}",
     title="Projeto Scrum opcional",
-    description="Aceitação",
+    description="Acceptance",
     manager=actor,
     approach="SCRUM",
     manager_role="SCRUM_MASTER",

@@ -203,7 +203,7 @@ def initialize(service):
     )
     set_logger_provider(logs)
     # Instrumentation is initialized post-fork, before Django builds its middleware.
-    DjangoInstrumentor().instrument(excluded_urls=r"/conta/(saude|vivo|pronto)/")
+    DjangoInstrumentor().instrument(excluded_urls=r"/account/(health|live|ready)/")
     HTTPXClientInstrumentor().instrument()
     PsycopgInstrumentor().instrument(enable_commenter=False)
     _providers.extend([traces, meter, logs])

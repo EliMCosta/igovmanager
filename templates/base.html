@@ -7,7 +7,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Portal aberto de Governança de Tecnologia da Informação e Comunicação">
+  <meta name="description" content="{% translate "Open Information and Communication Technology Governance Portal" %}">
   <meta name="theme-color" content="#1d4ed8">
   <title>{% block title %}{% translate "ICT Governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
@@ -18,7 +18,7 @@
   <script src="{% static 'js/localization.js' %}"></script>
 </head>
 <body class="{% block body_class %}public-body{% endblock %}" data-icon-sprite="{% static 'img/icons.svg' %}">
-  <a class="skip-link" href="#conteudo">{% translate "Go to content" %}</a>
+  <a class="skip-link" href="#content">{% translate "Go to content" %}</a>
   <header class="public-header">
     <nav class="public-navigation public-navigation-expand" aria-label="{% translate "Main navigation" %}">
       <div class="page-container">
@@ -46,7 +46,7 @@
       </div>
     </nav>
   </header>
-  <main id="conteudo" tabindex="-1">
+  <main id="content" tabindex="-1">
     {% if messages %}<div class="page-container pt-4">{% include "_messages.html" %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>

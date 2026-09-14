@@ -75,12 +75,12 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(clien
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert '<a class="active" aria-current="page" href="/gestao/tarefas/">' in body
+    assert '<a class="active" aria-current="page" href="/management/tasks/">' in body
     assert "Tarefas" in body
 
     _select_unit(client, unit)
     dashboard = client.get(reverse("management:dashboard"))
-    assert 'href="/gestao/tarefas/' in dashboard.content.decode()
+    assert 'href="/management/tasks/' in dashboard.content.decode()
 
 
 @pytest.mark.django_db

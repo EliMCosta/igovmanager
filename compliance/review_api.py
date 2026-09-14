@@ -50,7 +50,7 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         return queryset
 
     @decorators.action(detail=False, methods=["post"])
-    def rascunho(self, request):
+    def draft(self, request):
         test = get_object_or_404(
             ControlTest,
             pk=request.data.get("test"),
@@ -68,7 +68,7 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         return response.Response(self.get_serializer(item).data, status=201)
 
     @decorators.action(detail=True, methods=["post"])
-    def submeter(self, request, pk=None):
+    def submit(self, request, pk=None):
         reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
         try:
             item = procedures.submit_revision(self.get_object(), request.user, reviewer)
@@ -77,7 +77,7 @@ class ProcedureRevisionViewSet(viewsets.ReadOnlyModelViewSet):
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"])
-    def revisar(self, request, pk=None):
+    def review(self, request, pk=None):
         if request.data.get("outcome") not in {"APPROVED", "RETURNED"}:
             raise ValidationError(gettext("Invalid result."))
         try:
@@ -133,7 +133,7 @@ class FindingDispositionViewSet(viewsets.ViewSet):
         ),
     )
     @decorators.action(detail=True, methods=["post"])
-    def decidir(self, request, pk=None):
+    def decide(self, request, pk=None):
         from compliance.review_views import DispositionForm
         from core.module_access import require_modules
 

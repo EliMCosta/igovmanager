@@ -123,14 +123,14 @@ def _admin_credentials(admin, *, totp: str = "") -> dict[str, str]:
     return {"username": admin.username, "password": PASSWORD, "totp": totp}
 
 
-def _start_enrollment(client, admin, *, next_url: str = "/gestao/") -> str:
+def _start_enrollment(client, admin, *, next_url: str = "/management/") -> str:
     TotpEnrollmentAuthorization.objects.get_or_create(user=admin)
     response = client.post(
-        f"/conta/entrar/?next={next_url}",
+        f"/account/login/?next={next_url}",
         {**_admin_credentials(admin), "next": next_url},
     )
     assert response.status_code == 302
-    assert response.url == "/conta/mfa/configurar/"
+    assert response.url == "/account/mfa/setup/"
     setup = client.get(response.url)
     assert setup.status_code == 200
     return decrypt(client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]["secret"])
@@ -160,20 +160,20 @@ def test_first_local_superuser_login_is_restricted_until_enrollment(client, user
     admin = user_factory(superuser=True, username="contingencia")
     TotpEnrollmentAuthorization.objects.create(user=admin)
 
-    response = client.post("/conta/entrar/", _admin_credentials(admin))
+    response = client.post("/account/login/", _admin_credentials(admin))
 
     assert response.status_code == 302
-    assert response.url == "/conta/mfa/configurar/"
-    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/gestao/"
-    assert client.get("/gestao/").url == "/conta/mfa/configurar/"
-    assert client.get("/admin/").url == "/conta/mfa/configurar/"
+    assert response.url == "/account/mfa/setup/"
+    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/management/"
+    assert client.get("/management/").url == "/account/mfa/setup/"
+    assert client.get("/admin/").url == "/account/mfa/setup/"
 
     api_response = client.get("/api/v1/schema/")
     assert api_response.status_code == 403
     assert api_response.json() == {"detail": "Configuração do MFA obrigatória."}
-    assert client.get("/conta/saude/").status_code == 200
+    assert client.get("/account/health/").status_code == 200
 
-    logout = client.post("/conta/sair/")
+    logout = client.post("/account/logout/")
     assert logout.status_code == 302
     assert "_auth_user_id" not in client.session
 
@@ -189,7 +189,7 @@ def test_admin_login_also_redirects_first_access_to_enrollment(client, user_fact
     )
 
     assert response.status_code == 302
-    assert response.url == "/conta/mfa/configurar/"
+    assert response.url == "/account/mfa/setup/"
     assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/admin/"
 
 
@@ -199,7 +199,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     secret = _start_enrollment(client, admin, next_url="/admin/")
     grouped_secret = " ".join(secret[index : index + 4] for index in range(0, len(secret), 4))
 
-    setup = client.get("/conta/mfa/configurar/")
+    setup = client.get("/account/mfa/setup/")
     assert grouped_secret.encode() in setup.content
     assert b"GovTIC" in setup.content
     provisioning_uri = totp_provisioning_uri(admin, secret)
@@ -209,14 +209,14 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     assert parsed_totp.name == admin.username
 
     with patch("core.views.qrcode.make", wraps=__import__("qrcode").make) as make_qr:
-        qr_response = client.get("/conta/mfa/configurar/qr.svg")
+        qr_response = client.get("/account/mfa/setup/qr.svg")
     assert qr_response.status_code == 200
     assert qr_response["Content-Type"] == "image/svg+xml"
     assert "no-store" in qr_response["Cache-Control"]
     assert make_qr.call_args.args[0] == provisioning_uri
 
     invalid = client.post(
-        "/conta/mfa/configurar/",
+        "/account/mfa/setup/",
         {"totp": _different_totp(secret)},
     )
     assert invalid.status_code == 200
@@ -224,9 +224,9 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     assert not TotpCredential.objects.filter(user=admin).exists()
 
     code = pyotp.TOTP(secret).now()
-    accepted = client.post("/conta/mfa/configurar/", {"totp": code})
+    accepted = client.post("/account/mfa/setup/", {"totp": code})
     assert accepted.status_code == 302
-    assert accepted.url == "/gestao/"
+    assert accepted.url == "/management/"
 
     credential = TotpCredential.objects.get(user=admin)
     assert credential.secret == secret
@@ -238,7 +238,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
 
     event = AuditEvent.objects.get(action="MFA_TOTP_ENROLLED", actor=admin)
     serialized = serialize_instance(credential)
-    assert serialized["secret"].startswith("<protegido:")
+    assert serialized["secret"].startswith("<protected:")
     assert secret not in str(event.metadata)
     assert code not in str(event.metadata)
 
@@ -251,12 +251,12 @@ def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, 
     session = client.session
     session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY)
     session.save()
-    expired = client.post("/conta/mfa/configurar/", {"totp": pyotp.TOTP(secret).now()})
+    expired = client.post("/account/mfa/setup/", {"totp": pyotp.TOTP(secret).now()})
     assert expired.status_code == 302
-    assert expired.url == "/conta/mfa/configurar/"
+    assert expired.url == "/account/mfa/setup/"
     assert not TotpCredential.objects.filter(user=admin).exists()
 
-    replacement = client.get("/conta/mfa/configurar/")
+    replacement = client.get("/account/mfa/setup/")
     assert replacement.status_code == 200
     replacement_secret = decrypt(client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]["secret"])
     TotpCredential.objects.create(
@@ -265,11 +265,11 @@ def test_expired_or_concurrent_enrollment_never_overwrites_a_credential(client, 
         confirmed_at=timezone.now(),
     )
     concurrent = client.post(
-        "/conta/mfa/configurar/",
+        "/account/mfa/setup/",
         {"totp": pyotp.TOTP(replacement_secret).now()},
     )
     assert concurrent.status_code == 302
-    assert concurrent.url == "/conta/entrar/"
+    assert concurrent.url == "/account/login/"
     assert TotpCredential.objects.get(user=admin).secret != replacement_secret
     assert "_auth_user_id" not in client.session
 
@@ -280,7 +280,7 @@ def test_configured_local_superuser_requires_totp_on_both_login_pages(client, us
     secret = pyotp.random_base32()
     TotpCredential.objects.create(user=admin, secret=secret, confirmed_at=timezone.now())
 
-    denied = client.post("/conta/entrar/", _admin_credentials(admin))
+    denied = client.post("/account/login/", _admin_credentials(admin))
     assert denied.status_code == 200
     assert not denied.wsgi_request.user.is_authenticated
 
@@ -300,14 +300,14 @@ def test_configured_local_superuser_requires_totp_on_both_login_pages(client, us
     assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
     assert AuditEvent.objects.filter(action="AUTH_LOGIN", actor=admin).exists()
 
-    client.post("/conta/sair/")
+    client.post("/account/logout/")
     next_counter = pyotp.TOTP(secret).timecode(timezone.now()) + 1
     management_login = client.post(
-        "/conta/entrar/",
+        "/account/login/",
         _admin_credentials(admin, totp=pyotp.TOTP(secret).generate_otp(next_counter)),
     )
     assert management_login.status_code == 302
-    assert management_login.url == "/gestao/"
+    assert management_login.url == "/management/"
 
 
 @pytest.mark.django_db
@@ -320,10 +320,10 @@ def test_configured_superuser_session_without_totp_verification_must_login_again
     )
     client.force_login(admin)
 
-    response = client.get("/gestao/")
+    response = client.get("/management/")
 
     assert response.status_code == 302
-    assert response.url == "/conta/entrar/?next=%2Fgestao%2F"
+    assert response.url == "/account/login/?next=%2Fmanagement%2F"
     assert "_auth_user_id" not in client.session
 
 
@@ -331,7 +331,7 @@ def test_configured_superuser_session_without_totp_verification_must_login_again
 def test_existing_superuser_without_enrollment_authorization_fails_closed(client, user_factory):
     admin = user_factory(superuser=True, username="contingencia")
 
-    response = client.post("/conta/entrar/", _admin_credentials(admin))
+    response = client.post("/account/login/", _admin_credentials(admin))
 
     assert response.status_code == 200
     assert b"redefini\xc3\xa7\xc3\xa3o administrativa expl\xc3\xadcita" in response.content
@@ -339,9 +339,9 @@ def test_existing_superuser_without_enrollment_authorization_fails_closed(client
     assert not TotpCredential.objects.filter(user=admin).exists()
 
     client.force_login(admin)
-    blocked = client.get("/gestao/")
+    blocked = client.get("/management/")
     assert blocked.status_code == 302
-    assert blocked.url == "/conta/entrar/"
+    assert blocked.url == "/account/login/"
     assert "_auth_user_id" not in client.session
 
 
@@ -354,34 +354,34 @@ def test_totp_verification_survives_switching_from_an_authenticated_user(client,
     client.force_login(current_user)
 
     response = client.post(
-        "/conta/entrar/",
+        "/account/login/",
         _admin_credentials(admin, totp=pyotp.TOTP(secret).now()),
     )
 
     assert response.status_code == 302
-    assert response.url == "/gestao/"
+    assert response.url == "/management/"
     assert client.session["_auth_user_id"] == str(admin.pk)
     assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
     assert client.get("/admin/").status_code == 200
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/gestao/contratos/"])
+@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/management/contracts/"])
 def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url):
     role_admin = user_factory(role=Role.ADMIN, username="gestor")
     response = client.post(
-        f"/conta/entrar/?next={next_url}",
+        f"/account/login/?next={next_url}",
         {"username": role_admin.username, "password": PASSWORD, "next": next_url},
     )
     assert response.status_code == 302
-    assert response.url == "/gestao/"
+    assert response.url == "/management/"
 
-    client.post("/conta/sair/")
+    client.post("/account/logout/")
     ldap_superuser = user_factory(superuser=True, username="ldap-admin")
     ldap_superuser.set_unusable_password()
     ldap_superuser.save(update_fields=["password"])
     client.force_login(ldap_superuser)
-    assert client.get("/gestao/").status_code == 200
+    assert client.get("/management/").status_code == 200
 
 
 @pytest.mark.django_db
@@ -397,7 +397,7 @@ def test_bootstrap_preserves_mfa_unless_reset_is_explicit(monkeypatch):
     assert admin.is_superuser and admin.is_staff and admin.check_password(PASSWORD)
     assert not TotpCredential.objects.filter(user=admin).exists()
     assert TotpEnrollmentAuthorization.objects.filter(user=admin).exists()
-    assert "primeiro acesso" in output.getvalue()
+    assert "first login" in output.getvalue()
 
     credential = TotpCredential.objects.create(
         user=admin,
@@ -449,7 +449,7 @@ def test_bootstrap_requires_explicit_reset_for_existing_account_without_mfa(monk
 
 @pytest.mark.django_db
 def test_failed_authentication_is_audited_without_password(client):
-    client.post("/conta/entrar/", {"username": "desconhecido", "password": "segredo"})
+    client.post("/account/login/", {"username": "desconhecido", "password": "segredo"})
     event = AuditEvent.objects.filter(action="AUTH_LOGIN_FAILED").latest("id")
     assert event.metadata["username"] == "desconhecido"
     assert "segredo" not in str(event.metadata)

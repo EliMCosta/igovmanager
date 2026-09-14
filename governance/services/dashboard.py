@@ -1160,7 +1160,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "details": [
                         {
                             "value": decisions_overdue,
-                            "label": "vencida(s)",
+                            "label": gettext("overdue"),
                             "url": _filtered_url("management:decision-list", focus="overdue"),
                         }
                     ],
@@ -1171,7 +1171,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                     "url": _filtered_url("management:guiding-document-list", focus="attention"),
                 },
                 {
-                    "label": gettext("RASCI lacunas"),
+                    "label": gettext("RASCI gaps"),
                     "value": rasci_gaps,
                     "state": compliance_state,
                     "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
@@ -1229,12 +1229,12 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
                 {
                     "label": gettext("Displayed suppliers"),
                     "value": supplier_count,
-                    "detail": f"{blocked_supplier_count} impedido(s)",
+                    "detail": gettext("%(count)s blocked") % {"count": blocked_supplier_count},
                     "url": _filtered_url("management:supplier-list", focus="visible", status=""),
                     "details": [
                         {
                             "value": blocked_supplier_count,
-                            "label": "impedido(s)",
+                            "label": gettext("blocked"),
                             "url": _filtered_url(
                                 "management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED
                             ),

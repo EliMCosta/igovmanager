@@ -133,7 +133,7 @@ _SENSITIVE_JOB_KEYS = {
 def _sanitize_job_value(value, *, key: str = ""):
     normalized = key.lower().replace("-", "_")
     if normalized and any(marker in normalized for marker in _SENSITIVE_JOB_KEYS):
-        return "[protegido]"
+        return "[protected]"
     if isinstance(value, dict):
         return {item_key: _sanitize_job_value(item, key=str(item_key)) for item_key, item in value.items()}
     if isinstance(value, list):
@@ -157,7 +157,7 @@ def _sanitize_job_error(
     value = job.last_error or ""
     value = re.sub(
         r"(?i)\b(bearer|user_token|session-token)\s+[A-Za-z0-9._~+/=-]+",
-        r"\1 [protegido]",
+        r"\1 [protected]",
         value,
     )
     if connection_id := _job_connection_id(job):
@@ -170,7 +170,7 @@ def _sanitize_job_error(
             for field in GLPIConnectionForm.secret_fields + ("access_token", "refresh_token"):
                 secret = getattr(connection, field, "")
                 if secret:
-                    value = value.replace(secret, "[protegido]")
+                    value = value.replace(secret, "[protected]")
     return value
 
 
@@ -473,7 +473,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
     if can_view_scf_imports:
         status_labels.update(CatalogImportStatus.choices)
     if can_view_contract_imports and can_view_scf_imports:
-        status_labels["PROCESSING"] = "Processando / importando"
+        status_labels["PROCESSING"] = gettext("Processing / importing")
     if status not in {"", *status_labels}:
         status = ""
 
@@ -544,14 +544,16 @@ def import_list(request: HttpRequest) -> HttpResponse:
             row_count = item["summary"].get("rows")
             item["detail_url"] = reverse("management:import-detail", args=[item["id"]])
             item["status_label"] = contract_status_labels[item["status"]]
-            item["summary"] = f"{row_count} linhas" if row_count is not None else "—"
+            item["summary"] = (
+                gettext("{value0} rows").format(value0=row_count) if row_count is not None else "—"
+            )
         else:
             control_count = item["summary"].get("controls")
             summary_parts = []
             if item["import_version"]:
                 summary_parts.append(f"SCF {item['import_version']}")
             if control_count is not None:
-                summary_parts.append(f"{control_count} controles")
+                summary_parts.append(gettext("{value0} controls").format(value0=control_count))
             item["detail_url"] = reverse("management:scf-import-detail", args=[item["id"]])
             item["status_label"] = scf_status_labels[item["status"]]
             item["summary"] = " · ".join(summary_parts) or "—"
@@ -726,7 +728,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            f"origem: {source}" if source else None,
+            gettext("origin: {value0}").format(value0=source) if source else None,
             gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
             if date_from
             else None,

@@ -309,7 +309,6 @@ ACTION_PERMISSION_NAMES = {
     "partial_update": "update",
     "destroy": "delete",
     "approve": "approve",
-    "aprovar": "approve",
     "reject": "approve",
     "publish": "publish",
     "import": "import",
@@ -323,16 +322,16 @@ ACTION_PERMISSION_NAMES = {
     "reassign": "reassign",
     "return_item": "review",
     "prepare": "create",
-    "adicionar_mitigacao": "create",
+    "add_mitigation": "create",
     "submit": "update",
     "retire": "update",
     "cancel": "delete",
     "replan": "update",
-    "reavaliar": "update",
+    "reassess": "update",
     "withdraw": "publish",
     "revoke": "publish",
-    "historico": "read",
-    "postura": "read",
+    "history": "read",
+    "posture": "read",
     "graph": "read",
     "impact": "read",
     "matrix": "read",
@@ -958,7 +957,7 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Planning cycles preserve history and cannot be excluded."))
 
-    @decorators.action(detail=True, methods=["post"], url_path="clonar-revisao-anual")
+    @decorators.action(detail=True, methods=["post"], url_path="clone-annual-revision")
     def clone_annual(self, request, pk=None):
         input_serializer = PlanningAnnualCloneInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
@@ -1060,11 +1059,11 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="submeter-plano-trabalho")
+    @decorators.action(detail=True, methods=["post"], url_path="submit-work-plan")
     def submit_work_plan_action(self, request, pk=None):
         return self._submit(request, submit_work_plan)
 
-    @decorators.action(detail=True, methods=["post"], url_path="decidir-plano-trabalho")
+    @decorators.action(detail=True, methods=["post"], url_path="decide-work-plan")
     def decide_work_plan_action(self, request, pk=None):
         try:
             item = decide_work_plan(self.get_object(), request.user, **_planning_decision_payload(request))
@@ -1072,7 +1071,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="abrir-campanha")
+    @decorators.action(detail=True, methods=["post"], url_path="open-campaign")
     def open_campaign(self, request, pk=None):
         foundation = self.get_object()
         try:
@@ -1083,7 +1082,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError(gettext("Register the campaign before you open it.")) from exc
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
-    @decorators.action(detail=True, methods=["post"], url_path="encerrar-campanha")
+    @decorators.action(detail=True, methods=["post"], url_path="close-campaign")
     def close_campaign(self, request, pk=None):
         try:
             campaign = close_need_campaign(self.get_object().need_campaign, request.user)
@@ -1091,7 +1090,7 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
-    @decorators.action(detail=True, methods=["post"], url_path="consolidar-campanha")
+    @decorators.action(detail=True, methods=["post"], url_path="consolidate-campaign")
     def consolidate_campaign(self, request, pk=None):
         try:
             campaign = consolidate_need_campaign(self.get_object().need_campaign, request.user)
@@ -1099,11 +1098,11 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
-    @decorators.action(detail=True, methods=["post"], url_path="submeter-inventario")
+    @decorators.action(detail=True, methods=["post"], url_path="submit-inventory")
     def submit_inventory_action(self, request, pk=None):
         return self._submit(request, submit_inventory)
 
-    @decorators.action(detail=True, methods=["post"], url_path="decidir-inventario")
+    @decorators.action(detail=True, methods=["post"], url_path="decide-inventory")
     def decide_inventory_action(self, request, pk=None):
         try:
             item = decide_inventory(self.get_object(), request.user, **_planning_decision_payload(request))
@@ -1222,7 +1221,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
 
-    @decorators.action(detail=True, methods=["post"], url_path="registrar-historico")
+    @decorators.action(detail=True, methods=["post"], url_path="record-history")
     def register_history(self, request, pk=None):
         input_serializer = PlanningLegacyInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
@@ -1293,7 +1292,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
-    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_revision_action(self, request, pk=None):
         input_serializer = PlanningRecorderInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
@@ -1307,7 +1306,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="decidir")
+    @decorators.action(detail=True, methods=["post"], url_path="decide")
     def decide_revision_action(self, request, pk=None):
         try:
             item = decide_plan_revision(
@@ -1317,7 +1316,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="anexar-assinado")
+    @decorators.action(detail=True, methods=["post"], url_path="upload-signed")
     def upload_signed(self, request, pk=None):
         upload = request.FILES.get("file")
         if upload is None:
@@ -1336,7 +1335,7 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
-    @decorators.action(detail=True, methods=["post"], url_path="retirar-artefato")
+    @decorators.action(detail=True, methods=["post"], url_path="withdraw-artifact")
     def withdraw_artifact_action(self, request, pk=None):
         artifact = get_object_or_404(
             PlanningArtifact,
@@ -1420,7 +1419,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 
-    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_need_action(self, request, pk=None):
         try:
             item = submit_need(self.get_object(), request.user)
@@ -1428,7 +1427,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="triar")
+    @decorators.action(detail=True, methods=["post"], url_path="triage")
     def triage(self, request, pk=None):
         merged_into = None
         if request.data.get("merged_into"):
@@ -1452,7 +1451,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="pontuar")
+    @decorators.action(detail=True, methods=["post"], url_path="score")
     def score(self, request, pk=None):
         raw_scores = request.data.get("scores")
         if not isinstance(raw_scores, dict):
@@ -1473,7 +1472,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="ajustar-ordem")
+    @decorators.action(detail=True, methods=["post"], url_path="override-rank")
     def override_rank(self, request, pk=None):
         try:
             rank = serializers.IntegerField(min_value=1).run_validation(request.data.get("rank"))
@@ -1602,7 +1601,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             },
         ),
     )
-    @decorators.action(detail=True, methods=["get", "post"], url_path="projetos")
+    @decorators.action(detail=True, methods=["get", "post"], url_path="projects")
     def projects(self, request, pk=None):
         from work.planning import action_for_user, eligible_projects, link_project, project_references
 
@@ -1640,7 +1639,7 @@ class PlanningActionViewSet(viewsets.ModelViewSet):
             )
         },
     )
-    @decorators.action(detail=True, methods=["post"], url_path="criar-projeto")
+    @decorators.action(detail=True, methods=["post"], url_path="create-project")
     def create_project(self, request, pk=None):
         from work.planning import create_linked_project
 
@@ -1785,7 +1784,7 @@ class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
     )
     serializer_class = PlanningIndicatorCommitmentSerializer
 
-    @decorators.action(detail=True, methods=["post"], url_path="sincronizar")
+    @decorators.action(detail=True, methods=["post"], url_path="sync")
     def sync_definition(self, request, pk=None):
         try:
             commitment = sync_indicator_commitment(self.get_object(), request.user)
@@ -1842,7 +1841,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(plan_revision__plan__cycle__in=scoped_planning_cycles(self.request.user))
 
-    @decorators.action(detail=True, methods=["post"], url_path="atualizar-objetivo")
+    @decorators.action(detail=True, methods=["post"], url_path="update-objective")
     def update_objective(self, request, pk=None):
         period = self.get_object()
         objective_version = get_object_or_404(
@@ -1869,7 +1868,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(PlanningObjectiveUpdateSerializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="atualizar-acao")
+    @decorators.action(detail=True, methods=["post"], url_path="update-action")
     def update_action(self, request, pk=None):
         period = self.get_object()
         action = get_object_or_404(PlanningAction, pk=request.data.get("action"))
@@ -1885,7 +1884,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(PlanningActionUpdateSerializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="atualizar-indicador")
+    @decorators.action(detail=True, methods=["post"], url_path="update-indicator")
     def update_indicator(self, request, pk=None):
         period = self.get_object()
         commitment = get_object_or_404(
@@ -1918,7 +1917,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(PlanningIndicatorMeasurementSerializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="atualizar-orcamento")
+    @decorators.action(detail=True, methods=["post"], url_path="update-budget")
     def update_budget(self, request, pk=None):
         period = self.get_object()
         budget = get_object_or_404(
@@ -1938,7 +1937,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(PlanningBudgetExecutionSerializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="atualizar-risco")
+    @decorators.action(detail=True, methods=["post"], url_path="update-risk")
     def update_risk(self, request, pk=None):
         period = self.get_object()
         risk = get_object_or_404(PlanningRisk, pk=request.data.get("risk"))
@@ -1956,7 +1955,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(PlanningRiskUpdateSerializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="submeter")
+    @decorators.action(detail=True, methods=["post"], url_path="submit")
     def submit_period(self, request, pk=None):
         input_serializer = PlanningRecorderInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
@@ -1970,7 +1969,7 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"], url_path="decidir")
+    @decorators.action(detail=True, methods=["post"], url_path="decide")
     def decide_period(self, request, pk=None):
         try:
             item = decide_monitoring_period(
@@ -2511,7 +2510,7 @@ class RiskPolicyViewSet(viewsets.ModelViewSet):
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         try:
             policy = approve_risk_policy(self.get_object(), request.user)
         except DjangoValidationError as exc:
@@ -2533,8 +2532,8 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
             return self.queryset.filter(pk__in=visible_risks(self.request.user).values("pk"))
         return super().get_queryset()
 
-    @decorators.action(detail=True, methods=["post"])
-    def adicionar_mitigacao(self, request, pk=None):
+    @decorators.action(detail=True, methods=["post"], url_path="add-mitigation")
+    def add_mitigation(self, request, pk=None):
         from governance.grc_forms import TreatmentTaskForm
         from governance.services.institutional_risks import add_treatment_task
 
@@ -2630,18 +2629,18 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
         serializer.instance = item
 
     @decorators.action(detail=True, methods=["get"])
-    def historico(self, request, pk=None):
+    def history(self, request, pk=None):
         history = GovernanceRiskAssessment.objects.filter(risk=self.get_object()).select_related(
             "policy", "assessed_by"
         )
         return response.Response(GovernanceRiskAssessmentSerializer(history, many=True).data)
 
     @decorators.action(detail=True, methods=["get"])
-    def postura(self, request, pk=None):
+    def posture(self, request, pk=None):
         return response.Response(risk_control_posture(self.get_object(), self.request.user))
 
     @decorators.action(detail=True, methods=["post"])
-    def reavaliar(self, request, pk=None):
+    def reassess(self, request, pk=None):
         risk = self.get_object()
         input_serializer = GovernanceRiskAssessmentInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
@@ -3710,7 +3709,7 @@ class TopologyNodeViewSet(ScopedModelViewSet):
             }
         )
 
-    @decorators.action(detail=False, methods=["get"], url_path="matriz")
+    @decorators.action(detail=False, methods=["get"], url_path="matrix")
     def matrix(self, request):
         matrix = dependency_matrix(self.get_queryset())
         return response.Response(

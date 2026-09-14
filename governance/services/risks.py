@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -337,7 +338,7 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
                     ),
                     value0=f"{link.program_control.control.code}",
                 ),
-                link=f"/gestao/governanca/riscos/{link.risk_id}/",
+                link=reverse("management:risk-detail", kwargs={"pk": link.risk_id}),
                 severity=NotificationSeverity.WARNING,
             )
         AuditEvent.append(
@@ -408,7 +409,7 @@ def schedule_risk_reviews() -> dict:
                         "The review is winning or acceptance has lost its validity. Register a new review."
                     )
                 ),
-                link=f"/gestao/governanca/riscos/{risk.pk}/",
+                link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
                 severity=NotificationSeverity.CRITICAL
                 if posture["escalation_required"]
                 else NotificationSeverity.WARNING,

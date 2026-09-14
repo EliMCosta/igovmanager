@@ -233,7 +233,7 @@ def _institutional_context(
         revision=1,
         title=f"Plano Estratégico Institucional de {cycle.code}",
         summary="Plano institucional usado como fonte da cascata estratégica.",
-        issuer="Administração superior",
+        issuer="Senior management",
         reference=f"PEI-{cycle.code}-R1",
         jurisdiction="Institucional",
         approval_body=cycle.preparation_body,
@@ -321,7 +321,7 @@ def _approved_foundation(
         cycle=cycle,
         revision=1,
         methodology="Oficinas participativas e análise documental.",
-        organizational_strategies="Estratégia institucional e governo digital.",
+        organizational_strategies="Institutional strategy e governo digital.",
         work_plan="Preparar, diagnosticar, planejar, deliberar e publicar.",
         preparation_visibility=PlanningVisibility.PUBLIC,
         work_start=today,
@@ -345,7 +345,7 @@ def _approved_foundation(
         code="VALOR",
         title="Valor público",
         description="Priorizar resultados mensuráveis.",
-        source="Estratégia institucional",
+        source="Institutional strategy",
         visibility=PlanningVisibility.PUBLIC,
     )
     institutional_revision, _institutional_objective_version = _institutional_context(
@@ -386,7 +386,7 @@ def _approved_foundation(
         description="Eliminar pontos únicos de falha.",
         justification="Serviços críticos dependem de componentes sem redundância.",
         expected_outcome="Recuperação testada e mensurada.",
-        alignment_rationale="Confiabilidade dos serviços digitais.",
+        alignment_rationale="Digital service reliability.",
         visibility=PlanningVisibility.PUBLIC,
     )
     for institutional_objective_version in institutional_revision.institutional_objective_versions.all():
@@ -446,7 +446,7 @@ def _strategic_content(
         plan_revision=revision,
         title="Elevar a confiabilidade digital",
         description=("Descrição estratégica revisada." if changed else "Reduzir interrupções relevantes."),
-        target_description="Atingir disponibilidade consolidada de 99,9%.",
+        target_description="Achieve consolidated availability of 99.9%.",
         start_date=revision.start_date,
         target_date=revision.end_date,
         owner=manager,
@@ -545,7 +545,7 @@ def _tactical_content(revision, objective, indicator, need, manager):
         action=action,
         fiscal_year=revision.start_date.year,
         category="Infraestrutura",
-        funding_source="Orçamento institucional",
+        funding_source="Institutional budget",
         planned_amount=Decimal("100000.00"),
         visibility=PlanningVisibility.PUBLIC,
     )
@@ -623,21 +623,21 @@ def test_planning_form_cancellations_return_to_the_contextual_phase(client, unit
         (
             reverse(
                 "management:planning-content-create",
-                args=["criterio", foundation.pk],
+                args=["criterion", foundation.pk],
             ),
             "needs",
         ),
         (
             reverse(
                 "management:planning-content-create",
-                args=["objetivo", revision.pk],
+                args=["objective", revision.pk],
             ),
             "strategy",
         ),
         (
             reverse(
                 "management:planning-content-create",
-                args=["acao", revision.pk],
+                args=["action", revision.pk],
             ),
             "actions",
         ),
@@ -741,7 +741,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert revision.snapshot["public"]["indicators"] == []
     assert all(not goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
-    api_revision = client.get(f"/api/v1/governanca/planejamento/revisoes-planos/{revision.pk}/")
+    api_revision = client.get(f"/api/v1/governance/planning/plan-revisions/{revision.pk}/")
     assert api_revision.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(api_revision.json()["snapshot"])
     client.logout()
@@ -843,7 +843,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     manager.save(update_fields=["password"])
     client.force_login(manager)
     objective_update_api = client.post(
-        f"/api/v1/governanca/planejamento/periodos/{period.pk}/atualizar-objetivo/",
+        f"/api/v1/governance/planning/periods/{period.pk}/update-objective/",
         {
             "objective_version": str(objective.pk),
             "status": "ACTIVE",
@@ -874,7 +874,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(period.snapshot["restricted"])
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(period.snapshot["internal"])
     client.force_login(editor)
-    monitoring_api = client.get(f"/api/v1/governanca/planejamento/periodos/{period.pk}/")
+    monitoring_api = client.get(f"/api/v1/governance/planning/periods/{period.pk}/")
     assert monitoring_api.status_code == 200
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(monitoring_api.json()["snapshot"])
     monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
@@ -1151,7 +1151,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     assert (
         reverse(
             "management:planning-content-create",
-            args=["indicador", pdti_v2.pk],
+            args=["indicator", pdti_v2.pk],
         )
         in strategy_page.content.decode()
     )
@@ -1316,7 +1316,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
         revision=1,
         title="Plano institucional externo ao ciclo",
         summary="Fonte institucional não selecionada.",
-        issuer="Administração superior",
+        issuer="Senior management",
         reference="PEI-EXTERNO-MULTI-R1",
         jurisdiction="Institucional",
         approval_body=cycle.preparation_body,
@@ -1712,9 +1712,9 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    versions_url = "/api/v1/governanca/planejamento/objetivos-tic-versoes/"
-    # Identidade existente precisa estar no catálogo (definição aprovada em uma
-    # revisão anterior) para poder ser reutilizada em nova revisão do plano.
+    versions_url = "/api/v1/governance/planning/ict-objective-versions/"
+    # Existing identities must be in the catalog with a previously approved
+    # definition before they can be reused in a new plan revision.
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
     approved_revision = _revision(plan, foundation, manager)
     existing_identity = ICTStrategicObjective.objects.create(
@@ -1788,13 +1788,13 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     assert immutable.status_code == 400
     assert (
         client.post(
-            "/api/v1/governanca/planejamento/objetivos-tic/",
+            "/api/v1/governance/planning/ict-objectives/",
             {},
         ).status_code
         == 405
     )
-    assert client.get("/api/v1/governanca/objetivos/").status_code == 404
-    assert client.get("/gestao/governanca/objetivos/").status_code == 404
+    assert client.get("/api/v1/governance/objectives/").status_code == 404
+    assert client.get("/management/governance/objectives/").status_code == 404
 
     deleted = client.delete(f"{versions_url}{version.pk}/")
     assert deleted.status_code == 204
@@ -1858,7 +1858,7 @@ def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
 
     assert not scoped_planning_cycles(roleless).filter(pk=cycle.pk).exists()
     client.force_login(roleless)
-    api_response = client.get("/api/v1/governanca/planejamento/")
+    api_response = client.get("/api/v1/governance/planning/")
     assert api_response.status_code == 200
     assert str(cycle.pk) not in {item["id"] for item in api_response.json()["results"]}
     html_response = client.get(reverse("management:planning-list"))
@@ -2064,7 +2064,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     assert own_service.pk in service_ids
     assert outside_service.pk not in service_ids
     cross_scope_need = client.post(
-        "/api/v1/governanca/planejamento/necessidades/",
+        "/api/v1/governance/planning/needs/",
         {
             "campaign": str(campaign.pk),
             "code": "CROSS-SCOPE",
@@ -2104,13 +2104,13 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     with pytest.raises(PermissionDenied):
         submit_need(need, outsider)
     client.force_login(reader)
-    listed_cycles = client.get("/api/v1/governanca/planejamento/")
+    listed_cycles = client.get("/api/v1/governance/planning/")
     assert listed_cycles.status_code == 200
     assert str(cycle.pk) in {item["id"] for item in listed_cycles.json()["results"]}
-    restricted_references = client.get("/api/v1/governanca/planejamento/referencias/")
+    restricted_references = client.get("/api/v1/governance/planning/references/")
     assert restricted_references.status_code == 200
     assert not restricted_references.json()["results"]
-    delete_need = client.delete(f"/api/v1/governanca/planejamento/necessidades/{need.pk}/")
+    delete_need = client.delete(f"/api/v1/governance/planning/needs/{need.pk}/")
     assert delete_need.status_code == 403
     assert PlanningNeed.objects.filter(pk=need.pk).exists()
     with pytest.raises(ValidationError, match="histórico de decisão"):
@@ -2148,7 +2148,7 @@ def test_team_membership_cannot_be_moved_between_cycles(client, user_factory):
 
     client.force_login(manager)
     result = client.patch(
-        f"/api/v1/governanca/planejamento/equipe/{membership.pk}/",
+        f"/api/v1/governance/planning/team/{membership.pk}/",
         {"cycle": str(target_cycle.pk)},
         content_type="application/json",
     )
@@ -2437,14 +2437,14 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert (
         reverse(
             "management:planning-content-edit",
-            args=["indicador", revision.pk, commitment.pk],
+            args=["indicator", revision.pk, commitment.pk],
         )
         in strategy_body
     )
     assert (
         reverse(
             "management:planning-content-delete",
-            args=["indicador", commitment.pk],
+            args=["indicator", commitment.pk],
         )
         in strategy_body
     )
@@ -2453,7 +2453,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     edit_page = client.get(
         reverse(
             "management:planning-content-edit",
-            args=["indicador", revision.pk, commitment.pk],
+            args=["indicator", revision.pk, commitment.pk],
         )
     )
     assert edit_page.status_code == 200
@@ -2551,7 +2551,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         )
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
-    assert client.get(f"/api/v1/fiscalizacoes-contratuais/{contract_review.pk}/").status_code == 404
+    assert client.get(f"/api/v1/contract-performance-reviews/{contract_review.pk}/").status_code == 404
     contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
@@ -2606,7 +2606,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert commitment.pk in {item.pk for item in indicator_page.context["commitments"]}
 
     client.force_login(outsider)
-    assert client.get(f"/api/v1/governanca/medicoes/{provisional_link.measurement_id}/").status_code == 404
+    assert (
+        client.get(f"/api/v1/governance/measurements/{provisional_link.measurement_id}/").status_code == 404
+    )
     indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
     assert indicator_page.status_code == 200
     assert provisional_link.measurement_id not in {item.pk for item in indicator_page.context["measurements"]}

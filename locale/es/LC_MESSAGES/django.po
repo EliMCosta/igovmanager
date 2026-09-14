@@ -36663,3 +36663,168 @@ msgstr "Esta versión tiene vínculos con lanzamientos restringidos y debe conse
 
 msgid "You cannot edit this project's catalog links."
 msgstr "No puede editar los vínculos de este proyecto con el catálogo."
+
+msgid "Enter a valid 14-digit CNPJ."
+msgstr "Introduzca un CNPJ válido de 14 dígitos."
+
+msgid "The CNPJ check digit is invalid."
+msgstr "El dígito de control del CNPJ no es válido."
+
+#, python-brace-format
+msgid "GLPI's legacy API refused initsession with HTTP {value0}."
+msgstr "La API heredada de GLPI rechazó initSession con HTTP {value0}."
+
+#, python-brace-format
+msgid "GLPI legacy API returned HTTP {value0}."
+msgstr "La API heredada de GLPI devolvió HTTP {value0}."
+
+#, python-brace-format
+msgid "GLPI 11 OAuth2 returned HTTP {value0}."
+msgstr "OAuth2 de GLPI 11 devolvió HTTP {value0}."
+
+#, python-brace-format
+msgid "GLPI 11 v2.3 API returned HTTP {value0}."
+msgstr "La API v2.3 de GLPI 11 devolvió HTTP {value0}."
+
+msgid "Save this secret in the GLPI webhook configuration. It is shown only once."
+msgstr "Guarde este secreto en la configuración del webhook GLPI. Solo se muestra una vez."
+
+msgid "Webhook URL"
+msgstr "URL del webhook"
+
+msgid "Webhook subscriptions"
+msgstr "Suscripciones de webhook"
+
+msgid "Open Information and Communication Technology Governance Portal"
+msgstr "Portal abierto de Gobernanza de Tecnología de la Información y la Comunicación"
+
+msgid "More actions:"
+msgstr "Más acciones:"
+
+msgid "Connection actions:"
+msgstr "Acciones de la conexión:"
+
+msgid "Select an approved organizational objective within your access."
+msgstr "Seleccione un objetivo institucional aprobado dentro de su ámbito de acceso."
+
+msgid "Subprocesses"
+msgstr "Subprocesos"
+
+msgid "product"
+msgstr "producto"
+
+msgid "process"
+msgstr "proceso"
+
+msgid "contract"
+msgstr "contrato"
+
+msgid "personnel"
+msgstr "personal"
+
+msgid "risks"
+msgstr "riesgos"
+
+msgid "indicator"
+msgstr "indicador"
+
+msgid "alignment"
+msgstr "alineación"
+
+msgid "current institutional"
+msgstr "institucional vigente"
+
+msgid "Use @username to mention someone."
+msgstr "Use @usuario para mencionar a alguien."
+
+msgid "Edit program"
+msgstr "Editar programa"
+
+msgid "New program"
+msgstr "Nuevo programa"
+
+msgid "Edit portfolio"
+msgstr "Editar portafolio"
+
+msgid "overdue"
+msgstr "vencida(s)"
+
+#, python-format
+msgid "%(count)s blocked"
+msgstr "%(count)s bloqueado(s)"
+
+msgid "RASCI gaps"
+msgstr "Brechas RASCI"
+
+#, python-format
+msgid "%(kind)s overdue"
+msgstr "%(kind)s vencida"
+
+msgid "Target maturity (0–5)"
+msgstr "Madurez objetivo (0–5)"
+
+msgid "Test / record"
+msgstr "Prueba / registro"
+
+msgid "Result / hash"
+msgstr "Resultado / hash"
+
+#, python-brace-format
+msgid "source: {value0}"
+msgstr "fuente: {value0}"
+
+msgid "Processing / importing"
+msgstr "Procesando / importando"
+
+#, python-brace-format
+msgid "{value0} rows"
+msgstr "{value0} filas"
+
+#, python-brace-format
+msgid "{value0} controls"
+msgstr "{value0} controles"
+
+#, python-brace-format
+msgid "origin: {value0}"
+msgstr "origen: {value0}"
+
+msgid "read"
+msgstr "leídas"
+
+#, python-brace-format
+msgid "{value0} saved."
+msgstr "{value0} guardado."
+
+msgid "Delivery / milestone"
+msgstr "Entrega / hito"
+
+msgid "Size (bytes)"
+msgstr "Tamaño (bytes)"
+
+msgid "need"
+msgstr "necesidad"
+
+msgid "goal"
+msgstr "meta"
+
+msgid "Project (optional)"
+msgstr "Proyecto (opcional)"
+
+msgid "Delivery/Phase"
+msgstr "Entrega/Fase"
+
+#, python-brace-format
+msgid "{code}: new {label} (optional)"
+msgstr "{code}: nuevo {label} (opcional)"
+
+msgid "task pool"
+msgstr "cola de tareas"
+
+msgid "blocked"
+msgstr "bloqueado(s)"
+
+msgid "document"
+msgstr "documento"
+
+msgid "Unable to change language. Please try again."
+msgstr "No se pudo cambiar el idioma. Inténtelo de nuevo."

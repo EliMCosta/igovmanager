@@ -94,7 +94,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/conta/pronto/"]
+      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/account/ready/"]
       interval: 10s
       timeout: 3s
       retries: 12

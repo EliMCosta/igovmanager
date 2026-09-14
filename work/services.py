@@ -680,7 +680,9 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         task,
         actor,
         "ASSIGNED" if assignee else "UNASSIGNED",
-        gettext("Responsible person changed to {value0}.").format(value0=f"{assignee or 'fila de tarefas'}"),
+        gettext("Responsible person changed to {value0}.").format(
+            value0=str(assignee) if assignee else gettext("task pool")
+        ),
         metadata={
             "from": getattr(previous, "pk", None),
             "to": getattr(assignee, "pk", None),
@@ -1215,7 +1217,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
         and str(task.unit_id or "") == str(spec.unit_id or "")
     )
     if same_open_pool:
-        # A origem controla o requisito funcional; a captura do pool é estado local.
+        # The source controls the functional requirement; pool claiming is local state.
         defaults["assignee_id"] = task.assignee_id
     previous_responsibility = (
         task.assignee_id,

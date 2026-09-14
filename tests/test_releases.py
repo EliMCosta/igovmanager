@@ -204,8 +204,8 @@ def test_dependency_cycle_is_rejected_between_development_versions(release_setup
     right = Service.objects.create(
         name="Direita", description="Serviço técnico", unit=s["target"].unit, service_type="TECHNICAL"
     )
-    lv = create_version(actor=s["actor"], target=left, label="nova")
-    rv = create_version(actor=s["actor"], target=right, label="nova")
+    lv = create_version(actor=s["actor"], target=left, label="create")
+    rv = create_version(actor=s["actor"], target=right, label="create")
     VersionDependency.objects.create(source=lv, accepted_version=rv)
     with pytest.raises(ValidationError, match="ciclo"):
         VersionDependency.objects.create(source=rv, accepted_version=lv)
@@ -228,7 +228,7 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
     request.user = actor
     assert ReleaseSerializer(s["release"], context={"request": request}).data["id"] == str(s["release"].pk)
     client.force_login(actor)
-    response = client.get(f"/gestao/releases/registros/etapas/{s['stage'].pk}/")
+    response = client.get(f"/management/releases/records/stages/{s['stage'].pk}/")
     assert response.status_code == 200
     assert "Sem acesso ao registro" in response.content.decode()
     assert "x" * 40 not in response.content.decode()
@@ -467,7 +467,7 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
     client.force_login(s["actor"])
     downloads = [
         reverse("management:guiding-document-revision-download", args=[revision.pk]),
-        f"/api/v1/governanca/documentos-direcionadores/revisoes/{revision.pk}/download/",
+        f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/download/",
     ]
     for url in downloads:
         response = client.get(url)
@@ -592,19 +592,19 @@ def test_release_pages_and_api_are_available(release_setup, client):
     client.force_login(s["actor"])
     for url in [
         reverse("management:release-list"),
-        reverse("management:release-workspace", args=["versoes"]),
+        reverse("management:release-workspace", args=["versions"]),
         reverse("management:release-record", args=["releases", s["release"].pk]),
-        reverse("management:release-record", args=["etapas", s["stage"].pk]),
-        reverse("management:release-record", args=["versoes", s["new"].pk]),
-        reverse("management:release-create", args=["etapas"]),
+        reverse("management:release-record", args=["stages", s["stage"].pk]),
+        reverse("management:release-record", args=["versions", s["new"].pk]),
+        reverse("management:release-create", args=["stages"]),
         reverse("management:release-version-create") + f"?target={s['new'].target_key}",
         "/api/v1/releasestub/",
     ][:-1]:
         response = client.get(url)
         assert response.status_code == 200, (url, response.content[:1000])
-    response = client.get("/api/v1/versoes/")
+    response = client.get("/api/v1/versions/")
     assert response.status_code == 200
-    response = client.get("/api/v1/executores-release/")
+    response = client.get("/api/v1/release-executors/")
     assert response.status_code == 200
     assert b"xxxxxxxx" not in response.content
 
@@ -626,7 +626,7 @@ def test_stage_form_reports_invalid_relationships(release_setup, client, field, 
         "planned_end": s["stage"].planned_end.isoformat(),
         field: value,
     }
-    response = client.post(reverse("management:release-create", args=["etapas"]), data)
+    response = client.post(reverse("management:release-create", args=["stages"]), data)
     assert response.status_code == 200
     assert field in response.context["form"].errors
     assert s["release"].stages.count() == 1
@@ -661,14 +661,14 @@ def test_edit_release_through_ui(release_setup, client):
 @pytest.mark.parametrize(
     ("kind", "field"),
     [
-        ("itens", "release"),
-        ("itens", "version"),
-        ("itens-etapa", "stage"),
-        ("itens-etapa", "item"),
-        ("dependencias", "source"),
-        ("dependencias", "accepted_version"),
-        ("entregas", "contribution"),
-        ("entregas", "task"),
+        ("items", "release"),
+        ("items", "version"),
+        ("stage-items", "stage"),
+        ("stage-items", "item"),
+        ("dependencies", "source"),
+        ("dependencies", "accepted_version"),
+        ("deliveries", "contribution"),
+        ("deliveries", "task"),
     ],
 )
 @pytest.mark.parametrize("value", ["", "invalid-id"])
@@ -683,11 +683,11 @@ def test_release_forms_report_invalid_relationships(release_setup, client, kind,
     draft = create_version(actor=s["actor"], target=s["service"].target, label="draft")
     item = s["release"].items.get(version=s["new"])
     data = {
-        "itens": {"release": s["release"].pk, "version": draft.pk},
-        "itens-etapa": {"stage": s["stage"].pk, "item": item.pk},
-        "dependencias": {"source": draft.pk, "accepted_version": s["new"].pk, "relation": "DEPENDS_ON"},
+        "items": {"release": s["release"].pk, "version": draft.pk},
+        "stage-items": {"stage": s["stage"].pk, "item": item.pk},
+        "dependencies": {"source": draft.pk, "accepted_version": s["new"].pk, "relation": "DEPENDS_ON"},
     }
-    if kind == "entregas":
+    if kind == "deliveries":
         project = create_project(
             actor=s["actor"],
             code="FORM",
@@ -719,7 +719,7 @@ def test_guiding_document_links_to_its_versions(release_actor, unit, client):
     response = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
     assert response.status_code == 200
     url = (
-        reverse("management:release-workspace", args=["versoes"]) + f"?target=guiding_document:{document.pk}"
+        reverse("management:release-workspace", args=["versions"]) + f"?target=guiding_document:{document.pk}"
     )
     assert f'href="{url}"' in response.content.decode()
     assert client.get(url).status_code == 200
@@ -735,7 +735,7 @@ def test_release_relations_respect_module_availability(disabled, object_type):
 
     from core.module_access import ModuleAvailability
 
-    request = RequestFactory().get("/gestao/")
+    request = RequestFactory().get("/management/")
     request.user = object()
     request.module_availability = ModuleAvailability(["releases"] if disabled else [])
     obj = SimpleNamespace(pk="record-id", _meta=SimpleNamespace(label_lower=object_type))
@@ -765,7 +765,7 @@ def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
     )
     client.force_login(s["actor"])
     response = client.post(
-        "/api/v1/versoes/", {"product": str(hidden.pk), "label": "1"}, content_type="application/json"
+        "/api/v1/versions/", {"product": str(hidden.pk), "label": "1"}, content_type="application/json"
     )
     assert response.status_code == 400
     assert not ItemVersion.objects.filter(product=hidden).exists()
@@ -818,10 +818,12 @@ def test_scheduler_and_responsibilities(release_setup):
     assert Task.objects.filter(source_type="release", source_object_id=str(s["release"].pk)).count() == 1
 
 
-def test_two_production_audiences_keep_independent_versions(release_setup, client):
+@pytest.mark.parametrize("language", ["en", "pt-br", "es"])
+@pytest.mark.parametrize("audience", ["General", "Geral"])
+def test_two_production_audiences_keep_independent_versions(release_setup, client, language, audience):
     s = release_setup
     general = DeploymentTarget.objects.create(
-        unit=s["target"].unit, environment="PRODUCTION", audience="Geral"
+        unit=s["target"].unit, environment="PRODUCTION", audience=audience
     )
     pilot = DeploymentTarget.objects.create(
         unit=s["target"].unit, environment="PRODUCTION", audience="Piloto"
@@ -831,10 +833,10 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     assert DeploymentState.objects.get(target_environment=general).installed_id == s["old"].pk
     assert DeploymentState.objects.get(target_environment=pilot).installed_id == s["new"].pk
     client.force_login(s["actor"])
-    response = client.get("/api/v1/situacao-versoes/")
+    response = client.get("/api/v1/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
     assert response.status_code == 200
     assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
-    response = client.get("/api/v1/situacao-versoes/?audience=Piloto")
+    response = client.get("/api/v1/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language)
     assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
 
 
@@ -898,7 +900,7 @@ def test_release_milestones_roll_up_to_program_portfolio_and_gantt(release_setup
     s = release_setup
     values = dict(
         title="Evolução",
-        description="Serviços digitais",
+        description="Digital services",
         unit=s["target"].unit,
         manager=s["actor"],
         planned_start=timezone.localdate(),
@@ -977,11 +979,12 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     )
     client.force_login(s["actor"])
     assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 409
-    response = client.get(f"/api/v1/versoes/{version.pk}/download/")
+    response = client.get(f"/api/v1/versions/{version.pk}/download/")
     assert response.status_code == 400 and b"corrupted" not in response.content
 
 
-def test_production_after_homologation_updates_catalog(release_setup):
+@pytest.mark.parametrize("audience", ["General", "Geral"])
+def test_production_after_homologation_updates_catalog(release_setup, audience):
     from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
 
     s = release_setup
@@ -990,7 +993,7 @@ def test_production_after_homologation_updates_catalog(release_setup):
     stage.planned_end = timezone.now() - timedelta(minutes=2)
     stage.save()
     target = DeploymentTarget.objects.create(
-        unit=stage.target.unit, environment="PRODUCTION", audience="Geral"
+        unit=stage.target.unit, environment="PRODUCTION", audience=audience
     )
     change_type = ReferenceValue.objects.create(
         kind=ReferenceValueKind.CHANGE_TYPE, code="RELEASE_TEST_NORMAL", label="Normal"

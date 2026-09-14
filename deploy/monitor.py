@@ -45,7 +45,7 @@ def main():
         started = time.monotonic()
         try:
             with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client:
-                response = client.get(url.rstrip("/") + "/conta/pronto/")
+                response = client.get(url.rstrip("/") + "/account/ready/")
                 available = int(response.status_code == 200 and response.json().get("status") == "ok")
         except (httpx.HTTPError, ValueError):
             available = 0

@@ -50,17 +50,17 @@ from .project_services import (
 )
 
 RESOURCE_LABELS = {
-    "calendario": gettext_lazy("Project calendar"),
-    "ciclos": gettext_lazy("OKR Cycles"),
-    "objetivos": gettext_lazy("Objectives"),
-    "resultados-chave": "Resultados-chave",
+    "calendar": gettext_lazy("Project calendar"),
+    "cycles": gettext_lazy("OKR Cycles"),
+    "objectives": gettext_lazy("Objectives"),
+    "key-results": gettext_lazy("Key results"),
     "check-ins": "Check-ins",
-    "contribuicoes": gettext_lazy("Contributions"),
-    "abertura": gettext_lazy("Term of opening and closing"),
-    "partes-interessadas": gettext_lazy("Parties concerned"),
-    "custos": gettext_lazy("Costs per delivery or work package"),
-    "riscos": gettext_lazy("Project risks"),
-    "mudancas": gettext_lazy("Requests for change"),
+    "contributions": gettext_lazy("Contributions"),
+    "charter": gettext_lazy("Term of opening and closing"),
+    "stakeholders": gettext_lazy("Parties concerned"),
+    "costs": gettext_lazy("Costs per delivery or work package"),
+    "risks": gettext_lazy("Project risks"),
+    "changes": gettext_lazy("Requests for change"),
 }
 
 
@@ -73,20 +73,20 @@ def project_for_request(request, pk):
     return project
 
 
-def workspace_url(project, tab="trabalho"):
+def workspace_url(project, tab="work"):
     return reverse("management:project-workspace", args=[project.pk, tab])
 
 
 @login_required
 def workspace(request, pk, tab):
     if tab not in {
-        "trabalho",
+        "work",
         "kanban",
         "gantt",
         "okrs",
-        "equipe",
-        "historico",
-        "gestao",
+        "team",
+        "history",
+        "management",
         "backlog",
         "sprints",
     }:
@@ -196,9 +196,9 @@ def workspace(request, pk, tab):
     context = {
         "project": project,
         "tab": tab,
-        "portfolio_rows": portfolio_rows(project, request.user) if tab == "equipe" else [],
-        "product_managers": project_product_managers(project, request.user) if tab == "equipe" else [],
-        "team_members": project_team(project, request.user) if tab == "equipe" else [],
+        "portfolio_rows": portfolio_rows(project, request.user) if tab == "team" else [],
+        "product_managers": project_product_managers(project, request.user) if tab == "team" else [],
+        "team_members": project_team(project, request.user) if tab == "team" else [],
         "can_manage": can_manage_project(request.user, project),
         "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
@@ -265,7 +265,7 @@ def workspace(request, pk, tab):
         "resources": [
             (kind, label)
             for kind, label in RESOURCE_LABELS.items()
-            if kind in {"abertura", "partes-interessadas", "custos", "riscos", "mudancas"}
+            if kind in {"charter", "stakeholders", "costs", "risks", "changes"}
         ],
         "cost_totals": cost_totals(project),
     }
@@ -335,16 +335,16 @@ def resource_list(request, pk, kind):
     if kind not in RESOURCE_MODELS:
         raise Http404
     project = project_for_request(request, pk)
-    delivery = cost_delivery(request, project) if kind == "custos" else None
+    delivery = cost_delivery(request, project) if kind == "costs" else None
     queryset = resource_queryset(kind, project)
-    if kind == "custos":
+    if kind == "costs":
         queryset = queryset.filter(delivery__in=task_queryset_for_user(request.user)).select_related(
             "delivery"
         )
         if delivery:
             queryset = queryset.filter(delivery=delivery)
     records = list(queryset)
-    if kind == "contribuicoes":
+    if kind == "contributions":
         records = [obj for obj in records if can_view_task(request.user, obj.task)]
     if kind == "check-ins":
         records = [
@@ -382,11 +382,11 @@ def resource_list(request, pk, kind):
                 if kind == "check-ins"
                 else can_manage_project(request.user, project)
             )
-            and not (kind == "abertura" and records)
+            and not (kind == "charter" and records)
             and (kind not in OKR_RESOURCES or project.okr_enabled),
             "tab": "okrs"
-            if kind in {"ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"}
-            else "gestao",
+            if kind in {"cycles", "objectives", "key-results", "check-ins", "contributions"}
+            else "management",
         },
     )
 
@@ -408,7 +408,7 @@ def resource_edit(request, pk, kind, record_pk=None):
         data=request.POST if request.method == "POST" else None,
         instance=instance,
     )
-    delivery = cost_delivery(request, project) if kind == "custos" else None
+    delivery = cost_delivery(request, project) if kind == "costs" else None
     if delivery and instance is None and request.method == "GET":
         form.initial["delivery"] = delivery
     if request.method == "POST" and form.is_valid():
@@ -427,7 +427,7 @@ def resource_edit(request, pk, kind, record_pk=None):
             form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(request, gettext("Record saved."))
-            if kind == "custos":
+            if kind == "costs":
                 url = reverse("management:project-records", args=[pk, kind])
                 return redirect(f"{url}?delivery={values['delivery'].pk}")
             return redirect("management:project-records", pk=pk, kind=kind)
@@ -441,7 +441,7 @@ def resource_edit(request, pk, kind, record_pk=None):
                     "Register here risks of project execution. Risks of products and services should be registered in MANAGEMENT > Risks."
                 )
             )
-            if kind == "riscos"
+            if kind == "risks"
             else "",
             "form": form,
             "cancel_url": reverse("management:project-records", args=[pk, kind]),
@@ -602,7 +602,7 @@ def card_move(request, pk, task_pk):
 def record_action(request, pk, kind, record_pk):
     project = project_for_request(request, pk)
     try:
-        if kind in {"calendario", "contribuicoes"}:
+        if kind in {"calendar", "contributions"}:
             obj = get_object_or_404(resource_queryset(kind, project), pk=record_pk)
             remove_resource(
                 actor=request.user,
@@ -611,7 +611,7 @@ def record_action(request, pk, kind, record_pk):
                 instance=obj,
                 justification=request.POST.get("justification", ""),
             )
-        elif kind == "ciclos":
+        elif kind == "cycles":
             cycle = get_object_or_404(OKRCycle, pk=record_pk, project=project)
             transition_cycle(
                 actor=request.user,
@@ -619,11 +619,11 @@ def record_action(request, pk, kind, record_pk):
                 action=request.POST.get("action"),
                 justification=request.POST.get("justification", ""),
             )
-        elif kind == "objetivos":
+        elif kind == "objectives":
             obj = get_object_or_404(OKRObjective, pk=record_pk, cycle__project=project)
             cycle = get_object_or_404(OKRCycle, pk=request.POST.get("target_cycle"), project=project)
             carry_objective(actor=request.user, objective=obj, target_cycle=cycle)
-        elif kind == "mudancas":
+        elif kind == "changes":
             obj = get_object_or_404(ProjectChange, pk=record_pk, project=project)
             if request.POST.get("action") not in {"approve", "reject"}:
                 raise ValidationError(gettext("Invalid decision."))

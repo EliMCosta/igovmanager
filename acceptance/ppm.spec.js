@@ -1,17 +1,17 @@
 const fs = require('node:fs');
 const {test, expect} = require('@playwright/test');
 
-test('gestão consolidada: programas, portfólio, informes, vínculos e Gantt', async ({page}) => {
-  test.skip(!process.env.PPM_FIXTURE, 'Requer banco PPM isolado e ppm.seed.py');
+test("consolidated management covers programs, portfolios, reports, links, and Gantt", async ({page}) => {
+  test.skip(!process.env.PPM_FIXTURE, 'Requires an isolated PPM database and ppm.seed.py');
   test.setTimeout(120000);
   const fixture = JSON.parse(fs.readFileSync(process.env.PPM_FIXTURE, 'utf8'));
   const baseURL = process.env.ACCEPTANCE_BASE_URL;
   await page.context().addCookies([{name:'sessionid', value:fixture.session, url:baseURL}]);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const root = '/gestao/gestao-portfolios/';
+  const root = '/management/portfolio-management/';
   async function create(kind, code, title) {
-    await page.goto(`${root}${kind}/novo/`);
+    await page.goto(`${root}${kind}/create/`);
     await page.locator('#id_code').fill(code);
     await page.locator('#id_title').fill(title);
     await page.locator('#id_description').fill('Programa de modernização institucional');
@@ -27,7 +27,7 @@ test('gestão consolidada: programas, portfólio, informes, vínculos e Gantt', 
     await page.goto(url);
     await page.locator('#ppm-child').selectOption(key);
     await page.getByRole('button', {name:'Associar', exact:true}).click();
-    await expect(page.getByText('Registro atualizado.', {exact:true})).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('Registro atualizado.');
   }
   const first = await create('program', `G1-${fixture.suffix}`, 'Programa Atendimento');
   const second = await create('program', `G2-${fixture.suffix}`, 'Programa Transformação');
@@ -67,25 +67,25 @@ test('gestão consolidada: programas, portfólio, informes, vínculos e Gantt', 
   await page.screenshot({path:'test-results/ppm-gantt.png', fullPage:true});
   await page.getByRole('link', {name:'Lista', exact:true}).click();
   await expect(page.getByText('Projeto compartilhado', {exact:true}).first()).toBeVisible();
-  await page.getByLabel('Pesquisar código ou nome').fill('Modernização');
+  await page.getByLabel('Pesquisar código ou nome').fill('modernization');
   await page.getByRole('button', {name:'Aplicar filtros'}).click();
   await page.getByRole('link', {name:'Gantt', exact:true}).click();
-  await expect(page).toHaveURL(/q=Moderniza/);
+  await expect(page).toHaveURL(/q=modernization/);
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/ppm-mobile.png', fullPage:true});
-  await page.locator('#ppm-tree a').filter({hasText:'Modernização'}).first().click();
+  await page.locator('#ppm-tree a').filter({hasText:'Service modernization'}).first().click();
   await page.getByRole('link', {name:'Abrir projeto', exact:true}).click();
-  await expect(page).toHaveURL(new RegExp(`/gestao/projetos/${fixture.projects[0]}/`));
+  await expect(page).toHaveURL(new RegExp(`/management/projects/${fixture.projects[0]}/`));
   expect(errors).toEqual([]);
 });
 
-test('usabilidade: contexto, sugestões revisáveis, confirmação e memória de visualização', async ({page}) => {
-  test.skip(!process.env.PPM_FIXTURE, 'Requer banco PPM isolado');
+test("usability covers context, reviewable suggestions, confirmation, and saved views", async ({page}) => {
+  test.skip(!process.env.PPM_FIXTURE, 'Requires an isolated PPM database');
   test.setTimeout(120000);
   const fixture = JSON.parse(fs.readFileSync(process.env.PPM_FIXTURE, 'utf8'));
   await page.context().addCookies([{name:'sessionid', value:fixture.session, url:process.env.ACCEPTANCE_BASE_URL}]);
-  const root = '/gestao/gestao-portfolios/';
+  const root = '/management/portfolio-management/';
   await page.goto(`${root}project/${fixture.projects[0]}/?view=list`);
   await expect(page.locator('.ppm-advanced')).not.toHaveAttribute('open');
   await page.getByRole('link', {name:'Novo programa', exact:true}).click();
@@ -110,14 +110,14 @@ test('usabilidade: contexto, sugestões revisáveis, confirmação e memória de
   await page.getByRole('link', {name:'Editar / encerrar'}).click();
   await page.getByRole('button', {name:'Preencher com período dos projetos'}).click();
   await expect(page.locator('#id_planned_end')).toHaveValue(fixture.end);
-  let record = await (await page.request.get(`/api/v1/programas-projetos/${groupID}/`)).json();
+  let record = await (await page.request.get(`/api/v1/project-programs/${groupID}/`)).json();
   expect(record.planned_end).toBe(extendedEnd);
   await page.getByRole('button', {name:'Salvar', exact:true}).click();
   await page.getByRole('link', {name:'Editar / encerrar'}).click();
   await page.locator('#id_status').selectOption('COMPLETED');
   page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', {name:'Salvar', exact:true}).click();
-  record = await (await page.request.get(`/api/v1/programas-projetos/${groupID}/`)).json();
+  record = await (await page.request.get(`/api/v1/project-programs/${groupID}/`)).json();
   expect(record.status).toBe('PLANNED');
   await page.locator('#id_status').selectOption('PLANNED');
   page.once('dialog', dialog => dialog.accept());
@@ -128,7 +128,7 @@ test('usabilidade: contexto, sugestões revisáveis, confirmação e memória de
   await page.getByRole('button', {name:'Publicar informe'}).click();
   await expect(page.locator('#report_comment')).toHaveValue('Texto preservado após erro');
   await expect(page.locator('#report_next_steps')).toHaveValue('Próximo passo preservado');
-  await expect(page.locator('#ppm-reports .errorlist')).toContainText('obrigatório');
+  await expect(page.locator('#ppm-reports .error-summary')).toContainText('obrigatório');
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('link', {name:'Gantt', exact:true}).click();
   await page.locator('#ppm-scale').selectOption('Quarter');

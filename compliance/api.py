@@ -263,7 +263,7 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
         instance.delete()
 
     @action(detail=True, methods=["post"])
-    def adotar(self, request, pk=None):
+    def adopt(self, request, pk=None):
         program = self.get_object()
         if not can_manage_program(request.user, program, action="create"):
             raise PermissionDenied
@@ -314,7 +314,7 @@ class BaselineViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         )
 
     @action(detail=True, methods=["post"])
-    def ativar(self, request, pk=None):
+    def activate(self, request, pk=None):
         baseline = self.get_object()
         if not can_manage_program(request.user, baseline.program, action="execute"):
             raise PermissionDenied
@@ -677,8 +677,8 @@ class AssessmentViewSet(
         serializer.save(state=AssessmentState.IN_PROGRESS)
 
     @extend_schema(request=AssessmentTestSerializer, responses={201: TestExecutionSerializer})
-    @action(detail=True, methods=["post"], url_path="adicionar-teste")
-    def adicionar_teste(self, request, pk=None):
+    @action(detail=True, methods=["post"], url_path="add-test")
+    def add_test(self, request, pk=None):
         assessment = self.get_object()
         serializer = AssessmentTestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -689,7 +689,7 @@ class AssessmentViewSet(
         return Response(TestExecutionSerializer(run).data, status=201)
 
     @action(detail=True, methods=["post"])
-    def submeter(self, request, pk=None):
+    def submit(self, request, pk=None):
         try:
             item = submit_assessment(self.get_object(), request.user)
         except DjangoValidationError as exc:
@@ -719,11 +719,11 @@ class AssessmentViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._review(request, True)
 
-    @action(detail=True, methods=["post"])
-    def devolver(self, request, pk=None):
+    @action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
         return self._review(request, False)
 
 
@@ -889,7 +889,7 @@ class ExternalAuditEngagementViewSet(
         return Response(self.get_serializer(engagement).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
-    def encerrar(self, request, pk=None):
+    def close(self, request, pk=None):
         try:
             engagement = close_external_audit_engagement(self.get_object(), request.user)
         except DjangoValidationError as exc:
@@ -925,7 +925,7 @@ class ExternalAuditDiligenceViewSet(
         return Response(self.get_serializer(diligence).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
-    def responder(self, request, pk=None):
+    def respond(self, request, pk=None):
         serializer = FindingResponseInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -942,7 +942,7 @@ class ExternalAuditDiligenceViewSet(
         )
 
     @action(detail=True, methods=["post"])
-    def encerrar(self, request, pk=None):
+    def close(self, request, pk=None):
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -1043,15 +1043,15 @@ class ExternalAuditDiligenceResponseViewSet(
         return Response(self.get_serializer(response).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._review(request, True)
 
-    @action(detail=True, methods=["post"])
-    def devolver(self, request, pk=None):
+    @action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
         return self._review(request, False)
 
     @action(detail=True, methods=["post"])
-    def enviar(self, request, pk=None):
+    def send(self, request, pk=None):
         serializer = FindingResponseSendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -1106,11 +1106,11 @@ class ExternalAuditDiligenceExtensionViewSet(
         return Response(self.get_serializer(extension).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._decide(request, True)
 
     @action(detail=True, methods=["post"])
-    def rejeitar(self, request, pk=None):
+    def reject(self, request, pk=None):
         return self._decide(request, False)
 
 
@@ -1157,7 +1157,7 @@ class ExternalAuditReportViewSet(
         return Response(self.get_serializer(report).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get", "post"])
-    def achados(self, request, pk=None):
+    def findings(self, request, pk=None):
         report = self.get_object()
         if request.method == "GET":
             visible_findings = report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
@@ -1267,7 +1267,7 @@ class FindingViewSet(
                 _translate_validation(exc)
 
     @action(detail=True, methods=["post"])
-    def responder(self, request, pk=None):
+    def respond(self, request, pk=None):
         serializer = FindingResponseInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -1319,11 +1319,11 @@ class FindingActionViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def iniciar(self, request, pk=None):
+    def start(self, request, pk=None):
         return self._transition(request, FindingActionStatus.IN_PROGRESS)
 
     @action(detail=True, methods=["post"])
-    def concluir(self, request, pk=None):
+    def complete(self, request, pk=None):
         return self._transition(request, FindingActionStatus.COMPLETED)
 
 
@@ -1356,15 +1356,15 @@ class FindingResponseViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._review(request, True)
 
-    @action(detail=True, methods=["post"])
-    def devolver(self, request, pk=None):
+    @action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
         return self._review(request, False)
 
     @action(detail=True, methods=["post"])
-    def enviar(self, request, pk=None):
+    def send(self, request, pk=None):
         serializer = FindingResponseSendSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -1416,11 +1416,11 @@ class FindingDeadlineExtensionViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._decide(request, True)
 
     @action(detail=True, methods=["post"])
-    def rejeitar(self, request, pk=None):
+    def reject(self, request, pk=None):
         return self._decide(request, False)
 
 
@@ -1476,11 +1476,11 @@ class ExceptionViewSet(
         return Response(self.get_serializer(item).data)
 
     @action(detail=True, methods=["post"])
-    def aprovar(self, request, pk=None):
+    def approve(self, request, pk=None):
         return self._decide(request, True)
 
     @action(detail=True, methods=["post"])
-    def rejeitar(self, request, pk=None):
+    def reject(self, request, pk=None):
         return self._decide(request, False)
 
 
@@ -1569,7 +1569,7 @@ class CatalogImportViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet
         return Response(self.get_serializer(batch).data, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=True, methods=["post"])
-    def confirmar(self, request, pk=None):
+    def confirm(self, request, pk=None):
         batch = self.get_object()
         if batch.status != CatalogImportStatus.VALIDATED:
             raise ValidationError(gettext("Import is not yet validated."))

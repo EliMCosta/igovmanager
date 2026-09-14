@@ -19,7 +19,7 @@ from governance.services.topology import impacted_business_services
 @pytest.mark.django_db
 def test_transitive_closure_and_blast_radius(unit):
     business = Service.objects.create(
-        name="Atendimento ao cidadão",
+        name="Citizen services",
         service_type=ServiceType.BUSINESS,
         description="Serviço final",
         unit=unit,

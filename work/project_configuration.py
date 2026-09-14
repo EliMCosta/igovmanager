@@ -7,7 +7,7 @@ from django.utils.translation import gettext
 
 from core.permissions import scope_queryset
 
-OKR_RESOURCES = {"ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"}
+OKR_RESOURCES = {"cycles", "objectives", "key-results", "check-ins", "contributions"}
 
 
 def project_product_managers(project, actor=None):

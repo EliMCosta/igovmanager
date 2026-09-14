@@ -1861,7 +1861,7 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
         model = InstitutionalIndicatorTarget
         fields = ["indicator", "fiscal_year", "target_value"]
         labels = {
-            "indicator": "Indicador (resultado-chave)",
+            "indicator": gettext_lazy("Indicator (key result)"),
             "fiscal_year": gettext_lazy("Financial year"),
             "target_value": gettext_lazy("Target"),
         }

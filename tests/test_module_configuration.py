@@ -36,7 +36,7 @@ def selection(*disabled):
 
 @pytest.mark.django_db
 def test_default_configuration_needs_no_row_and_loads_once_per_request(django_assert_num_queries):
-    request = RequestFactory().get("/gestao/")
+    request = RequestFactory().get("/management/")
     with django_assert_num_queries(1):
         assert all(availability_for_request(request).enabled(key) for key in MODULES)
     assert not ModuleConfiguration.objects.exists()
@@ -45,7 +45,7 @@ def test_default_configuration_needs_no_row_and_loads_once_per_request(django_as
 @pytest.mark.django_db
 def test_settings_save_reenable_and_audit(admin_client):
     url = reverse("management:module-settings")
-    assert url == "/gestao/configuracoes/modulos/"
+    assert url == "/management/settings/modules/"
     page = admin_client.get(url)
     assert page.status_code == 200
     assert set(page.context["form"]["enabled_keys"].value()) == set(MODULES)
@@ -93,7 +93,7 @@ def test_verified_superuser_can_configure_but_cannot_bypass_disabled_module(clie
     with patch("core.middleware.requires_totp", return_value=False):
         assert client.post(reverse("management:module-settings"), selection("services")).status_code == 302
         assert client.get(reverse("management:service-list")).status_code == 403
-        assert client.get("/api/v1/servicos/").status_code == 403
+        assert client.get("/api/v1/services/").status_code == 403
 
 
 @pytest.mark.django_db
@@ -134,12 +134,12 @@ def test_database_enforces_single_global_row():
 @pytest.mark.parametrize(
     ("disabled", "html", "api"),
     [
-        ("services", "management:service-list", "/api/v1/servicos/"),
-        ("projects", "management:project-list", "/api/v1/projetos/"),
-        ("section-management", "management:risk-list", "/api/v1/governanca/riscos/"),
-        ("contract-reviews", "management:contract-review-list", "/api/v1/fiscalizacoes-contratuais/"),
-        ("compliance-assessments", "compliance:assessment-list", "/api/v1/conformidade/avaliacoes/"),
-        ("compliance", "compliance:report-list", "/api/v1/conformidade/relatorios/"),
+        ("services", "management:service-list", "/api/v1/services/"),
+        ("projects", "management:project-list", "/api/v1/projects/"),
+        ("section-management", "management:risk-list", "/api/v1/governance/risks/"),
+        ("contract-reviews", "management:contract-review-list", "/api/v1/contract-performance-reviews/"),
+        ("compliance-assessments", "compliance:assessment-list", "/api/v1/compliance/assessments/"),
+        ("compliance", "compliance:report-list", "/api/v1/compliance/reports/"),
     ],
 )
 def test_disabled_modules_block_html_and_api_reads_and_writes(admin_client, disabled, html, api):
@@ -159,12 +159,12 @@ def test_download_and_shared_actions_block_before_looking_up_objects(admin_clien
     pk = uuid4()
     paths = [
         reverse("compliance:evidence-download", args=[pk]),
-        f"/api/v1/conformidade/evidencias/{pk}/download/",
+        f"/api/v1/compliance/evidence/{pk}/download/",
         reverse("management:planning-action-project-create", args=[pk]),
     ]
     for path in paths:
         assert admin_client.post(path).status_code == 403
-    assert admin_client.post(f"/api/v1/projetos/{pk}/kanban/mover/").status_code == 403
+    assert admin_client.post(f"/api/v1/projects/{pk}/kanban/move/").status_code == 403
 
 
 @pytest.mark.django_db
@@ -172,8 +172,8 @@ def test_project_actions_cannot_change_disabled_tasks(admin_client):
     ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     pk = uuid4()
     for path in (
-        f"/api/v1/projetos/{pk}/kanban/mover/",
-        f"/api/v1/projetos/{pk}/cronograma/aplicar/",
+        f"/api/v1/projects/{pk}/kanban/move/",
+        f"/api/v1/projects/{pk}/schedule/apply/",
         reverse("management:project-task-create", args=[pk]),
         reverse("management:project-card-move", args=[pk, uuid4()]),
     ):
@@ -184,7 +184,7 @@ def test_project_actions_cannot_change_disabled_tasks(admin_client):
 @pytest.mark.django_db
 def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
     ModuleConfiguration.objects.create(disabled_keys=["compliance-findings"])
-    for name in ("compliance:external-finding-create", "compliance-external-report-achados"):
+    for name in ("compliance:external-finding-create", "compliance-external-report-findings"):
         url = reverse(name, args=[uuid4()])
         assert admin_client.get(url).status_code == 403
         assert admin_client.post(url, {}).status_code == 403
@@ -202,7 +202,7 @@ def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
 def test_dashboard_segments_remain_visible_when_destination_disabled(
     template_name, chart_key, module, route, disabled
 ):
-    request = RequestFactory().get("/gestao/")
+    request = RequestFactory().get("/management/")
     request.module_availability = ModuleAvailability([module] if disabled else [])
     url = reverse(route)
     chart = {
@@ -248,11 +248,11 @@ def test_export_fallback_respects_compliance_permission():
 
 
 def test_reference_links_keep_labels_but_actions_disappear():
-    request = RequestFactory().get("/gestao/")
+    request = RequestFactory().get("/management/")
     request.module_availability = ModuleAvailability(["services"])
     template = Template(
-        "{% module_link 'management:service-list' %}<a href='/gestao/servicos/'>Serviço existente</a>{% endmodule_link %}"
-        "{% module_link 'management:service-create' hide %}<a href='/gestao/servicos/novo/'>Novo serviço</a>{% endmodule_link %}"
+        "{% module_link 'management:service-list' %}<a href='/management/services/'>Serviço existente</a>{% endmodule_link %}"
+        "{% module_link 'management:service-create' hide %}<a href='/management/services/create/'>Novo serviço</a>{% endmodule_link %}"
     )
     assert template.render(Context({"request": request})) == "Serviço existente"
 

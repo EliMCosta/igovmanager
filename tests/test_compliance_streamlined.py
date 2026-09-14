@@ -224,7 +224,7 @@ def test_review_assigns_correction_without_changing_control_owner(client, execut
     risk = submit_deficiency(client, execution, unit)
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     client.force_login(reviewer)
-    url = reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"])
+    url = reverse("compliance:assessment-review", args=[assessment.pk, "approve"])
     data = {
         "notes": "Amostra suficiente",
         "severity": "HIGH",
@@ -255,7 +255,7 @@ def test_invalid_correction_rolls_back_approval_and_preserves_fields(client, exe
     submit_deficiency(client, execution, unit)
     client.force_login(reviewer)
     response = client.post(
-        reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"]),
+        reverse("compliance:assessment-review", args=[assessment.pk, "approve"]),
         {
             "create_action": "on",
             "action_title": "Corrigir",
@@ -308,7 +308,7 @@ def test_reviewer_cannot_gain_finding_coordination_permission(client, execution,
     page = client.get(reverse("compliance:assessment-detail", args=[assessment.pk]))
     assert "Encaminhar correção nesta revisão" not in page.content.decode()
     response = client.post(
-        reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"]), {"severity": "HIGH"}
+        reverse("compliance:assessment-review", args=[assessment.pk, "approve"]), {"severity": "HIGH"}
     )
     assert response.status_code == 200
     assessment.refresh_from_db()
@@ -317,7 +317,7 @@ def test_reviewer_cannot_gain_finding_coordination_permission(client, execution,
         approve_assessment(assessment, reviewer, finding_details={"severity": "HIGH"})
     client.force_login(owner)
     assert (
-        client.post(reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"])).status_code
+        client.post(reverse("compliance:assessment-review", args=[assessment.pk, "approve"])).status_code
         == 403
     )
 
@@ -633,7 +633,7 @@ def test_review_does_not_discard_an_unconfirmed_correction(client, execution, un
     submit_deficiency(client, execution, unit)
     client.force_login(reviewer)
     response = client.post(
-        reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"]),
+        reverse("compliance:assessment-review", args=[assessment.pk, "approve"]),
         {"action_title": "Correção preenchida"},
     )
     assert response.status_code == 200

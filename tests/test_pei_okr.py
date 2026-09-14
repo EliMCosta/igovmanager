@@ -84,7 +84,7 @@ def pei(user_factory):
         mission="Prover soluções que desenvolvam a organização.",
         vision="Ser referência nacional em gestão pública.",
         values="Integridade\nInovação\nTransparência",
-        issuer="Administração superior",
+        issuer="Senior management",
         reference="PEI-2026-R1",
         jurisdiction="Institucional",
         approval_body=body,
@@ -108,7 +108,7 @@ def oei(pei):
         document_revision=revision,
         title="Prover soluções tecnológicas integradas",
         description="Diretriz estratégica de tecnologia.",
-        expected_outcome="Serviços digitais integrados e mensuráveis.",
+        expected_outcome="Digital services integrados e mensuráveis.",
     )
     return identity, version
 
@@ -659,10 +659,10 @@ def test_project_objective_writes_require_approval_and_access(
     }
     api_values = {**values, "manager": actor.pk, "institutional_objective": str(objective.pk)}
     if operation == "create":
-        response = client.post("/api/v1/projetos/", api_values)
+        response = client.post("/api/v1/projects/", api_values)
     else:
         response = client.patch(
-            f"/api/v1/projetos/{project.pk}/",
+            f"/api/v1/projects/{project.pk}/",
             {"institutional_objective": str(objective.pk)},
             content_type="application/json",
         )
@@ -698,7 +698,7 @@ def test_project_api_preserves_or_clears_existing_unavailable_objective(client, 
     project = make_project(actor)
     Project.objects.filter(pk=project.pk).update(institutional_objective=objective)
     client.force_login(actor)
-    url = f"/api/v1/projetos/{project.pk}/"
+    url = f"/api/v1/projects/{project.pk}/"
     response = client.patch(
         url,
         {"title": "Preserved link", "institutional_objective": str(objective.pk)},

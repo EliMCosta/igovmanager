@@ -33,7 +33,7 @@ def test_api_protected_deletion_returns_conflict_and_preserves_records(client, u
         unit=unit,
     )
     client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
-    response = client.delete(f"/api/v1/fornecedores/{supplier.pk}/")
+    response = client.delete(f"/api/v1/suppliers/{supplier.pk}/")
     assert response.status_code == 409
     assert response.json()["error"]["status"] == 409
     assert "Objeto reservado" not in response.content.decode()
@@ -41,13 +41,13 @@ def test_api_protected_deletion_returns_conflict_and_preserves_records(client, u
     assert Contract.objects.filter(pk=contract.pk).exists()
 
     unused = Supplier.objects.create(legal_name="Fornecedor sem vínculos")
-    assert client.delete(f"/api/v1/fornecedores/{unused.pk}/").status_code == 204
+    assert client.delete(f"/api/v1/suppliers/{unused.pk}/").status_code == 204
     assert not Supplier.objects.filter(pk=unused.pk).exists()
 
 
 @pytest.mark.django_db
 def test_api_requires_authentication(client):
-    response = client.get("/api/v1/servicos/")
+    response = client.get("/api/v1/services/")
     assert response.status_code in {401, 403}
     assert client.get("/api/v1/schema/").status_code in {401, 403}
     assert client.get("/api/v1/docs/").status_code in {401, 403}
@@ -63,7 +63,7 @@ def test_api_and_management_are_scoped_by_unit(client, unit, other_unit, user_fa
     )
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
-    api = client.get("/api/v1/servicos/")
+    api = client.get("/api/v1/services/")
     ids = {item["id"] for item in api.json()["results"]}
     assert str(visible.pk) in ids
     assert str(hidden.pk) not in ids
@@ -75,7 +75,7 @@ def test_read_only_role_cannot_create_service(client, unit, user_factory):
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
     response = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Indevido",
             "service_type": ServiceType.BUSINESS,
@@ -91,7 +91,7 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     client.force_login(architect)
     allowed = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Permitido",
             "service_type": ServiceType.BUSINESS,
@@ -104,7 +104,7 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
     )
     assert allowed.status_code == 201
     forbidden = client.post(
-        "/api/v1/servicos/",
+        "/api/v1/services/",
         {
             "name": "Fora do escopo",
             "service_type": ServiceType.BUSINESS,
@@ -149,9 +149,9 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
     reader = user_factory(role=Role.VIEWER, unit=unit)
     client.force_login(reader)
 
-    suppliers = client.get("/api/v1/fornecedores/").json()["results"]
+    suppliers = client.get("/api/v1/suppliers/").json()["results"]
     assert {item["legal_name"] for item in suppliers} == {"Fornecedor TIC"}
-    graph = client.get(f"/api/v1/topologia/nos/{visible_service.topology_node.pk}/graph/").json()
+    graph = client.get(f"/api/v1/topology/nodes/{visible_service.topology_node.pk}/graph/").json()
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
     assert str(hidden_service.topology_node.pk) not in graph_ids
@@ -163,7 +163,7 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
     topology_body = topology.content.decode()
     assert hidden_service.name not in topology_body
     assert "Detalhes restritos" not in topology_body
-    assert client.get(f"/gestao/fornecedores/{hidden_supplier.pk}/").status_code == 404
+    assert client.get(f"/management/suppliers/{hidden_supplier.pk}/").status_code == 404
 
 
 @pytest.mark.django_db
@@ -179,11 +179,11 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
     client.force_login(architect)
 
     move_response = client.patch(
-        f"/api/v1/servicos/{service.pk}/",
+        f"/api/v1/services/{service.pk}/",
         {"unit": str(unit.pk)},
         content_type="application/json",
     )
-    delete_response = client.delete(f"/api/v1/servicos/{service.pk}/")
+    delete_response = client.delete(f"/api/v1/services/{service.pk}/")
     create_response = client.post(
         reverse("management:service-create"),
         {
@@ -241,21 +241,21 @@ def test_contract_record_and_inspection_capabilities_remain_separate(client, uni
 
     client.force_login(inspector)
     denied_contract_update = client.patch(
-        f"/api/v1/contratos/{contract.pk}/",
+        f"/api/v1/contracts/{contract.pk}/",
         {"notes": "Alteração indevida pelo fiscal."},
         content_type="application/json",
     )
 
     client.force_login(manager)
     allowed_contract_update = client.patch(
-        f"/api/v1/contratos/{contract.pk}/",
+        f"/api/v1/contracts/{contract.pk}/",
         {"notes": "Alteração autorizada pelo gestor."},
         content_type="application/json",
     )
-    denied_instrument_delete = client.delete(f"/api/v1/instrumentos/{instrument.pk}/")
+    denied_instrument_delete = client.delete(f"/api/v1/instruments/{instrument.pk}/")
 
     client.force_login(inspector)
-    allowed_instrument_delete = client.delete(f"/api/v1/instrumentos/{instrument.pk}/")
+    allowed_instrument_delete = client.delete(f"/api/v1/instruments/{instrument.pk}/")
 
     assert denied_contract_update.status_code == 403
     assert allowed_contract_update.status_code == 200
@@ -285,11 +285,11 @@ def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     listed = client.get(reverse("management:guiding-document-list"))
     assert listed.status_code == 200
     assert "POL-DRAFT-UNIT" not in listed.content.decode()
-    assert client.get("/api/v1/governanca/documentos-direcionadores/").status_code == 403
+    assert client.get("/api/v1/governance/guiding-documents/").status_code == 403
     org = client.get(reverse("management:organization"))
     assert org.status_code == 200
     assert "CGTIC-DRAFT" not in org.content.decode()
-    assert client.get("/api/v1/governanca/instancias/").status_code == 403
+    assert client.get("/api/v1/governance/bodies/").status_code == 403
     dashboard_codes = set(
         _scoped_guiding_documents(user, None, _DashboardAccess(user)).values_list("code", flat=True)
     )
@@ -306,9 +306,7 @@ def test_contract_inspector_cannot_read_unit_draft_normatives(client, unit, user
     client.force_login(viewer)
     listed = client.get(reverse("management:guiding-document-list"))
     assert "POL-DRAFT-UNIT" in listed.content.decode()
-    api_ids = {
-        item["id"] for item in client.get("/api/v1/governanca/documentos-direcionadores/").json()["results"]
-    }
+    api_ids = {item["id"] for item in client.get("/api/v1/governance/guiding-documents/").json()["results"]}
     assert str(instrument.pk) in api_ids
 
     _assert_cannot_read_unit_drafts(client, inspector, instrument, body)

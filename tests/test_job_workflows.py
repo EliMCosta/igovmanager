@@ -36,7 +36,7 @@ def test_connection_api_records_client_initialization_failure(
         "integrations.services.client_for", Mock(side_effect=GLPIError("Credencial recusada"))
     )
     client.force_login(user_factory(role=Role.ADMIN))
-    response = client.post(f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/")
+    response = client.post(f"/api/v1/integrations/connections/{glpi_connection.pk}/test/")
     assert response.status_code == 400
     glpi_connection.refresh_from_db()
     assert glpi_connection.last_error == "Credencial recusada"

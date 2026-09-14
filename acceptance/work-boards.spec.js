@@ -45,7 +45,7 @@ async function setup(page, kind = "tasks") {
 }
 
 for (const source of ["h3 a", "p"]) {
-  test(`tarefas: arrastar pelo ${source} aguarda persistência e exibe erro`, async ({ page }) => {
+  test(`tasks: dragging by ${source} waits for persistence and displays errors`, async ({ page }) => {
     await setup(page);
     await page.locator(`[data-work-card="a"] ${source}`).dragTo(page.locator('[data-work-column="IN_PROGRESS"]'));
     await expect.poll(() => page.evaluate(() => window.moves.length)).toBe(1);
@@ -55,7 +55,7 @@ for (const source of ["h3 a", "p"]) {
   });
 }
 
-test("tarefas: justificativa, cancelamento e submissão por teclado", async ({ page }) => {
+test("tasks: keyboard justification, cancellation, and submission", async ({ page }) => {
   await setup(page);
   await page.locator('[data-work-card="a"]').dragTo(page.locator('[data-work-column="WAITING"]'));
   await expect(page.locator("dialog")).toBeVisible();
@@ -72,7 +72,7 @@ test("tarefas: justificativa, cancelamento e submissão por teclado", async ({ p
   expect((await page.evaluate(() => window.moves))[0].justification).toBe("Aguardando retorno");
 });
 
-test("tarefas: conflito atualiza quadro e preserva filtros", async ({ page }) => {
+test("tasks: conflicts refresh the board and preserve filters", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => { window.responseStatus = 409; });
   await page.locator('[data-work-card="a"]').dragTo(page.locator('[data-work-column="IN_PROGRESS"]'));
@@ -81,7 +81,7 @@ test("tarefas: conflito atualiza quadro e preserva filtros", async ({ page }) =>
   await expect(page.getByRole("status")).toHaveText("Movimentação recusada.");
 });
 
-test("tarefas: carregar mais mantém endereço e ações após atualizar", async ({ page }) => {
+test("tasks: loading more preserves the address and actions after refresh", async ({ page }) => {
   await setup(page);
   await page.locator("[data-work-metrics]").evaluate(node => { node.textContent = "Indicadores anteriores"; });
   await page.getByText("Carregar mais").click();
@@ -91,7 +91,7 @@ test("tarefas: carregar mais mantém endereço e ações após atualizar", async
   await expect.poll(() => page.evaluate(() => window.moves.length)).toBe(1);
 });
 
-test("tarefas: impede envios repetidos e permite atualizar após falha de rede", async ({ page }) => {
+test("tasks: prevent repeated submissions and recover after network failure", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => { window.hold = true; });
   const card = page.locator('[data-work-card="a"]');
@@ -105,7 +105,7 @@ test("tarefas: impede envios repetidos e permite atualizar após falha de rede",
   await expect(page.getByRole("button", { name: "Atualizar quadro" })).toBeVisible();
 });
 
-test("scrum: arrastar ordena e transfere com origem e versão", async ({ page }) => {
+test("Scrum: dragging orders and transfers with source and version", async ({ page }) => {
   await setup(page, "scrum");
   await page.locator('[data-work-card="a"]').dragTo(page.locator('[data-work-card="b"]'));
   await expect.poll(() => page.evaluate(() => window.moves.length)).toBe(1);
@@ -115,7 +115,7 @@ test("scrum: arrastar ordena e transfere com origem e versão", async ({ page })
   expect((await page.evaluate(() => window.moves))[1]).toMatchObject({ source: "", destination: "sprint-a", before: "" });
 });
 
-test("scrum: ações em tela móvel e confirmação antes de atualizar", async ({ page }) => {
+test("Scrum: mobile actions and confirmation before updates", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page, "scrum");
   await page.evaluate(() => { window.responseStatus = 200; });

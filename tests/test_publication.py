@@ -241,7 +241,7 @@ def test_institutional_page_uses_same_approval_flow(client, user_factory):
     publication = prepare_draft(page, editor)
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
-    response = client.get("/governanca/estrutura/")
+    response = client.get("/governance/estrutura/")
     assert response.status_code == 200
     assert "Conteúdo institucional aprovado" in response.content.decode()
 
@@ -330,7 +330,7 @@ def test_public_routes_and_titles_come_from_the_approved_snapshot(client, contra
     assert approved.status_code == 200
     assert "Título aprovado" in approved.content.decode()
     assert "Título ainda não aprovado" not in approved.content.decode()
-    assert client.get("/contratos/rota-ainda-nao-aprovada/").status_code == 404
+    assert client.get("/contracts/rota-ainda-nao-aprovada/").status_code == 404
 
 
 @pytest.mark.django_db
@@ -733,3 +733,17 @@ def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_f
     )
     download = client.get(reverse("public:planning-download", args=[publication.slug]))
     assert download.status_code == 404
+
+
+@pytest.mark.django_db
+def test_new_english_publication_defaults_preserve_existing_record_slugs(user_factory, unit, contract):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publication = prepare_draft(contract, editor)
+    assert publication.slug.startswith("contract-")
+    publication.slug = "contrato-historico-preservado"
+    publication.save(update_fields=["slug", "updated_at"])
+
+    refreshed = prepare_draft(contract, editor)
+
+    assert refreshed.pk == publication.pk
+    assert refreshed.slug == "contrato-historico-preservado"

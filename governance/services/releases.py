@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -316,7 +317,7 @@ def event(release, actor, action, notes="", stage=None):
             "recipient": release.owner,
             "title": f"{release.code}: {action}",
             "message": notes or release.title,
-            "link": f"/gestao/releases/{release.pk}/",
+            "link": reverse("management:release-detail", kwargs={"pk": release.pk}),
         },
     )
 
@@ -685,7 +686,10 @@ def accept_stage(*, actor, stage, notes):
     stage.state = ReleaseStage.State.ACCEPTED
     stage.accepted_by, stage.accepted_at, stage.acceptance_notes = actor, timezone.now(), notes
     stage.save()
-    if stage.target.environment == "PRODUCTION" and stage.target.audience == "Geral":
+    if (
+        stage.target.environment == "PRODUCTION"
+        and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
+    ):
         project_catalog(versions)
     event(stage.release, actor, "ACCEPTED", notes, stage)
     release = stage.release

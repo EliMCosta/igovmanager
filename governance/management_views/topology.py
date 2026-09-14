@@ -263,7 +263,7 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
             )
 
     response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="matriz-topologia.csv"'
+    response["Content-Disposition"] = 'attachment; filename="topology-matrix.csv"'
     return response
 
 

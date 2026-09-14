@@ -124,7 +124,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "sort_order": gettext_lazy("Order"),
         "source": gettext_lazy("External source or SCF profile"),
         "starts_on": gettext_lazy("Start of validity"),
-        "target_maturity": "Maturidade-alvo (0–5)",
+        "target_maturity": gettext_lazy("Target maturity (0–5)"),
         "title": gettext_lazy("Title"),
         "unit": gettext_lazy("Unit"),
         "url": gettext_lazy("E-mail"),

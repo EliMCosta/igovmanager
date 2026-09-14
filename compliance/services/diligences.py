@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -180,7 +181,7 @@ def create_external_audit_diligence(
             gettext_lazy("The answer shall be sent by {value0}."),
             value0=localized_date(diligence.response_due_date),
         ),
-        link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+        link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
     )
     return diligence
 
@@ -309,7 +310,7 @@ def submit_diligence_response(
                 gettext_lazy("Version {value0} awaits revision of the second line."),
                 value0=f"{response.revision}",
             ),
-            link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         )
     return response
 
@@ -356,7 +357,7 @@ def review_diligence_response(
             value1=f"{response.diligence.reference}",
         ),
         message=notes.strip() or gettext("The answer was approved by the second line."),
-        link=f"/gestao/conformidade/diligencias/{response.diligence_id}/",
+        link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
     )
     return response
 
@@ -400,7 +401,7 @@ def send_diligence_response(
             gettext_lazy("Shipment registered under reference {value0}."),
             value0=f"{response.delivery_reference}",
         ),
-        link=f"/gestao/conformidade/diligencias/{response.diligence_id}/",
+        link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
     )
     return response
 
@@ -470,7 +471,7 @@ def request_diligence_extension(
                 gettext_lazy("New deadline requested: {value0}."),
                 value0=localized_date(extension.requested_due_date),
             ),
-            link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         )
     return extension
 
@@ -528,6 +529,6 @@ def decide_diligence_extension(
         or gettext("Existing deadline: {value0}.").format(
             value0=localized_date(extension.diligence.response_due_date)
         ),
-        link=f"/gestao/conformidade/diligencias/{extension.diligence_id}/",
+        link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": extension.diligence_id}),
     )
     return extension

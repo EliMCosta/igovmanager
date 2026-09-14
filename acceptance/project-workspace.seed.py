@@ -8,7 +8,7 @@ def main():
     from django.conf import settings
 
     if not settings.DATABASES["default"]["NAME"].startswith(("govtic_projects_", "test_govtic_")):
-        raise RuntimeError("Use um banco de aceitação isolado para projetos")
+        raise RuntimeError("Use an isolated project acceptance database")
     import json
     from datetime import timedelta
     from decimal import Decimal
@@ -30,7 +30,7 @@ def main():
     actor = get_user_model().objects.create_user(
         username=f"projects.browser.{suffix}", password="local-browser-test-only"
     )
-    role = AccessRole.objects.create(code=f"PROJECT_BROWSER_{suffix}", name="Gestor de projetos de aceitação")
+    role = AccessRole.objects.create(code=f"PROJECT_BROWSER_{suffix}", name="Project acceptance manager")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in={
@@ -46,8 +46,8 @@ def main():
     project = create_project(
         actor=actor,
         code=f"BROWSER-{suffix}",
-        title="Modernização do atendimento",
-        description="Aceitação do módulo de projetos",
+        title="Service modernization",
+        description="Project module acceptance",
         manager=actor,
         planned_start=today - timedelta(days=30),
         planned_end=today + timedelta(days=180),
@@ -66,16 +66,16 @@ def main():
     package = create_task(
         actor=actor,
         project=project,
-        title="Pacote do portal",
+        title="Portal package",
         parent=delivery,
         assignee=actor,
         structure_type="PACKAGE",
-        acceptance_criteria="Portal homologado",
+        acceptance_criteria="Portal validated",
     )
     a = create_task(
         actor=actor,
         project=project,
-        title="Preparar integração",
+        title="Prepare integration",
         assignee=actor,
         start_date=start,
         due_date=start + timedelta(days=1),
@@ -84,7 +84,7 @@ def main():
     b = create_task(
         actor=actor,
         project=project,
-        title="Homologar integração",
+        title="Validate integration",
         assignee=actor,
         start_date=start + timedelta(days=2),
         due_date=start + timedelta(days=3),
@@ -93,7 +93,7 @@ def main():
     c = create_task(
         actor=actor,
         project=project,
-        title="Revisar documentação",
+        title="Review documentation",
         assignee=actor,
         start_date=start,
         due_date=start + timedelta(days=1),
@@ -102,23 +102,23 @@ def main():
     milestone = create_task(
         actor=actor,
         project=project,
-        title="Publicação do portal",
+        title="Portal publication",
         assignee=actor,
         structure_type="MILESTONE",
         start_date=start + timedelta(days=14),
         due_date=start + timedelta(days=14),
     )
-    unscheduled = create_task(actor=actor, project=project, title="Planejar próxima entrega", assignee=actor)
+    unscheduled = create_task(actor=actor, project=project, title="Plan next delivery", assignee=actor)
     for index, (title, action, priority) in enumerate(
         [
-            ("Mapear serviços digitais", "done", "NORMAL"),
-            ("Validar acessibilidade", "start", "HIGH"),
-            ("Aprovar identidade visual", "wait", "NORMAL"),
-            ("Obter credenciais de produção", "block", "URGENT"),
-            ("Revisar conteúdo institucional", "start", "LOW"),
-            ("Preparar ambiente de homologação", "done", "HIGH"),
-            ("Capacitar equipe de atendimento", "", "NORMAL"),
-            ('Validar <img src=x onerror="window.ganttXss=true"> & integração', "", "LOW"),
+            ("Map digital services", "done", "NORMAL"),
+            ("Validate accessibility", "start", "HIGH"),
+            ("Approve visual identity", "wait", "NORMAL"),
+            ("Obtain production credentials", "block", "URGENT"),
+            ("Review institutional content", "start", "LOW"),
+            ("Prepare acceptance environment", "done", "HIGH"),
+            ("Train support team", "", "NORMAL"),
+            ('Validate <img src=x onerror="window.ganttXss=true"> & integration', "", "LOW"),
         ]
     ):
         task = create_task(
@@ -134,14 +134,14 @@ def main():
             task = transition_task(actor=actor, task=task, action="start")
         if action:
             transition_task(
-                actor=actor, task=task, action=action, justification="Preparação do cenário de aceitação"
+                actor=actor, task=task, action=action, justification="Acceptance scenario preparation"
             )
     cycle = save_resource(
         actor=actor,
         project=project,
-        kind="ciclos",
+        kind="cycles",
         values={
-            "title": "Ciclo de melhoria",
+            "title": "Improvement cycle",
             "start_date": today - timedelta(days=7),
             "end_date": today + timedelta(days=30),
         },
@@ -149,16 +149,16 @@ def main():
     objective = save_resource(
         actor=actor,
         project=project,
-        kind="objetivos",
-        values={"cycle": cycle, "title": "Melhorar a experiência do cidadão", "owner": actor},
+        kind="objectives",
+        values={"cycle": cycle, "title": "Improve citizen experience", "owner": actor},
     )
     kr = save_resource(
         actor=actor,
         project=project,
-        kind="resultados-chave",
+        kind="key-results",
         values={
             "objective": objective,
-            "title": "Aumentar a satisfação",
+            "title": "Increase satisfaction",
             "owner": actor,
             "unit_of_measure": ReferenceValue.objects.get(
                 kind=ReferenceValueKind.INDICATOR_UNIT, code="PERCENT"
@@ -173,9 +173,9 @@ def main():
     owner = get_user_model().objects.create_user(
         username=f"portfolio.browser.{suffix}",
         first_name="Marina",
-        last_name="Responsável pelo Portfólio",
+        last_name="Portfolio Owner",
     )
-    reader_role = AccessRole.objects.create(code=f"PROJECT_READER_{suffix}", name="Consulta de projetos")
+    reader_role = AccessRole.objects.create(code=f"PROJECT_READER_{suffix}", name="Project reader")
     reader_role.capabilities.add(
         *Capability.objects.filter(
             code__in=[
@@ -189,18 +189,18 @@ def main():
     RoleAssignment.objects.create(user=owner, role=reader_role)
     product = project.products.get()
     product.owner = owner
-    product.name = "Portal integrado de serviços digitais e acompanhamento das solicitações institucionais"
+    product.name = "Integrated digital services portal and institutional request tracking"
     product.save()
     service = Service.objects.create(
-        name=f"Atendimento digital {suffix}",
-        description="Serviço para validação das configurações",
+        name=f"Digital service {suffix}",
+        description="Service for configuration validation",
         service_type="BUSINESS",
         unit=product.unit,
         owner=owner,
     )
     pending_service = Service.objects.create(
-        name=f"Serviço sem responsável {suffix}",
-        description="Pendência de configuração",
+        name=f"Service without an owner {suffix}",
+        description="Pending configuration",
         service_type="TECHNICAL",
         unit=product.unit,
     )

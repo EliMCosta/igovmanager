@@ -1,4 +1,5 @@
 from django import template
+from django.urls import reverse
 from django.utils import timezone
 
 from core.localization import localized_date
@@ -21,7 +22,7 @@ def release_relations(context, obj):
         rows = [
             {
                 "title": str(stage),
-                "url": f"/gestao/releases/registros/etapas/{stage.pk}/",
+                "url": reverse("management:release-record", kwargs={"kind": "stages", "pk": stage.pk}),
                 "start": stage.planned_start,
                 "start_label": str(localized_date(timezone.localtime(stage.planned_start))),
                 "state_label": stage.get_state_display(),

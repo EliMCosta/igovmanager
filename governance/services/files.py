@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
@@ -82,7 +82,9 @@ def pdf_has_active_content(reader: PdfReader) -> bool:
     return walk(reader.trailer)
 
 
-def inspect_safe_pdf(upload, *, document_label: str = "documento", max_size: int = MAX_SAFE_PDF_SIZE):
+def inspect_safe_pdf(
+    upload, *, document_label: str = gettext_lazy("document"), max_size: int = MAX_SAFE_PDF_SIZE
+):
     """Validate an uploaded PDF and return its durable metadata.
 
     The caller remains responsible for persisting the upload. The stream is rewound

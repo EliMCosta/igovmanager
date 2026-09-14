@@ -72,8 +72,8 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     assessment, manager, reviewer = assessment_setup
     client.force_login(manager)
     detail = reverse("compliance:assessment-detail", args=[assessment.pk])
-    base = f"/api/v1/conformidade/avaliacoes/{assessment.pk}/"
-    submit_url = base + "submeter/" if api else reverse("compliance:assessment-submit", args=[assessment.pk])
+    base = f"/api/v1/compliance/assessments/{assessment.pk}/"
+    submit_url = base + "submit/" if api else reverse("compliance:assessment-submit", args=[assessment.pk])
     response = client.get(detail)
     assert b'disabled aria-describedby="missing-tests"' in response.content
     response = client.post(submit_url)
@@ -102,9 +102,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
 
     submit_revision(revision, manager, reviewer)
     review_revision(revision, reviewer, approve=True)
-    add_url = (
-        base + "adicionar-teste/" if api else reverse("compliance:assessment-add-test", args=[assessment.pk])
-    )
+    add_url = base + "add-test/" if api else reverse("compliance:assessment-add-test", args=[assessment.pk])
     response = client.post(add_url, {"test": str(test.pk)})
     assert response.status_code == (201 if api else 302)
     run = assessment.test_runs.get()
@@ -114,7 +112,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     assert assessment.state == AssessmentState.DRAFT
     if api:
         response = client.patch(
-            f"/api/v1/conformidade/execucoes-testes/{run.pk}/",
+            f"/api/v1/compliance/test-executions/{run.pk}/",
             {"result": "PASS"},
             content_type="application/json",
         )
@@ -140,7 +138,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     assert assessment.state == AssessmentState.SUBMITTED
     client.force_login(reviewer)
     approve_url = (
-        base + "aprovar/" if api else reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"])
+        base + "approve/" if api else reverse("compliance:assessment-review", args=[assessment.pk, "approve"])
     )
     assert client.post(approve_url).status_code == (200 if api else 302)
     assessment.refresh_from_db()
@@ -154,9 +152,9 @@ def test_old_submission_without_tests_must_be_returned(client, assessment_setup,
     assessment.save()
     client.force_login(reviewer)
     url = (
-        f"/api/v1/conformidade/avaliacoes/{assessment.pk}/aprovar/"
+        f"/api/v1/compliance/assessments/{assessment.pk}/approve/"
         if api
-        else reverse("compliance:assessment-review", args=[assessment.pk, "aprovar"])
+        else reverse("compliance:assessment-review", args=[assessment.pk, "approve"])
     )
     response = client.post(url)
     assert response.status_code == (400 if api else 200)
@@ -219,7 +217,7 @@ def test_executor_and_manager_can_add_but_reviewer_cannot(client, assessment_set
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     type(assessment).objects.filter(pk=assessment.pk).update(executor=executor, state=state)
     test = create_test(assessment)
-    url = f"/api/v1/conformidade/avaliacoes/{assessment.pk}/adicionar-teste/"
+    url = f"/api/v1/compliance/assessments/{assessment.pk}/add-test/"
     client.force_login(reviewer)
     assert client.post(url, {"test": str(test.pk)}).status_code == 400
     assert not assessment.test_runs.exists()
@@ -282,7 +280,7 @@ def test_test_choices_and_creation_permissions(client, assessment_setup, user_fa
     assert client.get(create_url).status_code == 403
     for api in [False, True]:
         url = (
-            f"/api/v1/conformidade/avaliacoes/{assessment.pk}/adicionar-teste/"
+            f"/api/v1/compliance/assessments/{assessment.pk}/add-test/"
             if api
             else reverse("compliance:assessment-add-test", args=[assessment.pk])
         )
@@ -307,7 +305,7 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
         run.save()
     client.force_login(executor)
     submit_url = (
-        f"/api/v1/conformidade/avaliacoes/{assessment.pk}/submeter/"
+        f"/api/v1/compliance/assessments/{assessment.pk}/submit/"
         if api
         else reverse("compliance:assessment-submit", args=[assessment.pk])
     )
@@ -318,7 +316,7 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
     data = {"result": assessment.result, "actual_maturity": 0, "risks": [str(r.pk) for r in risks]}
     if api:
         response = client.patch(
-            f"/api/v1/conformidade/avaliacoes/{assessment.pk}/", data, content_type="application/json"
+            f"/api/v1/compliance/assessments/{assessment.pk}/", data, content_type="application/json"
         )
         assert response.status_code == 200
     else:
@@ -348,7 +346,7 @@ def test_only_binary_test_results_are_accepted(client, assessment_setup):
     assert choices == {"": "---------", "PASS": "Passar", "FAIL": "Falhar"}
     client.force_login(manager)
     response = client.patch(
-        f"/api/v1/conformidade/execucoes-testes/{run.pk}/",
+        f"/api/v1/compliance/test-executions/{run.pk}/",
         {"result": "INCONCLUSIVE"},
         content_type="application/json",
     )
@@ -388,7 +386,7 @@ def test_assessment_risks_respect_scope_and_submission_lock(client, assessment_s
     form = AssessmentForm(instance=assessment, user=manager)
     assert list(form.fields["risks"].queryset) == [risk]
     client.force_login(manager)
-    url = f"/api/v1/conformidade/avaliacoes/{assessment.pk}/"
+    url = f"/api/v1/compliance/assessments/{assessment.pk}/"
     assert client.patch(url, {"risks": [str(foreign.pk)]}, content_type="application/json").status_code == 400
     assert not assessment.risks.exists()
     assessment.risks.add(risk)

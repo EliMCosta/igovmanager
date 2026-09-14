@@ -11,6 +11,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -439,7 +440,7 @@ def submit_report(report, actor, reviewer):
         key=f"grc-report-review:{report.pk}:{report.updated_at.isoformat()}",
         title=gettext_lazy("Report pending review"),
         message=report.recipients,
-        link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+        link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
     )
     from governance.services.grc_work import pending_task
 
@@ -447,7 +448,7 @@ def submit_report(report, actor, reviewer):
         report,
         assignee=reviewer,
         title=gettext_lazy("Review Periodic Report"),
-        url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+        url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
         unit_id=report.unit_id,
         due_date=report.due_date,
         kind="REVIEW",
@@ -480,7 +481,7 @@ def review_report(report, actor, *, approve, notes=""):
         key=f"grc-report-result:{report.pk}:{report.updated_at.isoformat()}",
         title=gettext_lazy("Validated report") if approve else gettext_lazy("Report returned"),
         message=notes,
-        link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+        link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
     )
     from governance.services.grc_work import finish_task, pending_task
 
@@ -491,7 +492,7 @@ def review_report(report, actor, *, approve, notes=""):
             report,
             assignee=report.created_by,
             title=gettext_lazy("Adjust returned report"),
-            url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+            url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
             unit_id=report.unit_id,
             due_date=report.due_date,
         )
@@ -643,7 +644,7 @@ def schedule_reports():
                 report,
                 assignee=profile.owner,
                 title=format_lazy(gettext_lazy("Prepare report: {value0}"), value0=f"{profile.name}"),
-                url=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+                url=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
                 unit_id=report.unit_id,
                 due_date=report.due_date,
             )
@@ -657,7 +658,7 @@ def schedule_reports():
                     name=profile.name,
                     date=localized_date(report.due_date),
                 ),
-                link=f"/gestao/governanca/relatorios-grc/{report.pk}/",
+                link=reverse("management:grc-report-detail", kwargs={"pk": report.pk}),
             )
     from governance.services.institutional_risks import schedule_referral_followups
 

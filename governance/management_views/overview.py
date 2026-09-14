@@ -132,7 +132,7 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            {"unread": gettext("unread"), "read": "lidas"}.get(read_state),
+            {"unread": gettext("unread"), "read": gettext("read")}.get(read_state),
             dict(NotificationSeverity.choices).get(severity),
         ],
     )

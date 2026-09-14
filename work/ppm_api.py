@@ -114,7 +114,7 @@ class ExecutiveMixin:
     @extend_schema(
         methods=["POST"], request=ExecutiveReportSerializer, responses={201: ExecutiveReportSerializer}
     )
-    @action(detail=True, methods=["get", "post"], url_path="informes")
+    @action(detail=True, methods=["get", "post"], url_path="status-reports")
     def executive_reports(self, request, pk=None):
         subject = resolve(request.user, kind_of(self.get_object()), pk)
         if request.method == "POST":
@@ -128,7 +128,7 @@ class ExecutiveMixin:
         return Response(ExecutiveReportSerializer(subject.executive_reports.all(), many=True).data)
 
     @extend_schema(parameters=[ManagementFilterSerializer], responses=ConsolidatedSerializer)
-    @action(detail=True, methods=["get"], url_path="resumo-executivo")
+    @action(detail=True, methods=["get"], url_path="executive-summary")
     def executive_summary(self, request, pk=None):
         result = run(
             dashboard_data, actor=request.user, params=request.query_params, subject=self.get_object()
@@ -141,7 +141,7 @@ class ManagementRelationsMixin:
         request=RelationSerializer,
         responses={200: {"type": "array", "items": {"type": "object"}}, 201: RecordIDSerializer},
     )
-    @action(detail=True, methods=["get", "post"], url_path="relacoes-gerenciais")
+    @action(detail=True, methods=["get", "post"], url_path="management-relationships")
     def management_relations(self, request, pk=None):
         subject = self.get_object()
         if request.method == "POST":
@@ -158,7 +158,7 @@ class ManagementRelationsMixin:
         return Response([row for row in data.relations if key in (row["source"], row["target"])])
 
     @extend_schema(request=RecordIDSerializer, responses=None)
-    @action(detail=True, methods=["post"], url_path="relacoes-gerenciais/remover")
+    @action(detail=True, methods=["post"], url_path="management-relationships/remove")
     def delete_management_relation(self, request, pk=None):
         subject = self.get_object()
         serializer = RecordIDSerializer(data=request.data)
@@ -205,7 +205,7 @@ class GroupViewSet(
         request=AssociationSerializer,
         responses={200: {"type": "array", "items": {"type": "object"}}, 201: RecordIDSerializer},
     )
-    @action(detail=True, methods=["get", "post"], url_path="associacoes")
+    @action(detail=True, methods=["get", "post"], url_path="associations")
     def associations(self, request, pk=None):
         subject = self.get_object()
         if request.method == "POST":
@@ -225,7 +225,7 @@ class GroupViewSet(
         )
 
     @extend_schema(request=RecordIDSerializer, responses=None)
-    @action(detail=True, methods=["post"], url_path="associacoes/remover")
+    @action(detail=True, methods=["post"], url_path="associations/remove")
     def remove_association(self, request, pk=None):
         subject = self.get_object()
         serializer = RecordIDSerializer(data=request.data)

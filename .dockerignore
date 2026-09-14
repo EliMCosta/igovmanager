@@ -20,5 +20,5 @@ __pycache__
 tests
 secure-controls-framework-scf-*.csv
 PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
-# Especificação de Requisitos e Arquitet.md
+# Requirements and architecture reference documents are not included.
 locale/**/*.mo

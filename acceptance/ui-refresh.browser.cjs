@@ -106,7 +106,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
       expect((await languageRequest).postData()).toContain('language=en');
       await page.goto('http://frontend.test/public-single.html');
       await page.locator('input[name=q]').fill('rede pública');
-      const searchRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/servicos/');
+      const searchRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/services/');
       await page.getByRole('search').getByRole('button').click();
       expect(new URL((await searchRequest).url()).searchParams.get('q')).toBe('rede pública');
       await page.goto('http://frontend.test/contracts-catalog.html');

@@ -8,14 +8,14 @@ for (const width of [1440, 768, 390]) {
       test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, 'Requires isolated project-catalog-links.seed.py');
       const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, 'utf8'));
       const baseURL = process.env.ACCEPTANCE_BASE_URL;
-      const context = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+      const context = await browser.newContext({ locale: "pt-BR", baseURL, viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
       await context.addCookies([{ name: 'sessionid', value: fixture.session, url: baseURL }]);
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       try {
-        const base = `/gestao/projetos/${fixture.project}`;
-        await page.goto(`${base}/editar/`);
+        const base = `/management/projects/${fixture.project}`;
+        await page.goto(`${base}/edit/`);
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
         const editor = page.locator('[data-project-catalog-links]');
         const item = editor.locator(`[data-catalog-item="${fixture.product}"]`);
@@ -44,10 +44,10 @@ for (const width of [1440, 768, 390]) {
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
         await page.goto(`${base}/`);
-        await expect(page.locator(`a[href="/gestao/releases/${fixture.releases[0]}/"]`)).toBeVisible();
-        await expect(page.locator(`a[href="/gestao/releases/${fixture.releases[1]}/"]`)).toHaveCount(0);
+        await expect(page.locator(`a[href="/management/releases/${fixture.releases[0]}/"]`)).toBeVisible();
+        await expect(page.locator(`a[href="/management/releases/${fixture.releases[1]}/"]`)).toHaveCount(0);
         await page.screenshot({ path: testInfo.outputPath('catalog-overview.png'), fullPage: true });
-        await page.goto(`${base}/editar/`);
+        await page.goto(`${base}/edit/`);
         await version.uncheck();
         await expect(release).not.toBeChecked();
         await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();

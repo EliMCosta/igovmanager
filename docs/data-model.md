@@ -1,0 +1,187 @@
+# Data model
+
+Logical overview of the implemented Django models. Diagrams show selected relationships, omitting audit fields and supporting tables. Full physical types, nullability, indexes, and constraints remain defined by models and migrations.
+
+## Conventions
+
+- Most entities inherit UUID id, created_at, and updated_at from TimeStampedUUIDModel. Django users and some operational records use sequential keys; AccessRole and Capability use code.
+- In ER diagrams, || means exactly one, o| zero or one, and o{ zero or many. Many-to-many relationships use automatic intermediary tables or explicit models.
+- Diagram names match Python classes. PROTECT, CASCADE, and SET_NULL differ by relation; there is no universal deletion policy.
+- Models, services, signals, and constraints jointly enforce rules. Saving does not automatically run all Django validation; reuse domain services.
+- PostgreSQL is the operational reference. SQLite does not establish PostgreSQL trigger or concurrency guarantees.
+
+## Identity and authorization
+
+```mermaid
+erDiagram
+    User ||--o{ RoleAssignment : receives
+    AccessRole ||--o{ RoleAssignment : grants
+    OrganizationUnit o|--o{ RoleAssignment : scopes
+    AccessRole }o--o{ Capability : groups
+    OrganizationUnit o|--o{ OrganizationUnit : parent_unit
+    User ||--o| UserIdentity : identifies
+    User ||--o| TotpCredential : protects
+```
+
+
+OrganizationUnit stores code, name, and parent. Hierarchy does not imply universal inheritance of every capability. RoleAssignment links user, role, optional unit, and assignment source; global and local assignments have separate uniqueness rules. Active AccessRole records group protected capabilities. UserIdentity records local/LDAP source and stable provider identity. TotpCredential and TotpEnrollmentAuthorization represent individual second-factor credentials and enrollment authorization. Language preferences are presentation settings and do not alter identity or paths.
+
+Sources: [core models](../core/models.py), [permissions](../core/permissions.py), [unit scope](../core/unit_scope.py).
+
+## Portfolio, contracts, and topology
+
+```mermaid
+erDiagram
+    OrganizationUnit ||--o{ Service : owns
+    OrganizationUnit ||--o{ ITProcess : owns
+    ITProcess o|--o{ ITProcess : parent_process
+    Supplier ||--o{ Contract : supplies
+    OrganizationUnit ||--o{ Contract : manages
+    Contract ||--o{ ContractInstrument : has
+    Contract ||--o{ FinancialEntry : records
+    Contract ||--o{ ContractObligation : requires
+    Contract ||--o{ ContractPerformanceReview : consolidates
+    Service o|--o| TopologyNode : represents
+    ITProcess o|--o| TopologyNode : represents
+    Contract o|--o| TopologyNode : represents
+    Supplier o|--o| TopologyNode : represents
+    TopologyNode ||--o{ TopologyEdge : source
+    TopologyNode ||--o{ TopologyEdge : target
+    TopologyNode ||--o{ TopologyReachability : ancestor
+    TopologyNode ||--o{ TopologyReachability : descendant
+```
+
+
+TopologyNode may represent a local record or external component; local references are optional one-to-one relationships. TopologyEdge is canonical and unique by source, target, and relationship. Derived TopologyReachability is unique by ancestor/descendant. Services, processes, and contracts relate through topology without assuming direct foreign keys between all three.
+
+Instruments track contract amendments; ContractAssignment records responsible people. ContractPerformanceReview links measurements through a many-to-many relation and stores the review calculation record. SupplierEvaluation, ChangeAssessment, ContinuityPlan, and ContinuityExercise preserve oversight lifecycles. Continuity plans target services or processes subject to model validation.
+
+Sources: [governance models](../governance/models.py), [topology](../governance/services/topology.py), [contracts](../governance/services/contracts.py).
+
+## Documents, strategy, and planning
+
+```mermaid
+erDiagram
+    GuidingDocument ||--o{ GuidingDocumentRevision : versions
+    GuidingDocument ||--o{ InstitutionalObjective : identifies_objective
+    GuidingDocumentRevision ||--o{ InstitutionalObjectiveVersion : describes_objective
+    InstitutionalObjective ||--o{ InstitutionalObjectiveVersion : versions
+    PlanningCycle ||--o{ PlanningFoundationRevision : versions_foundation
+    PlanningFoundationRevision ||--o{ PlanningGuidingDocument : selects
+    GuidingDocumentRevision ||--o{ PlanningGuidingDocument : underpins
+    PlanningCycle ||--o{ ICTPlan : organizes
+    ICTPlan ||--o{ ICTPlanRevision : versions
+    PlanningFoundationRevision ||--o{ ICTPlanRevision : underpins
+    ICTPlanRevision ||--o{ ICTStrategicObjectiveVersion : describes_ict_objective
+    ICTStrategicObjective ||--o{ ICTStrategicObjectiveVersion : versions
+    ICTStrategicObjectiveVersion ||--o{ ICTObjectiveAlignment : derives
+    InstitutionalObjectiveVersion ||--o{ ICTObjectiveAlignment : guides
+    ICTStrategicObjectiveVersion ||--o{ PlanningGoal : decomposes
+    PlanningGoal ||--o{ PlanningAction : executes
+    PlanningAction }o--o{ PlanningNeed : addresses
+    ICTPlanRevision ||--o{ PlanningMonitoringPeriod : monitors
+    ICTPlanRevision ||--o{ PlanningArtifact : documents
+```
+
+
+These are structural cardinalities; submission rules impose additional minimums such as alignments and accepted needs. PlanningGuidingDocument inherits its foundation foreign key from PlanningFoundationContent; goals and actions inherit plan_revision from ICTPlanRevisionContent.
+
+| Group | Domain role |
+| --- | --- |
+| InstitutionalTheme, InstitutionalObjectiveVersion, InstitutionalIndicatorTarget | Themes, versioned institutional objectives, and annual indicator targets in institutional plans. |
+| PlanningNeedCampaign, PlanningNeed, PlanningNeedAlignment, PlanningNeedScore | Collection, alignment to objective versions, and prioritization in the common foundation. |
+| ICTStrategicObjective, ICTStrategicObjectiveVersion | Stable ICT objective identity and revision-specific content. |
+| PlanningIndicatorCommitment, PlanningGoal, PlanningAction | Indicator commitments, goals, and execution; actions aggregate milestones, budgets, and risks. |
+| PlanningDecision | Foundation, plan, or period decision with governing body, recorder, opinion, and evidence. |
+| PlanningMonitoringPeriod and update models | Execution progress separate from approved document content. |
+| PlanningArtifact | Generated PDFs and signed counterparts with controlled status and withdrawal. |
+
+Identity, revisions, and monitoring have separate lifecycles. Current-revision/foundation references do not remove history. Approval freezes snapshots/hashes. PlanningActionProjectLink connects execution to projects without modifying approved content.
+
+Sources: [governance models](../governance/models.py), [planning](../governance/services/planning.py), [documents](../governance/services/guiding_documents.py).
+
+## Indicators, risks, and compliance
+
+```mermaid
+erDiagram
+    PerformanceIndicator ||--o{ IndicatorMeasurement : measures
+    GovernanceRisk ||--o{ GovernanceRiskAssessment : assesses
+    RiskPolicy ||--o{ GovernanceRiskAssessment : configures
+    GovernanceRisk ||--o{ GovernanceRiskControl : relates
+    ProgramControl ||--o{ GovernanceRiskControl : mitigates
+    SCFCatalogRelease ||--o{ SCFControl : versions
+    ComplianceProgram ||--o{ BaselineRevision : versions
+    SCFCatalogRelease ||--o{ BaselineRevision : references
+    BaselineRevision ||--o{ ProgramControl : composes
+    SCFControl ||--o{ ProgramControl : instantiates
+    ComplianceProgram ||--o{ AssessmentCampaign : runs
+    BaselineRevision ||--o{ AssessmentCampaign : underpins
+    AssessmentCampaign ||--o{ ControlAssessment : groups
+    ProgramControl ||--o{ ControlAssessment : verifies
+    ControlAssessment ||--o{ TestExecution : records
+    ControlAssessment o|--o{ EvidenceArtifact : evidences
+    ControlAssessment o|--o{ ComplianceFinding : originates
+    ExternalAuditReport o|--o{ ComplianceFinding : originates
+    ComplianceFinding ||--o{ FindingAction : addresses
+    ExternalAuditEngagement ||--o{ ExternalAuditDiligence : receives
+    ExternalAuditDiligence ||--o{ ExternalAuditDiligenceResponse : owns
+```
+
+
+PerformanceIndicator centralizes indicators and validated scope references to services, processes, contracts, ICT objectives, or institutional objectives. IndicatorMeasurement stores values, periods, evidence, and review, and can feed planning monitoring.
+
+BaselineRequirementSnapshot preserves normative sources, including document revision. BaselineDirectControl stores direct selection. ProgramControl materializes a control within a baseline and links it to the portfolio; responsibility, test, and exception records are separate models. Activated catalogs/baseline composition are not freely editable.
+
+EvidenceArtifact can link to an assessment, test execution, or finding action as validated. Metadata and private-file references live in the database; binaries do not. Findings have actions, responses, extensions, and many-to-many risk links. Diligences have separate artifacts, responses, and extensions. ComplianceReport tracks asynchronous generation.
+
+Sources: [compliance models](../compliance/models.py), [programs](../compliance/services/programs.py), [workflow](../compliance/services/workflow.py), [risks](../governance/services/risks.py).
+
+## Projects and tasks
+
+```mermaid
+erDiagram
+    Project ||--o{ ProjectMember : has
+    User ||--o{ ProjectMember : participates
+    Project o|--o{ Task : organizes
+    User o|--o{ Task : executes
+    Task ||--o{ TaskChecklistItem : details
+    Task ||--o{ TaskComment : discusses
+    Task ||--o{ TaskAttachment : attaches
+    Task ||--o{ TaskActivity : records
+    PlanningAction ||--o{ PlanningActionProjectLink : links
+    Project ||--o{ PlanningActionProjectLink : executes
+```
+
+
+Project stores an optional lead unit, manager, period, priority, status, and optional primary institutional objective. Codes are unique within scope, and project/user membership is unique. Tasks may exist without a project but require an owner, required role, or required capability. TaskPoolPolicy defines pool rules by scope and requirement.
+
+Derived tasks use source_type, source_object_id, unique source_key, and source_snapshot. This is a logical reference rather than a database-enforced polymorphic foreign key. Adapters and reconciliation maintain source correspondence. Followers, activities, comments, checklists, and attachments support collaboration.
+
+Sources: [work models](../work/models.py), [reconciliation](../work/reconciliation.py), [planning links](../work/planning.py).
+
+## Publication, integration, and operations
+
+```mermaid
+erDiagram
+    Publication ||--o{ PublishedSnapshot : publishes
+    GLPIConnection ||--o{ ExternalMapping : synchronizes
+    GLPIConnection ||--o{ WebhookEvent : receives
+    ImportBatch ||--o{ ImportRow : validates
+```
+
+
+| Entity | Data and guarantees |
+| --- | --- |
+| Publication | Resource/source identifier, slug, draft, and editorial status; source linkage is logical. |
+| PublishedSnapshot | Unique revision per publication, slug, title, JSON payload, checksum, approver, and timestamps. Only withdrawal is mutable; no routine deletion. |
+| ExternalMapping | Connection, external type/ID, local identity, hashes/baselines, and conflict state. Constraints prevent duplicate mappings and conflicting external owners within defined scopes. |
+| WebhookEvent | Received body and state; unique connection/delivery ID. |
+| BackgroundJob | Type, JSON payload, priority, state, attempts, lock, and idempotency key. Enqueueing deduplication does not remove the need for retry-safe handlers. |
+| ImportBatch, ImportRow | Uploaded file, validation, normalized rows, and results; unique row number within each batch. |
+| ExportRequest | Requester, format, filters, generated file, status, and expiration. |
+| AuditEvent | Actor, action, object, metadata, and chained hashes, with PostgreSQL protection. |
+| Notification | Recipient, content, read status, and email delivery state. |
+
+English route/source changes do not rewrite stored identifiers, enum codes, user slugs, historical snapshots, or audit data. Original-value lookup tables remain where historical records require them.
+
+Sources: [governance models](../governance/models.py), [integration models](../integrations/models.py), [core models](../core/models.py). See [data flow](data-flow.md) for read/write paths.

@@ -99,7 +99,11 @@ def _validation_text(exc: ValidationError) -> str:
 
 
 def _add_form_error(form, exc: ValidationError) -> None:
-    if hasattr(exc, "message_dict") and set(exc.message_dict) == {"version_links"} and "version_links" in form.fields:
+    if (
+        hasattr(exc, "message_dict")
+        and set(exc.message_dict) == {"version_links"}
+        and "version_links" in form.fields
+    ):
         form.add_error("version_links", exc.message_dict["version_links"])
     else:
         form.add_error(None, _validation_text(exc))
@@ -362,7 +366,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
         {
             "form": form,
             "project": project,
-            "tab": "configuracoes",
+            "tab": "settings",
             "can_manage": can_manage,
             "can_execute_project": can_manage_project(request.user, project, action="execute"),
             "can_assign_members": can_manage_project(request.user, project, action="assign"),

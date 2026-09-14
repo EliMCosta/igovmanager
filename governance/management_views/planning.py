@@ -464,72 +464,76 @@ def planning_campaign_edit(request: HttpRequest, foundation_pk) -> HttpResponse:
 
 
 _PLANNING_CONTENT = {
-    "proposta-melhoria": (
+    "improvement-proposal": (
         PlanningImprovementProposal,
         "plan_revision",
         gettext_lazy("Proposal for an improvement"),
     ),
-    "anexo": (PlanningAnnex, "plan_revision", gettext_lazy("Thematic Annex")),
-    "compromisso": (PlanningManagementCommitment, "plan_revision", gettext_lazy("Management commitment")),
-    "documento-direcionador": (
+    "annex": (PlanningAnnex, "plan_revision", gettext_lazy("Thematic Annex")),
+    "commitment": (PlanningManagementCommitment, "plan_revision", gettext_lazy("Management commitment")),
+    "guiding-document": (
         PlanningGuidingDocument,
         "foundation",
         gettext_lazy("Organisational guiding document"),
     ),
-    "referencia": (PlanningReferenceDocument, "foundation", gettext_lazy("Reference document")),
-    "principio": (PlanningPrinciple, "foundation", gettext_lazy("Principle or guideline")),
+    "reference": (PlanningReferenceDocument, "foundation", gettext_lazy("Reference document")),
+    "principle": (PlanningPrinciple, "foundation", gettext_lazy("Principle or guideline")),
     "swot": (PlanningSWOTItem, "foundation", gettext_lazy("SWOT analysis item")),
-    "secao-base": (PlanningFoundationSection, "foundation", gettext_lazy("narration section of the base")),
-    "criterio": (PlanningPriorityCriterion, "foundation", gettext_lazy("Prioritization criteria")),
-    "tema": (PlanningStrategicTheme, "plan_revision", gettext_lazy("Strategic theme")),
-    "objetivo": (
+    "foundation-section": (
+        PlanningFoundationSection,
+        "foundation",
+        gettext_lazy("narration section of the base"),
+    ),
+    "criterion": (PlanningPriorityCriterion, "foundation", gettext_lazy("Prioritization criteria")),
+    "theme": (PlanningStrategicTheme, "plan_revision", gettext_lazy("Strategic theme")),
+    "objective": (
         ICTStrategicObjectiveVersion,
         "plan_revision",
         gettext_lazy("Strategic ICT objective (strategic IT objective)"),
     ),
-    "indicador": (
+    "indicator": (
         PlanningIndicatorCommitment,
         "plan_revision",
         gettext_lazy("Indicator commitment"),
     ),
-    "destinacao": (PlanningNeedDisposition, "plan_revision", gettext_lazy("Destination of need")),
-    "meta": (PlanningGoal, "plan_revision", gettext_lazy("Plan Goal")),
-    "acao": (PlanningAction, "plan_revision", gettext_lazy("Plan action")),
-    "marco": (PlanningMilestone, "plan_revision", gettext_lazy("Action milestone")),
-    "pessoal": (PlanningPersonnelAction, "plan_revision", gettext_lazy("Staff action")),
-    "orcamento": (PlanningBudgetItem, "plan_revision", gettext_lazy("Budget item")),
-    "fator-critico": (
+    "disposition": (PlanningNeedDisposition, "plan_revision", gettext_lazy("Destination of need")),
+    "goal": (PlanningGoal, "plan_revision", gettext_lazy("Plan Goal")),
+    "action": (PlanningAction, "plan_revision", gettext_lazy("Plan action")),
+    "milestone": (PlanningMilestone, "plan_revision", gettext_lazy("Action milestone")),
+    "personnel": (PlanningPersonnelAction, "plan_revision", gettext_lazy("Staff action")),
+    "budget": (PlanningBudgetItem, "plan_revision", gettext_lazy("Budget item")),
+    "critical-factor": (
         PlanningCriticalSuccessFactor,
         "plan_revision",
         gettext_lazy("Critical success factor"),
     ),
-    "risco": (PlanningRisk, "plan_revision", gettext_lazy("Risk of the plan")),
-    "secao-plano": (PlanningPlanSection, "plan_revision", gettext_lazy("The narrative section of the plan")),
+    "risk": (PlanningRisk, "plan_revision", gettext_lazy("Risk of the plan")),
+    "plan-section": (PlanningPlanSection, "plan_revision", gettext_lazy("The narrative section of the plan")),
 }
 
 
 _PLANNING_CONTENT_TABS = {
-    "proposta-melhoria": "actions",
-    "anexo": "actions",
-    "compromisso": "actions",
-    "documento-direcionador": "preparation",
-    "referencia": "preparation",
-    "principio": "preparation",
+    "improvement-proposal": "actions",
+    "annex": "actions",
+    "commitment": "actions",
+    "guiding-document": "preparation",
+    "reference": "preparation",
+    "principle": "preparation",
     "swot": "needs",
-    "secao-base": "preparation",
-    "criterio": "needs",
-    "tema": "strategy",
-    "objetivo": "strategy",
-    "indicador": "strategy",
-    "secao-plano": "strategy",
-    "destinacao": "actions",
-    "meta": "actions",
-    "acao": "actions",
-    "marco": "actions",
-    "pessoal": "resources",
-    "orcamento": "resources",
-    "fator-critico": "resources",
-    "risco": "resources",
+    "foundation-section": "preparation",
+    "criterion": "needs",
+    "theme": "strategy",
+    "objective": "strategy",
+    "indicator": "strategy",
+    "plan-section": "strategy",
+    "disposition": "actions",
+    "goal": "actions",
+    "action": "actions",
+    "milestone": "actions",
+    "personnel": "resources",
+    "budget": "resources",
+    "critical-factor": "resources",
+    "risk": "resources",
 }
 
 
@@ -639,7 +643,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     parent_url = _planning_cycle_tab_url(
         cycle.pk,
         "needs"
-        if kind == "secao-base" and request.GET.get("phase") == "diagnosis"
+        if kind == "foundation-section" and request.GET.get("phase") == "diagnosis"
         else _PLANNING_CONTENT_TABS[kind],
         revision=parent if parent_field == "plan_revision" else None,
         foundation=parent if parent_field == "foundation" else None,
@@ -728,7 +732,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, f"{title} salvo.")
+            messages.success(request, gettext("{value0} saved.").format(value0=title))
             return redirect(parent_url)
     return render(
         request,
@@ -767,7 +771,7 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
         _planning_cycle_tab_url(
             cycle.pk,
             "needs"
-            if kind == "secao-base" and item.template_section.phase == "DIAGNOSIS"
+            if kind == "foundation-section" and item.template_section.phase == "DIAGNOSIS"
             else _PLANNING_CONTENT_TABS[kind],
             revision=parent if parent_field == "plan_revision" else None,
             foundation=parent if parent_field == "foundation" else None,

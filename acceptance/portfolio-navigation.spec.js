@@ -3,19 +3,19 @@ const AxeBuilder = require("@axe-core/playwright").default;
 const { login } = require("./helpers");
 
 const portfolioLists = [
-  "/gestao/projetos/",
-  "/gestao/servicos/",
-  "/gestao/produtos/",
-  "/gestao/aplicacoes/",
-  "/gestao/itens-configuracao/",
-  "/gestao/processos/",
-  "/gestao/fornecedores/",
-  "/gestao/contratos/",
+  "/management/projects/",
+  "/management/services/",
+  "/management/products/",
+  "/management/applications/",
+  "/management/configuration-items/",
+  "/management/processes/",
+  "/management/suppliers/",
+  "/management/contracts/",
 ];
 
 test("portfolio lists share responsive status navigation and Projects owns the overview", async ({ page }, testInfo) => {
   test.setTimeout(180000);
-  await login(page, "admin.local");
+  await login(page, "operator.local");
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
 
@@ -37,7 +37,7 @@ test("portfolio lists share responsive status navigation and Projects owns the o
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         await statusNavigation.getByRole("link", { name: "Ativo", exact: true }).focus();
         await expect(statusNavigation.getByRole("link", { name: "Ativo", exact: true })).toBeFocused();
-        if (path === "/gestao/projetos/") {
+        if (path === "/management/projects/") {
           await expect(page.getByRole("heading", { name: "Projetos", exact: true })).toBeVisible();
           expect(await page.getByText("Relações e dependências", { exact: true }).count()).toBe(0);
           expect(await page.getByRole("link", { name: "Programas e portfólios", exact: true }).count()).toBe(0);
@@ -47,7 +47,7 @@ test("portfolio lists share responsive status navigation and Projects owns the o
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/gestao/projetos/?status=ACTIVE&q=NO-SUCH-PORTFOLIO-RECORD");
+  await page.goto("/management/projects/?status=ACTIVE&q=NO-SUCH-PORTFOLIO-RECORD");
   await expect(
     page.getByRole("heading", { name: "Nenhum projeto encontrado para os filtros ativos." }),
   ).toBeVisible();
@@ -68,14 +68,14 @@ test("portfolio lists share responsive status navigation and Projects owns the o
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/status=PLANNED/);
 
-  await page.goto("/gestao/projetos/?status=PLANNED&q=projeto&page=2");
+  await page.goto("/management/projects/?status=PLANNED&q=projeto&page=2");
   const activeUrl = new URL(
     await page.getByRole("link", { name: "Ativo", exact: true }).getAttribute("href"),
     page.url(),
   );
   expect(activeUrl.searchParams.get("q")).toBe("projeto");
   expect(activeUrl.searchParams.has("page")).toBe(false);
-  await page.goto("/gestao/projetos/?status=&view=gantt");
+  await page.goto("/management/projects/?status=&view=gantt");
   await expect(page.locator("#ppm-gantt svg.gantt")).toBeVisible();
   await page.getByText("Programas e portfólios", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Portfólios", exact: true })).toBeVisible();
@@ -83,7 +83,7 @@ test("portfolio lists share responsive status navigation and Projects owns the o
     await page.screenshot({ path: "test-results/portfolio-projects-gantt.png", fullPage: true });
   }
 
-  await page.goto("/gestao/gestao-portfolios/?view=gantt&health=ATTENTION");
-  await expect(page).toHaveURL(/\/gestao\/projetos\/\?view=gantt&report_health=ATTENTION$/);
+  await page.goto("/management/portfolio-management/?view=gantt&health=ATTENTION");
+  await expect(page).toHaveURL(/\/management\/projects\/\?view=gantt&report_health=ATTENTION$/);
   expect(errors).toEqual([]);
 });

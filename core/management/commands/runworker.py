@@ -24,10 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
-    help = "Executa a fila durável armazenada no PostgreSQL."
+    help = "Run the durable queue stored in PostgreSQL."
 
     def add_arguments(self, parser):
-        parser.add_argument("--once", action="store_true", help="Processa no máximo um trabalho.")
+        parser.add_argument("--once", action="store_true", help="Process at most one job.")
 
     def handle(self, *args, **options):
         initialize("worker")
@@ -50,7 +50,7 @@ class Command(BaseCommand):
         heartbeat = meter.create_gauge("govtic.worker.heartbeat", unit="s")
         load_handlers()
         if not handlers:
-            raise CommandError("Nenhum handler de trabalho foi registrado.")
+            raise CommandError("No job handler has been registered.")
         worker_id = f"{socket.gethostname()}:{os.getpid()}"
         running = True
 
@@ -61,7 +61,7 @@ class Command(BaseCommand):
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
         last_schedule = 0.0
-        self.stdout.write(f"Worker {worker_id} iniciado")
+        self.stdout.write(f"Worker {worker_id} started")
         while running:
             write_heartbeat()
             heartbeat.set(time.time())
@@ -78,7 +78,7 @@ class Command(BaseCommand):
                     last_schedule = time.monotonic()
                 job = BackgroundJob.claim(worker_id)
             except DatabaseError:
-                logger.exception("Banco indisponível; o worker tentará novamente.")
+                logger.exception("Database unavailable; the worker will retry.")
                 close_old_connections()
                 time.sleep(min(5, max(1, settings.JOB_POLL_SECONDS)))
                 continue
@@ -94,7 +94,7 @@ class Command(BaseCommand):
                 try:
                     handler = handlers.get(job.job_type)
                     if not handler:
-                        raise CommandError(f"Handler desconhecido: {job.job_type}")
+                        raise CommandError(f"Unknown handler: {job.job_type}")
                     result = handler(job.payload) or {}
                     job.succeed(result)
                 except Exception as exc:  # worker boundary: persist and retry every failure
@@ -108,7 +108,7 @@ class Command(BaseCommand):
                         job.fail(exc)
                     except DatabaseError:
                         # The durable RUNNING attempt is recovered after its lease expires.
-                        logger.exception("Não foi possível registrar a falha do trabalho %s.", job.id)
+                        logger.exception("Could not record the failure of job %s.", job.id)
                         close_old_connections()
                 finally:
                     duration.record(time.monotonic() - started, {"job.type": job.job_type})

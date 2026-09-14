@@ -36,7 +36,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go(data.workspace);
     await page.getByRole('link', { name: 'Criar linha de base do ciclo', exact: true }).click();
     await save({ program: data.program, release: data.release, action: data.action,
-      scope: 'Serviços digitais', expected_result: 'Controles eficazes',
+      scope: 'Digital services', expected_result: 'Controles eficazes',
       verification_method: 'Avaliação interna com evidências', resources: 'Equipe e orçamento da ação' });
     await expect(page.getByRole('heading', { name: 'Copiar controles do catálogo SCF' })).toBeVisible();
     await page.locator('[name="q"]').fill(data.controlCode);

@@ -20,9 +20,9 @@ function token(secret) {
   }).generate();
 }
 
-test("novo login LDAP preserva a sessão já aberta em outro navegador", async ({ browser, baseURL }) => {
-  const first = await browser.newContext({ baseURL });
-  const second = await browser.newContext({ baseURL });
+test("a new LDAP login preserves sessions in other browsers", async ({ browser, baseURL }) => {
+  const first = await browser.newContext({ locale: "pt-BR", baseURL });
+  const second = await browser.newContext({ locale: "pt-BR", baseURL });
   try {
     const firstPage = await first.newPage();
     const secondPage = await second.newPage();
@@ -30,7 +30,7 @@ test("novo login LDAP preserva a sessão já aberta em outro navegador", async (
     await expectManagementHome(firstPage);
     await login(secondPage, "iris.leitora");
     await expectManagementHome(secondPage);
-    await firstPage.goto("/gestao/ajuda/");
+    await firstPage.goto("/management/help/");
     await expect(firstPage.getByRole("heading", { name: "Central de ajuda", exact: true })).toBeVisible();
   } finally {
     await first.close();
@@ -38,20 +38,20 @@ test("novo login LDAP preserva a sessão já aberta em outro navegador", async (
   }
 });
 
-test("administrador local entra sem LDAP e possui administração global", async ({
+test("local administrator logs in without LDAP and has global administration", async ({
   page,
 }) => {
   await login(page, "admin.local");
   await expectManagementHome(page);
-  const response = await page.goto("/gestao/configuracoes/usuarios/");
+  const response = await page.goto("/management/settings/users/");
   expect(response.status()).toBe(200);
   await expect(
     page.getByRole("heading", { name: "Usuários", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("admin.local", { exact: false })).toBeVisible();
+  await expect(page.locator("main").getByText("admin.local · admin.local@govtic.local", { exact: true })).toBeVisible();
 });
 
-test("contingência faz cadastro TOTP real e exige o código no novo login", async ({
+test("emergency account enrolls real TOTP and requires it on subsequent login", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -63,7 +63,7 @@ test("contingência faz cadastro TOTP real e exige o código no novo login", asy
   });
 
   let activeSecret = cachedSecret;
-  if (page.url().includes("/conta/mfa/configurar/")) {
+  if (page.url().includes("/account/mfa/setup/")) {
     await expect(
       page.getByRole("heading", { name: "Configurar autenticador" }),
     ).toBeVisible();
@@ -76,7 +76,7 @@ test("contingência faz cadastro TOTP real e exige o código no novo login", asy
 
   if (!activeSecret) {
     throw new Error(
-      "A conta de contingência já possui TOTP, mas o volume de estado do Playwright não contém a chave. Redefina os volumes do ambiente de aceite.",
+      "The emergency account already has TOTP, but the Playwright state volume does not contain the key. Reset the acceptance environment volumes.",
     );
   }
   await expectManagementHome(page);
@@ -89,29 +89,29 @@ test("contingência faz cadastro TOTP real e exige o código no novo login", asy
 });
 
 const directoryPersonas = [
-  ["ana.admin", "/gestao/configuracoes/usuarios/", "Usuários"],
+  ["ana.admin", "/management/settings/users/", "Usuários"],
   [
     "bruno.governanca",
-    "/gestao/governanca/planejamento/objetivos-tic/",
-    "Objetivos Estratégicos de TIC (OETICs)",
+    "/management/governance/planning/ict-objectives/",
+    "Objetivos Estratégicos de TIC (objetivos estratégicos de TI)",
   ],
   [
     "carla.conformidade",
-    "/gestao/conformidade/programas/",
+    "/management/compliance/programs/",
     "Programas de conformidade",
   ],
-  ["diego.arquiteto", "/gestao/servicos/", "Serviços"],
-  ["elena.contratos", "/gestao/contratos/", "Contratos"],
-  ["fabio.fiscal", "/gestao/contratos/fiscalizacoes/", "Fiscalizações contratuais"],
-  ["gina.editorial", "/gestao/publicacoes/preparar/", "Preparar conteúdo"],
-  ["hugo.auditor", "/gestao/auditoria/", "Trilha de auditoria"],
-  ["iris.leitora", "/gestao/conformidade/catalogo/", "Catálogo SCF"],
-  ["joao.multifuncao", "/gestao/fila/", "Fila de processamento"],
-  ["katia.tic", "/gestao/servicos/", "Serviços"],
+  ["diego.arquiteto", "/management/services/", "Serviços"],
+  ["elena.contratos", "/management/contracts/", "Contratos"],
+  ["fabio.fiscal", "/management/contracts/performance-reviews/", "Revisões contratuais contratuais"],
+  ["gina.editorial", "/management/publications/prepare/", "Preparar conteúdo"],
+  ["hugo.auditor", "/management/audit/", "Trilha de auditoria"],
+  ["iris.leitora", "/management/compliance/catalog/", "Catálogo SCF"],
+  ["joao.multifuncao", "/management/tasks/", "Tarefas"],
+  ["katia.tic", "/management/services/", "Serviços"],
 ];
 
 for (const [username, target, heading] of directoryPersonas) {
-  test(`persona LDAP ${username} materializa papéis e abre seu módulo`, async ({
+  test(`LDAP persona ${username} receives roles and opens its module`, async ({
     page,
   }) => {
     await login(page, username);
@@ -121,14 +121,17 @@ for (const [username, target, heading] of directoryPersonas) {
     await expect(
       page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
+    if (username === "joao.multifuncao") {
+      expect((await page.request.get("/management/queue/")).status()).toBe(403);
+    }
   });
 }
 
-test("papéis TIC e ADM limitam as ações mutáveis ao escopo atribuído", async ({
+test("TIC and ADM roles restrict mutations to assigned scope", async ({
   page,
 }) => {
   await login(page, "katia.tic");
-  await page.goto("/gestao/servicos/novo/");
+  await page.goto("/management/services/create/");
   const unitOptions = page.getByRole("combobox", { name: /^Unidade obrigatório$/ }).locator("option");
   await expect(unitOptions).toHaveCount(2);
   await expect(unitOptions.nth(1)).toContainText("TIC");
@@ -136,18 +139,18 @@ test("papéis TIC e ADM limitam as ações mutáveis ao escopo atribuído", asyn
   await page.context().clearCookies();
 
   await login(page, "fabio.fiscal");
-  await page.goto("/gestao/contratos/");
+  await page.goto("/management/contracts/");
   await expect(page.getByRole("link", { name: "Novo contrato" })).toHaveCount(
     0,
   );
-  const forbidden = await page.goto("/gestao/contratos/novo/");
+  const forbidden = await page.goto("/management/contracts/create/");
   expect(forbidden.status()).toBe(403);
 });
 
-test("identidade LDAP com papéis incompatíveis é recusada", async ({
+test("LDAP identity with incompatible roles is rejected", async ({
   page,
 }) => {
   await login(page, "lucia.inconsistente");
-  await expect(page).toHaveURL(/\/conta\/entrar\//);
+  await expect(page).toHaveURL(/\/account\/login\//);
   await expect(page.locator(".ui-alert-danger")).toBeVisible();
 });

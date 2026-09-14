@@ -28,10 +28,12 @@ from compliance.models import (
 from config.settings import env_json_object
 from core.acceptance import (
     ACCEPTANCE_ADMIN_USERNAME,
+    ACCEPTANCE_OPERATOR_USERNAME,
     CONTINGENCY_ADMIN_USERNAME,
     DENIED_DIRECTORY_USERNAME,
     DIRECTORY_IDENTITIES,
     _bootstrap_contingency_admin,
+    _bootstrap_operator,
     _bootstrap_units_and_role_admin,
     _materialize_directory_users,
     require_acceptance_mode,
@@ -191,11 +193,11 @@ def test_ldap_role_map_file_is_exclusive_validated_and_required_to_be_an_object(
     assert env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE") == {"group": "VIEWER"}
 
     monkeypatch.setenv("LDAP_GROUP_ROLE_MAP", '{"inline": "ADMIN"}')
-    with pytest.raises(ImproperlyConfigured, match="somente"):
+    with pytest.raises(ImproperlyConfigured, match="not both"):
         env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE")
     monkeypatch.delenv("LDAP_GROUP_ROLE_MAP", raising=False)
     role_map.write_text("[]", encoding="utf-8")
-    with pytest.raises(ImproperlyConfigured, match="objeto JSON"):
+    with pytest.raises(ImproperlyConfigured, match="JSON object"):
         env_json_object("LDAP_GROUP_ROLE_MAP", file_name="LDAP_GROUP_ROLE_MAP_FILE")
 
 
@@ -217,6 +219,33 @@ def test_acceptance_creates_password_admin_and_contingency_with_totp_enrollment(
     assert contingency.is_superuser and contingency.is_staff
     assert contingency.check_password("GovTicDemo!2026")
     assert TotpEnrollmentAuthorization.objects.filter(user=contingency).exists()
+
+
+@pytest.mark.django_db
+def test_acceptance_operator_has_explicit_permissions_without_admin_bypass(monkeypatch, client):
+    from core.permissions import has_action_capability
+
+    monkeypatch.setenv("ACCEPTANCE_MODE", "true")
+    _, admin = _bootstrap_units_and_role_admin()
+    _bootstrap_operator()
+    _bootstrap_operator()
+    operator = get_user_model().objects.get(username=ACCEPTANCE_OPERATOR_USERNAME)
+    assert not operator.is_superuser and not operator.is_staff
+    assert RoleAssignment.objects.filter(user=operator).count() == 1
+    assert has_action_capability(operator, "portfolio.services.manage", "read")
+    assert not has_action_capability(admin, "portfolio.services.manage", "read")
+    client.force_login(operator)
+    assert client.get(reverse("service-list")).status_code == 200
+    client.force_login(admin)
+    assert client.get(reverse("service-list")).status_code == 403
+
+
+@pytest.mark.django_db
+def test_acceptance_operator_cannot_be_provisioned_outside_acceptance(monkeypatch):
+    monkeypatch.setenv("ACCEPTANCE_MODE", "false")
+    with pytest.raises(CommandError, match="ACCEPTANCE_MODE"):
+        _bootstrap_operator()
+    assert not get_user_model().objects.filter(username=ACCEPTANCE_OPERATOR_USERNAME).exists()
 
 
 @pytest.mark.django_db
@@ -280,7 +309,7 @@ def test_acceptance_glpi_mapping_is_explicit_and_cannot_be_rebound():
     )
 
     assert mapping.local_id == first.pk
-    with pytest.raises(CommandError, match="outro vínculo local"):
+    with pytest.raises(CommandError, match="another local link"):
         synthetic._bind_acceptance_mapping(
             connection,
             synthetic.ExternalEntityType.SUPPLIER,
@@ -314,7 +343,7 @@ def test_matching_dataset_marker_is_reused_and_stale_marker_fails(monkeypatch):
         "verify_synthetic_data",
         MagicMock(side_effect=CommandError("faltam registros")),
     )
-    with pytest.raises(CommandError, match="não está íntegra.*down -v"):
+    with pytest.raises(CommandError, match="load is incomplete.*down -v"):
         synthetic.load_synthetic_data("unused.csv")
 
     monkeypatch.setattr(synthetic, "DATASET_VERSION", "next-review-version")
@@ -381,14 +410,14 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
 
     assert PlanningCycle.objects.count() == 1
     assert context.planning_cycle.code == synthetic.CURRENT_PLANNING_CODE
-    assert context.planning_cycle.title == "Planejamento de TIC 2026–2027"
+    assert context.planning_cycle.title == "ICT Planning 2026–2027"
     assert context.planning_plan.title == "PETI/PDTI 2026–2027"
     assert context.institutional_plan_revision.document.kind == "INSTITUTIONAL_PLAN"
     assert context.institutional_objective_version.code == "OEI-01"
     seeded_objective = ICTStrategicObjectiveVersion.objects.get(objective__code="ACE-OBJ-01")
     revision = seeded_objective.plan_revision
     assert revision.state == ICTPlanRevisionState.APPROVED
-    assert seeded_objective.title == "Elevar a confiabilidade dos serviços digitais"
+    assert seeded_objective.title == "Improve digital service reliability"
     assert context.planning_plan.current_revision_id == revision.pk
     assert context.planning_cycle.current_foundation_id == revision.foundation_id
     assert revision.foundation.state == PlanningFoundationState.READY
@@ -459,7 +488,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert unit_controls.filter(inherited=True).count() == 4
     for control in unit_controls:
         assert control.risk_links.count() == 1
-        assert "POP" in control.implementation_guidance
+        assert "SOP" in control.implementation_guidance
         assert "KRI" in control.tests.get().expected_result
     assert set(context.risk.program_controls.values_list("control__code", flat=True)) == {
         "TPM-08",
@@ -519,10 +548,10 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         assert seeded_project.schedule_baselines.get().snapshot
         assert TaskDependency.objects.filter(predecessor__project=seeded_project).count() >= 3
         for view, extra_args in (
-            ("project-workspace", ["trabalho"]),
+            ("project-workspace", ["work"]),
             ("project-workspace", ["gantt"]),
             ("project-schedule", []),
-            ("project-records", ["custos"]),
+            ("project-records", ["costs"]),
         ):
             assert (
                 client.get(reverse(f"management:{view}", args=[seeded_project.pk, *extra_args])).status_code
@@ -560,7 +589,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         == 200
     )
     Project.objects.filter(pk=software.pk).update(scrum_enabled=False)
-    with pytest.raises(CommandError, match="software Scrum"):
+    with pytest.raises(CommandError, match="Scrum software"):
         synthetic._verify_execution_data()
     Project.objects.filter(pk=software.pk).update(scrum_enabled=True)
     assert project.tasks.filter(parent__parent__isnull=False).exists()
@@ -568,7 +597,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     milestone = project.tasks.get(structure_type="MILESTONE")
     original_structure = milestone.structure_type
     project.tasks.filter(pk=milestone.pk).update(structure_type="ACTIVITY")
-    with pytest.raises(CommandError, match="Planejamento detalhado incompleto"):
+    with pytest.raises(CommandError, match="Detailed planning incomplete"):
         synthetic._verify_execution_data()
     project.tasks.filter(pk=milestone.pk).update(structure_type=original_structure)
 
@@ -581,7 +610,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     synthetic._verify_execution_data()
 
     revision.monitoring_periods.filter(pk=period.pk).update(state="OPEN")
-    with pytest.raises(CommandError, match="reutilizar a medição aprovada"):
+    with pytest.raises(CommandError, match="reuse the approved performance measurement"):
         synthetic._verify_execution_data()
     revision.monitoring_periods.filter(pk=period.pk).update(state="APPROVED")
 
@@ -596,11 +625,11 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert improvement.task.assignee_id == improvement.owner_id
     assert improvement.task.due_date == improvement.due_date
     PlanningImprovement.objects.filter(pk=improvement.pk).update(due_date=context.today)
-    with pytest.raises(CommandError, match="providência PDCA diverge"):
+    with pytest.raises(CommandError, match="PDCA action differs"):
         synthetic._verify_execution_data()
     PlanningImprovement.objects.filter(pk=improvement.pk).update(due_date=improvement.due_date)
     PlanningBudgetExecution.objects.filter(period=period).update(committed_amount=Decimal("100001"))
-    with pytest.raises(CommandError, match="excede o valor planejado"):
+    with pytest.raises(CommandError, match="exceeds the planned amount"):
         synthetic._verify_execution_data()
 
 
@@ -613,7 +642,7 @@ def test_acceptance_pdf_contains_readable_scenario_content():
     text = "\n".join(page.extract_text() for page in PdfReader(document).pages)
     assert "ACH-ACE-001" in text
     assert "Revisão trimestral de acessos." in text
-    assert "sem validade oficial" in text
+    assert "no official validity" in text
 
 
 @pytest.mark.django_db
@@ -625,5 +654,5 @@ def test_smoke_rejects_catalog_without_required_controls():
         source_hash="0" * 64,
         imported_by=get_user_model().objects.create_user(username="importer"),
     )
-    with pytest.raises(CommandError, match="Controles de smoke ausentes"):
+    with pytest.raises(CommandError, match="Smoke-test controls missing"):
         synthetic._smoke_controls(release)

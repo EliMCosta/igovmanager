@@ -1,23 +1,14 @@
-# Operação
+# Operations
 
-## Preparação de produção
+## Production preparation and startup
 
-Copie o exemplo, restrinja suas permissões e substitua todos os valores de exemplo:
+Copy `.env.example` into a protected environment file, restrict it to mode 0600, and replace example values. Configure distinct strong passwords, `DJANGO_SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEYS`, public hostname, CSRF origin, and certificates. Do not version environment files, certificates, keys, backups, or real spreadsheets.
 
-```bash
-cp .env.example .env
-chmod 600 .env
-```
+Use one Podman service account on the host and install the checkout at `/opt/govtic`, or adjust the supplied unit paths. The host requires Podman, podman-compose, and the project virtual environment (`uv sync --frozen`). The account must be able to read `/etc/govtic/production.env`.
 
-No mínimo, configure senhas fortes e distintas, `DJANGO_SECRET_KEY`, hostname público, origem CSRF e certificados. Não versione `.env`, certificados, chaves, backups ou planilhas reais.
+Set `GOVTIC_IMAGE` and `RESTIC_IMAGE` to verified, downloaded `repository@sha256:...` references. `POSTGRES_USER`/`POSTGRES_PASSWORD` identify the database owner; distinct `POSTGRES_RUNTIME_USER`/`POSTGRES_RUNTIME_PASSWORD` are used exclusively by web/worker. Only the one-shot `maintenance` service receives owner credentials.
 
-## Inicialização
-
-Use uma única conta de serviço Podman no host e instale o checkout em `/opt/govtic` (ajuste os caminhos das unidades se necessário). O host operacional precisa de Podman, `podman-compose` e do ambiente virtual do projeto (`uv sync --frozen`). O usuário deve poder ler a configuração protegida em `/etc/govtic/production.env`.
-
-Configure `GOVTIC_IMAGE` e `RESTIC_IMAGE` como referências `repositório@sha256:...` de imagens já construídas/baixadas e verificadas. `POSTGRES_USER`/`POSTGRES_PASSWORD` identificam o proprietário do banco; `POSTGRES_RUNTIME_USER`/`POSTGRES_RUNTIME_PASSWORD` são distintos e exclusivos de web/worker. Somente o serviço pontual `maintenance` recebe as credenciais do proprietário. Não execute web ou worker com esse papel.
-
-Configure `COMPOSE_PROJECT_NAME` e `COMPOSE_FILE` no arquivo de ambiente. Exemplo com TLS local: `COMPOSE_FILE=compose.yml:compose.tls.yml`. Os comandos usam esse mesmo projeto, arquivo e conjunto de sobreposições; não carregam `.env` com `source`.
+Set `COMPOSE_PROJECT_NAME` and `COMPOSE_FILE` in that file, for example `COMPOSE_FILE=compose.yml:compose.tls.yml`. All operations use the same project and overlays. Do not load the file with shell `source`.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
@@ -26,77 +17,96 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 ./.venv/bin/python -m deploy.operations preflight
 ```
 
-A inicialização recusa banco já migrado. Ela aplica migrações com o proprietário, concede permissões mínimas ao papel de execução, reconcilia tarefas, publica estáticos e verifica a implantação. Reiniciar web **não executa migrações**; apenas recusa iniciar com migrações pendentes. Para uma instalação já existente, faça uma cópia de recuperação com a versão e o procedimento anteriores antes da transição, pare proxy/web/worker, execute as migrações e `deploy.provision_database` com o serviço `maintenance`, publique os estáticos e execute o preflight antes de iniciar web/worker com as credenciais novas.
+Bootstrap refuses an already migrated database. It migrates as the owner, provisions minimum runtime permissions, reconciles tasks, publishes static assets, and verifies deployment. Restarting web does not apply migrations; startup rejects pending migrations. For an existing installation, first create a recovery copy using the previous version/procedure, stop proxy/web/worker, run migrations and `deploy.provision_database` through maintenance, publish static files, and run preflight before resuming runtime services.
 
-Os endpoints `/conta/vivo/` (processo) e `/conta/pronto/` (banco) não consultam sessões/LDAP nem redirecionam para HTTPS. `/conta/saude/` é um alias de prontidão. Falhas do banco retornam `503` sem detalhes. Esses endpoints não devem ser cacheados. O Compose sem TLS requer um terminador HTTPS confiável e restrição de acesso à porta HTTP do proxy.
+Health endpoints `/account/live/` (process), `/account/ready/` (database), and `/account/health/` (readiness alias) bypass session/LDAP queries and HTTPS redirection. Database failure returns 503 without details. Never cache these endpoints. Compose without local TLS requires a trusted upstream HTTPS terminator and restricted access to the proxy HTTP port.
 
-## Variáveis importantes
+## English URL and API cutover
 
-| Variável | Uso |
+English paths replace Portuguese routes directly. There are no redirects or compatibility aliases. Update bookmarks, API clients, webhook registrations, health probes, monitoring, scripts, and reverse-proxy rules in the same maintenance window as the application image. The API remains versioned at `/api/v1/`.
+
+| Previous path | Canonical path |
 | --- | --- |
-| `DJANGO_SECRET_KEY` | Assinatura criptográfica do Django; obrigatória fora de debug. |
-| `DJANGO_ALLOWED_HOSTS` | Hosts separados por vírgula. |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | Origens HTTPS completas separadas por vírgula. |
-| `DJANGO_SECURE_SSL_REDIRECT` | Deve ser `true` quando o aplicativo recebe indicação HTTPS correta. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Banco principal. |
-| `LDAP_*` | Conexão, busca, grupos, TLS e mapeamento de papéis. |
-| `SMTP_*`, `DEFAULT_FROM_EMAIL` | Entrega de notificações. |
-| `JOB_*` | Polling, expiração de trava e número máximo de tentativas. |
-| `PUBLIC_CACHE_SECONDS` | TTL das respostas públicas. |
-| `GUNICORN_WORKERS`, `GUNICORN_THREADS` | Concorrência do processo web. |
-| `PRIVATE_MEDIA_ROOT` | Diretório privado de evidências e relatórios; nunca deve ser exposto pelo proxy. |
+| `/gestao/` | `/management/` |
+| `/conta/entrar/`, `/conta/sair/` | `/account/login/`, `/account/logout/` |
+| `/conta/vivo/`, `/conta/pronto/`, `/conta/saude/` | `/account/live/`, `/account/ready/`, `/account/health/` |
+| `/servicos/`, `/processos/`, `/fornecedores/`, `/contratos/` | `/services/`, `/processes/`, `/suppliers/`, `/contracts/` |
+| `/documentos-direcionadores/`, `/planejamento/`, `/governanca/<slug>/` | `/guiding-documents/`, `/planning/`, `/governance/<slug>/` |
+| `/contratos-publicados.csv` | `/published-contracts.csv` |
+| `/api/v1/conformidade/` | `/api/v1/compliance/` |
+| `/api/v1/integracoes/` | `/api/v1/integrations/` |
 
-## LDAP e papéis
+Nested resources and actions are also English: for example `projetos` → `projects`, `avaliacoes` → `assessments`, `novo/nova` → `create`, `editar` → `edit`, and `aprovar` → `approve`. Generated project resource paths use `calendar`, `cycles`, `objectives`, `key-results`, `contributions`, `charter`, `stakeholders`, `costs`, `risks`, and `changes`. Release workspaces use English resource keys. Check the candidate's authenticated OpenAPI schema for exact API paths and operation names; update full paths rather than just their prefixes.
 
-`LDAP_GROUP_ROLE_MAP` é um objeto JSON indexado pelo DN completo e normalizado do grupo. Uma string concede um papel global; um objeto com `role` e `unit` limita o papel à unidade já cadastrada:
+The findings list now uses `internal_page` and `external_page` pagination parameters. Update consumers that previously supplied `internos` or `externos`. Generated report and export filenames also use English labels; clients should use response headers instead of constructing download filenames.
+
+Re-register GLPI subscription callback URLs through the existing integration configuration using the new English integration prefix. The separate `/integrations/releases/...` artifact and callback endpoints were already English.
+
+Account/organization language preferences, Portuguese and Spanish translations, record UUIDs, stored enum codes, and existing user slugs are preserved. Historical audit entries, notifications, snapshots, and user-authored URLs are not rewritten; links recorded before cutover may still contain obsolete paths. New links use named English routes. Rebuild assets and compile catalogs before collecting static files. Verify authentication, scoped reads/writes, downloads, health probes, and callbacks before reopening traffic.
+
+## Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing key; required outside debug. |
+| `CREDENTIAL_ENCRYPTION_KEYS` | Ordered application credential encryption keys; preserve recovery custody and follow the rotation implementation. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated complete HTTPS origins. |
+| `DJANGO_SECURE_SSL_REDIRECT` | Enable when trusted forwarding correctly identifies HTTPS. |
+| `AUTH_TRUSTED_PROXY_CIDRS` | Trusted proxy networks for client-address handling. |
+| `POSTGRES_*` | Database owner and distinct runtime connection credentials. |
+| `LDAP_*` | Connection, search, groups, TLS, and role mappings. |
+| `SMTP_*`, `DEFAULT_FROM_EMAIL` | Notification delivery. |
+| `JOB_*` | Polling, lock expiration, and attempt limits. |
+| `PUBLIC_CACHE_SECONDS` | Public response TTL. |
+| `GUNICORN_WORKERS`, `GUNICORN_THREADS` | Web process concurrency. |
+| `PRIVATE_MEDIA_ROOT` | Private evidence/report storage; never expose directly through the proxy. |
+
+## LDAP and emergency administration
+
+`LDAP_GROUP_ROLE_MAP` is JSON indexed by normalized full group DN. A string grants a global role; an object with `role` and `unit` limits it to an existing unit. A group can also map to a list of roles:
 
 ```json
 {
-  "cn=govtic-leitores,ou=groups,dc=example,dc=gov": "VIEWER",
-  "cn=govtic-arquitetos-tic,ou=groups,dc=example,dc=gov": {
+  "cn=govtic-viewers,ou=groups,dc=example,dc=gov": "VIEWER",
+  "cn=govtic-ict-architects,ou=groups,dc=example,dc=gov": {
     "role": "SERVICE_ARCHITECT",
     "unit": "TIC"
   }
 }
 ```
 
-Também é possível associar uma lista de papéis ao mesmo grupo. Configure `LDAP_PROVIDER_ID` com um identificador estável do diretório e `LDAP_SUBJECT_ATTRIBUTE` com um atributo imutável e único (`entryUUID` no OpenLDAP ou `objectGUID` no Active Directory). Papéis desconhecidos, DNs duplicados e códigos de unidade inexistentes interrompem a sincronização. Use `ldaps://` ou StartTLS e mantenha `LDAP_TLS_VALIDATE=true`; a aplicação aplica StartTLS tanto ao bind de serviço quanto ao bind da senha do usuário.
+Set a stable `LDAP_PROVIDER_ID` and immutable unique `LDAP_SUBJECT_ATTRIBUTE` (`entryUUID` for OpenLDAP or `objectGUID` for Active Directory). Unknown roles, duplicate DNs, and nonexistent units fail synchronization. Use LDAPS or StartTLS with `LDAP_TLS_VALIDATE=true`; StartTLS applies to service and user-password binds.
 
-## Conta administrativa de contingência
-
-Crie a conta local após definir `LOCAL_ADMIN_USERNAME` e uma senha de pelo menos 14 caracteres:
+Set `LOCAL_ADMIN_USERNAME` and a password of at least 14 characters, then run:
 
 ```bash
 ./.venv/bin/python manage.py bootstrap_admin
 ```
 
-Em contêiner, forneça `LOCAL_ADMIN_PASSWORD` apenas para a execução do comando; não a mantenha no ambiente permanente. O comando autoriza um único cadastro de MFA. No primeiro acesso, a conta permanece restrita à tela de configuração até que o QR Code ou a chave manual sejam cadastrados e o primeiro código TOTP seja confirmado.
-
-Executar novamente o comando preserva a credencial MFA existente. Em caso de perda do autenticador, redefina a senha e force um novo cadastro explicitamente:
+Supply `LOCAL_ADMIN_PASSWORD` only to that command, including container execution. It authorizes one MFA enrollment. First login stays restricted until the QR/manual key is enrolled and the first TOTP code confirmed. Rerunning preserves an existing credential. To recover a lost authenticator, reset the password and explicitly authorize enrollment:
 
 ```bash
 ./.venv/bin/python manage.py bootstrap_admin --reset-mfa
 ```
 
-O cadastro e o reset do MFA geram eventos de auditoria sem registrar segredo, URI ou códigos. O reset de senha invalida as sessões existentes.
+Enrollment/reset audit events exclude secrets, URIs, and codes. Password reset invalidates sessions. Remove the obsolete `LOCAL_ADMIN_TOTP_SECRET` when upgrading old installations. Existing accounts without individual MFA fail closed until explicitly reset; possession of the old password alone cannot replace the second factor.
 
-Na atualização de uma instalação anterior, remova `LOCAL_ADMIN_TOTP_SECRET`. Contas existentes sem uma credencial individual falham de forma fechada: redefina a senha e autorize um novo cadastro explicitamente com `bootstrap_admin --reset-mfa`. Até a execução do comando, conhecer somente a senha antiga não permite substituir o segundo fator.
+## Observability
 
-## Observabilidade
+Web, worker, and operations export traces, metrics, and logs through verified-TLS OTLP HTTP/protobuf. Set `OTEL_SDK_DISABLED=false`, `OTEL_EXPORTER_OTLP_ENDPOINT`, authentication headers through `OTEL_EXPORTER_OTLP_HEADERS`, and `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`. Signal-specific endpoints are supported. For a custom CA, mount the PEM into web/worker/maintenance and set `OTEL_EXPORTER_OTLP_CERTIFICATE`; the host monitor also needs a readable CA path.
 
-Web, worker e operações exportam traces, métricas e logs via OTLP HTTP/protobuf com TLS verificado. Configure `OTEL_SDK_DISABLED=false`, `OTEL_EXPORTER_OTLP_ENDPOINT`, os cabeçalhos de autenticação em `OTEL_EXPORTER_OTLP_HEADERS` e `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production`. Endpoints específicos por sinal também são aceitos. Para uma CA institucional, monte o PEM em web/worker/maintenance por uma sobreposição Compose e informe o caminho interno em `OTEL_EXPORTER_OTLP_CERTIFICATE`. O monitor executado no host também precisa de um caminho legível para essa CA.
+Defaults are parent-based 10% sampling and 60-second metric export. Exporters initialize after Gunicorn fork, with bounded queues and a three-second timeout. Collector outages do not block requests; full queues may drop messages. Suggested backend retention is 30 days; business audit remains in PostgreSQL without automatic deletion.
 
-O padrão é amostragem parent-based de 10% e exportação de métricas a cada 60 segundos. Os exportadores são criados após o fork do Gunicorn e usam filas limitadas e timeout de três segundos. Indisponibilidade do coletor não bloqueia requisições; mensagens podem ser descartadas quando a fila enche. Retenção operacional recomendada no backend: 30 dias; auditoria de negócio permanece no PostgreSQL sem exclusão automática.
+JSON logs contain source location, level, exception type, and request/trace/span/job/release IDs. Free-text messages, arguments, stack traces, and exception messages are omitted to protect documents and credentials. Traces remove full URLs, SQL, bodies, headers, and free-form events. Correlate IDs and source locations with the restricted queue/audit interface rather than expanding sensitive production logging.
 
-Os logs JSON contêm chamada de origem, nível, tipo de exceção e IDs de requisição/trace/span/job/release. Textos livres de mensagens, argumentos, stack traces e mensagens de exceção são omitidos para impedir vazamento de documentos e credenciais. Traces também removem URLs completas, SQL, corpos, cabeçalhos e eventos livres. Para investigar, correlacione IDs e o ponto do código com a interface restrita de fila e auditoria. Não aumente a coleta de conteúdo sensível em produção.
+Import `deploy/observability/dashboard.json` into Grafana with a Prometheus source receiving OTLP. `deploy/observability/alerts.yml` assumes Prometheus-normalized OTLP names; verify actual backend names and production scoping. Other backends need equivalent signals and thresholds. These files do not provision a local backend.
 
-`deploy/observability/dashboard.json` é importável no Grafana com uma fonte Prometheus que receba OTLP. `deploy/observability/alerts.yml` contém regras para nomes OTLP normalizados no formato Prometheus. Em outro backend, configure painéis/regras equivalentes com os mesmos sinais e limiares. Restrinja as consultas ao ambiente de produção e confirme os nomes efetivamente normalizados pelo backend. Esses arquivos não provisionam um backend local.
+Assign operational owners and alert recipients, configure an HTTPS probe outside the GovTIC host, and verify alert delivery. The local monitor cannot detect loss of its own host. Alerts cover availability/missing telemetry, errors above 1%, p95 above 1s, worker inactivity over 900s (coordinate with `JOB_LOCK_TIMEOUT_SECONDS`), late/dead jobs, backups older than 24h, audit/repository/drill failures, free space below 15%, and certificates expiring within 14 days.
 
-Defina o responsável operacional e destinatários no backend, configure um probe HTTPS **externo ao host GovTIC**, e teste a entrega dos alertas antes do lançamento. O monitor local complementa esse probe; não consegue detectar sozinho a perda do próprio host. Alertas cobrem disponibilidade/telemetria ausente, erros >1%, p95 >1s, worker sem progresso por 900s (ajuste junto com `JOB_LOCK_TIMEOUT_SECONDS`), fila atrasada/dead, backup >24h, auditoria, repositório, exercício, espaço livre <15% e certificado com menos de 14 dias.
+## Scheduling
 
-## Agendamento
-
-As unidades fornecidas são de **usuário**, executadas pela mesma conta que possui os contêineres. Ajuste `WorkingDirectory`, `ExecStart` e `GOVTIC_ENV_FILE` se o checkout não estiver em `/opt/govtic`. Garanta a permanência do gerenciador de usuário com linger conforme a política do host.
+Supplied systemd units are user units run by the container-owning account. Adjust `WorkingDirectory`, `ExecStart`, and `GOVTIC_ENV_FILE` when needed, and enable user-manager linger according to host policy.
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -107,11 +117,11 @@ systemctl --user enable --now govtic-backup.timer govtic-repository.timer \
 systemctl --user list-timers 'govtic-*'
 ```
 
-Backup: diariamente às 02h; integridade do repositório: domingos às 04h; auditoria: diariamente às 05h; restauração isolada: dia 1 às 06h; monitor: a cada minuto. Horários usam o fuso do host. Timers de calendário são persistentes. Todos os comandos de manutenção compartilham o lock da conta em `~/.local/state/govtic/maintenance.lock`; não opere o mesmo host por contas independentes. Sobreposições de tarefas falham explicitamente e devem ser reagendadas. Monitore os códigos de saída e `journalctl --user -u 'govtic-operation@*'`.
+Schedules use the host timezone: daily backup at 02:00, Sunday repository integrity at 04:00, daily audit at 05:00, isolated restore on day 1 at 06:00, and monitoring every minute. Calendar timers are persistent. All maintenance shares `~/.local/state/govtic/maintenance.lock`; do not operate the same host through independent accounts. Overlaps fail explicitly and must be rescheduled. Monitor exit codes and `journalctl --user -u 'govtic-operation@*'`.
 
 ## Backup
 
-Use um bucket dedicado no RustFS **externo ao host**, com HTTPS e credenciais limitadas a esse repositório. `RESTIC_REPOSITORY=s3:https://rustfs.example.gov.br/bucket`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` e `RESTIC_PASSWORD_FILE` configuram o cliente. O arquivo da senha Restic deve ter modo 0600; preserve uma cópia recuperável em custódia independente. A senha não entra na cópia de configuração. `RESTIC_CACERT` permite uma CA personalizada sem desativar verificação TLS. O cliente Restic usa contêiner temporário, imagem por digest e rede do host para alcançar o endpoint de backup.
+Use a dedicated RustFS bucket outside the host, with HTTPS and repository-scoped credentials. Configure `RESTIC_REPOSITORY=s3:https://rustfs.example.gov.br/bucket`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `RESTIC_PASSWORD_FILE`. Keep the password file at mode 0600 with independent recovery custody; it is excluded from configuration backups. `RESTIC_CACERT` supports custom CAs without disabling verification. Restic runs in a temporary digest-pinned container using host networking.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
@@ -119,45 +129,45 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 ./.venv/bin/python -m deploy.operations check-repository
 ```
 
-O comando registra o conjunto `govtic-backup-v3`: dump PostgreSQL, mídia privada, configuração/segredos necessários à recuperação e manifesto JSON com checksums, imagem, versão/tamanho do banco, migrações e checkpoint da auditoria. `BACKUP_CONFIG_PATHS` deve listar diretórios/arquivos externos de recuperação, separados por `:`. Liste arquivos regulares; links simbólicos são recusados. Inclua certificados, CAs, configuração do agendador e arquivos de segredo utilizados por sobreposições.
+The `govtic-backup-v3` set contains a PostgreSQL dump, private media, recovery configuration/secrets, and a JSON manifest with checksums, image, database version/size, migrations, and audit checkpoint. `BACKUP_CONFIG_PATHS` lists external recovery files/directories separated by colons. Symlinks are rejected. Include certificates, CAs, scheduler configuration, and overlay secret files.
 
-O proxy, worker e web param durante a captura consistente. Serviços anteriormente ativos voltam após a captura; o comando só informa sucesso quando o snapshot chega ao RustFS. Upload malsucedido preserva os arquivos locais em `BACKUP_DIR`, com permissões restritas, para investigação. Remova esses resíduos somente após garantir uma cópia remota válida. Mantenha o filesystem local protegido e monitore seu espaço.
+Proxy, worker, and web stop for consistent capture; previously active services resume afterward. Success requires the remote snapshot to reach RustFS. Failed upload preserves restricted local files under `BACKUP_DIR`; remove them only after securing a valid remote copy. Protect and monitor the local filesystem.
 
-Retenção: 14 diários, oito semanais e 12 mensais. Snapshots de atualização recebem a tag `govtic-rollback` e são preservados independentemente dessa política; retire a tag somente após aceitar a versão e dispensar explicitamente aquele ponto de retorno. A checagem semanal lê os dados do repositório e executa prune. Checksums identificam corrupção; a autenticação/criptografia Restic protege o conjunto remoto. Credenciais do bucket não devem ser reutilizadas pela aplicação. RustFS, IAM, redundância de armazenamento e custódia da chave continuam sob responsabilidade da infraestrutura.
+Retention is 14 daily, eight weekly, and 12 monthly snapshots. Upgrade snapshots tagged `govtic-rollback` are preserved independently; remove the tag only after accepting the release and explicitly retiring that recovery point. Weekly checking reads repository data and prunes. Checksums detect corruption, while Restic authenticates and encrypts remote data. Do not reuse bucket credentials in the application. Infrastructure owns RustFS, IAM, storage redundancy, and key custody.
 
-## Restauração
+## Restore
 
-A restauração substitui o banco e a mídia do projeto confirmado. Obtenha um ID explícito de snapshot; nunca selecione implicitamente uma cópia para restauração destrutiva. Recupere previamente a imagem indicada no manifesto, a configuração e as credenciais. Os arquivos de configuração são preservados no snapshot para recuperação manual e não são aplicados automaticamente ao host.
+Restore replaces the confirmed project's database and media. Select an explicit snapshot ID, and recover its manifest image, configuration, and credentials first. Configuration files are retained for manual recovery and never applied automatically to the host.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
-# GOVTIC_IMAGE no arquivo deve corresponder exatamente à imagem do manifesto.
-CONFIRM_RESTORE=govtic ./deploy/restore.sh ID_DO_SNAPSHOT
+# GOVTIC_IMAGE must exactly match the manifest image.
+CONFIRM_RESTORE=govtic ./deploy/restore.sh SNAPSHOT_ID
 ```
 
-O fluxo baixa e valida o conjunto, testa formato do dump, caminhos e espaço, interrompe serviços e prepara a mídia em staging. Em seguida recria o banco, restaura os arquivos, reaplica permissões, verifica migrações e checkpoint da auditoria, publica estáticos e limpa cache. **Qualquer falha após o início da substituição mantém os serviços parados.** Examine o estado em `BACKUP_DIR/PROJETO-operations.json` e restaure novamente uma cópia validada; não inicie manualmente uma combinação incompleta.
+The operation downloads and validates the set, checks dump format, paths, and space, stops services, and stages media. It then recreates the database, restores files, reapplies permissions, verifies migrations and audit checkpoint, publishes static files, and clears cache. Any failure after replacement begins leaves services stopped. Inspect `BACKUP_DIR/PROJECT-operations.json` and restore a validated copy; do not manually start an incomplete combination.
 
-Backups antigos `govtic-backup-v2` não contêm configuração/imagem/checkpoints suficientes para este fluxo. Preserve o procedimento e a imagem originais para sua recuperação e gere um snapshot v3 antes de adotar as atualizações automatizadas. Nunca descarte a única cópia antiga.
+Older `govtic-backup-v2` sets lack sufficient configuration/image/checkpoint metadata. Preserve their original image/procedure and create a v3 snapshot before adopting automated upgrades. Never discard the only old recovery copy.
 
-## Exercício isolado e atualização
+## Isolated drills, upgrades, and rollback
 
-Crie `/etc/govtic/drill.env` com projeto diferente terminado em `-drill`, portas publicadas somente em `127.0.0.1`, volumes nomeados exclusivos e `COMPOSE_FILE=compose.yml:compose.tls.yml:compose.drill.yml`. A rede interna bloqueia contatos dos jobs restaurados com LDAP/SMTP/GLPI de produção. Configure `GOVTIC_DRILL_ENV_FILE` no ambiente principal. A infraestrutura de teste precisa estar dimensionada e ter as imagens/certificados necessários.
+Create `/etc/govtic/drill.env` with a distinct project ending in `-drill`, ports bound only to `127.0.0.1`, exclusive named volumes, and `COMPOSE_FILE=compose.yml:compose.tls.yml:compose.drill.yml`. Its internal network blocks restored jobs from reaching production LDAP/SMTP/GLPI. Set `GOVTIC_DRILL_ENV_FILE` in the primary environment and provide sufficient capacity, images, and certificates.
 
 ```bash
 ./.venv/bin/python -m deploy.operations drill
 ./.venv/bin/python -m deploy.operations verify-audit
-./deploy/upgrade.sh REGISTRO/govtic@sha256:DIGEST_CANDIDATO
+./deploy/upgrade.sh REGISTRY/govtic@sha256:CANDIDATE_DIGEST
 CONFIRM_RESTORE=govtic ./deploy/rollback.sh
 ```
 
-O exercício exige uma cópia com menos de 24 horas, usa as credenciais do destino para o banco, verifica restauração, permissões, saúde e auditoria, mede o tempo contra quatro horas e para os serviços de teste ao concluir. Os volumes ficam disponíveis para inspeção. Valide também login/TOTP, autorização, download privado, páginas públicas, API e trabalhos representativos na instância isolada. Uma pequena base sintética não comprova o RTO de uma base de produção maior.
+Drills require a backup younger than 24 hours, use destination database credentials, verify recovery/permissions/health/audit, measure against four hours, and stop test services afterward. Volumes remain for inspection. Also validate login/TOTP, authorization, private downloads, public pages, API, and representative jobs. Small synthetic datasets cannot establish production-volume RTO.
 
-A atualização valida a imagem candidata, cria backup remoto com os escritores parados, registra imagem anterior/candidata/snapshot, migra uma vez, recria os contêineres e verifica seus IDs de imagem antes de reabrir o proxy. Em falha permanece em manutenção. O rollback usa imagem **e** snapshot anteriores, com confirmação explícita; não executa migrações reversas. A imagem selecionada é persistida no arquivo de ambiente. Não sobrescreva `GOVTIC_IMAGE` por uma variável de shell antiga. A imagem anterior recebe a tag local `localhost/govtic-rollback-PROJETO:previous`; preserve também seu digest no registro recuperável. Não remova as imagens anteriores ainda necessárias às cópias retidas, nem execute `podman image prune --all` enquanto forem necessárias.
+Upgrade validates the candidate, captures a remote backup with writers stopped, records previous/candidate images and snapshot, migrates once, recreates containers, and checks image IDs before reopening the proxy. Failures remain in maintenance. Rollback restores both the previous image and snapshot with explicit confirmation; it does not reverse migrations. The selected image is persisted to the environment file. Avoid stale shell `GOVTIC_IMAGE` overrides. Preserve the local `localhost/govtic-rollback-PROJECT:previous` tag and recoverable registry digest; do not prune images still required by retained backups.
 
-Para atualização de versão major do PostgreSQL, provisione outro projeto e volume vazio com a versão suportada e use `restore ID --allow-major-upgrade`; o comando recusa downgrade. Revalide extensões, permissões, dados e desempenho antes de mudar o tráfego. Não aponte a imagem nova para o volume físico antigo.
+For PostgreSQL major upgrades, create another project and empty volume, then use `restore ID --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
-## Credenciais e liberação de produção
+## Credential rotation and production release
 
-Rotacione a senha de execução em janela de manutenção: altere o arquivo protegido, execute `python -m deploy.provision_database` pelo serviço `maintenance`, recrie web/worker e rode preflight. A senha do proprietário existente deve ser alterada no PostgreSQL, além da configuração; mudar apenas `POSTGRES_PASSWORD` não altera um cluster inicializado. Atualize a custódia de recuperação e faça um novo backup após rotação. Rotacione tokens OTLP/RustFS com as ferramentas de seus provedores, teste conexão e só depois revogue o token anterior. A rotação de `DJANGO_SECRET_KEY` invalida sessões existentes; planeje novo login/TOTP. Não imprima credenciais em comandos registrados ou logs.
+Rotate runtime passwords in maintenance: update protected configuration, run `python -m deploy.provision_database` through maintenance, recreate web/worker, and run preflight. Existing owner passwords must be changed in PostgreSQL as well as configuration; updating `POSTGRES_PASSWORD` alone does not alter an initialized cluster. Update recovery custody and create a fresh backup after rotation. Rotate OTLP/RustFS tokens through their providers, validate connectivity, and then revoke old tokens. Changing `DJANGO_SECRET_KEY` invalidates sessions and requires login/TOTP again. Do not expose credentials in logged commands.
 
-Antes do lançamento, execute o gate de release em `deploy/release_check.sh`, os testes PostgreSQL e um exercício com volume de dados representativo. Confirme HTTPS/host/CSRF, acesso por menor privilégio, snapshots recuperáveis, timers ativos, métricas/traces/logs no backend, probe externo e recebimento de alertas pelo responsável. Registre evidências operacionais de RPO/RTO e dos testes de upgrade/rollback. A implantação não está aprovada apenas porque os testes locais passaram; endpoints, certificados, destino de alertas e dados reais dependem do operador.
+Before release, run `deploy/release_check.sh`, PostgreSQL tests, and a representative-volume restore drill. Verify HTTPS/hosts/CSRF, least privilege, recoverable snapshots, timers, backend telemetry, an external probe, and delivered alerts. Record RPO/RTO and upgrade/rollback evidence. Local test success alone does not approve production: real endpoints, certificates, alert recipients, and data require operator validation.

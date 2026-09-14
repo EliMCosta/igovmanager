@@ -13,6 +13,33 @@ from governance.models import Contract, ContractAssignment, ContractInstrument, 
 pytestmark = pytest.mark.django_db
 
 
+def test_public_language_form_is_cacheable_and_fetches_private_csrf_tokens():
+    from django.test import Client
+
+    first, second = Client(enforce_csrf_checks=True), Client(enforce_csrf_checks=True)
+    for browser in (first, second):
+        public = browser.get("/")
+        assert public.status_code == 200
+        assert "csrftoken" not in public.cookies
+        assert b'name="csrfmiddlewaretoken"' not in public.content
+        assert b'data-csrf-url="/account/csrf/"' in public.content
+    assert first.post(reverse("set-language"), {"language": "es"}).status_code == 403
+    token_response = first.get(reverse("csrf-token"))
+    assert "no-store" in token_response["Cache-Control"]
+    token = token_response.json()["token"]
+    assert second.get(reverse("csrf-token")).status_code == 200
+    assert first.post(reverse("csrf-token"), {"csrfmiddlewaretoken": token}).status_code == 405
+    assert (
+        second.post(reverse("set-language"), {"language": "es", "csrfmiddlewaretoken": token}).status_code
+        == 403
+    )
+    assert (
+        first.post(reverse("set-language"), {"language": "es", "csrfmiddlewaretoken": token}).status_code
+        == 302
+    )
+    assert first.get("/")["Content-Language"] == "es"
+
+
 def test_institutional_defaults_and_currency_independence():
     profile = GovernanceSettings.load()
     assert profile.default_language == "en"
@@ -373,17 +400,17 @@ def test_supplier_api_accepts_international_and_optional_identification(client, 
     user = user_factory(role=Role.CONTRACT_MANAGER)
     client.force_login(user)
     payload = {"legal_name": "Global supplier", "tax_id": "AB-123-X", "tax_country": "US"}
-    response = client.post("/api/v1/fornecedores/", payload, content_type="application/json")
+    response = client.post("/api/v1/suppliers/", payload, content_type="application/json")
     assert response.status_code == 201, response.content
     assert response.json()["tax_id"] == "AB-123-X"
     assert "cnpj" not in response.json()
-    duplicate = client.post("/api/v1/fornecedores/", payload, content_type="application/json")
+    duplicate = client.post("/api/v1/suppliers/", payload, content_type="application/json")
     assert duplicate.status_code == 400
     payload["tax_country"] = "ES"
-    assert client.post("/api/v1/fornecedores/", payload, content_type="application/json").status_code == 201
+    assert client.post("/api/v1/suppliers/", payload, content_type="application/json").status_code == 201
     assert (
         client.post(
-            "/api/v1/fornecedores/",
+            "/api/v1/suppliers/",
             {"legal_name": "Optional identification"},
             content_type="application/json",
         ).status_code

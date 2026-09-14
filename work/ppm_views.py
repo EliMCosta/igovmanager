@@ -286,8 +286,9 @@ def group_edit(request, kind, pk=None):
             ).format(value0=f"{origin}")
             if origin
             else gettext("Enter name, target and period. The code can be generated automatically."),
-            "title": (gettext("Edit") if pk else gettext("New"))
-            + ("programa" if kind == "program" else gettext("portfolio")),
+            "title": (gettext("Edit program") if pk else gettext("New program"))
+            if kind == "program"
+            else (gettext("Edit portfolio") if pk else gettext("New portfolio")),
             "cancel_url": reverse("management:planning-portfolio", args=[planning_plan.pk])
             if planning_plan
             else record_url(instance)

@@ -170,7 +170,7 @@ def test_admin_manages_units_responsibles_and_selection_values(client, user_fact
         {
             "kind": ReferenceValueKind.BUSINESS_CAPABILITY,
             "code": "ATENDIMENTO",
-            "label": "Atendimento ao cidadão",
+            "label": "Citizen services",
             "description": "",
             "sort_order": 10,
             "active": True,
@@ -266,7 +266,7 @@ def test_manual_indicator_measurement_has_result_and_segregated_approval(client,
         measured_by=measurer,
     )
     client.force_login(approver)
-    rejected_delete = client.delete(f"/api/v1/governanca/medicoes/{measurement.pk}/")
+    rejected_delete = client.delete(f"/api/v1/governance/measurements/{measurement.pk}/")
     assert rejected_delete.status_code == 403
     assert IndicatorMeasurement.objects.filter(pk=measurement.pk).exists()
     assert measurement.result == MeasurementResult.WARNING
@@ -363,7 +363,7 @@ def test_custom_indicator_roles_can_submit_and_approve_in_their_own_scopes(clien
     plan_execution(indicator=measurement.indicator)
     submit_measurement(measurement, author, reviewer)
     client.force_login(reviewer)
-    approved = client.post(f"/api/v1/governanca/medicoes/{measurement.pk}/approve/")
+    approved = client.post(f"/api/v1/governance/measurements/{measurement.pk}/approve/")
 
     assert approved.status_code == 200
     measurement.refresh_from_db()
@@ -474,7 +474,7 @@ def test_workflow_notifications_are_idempotent(user_factory):
         "key": "workflow:test:stable-key",
         "title": "Item atribuído",
         "message": "Revise o item.",
-        "link": "/gestao/tarefas/",
+        "link": "/management/tasks/",
     }
 
     first = notify(**kwargs)
@@ -530,7 +530,7 @@ def test_contract_review_consolidates_approved_measurements(client, unit, user_f
     )
     review.measurements.add(measurement)
     client.force_login(approver)
-    rejected_delete = client.delete(f"/api/v1/fiscalizacoes-contratuais/{review.pk}/")
+    rejected_delete = client.delete(f"/api/v1/contract-performance-reviews/{review.pk}/")
     assert rejected_delete.status_code == 403
     assert ContractPerformanceReview.objects.filter(pk=review.pk).exists()
     submit_contract_review(review, inspector, approver)
@@ -777,7 +777,7 @@ def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_a
     approve_supplier_evaluation(evaluation, reviewer)
     client.force_login(reviewer)
 
-    url = f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/complete/"
+    url = f"/api/v1/governance/supplier-evaluations/{evaluation.pk}/complete/"
     payload = {
         "responsible": reviewer.pk,
         "notes": "Acompanhamento revisado pelo revisor segregado.",
@@ -919,7 +919,7 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
         findings="Atendimento adequado.",
     )
     client.force_login(approver)
-    rejected_delete = client.delete(f"/api/v1/governanca/avaliacoes-fornecedores/{evaluation.pk}/")
+    rejected_delete = client.delete(f"/api/v1/governance/supplier-evaluations/{evaluation.pk}/")
     assert rejected_delete.status_code == 403
     assert SupplierEvaluation.objects.filter(pk=evaluation.pk).exists()
     assert evaluation.overall_score == Decimal("4.00")
@@ -958,7 +958,7 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
 
     client.force_login(manager)
     rejected = client.post(
-        "/api/v1/governanca/avaliacoes-fornecedores/",
+        "/api/v1/governance/supplier-evaluations/",
         payload,
         content_type="application/json",
     )
@@ -980,7 +980,7 @@ def test_supplier_evaluation_rejects_ineligible_evaluator_and_manager_can_repair
     )
     client.force_login(manager)
     repaired = client.patch(
-        f"/api/v1/governanca/avaliacoes-fornecedores/{legacy_draft.pk}/",
+        f"/api/v1/governance/supplier-evaluations/{legacy_draft.pk}/",
         {"evaluator": manager.pk},
         content_type="application/json",
     )
@@ -1032,7 +1032,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
     )
 
     client.force_login(owner)
-    delete_response = client.delete(f"/api/v1/governanca/continuidade/exercicios/{completed_exercise.pk}/")
+    delete_response = client.delete(f"/api/v1/governance/continuity/exercises/{completed_exercise.pk}/")
     assert delete_response.status_code == 403
     assert ContinuityExercise.objects.filter(pk=completed_exercise.pk).exists()
 
@@ -1090,7 +1090,7 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
     plan.refresh_from_db()
     assert plan.status == "RETIRED"
     assert plan.retired_by == owner
-    delete_plan_response = client.delete(f"/api/v1/governanca/continuidade/planos/{plan.pk}/")
+    delete_plan_response = client.delete(f"/api/v1/governance/continuity/plans/{plan.pk}/")
     assert delete_plan_response.status_code == 403
     assert ContinuityPlan.objects.filter(pk=plan.pk).exists()
     assert plan.exercises.count() == 2
@@ -1232,7 +1232,7 @@ def test_governance_api_is_scoped_by_unit(client, unit, other_unit, user_factory
         next_review=timezone.localdate() + timedelta(days=30),
     )
     client.force_login(owner)
-    response = client.get("/api/v1/governanca/riscos/")
+    response = client.get("/api/v1/governance/risks/")
     assert response.status_code == 200
     assert {item["code"] for item in response.json()["results"]} == {"VISIBLE"}
 
@@ -1264,7 +1264,7 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     )
     client.force_login(measurer)
     response = client.post(
-        "/api/v1/governanca/medicoes/",
+        "/api/v1/governance/measurements/",
         {
             "indicator": str(indicator.pk),
             "period_start": timezone.localdate().replace(day=1).isoformat(),
@@ -1280,14 +1280,14 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
 
     plan_execution(indicator=indicator)
     submitted = client.post(
-        f"/api/v1/governanca/medicoes/{measurement_id}/submit/",
+        f"/api/v1/governance/measurements/{measurement_id}/submit/",
         {"reviewer": str(approver.pk)},
         content_type="application/json",
     )
     assert submitted.status_code == 200
 
     client.force_login(approver)
-    response = client.post(f"/api/v1/governanca/medicoes/{measurement_id}/approve/")
+    response = client.post(f"/api/v1/governance/measurements/{measurement_id}/approve/")
     assert response.status_code == 200
     assert response.json()["state"] == MeasurementState.APPROVED
 
@@ -1295,7 +1295,7 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     indicator.save(update_fields=["active"])
     client.force_login(measurer)
     inactive_response = client.post(
-        "/api/v1/governanca/medicoes/",
+        "/api/v1/governance/measurements/",
         {
             "indicator": str(indicator.pk),
             "period_start": (timezone.localdate().replace(day=1) - timedelta(days=60)).isoformat(),
@@ -1340,7 +1340,7 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
     client.force_login(author)
 
     direct_state = client.patch(
-        f"/api/v1/governanca/mudancas/{change.pk}/",
+        f"/api/v1/governance/changes/{change.pk}/",
         {"status": ChangeStatus.APPROVED},
         content_type="application/json",
     )
@@ -1349,7 +1349,7 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
     assert change.status == ChangeStatus.DRAFT
 
     submitted = client.post(
-        f"/api/v1/governanca/mudancas/{change.pk}/submit/",
+        f"/api/v1/governance/changes/{change.pk}/submit/",
         {"reviewer": str(reviewer.pk)},
         content_type="application/json",
     )
@@ -1358,13 +1358,13 @@ def test_change_api_uses_submit_and_terminal_decision_actions(client, unit, user
 
     client.force_login(reviewer)
     missing_reason = client.post(
-        f"/api/v1/governanca/mudancas/{change.pk}/reject/",
+        f"/api/v1/governance/changes/{change.pk}/reject/",
         {"notes": ""},
         content_type="application/json",
     )
     assert missing_reason.status_code == 400
     rejected = client.post(
-        f"/api/v1/governanca/mudancas/{change.pk}/reject/",
+        f"/api/v1/governance/changes/{change.pk}/reject/",
         {"notes": "Janela incompatível com o período crítico."},
         content_type="application/json",
     )
@@ -1476,7 +1476,7 @@ def test_indicator_api_requires_level_and_nature(client, unit, user_factory):
     )
     client.force_login(manager)
     response = client.post(
-        "/api/v1/governanca/indicadores/",
+        "/api/v1/governance/indicators/",
         {
             "code": "REQUIRED-CLASS",
             "name": "Classificação obrigatória",

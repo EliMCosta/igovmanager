@@ -44,7 +44,7 @@ result = {
             "item_key": item["item_key"],
             "version_id": item["version_id"],
             "status": "SUCCEEDED",
-            "evidence": "Executor simulado: implantação e verificações concluídas",
+            "evidence": "Simulated executor: deployment and checks completed",
         }
         for item in operation.payload["items"]
     ],

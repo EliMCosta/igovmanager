@@ -314,7 +314,7 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
 
 
 def _latest_approved_measurements_by_year(indicator_ids: list) -> dict:
-    """Mapa (indicador, exercício) → última medição aprovada daquele exercício."""
+    """Map (indicator, year) to the latest approved measurement for that year."""
     if not indicator_ids:
         return {}
     latest: dict = {}

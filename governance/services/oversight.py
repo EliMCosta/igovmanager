@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -291,7 +292,7 @@ def assess_change(change: ChangeAssessment, actor, reviewer) -> ChangeAssessment
         message=format_lazy(
             gettext_lazy("{value0} concluded the impact assessment."), value0=f"{actor.get_username()}"
         ),
-        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        link=reverse("management:change-detail", kwargs={"pk": change.pk}),
     )
     record_transition(change, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return change
@@ -331,7 +332,7 @@ def decide_change(change: ChangeAssessment, actor, *, approve: bool, notes: str)
             value1=f"{change.external_reference}",
         ),
         message=change.decision_notes,
-        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        link=reverse("management:change-detail", kwargs={"pk": change.pk}),
     )
     record_transition(
         change,
@@ -379,7 +380,7 @@ def close_change(change, actor, *, outcome, notes):
             value1=f"{change.external_reference}",
         ),
         message=notes,
-        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        link=reverse("management:change-detail", kwargs={"pk": change.pk}),
     )
     return change
 
@@ -414,7 +415,7 @@ def return_change(change: ChangeAssessment, actor, *, reason: str) -> ChangeAsse
         key=f"change-returned:{change.pk}:{change.returned_at.isoformat()}",
         title=format_lazy(gettext_lazy("Change returned: {value0}"), value0=f"{change.external_reference}"),
         message=reason,
-        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        link=reverse("management:change-detail", kwargs={"pk": change.pk}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(change, actor, "RETURN", metadata={"reason": reason})
@@ -456,7 +457,7 @@ def reassign_change(change: ChangeAssessment, actor, reviewer, *, reason: str) -
             gettext_lazy("Change attributed to decision: {value0}"), value0=f"{change.external_reference}"
         ),
         message=reason,
-        link=f"/gestao/governanca/mudancas/{change.pk}/",
+        link=reverse("management:change-detail", kwargs={"pk": change.pk}),
     )
     record_transition(
         change,
@@ -503,7 +504,7 @@ def submit_measurement(measurement: IndicatorMeasurement, actor, reviewer) -> In
         message=format_lazy(
             gettext_lazy("{value0} submitted the measurement for approval."), value0=f"{actor.get_username()}"
         ),
-        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+        link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
     )
     record_transition(measurement, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return measurement
@@ -542,7 +543,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
             gettext_lazy("Returned measurement: {value0}"), value0=f"{measurement.indicator.code}"
         ),
         message=reason,
-        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+        link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(measurement, actor, "RETURN", metadata={"reason": reason})
@@ -579,7 +580,7 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
             gettext_lazy("Approved measurement: {value0}"), value0=f"{measurement.indicator.code}"
         ),
         message=gettext_lazy("The measurement was approved and became immutable."),
-        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+        link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
     )
     record_transition(measurement, actor, "APPROVE")
     return measurement
@@ -624,7 +625,7 @@ def reassign_measurement(
             value0=f"{measurement.indicator.code}",
         ),
         message=reason,
-        link=f"/gestao/governanca/indicadores/{measurement.indicator_id}/",
+        link=reverse("management:indicator-detail", kwargs={"pk": measurement.indicator_id}),
     )
     record_transition(
         measurement,
@@ -712,7 +713,7 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
             gettext_lazy("{value0} submitted the monthly contractual review."),
             value0=f"{actor.get_username()}",
         ),
-        link=f"/gestao/contratos/{review.contract_id}/",
+        link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
     )
     record_transition(review, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return review
@@ -754,7 +755,7 @@ def return_contract_review(
             value0=f"{review.contract.display_number}",
         ),
         message=reason,
-        link=f"/gestao/contratos/{review.contract_id}/",
+        link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(review, actor, "RETURN", metadata={"reason": reason})
@@ -823,7 +824,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
             value0=f"{review.contract.display_number}",
         ),
         message=gettext_lazy("The calculation memory was approved and frozen."),
-        link=f"/gestao/contratos/{review.contract_id}/",
+        link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
     )
     record_transition(review, actor, "APPROVE")
     return review
@@ -869,7 +870,7 @@ def reassign_contract_review(
             value0=f"{review.contract.display_number}",
         ),
         message=reason,
-        link=f"/gestao/contratos/{review.contract_id}/",
+        link=reverse("management:contract-detail", kwargs={"pk": review.contract_id}),
     )
     record_transition(
         review,
@@ -910,7 +911,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
         message=format_lazy(
             gettext_lazy("{value0} submitted the continuity plan."), value0=f"{actor.get_username()}"
         ),
-        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+        link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
     )
     record_transition(plan, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return plan
@@ -946,7 +947,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
         key=f"continuity-returned:{plan.pk}:{plan.returned_at.isoformat()}",
         title=format_lazy(gettext_lazy("Returned plan: {value0}"), value0=f"{plan.code}"),
         message=reason,
-        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+        link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(plan, actor, "RETURN", metadata={"reason": reason})
@@ -981,7 +982,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
         key=f"continuity-approved:{plan.pk}:{plan.approved_at.isoformat()}",
         title=format_lazy(gettext_lazy("Approved plan: {value0}"), value0=f"{plan.code}"),
         message=gettext_lazy("The continuity plan has been approved."),
-        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+        link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
     )
     record_transition(plan, actor, "APPROVE")
     return plan
@@ -1016,7 +1017,7 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
         key=f"continuity-reassigned:{plan.pk}:{plan.updated_at.isoformat()}:{reviewer.pk}",
         title=format_lazy(gettext_lazy("Plan allocated for revision: {value0}"), value0=f"{plan.code}"),
         message=reason,
-        link=f"/gestao/governanca/continuidade/{plan.pk}/",
+        link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
     )
     record_transition(
         plan,
@@ -1060,7 +1061,7 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
         message=format_lazy(
             gettext_lazy("{value0} submitted the supplier's assessment."), value0=f"{actor.get_username()}"
         ),
-        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+        link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
     )
     record_transition(evaluation, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return evaluation
@@ -1098,7 +1099,7 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
             gettext_lazy("Returned assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
         message=reason,
-        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+        link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(evaluation, actor, "RETURN", metadata={"reason": reason})
@@ -1134,7 +1135,7 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
             gettext_lazy("Approved assessment: {value0}"), value0=f"{evaluation.supplier.legal_name}"
         ),
         message=gettext_lazy("The supplier's assessment was approved and became immutable."),
-        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+        link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
     )
     record_transition(evaluation, actor, "APPROVE")
     return evaluation
@@ -1178,7 +1179,7 @@ def reassign_supplier_evaluation(
             value0=f"{evaluation.supplier.legal_name}",
         ),
         message=reason,
-        link=f"/gestao/governanca/fornecedores/avaliacoes/{evaluation.pk}/",
+        link=reverse("management:supplier-evaluation-detail", kwargs={"pk": evaluation.pk}),
     )
     record_transition(
         evaluation,

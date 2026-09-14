@@ -843,23 +843,23 @@ def move_card(*, actor, task, version, action="", justification="", before=None)
 
 
 RESOURCE_MODELS = {
-    "calendario": CalendarException,
-    "ciclos": OKRCycle,
-    "objetivos": OKRObjective,
-    "resultados-chave": KeyResult,
+    "calendar": CalendarException,
+    "cycles": OKRCycle,
+    "objectives": OKRObjective,
+    "key-results": KeyResult,
     "check-ins": OKRCheckIn,
-    "contribuicoes": KRContribution,
-    "abertura": ProjectCharter,
-    "partes-interessadas": ProjectStakeholder,
-    "custos": ProjectCost,
-    "riscos": ProjectRisk,
-    "mudancas": ProjectChange,
+    "contributions": KRContribution,
+    "charter": ProjectCharter,
+    "stakeholders": ProjectStakeholder,
+    "costs": ProjectCost,
+    "risks": ProjectRisk,
+    "changes": ProjectChange,
 }
 RESOURCE_FIELDS = {
-    "calendario": ["date", "working", "label"],
-    "ciclos": ["title", "start_date", "end_date"],
-    "objetivos": ["cycle", "title", "owner"],
-    "resultados-chave": [
+    "calendar": ["date", "working", "label"],
+    "cycles": ["title", "start_date", "end_date"],
+    "objectives": ["cycle", "title", "owner"],
+    "key-results": [
         "objective",
         "title",
         "owner",
@@ -871,12 +871,12 @@ RESOURCE_FIELDS = {
         "indicator",
     ],
     "check-ins": ["key_result", "date", "value", "comment", "evidence_reference", "attachment", "corrects"],
-    "contribuicoes": ["key_result", "task"],
-    "abertura": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
-    "partes-interessadas": ["name", "role", "expectations"],
-    "custos": ["delivery", "description", "estimated", "actual"],
-    "riscos": ["title", "assessment", "response", "institutional_risk"],
-    "mudancas": [
+    "contributions": ["key_result", "task"],
+    "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
+    "stakeholders": ["name", "role", "expectations"],
+    "costs": ["delivery", "description", "estimated", "actual"],
+    "risks": ["title", "assessment", "response", "institutional_risk"],
+    "changes": [
         "title",
         "justification",
         "scope_impact",
@@ -1208,7 +1208,7 @@ def remove_resource(*, actor, project, kind, instance, justification):
     require_manager(actor, project)
     if kind in OKR_RESOURCES:
         require_okr_enabled(Project.objects.get(pk=project.pk))
-    if kind not in {"calendario", "contribuicoes"}:
+    if kind not in {"calendar", "contributions"}:
         raise ValidationError(gettext("This record must be preserved in history."))
     instance = RESOURCE_MODELS[kind].objects.select_for_update().get(pk=instance.pk)
     if resource_project(instance).pk != project.pk:

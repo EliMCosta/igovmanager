@@ -310,8 +310,8 @@ ITEMS = {
 
 ROUTES: dict[tuple[str, str], RouteOwner] = {}
 
-# Destinos de listagem que precisam de uma entrada global, local ou contextual.
-# O teste de arquitetura de informação compara este registro às rotas HTML.
+# List destinations requiring a global, local, or contextual entry.
+# The information architecture test compares this registry with the HTML routes.
 NAVIGABLE_LIST_DESTINATIONS = frozenset(
     {
         "compliance:assessment-list",

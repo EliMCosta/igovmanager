@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -682,7 +682,7 @@ class DeploymentTargetViewSet(ReleaseResourceViewSet):
 
 class DestinationFilterSerializer(serializers.Serializer):
     environment = serializers.ChoiceField(choices=DeploymentTarget.Environment.choices, default="PRODUCTION")
-    audience = serializers.CharField(default=gettext_lazy("General"), max_length=120)
+    audience = serializers.CharField(default="General", max_length=120)
     all_destinations = serializers.BooleanField(default=False)
 
 
@@ -701,8 +701,11 @@ class DeploymentStateViewSet(viewsets.ReadOnlyModelViewSet):
             if not values["all_destinations"]:
                 rows = rows.filter(
                     target_environment__environment=values["environment"],
-                    target_environment__audience=values["audience"],
                 )
+                if "audience" in self.request.query_params:
+                    rows = rows.filter(target_environment__audience=values["audience"])
+                else:
+                    rows = rows.filter(target_environment__audience__in=DeploymentTarget.GENERAL_AUDIENCES)
         return rows
 
     @extend_schema(parameters=[DestinationFilterSerializer])

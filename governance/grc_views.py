@@ -359,7 +359,7 @@ def correspondence_download(request, pk):
         actor=request.user,
     )
     return FileResponse(
-        item.document.open("rb"), as_attachment=True, filename="documento.pdf", content_type="application/pdf"
+        item.document.open("rb"), as_attachment=True, filename="document.pdf", content_type="application/pdf"
     )
 
 

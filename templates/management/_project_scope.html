@@ -19,14 +19,14 @@
             <span><small>{% translate "Directed" %}</small><strong>{{ row.costs.actual|money }}</strong></span>
           </div>
           {% else %}
-          {% module_link "management:project-records" %}<a class="project-scope-costs" href="{% url 'management:project-records' project.pk 'custos' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}View costs for {{ value0 }}{% endblocktranslate %}">
+          {% module_link "management:project-records" %}<a class="project-scope-costs" href="{% url 'management:project-records' project.pk 'costs' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}View costs for {{ value0 }}{% endblocktranslate %}">
             <span><small>{% translate "Estimated" %}</small><strong>{{ row.costs.estimated|money }}</strong></span>
             <span><small>{% translate "Directed" %}</small><strong>{{ row.costs.actual|money }}</strong></span>
           </a>{% endmodule_link %}
           {% endif %}
           {% else %}<span class="project-scope-no-costs">{% translate "No registered costs" %}</span>{% endif %}
         </td>
-        {% if can_manage and not scope_readonly %}<td class="project-scope-actions">{% if row.can_order %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:task-edit' row.id %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:project-resource-create' project.pk 'custos' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}Add cost to {{ value0 }}{% endblocktranslate %}"><span aria-hidden="true">+</span> {% translate "Add cost" %}</a>{% endmodule_link %}</td>{% endif %}
+        {% if can_manage and not scope_readonly %}<td class="project-scope-actions">{% if row.can_order %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:task-edit' row.id %}">{% translate "Edit" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:project-resource-create" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:project-resource-create' project.pk 'costs' %}?delivery={{ row.id }}" aria-label="{% blocktranslate with value0=row.title %}Add cost to {{ value0 }}{% endblocktranslate %}"><span aria-hidden="true">+</span> {% translate "Add cost" %}</a>{% endmodule_link %}</td>{% endif %}
       </tr>
     {% empty %}<tr><td colspan="{% if can_manage and not scope_readonly %}4{% else %}3{% endif %}" class="project-scope-empty">{% translate "No delivery or work package found." %}</td></tr>{% endfor %}
   </tbody></table></div>

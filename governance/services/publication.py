@@ -9,6 +9,7 @@ from uuid import UUID
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy, slugify
 from django.utils.translation import gettext, gettext_lazy
@@ -408,7 +409,7 @@ def resource_payload(
             )
         return (
             PublicationResource.INDICATOR,
-            (f"indicador-{slugify(resource.code)[:40]}-{slugify(resource.name)[:120]}-{resource.pk}"),
+            (f"indicator-{slugify(resource.code)[:40]}-{slugify(resource.name)[:120]}-{resource.pk}"),
             {
                 "code": resource.code,
                 "name": resource.name,
@@ -489,7 +490,7 @@ def resource_payload(
             },
         )
     if isinstance(resource, Contract):
-        slug = f"contrato-{slugify(resource.number)}-{resource.year}"
+        slug = f"contract-{slugify(resource.number)}-{resource.year}"
         return (
             PublicationResource.CONTRACT,
             slug,
@@ -578,7 +579,7 @@ def prepare_draft(
             and not is_publication_administrator(editor, publication)
         ):
             raise PermissionDenied(gettext("Only the current editor can replace this draft."))
-        publication.slug = slug
+        # Keep existing record slugs, including those generated before English became canonical.
         publication.title = str(resource)
         publication.draft_payload = payload
         publication.state = PublicationState.DRAFT
@@ -626,7 +627,7 @@ def submit_for_review(publication: Publication, editor, reviewer) -> Publication
         message=format_lazy(
             gettext_lazy("{value0} sent the content for publication."), value0=f"{editor.get_username()}"
         ),
-        link=f"/gestao/publicacoes/{publication.pk}/",
+        link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
     )
     record_transition(publication, editor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return publication
@@ -665,7 +666,7 @@ def return_for_revision(publication: Publication, publisher, *, reason: str) -> 
         key=f"publication-returned:{publication.pk}:{publication.returned_at.isoformat()}",
         title=format_lazy(gettext_lazy("Publication returned: {value0}"), value0=f"{publication.title}"),
         message=reason,
-        link=f"/gestao/publicacoes/{publication.pk}/",
+        link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(publication, publisher, "RETURN", metadata={"reason": reason})
@@ -788,7 +789,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         message=format_lazy(
             gettext_lazy("Version {value0} was published on the portal."), value0=f"{snapshot.revision}"
         ),
-        link=f"/gestao/publicacoes/{publication.pk}/",
+        link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
     )
     record_transition(publication, publisher, "APPROVE", metadata={"revision": snapshot.revision})
     return snapshot
@@ -824,7 +825,7 @@ def reassign_publication(publication: Publication, actor, reviewer, *, reason: s
             gettext_lazy("Publication allocated for revision: {value0}"), value0=f"{publication.title}"
         ),
         message=reason,
-        link=f"/gestao/publicacoes/{publication.pk}/",
+        link=reverse("management:publication-detail", kwargs={"pk": publication.pk}),
     )
     record_transition(
         publication,

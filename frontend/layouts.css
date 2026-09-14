@@ -195,7 +195,7 @@ textarea {
   background: var(--gov-primary-soft);
 }
 
-/* Portal público */
+/* Public portal */
 .public-header {
   position: relative;
   z-index: var(--gov-z-header);
@@ -994,7 +994,7 @@ dd {
   color: var(--gov-muted);
 }
 
-/* Área de gestão */
+/* Management area */
 .management-body {
   background: var(--gov-bg);
   font-size: 1rem;
@@ -1351,8 +1351,8 @@ dd {
 .topbar-search,
 .sidebar-collapse {
   position: relative;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;

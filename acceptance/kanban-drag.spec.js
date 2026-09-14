@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
 });
 
-test("permite executar sem oferecer reordenação não autorizada", async ({ page }) => {
+test("execution is available without unauthorized reordering", async ({ page }) => {
   await page.locator('[data-task="a"] select[name="action"] option[value=""]').evaluate(option => {
     option.disabled = true;
     option.textContent = "Selecione uma ação";
@@ -59,14 +59,14 @@ test("permite executar sem oferecer reordenação não autorizada", async ({ pag
 });
 
 for (const [name, source] of [["corpo", ".project-card-meta"], ["título", "h4 a"], ["alça", "[data-card-handle]"]]) {
-  test(`arrasta pelo ${name} para outra coluna`, async ({ page }) => {
+  test(`drag by ${name} to another column`, async ({ page }) => {
     await page.locator(`[data-task=a] ${source}`).dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
     await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", action: "start" }]);
     await expect(page.locator(".is-dragging, .is-drag-over")).toHaveCount(0);
   });
 }
 
-test("reordena na coluna e solicita justificativa ao aguardar", async ({ page }) => {
+test("reorder within a column and require justification when waiting", async ({ page }) => {
   await page.locator("[data-task=b] .project-card-meta").dragTo(page.locator("[data-task=a] .project-card-top"));
   await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "a", action: "" }]);
   await page.locator("[data-task=a] h4 a").dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
@@ -76,7 +76,7 @@ test("reordena na coluna e solicita justificativa ao aguardar", async ({ page })
   await expect.poll(() => page.evaluate(() => window.moves.at(-1))).toEqual({ version: "1", before: "", action: "wait", justification: "Aguardando validação" });
 });
 
-test("mantém os cliques no título e nas ações", async ({ page }) => {
+test("title and action clicks remain functional", async ({ page }) => {
   await page.locator("[data-task=a] h4 a").click();
   await expect(page).toHaveURL(/#a$/);
   await page.locator("[data-task=a] summary").click();
@@ -86,7 +86,7 @@ test("mantém os cliques no título e nas ações", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", action: "start" }]);
 });
 
-test("não arrasta ao selecionar texto da justificativa", async ({ page }) => {
+test("selecting justification text does not start dragging", async ({ page }) => {
   await page.locator("[data-task=a] summary").click();
   await page.locator("[data-task=a] select").selectOption("wait");
   const reason = page.locator("[data-task=a] input[name=justification]");
@@ -98,7 +98,7 @@ test("não arrasta ao selecionar texto da justificativa", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.moves)).toEqual([{ version: "1", before: "", action: "start" }]);
 });
 
-test("explica a recusa de mover uma tarefa não iniciada para aguardando", async ({ page }) => {
+test("explain why an unstarted task cannot move to waiting", async ({ page }) => {
   await page.locator('[data-task=a] option[value=wait]').evaluate(option => option.remove());
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
   await expect(page.getByRole("status")).toBeVisible();
@@ -108,7 +108,7 @@ test("explica a recusa de mover uma tarefa não iniciada para aguardando", async
 });
 
 for (const status of [400, 403, 409]) {
-  test(`exibe erro ${status} sem sair do quadro nem mover o cartão`, async ({ page }) => {
+  test(`show error ${status} without leaving the board or moving the card`, async ({ page }) => {
     await page.evaluate(status => { window.moveResponse.status = status; }, status);
     const url = page.url();
     await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));
@@ -119,7 +119,7 @@ for (const status of [400, 403, 409]) {
   });
 }
 
-test("evita envios duplicados e mantém o quadro em falha de conexão", async ({ page }) => {
+test("prevent duplicate submissions and preserve the board on connection failure", async ({ page }) => {
   await page.evaluate(() => { window.holdMove = true; });
   const card = page.locator("[data-task=a]");
   await card.locator("summary").click();
@@ -136,7 +136,7 @@ test("evita envios duplicados e mantém o quadro em falha de conexão", async ({
   await expect(card).toBeVisible();
 });
 
-test("recarrega o quadro filtrado depois de confirmar o sucesso", async ({ page }) => {
+test("reload the filtered board after confirmed success", async ({ page }) => {
   const destination = "https://kanban.test/kanban/?q=tarefa";
   await page.route(destination, route => route.fulfill({ contentType: "text/html", body: "<h1>Quadro atualizado</h1>" }));
   await page.evaluate(url => { window.moveResponse = { status: 200, body: { url } }; }, destination);
@@ -145,7 +145,7 @@ test("recarrega o quadro filtrado depois de confirmar o sucesso", async ({ page 
   await expect(page.getByRole("heading", { name: "Quadro atualizado" })).toBeVisible();
 });
 
-test("mantém o quadro quando a sessão retorna uma página de login", async ({ page }) => {
+test("preserve the board when an expired session returns a login page", async ({ page }) => {
   await page.evaluate(() => { window.fetch = async () => new Response("<h1>Entrar</h1>", { headers: { "Content-Type": "text/html" } }); });
   const url = page.url();
   await page.locator("[data-task=a] .project-card-meta").dragTo(page.locator("[data-status=IN_PROGRESS] .project-column-cards"));

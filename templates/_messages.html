@@ -9,6 +9,6 @@
       </div>
     {% endfor %}
   </div>
-  {# role="alert" presente no HTML inicial é ignorado por Firefox/VoiceOver; o foco garante o anúncio #}
+  {# Firefox/VoiceOver ignores role="alert" in initial HTML; focus ensures announcement #}
   <script>document.getElementById('flash-messages').focus()</script>
 {% endif %}

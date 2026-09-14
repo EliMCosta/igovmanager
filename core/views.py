@@ -10,7 +10,8 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render, resolve_url
 from django.template.loader import get_template
 from django.utils import timezone
@@ -34,6 +35,13 @@ from .mfa import (
 )
 from .models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
 from .security_events import security_event
+
+
+@never_cache
+@require_GET
+def csrf_token(request: HttpRequest) -> JsonResponse:
+    """Issue a browser-specific token without embedding it in cached public HTML."""
+    return JsonResponse({"token": get_token(request)})
 
 
 class LoginView(auth_views.LoginView):

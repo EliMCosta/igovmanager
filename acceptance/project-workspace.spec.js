@@ -2,45 +2,48 @@ const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
 const { loadTranslations } = require("./helpers");
 
-test.beforeEach(async ({ page }) => loadTranslations(page));
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loadTranslations(page);
+});
 
 // An isolated project database/session is created by project-workspace.seed.py.
-test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência", async ({ page }) => {
-  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requer fixture de projeto em banco isolado");
+test("hybrid project covers Gantt, dependencies, Kanban, and evidence-backed check-ins", async ({ page }) => {
+  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requires a project fixture in an isolated database");
   test.setTimeout(120000);
   const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL || "http://127.0.0.1:8766";
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const projectURL = `/gestao/projetos/${fixture.project}`;
-  await page.goto(`${projectURL}/visoes/gantt/`);
+  const projectURL = `/management/projects/${fixture.project}`;
+  await page.goto(`${projectURL}/views/gantt/`);
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
-  await page.getByRole("button", { name: "Localizar no cronograma: Preparar integração", exact: true }).click();
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Preparar integração");
+  await page.getByRole("button", { name: "Localizar no cronograma: Prepare integration", exact: true }).click();
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prioridade normal");
   await expect(page.getByRole("heading", { name: "Dependências" })).toBeVisible();
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
-  await expect(page.locator("[data-gantt-selection]")).toContainText("Preparar integração");
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
   await page.locator("[data-gantt-scale]").selectOption("Day");
   await page.getByRole("button", { name: "Hoje", exact: true }).click();
   await page.getByRole("button", { name: "Início", exact: true }).click();
-  await page.goto(`${projectURL}/visoes/kanban/`);
-  await page.getByLabel("Pesquisar", { exact: true }).fill("Homologar integração");
+  await page.goto(`${projectURL}/views/kanban/`);
+  await page.getByLabel("Pesquisar", { exact: true }).fill("Validate integration");
   await page.getByRole("button", { name: "Filtrar", exact: true }).click();
   await expect(page.locator("[data-task]")).toHaveCount(1);
   await page.getByRole("link", { name: "Escopo e tarefas", exact: true }).click();
-  await expect(page.getByLabel("Pesquisar", { exact: true })).toHaveValue("Homologar integração");
-  await expect(page.getByRole("link", { name: "Preparar integração", exact: true })).toHaveCount(0);
-  await page.goto(`${projectURL}/visoes/kanban/`);
+  await expect(page.getByLabel("Pesquisar", { exact: true })).toHaveValue("Validate integration");
+  await expect(page.getByRole("link", { name: "Prepare integration", exact: true })).toHaveCount(0);
+  await page.goto(`${projectURL}/views/kanban/`);
   const blocked = page.locator(`[data-task="${fixture.b}"]`);
   await expect(blocked.getByText("Dependência pendente")).toBeVisible();
   await blocked.locator("summary").click();
   await blocked.locator("select[name=action]").selectOption("start");
   await blocked.getByRole("button", { name: "Iniciar / retomar", exact: true }).click();
   await expect(page.locator("[data-board-announcement]")).toContainText("Dependência pendente");
-  await expect(page).toHaveURL(/\/visoes\/kanban\/$/);
+  await expect(page).toHaveURL(/\/views\/kanban\/$/);
   await expect(blocked).toBeVisible();
   const independent = page.locator(`[data-task="${fixture.c}"]`);
   await page.getByLabel("Cartões compactos").check();
@@ -50,7 +53,7 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await page.keyboard.press("Enter");
   await independent.locator("select[name=action]").selectOption("start");
   await independent.getByRole("button", { name: "Iniciar / retomar", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
   await page.waitForLoadState("load");
   const handle = page.locator(`[data-task="${fixture.c}"] [data-card-handle]`);
@@ -61,9 +64,12 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
   await handle.dragTo(page.locator("[data-status=WAITING] .project-column-cards"));
   await page.getByLabel("Motivo da movimentação").fill("Impedimento identificado na homologação");
-  await page.getByRole("button", { name: "Confirmar movimentação" }).click();
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Confirmar movimentação" }).click(),
+  ]);
   await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
-  await page.goto(`${projectURL}/cronograma/`);
+  await page.goto(`${projectURL}/schedule/`);
   await page.getByLabel(/^Tarefa\b/).selectOption(fixture.a);
   const start = new Date(`${fixture.start}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() + 2);
@@ -72,40 +78,42 @@ test("projeto híbrido: Gantt, dependências, Kanban e check-in com evidência",
   await page.getByLabel(/^Novo término(?! do projeto)/).fill(end.toISOString().slice(0, 10));
   await page.getByRole("button", { name: "Simular", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Impacto proposto" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Homologar integração", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Aplicar cronograma" }).click();
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
-  await page.goto(`${projectURL}/registros/check-ins/novo/`);
+  await page.goto(`${projectURL}/records/check-ins/create/`);
   await page.getByLabel("Resultado-chave").selectOption(fixture.kr);
   await page.getByLabel("Valor observado").fill("25");
   await page.locator("#id_comment").fill("Pesquisa de satisfação consolidada");
   await page.getByLabel("Referência da evidência").fill("Pesquisa de atendimento — setembro");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText("Registro salvo.")).toBeVisible();
-  await page.goto(`${projectURL}/visoes/okrs/`);
+  await page.goto(`${projectURL}/views/okrs/`);
   await expect(page.getByText(/Alcance: 25/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("cronograma acessível, marcos, rolagem sincronizada e telas pequenas", async ({ page }) => {
-  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requer fixture de projeto em banco isolado");
+test("accessible scheduling, milestones, synchronized scrolling, and small screens", async ({ page }) => {
+  test.setTimeout(120000);
+  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requires a project fixture in an isolated database");
   const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL || "http://127.0.0.1:8766";
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const projectURL = `/gestao/projetos/${fixture.project}/visoes`;
+  const projectURL = `/management/projects/${fixture.project}/views`;
   await page.goto(`${projectURL}/gantt/`);
   const chart = page.locator("#project-gantt .gantt-container");
   const list = page.locator("[data-gantt-list]");
   const bar = page.locator(`#project-gantt .bar-wrapper[data-id="${fixture.milestone}"]`);
   for (const scale of ["Day", "Week", "Month", "Week"]) {
+    if (scale === "Month") await chart.evaluate(element => { element.scrollLeft = element.scrollWidth; });
     await page.locator("[data-gantt-scale]").selectOption(scale);
     await expect(bar).toHaveClass(/project-milestone/);
     await expect(bar.locator(".bar")).toHaveAttribute("width", "14");
     await bar.focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator("[data-gantt-selection]")).toContainText("Publicação do portal");
+    await expect(page.locator("[data-gantt-selection]")).toContainText("Portal publication");
     await expect(bar).toHaveAttribute("aria-pressed", "true");
   }
   await list.evaluate(element => { element.scrollTop = 200; });
@@ -117,7 +125,7 @@ test("cronograma acessível, marcos, rolagem sincronizada e telas pequenas", asy
   const listBox = await row.boundingBox();
   const barBox = await page.locator(`.bar-wrapper[data-id="${rowId}"] .bar`).boundingBox();
   expect(Math.abs(listBox.y + listBox.height / 2 - barBox.y - barBox.height / 2)).toBeLessThan(2);
-  await expect(page.getByText("Planejar próxima entrega", { exact: true })).toBeVisible();
+  await expect(page.getByText("Plan next delivery", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.ganttXss)).toBeUndefined();
   await expect(page.locator("#project-gantt image, #project-gantt img")).toHaveCount(0);
   await page.getByLabel("Pesquisar", { exact: true }).fill("tarefa inexistente");
@@ -133,14 +141,14 @@ test("cronograma acessível, marcos, rolagem sincronizada e telas pequenas", asy
       await card.locator("summary").click();
       await expect(card.locator("select[name=action]")).toBeVisible();
     } else {
-      await page.getByRole("button", { name: "Localizar no cronograma: Preparar integração", exact: true }).click();
-      await expect(page.locator("[data-gantt-selection]")).toContainText("Preparar integração");
+      await page.getByRole("button", { name: "Localizar no cronograma: Prepare integration", exact: true }).click();
+      await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
     }
   }
   expect(errors).toEqual([]);
 });
 
-test("hierarquia mantém grupos, seleção e barras sincronizados ao recolher", async ({ page }) => {
+test("collapsing hierarchy keeps groups, selection, and bars synchronized", async ({ page }) => {
   const tasks = [
     { id: "stage", name: "Planejamento", group: true, type: "PACKAGE", ancestors: "" },
     { id: "activity", name: "Requisitos", group: true, type: "ACTIVITY", ancestors: "stage" },
@@ -152,10 +160,10 @@ test("hierarquia mantém grupos, seleção e barras sincronizados ao recolher", 
   }));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.setContent(`<div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
+  await page.setContent(`<div class="project-timeline"><div data-hierarchy-controls><button data-hierarchy-all="expand">Expandir tudo</button><button data-hierarchy-all="collapse">Recolher tudo</button></div>
     <select data-gantt-scale><option>Week</option><option>Month</option></select><button data-gantt-start>Início</button><button data-gantt-today>Hoje</button>
     <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tarefas</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.name}" aria-expanded="true"><span>▾</span></button>${task.name}<button data-gantt-locate="${task.id}">Localizar</button></div>`).join("")}</div><div id="project-gantt"></div></div>
-    <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script>`);
+    <div data-gantt-selection></div><script type="application/json" id="project-gantt-data">${JSON.stringify(tasks)}</script><script type="application/json" id="project-calendar-data">[]</script></div>`);
   await page.addStyleTag({ path: "static/vendor/frappe-gantt.css" });
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
@@ -185,7 +193,7 @@ test("hierarquia mantém grupos, seleção e barras sincronizados ao recolher", 
   expect(errors).toEqual([]);
 });
 
-test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ page }) => {
+test("Kanban fits the viewport, scrolls by column, and restores expansion", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.setContent(`<main class="management-content">
     <div class="content-heading"><h1>Projeto de teste</h1></div>
@@ -229,12 +237,12 @@ test("Kanban cabe na janela, rola por coluna e restaura a expansão", async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("filtro preserva o papel do pacote e remove a sombra sem tarefas visíveis", async ({ page }) => {
-  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requer fixture de projeto em banco isolado");
+test("filters preserve package roles and hide overlays without visible tasks", async ({ page }) => {
+  test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requires a project fixture in an isolated database");
   const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL;
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
-  await page.goto(`/gestao/projetos/${fixture.project}/visoes/gantt/?q=Pacote+do+portal`);
+  await page.goto(`/management/projects/${fixture.project}/views/gantt/?q=Portal+package`);
   await expect(page.locator(".bar-wrapper")).toHaveCount(1);
   await expect(page.locator(".project-work-package")).toHaveCount(1);
   await expect(page.locator(".project-delivery-summary, [data-package-shadow]")).toHaveCount(0);

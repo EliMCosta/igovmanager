@@ -19,7 +19,7 @@ mark_failed() {
 trap mark_failed EXIT
 
 if [ "${ACCEPTANCE_MODE:-}" != "true" ]; then
-  echo "ACCEPTANCE_MODE deve ser exatamente true para executar a inicialização de aceite." >&2
+  echo "ACCEPTANCE_MODE must be exactly true to run acceptance initialization." >&2
   exit 1
 fi
 
@@ -33,7 +33,7 @@ esac
 
 if [ "${LOAD_SYNTHETIC_DATA:-true}" = "true" ]; then
   if [ ! -f "${SCF_CSV_PATH:-}" ]; then
-    echo "O catálogo SCF não foi montado como arquivo regular: ${SCF_CSV_PATH:-<vazio>}." >&2
+    echo "The SCF catalog was not mounted as a regular file: ${SCF_CSV_PATH:-<empty>}." >&2
     exit 1
   fi
 fi

@@ -96,35 +96,35 @@ def suggest_content_defaults(form, parent, actor):
 
 GROUPS = {
     "preparation": (
-        ("referencia", m.PlanningReferenceDocument, gettext_lazy("References")),
-        ("principio", m.PlanningPrinciple, gettext_lazy("Principles and guidelines")),
-        ("secao-base", m.PlanningFoundationSection, gettext_lazy("Complementary sections")),
+        ("reference", m.PlanningReferenceDocument, gettext_lazy("References")),
+        ("principle", m.PlanningPrinciple, gettext_lazy("Principles and guidelines")),
+        ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Complementary sections")),
     ),
     "needs": (
         ("swot", m.PlanningSWOTItem, gettext_lazy("SWOT Analysis")),
-        ("secao-base", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
+        ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
     ),
     "strategy": (
-        ("tema", m.PlanningStrategicTheme, gettext_lazy("Themes")),
-        ("secao-plano", m.PlanningPlanSection, gettext_lazy("Complementary texts")),
+        ("theme", m.PlanningStrategicTheme, gettext_lazy("Themes")),
+        ("plan-section", m.PlanningPlanSection, gettext_lazy("Complementary texts")),
     ),
     "actions": (
-        ("anexo", m.PlanningAnnex, gettext_lazy("Thematic Annexes")),
+        ("annex", m.PlanningAnnex, gettext_lazy("Thematic Annexes")),
         (
-            "proposta-melhoria",
+            "improvement-proposal",
             m.PlanningImprovementProposal,
             gettext_lazy("Proposals for improvement received"),
         ),
-        ("compromisso", m.PlanningManagementCommitment, gettext_lazy("Control commitments and continuity")),
-        ("meta", m.PlanningGoal, gettext_lazy("Targets")),
-        ("acao", m.PlanningAction, gettext_lazy("Actions")),
-        ("marco", m.PlanningMilestone, gettext_lazy("Milestones")),
+        ("commitment", m.PlanningManagementCommitment, gettext_lazy("Control commitments and continuity")),
+        ("goal", m.PlanningGoal, gettext_lazy("Targets")),
+        ("action", m.PlanningAction, gettext_lazy("Actions")),
+        ("milestone", m.PlanningMilestone, gettext_lazy("Milestones")),
     ),
     "resources": (
-        ("pessoal", m.PlanningPersonnelAction, gettext_lazy("Staff")),
-        ("orcamento", m.PlanningBudgetItem, gettext_lazy("Budget")),
-        ("risco", m.PlanningRisk, gettext_lazy("Risks")),
-        ("fator-critico", m.PlanningCriticalSuccessFactor, gettext_lazy("Critical success factors")),
+        (gettext("personnel"), m.PlanningPersonnelAction, gettext_lazy("Staff")),
+        ("budget", m.PlanningBudgetItem, gettext_lazy("Budget")),
+        ("risk", m.PlanningRisk, gettext_lazy("Risks")),
+        ("critical-factor", m.PlanningCriticalSuccessFactor, gettext_lazy("Critical success factors")),
     ),
 }
 
@@ -224,16 +224,16 @@ def content_groups(key, parent, user, cycle, editable):
         if isinstance(parent, m.ICTPlanRevision):
             if parent.plan.kind == "PETI" and key in {"actions", "resources"}:
                 continue
-            if parent.plan.kind == "PDTI" and kind == "tema":
+            if parent.plan.kind == "PDTI" and kind == "theme":
                 continue
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
         items = model.objects.filter(**{field: parent})
-        if kind == "compromisso" and not domain.can_view_cycle(user, cycle, restricted=True):
+        if kind == "commitment" and not domain.can_view_cycle(user, cycle, restricted=True):
             items = items.exclude(action__visibility="RESTRICTED").exclude(
                 action__annex__visibility="RESTRICTED"
             )
-        if kind == "secao-base":
+        if kind == "foundation-section":
             items = (
                 items.filter(template_section__phase="DIAGNOSIS")
                 if key == "needs"
@@ -287,7 +287,7 @@ def content_groups(key, parent, user, cycle, editable):
                     "values": values,
                     "links": relation_links(item, user, cycle),
                     "linked_risk_visible": bool(
-                        kind == "risco"
+                        kind == "risk"
                         and item.linked_risk_id
                         and scope_queryset(
                             m.GovernanceRisk.objects.filter(pk=item.linked_risk_id), user
@@ -302,9 +302,9 @@ def content_groups(key, parent, user, cycle, editable):
                 "rows": rows,
                 "parent": parent,
                 "editable": editable,
-                "creatable": kind != "proposta-melhoria",
-                "deletable": kind != "proposta-melhoria",
-                "query": "?phase=diagnosis" if kind == "secao-base" and key == "needs" else "",
+                "creatable": kind != "improvement-proposal",
+                "deletable": kind != "improvement-proposal",
+                "query": "?phase=diagnosis" if kind == "foundation-section" and key == "needs" else "",
             }
         )
     return result
@@ -503,8 +503,8 @@ def workspace(request, cycle):
         if any(
             word in message
             for word in (
-                "necessidade",
-                "meta",
+                gettext("need"),
+                gettext("goal"),
                 gettext("action"),
                 gettext("destination"),
                 gettext("IT tactical plan"),
@@ -514,17 +514,21 @@ def workspace(request, cycle):
         if any(
             word in message
             for word in (
-                "pessoal",
+                gettext("personnel"),
                 gettext("budget"),
-                gettext("budget"),
-                "riscos",
+                gettext("risks"),
                 gettext("critical factors"),
             )
         ):
             target = "resources"
-        if any(word in message for word in (gettext("IT strategic objective"), "indicador", "alinhamento")):
+        if any(
+            word in message
+            for word in (gettext("IT strategic objective"), gettext("indicator"), gettext("alignment"))
+        ):
             target = "strategy"
-        destination = url("preparation") if "institucional vigente" in message else url("plan", target)
+        destination = (
+            url("preparation") if gettext("current institutional") in message else url("plan", target)
+        )
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links

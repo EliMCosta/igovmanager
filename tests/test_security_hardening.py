@@ -89,7 +89,7 @@ def test_restore_rejects_symlinks_before_replacing_existing_media(tmp_path):
     existing = media_root / "existing.txt"
     existing.write_text("preserved", encoding="utf-8")
 
-    with pytest.raises(ValueError, match="Tipo de entrada"):
+    with pytest.raises(ValueError, match="Unsupported entry type"):
         restore(archive_path, media_root)
 
     assert existing.read_text(encoding="utf-8") == "preserved"
@@ -204,8 +204,8 @@ def test_legacy_pagination_rejects_repeated_full_pages(settings):
 def test_login_throttle_bounds_backend_and_audit_work(client, user_factory):
     user = user_factory(username="throttled-user")
     for _attempt in range(5):
-        client.post("/conta/entrar/", {"username": user.username, "password": "wrong-password"})
-    blocked = client.post("/conta/entrar/", {"username": user.username, "password": "wrong-password"})
+        client.post("/account/login/", {"username": user.username, "password": "wrong-password"})
+    blocked = client.post("/account/login/", {"username": user.username, "password": "wrong-password"})
 
     assert "Muitas tentativas" in blocked.content.decode()
     assert AuthenticationThrottle.objects.filter(blocked_until__gt=timezone.now()).exists()
@@ -220,13 +220,13 @@ def test_accepted_totp_counter_cannot_be_replayed(client, user_factory):
     code = pyotp.TOTP(secret).now()
 
     accepted = client.post(
-        "/conta/entrar/",
+        "/account/login/",
         {"username": admin.username, "password": PASSWORD, "totp": code},
     )
     assert accepted.status_code == 302
-    client.post("/conta/sair/")
+    client.post("/account/logout/")
     replayed = client.post(
-        "/conta/entrar/",
+        "/account/login/",
         {"username": admin.username, "password": PASSWORD, "totp": code},
     )
 

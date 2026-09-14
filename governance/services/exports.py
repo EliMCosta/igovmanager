@@ -131,7 +131,7 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
             extension = "pdf"
             content_type = "application/pdf"
         export.content = content
-        export.filename = f"contratos-govtic-{stamp}.{extension}"
+        export.filename = f"govtic-contracts-{stamp}.{extension}"
         export.content_type = content_type
         export.status = ExportStatus.READY
         export.expires_at = timezone.now() + timedelta(days=1)

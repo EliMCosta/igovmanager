@@ -290,7 +290,7 @@ def test_review_api_validates_reviewer_and_return_reason(review_case, contract, 
         recommendation="ACCEPT_WITH_DEDUCTION",
     )
     review.measurements.add(measurement)
-    url = f"/api/v1/fiscalizacoes-contratuais/{review.pk}/"
+    url = f"/api/v1/contract-performance-reviews/{review.pk}/"
     client.force_login(inspector)
     for value in ("invalid-user", 10**80, [], {}, None):
         response = client.post(url + "submit/", {"reviewer": value}, content_type="application/json")
@@ -320,7 +320,7 @@ def test_need_api_rejects_invalid_scores_without_changing_priority(planning_case
     scores = list(m.PlanningNeedScore.objects.filter(need=need).select_related("criterion"))
     original = {score.criterion.code: score.value for score in scores}
     client.force_login(manager)
-    url = f"/api/v1/governanca/planejamento/necessidades/{need.pk}/pontuar/"
+    url = f"/api/v1/governance/planning/needs/{need.pk}/score/"
     for value in ("invalid", None, 1.5, {}, []):
         payload = {"scores": {code: {"value": value, "rationale": "Apuração"} for code in original}}
         assert client.post(url, payload, content_type="application/json").status_code == 400
@@ -463,7 +463,7 @@ def test_approved_change_can_be_cancelled_or_replanned(client, unit, user_factor
     url = (
         reverse("management:change-close", args=[change.pk, outcome])
         if channel == "ui"
-        else f"/api/v1/governanca/mudancas/{change.pk}/{'cancel' if outcome == 'cancelled' else 'replan'}/"
+        else f"/api/v1/governance/changes/{change.pk}/{'cancel' if outcome == 'cancelled' else 'replan'}/"
     )
     field = "notes" if channel == "ui" else "reason"
     assert client.post(url, {field: ""}).status_code == (302 if channel == "ui" else 400)

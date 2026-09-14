@@ -420,10 +420,10 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     applied_filters = [
         label
         for label in [
-            {"evaluated": "avaliados", "pending": gettext("not evaluated")}.get(evaluation),
+            {"evaluated": gettext("evaluated"), "pending": gettext("not evaluated")}.get(evaluation),
             gettext("results in attention") if result == "attention" else result_labels.get(result),
             dict(RequirementClass.choices).get(classification),
-            f"fonte: {source}" if source else None,
+            gettext("source: {value0}").format(value0=source) if source else None,
             {
                 "no-test": gettext("no registered test"),
                 "no-approved-test": gettext("without approved procedure"),
@@ -609,7 +609,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         )
     )
     type_labels = {
-        "finding": "achados",
+        "finding": "findings",
         "internal-finding": gettext("internal findings"),
         "external-finding": gettext("external findings"),
         "external-diligence": gettext("external diligence"),
@@ -1375,7 +1375,7 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
         raise PermissionDenied
     try:
         decide_exception(
-            exception, request.user, approve=decision == "aprovar", notes=request.POST.get("notes", "")
+            exception, request.user, approve=decision == "approve", notes=request.POST.get("notes", "")
         )
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
@@ -2043,14 +2043,14 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     if not can_review_program(
         request.user,
         assessment.campaign.program,
-        action="approve" if decision == "aprovar" else "review",
+        action="approve" if decision == "approve" else "review",
     ):
         raise PermissionDenied
     form = AssessmentReviewForm(
         request.POST,
-        required=decision == "devolver",
+        required=decision == "return",
         program=assessment.campaign.program,
-        can_coordinate=decision == "aprovar"
+        can_coordinate=decision == "approve"
         and can_coordinate_findings(
             request.user,
             assessment.campaign.program,
@@ -2064,7 +2064,7 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
     )
     if form.is_valid():
         try:
-            if decision == "aprovar":
+            if decision == "approve":
                 data = form.cleaned_data
                 finding_details = {
                     key: data[key] for key in ("severity", "remediation_due_date") if data.get(key)
@@ -2494,13 +2494,13 @@ def external_audit_diligence_response_review(request: HttpRequest, pk, decision:
         pk=pk,
         diligence__in=scoped_external_audit_diligences(request.user),
     )
-    form = FindingResponseReviewForm(request.POST, required=decision == "devolver")
+    form = FindingResponseReviewForm(request.POST, required=decision == "return")
     if form.is_valid():
         try:
             review_diligence_response(
                 response,
                 request.user,
-                approve=decision == "aprovar",
+                approve=decision == "approve",
                 notes=form.cleaned_data["notes"],
             )
         except ValidationError as exc:
@@ -2579,7 +2579,7 @@ def external_audit_diligence_extension_decide(request: HttpRequest, pk, decision
         decide_diligence_extension(
             extension,
             request.user,
-            approve=decision == "aprovar",
+            approve=decision == "approve",
             notes=request.POST.get("notes", ""),
         )
     except ValidationError as exc:
@@ -2888,12 +2888,12 @@ def finding_list(request: HttpRequest) -> HttpResponse:
     internal_findings = _page(
         request,
         internal_queryset,
-        parameter="internos",
+        parameter="internal_page",
     )
     external_findings = _page(
         request,
         external_queryset,
-        parameter="externos",
+        parameter="external_page",
     )
     total = internal_findings.paginator.count + external_findings.paginator.count
     filters = list_filter_context(
@@ -3199,16 +3199,16 @@ def finding_response_review(request: HttpRequest, pk, decision: str) -> HttpResp
     if not can_review_program(
         request.user,
         response.finding.program,
-        action="approve" if decision == "aprovar" else "review",
+        action="approve" if decision == "approve" else "review",
     ):
         raise PermissionDenied
-    form = FindingResponseReviewForm(request.POST, required=decision == "devolver")
+    form = FindingResponseReviewForm(request.POST, required=decision == "return")
     if form.is_valid():
         try:
             review_finding_response(
                 response,
                 request.user,
-                approve=decision == "aprovar",
+                approve=decision == "approve",
                 notes=form.cleaned_data["notes"],
             )
         except ValidationError as exc:
@@ -3286,14 +3286,14 @@ def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -
     if not can_review_program(
         request.user,
         extension.finding.program,
-        action="approve" if decision == "aprovar" else "review",
+        action="approve" if decision == "approve" else "review",
     ):
         raise PermissionDenied
     try:
         decide_deadline_extension(
             extension,
             request.user,
-            approve=decision == "aprovar",
+            approve=decision == "approve",
             notes=request.POST.get("notes", ""),
         )
     except ValidationError as exc:

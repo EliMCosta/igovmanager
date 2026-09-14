@@ -146,7 +146,7 @@ class ScheduleForm(StyledFormMixin, forms.Form):
             require_manager(actor, linked)
             for suffix, label in [("start", gettext("start")), ("end", gettext("end"))]:
                 self.fields[f"connected_{linked.pk}_{suffix}"] = forms.DateField(
-                    label=f"{linked.code}: novo {label} (opcional)",
+                    label=gettext("{code}: new {label} (optional)").format(code=linked.code, label=label),
                     required=False,
                     widget=forms.DateInput(attrs={"type": "date", "class": "ui-input"}),
                 )

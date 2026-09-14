@@ -99,7 +99,7 @@ def structure_role(task, *, activity_ids):
 
 
 STRUCTURE_LABELS = {
-    "DELIVERY": "Entrega/Fase",
+    "DELIVERY": gettext_lazy("Delivery/Phase"),
     "WORK_PACKAGE": gettext_lazy("Work Package"),
     "TASK": gettext_lazy("Task"),
     "SUBTASK": gettext_lazy("Subtask"),

@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import FindingDisposition
@@ -17,7 +18,7 @@ def create_pending(finding, actor):
             item,
             assignee=finding.owner,
             title=gettext_lazy("Analyze need for control adjustment"),
-            url=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
+            url=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
             unit_id=finding.program.unit_id,
             due_date=finding.remediation_due_date,
         )
@@ -27,7 +28,7 @@ def create_pending(finding, actor):
             key=f"finding-disposition:{finding.pk}",
             title=gettext_lazy("Analyze need for control adjustment"),
             message=finding.title,
-            link=f"/gestao/conformidade/achados/{finding.pk}/destinacao/",
+            link=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
         )
     return item
 

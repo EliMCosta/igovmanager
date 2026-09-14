@@ -387,7 +387,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     grant_synced_data_operation(administrator)
     client.force_login(administrator)
     update = client.patch(
-        f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/",
+        f"/api/v1/integrations/connections/{glpi_connection.pk}/",
         {
             "name": "GLPI teste atualizado",
             "app_token": "",
@@ -413,7 +413,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
             "external": {"name": "Versão GLPI"},
         },
     )
-    reconcile_url = f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/"
+    reconcile_url = f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/"
     missing_confirmation = client.post(
         reconcile_url,
         {"choice": "external"},
@@ -467,7 +467,7 @@ def test_reconciliation_rejects_malformed_payload_without_queueing(
         state=SyncState.CONFLICT,
     )
     response = client.post(
-        f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/",
+        f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/",
         payload,
         content_type="application/json",
     )
@@ -497,7 +497,7 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
         conflict={"external": {"name": "Não importar"}},
     )
     response = client.post(
-        f"/api/v1/integracoes/mapeamentos/{mapping.pk}/reconcile/",
+        f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/",
         {"choice": "external", "confirmed": True},
         content_type="application/json",
     )
@@ -534,7 +534,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     client.force_login(user)
 
-    response = client.get("/api/v1/integracoes/conexoes/")
+    response = client.get("/api/v1/integrations/connections/")
 
     assert response.status_code == 200
     connection_payload = response.json()["results"][0]
@@ -553,7 +553,7 @@ def test_glpi_endpoint_change_requires_new_secrets_and_clears_cached_tokens(
     glpi_connection.access_token = "old-access"
     glpi_connection.refresh_token = "old-refresh"
     glpi_connection.save()
-    url = f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/"
+    url = f"/api/v1/integrations/connections/{glpi_connection.pk}/"
     client.force_login(administrator)
 
     rejected = client.patch(
@@ -649,7 +649,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
 
     with patch("integrations.services.client_for", return_value=remote):
         api_response = client.post(
-            f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
+            f"/api/v1/integrations/connections/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
     with patch("integrations.services.client_for", return_value=remote):
@@ -657,7 +657,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
     with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
-            f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/",
+            f"/api/v1/integrations/connections/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
 
@@ -685,7 +685,7 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
     url = (
         reverse("management:integration-test", args=[glpi_connection.pk])
         if channel == "web"
-        else f"/api/v1/integracoes/conexoes/{glpi_connection.pk}/test/"
+        else f"/api/v1/integrations/connections/{glpi_connection.pk}/test/"
     )
     with patch("integrations.services.client_for", return_value=Mock()) as factory:
         response = client.post(url)
@@ -706,3 +706,38 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
         AuditEvent.objects.filter(action="GLPI_CONNECTION_TESTED", object_id=str(glpi_connection.pk)).count()
         == 1
     )
+
+
+@pytest.mark.django_db
+def test_english_sync_reuses_legacy_pending_supplier_without_rewriting(glpi_connection):
+    from integrations.sync import LEGACY_PENDING_SUPPLIER_NOTE, _contract_supplier
+
+    mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.CONTRACT,
+        external_type="Contract",
+        external_id="legacy-contract",
+    )
+    legacy_name = f"Fornecedor pendente do GLPI {str(glpi_connection.pk)[:8]} legacy-contract"
+    legacy = Supplier.objects.create(legal_name=legacy_name, notes=LEGACY_PENDING_SUPPLIER_NOTE)
+    assert _contract_supplier(mapping, {}).pk == legacy.pk
+    legacy.refresh_from_db()
+    assert legacy.legal_name == legacy_name
+    assert legacy.notes == LEGACY_PENDING_SUPPLIER_NOTE
+    assert Supplier.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_new_pending_supplier_uses_english_source_text(glpi_connection):
+    from integrations.sync import PENDING_SUPPLIER_NOTE, _contract_supplier
+
+    mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.CONTRACT,
+        external_type="Contract",
+        external_id="new-contract",
+    )
+    supplier = _contract_supplier(mapping, {})
+    assert supplier.legal_name.startswith("Pending GLPI supplier ")
+    assert supplier.notes == PENDING_SUPPLIER_NOTE
+    assert _contract_supplier(mapping, {}).pk == supplier.pk

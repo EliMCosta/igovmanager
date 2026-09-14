@@ -7,8 +7,8 @@ from integrations.views import glpi_webhook
 app_name = "integrations"
 
 router = DefaultRouter()
-router.register("conexoes", GLPIConnectionViewSet)
-router.register("mapeamentos", ExternalMappingViewSet)
+router.register("connections", GLPIConnectionViewSet)
+router.register("mappings", ExternalMappingViewSet)
 router.register("webhook-subscriptions", GLPIWebhookSubscriptionViewSet)
 
 urlpatterns = router.urls + [

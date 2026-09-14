@@ -198,8 +198,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     if os.environ.get("GOVTIC_FRONTEND_BROWSER") != "1":
         pytest.skip("Set GOVTIC_FRONTEND_BROWSER=1 to run browsers in Podman.")
     root = Path(__file__).resolve().parents[1]
-    request = RequestFactory().get("/gestao/")
-    request.resolver_match = resolve("/gestao/")
+    request = RequestFactory().get("/management/")
+    request.resolver_match = resolve("/management/")
     request.user = AnonymousUser()
     from core.context_processors import localization_context
 
@@ -470,8 +470,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             {"snapshot": public_document, "history": [public_document]},
         ),
     ]:
-        public_request = RequestFactory().get("/contratos/", {"q": "rede"})
-        public_request.resolver_match = resolve("/contratos/")
+        public_request = RequestFactory().get("/contracts/", {"q": "rede"})
+        public_request.resolver_match = resolve("/contracts/")
         public_request.user = AnonymousUser()
         (tmp_path / f"{filename}.html").write_text(
             render_to_string(template, context | extra | {"request": public_request})
@@ -480,7 +480,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "report-form",
             "grc/report_form.html",
-            "/gestao/",
+            "/management/",
             {
                 "form": GRCReportForm(),
                 "risk_columns": list(RISK_COLUMNS.items()),
@@ -488,20 +488,20 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 "defaults": DEFAULT_COLUMNS,
             },
         ),
-        ("login", "registration/login.html", "/conta/entrar/", {"form": TotpAuthenticationForm()}),
+        ("login", "registration/login.html", "/account/login/", {"form": TotpAuthenticationForm()}),
         (
             "compliance-form",
             "compliance/form.html",
-            "/gestao/",
+            "/management/",
             {"form": review_form(), "title": "Avaliação de controles", "cancel_url": "/public.html"},
         ),
-        ("dashboard", "management/dashboard.html", "/gestao/", {"tab": "summary"}),
-        ("dashboard-planning", "management/dashboard.html", "/gestao/", {"tab": "planning"}),
-        ("help", "management/help.html", "/gestao/ajuda/", {}),
+        ("dashboard", "management/dashboard.html", "/management/", {"tab": "summary"}),
+        ("dashboard-planning", "management/dashboard.html", "/management/", {"tab": "planning"}),
+        ("help", "management/help.html", "/management/help/", {}),
         (
             "settings",
             "management/settings_overview.html",
-            "/gestao/configuracoes/",
+            "/management/settings/",
             {
                 "user_count": 12,
                 "role_count": 5,
@@ -513,13 +513,13 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "users",
             "management/user_list.html",
-            "/gestao/configuracoes/usuarios/",
+            "/management/settings/users/",
             {"page": Paginator([], 10).page(1)},
         ),
         (
             "tasks",
             "management/task_list.html",
-            "/gestao/",
+            "/management/",
             {
                 "page": Paginator([], 10).page(1),
                 "selected_tab": "following",
@@ -530,7 +530,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "project-workspace",
             "management/project_workspace.html",
-            "/gestao/",
+            "/management/",
             {
                 "project": SimpleNamespace(
                     pk="00000000-0000-0000-0000-000000000014",
@@ -541,7 +541,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                     manager=SimpleNamespace(get_full_name="Ana Gestora", username="ana"),
                     _meta=SimpleNamespace(model_name="fixture", label_lower="fixture.project"),
                 ),
-                "tab": "trabalho",
+                "tab": "work",
                 "can_create_task": True,
                 "priorities": [("HIGH", "Alta")],
             },
@@ -549,21 +549,21 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "topology-matrix",
             "management/topology_matrix.html",
-            "/gestao/",
+            "/management/",
             {"dependency_kinds": [("CONTRACT", "Contrato")]},
         ),
         (
             "effective-controls",
             "compliance/effective_control_list.html",
-            "/gestao/",
+            "/management/",
             {"page": Paginator([], 10).page(1), "total": 0},
         ),
-        ("reports", "grc/report_list.html", "/gestao/", {"states": [("DRAFT", "Rascunho")]}),
-        ("contract-reviews", "management/contract_review_list.html", "/gestao/", {"mine": True}),
+        ("reports", "grc/report_list.html", "/management/", {"states": [("DRAFT", "Rascunho")]}),
+        ("contract-reviews", "management/contract_review_list.html", "/management/", {"mine": True}),
         (
             "services",
             "management/service_list.html",
-            "/gestao/servicos/",
+            "/management/services/",
             {
                 "page": Paginator([], 10).page(1),
                 "filter_id": "services",
@@ -585,7 +585,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "catalog",
             "public/resource_list.html",
-            "/servicos/",
+            "/services/",
             {
                 "title": "Serviços",
                 "resource_type": "SERVICE",
@@ -596,7 +596,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "catalog-empty",
             "public/resource_list.html",
-            "/servicos/",
+            "/services/",
             {
                 "title": "Serviços",
                 "resource_type": "SERVICE",
@@ -607,7 +607,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "detail",
             "public/resource_detail.html",
-            "/servicos/",
+            "/services/",
             {"snapshot": snapshot, "resource_type": "SERVICE"},
         ),
     ]:
@@ -678,13 +678,13 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             )
     for tab in [
         "overview",
-        "trabalho",
+        "work",
         "kanban",
         "gantt",
         "okrs",
-        "equipe",
-        "historico",
-        "gestao",
+        "team",
+        "history",
+        "management",
         "records",
     ]:
         template = (
@@ -701,7 +701,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 | {
                     "project": project,
                     "detailed": True,
-                    "tab": "" if tab == "overview" else "gestao" if tab == "records" else tab,
+                    "tab": "" if tab == "overview" else "management" if tab == "records" else tab,
                     "title": "Custos",
                     "outcomes": {"execution": 0, "okr_progress": None, "measurement_coverage": 0},
                     "gantt_data": [],
@@ -770,7 +770,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             form = GovernanceDecisionForm(
                 initial={
                     "reference": "CGTIC-2026-01",
-                    "title": "Priorizar recuperação do portal de serviços",
+                    "title": "Prioritize service portal recovery",
                     "unit": "unit",
                     "decision_body": "body",
                     "owner": "owner",

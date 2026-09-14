@@ -2,7 +2,7 @@
   "use strict";
   const viewport = document.querySelector("[data-project-viewport]");
   if (!viewport) return;
-  const taskPath = /\/tarefas\/[0-9a-f-]{36}\/(?:editar\/)?$/i;
+  const taskPath = /\/tasks\/[0-9a-f-]{36}\/(?:edit\/)?$/i;
   let dialog, body, status, closeButton, currentURL, origin, dirty = false, changed = false, busy = false;
   const pending = () => viewport.dataset.ganttPending === "true";
   const say = message => { status.textContent = message; };
@@ -35,7 +35,7 @@
       warning.append(back); content.prepend(warning);
       content.querySelectorAll("form button, form input:not([type=hidden]), form select, form textarea").forEach(control => { control.disabled = true; });
       content.querySelectorAll("a[href]").forEach(link => {
-        if (new URL(link.href).pathname.endsWith("/editar/")) link.setAttribute("aria-disabled", "true");
+        if (new URL(link.href).pathname.endsWith("/edit/")) link.setAttribute("aria-disabled", "true");
       });
     }
     content.querySelectorAll("form").forEach(form => {
@@ -123,14 +123,14 @@
       const url = new URL(target.href);
       if (url.origin !== location.origin || !taskPath.test(url.pathname)) return;
       event.preventDefault(); event.stopPropagation();
-      if (pending() && url.pathname.endsWith("/editar/")) { say(gettext("Apply or discard Gantt's draft before editing the details.")); return; }
+      if (pending() && url.pathname.endsWith("/edit/")) { say(gettext("Apply or discard Gantt's draft before editing the details.")); return; }
       if (mayLeave()) load(url.href);
     });
     dialog.addEventListener("submit", event => {
       event.preventDefault(); event.stopPropagation();
       const form = event.target;
       const url = new URL(form.action);
-      if (url.origin !== location.origin || !/\/tarefas\/[0-9a-f-]{36}\//i.test(url.pathname)) { say(gettext("This action is not available in the task details.")); return; }
+      if (url.origin !== location.origin || !/\/tasks\/[0-9a-f-]{36}\//i.test(url.pathname)) { say(gettext("This action is not available in the task details.")); return; }
       const confirmation = event.submitter?.dataset.confirm;
       if (confirmation && !window.confirm(confirmation)) return;
       load(url.href, form, event.submitter);

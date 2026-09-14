@@ -7,6 +7,7 @@ from collections import OrderedDict
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
@@ -240,11 +241,11 @@ def _validate_link_scope(item: ProgramControl) -> None:
         return
     for relation, label in (
         (item.services, gettext("service")),
-        (item.products, "produto"),
+        (item.products, gettext("product")),
         (item.applications, gettext("application")),
         (item.configuration_items, gettext("configuration item")),
-        (item.processes, "processo"),
-        (item.contracts, "contrato"),
+        (item.processes, gettext("process")),
+        (item.contracts, gettext("contract")),
     ):
         if relation.exclude(unit_id=unit_id).exists():
             raise ValidationError(
@@ -596,7 +597,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
             key=f"baseline-planned:{baseline.pk}:{user.pk}",
             title=gettext_lazy("Planned IT controls"),
             message=f"{program.name}: {', '.join(sorted(set(codes)))}",
-            link=f"/gestao/conformidade/baselines/{baseline.pk}/",
+            link=reverse("compliance:baseline-detail", kwargs={"pk": baseline.pk}),
         )
     return baseline
 

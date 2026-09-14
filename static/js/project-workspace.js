@@ -308,6 +308,7 @@
           const width = (target.config.view_mode.column_width || 45) * factor;
           if (target.config.column_width === width) return;
           target.options.column_width = width;
+          target.$container.scrollLeft = 0;
           target.change_view_mode(undefined, true);
         },
         redraw() { this.apply(chart); decorateBars(); },
@@ -323,6 +324,7 @@
         }
         const left = chart.$container.scrollLeft;
         chart.options.container_height = Math.min(480, 76 + visibleTasks.length * 31 + 18);
+        chart.$container.scrollLeft = 0;
         chart.refresh(visibleTasks);
         chart.$container.scrollLeft = left;
         list.scrollTop = chart.$container.scrollTop;
@@ -351,6 +353,8 @@
       });
       document.querySelector("[data-gantt-scale]").addEventListener("change", event => {
         chart.options.column_width = null;
+        // The old pixel offset may lie outside the dates in the new scale.
+        chart.$container.scrollLeft = 0;
         chart.change_view_mode(event.target.value);
         root.ganttZoom.apply(chart);
         decorateBars();
@@ -363,7 +367,7 @@
   const filters = document.querySelector("[data-project-filters]");
   if (filters) {
     document.querySelectorAll("[data-project-tabs] a").forEach(link => {
-      if (/\/(trabalho|kanban|gantt)\/$/.test(link.pathname)) link.search = window.location.search;
+      if (/\/(work|kanban|gantt)\/$/.test(link.pathname)) link.search = window.location.search;
     });
   }
   const board = document.querySelector("[data-project-board]");

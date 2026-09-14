@@ -20,7 +20,7 @@ def json_value(value: Any) -> Any:
     if isinstance(value, Promise):
         return str(value)
     if isinstance(value, bytes):
-        return f"<binário: {len(value)} bytes>"
+        return f"<binary: {len(value)} bytes>"
     if isinstance(value, (datetime.date, datetime.datetime, datetime.time, decimal.Decimal, uuid.UUID)):
         return str(value)
     if isinstance(value, models.Model):
@@ -37,7 +37,7 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
     for field in instance._meta.concrete_fields:
         if isinstance(field, models.FileField):
             value = field.value_from_object(instance)
-            data[field.name] = "<arquivo protegido>" if value else ""
+            data[field.name] = "<protected file>" if value else ""
             continue
         if field.name in {
             "password",
@@ -53,7 +53,7 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             "source_content",
         }:
             value = field.value_from_object(instance)
-            data[field.name] = f"<protegido: {len(value)} bytes>" if value else ""
+            data[field.name] = f"<protected: {len(value)} bytes>" if value else ""
             continue
         data[field.name] = json_value(field.value_from_object(instance))
     return redact(data)
@@ -85,7 +85,7 @@ SENSITIVE_KEYS = {
 def redact(value):
     if isinstance(value, dict):
         return {
-            str(key): "<protegido: omitido>"
+            str(key): "<protected: omitted>"
             if str(key).lower().replace("-", "_") in SENSITIVE_KEYS
             or str(key).lower().endswith(("_password", "_secret", "_token"))
             else redact(item)

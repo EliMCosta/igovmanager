@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -231,7 +232,7 @@ def start_campaign(
                 value0=f"{campaign.name}",
                 value1=localized_date(due_date),
             ),
-            link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+            link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
     return campaign
 
@@ -398,7 +399,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
                 gettext_lazy("{value0} submitted the evaluation for review."),
                 value0=f"{actor.get_username()}",
             ),
-            link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+            link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
     return assessment
 
@@ -443,7 +444,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
             gettext_lazy("Returned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
         ),
         message=notes,
-        link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+        link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         severity=NotificationSeverity.WARNING,
     )
     return assessment
@@ -550,7 +551,7 @@ def approve_assessment(
                 message=gettext_lazy(
                     "As the Control Owner, be aware of the finding and provide your solution."
                 ),
-                link=f"/gestao/conformidade/achados/{finding.pk}/",
+                link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
                 severity=NotificationSeverity.WARNING,
             )
     item = assessment.program_control
@@ -567,7 +568,7 @@ def approve_assessment(
             gettext_lazy("Approved assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
         ),
         message=gettext_lazy("The result was approved and became immutable."),
-        link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+        link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
     )
     return assessment
 
@@ -646,7 +647,9 @@ def decide_exception(
         ),
         message=notes
         or gettext("The request was {value0}.").format(value0=f"{exception.get_status_display().lower()}"),
-        link=f"/gestao/conformidade/programas/{exception.program_control.baseline.program_id}/",
+        link=reverse(
+            "compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id}
+        ),
     )
     return exception
 
@@ -673,7 +676,7 @@ def schedule_compliance_work() -> dict:
                 value0=f"{exception.program_control.control.code}",
             ),
             message=gettext_lazy("Control's back to demanding an evaluation."),
-            link="/gestao/conformidade/avaliacoes/",
+            link="/management/compliance/assessments/",
             severity=NotificationSeverity.WARNING,
         )
     open_diligence_statuses = {
@@ -702,7 +705,7 @@ def schedule_compliance_work() -> dict:
                     value0=localized_date(diligence.response_due_date)
                 )
             ),
-            link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+            link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
         )
         if overdue:
@@ -720,7 +723,7 @@ def schedule_compliance_work() -> dict:
                         gettext_lazy("The deadline has expired at {value0}."),
                         value0=localized_date(diligence.response_due_date),
                     ),
-                    link=f"/gestao/conformidade/diligencias/{diligence.pk}/",
+                    link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
                     severity=NotificationSeverity.CRITICAL,
                 )
     response_findings = (
@@ -752,7 +755,7 @@ def schedule_compliance_work() -> dict:
                     value0=localized_date(finding.response_due_date)
                 )
             ),
-            link=f"/gestao/conformidade/achados/{finding.pk}/",
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
             severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
         )
         if overdue:
@@ -767,7 +770,7 @@ def schedule_compliance_work() -> dict:
                         gettext_lazy("The response deadline expired at {value0}."),
                         value0=localized_date(finding.response_due_date),
                     ),
-                    link=f"/gestao/conformidade/achados/{finding.pk}/",
+                    link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
                     severity=NotificationSeverity.CRITICAL,
                 )
     for action in FindingAction.objects.select_related(
@@ -790,7 +793,7 @@ def schedule_compliance_work() -> dict:
                     value0=f"{action.title}", value1=localized_date(action.due_date)
                 )
             ),
-            link=f"/gestao/conformidade/achados/{action.finding_id}/",
+            link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
             severity=NotificationSeverity.CRITICAL if days < 0 else NotificationSeverity.WARNING,
         )
     due_items = (
@@ -835,7 +838,7 @@ def schedule_compliance_work() -> dict:
                         gettext_lazy("The deadline has expired at {value0}."),
                         value0=localized_date(assessment.due_date),
                     ),
-                    link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+                    link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
                     severity=NotificationSeverity.CRITICAL,
                 )
             continue
@@ -853,7 +856,7 @@ def schedule_compliance_work() -> dict:
                 key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
                 title=gettext_lazy("Internal evaluation depends on planning"),
                 message=planning_coverage[item.baseline_id],
-                link="/gestao/governanca/planejamento/",
+                link="/management/governance/planning/",
                 severity=NotificationSeverity.WARNING,
             )
             continue
@@ -863,7 +866,7 @@ def schedule_compliance_work() -> dict:
                 key=f"procedure-required:{item.pk}:{today}",
                 title=gettext_lazy("Prepare test procedure"),
                 message=gettext_lazy("Recurrence requires at least one approved procedure."),
-                link=f"/gestao/conformidade/baselines/{item.baseline_id}/",
+                link=reverse("compliance:baseline-detail", kwargs={"pk": item.baseline_id}),
             )
             continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
@@ -904,7 +907,7 @@ def schedule_compliance_work() -> dict:
                     gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"
                 ),
                 message=gettext_lazy("The recurrent assessment is available for execution."),
-                link=f"/gestao/conformidade/avaliacoes/{assessment.pk}/",
+                link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
                 severity=NotificationSeverity.WARNING,
             )
             created += 1

@@ -62,12 +62,12 @@ def run(function, **kwargs):
 
 class ProjectWorkspaceMixin:
     @extend_schema(responses=GanttEditorSerializer)
-    @action(detail=True, pagination_class=None, methods=["get"], url_path="gantt/dados")
+    @action(detail=True, pagination_class=None, methods=["get"], url_path="gantt/data")
     def gantt_data(self, request, pk=None):
         return Response(editor_data(actor=request.user, project=self.get_object()))
 
     @extend_schema(request=GanttSimulationSerializer, responses=GanttResultSerializer)
-    @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/simular")
+    @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/simulate")
     def gantt_simulate(self, request, pk=None):
         payload = GanttSimulationSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -76,7 +76,7 @@ class ProjectWorkspaceMixin:
         )
 
     @extend_schema(request=ApplyScheduleSerializer, responses=GanttResultSerializer)
-    @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/aplicar")
+    @action(detail=True, pagination_class=None, methods=["post"], url_path="gantt/apply")
     def gantt_apply(self, request, pk=None):
         payload = ApplyScheduleSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -85,17 +85,17 @@ class ProjectWorkspaceMixin:
         )
 
     @extend_schema(responses=WorkspaceSerializer)
-    @action(detail=True, pagination_class=None, methods=["get"], url_path="trabalho")
+    @action(detail=True, pagination_class=None, methods=["get"], url_path="work")
     def workspace(self, request, pk=None):
         return Response(workspace_data(self.get_object(), request.user))
 
     @extend_schema(responses=ProjectOutcomeSerializer)
-    @action(detail=True, pagination_class=None, methods=["get"], url_path="resultados")
+    @action(detail=True, pagination_class=None, methods=["get"], url_path="results")
     def outcomes(self, request, pk=None):
         return Response(outcomes(self.get_object(), request.user))
 
     @extend_schema(request=MoveCardSerializer, responses=WorkspaceSerializer)
-    @action(detail=True, pagination_class=None, methods=["post"], url_path="kanban/mover")
+    @action(detail=True, pagination_class=None, methods=["post"], url_path="kanban/move")
     def move(self, request, pk=None):
         project = self.get_object()
         payload = MoveCardSerializer(data=request.data)
@@ -106,7 +106,7 @@ class ProjectWorkspaceMixin:
         return Response(workspace_data(project, request.user))
 
     @extend_schema(request=SimulationSerializer, responses=SimulationResultSerializer)
-    @action(detail=True, pagination_class=None, methods=["post"], url_path="cronograma/simular")
+    @action(detail=True, pagination_class=None, methods=["post"], url_path="schedule/simulate")
     def simulate(self, request, pk=None):
         payload = SimulationSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -115,7 +115,7 @@ class ProjectWorkspaceMixin:
         )
 
     @extend_schema(request=ApplyScheduleSerializer, responses=SimulationResultSerializer)
-    @action(detail=True, pagination_class=None, methods=["post"], url_path="cronograma/aplicar")
+    @action(detail=True, pagination_class=None, methods=["post"], url_path="schedule/apply")
     def apply(self, request, pk=None):
         payload = ApplyScheduleSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
@@ -124,7 +124,7 @@ class ProjectWorkspaceMixin:
         )
 
     @extend_schema(request=BaselineInputSerializer, responses=ScheduleBaselineSerializer(many=True))
-    @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="linhas-base")
+    @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="baselines")
     def baselines(self, request, pk=None):
         project = self.get_object()
         require_detail(request.user, project)
@@ -143,7 +143,7 @@ class ProjectWorkspaceMixin:
         return Response(ScheduleBaselineSerializer(visible, many=True).data)
 
     @extend_schema(request=DependencySerializer, responses=DependencySerializer(many=True))
-    @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="dependencias")
+    @action(detail=True, pagination_class=None, methods=["get", "post"], url_path="dependencies")
     def dependencies(self, request, pk=None):
         project = self.get_object()
         require_detail(request.user, project)
@@ -168,7 +168,7 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["patch", "delete"],
-        url_path=r"dependencias/(?P<dependency_pk>[0-9a-f-]+)",
+        url_path=r"dependencies/(?P<dependency_pk>[0-9a-f-]+)",
     )
     def dependency_edit(self, request, pk=None, dependency_pk=None):
         instance = get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=self.get_object())
@@ -194,47 +194,47 @@ class ProjectWorkspaceMixin:
             Response(DependencySerializer(obj).data) if request.method != "DELETE" else Response(status=204)
         )
 
-    @extend_schema(request=CycleActionSerializer, responses=RECORD_SERIALIZERS["ciclos"])
+    @extend_schema(request=CycleActionSerializer, responses=RECORD_SERIALIZERS["cycles"])
     @action(
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"ciclos/(?P<cycle_pk>[0-9a-f-]+)/transicao",
+        url_path=r"cycles/(?P<cycle_pk>[0-9a-f-]+)/transition",
     )
     def cycle_transition(self, request, pk=None, cycle_pk=None):
         cycle = get_object_or_404(OKRCycle, pk=cycle_pk, project=self.get_object())
         payload = CycleActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         obj = run(transition_cycle, actor=request.user, cycle=cycle, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["ciclos"](obj).data)
+        return Response(RECORD_SERIALIZERS["cycles"](obj).data)
 
-    @extend_schema(request=CarrySerializer, responses=RECORD_SERIALIZERS["objetivos"])
+    @extend_schema(request=CarrySerializer, responses=RECORD_SERIALIZERS["objectives"])
     @action(
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"objetivos/(?P<objective_pk>[0-9a-f-]+)/transportar",
+        url_path=r"objectives/(?P<objective_pk>[0-9a-f-]+)/carry-forward",
     )
     def carry(self, request, pk=None, objective_pk=None):
         objective = get_object_or_404(OKRObjective, pk=objective_pk, cycle__project=self.get_object())
         payload = CarrySerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         obj = run(carry_objective, actor=request.user, objective=objective, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["objetivos"](obj).data)
+        return Response(RECORD_SERIALIZERS["objectives"](obj).data)
 
-    @extend_schema(request=DecisionSerializer, responses=RECORD_SERIALIZERS["mudancas"])
+    @extend_schema(request=DecisionSerializer, responses=RECORD_SERIALIZERS["changes"])
     @action(
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"mudancas/(?P<change_pk>[0-9a-f-]+)/decidir",
+        url_path=r"changes/(?P<change_pk>[0-9a-f-]+)/decide",
     )
     def decide(self, request, pk=None, change_pk=None):
         change = get_object_or_404(ProjectChange, pk=change_pk, project=self.get_object())
         payload = DecisionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         obj = run(decide_change, actor=request.user, change=change, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["mudancas"](obj).data)
+        return Response(RECORD_SERIALIZERS["changes"](obj).data)
 
 
 def record_endpoint(kind, *, detail=False):
@@ -278,7 +278,7 @@ def record_endpoint(kind, *, detail=False):
                 serializer_class(instance, context={"request": request}).data, status=200 if detail else 201
             )
         records = list(queryset)
-        if kind == "contribuicoes":
+        if kind == "contributions":
             records = [obj for obj in records if can_view_task(request.user, obj.task)]
         if kind == "check-ins":
             records = [
@@ -306,7 +306,7 @@ def record_endpoint(kind, *, detail=False):
     return action(
         detail=True,
         pagination_class=None,
-        methods=(["patch", "delete"] if kind in {"calendario", "contribuicoes"} else ["patch"])
+        methods=(["patch", "delete"] if kind in {"calendar", "contributions"} else ["patch"])
         if detail
         else ["get", "post"],
         url_path=path,

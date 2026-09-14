@@ -1,6 +1,6 @@
 {% load i18n %}
-<form action="{% url 'set-language' %}" method="post" class="language-selector">
-  {% csrf_token %}
+<form action="{% url 'set-language' %}" method="post" class="language-selector"{% if request.resolver_match.namespace == 'public' and not request.user.is_authenticated %} data-csrf-url="{% url 'csrf-token' %}"{% endif %}>
+  {% if request.resolver_match.namespace != 'public' or request.user.is_authenticated %}{% csrf_token %}{% endif %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <label for="language-select">{% translate "Language" %}</label>
   <select id="language-select" name="language" class="ui-select">
@@ -9,4 +9,5 @@
     {% for code, name in available_languages %}<option value="{{ code }}" {% if locale_preference != 'default' and current_language == code %}selected{% endif %}>{{ name }}</option>{% endfor %}
   </select>
   <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% translate "Apply" %}</button>
+  <p role="alert" data-language-error hidden>{% translate "Unable to change language. Please try again." %}</p>
 </form>

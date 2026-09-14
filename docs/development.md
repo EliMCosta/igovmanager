@@ -1,17 +1,16 @@
-# Desenvolvimento e testes
+# Development and testing
 
-## Pré-requisitos
+## Prerequisites
 
-- Python 3.13 ou 3.14.
-- `uv` compatível com o arquivo `uv.lock`.
-- Node.js 22 ou posterior e npm.
-- PostgreSQL 15 para executar a aplicação; os testes usam SQLite em memória.
+- Python 3.13 or 3.14 and a version of uv compatible with `uv.lock`.
+- Node.js 22 or later and npm.
+- PostgreSQL 15 for application execution; the default tests use in-memory SQLite.
 
-Todo comando Python deve usar o ambiente virtual do projeto em `.venv`.
+Run all Python commands through the project virtual environment in `.venv`.
 
-## Preparação
+## Setup
 
-Instale as dependências bloqueadas e gere os ativos locais:
+Install locked dependencies and build local assets:
 
 ```bash
 uv sync --frozen
@@ -19,54 +18,49 @@ npm ci
 npm run build
 ```
 
-Para executar o Django fora dos contêineres, disponibilize um PostgreSQL e configure ao menos:
+To run Django outside containers, provide PostgreSQL and configure the process:
 
 ```bash
 export POSTGRES_HOST=127.0.0.1
 export POSTGRES_DB=govtic
 export POSTGRES_USER=govtic
-export POSTGRES_PASSWORD='senha-local'
-export DJANGO_SECRET_KEY='chave-local-de-desenvolvimento'
+export POSTGRES_PASSWORD='local-password'
+export DJANGO_SECRET_KEY='local-development-signing-key'
 ./.venv/bin/python manage.py migrate
 ./.venv/bin/python manage.py runserver
 ```
 
-Em outro terminal, com as mesmas variáveis:
+Run the worker in another terminal with the same environment:
 
 ```bash
 ./.venv/bin/python manage.py runworker
 ```
 
-`DJANGO_DEBUG` assume `true` somente no desenvolvimento. Nunca exponha essa configuração em uma rede não confiável.
+Use `DJANGO_DEBUG=true` only for development on a trusted network.
 
-## Testes
+## Tests
 
-O `pytest` carrega `config.test_settings`, usa SQLite em memória e não depende de planilhas ou serviços externos:
+Pytest loads `config.test_settings`, uses in-memory SQLite, and does not require institutional spreadsheets or external services:
 
 ```bash
 ./.venv/bin/python -m pytest
-```
-
-Cobertura com linhas ausentes:
-
-```bash
 ./.venv/bin/python -m pytest \
   --cov=core --cov=governance --cov=compliance --cov=work --cov=integrations \
   --cov-report=term-missing:skip-covered
 ```
 
-As integrações GLPI são verificadas com clientes simulados. Testes de carga em `tests/load/` usam k6 e devem apontar apenas para ambientes autorizados.
+GLPI unit tests use simulated clients. Load tests in `tests/load/` use k6 and must target authorized environments.
 
-Há também configuração para regressões em PostgreSQL em `config.postgres_test_settings`. Ela exige `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_TEST_DB`, com nome iniciado por `test_govtic_`. Use um banco de testes descartável e selecione essa configuração com `--ds=config.postgres_test_settings` no pytest. Isso permite validar garantias que SQLite não reproduz, como triggers e travas concorrentes.
+PostgreSQL regressions use `config.postgres_test_settings`. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_TEST_DB` with a name starting with `test_govtic_`; select `--ds=config.postgres_test_settings`. Use a disposable database. These tests cover triggers and concurrent locking that SQLite cannot reproduce.
 
-## Verificações antes de enviar uma mudança
+## Checks before submitting a change
 
 ```bash
 ./.venv/bin/ruff check .
 ./.venv/bin/ruff format --check .
-./.venv/bin/python manage.py makemigrations --check --dry-run
-DJANGO_TEST_SQLITE=true ./.venv/bin/python manage.py check
-DJANGO_TEST_SQLITE=true ./.venv/bin/python manage.py spectacular \
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py check
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py spectacular \
   --validate --file /tmp/govtic-openapi.yaml
 UV_CACHE_DIR=/tmp/govtic-uv-cache uv lock --check --offline
 npm run build
@@ -74,21 +68,21 @@ npm ls --all
 sh -n deploy/start-web.sh deploy/backup.sh deploy/restore.sh
 ```
 
-O check de implantação deve usar valores descartáveis e configuração equivalente à produção:
+Deployment checks require disposable values and production-equivalent configuration, including the credential encryption and telemetry settings required by `.env.example`:
 
 ```bash
 DJANGO_DEBUG=false \
-DJANGO_SECRET_KEY='chave-descartavel-comprida-para-o-check' \
-POSTGRES_PASSWORD='senha-descartavel' \
+DJANGO_SECRET_KEY='long-disposable-signing-key-for-deployment-checks' \
+POSTGRES_PASSWORD='disposable-password' \
 DJANGO_ALLOWED_HOSTS='govtic.example' \
 DJANGO_CSRF_TRUSTED_ORIGINS='https://govtic.example' \
 DJANGO_SECURE_SSL_REDIRECT=true \
 ./.venv/bin/python manage.py check --deploy
 ```
 
-## Migrações
+## Migrations
 
-Depois de alterar modelos:
+After changing models:
 
 ```bash
 ./.venv/bin/python manage.py makemigrations
@@ -96,26 +90,40 @@ Depois de alterar modelos:
 ./.venv/bin/python -m pytest
 ```
 
-Migrações PostgreSQL específicas devem proteger seu código com verificação de `schema_editor.connection.vendor`, para que a suíte SQLite continue executável. Não altere migrações já liberadas; acrescente uma nova migração.
+Guard PostgreSQL-specific migration operations with `schema_editor.connection.vendor` so SQLite tests remain executable. Add forward migrations; do not rewrite released migrations.
 
-## Ativos web
+## English source language and translations
 
-`npm run build` compila `frontend/app.css` com Tailwind CSS v4 em `static/css/govtic.css` e copia versões bloqueadas de HTMX, Cytoscape, Frappe Gantt, Floating UI e IBM Plex Sans para `static/vendor/`. Use `npm run watch:css` durante o desenvolvimento ou `npm run build:css` para recompilar somente o CSS. O build procura classes completas nos templates, módulos Python e JavaScript; não construa nomes de utilitários por concatenação. O Dockerfile inclui essas fontes no estágio Node antes da compilação e copia o CSS resultante para a imagem final. Não use CDN: a política de conteúdo permite scripts apenas da própria origem.
+English is canonical for source strings, identifiers, maintained documentation, and fixed URL paths. Keep user-facing strings in gettext/`gettext_lazy`, template translation tags, or JavaScript gettext. Portuguese and Spanish remain translated interfaces; language preferences do not change routes.
 
-### Sistema de design
+After editing source messages, update and compile both catalogs:
 
-Os tokens vivem em `frontend/tokens.css`: escalas de cor `--gov-{neutral,primary,success,warning,danger,info,violet}-{50…900}` com aliases semânticos (`--gov-ink`, `--gov-muted`, `--gov-bg`, `--gov-surface`, `--gov-border`, `--gov-hover`, `--gov-selected`…) remapeados no tema escuro (`[data-theme=dark]`); espaçamento `--gov-space-1…12`; tipografia `--gov-text-xs…3xl`/`--gov-font-*`/`--gov-leading-*`; elevação `--gov-elevation-1…4`; camadas `--gov-z-*`; movimento `--gov-dur-*`/`--gov-ease-*`. Use sempre os tokens em vez de valores brutos. A densidade compacta é controlada por `[data-density=compact]` (altura de controles e preenchimento de tabelas); tema claro/escuro/sistema e densidade são escolha do usuário no painel de Preferências (`static/js/theme.js`, API `window.govticTheme`).
+```bash
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemessages -d djangojs -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
+DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py compilemessages
+```
 
-Componentes em `frontend/components.css`: `.page-header` (cabeçalho de página com eyebrow/descrição/ações), `.ui-table` com `.ui-table-sticky`, `.ui-sort-link`+`th[aria-sort]`, `tr.is-selected`, `.ui-cell-numeric`/`.ui-cell-actions`, `.ui-bulk-bar`, diálogos nativos `dialog.ui-dialog` (+`.ui-dialog-drawer`) acionados por `static/js/dialog.js` (`[data-dialog-open]`/`[data-dialog-close]`), toasts (`window.govticToast` ou cabeçalho HTMX `HX-Trigger: {"govticToast": …}`), `.ui-skeleton`, `.ui-chip`, `.ui-avatar`, `.metric-delta`, estados vazios padronizados (`templates/management/_empty_state.html`). Ícones são símbolos do sprite `static/img/icons.svg` (estilo traço, viewBox 24). Listas seguem o padrão dos exemplares (`task_list.html`, `project_list.html`): page-header, chips de filtros ativos, tabela sticky, células numéricas e estado vazio compartilhado. Detalhes usam `.detail-layout` (conteúdo + rail de resumo ≥1200px). O plano de redesign completo e o mapa de lacunas estão em `docs/ui-ux-redesign-plan.md`.
+Review new and fuzzy messages rather than accepting guessed translations. Preserve historical migrations, original-value lookup tables, existing record slugs, stored enum codes, user content, and official names. Localized assertions and explicit language fixtures may contain Portuguese or Spanish. Route tests cover English URLs in all supported locales.
 
-## API
+## Web assets
 
-Com uma sessão autenticada, a documentação interativa fica em `/api/v1/docs/`. Para detectar divergência entre serializers, rotas e OpenAPI, mantenha o comando `spectacular --validate` no ciclo de revisão.
+`npm run build` compiles `frontend/app.css` with Tailwind CSS v4 into `static/css/govtic.css` and copies locked HTMX, Cytoscape, Frappe Gantt, Floating UI, and IBM Plex Sans assets into `static/vendor/`. Use `npm run watch:css` while developing or `npm run build:css` for CSS alone. Use complete utility class names in templates, Python, and JavaScript; concatenated names cannot be reliably extracted. The Dockerfile builds assets in its Node stage and copies them into the final image. Do not use CDNs: CSP allows scripts only from the application origin.
 
-## Gate de release e regressões operacionais
+### Design system
 
-`deploy/release_check.sh` executa a suíte completa, regressões PostgreSQL, Ruff, deriva de migrações, validação OpenAPI, ativos, auditoria das dependências Python/npm, scan das imagens de aplicação/PostgreSQL/nginx/Restic com Trivy e preflight operacional. Informe `GOVTIC_IMAGE`, `TRIVY_IMAGE` por digest e `GOVTIC_ENV_FILE` apontando para uma homologação isolada já inicializada/migrada com a imagem candidata. Configure também `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_TEST_DB=test_govtic_release` para um servidor descartável, separado da homologação. Baixe previamente todas as imagens selecionadas pelo Compose e a imagem Restic. O scanner roda em Podman sobre um arquivo de imagem exportado pelo Podman, sem montar o socket do host. O script não publica imagens nem cria commits. Findings de segurança interrompem a liberação e precisam de correção ou decisão explícita fora do script; não há bypass silencioso.
+`frontend/tokens.css` defines color scales `--gov-{neutral,primary,success,warning,danger,info,violet}-{50…900}`, semantic aliases such as `--gov-ink`, `--gov-muted`, `--gov-bg`, `--gov-surface`, `--gov-border`, `--gov-hover`, and `--gov-selected`, and their `[data-theme=dark]` overrides. It also defines spacing `--gov-space-1…12`, typography `--gov-text-xs…3xl`/`--gov-font-*`/`--gov-leading-*`, elevation `--gov-elevation-1…4`, layers `--gov-z-*`, and motion `--gov-dur-*`/`--gov-ease-*`. Use tokens instead of raw values. `[data-density=compact]` controls control heights and table padding. Users choose light/dark/system theme and density in Preferences through `static/js/theme.js` and `window.govticTheme`.
 
-As regressões de produção ficam em `tests/test_production_readiness.py` e `tests/test_production_postgres.py`. Execute o segundo somente contra PostgreSQL descartável com `config.postgres_test_settings`: o teste provisiona um papel temporário e verifica INSERT permitido, UPDATE/DELETE/TRUNCATE/DDL negados e concorrência da cadeia de auditoria. Os modelos históricos de migração continuam sem instrumentação de escrita; os modelos ativos auditados usam transações nas gravações normais e em lote.
+`frontend/components.css` provides `.page-header`, sticky `.ui-table`, sortable headers, selected rows, numeric/action cells, bulk action bars, native `dialog.ui-dialog` and drawer variants, toasts, skeletons, chips, avatars, and metric deltas. `static/js/dialog.js` handles `[data-dialog-open]`/`[data-dialog-close]`; toast entry points are `window.govticToast` and the HTMX `HX-Trigger` event `govticToast`. Empty states use `templates/management/_empty_state.html`. Icons come from the 24-unit stroke sprite `static/img/icons.svg`.
 
-A instrumentação OpenTelemetry fica desabilitada por padrão no desenvolvimento (`OTEL_SDK_DISABLED=true`). Produção exige habilitação e configuração HTTPS válida. Teste exportadores em um coletor isolado, incluindo indisponibilidade, privacidade dos payloads e inicialização de múltiplos workers Gunicorn.
+Follow `task_list.html` and `project_list.html` for page headers, active filter chips, sticky tables, numeric cells, and empty states. Detail pages use `.detail-layout` with a summary rail at widths of at least 1200px. See [the UI redesign plan](ui-ux-redesign-plan.md).
+
+## API and release checks
+
+Authenticated API documentation is at `/api/v1/docs/`. Keep `spectacular --validate` in the review cycle to detect serializer, route, and schema drift.
+
+`deploy/release_check.sh` runs the full suite, PostgreSQL regressions, Ruff, migration drift, OpenAPI validation, asset builds, Python/npm dependency audits, Trivy scans of application/PostgreSQL/Nginx/Restic images, and operational preflight. Supply `GOVTIC_IMAGE`, `TRIVY_IMAGE` by digest, and `GOVTIC_ENV_FILE` for an isolated, initialized and migrated acceptance installation using the candidate image. Configure the PostgreSQL test variables separately with `POSTGRES_TEST_DB=test_govtic_release` against a disposable server. Download all Compose and Restic images first. Trivy runs in Podman against an exported image archive without mounting the host socket. The script neither publishes images nor creates commits. Security findings stop release and require correction or an explicit decision outside the script.
+
+Operational regressions live in `tests/test_production_readiness.py` and `tests/test_production_postgres.py`. Run the latter only on disposable PostgreSQL: it creates a temporary role and tests allowed INSERT, denied UPDATE/DELETE/TRUNCATE/DDL, and audit-chain concurrency. Historical migration models remain uninstrumented; active audited models use transactions for normal and bulk writes.
+
+OpenTelemetry is disabled by default in development (`OTEL_SDK_DISABLED=true`). Production requires enabled telemetry and valid HTTPS configuration. Test exporters against an isolated collector, including collector outages, payload privacy, and multiple Gunicorn worker initialization.

@@ -110,7 +110,7 @@ def bind_management_unit_scope(request) -> None:
     request.management_unit_scope = None
     request.user._management_unit_scope = None
     setattr(request.user, MANAGEMENT_UNIT_SCOPE_ATTR, "")
-    if not request.user.is_authenticated or not request.path.startswith("/gestao/"):
+    if not request.user.is_authenticated or not request.path.startswith("/management/"):
         return
 
     selected_id = str(request.session.get(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, "") or "")

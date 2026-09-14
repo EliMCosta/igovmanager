@@ -17,8 +17,8 @@ from django.views.i18n import JavaScriptCatalog
 
 @pytest.fixture
 def action_pages():
-    request = RequestFactory().get("/gestao/")
-    request.resolver_match = resolve("/gestao/")
+    request = RequestFactory().get("/management/")
+    request.resolver_match = resolve("/management/")
     request.user = AnonymousUser()
     key = "00000000-0000-0000-0000-000000000001"
     common = {"request": request, "csrf_token": "action-test-token"}

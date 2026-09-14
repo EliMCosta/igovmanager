@@ -3,8 +3,8 @@ const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 
 for (const width of [1440, 768, 390]) {
-  test(`configurações e responsáveis do projeto — ${width}px`, async ({ browser }, testInfo) => {
-    test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, 'Requer banco isolado e project-workspace.seed.py');
+  test(`project configuration and owners — ${width}px`, async ({ browser }, testInfo) => {
+    test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, 'Requires an isolated database and project-workspace.seed.py');
     const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, 'utf8'));
     const baseURL = process.env.ACCEPTANCE_BASE_URL;
     const context = await browser.newContext({ baseURL, viewport: { width, height: 1000 }, locale: 'pt-BR', reducedMotion: 'reduce' });
@@ -12,9 +12,9 @@ for (const width of [1440, 768, 390]) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const base = `/gestao/projetos/${fixture.project}`;
+    const base = `/management/projects/${fixture.project}`;
     try {
-      await page.goto(`${base}/editar/`);
+      await page.goto(`${base}/edit/`);
       await expect(page.locator('h2').filter({ hasText: /^Configurações do projeto$/ })).toBeVisible();
       await expect(page.locator('select[name=products] option:checked')).toContainText(fixture.owner_name);
       await page.locator('select[name=approach]').selectOption('SCRUM');
@@ -51,7 +51,7 @@ for (const width of [1440, 768, 390]) {
       await page.locator('input[name=okr_enabled]').check();
       await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
-      await page.goto(`${base}/visoes/equipe/`);
+      await page.goto(`${base}/views/team/`);
       await expect(page.locator('table').last().locator('tr').filter({ hasText: fixture.owner_name })).toHaveCount(1);
       await page.screenshot({ path: testInfo.outputPath('team.png'), fullPage: true });
       expect(errors).toEqual([]);
@@ -61,8 +61,8 @@ for (const width of [1440, 768, 390]) {
         const ownerPage = await ownerContext.newPage();
         await ownerPage.goto(`${base}/`);
         await expect(ownerPage.locator('[data-project-tabs]')).toBeVisible();
-        await expect(ownerPage.locator(`[data-project-tabs] a[href="${base}/editar/"]`)).toHaveCount(0);
-        const response = await ownerPage.goto(`${base}/editar/`);
+        await expect(ownerPage.locator(`[data-project-tabs] a[href="${base}/edit/"]`)).toHaveCount(0);
+        const response = await ownerPage.goto(`${base}/edit/`);
         expect(response.status()).toBe(403);
       } finally {
         await ownerContext.close();

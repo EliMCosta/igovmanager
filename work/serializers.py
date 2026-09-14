@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -80,7 +81,7 @@ class TaskAttachmentSerializer(serializers.ModelSerializer):
         if not obj.available:
             return ""
         request = self.context.get("request")
-        path = f"/api/v1/tarefas/{obj.task_id}/anexos/{obj.pk}/download/"
+        path = reverse("task-attachment-download", kwargs={"pk": obj.task_id, "attachment_pk": obj.pk})
         return request.build_absolute_uri(path) if request else path
 
 

@@ -161,7 +161,7 @@ class ProjectScrumMixin:
         return Response(serializer_class(obj).data, status=200 if record_pk else 201)
 
     @extend_schema(request=ScrumActionSerializer, responses=ScrumDataSerializer)
-    @action(detail=True, methods=["post"], url_path="scrum/acoes")
+    @action(detail=True, methods=["post"], url_path="scrum/actions")
     def scrum_actions(self, request, pk=None):
         payload = ScrumActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)

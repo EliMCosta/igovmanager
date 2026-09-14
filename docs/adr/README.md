@@ -1,10 +1,10 @@
-# Registros de decisão arquitetural
+# Architecture decision records
 
-| ADR | Estado | Decisão |
+| ADR | Status | Decision |
 | --- | --- | --- |
-| [0001](0001-monolito-modular-django-postgresql.md) | Aceito | Monólito modular Django com PostgreSQL. |
-| [0002](0002-fila-duravel-no-postgresql.md) | Aceito | Fila durável e agendamento no PostgreSQL. |
-| [0003](0003-topologia-com-fecho-transitivo.md) | Aceito | Lista de adjacência com fecho transitivo materializado. |
-| [0004](0004-publicacao-por-snapshots-imutaveis.md) | Aceito | Portal alimentado por snapshots aprovados e imutáveis. |
+| [0001](0001-modular-django-postgresql-monolith.md) | Accepted | Modular Django monolith with PostgreSQL. |
+| [0002](0002-durable-postgresql-queue.md) | Accepted | Durable queue and scheduling in PostgreSQL. |
+| [0003](0003-topology-transitive-closure.md) | Accepted | Adjacency list with materialized transitive closure. |
+| [0004](0004-immutable-publication-snapshots.md) | Accepted | Public portal backed by approved, immutable snapshots. |
 
-Novas decisões usam o próximo número disponível. Para substituir uma decisão, crie outro ADR e marque o anterior como substituído, preservando o histórico.
+Use the next available number for new decisions. To supersede a decision, create another ADR and mark the earlier one superseded while preserving its history.

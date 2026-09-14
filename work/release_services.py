@@ -2,6 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -37,7 +38,7 @@ def project_release_rows(actor, project_ids):
             ),
             "id": str(stage.pk),
             "title": str(stage),
-            "url": f"/gestao/releases/registros/etapas/{stage.pk}/",
+            "url": reverse("management:release-record", kwargs={"kind": "stages", "pk": stage.pk}),
             "start": stage.planned_start.isoformat(),
             "start_label": str(localized_date(timezone.localtime(stage.planned_start))),
             "end": stage.planned_end.isoformat(),
@@ -91,7 +92,7 @@ def reconcile_release_tasks():
                 assignee_id=release.owner_id,
                 description=next_stage.blocker or str(next_stage) if next_stage else release.title,
                 domain="releases",
-                source_url=f"/gestao/releases/{release.pk}/",
+                source_url=reverse("management:release-detail", kwargs={"pk": release.pk}),
                 due_date=timezone.localdate(next_stage.planned_start) if next_stage else None,
                 snapshot={"release": str(release.pk)},
             )

@@ -256,12 +256,12 @@ def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
     assert response.status_code == 200
     assert item.control.title in response.content.decode()
     response = client.post(
-        f"/api/v1/governanca/planejamento/compromissos-gestao/{commitment.pk}/copiar-controles/",
+        f"/api/v1/governance/planning/management-commitments/{commitment.pk}/copy-controls/",
         {"controls": [str(item.control_id)], "rationale": "Seleção do ciclo"},
         content_type="application/json",
     )
     assert response.status_code == 200, response.content
-    response = client.get(f"/api/v1/governanca/planejamento/pdca/{revision.pk}/")
+    response = client.get(f"/api/v1/governance/planning/pdca/{revision.pk}/")
     assert response.status_code == 200, response.content
     assert response.json()["coverage"][0]["authorized"] is False
 
@@ -459,7 +459,7 @@ def test_next_revision_receives_improvements_for_new_decision(planning_case, cat
     with pytest.raises(ValidationError, match="destinação com justificativa"):
         proposal.delete()
     client.force_login(manager)
-    delete_url = reverse("management:planning-content-delete", args=["proposta-melhoria", proposal.pk])
+    delete_url = reverse("management:planning-content-delete", args=["improvement-proposal", proposal.pk])
     response = client.get(
         reverse("management:planning-cycle-detail", args=[revision.plan.cycle_id]),
         {"revision": str(next_revision.pk), "tab": "plan", "section": "actions"},
@@ -510,7 +510,7 @@ def test_commitment_scope_and_pdca_api_isolate_units(
     another = OrganizationUnit.objects.create(code="OUTSIDE", name="Outra unidade")
     outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=another)
     client.force_login(outsider)
-    response = client.get(f"/api/v1/governanca/planejamento/pdca/{revision.pk}/")
+    response = client.get(f"/api/v1/governance/planning/pdca/{revision.pk}/")
     assert response.status_code == 404
 
 

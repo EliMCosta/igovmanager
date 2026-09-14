@@ -31,9 +31,9 @@ urlpatterns = [
     ),
     path("admin/", admin.site.urls),
     path("", include("governance.public_urls")),
-    path("gestao/conformidade/", include("compliance.urls")),
-    path("gestao/", include("governance.management_urls")),
-    path("conta/", include("core.urls")),
+    path("management/compliance/", include("compliance.urls")),
+    path("management/", include("governance.management_urls")),
+    path("account/", include("core.urls")),
     path(
         "api/v1/schema/",
         SpectacularAPIView.as_view(permission_classes=[IsAuthenticated]),
@@ -44,8 +44,8 @@ urlpatterns = [
         SpectacularSwaggerView.as_view(url_name="api-schema", permission_classes=[IsAuthenticated]),
         name="api-docs",
     ),
-    path("api/v1/conformidade/", include("compliance.api_urls")),
+    path("api/v1/compliance/", include("compliance.api_urls")),
     path("api/v1/", include("work.api_urls")),
     path("api/v1/", include("governance.api_urls")),
-    path("api/v1/integracoes/", include("integrations.urls")),
+    path("api/v1/integrations/", include("integrations.urls")),
 ]

@@ -24,7 +24,7 @@ def _wait() -> None:
                     return
         except LDAPException:
             time.sleep(0.5)
-    raise SystemExit("OpenLDAP não respondeu em ldap://127.0.0.1:10389")
+    raise SystemExit("OpenLDAP did not respond at ldap://127.0.0.1:10389")
 
 
 def _parse_ldif(text: str) -> list[tuple[str, list[str], dict[str, list[str]]]]:
@@ -61,7 +61,7 @@ def load() -> None:
             if connection.add(dn, object_classes, attributes):
                 continue
             if connection.result.get("result") != ALREADY_EXISTS:
-                raise SystemExit(f"Falha ao carregar {dn}: {connection.result}")
+                raise SystemExit(f"Failed to load {dn}: {connection.result}")
 
 
 if __name__ == "__main__":

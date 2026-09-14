@@ -105,7 +105,7 @@ def test_scrum_move_requires_a_destination_outside_current_delivery(project_setu
         actor=actor, project=project, assignee=actor, title="Outro destino", structure_type="PACKAGE"
     )
     client.force_login(actor)
-    url = reverse("project-detail", args=[project.pk]) + "scrum/acoes/"
+    url = reverse("project-detail", args=[project.pk]) + "scrum/actions/"
     payload = {"operation": "unlink_task", "item": str(item.pk), "task": str(task.pk)}
     assert client.post(url, payload, content_type="application/json").status_code == 400
     assert (
@@ -199,7 +199,7 @@ def test_forms_and_api_require_valid_project_groups(project_setup, client):  # n
     assert form.fields["parent"].initial.pk == delivery.pk
     client.force_login(actor)
     payload = {"project": str(project.pk), "assignee": actor.pk, "title": "Tarefa pela API"}
-    created = client.post("/api/v1/tarefas/", payload, content_type="application/json")
+    created = client.post("/api/v1/tasks/", payload, content_type="application/json")
     assert created.status_code == 201, created.content
     assert created.json()["parent"] == str(delivery.pk)
     package = create_task(
@@ -211,8 +211,8 @@ def test_forms_and_api_require_valid_project_groups(project_setup, client):  # n
         structure_type="PACKAGE",
     )
     invalid = {**payload, "structure_type": "PACKAGE", "parent": str(package.pk)}
-    assert client.post("/api/v1/tarefas/", invalid, content_type="application/json").status_code == 400
+    assert client.post("/api/v1/tasks/", invalid, content_type="application/json").status_code == 400
     create_task(actor=actor, project=project, assignee=actor, title="Outra entrega", structure_type="PACKAGE")
-    assert client.post("/api/v1/tarefas/", payload, content_type="application/json").status_code == 400
+    assert client.post("/api/v1/tasks/", payload, content_type="application/json").status_code == 400
     form = TaskForm(actor=actor, project=project, data={**payload, "structure_type": "PACKAGE"})
     assert not form.fields["parent"].queryset.filter(pk=package.pk).exists()

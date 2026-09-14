@@ -35,9 +35,8 @@ def glpi_webhook(request: HttpRequest, connection_id, subscription_id=None) -> H
         security_event("WEBHOOK_REJECTED", request=request, reason=reason, status=status)
         return JsonResponse({"error": message}, status=status)
 
-    # Sem o desafio GET de outras convenções (Slack/Twitter): ele devolvia
-    # HMAC(secret, dados_do_chamador) sem autenticação e virava oráculo de
-    # assinatura para este mesmo POST. O GLPI 11 não o utiliza.
+    # No GET challenge: it returned HMAC(secret, caller_data) without authentication,
+    # creating a signing oracle for this POST endpoint. GLPI 11 does not use it.
     timestamp = request.headers.get("X-GLPI-Timestamp", "")
     if not timestamp:
         return rejected(gettext("Missing Timestamp."), "missing_timestamp", 400)

@@ -93,7 +93,7 @@ class PlanningCommitmentViewSet(PlanningPlanContentViewSet):
         )
 
     @extend_schema(request=CopySerializer, responses=CopyResultSerializer)
-    @action(detail=True, methods=["post"], url_path="copiar-controles")
+    @action(detail=True, methods=["post"], url_path="copy-controls")
     def copy_controls(self, request, pk=None):
         item = self.get_object()
         values = CopySerializer(data=request.data)
@@ -179,7 +179,7 @@ class PlanningAuthorizationViewSet(PlanningActionAccessMixin, viewsets.ModelView
             raise serializers.ValidationError(exc.messages) from exc
 
     @extend_schema(request=AuthorizationDecisionSerializer, responses=AuthorizationSerializer)
-    @action(detail=True, methods=["post"], url_path="deliberar")
+    @action(detail=True, methods=["post"], url_path="decide")
     def decide(self, request, pk=None):
         values = AuthorizationDecisionSerializer(data=request.data)
         values.is_valid(raise_exception=True)
@@ -274,7 +274,7 @@ class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSe
         self._save(serializer)
 
     @extend_schema(request=VerificationSerializer, responses=ImprovementSerializer)
-    @action(detail=True, methods=["post"], url_path="verificar")
+    @action(detail=True, methods=["post"], url_path="verify")
     def verify(self, request, pk=None):
         values = VerificationSerializer(data=request.data)
         values.is_valid(raise_exception=True)

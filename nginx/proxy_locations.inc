@@ -17,12 +17,12 @@ location /static/ {
     add_header Cache-Control "public, no-cache";
 }
 
-location ~ ^/indicadores(?:/|$) {
+location ~ ^/indicators(?:/|$) {
     add_header Cache-Control "no-store" always;
     return 404;
 }
 
-location ~ ^/(servicos|processos|fornecedores|contratos|documentos-direcionadores|planejamento|governanca)(/.*)?$|^/contratos-publicados\.csv$ {
+location ~ ^/(services|processes|suppliers|contracts|guiding-documents|planning|governance)(/.*)?$|^/published-contracts\.csv$ {
     limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
@@ -56,7 +56,7 @@ location = / {
     add_header X-Cache-Status $upstream_cache_status always;
 }
 
-location ~ ^/(conta/entrar|admin/login)/$ {
+location ~ ^/(account/login|admin/login)/$ {
     limit_req zone=auth_limit burst=10 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;

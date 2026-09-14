@@ -917,15 +917,15 @@ def test_pagination_distinguishes_current_page_from_disabled_controls():
 
     grouped_request = _request_for(
         "compliance:finding-list",
-        query={"internos": 2, "externos": 3},
+        query={"internal_page": 2, "external_page": 3},
     )
     grouped_body = render_to_string(
         "management/_pagination.html",
-        {"page": page, "page_parameter": "internos"},
+        {"page": page, "page_parameter": "internal_page"},
         request=grouped_request,
     )
-    assert "?internos=1&amp;externos=3" in grouped_body
-    assert "?internos=3&amp;externos=3" in grouped_body
+    assert "?internal_page=1&amp;external_page=3" in grouped_body
+    assert "?internal_page=3&amp;external_page=3" in grouped_body
 
 
 def test_every_generic_form_render_declares_a_deterministic_cancel_destination():
@@ -966,7 +966,9 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
 )
 def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
     sidebar = _sidebar(_render_management_base(route))
-    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split("</details>", 1)[0]
+    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split("</details>", 1)[
+        0
+    ]
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
         "Documentos direcionadores",
@@ -977,14 +979,14 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
     assert branch.count('aria-current="page"') == 1
     assert f'href="{reverse(route)}"' in branch
     assert "Visão da governança" not in sidebar
-    assert 'href="/gestao/governanca/"' not in sidebar
+    assert 'href="/management/governance/"' not in sidebar
 
 
 @pytest.mark.django_db
 def test_removed_governance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
-    assert client.get("/gestao/governanca/").status_code == 404
+    assert client.get("/management/governance/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("management:governance-dashboard")
 
@@ -993,7 +995,7 @@ def test_removed_governance_dashboard_address_returns_not_found(client):
 def test_removed_compliance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
-    assert client.get("/gestao/conformidade/").status_code == 404
+    assert client.get("/management/compliance/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("compliance:compliance-dashboard")
 

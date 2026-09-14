@@ -21,10 +21,10 @@ def main():
     from work.services import create_project
 
     if not settings.DATABASES["default"]["NAME"].startswith("govtic_projects_ppm_"):
-        raise RuntimeError("Use um banco PPM de aceitação isolado.")
+        raise RuntimeError("Use an isolated PPM acceptance database.")
     suffix = uuid4().hex[:8]
     actor = get_user_model().objects.create_user(username=f"ppm.browser.{suffix}")
-    role = AccessRole.objects.create(code=f"PPM_BROWSER_{suffix}", name="Gestor PPM de aceitação")
+    role = AccessRole.objects.create(code=f"PPM_BROWSER_{suffix}", name="PPM acceptance manager")
     role.capabilities.add(
         *Capability.objects.filter(
             code__in={
@@ -46,12 +46,12 @@ def main():
             actor=actor,
             code=f"PPM-{suffix}-{n}",
             title=title,
-            description="Aceitação",
+            description="Acceptance",
             manager=actor,
             planned_start=today,
             planned_end=today + timedelta(days=90),
         )
-        for n, title in enumerate(("Modernização do atendimento", "Integração de serviços"), 1)
+        for n, title in enumerate(("Service modernization", "Service integration"), 1)
     ]
     for project in projects:
         delivery = project.tasks.get()
@@ -60,7 +60,7 @@ def main():
             parent=delivery,
             assignee=actor,
             created_by=actor,
-            title="Preparar integração",
+            title="Prepare integration",
             structure_type="ACTIVITY",
             start_date=today,
             due_date=today + timedelta(days=15),
@@ -70,7 +70,7 @@ def main():
             parent=delivery,
             assignee=actor,
             created_by=actor,
-            title="Homologação",
+            title="Acceptance testing",
             structure_type="MILESTONE",
             start_date=today + timedelta(days=15),
             due_date=today + timedelta(days=15),
@@ -79,7 +79,7 @@ def main():
             project=project,
             assignee=actor,
             created_by=actor,
-            title="Entrega sem programação",
+            title="Unscheduled delivery",
             structure_type="PACKAGE",
         )
     client = Client()

@@ -44,7 +44,7 @@ def test_direct_assignment_requires_exact_capability(client, unit, user_factory,
         if interface == "create":
             return create_task(**values, assignee=reader)
         if interface == "api":
-            return client.post(f"/api/v1/tarefas/{task.pk}/assign/", {"assignee": reader.pk})
+            return client.post(f"/api/v1/tasks/{task.pk}/assign/", {"assignee": reader.pk})
         return assign_task(actor=manager, task=task, assignee=reader)
 
     before = Task.objects.count()
@@ -141,7 +141,7 @@ def test_api_adds_institutional_project_member_without_optional_unit(client, use
     member = user_factory(role=Role.VIEWER)
     project = make_project(admin)
     client.force_login(admin)
-    response = client.post(f"/api/v1/projetos/{project.pk}/equipe/", {"user": member.pk})
+    response = client.post(f"/api/v1/projects/{project.pk}/team/", {"user": member.pk})
     assert response.status_code == 201
     assert ProjectMember.objects.get(project=project, user=member).unit is None
 
@@ -173,7 +173,7 @@ def test_attachment_rejects_malformed_comment_without_writes(client, user_factor
     task = create_task(actor=owner, assignee=owner, title="Anexo com comentário")
     client.force_login(owner)
     url = (
-        f"/api/v1/tarefas/{task.pk}/anexos/"
+        f"/api/v1/tasks/{task.pk}/attachments/"
         if interface == "api"
         else reverse("management:task-attachment-add", args=[task.pk])
     )
@@ -195,23 +195,23 @@ def test_task_api_lifecycle_checklist_comments_and_attachments(client, user_fact
     owner = user_factory(role=Role.ADMIN)
     grant_work_management(owner)
     client.force_login(owner)
-    response = client.post("/api/v1/tarefas/", {"title": "Entrega", "assignee": owner.pk})
+    response = client.post("/api/v1/tasks/", {"title": "Entrega", "assignee": owner.pk})
     assert response.status_code == 201
     task = Task.objects.get(pk=response.json()["id"])
-    url = f"/api/v1/tarefas/{task.pk}/"
+    url = f"/api/v1/tasks/{task.pk}/"
     assert client.patch(url, {"description": "Detalhes"}, content_type="application/json").status_code == 200
     assert client.post(url + "follow/", {"enabled": True}).status_code == 204
     comment = client.post(url + "comments/", {"body": "Evidência de execução"})
     assert comment.status_code == 201
     attachment = client.post(
-        url + "anexos/",
+        url + "attachments/",
         {
             "comment": comment.json()["id"],
             "file": SimpleUploadedFile("evidence.txt", b"Resultado confirmado", content_type="text/plain"),
         },
     )
     assert attachment.status_code == 201
-    attachment_url = url + f"anexos/{attachment.json()['id']}/"
+    attachment_url = url + f"attachments/{attachment.json()['id']}/"
     download = client.get(attachment_url + "download/")
     assert download.status_code == 200
     assert b"".join(download.streaming_content) == b"Resultado confirmado"
@@ -254,7 +254,7 @@ def test_task_api_pool_handoff_rejects_invalid_and_duplicate_claims(client, unit
     role = first.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
     configure_pool_policy(actor=admin, unit=unit, required_role=role, self_claim_enabled=True)
     task = create_task(actor=admin, title="Pool", unit=unit, required_role=role)
-    url = f"/api/v1/tarefas/{task.pk}/"
+    url = f"/api/v1/tasks/{task.pk}/"
     client.force_login(first)
     assert client.post(url + "claim/").status_code == 200
     assert client.post(url + "claim/").status_code == 409
@@ -277,7 +277,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     grant_work_management(admin)
     client.force_login(admin)
     response = client.post(
-        "/api/v1/projetos/",
+        "/api/v1/projects/",
         {
             "code": "API-REVIEW",
             "title": "Entrega",
@@ -289,7 +289,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     )
     assert response.status_code == 201
     project = Project.objects.get(pk=response.json()["id"])
-    url = f"/api/v1/projetos/{project.pk}/"
+    url = f"/api/v1/projects/{project.pk}/"
     plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
     task = create_task(actor=admin, title="Entrega", project=project, assignee=admin)
@@ -297,14 +297,14 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     assert client.post(url + "complete/").status_code == 400
     assert project.activities.count() == before
     assert client.post(url + "pause/", {"justification": "Replanejamento"}).status_code == 200
-    assert client.post(f"/api/v1/tarefas/{task.pk}/start/").status_code == 400
+    assert client.post(f"/api/v1/tasks/{task.pk}/start/").status_code == 400
     plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
-    assert client.post(f"/api/v1/tarefas/{task.pk}/done/").status_code == 200
+    assert client.post(f"/api/v1/tasks/{task.pk}/done/").status_code == 200
     assert client.post(url + "complete/").status_code == 200
     project.refresh_from_db()
     assert project.status == ProjectStatus.COMPLETED
     assert (
-        client.post(f"/api/v1/tarefas/{task.pk}/reopen/", {"justification": "Tentar novamente"}).status_code
+        client.post(f"/api/v1/tasks/{task.pk}/reopen/", {"justification": "Tentar novamente"}).status_code
         == 400
     )

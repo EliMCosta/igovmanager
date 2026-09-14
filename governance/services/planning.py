@@ -2625,7 +2625,7 @@ def plan_content_issues(
                         ).messages
                     )
         for model, reason, label in (
-            (PlanningPersonnelAction, revision.no_personnel_reason, "pessoal"),
+            (PlanningPersonnelAction, revision.no_personnel_reason, gettext("personnel")),
             (PlanningBudgetItem, revision.no_budget_reason, gettext("budget")),
         ):
             has_items = model.objects.filter(plan_revision=revision).exists()
@@ -3188,7 +3188,7 @@ def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:
             continue
         try:
             content = _render_plan_pdf(revision, public=public)
-            filename = f"{revision.plan.slug}-r{revision.revision}-{'publico' if public else 'interno'}.pdf"
+            filename = f"{revision.plan.slug}-r{revision.revision}-{'public' if public else 'internal'}.pdf"
             with transaction.atomic():
                 artifact = PlanningArtifact.objects.select_for_update(of=("self",)).get(pk=artifact.pk)
                 if artifact.state == PlanningArtifactState.READY and artifact.file:

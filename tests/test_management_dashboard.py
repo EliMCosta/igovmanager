@@ -477,7 +477,9 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
     for url in (chart["url"], contract_metric["url"], contract_metric["details"][0]["url"]):
         listing = client.get(url)
         assert listing.status_code == 200
-        assert {contract.pk for contract in listing.context["page"]} == {contract.pk for contract in contracts}
+        assert {contract.pk for contract in listing.context["page"]} == {
+            contract.pk for contract in contracts
+        }
         assert listing.context["filter_summary"] == Decimal("100.00") * len(contracts)
     for segment in chart["segments"]:
         listing = client.get(segment["url"])
@@ -1611,7 +1613,7 @@ def test_dashboard_only_builds_compliance_details_for_its_tab(client, user_facto
     client.force_login(user_factory())
 
     def unexpected_load(user):
-        pytest.fail("Os detalhes de conformidade não devem ser carregados nesta aba.")
+        pytest.fail("Os detalhes de conformidade não devem ser loaded nesta aba.")
 
     monkeypatch.setattr(overview, "build_compliance_dashboard", unexpected_load)
     for tab in ["summary", "planning", "risks-contracts"]:

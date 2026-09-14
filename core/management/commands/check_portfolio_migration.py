@@ -6,7 +6,7 @@ from django.db import connection
 
 
 class Command(BaseCommand):
-    help = "Verifica, sem alterar dados, a migração de aplicações e CIs do catálogo de serviços."
+    help = "Check the migration of applications and CIs from the service catalog without changing data."
 
     def handle(self, *args, **options):
         preflight = import_module("governance.migrations.0006_migrate_technical_portfolio").preflight
@@ -16,4 +16,4 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from exc
         for kind, count in counts.items():
             self.stdout.write(f"{kind}: {count}")
-        self.stdout.write(self.style.SUCCESS("Verificação concluída sem inconsistências."))
+        self.stdout.write(self.style.SUCCESS("Check completed without inconsistencies."))

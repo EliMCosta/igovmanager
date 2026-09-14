@@ -11,20 +11,20 @@ from core.models import AuditEvent, TotpCredential, TotpEnrollmentAuthorization
 
 
 class Command(BaseCommand):
-    help = "Cria ou atualiza a conta administrativa local de contingência."
+    help = "Create or update the local emergency administrator account."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--reset-mfa",
             action="store_true",
-            help="Remove a credencial TOTP e exige novo cadastro no próximo acesso.",
+            help="Remove the TOTP credential and require enrollment at the next login.",
         )
 
     def handle(self, *args, **options):
         username = os.getenv("LOCAL_ADMIN_USERNAME", "admin")
         password = os.getenv("LOCAL_ADMIN_PASSWORD", "")
         if not password or len(password) < 14:
-            raise CommandError("LOCAL_ADMIN_PASSWORD deve ter ao menos 14 caracteres.")
+            raise CommandError("LOCAL_ADMIN_PASSWORD must contain at least 14 characters.")
 
         reset_mfa = options["reset_mfa"]
         user_model = get_user_model()
@@ -35,8 +35,8 @@ class Command(BaseCommand):
             enrollment_authorized = enrollment_authorizations(user).exists()
             if not (created or credential_exists or enrollment_authorized or reset_mfa):
                 raise CommandError(
-                    "A conta existente não possui MFA configurado. "
-                    "Use --reset-mfa para autorizar explicitamente um novo cadastro."
+                    "The existing account does not have MFA configured. "
+                    "Use --reset-mfa to explicitly authorize new enrollment."
                 )
 
             user.is_staff = True
@@ -79,9 +79,9 @@ class Command(BaseCommand):
             )
 
         if reset_mfa:
-            mfa_status = "MFA redefinido; cadastre o autenticador no próximo acesso."
+            mfa_status = "MFA reset; enroll an authenticator at the next login."
         elif credential_exists:
-            mfa_status = "A credencial MFA existente foi preservada."
+            mfa_status = "The existing MFA credential was preserved."
         else:
-            mfa_status = "Cadastre o autenticador no primeiro acesso."
-        self.stdout.write(self.style.SUCCESS(f"Administrador local '{username}' configurado. {mfa_status}"))
+            mfa_status = "Enroll an authenticator at the first login."
+        self.stdout.write(self.style.SUCCESS(f"Local administrator '{username}' configured. {mfa_status}"))

@@ -42,14 +42,14 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
         return self.queryset
 
     @decorators.action(detail=True, methods=["get"])
-    def riscos(self, request, pk=None):
+    def risks(self, request, pk=None):
         from governance.serializers import GovernanceRiskSerializer
 
         rows = risks.visible_risks(request.user).filter(program=self.get_object())
         return response.Response(GovernanceRiskSerializer(rows, many=True, context={"request": request}).data)
 
     @decorators.action(detail=True, methods=["post"])
-    def incluir(self, request, pk=None):
+    def include(self, request, pk=None):
         from governance.models import GovernanceRisk
 
         self.get_object()
@@ -104,8 +104,8 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages) from exc
 
-    @decorators.action(detail=True, methods=["post"])
-    def retorno(self, request, pk=None):
+    @decorators.action(detail=True, methods=["post"], url_path="return", url_name="return")
+    def return_item(self, request, pk=None):
         from governance.grc_forms import ReturnForm
 
         form = ReturnForm(request.data, request.FILES)
@@ -118,7 +118,7 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["get"])
-    def documento(self, request, pk=None):
+    def document(self, request, pk=None):
         return grc_views.referral_download(request._request, self.get_object().pk)
 
 
@@ -210,14 +210,14 @@ class GRCReportViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     @decorators.action(detail=False, methods=["get"])
-    def colunas(self, request):
+    def columns(self, request):
         try:
             return response.Response(reports.columns_for(request.query_params.get("kind", "RISKS")))
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages) from exc
 
     @decorators.action(detail=True, methods=["get"])
-    def previa(self, request, pk=None):
+    def preview(self, request, pk=None):
         item = self.get_object()
         try:
             data = item.snapshot if item.state in {"REVIEW", "VALIDATED"} else reports.build_snapshot(item)
@@ -226,7 +226,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
         return response.Response(data)
 
     @decorators.action(detail=True, methods=["post"])
-    def submeter(self, request, pk=None):
+    def submit(self, request, pk=None):
         from django.contrib.auth import get_user_model
 
         reviewer = get_object_or_404(get_user_model(), pk=request.data.get("reviewer"))
@@ -237,7 +237,7 @@ class GRCReportViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"])
-    def revisar(self, request, pk=None):
+    def review(self, request, pk=None):
         if request.data.get("outcome") not in {"VALIDATED", "RETURNED"}:
             raise ValidationError(gettext("Select VALIDATED or RETURNED."))
         try:
@@ -251,8 +251,8 @@ class GRCReportViewSet(viewsets.ModelViewSet):
             raise ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data)
 
-    @decorators.action(detail=True, methods=["post"])
-    def nova_versao(self, request, pk=None):
+    @decorators.action(detail=True, methods=["post"], url_path="new-version")
+    def new_version(self, request, pk=None):
         try:
             item = reports.revise_report(self.get_object(), request.user)
         except DjangoValidationError as exc:
@@ -260,13 +260,13 @@ class GRCReportViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(item).data, status=201)
 
     @decorators.action(detail=True, methods=["get"])
-    def arquivo(self, request, pk=None):
+    def file(self, request, pk=None):
         return grc_views.report_download(
             request._request, self.get_object().pk, request.query_params.get("format", "PDF")
         )
 
     @decorators.action(detail=True, methods=["post"])
-    def comunicacao(self, request, pk=None):
+    def communication(self, request, pk=None):
         from governance.grc_forms import CorrespondenceForm
 
         form = CorrespondenceForm(request.data, request.FILES, actor=request.user)

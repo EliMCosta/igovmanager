@@ -307,6 +307,9 @@ class VersionDependency(ValidatedRecord):
 
 
 class DeploymentTarget(ValidatedRecord):
+    # Keep interpreting the audience identifier stored by older Portuguese installations.
+    GENERAL_AUDIENCES = ("General", "Geral")
+
     class Environment(models.TextChoices):
         TEST = "TEST", gettext_lazy("Approval")
         PRODUCTION = "PRODUCTION", gettext_lazy("Production")
@@ -315,7 +318,7 @@ class DeploymentTarget(ValidatedRecord):
         "core.OrganizationUnit", on_delete=models.PROTECT, verbose_name=gettext_lazy("Unit")
     )
     environment = models.CharField(gettext_lazy("Environment"), max_length=12, choices=Environment.choices)
-    audience = models.CharField(gettext_lazy("Public"), max_length=120, default=gettext_lazy("General"))
+    audience = models.CharField(gettext_lazy("Public"), max_length=120, default="General")
 
     class Meta:
         verbose_name = gettext_lazy("Deployment target")

@@ -234,7 +234,7 @@ class TaskForm(StyledModelForm):
             "required_capability",
         ]
         labels = {
-            "project": "Projeto (opcional)",
+            "project": gettext_lazy("Project (optional)"),
             "unit": gettext_lazy("Executor unit"),
             "title": gettext_lazy("Title"),
             "description": gettext_lazy("Description"),
@@ -388,7 +388,7 @@ class CommentForm(StyledFormMixin, forms.Form):
     body = forms.CharField(
         label=gettext_lazy("Comment"),
         widget=forms.Textarea(
-            attrs={"rows": 4, "placeholder": gettext_lazy("Use @usuario to mention someone.")}
+            attrs={"rows": 4, "placeholder": gettext_lazy("Use @username to mention someone.")}
         ),
     )
 

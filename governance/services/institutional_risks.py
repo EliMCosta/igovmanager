@@ -6,6 +6,7 @@ import json
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -95,7 +96,7 @@ def institutionalize(risk, actor, *, finding=None):
                     gettext_lazy("Risk in the organisational programme: {value0}"), value0=f"{risk.code}"
                 ),
                 message=gettext_lazy("Follow the treatment and the next mitigation."),
-                link=f"/gestao/governanca/riscos/{risk.pk}/",
+                link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),
             )
     return risk
 
@@ -234,7 +235,7 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
         key=f"risk-return:{referral.pk}",
         title=format_lazy(gettext_lazy("External return: {value0}"), value0=f"{referral.risk.code}"),
         message=notes,
-        link=f"/gestao/governanca/riscos/{referral.risk_id}/",
+        link=reverse("management:risk-detail", kwargs={"pk": referral.risk_id}),
     )
     return referral
 
@@ -285,7 +286,7 @@ def schedule_referral_followups():
             title=format_lazy(
                 gettext_lazy("Charge external return: {value0}"), value0=f"{referral.reference}"
             ),
-            url=f"/gestao/governanca/riscos/{referral.risk_id}/tratamento/",
+            url=reverse("management:risk-treatment", kwargs={"pk": referral.risk_id}),
             unit_id=referral.risk.unit_id,
             due_date=referral.expected_on,
         )

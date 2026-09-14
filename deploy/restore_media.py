@@ -20,9 +20,9 @@ def _safe_parts(member: tarfile.TarInfo) -> tuple[str, ...]:
         or ".." in path.parts
         or path.parts[0].startswith(".restore-")
     ):
-        raise ValueError(f"Caminho inválido no arquivo de mídia: {name!r}")
+        raise ValueError(f"Invalid path in media archive: {name!r}")
     if not (member.isdir() or member.isreg()):
-        raise ValueError(f"Tipo de entrada não permitido no arquivo de mídia: {name!r}")
+        raise ValueError(f"Unsupported entry type in media archive: {name!r}")
     return path.parts
 
 
@@ -34,7 +34,7 @@ def validate(archive_path: Path, media_root: Path):
         for member in archive:
             parts = _safe_parts(member)
             if parts in destinations:
-                raise ValueError(f"Entrada duplicada no arquivo de mídia: {member.name!r}")
+                raise ValueError(f"Duplicate media archive entry: {member.name!r}")
             destinations.add(parts)
             total += member.size
             members.append((member, parts))
@@ -62,7 +62,7 @@ def stage(archive_path: Path, media_root: Path) -> Path:
                 destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 source = archive.extractfile(member)
                 if source is None:
-                    raise ValueError(f"Não foi possível ler {member.name!r}")
+                    raise ValueError(f"Could not read {member.name!r}")
                 with source, destination.open("xb") as target:
                     shutil.copyfileobj(source, target, length=1024 * 1024)
                 os.chmod(destination, 0o600)
@@ -88,7 +88,7 @@ def publish(staging: Path, media_root: Path):
         elif current.is_dir():
             shutil.rmtree(current)
         else:
-            raise ValueError(f"Tipo de arquivo existente inesperado: {current}")
+            raise ValueError(f"Unexpected existing file type: {current}")
     for restored in staging.iterdir():
         os.replace(restored, media_root / restored.name)
     staging.rmdir()

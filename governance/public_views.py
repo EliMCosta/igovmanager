@@ -236,7 +236,7 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
             ).encode("utf-8")
 
     response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = 'attachment; filename="contratos-publicados.csv"'
+    response["Content-Disposition"] = 'attachment; filename="published-contracts.csv"'
     version = _public_corpus_last_modified()
     checksum = hashlib.sha256(f"contracts:{count}:{version}:{get_language()}".encode()).hexdigest()
     return _cache_response(request, response, checksum, include_last_modified=False)

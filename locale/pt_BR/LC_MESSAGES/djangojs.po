@@ -1014,3 +1014,15 @@ msgstr "Redefinir zoom"
 
 msgid "Zoom in"
 msgstr "Aumentar zoom"
+
+msgid "Status"
+msgstr "Situação"
+
+msgid "No controls selected."
+msgstr "Nenhum controle selecionado."
+
+#, javascript-format
+msgid "%s filter selected"
+msgid_plural "%s filters selected"
+msgstr[0] "%s filtro selecionado"
+msgstr[1] "%s filtros selecionados"

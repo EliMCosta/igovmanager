@@ -36,7 +36,7 @@ def test_task_priority_order_in_queryset_page_and_api(client, user_factory):
     client.force_login(user)
     page = client.get(reverse("management:task-list"))
     assert [task.priority for task in page.context["page"]] == expected
-    response = client.get("/api/v1/tarefas/")
+    response = client.get("/api/v1/tasks/")
     assert [task["priority"] for task in response.json()["results"]] == expected
 
 

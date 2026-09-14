@@ -36,7 +36,7 @@ def normalize_cnpj(value: str) -> str:
 def validate_cnpj(value: str) -> None:
     digits = normalize_cnpj(value)
     if len(digits) != 14 or len(set(digits)) == 1:
-        raise ValidationError("Informe um CNPJ válido com 14 dígitos.")
+        raise ValidationError(gettext_lazy("Enter a valid 14-digit CNPJ."))
 
     def check_digit(base: str, weights: list[int]) -> str:
         total = sum(int(number) * weight for number, weight in zip(base, weights, strict=True))
@@ -46,7 +46,7 @@ def validate_cnpj(value: str) -> None:
     first = check_digit(digits[:12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
     second = check_digit(digits[:12] + first, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
     if digits[-2:] != first + second:
-        raise ValidationError("O dígito verificador do CNPJ é inválido.")
+        raise ValidationError(gettext_lazy("The CNPJ check digit is invalid."))
 
 
 class ServiceType(models.TextChoices):
@@ -212,7 +212,7 @@ class Service(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.clean()
         if not self.slug:
-            base = slugify(self.name)[:180] or "servico"
+            base = slugify(self.name)[:180] or "service"
             candidate = base
             suffix = 1
             while Service.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
@@ -307,7 +307,7 @@ class TechnicalRecord(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self.slug:
-            base = slugify(self.name)[:180] or "componente"
+            base = slugify(self.name)[:180] or "component"
             candidate = base
             suffix = 1
             while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
@@ -358,8 +358,8 @@ class Product(TimeStampedUUIDModel):
 
     class Meta:
         ordering = ["name"]
-        verbose_name = "produto"
-        verbose_name_plural = "produtos"
+        verbose_name = gettext_lazy("Product")
+        verbose_name_plural = gettext_lazy("Products")
 
     def clean(self):
         if self.owner_id and not self.owner.is_active:
@@ -468,8 +468,8 @@ class ITProcess(TimeStampedUUIDModel):
             previous_unit_id = ITProcess.objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
             if previous_unit_id and previous_unit_id != self.unit_id:
                 incompatible_relations = [
-                    ("subprocessos", self.subprocesses.exclude(unit_id=self.unit_id)),
-                    ("indicadores", self.indicators.exclude(unit_id=self.unit_id)),
+                    (gettext("Subprocesses"), self.subprocesses.exclude(unit_id=self.unit_id)),
+                    (gettext("Indicators"), self.indicators.exclude(unit_id=self.unit_id)),
                     (
                         gettext("Continuity plans"),
                         self.continuity_plans.exclude(unit_id=self.unit_id),
@@ -494,7 +494,7 @@ class ITProcess(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self.slug:
-            base = slugify(f"{self.code}-{self.name}")[:200] or "processo"
+            base = slugify(f"{self.code}-{self.name}")[:200] or "process"
             candidate = base
             suffix = 1
             while ITProcess.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
@@ -1597,7 +1597,7 @@ class PlanningCycle(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self.slug:
-            base = slugify(f"{self.code}-{self.title}")[:200] or "planejamento"
+            base = slugify(f"{self.code}-{self.title}")[:200] or "planning"
             candidate = base
             suffix = 1
             while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
@@ -2584,7 +2584,7 @@ class ICTPlan(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self.slug:
-            base = slugify(f"{self.cycle.code}-{self.code}")[:200] or "plano-tic"
+            base = slugify(f"{self.cycle.code}-{self.code}")[:200] or "ict-plan"
             candidate = base
             suffix = 1
             while type(self).objects.exclude(pk=self.pk).filter(slug=candidate).exists():
@@ -4739,7 +4739,7 @@ class GuidingDocument(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         if not self.slug:
-            base = slugify(self.code)[:180] or "documento-direcionador"
+            base = slugify(self.code)[:180] or "guiding-document"
             if self.unit_id:
                 base = f"{base}-{str(self.unit_id)[:8]}"
             candidate = base
@@ -5071,7 +5071,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
 
 
 class InstitutionalTheme(TimeStampedUUIDModel):
-    """Eixo, perspectiva ou tema estratégico que agrupa os OEIs de uma revisão do PEI."""
+    """Strategic theme grouping institutional objectives within an institutional plan revision."""
 
     document_revision = models.ForeignKey(
         GuidingDocumentRevision,
@@ -5304,7 +5304,7 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
 
 
 class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
-    """Meta anual de um indicador de OEI: o resultado-chave quantitativo com prazo (OKR)."""
+    """Annual institutional objective indicator target: a quantitative, time-bound key result (OKR)."""
 
     institutional_objective_version = models.ForeignKey(
         InstitutionalObjectiveVersion,

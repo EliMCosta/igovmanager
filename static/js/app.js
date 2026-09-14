@@ -1,6 +1,32 @@
 (() => {
   "use strict";
 
+  document.querySelectorAll("form[data-csrf-url]").forEach(form => {
+    let loading = false;
+    form.addEventListener("submit", async event => {
+      if (form.elements.csrfmiddlewaretoken) return;
+      event.preventDefault();
+      if (loading) return;
+      loading = true;
+      const error = form.querySelector("[data-language-error]");
+      error.hidden = true;
+      try {
+        const response = await fetch(form.dataset.csrfUrl, { credentials: "same-origin", cache: "no-store" });
+        if (!response.ok) throw new Error("CSRF token request failed");
+        const { token } = await response.json();
+        if (typeof token !== "string" || !token) throw new Error("Missing CSRF token");
+        const input = document.createElement("input");
+        input.type = "hidden"; input.name = "csrfmiddlewaretoken"; input.value = token;
+        form.append(input);
+        form.requestSubmit(event.submitter);
+      } catch {
+        error.hidden = false;
+      } finally {
+        loading = false;
+      }
+    });
+  });
+
   const publicToggle = document.querySelector('[data-public-menu-toggle]');
   if (publicToggle) {
     const menu = document.getElementById(publicToggle.getAttribute('aria-controls'));
@@ -316,7 +342,7 @@
           && (control.type === "checkbox" || control.type === "radio" ? control.checked : control.value));
       count.hidden = selected.length === 0;
       count.textContent = selected.length;
-      count.setAttribute("aria-label", `${selected.length} filtro${selected.length === 1 ? " selecionado" : "s selecionados"}`);
+      count.setAttribute("aria-label", interpolate(ngettext("%s filter selected", "%s filters selected", selected.length), [selected.length]));
       summary.title = selected.map((control) => {
         const label = control.labels?.[0]?.textContent.trim() || control.getAttribute("aria-label");
         const value = control.tagName === "SELECT" ? control.selectedOptions[0].textContent.trim() : control.value;
@@ -436,6 +462,13 @@
     target.scrollIntoView({ block: "center" });
   });
 
+  const showEmptyControlSelection = (picker) => {
+    const empty = document.createElement("p");
+    empty.className = "control-picker-empty";
+    empty.dataset.controlEmpty = "";
+    empty.textContent = gettext("No controls selected.");
+    picker.querySelector("[data-control-selected]").replaceChildren(empty);
+  };
   const resetControlOption = (picker, id) => {
     const option = Array.from(picker?.querySelectorAll("[data-control-option]") || [])
       .find((candidate) => candidate.dataset.controlId === id);
@@ -454,10 +487,7 @@
       chip?.remove();
       resetControlOption(picker, id);
       if (picker && !picker.querySelector("[data-control-chip]")) {
-        picker.querySelector("[data-control-selected]").insertAdjacentHTML(
-          "beforeend",
-          '<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>',
-        );
+        showEmptyControlSelection(picker);
       }
       picker.dispatchEvent(new Event("change", { bubbles: true }));
       (picker.querySelector("[data-control-remove]") || picker.querySelector("[data-control-query]")).focus();
@@ -530,8 +560,7 @@
     const picker = event.target.form?.querySelector("[data-control-picker]");
     if (!picker) return;
     invalidateSearch(picker);
-    picker.querySelector("[data-control-selected]").innerHTML =
-      '<p class="control-picker-empty" data-control-empty>Nenhum controle selecionado.</p>';
+    showEmptyControlSelection(picker);
     picker.querySelector("[data-control-query]").value = "";
     picker.querySelector("[data-control-results]").replaceChildren();
     picker.dispatchEvent(new Event("change", { bubbles: true }));
@@ -549,7 +578,7 @@
       event.detail.shouldSwap = false;
       return;
     }
-    if (event.detail.xhr.responseURL && new URL(event.detail.xhr.responseURL).pathname === "/conta/entrar/") {
+    if (event.detail.xhr.responseURL && new URL(event.detail.xhr.responseURL).pathname === "/account/login/") {
       event.detail.shouldSwap = false;
       event.detail.isError = true;
     }

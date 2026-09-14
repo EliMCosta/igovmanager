@@ -19,7 +19,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   });
   await context.tracing.start({ screenshots: true, snapshots: true });
   try {
-    const base = `${data.base}/gestao/projetos/${data.project}/visoes/`;
+    const base = `${data.base}/management/projects/${data.project}/views/`;
     await page.goto(base + 'gantt/');
     await expect(page.locator('#project-gantt svg.gantt')).toBeVisible();
     const viewport = page.locator('[data-project-viewport]');

@@ -219,12 +219,12 @@ def test_contract_import_api_accepts_csv_and_rejects_xlsx(client, user_factory, 
     client.force_login(user)
 
     rejected = client.post(
-        "/api/v1/importacoes/upload/",
+        "/api/v1/imports/upload/",
         {"file": SimpleUploadedFile("contratos.xlsx", b"PK")},
     )
     content, filename = contract_csv
     accepted = client.post(
-        "/api/v1/importacoes/upload/",
+        "/api/v1/imports/upload/",
         {"file": SimpleUploadedFile(filename, content, content_type="text/csv")},
     )
 
@@ -257,8 +257,8 @@ def test_contract_import_manager_can_read_batches_without_separate_view_capabili
 
     assert client.get(reverse("management:import-list")).status_code == 200
     assert client.get(reverse("management:import-detail", args=[batch.pk])).status_code == 200
-    assert client.get("/api/v1/importacoes/").status_code == 200
-    assert client.get(f"/api/v1/importacoes/{batch.pk}/").status_code == 200
+    assert client.get("/api/v1/imports/").status_code == 200
+    assert client.get(f"/api/v1/imports/{batch.pk}/").status_code == 200
 
 
 @pytest.mark.django_db
@@ -349,7 +349,7 @@ def test_governance_manager_uses_operation_imports_only_for_scf(client, user_fac
     assert reverse("management:import-upload").encode() not in response.content
     assert b"Opera\xc3\xa7\xc3\xa3o" in response.content
     assert b"Importa\xc3\xa7\xc3\xb5es" in response.content
-    assert client.get("/gestao/conformidade/importacoes/").status_code == 404
+    assert client.get("/management/compliance/imports/").status_code == 404
 
 
 def test_in_progress_import_statuses_are_not_styled_as_success():

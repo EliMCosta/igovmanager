@@ -52,7 +52,7 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     actor, project = setup_project
     assert project.approach == "TRADITIONAL" and not project.okr_enabled and not project.scrum_enabled
     client.force_login(actor)
-    url = f"/api/v1/projetos/{project.pk}/"
+    url = f"/api/v1/projects/{project.pk}/"
     assert client.patch(url, {"approach": "HYBRID"}, content_type="application/json").status_code == 400
     assert (
         client.patch(url, {"product_manager": actor.pk}, content_type="application/json").status_code == 400
@@ -66,7 +66,7 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     navigation = body.split("data-project-tabs", 1)[1].split("</nav>", 1)[0]
     assert re.findall(r'href="([^"]+)"', navigation)[-2:] == [
         reverse("management:project-edit", args=[project.pk]),
-        reverse("management:project-workspace", args=[project.pk, "historico"]),
+        reverse("management:project-workspace", args=[project.pk, "history"]),
     ]
 
 
@@ -88,7 +88,7 @@ def test_portfolio_owners_are_dynamic_deduplicated_and_read_only(setup_project, 
     assert client.get(reverse("management:project-edit", args=[project.pk])).status_code == 403
     assert (
         client.patch(
-            f"/api/v1/projetos/{project.pk}/", {"title": "Não"}, content_type="application/json"
+            f"/api/v1/projects/{project.pk}/", {"title": "Não"}, content_type="application/json"
         ).status_code
         == 403
     )
@@ -101,7 +101,7 @@ def test_portfolio_owners_are_dynamic_deduplicated_and_read_only(setup_project, 
     ProjectMember.objects.create(project=project, user=owner, unit=project.unit, added_by=actor)
     assert can_view_project_detail(owner, project)
     client.force_login(actor)
-    data = client.get(f"/api/v1/projetos/{project.pk}/").json()
+    data = client.get(f"/api/v1/projects/{project.pk}/").json()
     assert data["product_managers"] == [{"id": replacement.pk, "name": replacement.username}]
     assert "product_manager" not in data
 
@@ -144,7 +144,7 @@ def test_hidden_links_preserved_and_not_exposed(setup_project, other_unit, user_
     update_project(actor=actor, project=project, services=[])
     assert project.services.filter(pk=hidden.pk).exists()
     client.force_login(actor)
-    data = client.get(f"/api/v1/projetos/{project.pk}/").json()
+    data = client.get(f"/api/v1/projects/{project.pk}/").json()
     assert data["services"] == [] and data["product_managers"] == []
     assert hidden.pk not in ProjectForm(instance=project, actor=actor).fields[
         "services"
@@ -158,7 +158,7 @@ def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, clie
     cycle = save_resource(
         actor=actor,
         project=project,
-        kind="ciclos",
+        kind="cycles",
         values={
             "title": "Ciclo",
             "start_date": date(2026, 1, 1),
@@ -175,7 +175,7 @@ def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, clie
         save_resource(
             actor=actor,
             project=project,
-            kind="objetivos",
+            kind="objectives",
             values={"cycle": cycle, "title": "Meta", "owner": actor},
         )
     with pytest.raises(ValidationError):
@@ -183,14 +183,14 @@ def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, clie
     client.force_login(actor)
     assert client.get(reverse("management:project-workspace", args=[project.pk, "okrs"])).status_code == 200
     assert (
-        client.get(reverse("management:project-resource-create", args=[project.pk, "objetivos"])).status_code
+        client.get(reverse("management:project-resource-create", args=[project.pk, "objectives"])).status_code
         == 403
     )
-    response = client.get(reverse("management:project-records", args=[project.pk, "ciclos"]))
+    response = client.get(reverse("management:project-records", args=[project.pk, "cycles"]))
     assert response.status_code == 200 and not response.context["can_add"]
     assert not response.context["can_manage"]
     response = client.post(
-        f"/api/v1/projetos/{project.pk}/objetivos/",
+        f"/api/v1/projects/{project.pk}/objectives/",
         {"cycle": str(cycle.pk), "title": "Meta indevida", "owner": actor.pk},
         content_type="application/json",
     )
@@ -198,7 +198,7 @@ def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, clie
     assert not cycle.objectives.exists()
 
 
-@pytest.mark.parametrize("kind", ["ciclos", "objetivos", "resultados-chave", "check-ins", "contribuicoes"])
+@pytest.mark.parametrize("kind", ["cycles", "objectives", "key-results", "check-ins", "contributions"])
 def test_disabled_okr_rejects_every_resource_service(setup_project, kind):
     actor, project = setup_project
     with pytest.raises(ValidationError, match="OKR"):
@@ -215,7 +215,7 @@ def test_inactive_portfolio_owner_blocks_api_activation(setup_project, user_fact
     owner.save()
     assert owner not in project.product_managers
     client.force_login(actor)
-    response = client.post(f"/api/v1/projetos/{project.pk}/activate/", {}, content_type="application/json")
+    response = client.post(f"/api/v1/projects/{project.pk}/activate/", {}, content_type="application/json")
     assert response.status_code == 400 and service.name in str(response.json())
     project.refresh_from_db()
     assert project.status == "PLANNED"

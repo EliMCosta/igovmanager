@@ -17,25 +17,25 @@ def env_json_object(name: str, *, file_name: str | None = None) -> dict:
     inline_value = os.getenv(name, "").strip()
     file_value = os.getenv(file_name, "").strip() if file_name else ""
     if inline_value and file_value:
-        raise ImproperlyConfigured(f"Defina somente {name} ou {file_name}, não ambos.")
+        raise ImproperlyConfigured(f"Set either {name} or {file_name}, not both.")
     if file_value:
         path = Path(file_value)
         if not path.is_file():
-            raise ImproperlyConfigured(f"{file_name} não aponta para um arquivo legível: {path}")
+            raise ImproperlyConfigured(f"{file_name} does not point to a readable file: {path}")
         try:
             raw_value = path.read_text(encoding="utf-8")
         except OSError as exc:
-            raise ImproperlyConfigured(f"Não foi possível ler {file_name}: {path}") from exc
+            raise ImproperlyConfigured(f"Could not read {file_name}: {path}") from exc
     else:
         raw_value = inline_value or "{}"
     try:
         parsed = json.loads(raw_value)
     except json.JSONDecodeError as exc:
         source = file_name if file_value else name
-        raise ImproperlyConfigured(f"{source} contém JSON inválido: {exc.msg}.") from exc
+        raise ImproperlyConfigured(f"{source} contains invalid JSON: {exc.msg}.") from exc
     if not isinstance(parsed, dict):
         source = file_name if file_value else name
-        raise ImproperlyConfigured(f"{source} deve conter um objeto JSON.")
+        raise ImproperlyConfigured(f"{source} must contain a JSON object.")
     return parsed
 
 
@@ -241,7 +241,7 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "GovTIC API",
-    "DESCRIPTION": "API autenticada da Plataforma Aberta de Governanca de TIC",
+    "DESCRIPTION": "Authenticated API for the Open ICT Governance Platform",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {

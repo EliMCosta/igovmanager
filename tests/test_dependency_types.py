@@ -214,7 +214,7 @@ def test_api_create_default_and_patch_preserves_type(project_setup, client):
     actor, project = project_setup
     first, second = [task_for(actor, project, name) for name in ["Origem", "Destino"]]
     client.force_login(actor)
-    url = f"/api/v1/projetos/{project.pk}/dependencias/"
+    url = f"/api/v1/projects/{project.pk}/dependencies/"
     response = client.post(
         url,
         data={"predecessor": str(first.pk), "successor": str(second.pk), "lag": 0},

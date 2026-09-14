@@ -17,7 +17,7 @@ async function loadTranslations(page) {
 }
 
 async function login(page, username, { totp = "" } = {}) {
-  await page.goto("/conta/entrar/");
+  await page.goto("/account/login/");
   await page.getByLabel(/usuário/i).fill(username);
   await page.getByLabel(/^senha/i).fill(PASSWORD);
   if (totp) {
@@ -27,7 +27,7 @@ async function login(page, username, { totp = "" } = {}) {
 }
 
 async function expectManagementHome(page) {
-  await expect(page).toHaveURL(/\/gestao\/$/);
+  await expect(page).toHaveURL(/\/management\/$/);
   await expect(
     page.getByRole("heading", { name: "Visão geral", exact: true }),
   ).toBeVisible();
@@ -35,16 +35,28 @@ async function expectManagementHome(page) {
 
 async function resetSession(page) {
   await page.context().clearCookies();
-  await page.goto("/conta/entrar/");
+  await page.goto("/account/login/");
 }
 
 async function csrfToken(page) {
   const cookies = await page.context().cookies();
   const csrf = cookies.find((cookie) => cookie.name === "csrftoken");
   if (!csrf) {
-    throw new Error("O cookie CSRF não foi emitido para a sessão autenticada.");
+    throw new Error("No CSRF cookie was issued for the authenticated session.");
   }
   return csrf.value;
+}
+
+async function apiList(page, url) {
+  const items = [];
+  while (url) {
+    const response = await page.request.get(url);
+    expect(response.status(), url).toBe(200);
+    const payload = await response.json();
+    items.push(...paginatedResults(payload));
+    url = Array.isArray(payload) ? null : payload.next;
+  }
+  return items;
 }
 
 function paginatedResults(payload) {
@@ -52,6 +64,7 @@ function paginatedResults(payload) {
 }
 
 module.exports = {
+  apiList,
   loadTranslations,
   PASSWORD,
   csrfToken,

@@ -119,7 +119,7 @@ def test_job_operator_can_retry_dead_job_and_action_is_audited(client, user_fact
     )
     client.force_login(admin)
     response = client.post(
-        f"/gestao/fila/{job.pk}/repetir/",
+        f"/management/queue/{job.pk}/retry/",
         {"reason": "Falha transitória corrigida na origem."},
     )
     assert response.status_code == 302
@@ -154,21 +154,21 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     )
     client.force_login(admin)
 
-    response = client.get(f"/gestao/fila/{job.pk}/")
+    response = client.get(f"/management/queue/{job.pk}/")
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert body.count("[protegido]") >= 3
+    assert body.count("[protected]") >= 3
     assert "segredo-payload" not in body
     assert "segredo-resultado" not in body
     assert "segredo-erro" not in body
     assert "segredo-conexao" not in body
 
-    list_response = client.get("/gestao/fila/")
+    list_response = client.get("/management/queue/")
 
     assert list_response.status_code == 200
     list_body = list_response.content.decode()
-    assert "[protegido]" in list_body
+    assert "[protected]" in list_body
     assert "segredo-erro" not in list_body
     assert "segredo-conexao" not in list_body
 
@@ -186,7 +186,7 @@ def test_dead_job_retry_requires_justification(client, user_factory):
     )
     client.force_login(admin)
 
-    response = client.post(f"/gestao/fila/{job.pk}/repetir/", {"reason": ""})
+    response = client.post(f"/management/queue/{job.pk}/retry/", {"reason": ""})
 
     assert response.status_code == 302
     job.refresh_from_db()

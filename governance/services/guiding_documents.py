@@ -255,7 +255,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
             value0=f"{actor.get_username()}",
             value1=f"{revision.revision}",
         ),
-        link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
+        link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
     )
     record_transition(revision, actor, "SUBMIT", metadata={"reviewer_id": reviewer.pk})
     return revision
@@ -300,7 +300,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
             gettext_lazy("Returned driving document: {value0}"), value0=f"{revision.document.code}"
         ),
         message=reason,
-        link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
+        link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
         severity=NotificationSeverity.WARNING,
     )
     record_transition(revision, actor, "RETURN", metadata={"reason": reason})
@@ -362,7 +362,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
             gettext_lazy("The review {value0} has been approved and has become immutable."),
             value0=f"{revision.revision}",
         ),
-        link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
+        link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
     )
     if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         _notify_planning_realignment(revision)
@@ -408,7 +408,7 @@ def reassign_revision(
             gettext_lazy("Assigned driving document: {value0}"), value0=f"{revision.document.code}"
         ),
         message=reason,
-        link=f"/gestao/governanca/documentos-direcionadores/{revision.document_id}/",
+        link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
     )
     record_transition(
         revision,

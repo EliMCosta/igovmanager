@@ -207,7 +207,7 @@ def create_external_finding(
                 value0=localized_date(finding.response_due_date),
             )
         ),
-        link=f"/gestao/conformidade/achados/{finding.pk}/",
+        link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
     )
     return finding
 
@@ -247,7 +247,7 @@ def create_finding_action(
             gettext_lazy("The action must be completed by {value0}."),
             value0=localized_date(action.due_date),
         ),
-        link=f"/gestao/conformidade/achados/{finding.pk}/",
+        link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
     )
     return action
 

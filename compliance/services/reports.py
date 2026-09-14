@@ -351,7 +351,7 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
             else:
                 content = _pdf_content(snapshot)
             extension = "pdf"
-        filename = f"conformidade-{report.program.code.casefold()}-{report.pk}.{extension}"
+        filename = f"compliance-{report.program.code.casefold()}-{report.pk}.{extension}"
         with transaction.atomic():
             report = ComplianceReport.objects.select_for_update(of=("self",)).get(pk=report.pk)
             if report.status == ReportStatus.READY:
@@ -426,9 +426,9 @@ def create_rta(a, actor):
         "consolidated_at": a.approved_at.isoformat(),
         "layout": "CARDS",
         "headers": [
-            "Teste / registro",
+            gettext("Test / record"),
             gettext("Procedure / evidence"),
-            "Resultado / hash",
+            gettext("Result / hash"),
             gettext("Observation"),
         ],
         "rows": rows,

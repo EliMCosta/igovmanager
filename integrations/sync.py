@@ -42,9 +42,13 @@ SYNC_RESOURCES = [
     (ExternalEntityType.CONTRACT_CI, "Contract_Item"),
 ]
 
-PENDING_SUPPLIER_NOTE = (
+PENDING_SUPPLIER_NOTE = "Supporting record created by GLPI synchronization; supplier reconciliation pending."
+# Read markers and names already stored by Portuguese installations without rewriting them.
+LEGACY_PENDING_SUPPLIER_NOTE = (
     "Registro auxiliar criado pela sincronização GLPI; fornecedor pendente de conciliação."
 )
+PENDING_SUPPLIER_NOTES = (PENDING_SUPPLIER_NOTE, LEGACY_PENDING_SUPPLIER_NOTE)
+
 
 WEBHOOK_ENTITY_TYPES = {
     "computer": (ExternalEntityType.CI, "Computer"),
@@ -318,13 +322,13 @@ def _contract_supplier(mapping: ExternalMapping, external: dict) -> Supplier:
         supplier = Supplier.objects.filter(pk=supplier_mapping.local_id).first()
         if supplier:
             return supplier
-    label = (
-        f"Fornecedor pendente do GLPI {str(mapping.connection_id)[:8]} {supplier_id or mapping.external_id}"
-    )[:255]
+    identity = f"{str(mapping.connection_id)[:8]} {supplier_id or mapping.external_id}"
+    label = f"Pending GLPI supplier {identity}"[:255]
+    legacy_label = f"Fornecedor pendente do GLPI {identity}"[:255]
     supplier = Supplier.objects.filter(
-        legal_name=label,
+        legal_name__in=(label, legacy_label),
         tax_id="",
-        notes=PENDING_SUPPLIER_NOTE,
+        notes__in=PENDING_SUPPLIER_NOTES,
     ).first()
     if not supplier:
         supplier = Supplier.objects.create(
@@ -703,7 +707,9 @@ def push_unmapped(
         entity_type=ExternalEntityType.SUPPLIER,
         local_id__isnull=False,
     ).values("local_id")
-    for supplier in Supplier.objects.exclude(pk__in=mapped_suppliers).exclude(notes=PENDING_SUPPLIER_NOTE):
+    for supplier in Supplier.objects.exclude(pk__in=mapped_suppliers).exclude(
+        notes__in=PENDING_SUPPLIER_NOTES
+    ):
         if (deadline is not None and time.monotonic() >= deadline) or (
             max_items is not None and created >= max_items
         ):

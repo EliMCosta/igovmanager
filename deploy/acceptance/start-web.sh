@@ -10,12 +10,12 @@ attempt=0
 sleep 2
 while [ ! -f "$completion_marker" ]; do
   if [ -f "$failure_marker" ]; then
-    echo "A inicialização de aceite falhou; consulte os logs do serviço init." >&2
+    echo "Acceptance initialization failed; inspect the init service logs." >&2
     exit 1
   fi
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 300 ]; then
-    echo "A inicialização de aceite não terminou em 10 minutos; o serviço web não será iniciado." >&2
+    echo "Acceptance initialization did not finish within 10 minutes; the web service will not start." >&2
     exit 1
   fi
   sleep 2

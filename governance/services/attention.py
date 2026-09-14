@@ -52,6 +52,7 @@ from governance.services.planning import (
 ATTENTION_HORIZON_DAYS = 30
 
 
+# These keys are stored Task.domain identifiers and must remain stable.
 PERSONAL_TASK_DOMAINS = (
     ("estrategia", gettext_lazy("Strategy")),
     ("planejamento", gettext_lazy("IT planning")),
@@ -91,8 +92,8 @@ PERSONAL_TASK_GROUP_LABELS = dict(PERSONAL_TASK_GROUPS)
 
 
 PERSONAL_TASK_ACTION_LABELS = {
-    "execute": "Executar/corrigir",
-    "review": "Revisar/aprovar",
+    "execute": gettext_lazy("Execute/correct"),
+    "review": gettext_lazy("Review/approve"),
     "follow": gettext_lazy("Track"),
 }
 
@@ -295,7 +296,7 @@ def _finding_priority_details(item, *, today: date) -> tuple[str, int, date | No
     if deadlines:
         due_date, kind = min(deadlines)
         if due_date < today:
-            return f"{kind} vencida", 0, due_date
+            return gettext("%(kind)s overdue") % {"kind": kind}, 0, due_date
         return item.get_severity_display(), 1, due_date
     return gettext("Link risks"), 1, None
 

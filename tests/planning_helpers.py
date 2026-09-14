@@ -1,8 +1,7 @@
-"""Fábricas de apoio para criar OETICs sempre vinculados a uma revisão de plano.
+"""Factories for ICT strategic objectives linked to a plan revision.
 
-Todo objetivo de teste nasce dentro de um ciclo/plano consolidado com revisão
-aprovada, espelhando a regra real da plataforma: não existem objetivos fora
-de plano.
+Every test objective belongs to a consolidated cycle/plan with an approved
+revision, reflecting the platform rule that objectives require a plan.
 """
 
 from __future__ import annotations
@@ -55,10 +54,10 @@ def planned_objective(
     processes=(),
     services=(),
 ) -> ICTStrategicObjective:
-    """Cria identidade e definição de OETIC em uma revisão aprovada de plano.
+    """Create an ICT strategic objective and its definition in an approved plan revision.
 
-    Quando ``unit`` é informada, o ciclo usa abrangência por unidades
-    selecionadas cobrindo essa unidade; sem unidade, o ciclo é institucional.
+    With ``unit``, the cycle covers selected units including that unit.
+    Without a unit, the cycle has institutional scope.
     """
     today = timezone.localdate()
     start_date = start_date or today
@@ -149,8 +148,8 @@ def planned_objective(
         approved_at=timezone.now(),
     )
     version.refresh_from_db()
-    # Na aprovação real, o serviço salva a revisão e o sinal de domínio dispara a
-    # sincronização de responsabilidades; o atalho de teste precisa replicar isso.
+    # Real approval saves the revision and triggers responsibility synchronization;
+    # the test shortcut must reproduce those domain signals.
     from work.reconciliation import reconcile_responsibilities
 
     reconcile_responsibilities({owner.pk})

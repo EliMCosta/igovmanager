@@ -4,7 +4,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
   for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
     const browser = await engine.launch();
     try {
-      const context = await browser.newContext();
+      const context = await browser.newContext({locale: "pt-BR"});
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => { errors.push(error.message); console.error(error.stack); });

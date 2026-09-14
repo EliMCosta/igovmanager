@@ -217,14 +217,14 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
         "services": [str(service.pk)],
     }
     client.force_login(architect)
-    assert client.post("/api/v1/processos/", payload, content_type="application/json").status_code == 403
+    assert client.post("/api/v1/processes/", payload, content_type="application/json").status_code == 403
 
     other_assignment = RoleAssignment.objects.create(
         user=architect,
         role=Role.SERVICE_ARCHITECT,
         unit=other_unit,
     )
-    response = client.post("/api/v1/processos/", payload, content_type="application/json")
+    response = client.post("/api/v1/processes/", payload, content_type="application/json")
     assert response.status_code == 201, response.json()
     process = ITProcess.objects.get(code="PRC-API")
     assert response.json()["services"] == [str(service.pk)]
@@ -232,7 +232,7 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
 
     other_assignment.delete()
     response = client.patch(
-        f"/api/v1/processos/{process.pk}/",
+        f"/api/v1/processes/{process.pk}/",
         {"services": []},
         content_type="application/json",
     )
@@ -260,13 +260,13 @@ def test_process_api_rejects_unit_move_that_would_orphan_subprocesses(client, un
 
     client.force_login(architect)
     response = client.patch(
-        f"/api/v1/processos/{parent.pk}/",
+        f"/api/v1/processes/{parent.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
 
     assert response.status_code == 400
-    assert "subprocessos" in str(response.json())
+    assert "subprocessos" in str(response.json()).casefold()
     parent.refresh_from_db()
     child.refresh_from_db()
     assert parent.unit == unit
@@ -627,9 +627,9 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert "Processo reservado TIC" not in objective_content
     assert "Processo reservado TIC" not in risk_content
 
-    objective_api = client.get(f"/api/v1/governanca/planejamento/objetivos-tic/{objective.pk}/")
-    removed_objective_api = client.get(f"/api/v1/governanca/objetivos/{objective.pk}/")
-    risk_api = client.get(f"/api/v1/governanca/riscos/{risk.pk}/")
+    objective_api = client.get(f"/api/v1/governance/planning/ict-objectives/{objective.pk}/")
+    removed_objective_api = client.get(f"/api/v1/governance/objectives/{objective.pk}/")
+    risk_api = client.get(f"/api/v1/governance/risks/{risk.pk}/")
     assert objective_api.status_code == 200
     assert removed_objective_api.status_code == 404
     assert risk_api.status_code == 200
