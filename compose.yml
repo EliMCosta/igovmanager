@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:a2c20749c564b4eb73a77bfda626f8a3cde1bbfae020fb97c616a00cdc1a2181}
+    image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
       POSTGRES_USER: ${POSTGRES_USER:-govtic}
@@ -19,6 +19,8 @@ services:
     restart: unless-stopped
 
   web:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     stop_grace_period: 100s
     image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     environment: &app_environment
@@ -93,7 +95,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--header", "Host: localhost", "http://127.0.0.1:8000/account/ready/"]
+      test: ["CMD", "python", "-m", "core.web_health"]
       interval: 10s
       timeout: 3s
       retries: 12
@@ -104,6 +106,8 @@ services:
     restart: unless-stopped
 
   maintenance:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     profiles: [operations]
     image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     entrypoint: ["python"]
@@ -122,6 +126,8 @@ services:
         max-size: "10mb"
 
   worker:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     stop_grace_period: 16m
     image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     command: ["python", "manage.py", "runworker"]
@@ -143,7 +149,7 @@ services:
     restart: unless-stopped
 
   proxy:
-    image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:862dc06c359bfe5d3211e4106269f040d261e269e58ebf17060d8328c45067c0}
+    image: ${NGINX_IMAGE:-docker.io/library/nginx@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c}
     ports:
       - "${HTTP_PORT:-8084}:8080"
     volumes:

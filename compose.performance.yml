@@ -16,11 +16,11 @@ x-environment: &environment
   JOB_POLL_SECONDS: "1"
 services:
   mailpit:
-    image: docker.io/axllent/mailpit:v1.31.0
+    image: docker.io/axllent/mailpit:v1.31.1@sha256:98b916bd3c8d61f7633a52d3ea2f58d00620cb01ca57ab59edde68c347a95365
     cpus: 0.5
     mem_limit: 256m
   postgres:
-    image: docker.io/library/postgres:15-alpine
+    image: docker.io/library/postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
     cpus: ${PERF_DB_CPU:-0.6}
     mem_limit: ${PERF_DB_MEMORY:-1280m}
     environment:
@@ -35,6 +35,8 @@ services:
       timeout: 2s
       retries: 60
   init:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
     profiles: [setup]
     environment: *environment
@@ -44,6 +46,8 @@ services:
       - assets:/app/staticfiles:U
       - media:/app/private-media:U
   web:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
     cpus: ${PERF_WEB_CPU:-1.0}
     mem_limit: ${PERF_WEB_MEMORY:-2048m}
@@ -54,6 +58,8 @@ services:
       - assets:/app/staticfiles:U
       - media:/app/private-media:U
   worker:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
     cpus: ${PERF_WORKER_CPU:-0.3}
     mem_limit: ${PERF_WORKER_MEMORY:-640m}
@@ -63,7 +69,7 @@ services:
       - ./tests:/app/tests:ro,z
       - media:/app/private-media:U
   proxy:
-    image: docker.io/library/nginx:stable-alpine
+    image: docker.io/library/nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
     cpus: ${PERF_PROXY_CPU:-0.1}
     mem_limit: ${PERF_PROXY_MEMORY:-128m}
     ports: ['127.0.0.1:18084:8080']

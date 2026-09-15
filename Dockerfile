@@ -14,13 +14,24 @@ RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:0.8 AS uv
 
-FROM python:3.13-slim AS base
+FROM python:3.13.15-slim-trixie@sha256:9d2e5553305c7c7b0097999bb17187c69b921ccd6bc9d40e4bb5ebe652c00285 AS python
+
+FROM python AS expat-build
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y build-essential debhelper docbook-to-man docbook2x \
+    && rm -rf /var/lib/apt/lists/*
+COPY deploy/build-runtime-expat.sh /build-runtime-expat.sh
+RUN sh /build-runtime-expat.sh
+
+FROM python AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
+COPY --from=expat-build /out/libexpat1_*.deb /tmp/expat/
 RUN apt-get update \
     && apt-get upgrade --no-install-recommends -y \
-    && apt-get install --no-install-recommends -y ca-certificates curl libpango-1.0-0 libpangoft2-1.0-0 \
+    && apt-get install --no-install-recommends -y /tmp/expat/*.deb ca-certificates libpango-1.0-0 libpangoft2-1.0-0 \
+    && rm -rf /tmp/expat \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/python3.13/ensurepip \
         /usr/local/lib/python3.13/site-packages/pip \
@@ -28,6 +39,8 @@ RUN apt-get update \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd --system govtic \
     && useradd --system --gid govtic --home-dir /app govtic
+COPY --from=expat-build /out/python/ /usr/local/
+RUN python -c 'import pyexpat; assert pyexpat.version_info >= (2, 8, 4), pyexpat.EXPAT_VERSION'
 WORKDIR /app
 
 FROM base AS build
@@ -57,6 +70,10 @@ RUN chmod +x deploy/start-web.sh deploy/acceptance/init.sh deploy/acceptance/sta
 
 FROM base AS runtime
 COPY --from=build --chown=govtic:govtic /app /app
+# These administrative tools are not used by the application. Keep required
+# shared libraries, but remove the affected CLI paths and all set-ID privileges.
+RUN rm -f /usr/bin/infocmp /usr/bin/mount /usr/bin/umount /usr/bin/nsenter /usr/bin/unshare \
+    && find /usr -xdev -type f -perm /6000 -exec chmod a-s {} +
 USER govtic
 EXPOSE 8000
 CMD ["./deploy/start-web.sh"]

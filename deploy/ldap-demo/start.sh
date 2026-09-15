@@ -18,7 +18,7 @@ if ! podman inspect --type container govtic-ldap >/dev/null 2>&1 \
     -e LDAP_ADMIN_PASSWORD='govtic-ldap-admin' \
     -e LDAP_TLS=false \
     -e LDAP_REMOVE_CONFIG_AFTER_SETUP=false \
-    docker.io/osixia/openldap:1.4.0 >/dev/null
+    docker.io/osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28 >/dev/null
 fi
 
 ./.venv/bin/python deploy/ldap-demo/load.py
