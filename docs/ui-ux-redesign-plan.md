@@ -11,7 +11,7 @@ Elevate the GovTIC frontend to the visual and interaction quality of commercial 
 **Strengths to preserve**
 - Centralized tokens in `frontend/tokens.css` (colors, radii, 2 shadows, motion, dark theme via `[data-theme=dark]`, print reset).
 - Component classes in `frontend/components.css`: `.ui-button`, `.ui-input`, `.ui-table`, `.ui-badge`, `.ui-tabs`, `.ui-menu`, `.ui-tooltip`, `.ui-progress`.
-- Strong a11y baseline: skip links, aria-live announcers, focus-visible styles, keyboard alternatives to kanban drag, axe-core audits in `acceptance/ui-refresh.browser.cjs` and `acceptance/action-ui.browser.cjs`.
+- Strong a11y baseline: skip links, aria-live announcers, focus-visible styles, keyboard alternatives to kanban drag, axe-core audits in `tests/acceptance/ui-refresh.browser.cjs` and `tests/acceptance/action-ui.browser.cjs`.
 - Navigation/breadcrumbs/local-nav centrally declared in `core/navigation.py`; permission-aware rendering via `module_link`.
 - Accessible table-based charts on dashboards; vendored frappe-gantt with token mapping; IBM Plex Sans variable font self-hosted.
 

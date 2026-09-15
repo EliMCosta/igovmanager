@@ -1,0 +1,582 @@
+from datetime import date, timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Role, RoleAssignment
+from governance import models as m
+from governance.services.imports import _normalize_row
+from governance.services.oversight import approve_contract_review, submit_contract_review
+from governance.services.planning import (
+    decide_plan_revision,
+    set_planning_indicator_measurement,
+    submit_monitoring_period,
+    submit_plan_revision,
+)
+from tests.support.contracts import contract as contract_fixture
+from tests.support.contracts import supplier as supplier
+from tests.support.governance_oversight import reference as reference
+from tests.support.planning import _approve_plan as _approve_plan
+from tests.support.planning import _decision as _decision
+from tests.support.planning_helpers import plan_execution as plan_execution
+from tests.support.planning_workspace import planning_case as planning_fixture
+from work.models import Task
+from work.services import assign_task
+
+contract = contract_fixture
+planning_case = planning_fixture
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.mark.parametrize("kind", ["instrument", "financial"])
+def test_duplicate_contract_child_preserves_form_and_existing_record(client, user_factory, contract, kind):
+    actor = user_factory(role=Role.CONTRACT_INSPECTOR)
+    client.force_login(actor)
+    client.raise_request_exception = False
+    data = (
+        {
+            "instrument_type": "ORIGINAL",
+            "sequence": 0,
+            "start_date": "2026-01-01",
+            "end_date": "2026-12-31",
+            "value": "100",
+        }
+        if kind == "instrument"
+        else {
+            "entry_type": "PAYMENT",
+            "reference": "NF-1",
+            "occurred_on": "2026-01-01",
+            "fiscal_year": 2026,
+            "amount": "100",
+        }
+    )
+    route = reverse(f"management:{kind}-create", args=[contract.pk])
+    assert client.post(route, data).status_code == 302
+    response = client.post(route, data)
+    assert response.status_code == 200
+    assert response.context["form"].non_field_errors()
+
+
+def test_import_rejects_invalid_dates_money_and_status():
+    data = {
+        "number": "REVIEW",
+        "year": "2026",
+        "supplier_name": "Fornecedor",
+        "tax_id": "11222333000181",
+        "tax_country": "BR",
+        "object": "Objeto",
+        "unit": "TIC",
+        "manager": "Gestor",
+        "technical_reviewer": "Fiscal",
+        "start_date": "2026-01-01",
+        "end_date": "31/02/2027",
+        "value": "mil reais",
+        "status": "NÃO RENOVARR",
+    }
+    normalized, messages, fatal = _normalize_row(data)
+    assert fatal
+    assert any("end_date" in message for message in messages)
+    assert any("value" in message for message in messages)
+    assert any("status" in message for message in messages)
+
+
+def test_export_preserves_selected_unit_in_worker(client, user_factory, contract, other_unit):
+    from governance.services.exports import generate_export
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER)
+    m.Contract.objects.create(
+        number="OUTSIDE",
+        year=2026,
+        object="Contrato de outra unidade",
+        supplier=contract.supplier,
+        unit=other_unit,
+    )
+    client.force_login(actor)
+    client.post(reverse("management:unit-scope-select"), {"unit": str(contract.unit_id)})
+    response = client.get(reverse("management:contract-list"))
+    assert [x.pk for x in response.context["page"]] == [contract.pk]
+    response = client.post(reverse("management:export-create", args=["CSV"]))
+    assert response.status_code == 302
+    # Worker loads a new user instance, without the request's transient unit scope.
+    export = m.ExportRequest.objects.select_related("requested_by").get()
+    generate_export(export)
+    assert b"OUTSIDE" not in bytes(export.content)
+    assert contract.display_number.encode() in bytes(export.content)
+
+
+@pytest.mark.parametrize("outcome", ["RETURNED", "APPROVED"])
+def test_submitted_plan_survives_person_name_change(planning_case, outcome):
+    manager, approver, cycle, foundation, need, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    manager.first_name = "Nome atualizado no diretório"
+    manager.save(update_fields=["first_name"])
+    decide = _approve_plan if outcome == "APPROVED" else decide_plan_revision
+    decide(revision, approver, **(_decision("NAME-CHANGE") | {"outcome": outcome}))
+    revision.refresh_from_db()
+    assert revision.state == outcome
+    assert "Nome atualizado no diretório" not in str(revision.snapshot)
+
+
+@pytest.mark.parametrize("assigner", ["manager", "admin"])
+def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
+    planning_case, user_factory, assigner
+):
+    manager, approver, cycle, foundation, need, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("APPROVE"))
+    revision.refresh_from_db()
+    period = revision.monitoring_periods.first()
+    for objective in m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
+        m.PlanningObjectiveUpdate.objects.create(
+            period=period,
+            objective_version=objective,
+            status="ACTIVE",
+            progress_percent=25,
+            narrative="Em andamento",
+            updated_by=manager,
+        )
+    m.PlanningActionUpdate.objects.create(
+        period=period,
+        action=action,
+        status="ACTIVE",
+        progress_percent=25,
+        narrative="Em andamento",
+        updated_by=manager,
+    )
+    for commitment in m.PlanningIndicatorCommitment.objects.filter(plan_revision=revision):
+        set_planning_indicator_measurement(
+            period, manager, commitment=commitment, actual_value=99, narrative="Apuração"
+        )
+    submit_monitoring_period(period, manager, approver)
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
+    cycle.final_body.members.add(replacement)
+    if assigner == "admin":
+        actor = user_factory(role=Role.ADMIN)
+        RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER, unit=None)
+        from tests.support.work import grant_work_management
+
+        grant_work_management(actor)
+    else:
+        actor = manager
+    task = Task.objects.create(
+        title="Revisar relatório",
+        assignee=approver,
+        origin="MODULE",
+        kind="REVIEW",
+        source_managed=True,
+        source_type="governance",
+        source_object_id=str(period.pk),
+        source_key=f"review:{period.pk}",
+        source_snapshot={
+            "domain_key": "planejamento",
+            "model_label": "governance.planningmonitoringperiod",
+            "assignment_field": "decision_recorder",
+        },
+    )
+    with pytest.raises(ValidationError, match="diferente do submetente"):
+        assign_task(actor=actor, task=task, assignee=manager)
+    period.refresh_from_db()
+    assert period.decision_recorder_id == approver.pk
+    assign_task(actor=actor, task=task, assignee=replacement)
+    period.refresh_from_db()
+    assert period.decision_recorder_id == replacement.pk
+    assert (
+        not m.IndicatorMeasurement.objects.filter(source_monitoring_period=period, state="REVIEW")
+        .exclude(reviewer=replacement)
+        .exists()
+    )
+    manager.first_name = "Nome atualizado durante acompanhamento"
+    manager.save(update_fields=["first_name"])
+    from governance.services.planning import decide_monitoring_period
+
+    with pytest.raises(ValidationError, match="registrador designado"):
+        decide_monitoring_period(period, approver, **_decision("OLD-RECORDER"))
+    decide_monitoring_period(period, replacement, **_decision("NEW-RECORDER"))
+    period.refresh_from_db()
+    assert period.state == "APPROVED"
+
+
+def test_addendum_shortens_contract_validity(contract):
+    today = timezone.localdate()
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        start_date=today - timedelta(days=100),
+        end_date=today + timedelta(days=365),
+        value=100,
+    )
+    m.ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ADDENDUM",
+        sequence=1,
+        end_date=today + timedelta(days=30),
+        value=90,
+    )
+    contract.refresh_from_db()
+    assert contract.current_end_date == today + timedelta(days=30)
+
+
+@pytest.fixture
+def review_case(user_factory, unit, contract):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    reviewer = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    indicator = m.PerformanceIndicator.objects.create(
+        code="REVIEW-IMR",
+        name="IMR mensal",
+        description="Apuração",
+        unit=unit,
+        owner=inspector,
+        contract=contract,
+        management_level="OPERATIONAL",
+        nature="INPUT",
+        unit_of_measure=reference(m.ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction="AT_LEAST",
+        target_value=99,
+        periodicity="MONTHLY",
+        calculation_method="Apuração documental",
+    )
+    plan_execution(indicator=indicator)
+    measurement = m.IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 1, 31),
+        actual_value=95,
+        deduction_amount=100,
+        measured_by=inspector,
+        state="APPROVED",
+        approved_by=reviewer,
+    )
+    return inspector, reviewer, measurement
+
+
+def test_review_displays_final_totals_before_approval(review_case, contract, client):
+    inspector, reviewer, measurement = review_case
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=date(2026, 1, 1),
+        prepared_by=inspector,
+        summary="Aplicar glosa apurada",
+        gross_amount=1000,
+        recommendation="ACCEPT_WITH_DEDUCTION",
+    )
+    review.measurements.add(measurement)
+    submit_contract_review(review, inspector, reviewer)
+    from django.db import transaction
+
+    with transaction.atomic(), pytest.raises(ValidationError, match="imutáveis"):
+        review.measurements.clear()
+    with transaction.atomic(), pytest.raises(ValidationError, match="imutáveis"):
+        measurement.contract_reviews.remove(review)
+    client.force_login(reviewer)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    displayed = response.context["performance_reviews"][0]
+    assert displayed.deduction_amount == 100 and displayed.accepted_amount == 900
+    approve_contract_review(review, reviewer)
+    review.refresh_from_db()
+    assert review.deduction_amount == 100 and review.accepted_amount == 900
+
+
+def test_review_api_validates_reviewer_and_return_reason(review_case, contract, client):
+    inspector, reviewer, measurement = review_case
+    review = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=date(2026, 1, 1),
+        prepared_by=inspector,
+        summary="Fiscalização mensal",
+        gross_amount=1000,
+        recommendation="ACCEPT_WITH_DEDUCTION",
+    )
+    review.measurements.add(measurement)
+    url = f"/api/v1/contract-performance-reviews/{review.pk}/"
+    client.force_login(inspector)
+    for value in ("invalid-user", 10**80, [], {}, None):
+        response = client.post(url + "submit/", {"reviewer": value}, content_type="application/json")
+        assert response.status_code == 400
+        assert "reviewer" in response.json()["error"]["detail"]
+        review.refresh_from_db()
+        assert review.state == m.MeasurementState.DRAFT
+        assert review.reviewer_id is None
+    assert client.post(url + "submit/", {"reviewer": reviewer.pk}).status_code == 200
+    client.force_login(reviewer)
+    for value in ([], {"text": "Correção"}, None):
+        response = client.post(url + "return/", {"reason": value}, content_type="application/json")
+        assert response.status_code == 400
+        assert "reason" in response.json()["error"]["detail"]
+        review.refresh_from_db()
+        assert review.state == m.MeasurementState.REVIEW
+    assert client.post(url + "return/", {"reason": "Detalhe a apuração"}).status_code == 200
+    review.refresh_from_db()
+    assert review.state == m.MeasurementState.RETURNED
+
+
+def test_need_api_rejects_invalid_scores_without_changing_priority(planning_case, client):
+    manager, _, _, foundation, need, _, _ = planning_case
+    m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(
+        state=m.PlanningFoundationState.DIAGNOSIS_DRAFT
+    )
+    scores = list(m.PlanningNeedScore.objects.filter(need=need).select_related("criterion"))
+    original = {score.criterion.code: score.value for score in scores}
+    client.force_login(manager)
+    url = f"/api/v1/governance/planning/needs/{need.pk}/score/"
+    for value in ("invalid", None, 1.5, {}, []):
+        payload = {"scores": {code: {"value": value, "rationale": "Apuração"} for code in original}}
+        assert client.post(url, payload, content_type="application/json").status_code == 400
+        assert (
+            dict(m.PlanningNeedScore.objects.filter(need=need).values_list("criterion__code", "value"))
+            == original
+        )
+    payload = {"scores": {code: {"value": 3, "rationale": "Apuração"} for code in original}}
+    assert client.post(url, payload, content_type="application/json").status_code == 200
+    assert set(m.PlanningNeedScore.objects.filter(need=need).values_list("value", flat=True)) == {3}
+
+
+def test_review_rejects_measurement_from_another_month(review_case, contract):
+    inspector, reviewer, measurement = review_case
+    january = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=date(2026, 1, 1),
+        prepared_by=inspector,
+        summary="Janeiro",
+        gross_amount=1000,
+        recommendation="ACCEPT_WITH_DEDUCTION",
+    )
+    january.measurements.add(measurement)
+    submit_contract_review(january, inspector, reviewer)
+    approve_contract_review(january, reviewer)
+    february = m.ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=date(2026, 2, 1),
+        prepared_by=inspector,
+        summary="Fevereiro",
+        gross_amount=1000,
+        recommendation="ACCEPT_WITH_DEDUCTION",
+    )
+    february.measurements.add(measurement)
+    with pytest.raises(ValidationError, match="mês de referência"):
+        submit_contract_review(february, inspector, reviewer)
+    february.refresh_from_db()
+    assert february.state == "DRAFT"
+    assert measurement.contract_reviews.filter(state="APPROVED").count() == 1
+
+
+def test_plan_editorial_preview_shows_public_content_and_pdf():
+    pub = m.Publication(
+        resource_type="PLAN",
+        title="Plano de TIC",
+        draft_payload={
+            "content": {
+                "plan": {"presentation": "CONTEUDO_PUBLICO_PARA_REVISAR"},
+                "objectives": [{"code": "O1", "title": "Objetivo público"}],
+            }
+        },
+    )
+    html = render_to_string("management/_publication_preview.html", {"publication": pub})
+    assert "CONTEUDO_PUBLICO_PARA_REVISAR" in html
+    assert "Objetivo público" in html
+    assert reverse("management:publication-plan-preview-download", args=[pub.pk]) in html
+
+
+@pytest.mark.parametrize("kind", ["instrument", "assignment", "financial", "obligation"])
+def test_contract_records_can_be_corrected_and_scope_is_enforced(
+    client, user_factory, contract, other_unit, kind
+):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    client.force_login(inspector)
+    data = {
+        "instrument": {
+            "instrument_type": "ORIGINAL",
+            "sequence": 0,
+            "end_date": "2026-12-31",
+            "value": "100",
+        },
+        "assignment": {"role": "MANAGER", "name": "Gestora", "active": "on"},
+        "financial": {
+            "entry_type": "PAYMENT",
+            "reference": "NF-EDIT",
+            "occurred_on": "2026-01-01",
+            "fiscal_year": 2026,
+            "amount": "100",
+        },
+        "obligation": {
+            "title": "Entrega mensal",
+            "description": "Apresentar relatório",
+            "status": "PENDING",
+            "owner": inspector.pk,
+        },
+    }[kind]
+    assert client.post(reverse(f"management:{kind}-create", args=[contract.pk]), data).status_code == 302
+    model = {
+        "instrument": m.ContractInstrument,
+        "assignment": m.ContractAssignment,
+        "financial": m.FinancialEntry,
+        "obligation": m.ContractObligation,
+    }[kind]
+    child = model.objects.get(contract=contract)
+    changes = {
+        "instrument": {"value": "90"},
+        "assignment": {"active": ""},
+        "financial": {"amount": "90"},
+        "obligation": {"status": "COMPLIANT", "evidence_url": "https://example.gov.br/evidencia"},
+    }[kind]
+    url = reverse(f"management:{kind}-edit", args=[contract.pk, child.pk])
+    assert url in client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    assert client.post(url, data | changes).status_code == 302
+    child.refresh_from_db()
+    if kind == "obligation":
+        assert child.status == "COMPLIANT"
+        assert child.evidence_url == changes["evidence_url"]
+    elif kind == "assignment":
+        assert child.active is False
+    else:
+        assert getattr(child, "value" if kind == "instrument" else "amount") == 90
+    outsider = user_factory(role=Role.CONTRACT_INSPECTOR, unit=other_unit)
+    client.force_login(outsider)
+    assert client.post(url, data).status_code == 403
+
+
+@pytest.mark.parametrize("outcome, state", [("cancelled", "CANCELLED"), ("replan", "RETURNED")])
+@pytest.mark.parametrize("channel", ["ui", "api"])
+def test_approved_change_can_be_cancelled_or_replanned(client, unit, user_factory, outcome, state, channel):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = m.ChangeAssessment.objects.create(
+        external_reference="CHANGE-EXCEPTION",
+        title="Atualizar serviço",
+        description="Atualização",
+        unit=unit,
+        owner=manager,
+        requester=manager,
+        change_type=reference(m.ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+        status="APPROVED",
+        decision_by=reviewer,
+        decision_at=timezone.now(),
+        decision_notes="Aprovada",
+    )
+    client.force_login(manager)
+    url = (
+        reverse("management:change-close", args=[change.pk, outcome])
+        if channel == "ui"
+        else f"/api/v1/governance/changes/{change.pk}/{'cancel' if outcome == 'cancelled' else 'replan'}/"
+    )
+    field = "notes" if channel == "ui" else "reason"
+    assert client.post(url, {field: ""}).status_code == (302 if channel == "ui" else 400)
+    change.refresh_from_db()
+    assert change.status == "APPROVED"
+    assert client.post(url, {field: "Janela desmarcada pelo solicitante"}).status_code == (
+        302 if channel == "ui" else 200
+    )
+    change.refresh_from_db()
+    assert change.status == state
+    assert change.decision_by == reviewer
+    assert client.get(reverse("management:change-edit", args=[change.pk])).status_code == (
+        200 if outcome == "replan" else 403
+    )
+
+
+def test_completed_continuity_exercise_exposes_full_result(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = m.Service.objects.create(
+        name="Serviço crítico", description="Operação", service_type="TECHNICAL", unit=unit
+    )
+    plan = m.ContinuityPlan.objects.create(
+        code="CONT-READ",
+        title="Continuidade",
+        unit=unit,
+        service=service,
+        owner=manager,
+        strategy=reference(m.ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Interrupção",
+        recovery_procedure="Restaurar",
+        communication_plan="Comunicar",
+        next_review=date(2027, 1, 1),
+    )
+    plan_execution(continuity=plan)
+    exercise = m.ContinuityExercise.objects.create(
+        plan=plan,
+        scheduled_for=date(2026, 1, 1),
+        occurred_on=date(2026, 1, 2),
+        exercise_type=reference(m.ReferenceValueKind.EXERCISE_TYPE, "TABLETOP"),
+        led_by=manager,
+        outcome="SUCCESS",
+        findings="ACHADO COMPLETO DO EXERCÍCIO",
+        corrective_actions="Uma ação corretiva com mais de doze palavras para demonstrar a leitura integral até o MARCADOR_end_date",
+        action_due=date(2026, 1, 15),
+        legacy_unplanned=True,
+    )
+    client.force_login(manager)
+    html = client.get(reverse("management:continuity-detail", args=[plan.pk])).content.decode()
+    assert exercise.findings in html
+    assert exercise.corrective_actions in html
+    assert "02/01/2026" in html and "15/01/2026" in html
+
+
+@pytest.mark.parametrize("outcome", ["APPROVED", "RETURNED"])
+def test_plan_submitted_before_snapshot_capture_remains_recoverable(planning_case, outcome):
+    manager, approver, cycle, foundation, need, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(snapshot={}, snapshot_sha256="")
+    if outcome == "RETURNED":
+        manager.first_name = "Cadastro atualizado"
+        manager.save(update_fields=["first_name"])
+    else:
+        with pytest.raises(ValidationError, match="evidência técnica"):
+            decide_plan_revision(revision, approver, **_decision("PRE-SNAPSHOT"))
+    decide_plan_revision(revision, approver, **(_decision("PRE-SNAPSHOT") | {"outcome": "RETURNED"}))
+    if outcome == "APPROVED":
+        submit_plan_revision(revision, manager, approver)
+        _approve_plan(revision, approver, **_decision("RESUBMITTED"))
+    revision.refresh_from_db()
+    assert revision.state == outcome
+
+
+def test_invalid_csv_cannot_overwrite_existing_contract(user_factory, contract):
+    from governance.services.imports import confirm_import, stage_csv
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER)
+    original_object = contract.object
+    csv = f"number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value\n{contract.number};{contract.year};Fornecedor;11222333000181;BR;Objeto alterado;TIC;2026-01-01;31/02/2027;mil reais\n"
+    batch = stage_csv(csv.encode(), "invalid.csv", actor)
+    assert batch.summary["INVALID"] == 1
+    with pytest.raises(ValidationError, match="linhas inválidas"):
+        confirm_import(batch)
+    contract.refresh_from_db()
+    assert contract.object == original_object
+
+
+def test_plan_publication_preview_download_uses_public_artifact_and_publication_scope(
+    client, planning_case, user_factory
+):
+    from governance.services.planning import generate_plan_artifacts
+    from governance.services.publication import prepare_draft
+
+    manager, approver, cycle, foundation, need, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("PDF-PREVIEW"))
+    revision.refresh_from_db()
+    generate_plan_artifacts(revision)
+    RoleAssignment.objects.create(user=manager, role=Role.EDITOR, unit=None)
+    publication = prepare_draft(revision.plan, manager)
+    publisher = user_factory(role=Role.PUBLISHER)
+    client.force_login(publisher)
+    url = reverse("management:publication-plan-preview-download", args=[publication.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    artifact = revision.artifacts.get(pk=publication.draft_payload["artifact_id"])
+    with artifact.file.open("rb") as stream:
+        assert b"".join(response.streaming_content) == stream.read()
+    internal = revision.artifacts.get(kind="GENERATED_INTERNAL")
+    publication.draft_payload.update(artifact_id=str(internal.pk), artifact_sha256=internal.sha256)
+    publication.save(update_fields=["draft_payload"])
+    assert client.get(url).status_code == 404
+    outsider = user_factory(role=None)
+    client.force_login(outsider)
+    assert client.get(url).status_code == 404

@@ -1,7 +1,7 @@
 name: govtic-performance
 x-environment: &environment
   GOVTIC_PERFORMANCE: disposable
-  DJANGO_SETTINGS_MODULE: performance.settings
+  DJANGO_SETTINGS_MODULE: tests.settings.performance
   DJANGO_DEBUG: "false"
   DJANGO_SECRET_KEY: disposable-performance-secret-not-for-production
   CREDENTIAL_ENCRYPTION_KEYS: dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nISEhISE=
@@ -38,9 +38,9 @@ services:
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
     profiles: [setup]
     environment: *environment
-    command: [sh, /app/performance/init.sh]
+    command: [sh, /app/tests/performance/init.sh]
     volumes:
-      - ./performance:/app/performance:ro,z
+      - ./tests:/app/tests:ro,z
       - assets:/app/staticfiles:U
       - media:/app/private-media:U
   web:
@@ -50,7 +50,7 @@ services:
     environment: *environment
     command: [gunicorn, config.wsgi:application, --config, config/gunicorn.py, --bind, '0.0.0.0:8000', --workers, '${PERF_WORKERS:-4}', --threads, '${PERF_THREADS:-4}', --timeout, '60']
     volumes:
-      - ./performance:/app/performance:ro,z
+      - ./tests:/app/tests:ro,z
       - assets:/app/staticfiles:U
       - media:/app/private-media:U
   worker:
@@ -60,7 +60,7 @@ services:
     environment: *environment
     command: [python, manage.py, runworker]
     volumes:
-      - ./performance:/app/performance:ro,z
+      - ./tests:/app/tests:ro,z
       - media:/app/private-media:U
   proxy:
     image: docker.io/library/nginx:stable-alpine

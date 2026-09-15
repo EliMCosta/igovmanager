@@ -18,7 +18,6 @@ backups
 .test.sqlite3
 *.pyc
 __pycache__
-tests
 secure-controls-framework-scf-*.csv
 PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
 # Requirements and architecture reference documents are not included.

@@ -3,6 +3,8 @@
 import hashlib
 import xml.etree.ElementTree as ET
 
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -119,8 +121,8 @@ def parse_xml(xml, *, complete=False):
     if any(token in xml.upper() for token in ("<!DOCTYPE", "<!ENTITY")):
         raise ValidationError(_("XML entities and document types are not allowed."))
     try:
-        root = ET.fromstring(xml)
-    except (ET.ParseError, ValueError) as exc:
+        root = safe_fromstring(xml, forbid_dtd=True)
+    except (ET.ParseError, ValueError, DefusedXmlException) as exc:
         raise ValidationError(_("Invalid BPMN XML.")) from exc
     if root.tag != f"{{{BPMN}}}definitions" or not root.findall("b:process", NS):
         raise ValidationError(_("The file must contain BPMN 2.0 definitions and a process."))

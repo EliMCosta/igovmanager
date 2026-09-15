@@ -172,7 +172,7 @@ Override GLPI tokens through `GLPI10_E2E_APP_TOKEN`/`GLPI10_E2E_USER_TOKEN` cons
 
 ### Browser and official GLPI tests
 
-Chromium is the default with one worker and deterministic ordering. Failure traces, screenshots, videos, and HTML reports go to `test-results/` and `playwright-report/`.
+Chromium is the default with one worker and deterministic ordering. Failure traces, screenshots, videos, and HTML reports go to `artifacts/tests/acceptance/`.
 
 ```bash
 podman compose -f compose.acceptance.yml --profile test run --rm --no-deps playwright
@@ -188,7 +188,7 @@ Test the official GLPI 10 image:
 GLPI10_E2E_URL=http://127.0.0.1:8081 \
 GLPI10_E2E_APP_TOKEN=govtic-e2e-app-token \
 GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
-./.venv/bin/python -m pytest tests/test_glpi_official_images.py
+./.venv/bin/python -m pytest tests/acceptance/test_glpi_official_images.py --run-external
 ```
 
 Named volumes retain databases, GLPI objects, messages, RustFS objects, private media, static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
@@ -247,9 +247,9 @@ Bootstrap is for initial installation only. Upgrades use `deploy/upgrade.sh IMAG
 ./.venv/bin/python -m pytest
 ./.venv/bin/ruff check .
 ./.venv/bin/ruff format --check .
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemigrations --check --dry-run
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py check
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py spectacular --validate --file /tmp/govtic-openapi.yaml
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py check
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py spectacular --validate --file /tmp/govtic-openapi.yaml
 npm run build
 ```
 
@@ -265,7 +265,7 @@ npm run build
 | `integrations/` | GLPI, webhooks, synchronization, reconciliation. |
 | `templates/`, `static/` | Public and authenticated interfaces. |
 | `deploy/`, `nginx/` | Startup, recovery, proxy, and demonstration LDAP. |
-| `tests/`, `acceptance/` | Automated and browser acceptance tests. |
+| `tests/` | Automated and browser acceptance tests. |
 | `docs/` | Architecture, development, operations, and ADRs. |
 
 See the [documentation index](docs/README.md), [user stories](docs/user-stories.md), [architecture](docs/architecture.md), [data model](docs/data-model.md), [data flow](docs/data-flow.md), [workflows](docs/workflows.md), [development](docs/development.md), [operations](docs/operations.md), and [architecture decisions](docs/adr/README.md).

@@ -32,12 +32,14 @@ class Command(BaseCommand):
                     with connection.cursor() as cursor:
                         for field in fields:
                             column = quote(field.column)
-                            cursor.execute(f"SELECT {column} FROM {table} WHERE {pk_column} = %s", [db_pk])
+                            # quoted model identifiers, bound values.
+                            cursor.execute(f"SELECT {column} FROM {table} WHERE {pk_column} = %s", [db_pk])  # nosec B608
                             value = cursor.fetchone()[0]
                             if value:
                                 rotated = PREFIX + ring.rotate(value[len(PREFIX) :].encode()).decode()
                                 cursor.execute(
-                                    f"UPDATE {table} SET {column} = %s WHERE {pk_column} = %s",
+                                    # quoted model identifiers, bound values.
+                                    f"UPDATE {table} SET {column} = %s WHERE {pk_column} = %s",  # nosec B608
                                     [rotated, db_pk],
                                 )
                     count += 1

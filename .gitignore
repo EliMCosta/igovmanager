@@ -19,3 +19,5 @@ refs/
 locale/**/*.mo
 
 /performance-results/
+
+/artifacts/tests/

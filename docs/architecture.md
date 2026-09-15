@@ -52,6 +52,19 @@ The public portal uses `/`, `/services/`, `/processes/`, `/suppliers/`, `/contra
 
 English is the source language and all fixed paths are English in every locale. Portuguese and Spanish remain interface translations. Account, cookie, browser, and organization preferences resolve the response language, with English as the final fallback.
 
+## Source organization and maintenance
+
+Production apps do not import test support. Automated suites, browser scenarios, scan runners,
+workload profiles, and disposable provisioning live under `tests/`; only test settings register
+its support app. Deployment definitions remain in `deploy/` and the root Compose files.
+
+Governance retains its public model facade while topology, publication, and import/export models
+live in focused sibling modules. Compliance catalog/import views share presentation helpers with
+the remaining views. These boundaries preserve application labels, schema history, and URL names.
+
+Follow-up priorities are domain-based decomposition of governance API/forms, simplification of
+navigation assembly, and splitting the shared layout CSS while preserving build order and browser behavior.
+
 ## Domain and persistence
 
 Most entities use UUIDs. Audit events, import rows, and webhook deliveries use sequential identifiers where arrival ordering matters.

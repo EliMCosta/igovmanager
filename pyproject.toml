@@ -9,6 +9,7 @@ dependencies = [
   "argon2-cffi>=25.1,<26",
   "babel>=2.17,<3",
   "cryptography>=50.0.1,<51",
+  "defusedxml>=0.7.1,<0.8",
   "django>=5.2.17,<5.3",
   "djangorestframework>=3.17.2,<3.18",
   "drf-spectacular>=0.28.0,<0.29",
@@ -44,6 +45,7 @@ dev = [
   "pytest-cov>=6.2,<7",
   "ruff>=0.12,<0.14",
   "pip-audit>=2.9,<3",
+  "bandit[toml]>=1.8,<2",
 ]
 performance = [
     "locust>=2.43,<3",
@@ -53,10 +55,17 @@ performance = [
 package = false
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.test_settings"
+DJANGO_SETTINGS_MODULE = "tests.settings.sqlite"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
+markers = [
+  "postgres: requires disposable PostgreSQL",
+  "migration: historical schema and data upgrade regressions",
+  "browser: requires browser infrastructure",
+  "external: requires explicitly configured external fixtures",
+  "locale: explicit language, or locale negotiation without defaults",
+]
 
 [tool.ruff]
 target-version = "py313"
@@ -68,3 +77,15 @@ ignore = ["DJ001", "DJ006", "DJ007", "DJ008", "E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "*/migrations/*.py" = ["I001"]
+
+[tool.coverage.run]
+data_file = "artifacts/tests/coverage/.coverage"
+
+[tool.coverage.html]
+directory = "artifacts/tests/coverage/html"
+
+[tool.coverage.xml]
+output = "artifacts/tests/coverage/coverage.xml"
+
+[tool.coverage.json]
+output = "artifacts/tests/coverage/coverage.json"

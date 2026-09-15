@@ -40,7 +40,7 @@ Use `DJANGO_DEBUG=true` only for development on a trusted network.
 
 ## Tests
 
-Pytest loads `config.test_settings`, uses in-memory SQLite, and does not require institutional spreadsheets or external services:
+Pytest loads `tests.settings.sqlite`, uses in-memory SQLite, and does not require institutional spreadsheets or external services:
 
 ```bash
 ./.venv/bin/python -m pytest
@@ -51,16 +51,54 @@ Pytest loads `config.test_settings`, uses in-memory SQLite, and does not require
 
 GLPI unit tests use simulated clients. Load tests in `tests/load/` use k6 and must target authorized environments.
 
-PostgreSQL regressions use `config.postgres_test_settings`. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_TEST_DB` with a name starting with `test_govtic_`; select `--ds=config.postgres_test_settings`. Use a disposable database. These tests cover triggers and concurrent locking that SQLite cannot reproduce.
+Test source lives under `tests/`, grouped into unit, integration, migrations, security, audit,
+architecture, acceptance, performance, load, stress, soak, SAST, support, and settings.
+Shared setup belongs in `tests/support/`; tests must not import other test modules.
+Transactional browser tests use serialized rollback to restore migration seed data between scenarios.
+Use `pytest --collect-only` to inventory every Python case. Normal execution excludes
+PostgreSQL-only, browser, and external-fixture cases unless their environment is selected.
+
+```sh
+./.venv/bin/python -m pytest tests/unit tests/architecture
+./.venv/bin/python -m pytest --ds=tests.settings.postgres -m postgres
+./.venv/bin/python -m pytest tests/acceptance --run-browser -m browser
+./.venv/bin/python -m pytest --run-external -m external
+./.venv/bin/python -m tests.sast.run
+./.venv/bin/python -m tests.audit.run dependencies
+./.venv/bin/python -m tests.performance.run setup --image localhost/govtic-performance:baseline
+./.venv/bin/python -m tests.load run
+./.venv/bin/python -m tests.stress run
+./.venv/bin/python -m tests.soak run
+```
+
+Seeded Playwright suites run against fresh disposable PostgreSQL databases with their own
+web server and worker: `./.venv/bin/python -m tests.acceptance.fixtures --browser all`.
+Supply `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` for a
+server on which the test role can create databases. Use `--suite` to select a scenario.
+The external SCF regression reads the unmodified CSV export of the `SCF 2026.2`
+worksheet at `artifacts/tests/fixtures/scf-2026-2.csv`.
+For container-hosted WebKit, set `PLAYWRIGHT_WEBKIT_WS_ENDPOINT` to its Playwright server.
+
+Timed workloads use the existing disposable performance stack and share one Locust engine.
+Compare performance runs only with matching CPU/RAM budgets, worker/thread counts,
+snapshot hashes, user counts, warmup, and measurement windows. Results record these
+inputs under `artifacts/tests/`; a shorter smoke run does not replace load qualification.
+For bounded stress checks, `--duration` shortens the overload stages; the final
+50-user recovery deadline remains five minutes, including down-ramp and draining.
+Setup, session generation, and snapshots must precede measurement. Generated reports live
+under `artifacts/tests/`; long soak runs are an explicit extended check. Test-only provisioning
+commands are registered by test/acceptance settings and are absent from production images.
+
+PostgreSQL regressions use `tests.settings.postgres`. Set `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_TEST_DB` with a name starting with `test_govtic_`; select `--ds=tests.settings.postgres`. Use a disposable database. These tests cover triggers and concurrent locking that SQLite cannot reproduce.
 
 ## Checks before submitting a change
 
 ```bash
 ./.venv/bin/ruff check .
 ./.venv/bin/ruff format --check .
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemigrations --check --dry-run
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py check
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py spectacular \
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py check
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py spectacular \
   --validate --file /tmp/govtic-openapi.yaml
 UV_CACHE_DIR=/tmp/govtic-uv-cache uv lock --check --offline
 npm run build
@@ -99,9 +137,9 @@ English is canonical for source strings, identifiers, maintained documentation, 
 After editing source messages, update and compile both catalogs:
 
 ```bash
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py makemessages -d djangojs -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
-DJANGO_SETTINGS_MODULE=config.test_settings ./.venv/bin/python manage.py compilemessages
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -d djangojs -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py compilemessages
 ```
 
 Review new and fuzzy messages rather than accepting guessed translations. Preserve historical migrations, original-value lookup tables, existing record slugs, stored enum codes, user content, and official names. Localized assertions and explicit language fixtures may contain Portuguese or Spanish. Route tests cover English URLs in all supported locales.
@@ -122,8 +160,8 @@ Follow `task_list.html` and `project_list.html` for page headers, active filter 
 
 Authenticated API documentation is at `/api/v1/docs/`. Keep `spectacular --validate` in the review cycle to detect serializer, route, and schema drift.
 
-`deploy/release_check.sh` runs the full suite, PostgreSQL regressions, Ruff, migration drift, OpenAPI validation, asset builds, Python/npm dependency audits, Trivy scans of application/PostgreSQL/Nginx/Restic images, and operational preflight. Supply `GOVTIC_IMAGE`, `TRIVY_IMAGE` by digest, and `GOVTIC_ENV_FILE` for an isolated, initialized and migrated acceptance installation using the candidate image. Configure the PostgreSQL test variables separately with `POSTGRES_TEST_DB=test_govtic_release` against a disposable server. Download all Compose and Restic images first. Trivy runs in Podman against an exported image archive without mounting the host socket. The script neither publishes images nor creates commits. Security findings stop release and require correction or an explicit decision outside the script.
+`deploy/release_check.sh` runs the portable suite, all PostgreSQL-required and migration regressions, Ruff, migration drift, OpenAPI validation, asset builds, Python/npm dependency audits, Trivy scans of application/PostgreSQL/Nginx/Restic images, and operational preflight. Supply `GOVTIC_IMAGE`, `TRIVY_IMAGE` by digest, and `GOVTIC_ENV_FILE` for an isolated, initialized and migrated acceptance installation using the candidate image. Configure the PostgreSQL test variables separately with `POSTGRES_TEST_DB=test_govtic_release` against a disposable server. Download all Compose and Restic images first. Trivy runs in Podman against an exported image archive without mounting the host socket. The script neither publishes images nor creates commits. Security findings stop release and require correction or an explicit decision outside the script.
 
-Operational regressions live in `tests/test_production_readiness.py` and `tests/test_production_postgres.py`. Run the latter only on disposable PostgreSQL: it creates a temporary role and tests allowed INSERT, denied UPDATE/DELETE/TRUNCATE/DDL, and audit-chain concurrency. Historical migration models remain uninstrumented; active audited models use transactions for normal and bulk writes.
+Operational regressions live in `tests/integration/test_production_readiness.py` and `tests/audit/test_production_postgres.py`. Run the latter only on disposable PostgreSQL: it creates a temporary role and tests allowed INSERT, denied UPDATE/DELETE/TRUNCATE/DDL, and audit-chain concurrency. Historical migration models remain uninstrumented; active audited models use transactions for normal and bulk writes.
 
 OpenTelemetry is disabled by default in development (`OTEL_SDK_DISABLED=true`). Production requires enabled telemetry and valid HTTPS configuration. Test exporters against an isolated collector, including collector outages, payload privacy, and multiple Gunicorn worker initialization.

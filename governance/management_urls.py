@@ -1,6 +1,6 @@
 from django.urls import path
 
-from compliance import views as compliance_views
+from compliance import catalog_views as compliance_catalog_views
 from governance import (
     architecture_views,
     bpm_views,
@@ -1066,17 +1066,17 @@ urlpatterns = [
     path("imports/<uuid:pk>/confirm/", operations.import_confirm, name="import-confirm"),
     path(
         "imports/scf-catalog/create/",
-        compliance_views.import_upload,
+        compliance_catalog_views.import_upload,
         name="scf-import-upload",
     ),
     path(
         "imports/scf-catalog/<uuid:pk>/",
-        compliance_views.import_detail,
+        compliance_catalog_views.import_detail,
         name="scf-import-detail",
     ),
     path(
         "imports/scf-catalog/<uuid:pk>/confirm/",
-        compliance_views.import_confirm,
+        compliance_catalog_views.import_confirm,
         name="scf-import-confirm",
     ),
     path("audit/", operations.audit_list, name="audit-list"),

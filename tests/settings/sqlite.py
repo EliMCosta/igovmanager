@@ -1,0 +1,27 @@
+import os
+
+# Explicit disposable-test credentials; application startup is tested in isolated subprocesses.
+os.environ.setdefault("DJANGO_DEBUG", "true")
+os.environ.setdefault("DJANGO_SECRET_KEY", "test-suite-signing-key-with-no-runtime-use")
+os.environ.setdefault("CREDENTIAL_ENCRYPTION_KEYS", "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nISEhISE=")
+
+from config.settings import *  # noqa: F403
+
+PRODUCTION_CHECKS = False
+
+# Portable tests render templates without a collected production asset manifest.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+    }
+}
+
+GLPI_ALLOWED_ORIGINS = {"https://glpi.example"}
+
+INSTALLED_APPS = [*INSTALLED_APPS, "tests.support.apps.TestSupportConfig"]  # noqa: F405

@@ -1,5 +1,6 @@
 from django.urls import path
 
+from compliance import catalog_views as compliance_catalog_views
 from compliance import review_views, views
 
 app_name = "compliance"
@@ -10,9 +11,9 @@ urlpatterns = [
     path("assessments/<uuid:pk>/rta/", review_views.request_rta, name="assessment-rta"),
     path("effective-controls/", views.effective_control_list, name="effective-control-list"),
     path("tracking/", views.tracking_list, name="tracking-list"),
-    path("catalog/", views.catalog_list, name="catalog-list"),
-    path("catalog/<uuid:pk>/", views.catalog_detail, name="catalog-detail"),
-    path("controls/<uuid:pk>/", views.control_detail, name="control-detail"),
+    path("catalog/", compliance_catalog_views.catalog_list, name="catalog-list"),
+    path("catalog/<uuid:pk>/", compliance_catalog_views.catalog_detail, name="catalog-detail"),
+    path("controls/<uuid:pk>/", compliance_catalog_views.control_detail, name="control-detail"),
     path("programs/", views.program_list, name="program-list"),
     path("programs/create/", views.program_edit, name="program-create"),
     path("programs/<uuid:pk>/", views.program_detail, name="program-detail"),

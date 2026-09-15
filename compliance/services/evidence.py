@@ -8,6 +8,8 @@ from io import BytesIO
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext
@@ -142,8 +144,8 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                 if b"<!DOCTYPE" in xml.upper() or b"<!ENTITY" in xml.upper():
                     raise ValidationError(gettext("The Office document contains unsafe XML statements."))
                 try:
-                    root = ElementTree.fromstring(xml)
-                except ElementTree.ParseError as exc:
+                    root = safe_fromstring(xml, forbid_dtd=True)
+                except (ElementTree.ParseError, DefusedXmlException) as exc:
                     raise ValidationError(gettext("The Office document contains invalid XML.")) from exc
                 if name == "[content_types].xml":
                     serialized = xml.lower()

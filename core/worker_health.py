@@ -11,7 +11,8 @@ def process_started(pid):
 
 
 def write_heartbeat(*, active=False):
-    path = Path(os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/govtic-worker.json"))
+    # private worker-container tmpfs.
+    path = Path(os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/govtic-worker.json"))  # nosec B108
     temporary = path.with_suffix(".tmp")
     temporary.write_text(
         json.dumps(
@@ -28,7 +29,8 @@ def write_heartbeat(*, active=False):
 
 def check_heartbeat():
     try:
-        data = json.loads(Path(os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/govtic-worker.json")).read_text())
+        # private worker-container tmpfs.
+        data = json.loads(Path(os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/govtic-worker.json")).read_text())  # nosec B108
         os.kill(data["pid"], 0)
         if data["started"] != process_started(data["pid"]):
             return False

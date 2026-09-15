@@ -3,6 +3,7 @@ name: govtic-acceptance
 
 x-app-environment: &app_environment
   ACCEPTANCE_MODE: "true"
+  DJANGO_SETTINGS_MODULE: tests.settings.acceptance
   LOAD_SYNTHETIC_DATA: ${LOAD_SYNTHETIC_DATA:-true}
   SCF_CSV_PATH: /fixtures/scf.csv
   DJANGO_DEBUG: "true"
@@ -275,6 +276,7 @@ services:
     command: ["/bin/sh", "-ec", "./deploy/acceptance/init.sh && exec tail -f /dev/null"]
     environment: *app_environment
     volumes:
+      - ./tests:/app/tests:ro,z
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
       - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,z
@@ -306,6 +308,7 @@ services:
     command: ["./deploy/acceptance/start-web.sh"]
     environment: *app_environment
     volumes:
+      - ./tests:/app/tests:ro,z
       - acceptance_static_data:/app/staticfiles
       - acceptance_private_media:/app/private-media
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
@@ -326,6 +329,7 @@ services:
     command: ["./deploy/acceptance/start-worker.sh"]
     environment: *app_environment
     volumes:
+      - ./tests:/app/tests:ro,z
       - acceptance_private_media:/app/private-media
       - acceptance_static_data:/app/staticfiles:ro
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
@@ -382,9 +386,8 @@ services:
       GLPI_WEBHOOK_SECRET: govtic-acceptance-webhook-secret
       CI: "1"
     volumes:
-      - ./test-results:/work/test-results:Z
-      - ./playwright-report:/work/playwright-report:Z
-      - acceptance_playwright_state:/work/.acceptance-state
+      - ./artifacts/tests/acceptance:/work/artifacts/tests/acceptance:Z
+      - acceptance_playwright_state:/work/artifacts/tests/acceptance/state
     depends_on:
       init:
         condition: service_healthy

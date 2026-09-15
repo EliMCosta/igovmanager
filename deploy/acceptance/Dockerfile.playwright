@@ -12,6 +12,6 @@ COPY compliance ./compliance
 COPY work ./work
 COPY integrations ./integrations
 RUN npm run build
-COPY acceptance ./acceptance
+COPY tests ./tests
 
 CMD ["npm", "run", "test:acceptance"]

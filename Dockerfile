@@ -49,7 +49,7 @@ COPY templates ./templates
 COPY locale ./locale
 COPY deploy ./deploy
 COPY --from=assets /src/static ./static
-RUN DJANGO_SETTINGS_MODULE=config.test_settings .venv/bin/python manage.py compilemessages --ignore=.venv --verbosity=0
+RUN .venv/bin/django-admin compilemessages --ignore=.venv --verbosity=0
 RUN chmod +x deploy/start-web.sh deploy/acceptance/init.sh deploy/acceptance/start-web.sh deploy/acceptance/start-worker.sh \
     && find locale -name '*.po' -delete \
     && mkdir -p /app/staticfiles /app/private-media \

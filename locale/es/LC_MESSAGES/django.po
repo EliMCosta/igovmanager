@@ -1886,7 +1886,7 @@ msgstr "Procesos"
 #: templates/management/contract_list.html:7
 #: templates/management/contract_review_list.html:8
 #: templates/management/export_detail.html:7
-#: templates/management/export_list.html:22 tests/test_localization.py:185
+#: templates/management/export_list.html:22 tests/integration/test_localization.py:185
 msgid "Contracts"
 msgstr "Contratos"
 
@@ -6189,7 +6189,7 @@ msgstr "Operación"
 #: templates/management/settings_overview.html:3
 #: templates/management/settings_overview.html:8
 #: templates/management/unit_list.html:5 templates/management/user_list.html:5
-#: tests/test_localization.py:186
+#: tests/integration/test_localization.py:186
 msgid "Settings"
 msgstr "Configuración"
 
