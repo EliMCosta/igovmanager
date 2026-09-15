@@ -1,6 +1,22 @@
 """Explicit ownership of API resources; actions inherit their resource module."""
 
 API_MODULES = {
+    **{f"governance.architecture_api.{name}": ("architecture",) for name in (
+        "ArchitectureElementViewSet", "ArchitectureRelationViewSet", "ArchitectureSnapshotViewSet",
+        "ArchitectureScenarioViewSet", "ArchitectureTransitionViewSet",
+    )},
+    **{f"governance.architecture_api.{name}": ("planning-cycles", "architecture") for name in (
+        "PlanningSolutionAssessmentViewSet", "PlanningProcurementAllocationViewSet", "PlanningOperationalHandoverViewSet",
+    )},
+    **{
+        f"governance.planning_value_api.{name}": ("planning-cycles",)
+        for name in (
+            "DemandViewSet",
+            "ValueStreamValueViewSet",
+            "PlanningSolutionOptionValueViewSet",
+            "PlanningProcurementValueViewSet",
+        )
+    },
     "governance.service_management_api.ConfigurationObservationViewSet": ("service-management",),
     "governance.service_management_api.ExecutionEvidenceCollectionViewSet": ("service-management",),
     **{

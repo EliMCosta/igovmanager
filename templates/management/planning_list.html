@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Governance" %}</span><h1>{% translate "IT planning" %}</h1><p class="page-header-description">{% translate "Consolidated or separate strategic/tactic IT plan cycles from preparation to monitoring." %}</p></div>
-  <div class="page-header-actions">{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:planning-value-list' 'needs' %}">{% translate "Needs and value" %}</a>{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -15,7 +15,7 @@
 <div class="grid grid-cols-12 gap-4">
   {% for cycle in cycles %}
   <div class="col-span-12 lg:col-span-6">{% module_link "management:planning-cycle-detail" %}<a class="service-card h-full" href="{% url 'management:planning-cycle-detail' cycle.pk %}">
-    <span class="service-type">{{ cycle.get_mode_display }} · {{ cycle.get_scope_display }}</span>
+    <span class="service-type">{{ cycle.get_scope_display }}</span>
     <h2>{{ cycle.code }} — {{ cycle.title }}</h2>
     <p>{{ cycle.template }} {% translate "· monitoring" %} {{ cycle.get_monitoring_cadence_display|lower }}.</p>
     <p>{{ cycle.plan_count }} {% blocktranslate count count=cycle.plan_count %}plan{% plural %}plans{% endblocktranslate %} · {{ cycle.foundation_count }} {% blocktranslate count count=cycle.foundation_count %}revision{% plural %}revisions{% endblocktranslate %} {% translate "from the common base." %}</p>

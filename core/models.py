@@ -137,6 +137,8 @@ class CapabilityCategory(models.TextChoices):
 
 
 class CapabilityCode(models.TextChoices):
+    ARCHITECTURE_MANAGE = "governance.architecture.manage", gettext_lazy("Maintain enterprise architecture")
+    ARCHITECTURE_REVIEW = "governance.architecture.review", gettext_lazy("Validate enterprise architecture")
     PRODUCTS_MANAGE = "portfolio.products.manage", gettext_lazy("Manage Products")
     APPLICATIONS_MANAGE = "portfolio.applications.manage", gettext_lazy("Manage applications")
     CONFIGURATION_ITEMS_MANAGE = (
@@ -228,6 +230,8 @@ class CapabilityCode(models.TextChoices):
 
 
 CAPABILITY_METADATA = {
+    CapabilityCode.ARCHITECTURE_MANAGE: (CapabilityCategory.GOVERNANCE, gettext_lazy("Maintain architecture records and scenarios.")),
+    CapabilityCode.ARCHITECTURE_REVIEW: (CapabilityCategory.GOVERNANCE, gettext_lazy("Validate the realized enterprise architecture.")),
     CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage products.")),
     CapabilityCode.APPLICATIONS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage applications.")),
     CapabilityCode.CONFIGURATION_ITEMS_MANAGE: (

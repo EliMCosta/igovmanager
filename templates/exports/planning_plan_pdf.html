@@ -1,4 +1,3 @@
-{% load i18n %}
 {% load i18n govtic %}{% get_current_language as LANGUAGE_CODE %}
 <!doctype html>
 <html lang="{{ LANGUAGE_CODE }}">
@@ -10,6 +9,8 @@
     h1 { color: #185d55; font-size: 24pt; margin: 40mm 0 6mm; }
     h2 { border-bottom: 2px solid #185d55; color: #185d55; font-size: 16pt; margin-top: 12mm; }
     h3 { color: #244b47; font-size: 12pt; margin: 7mm 0 2mm; }
+    .decision-block { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
     table { border-collapse: collapse; margin: 3mm 0 7mm; width: 100%; }
     th, td { border: 1px solid #cad8d5; padding: 2.5mm; text-align: left; vertical-align: top; }
     th { background: #eaf2f0; color: #244b47; }
@@ -93,12 +94,14 @@
   {% endif %}
 
   {% if snapshot.goals or snapshot.actions %}
+  <h2>{% translate "Strategic instrument alignment" %}</h2>
+  {% for reference in snapshot.strategic_references %}<p>{{ reference.instrument }} · {{ reference.reference }} · {{ reference.document }} · {{ reference.goal }}<br>{{ reference.contribution }}</p>{% endfor %}
   <h2 class="break">{% translate "Targets and actions" %}</h2>
   <table><thead><tr><th>{% translate "Target" %}</th><th>{% translate "Strategic ICT Goal" %}</th><th>{% translate "Result" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>
-    {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}</td><td>{{ item.target_date }}</td></tr>{% endfor %}
+    {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}{% for indicator in item.indicators %}<br>{{ indicator.code }}: {{ indicator.target }} {{ indicator.unit }} · {{ indicator.deadline }}{% endfor %}</td><td>{{ item.target_date }}</td></tr>{% endfor %}
   </tbody></table>
   <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Target" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Period" %}</th><th>{% translate "Estimated cost" %}</th></tr></thead><tbody>
-    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.annex %}<br><strong>{% translate "Annex:" %}</strong> {{ item.annex }}{% endif %}</td><td>{{ item.goal }}</td><td>{{ item.owner }}</td><td>{{ item.planned_start }} {% translate "to" %} {{ item.planned_end }}</td><td>{{ item.estimated_cost|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public action in this section." %}</td></tr>{% endfor %}
+    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.annex %}<br><strong>{% translate "Annex:" %}</strong> {{ item.annex }}{% endif %}</td><td>{{ item.goal }}</td><td>{{ item.owner }}<br>{% translate "Executing unit" %}: {{ item.execution_unit|default:"—" }}<br>{% translate "Requesting units" %}: {{ item.requesting_units|join:", " }}</td><td>{{ item.planned_start }} {% translate "to" %} {{ item.planned_end }}</td><td>{{ item.estimated_cost|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public action in this section." %}</td></tr>{% endfor %}
   </tbody></table>
   <h3>{% translate "Milestones" %}</h3>
   <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Milestone" %}</th><th>{% translate "Time limit" %}</th><th>{% translate "Take it." %}</th></tr></thead><tbody>
@@ -107,6 +110,9 @@
   {% endif %}
 
   <h2>{% translate "Resources, budget and risks" %}</h2>
+  {% if snapshot.solution_choices %}<h2>{% translate "Solution appraisal" %}</h2>{% for item in snapshot.solution_choices %}<p><strong>{{ item.unit }} · {{ item.need }} — {{ item.choice.title }}</strong><br>{{ item.choice.reason }}<br>{% translate "Initial cost" %}: {{ item.choice.initial_cost|money }} · {% translate "Annual running cost" %}: {{ item.choice.annual_running_cost|money }} · {% translate "Person-days" %}: {{ item.choice.person_days }}</p>{% endfor %}{% endif %}
+  {% for position in snapshot.resource_position %}<p>{{ position.unit }} · {{ position.year }}: {% translate "Remaining budget" %} {{ position.budget_remaining|money }} · {% translate "Remaining person-days" %} {{ position.days_remaining }}<br>{{ position.assumptions }}</p>{% endfor %}
+
   <h3>{% translate "Annual budget" %}</h3>
   <table><thead><tr><th>{% translate "Year" %}</th><th>{% translate "Category" %}</th><th>{% translate "Action" %}</th><th>{% translate "Source" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>
     {% for item in snapshot.budget %}<tr><td>{{ item.fiscal_year }}</td><td>{{ item.category }}</td><td>{{ item.action }}</td><td>{{ item.funding_source }}</td><td>{{ item.planned_amount|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public items in this section." %}</td></tr>{% endfor %}
@@ -136,5 +142,9 @@
 {% if item.continuity %}<p>{{ item.continuity.code }} — {{ item.continuity.title }}</p><p>{{ item.continuity.recovery_procedure|linebreaksbr }}</p>{% endif %}
 {% endfor %}{% endif %}
 {% if snapshot.management.previous_improvements %}<h2>{% translate "Improvements received and destination" %}</h2>{% for item in snapshot.management.previous_improvements %}<p><strong>{{ item.description }}</strong><br>{{ item.disposition }} — {{ item.rationale }}</p>{% endfor %}{% endif %}
+{% if snapshot.assurance.assessments %}<h2>{% translate "Integrated solution assessment" %}</h2>
+{% for item in snapshot.assurance.assessments %}<h3>{{ item.evidence.solution.title }}</h3><p>{{ item.evidence.requirements|linebreaksbr }}</p><p>{{ item.evidence.catalog_analysis|linebreaksbr }}</p><p>{% translate "Lifecycle cost" %}: {{ item.evidence.lifecycle_cost|money }} · {% translate "Comparison horizon" %}: {{ item.evidence.comparison_years }}</p>{% for key,dimension in item.evidence.dimension_rows %}<p><strong>{{ key }}</strong> · {{ dimension.conclusion }}<br>{{ dimension.evidence }}</p>{% endfor %}<p>{% translate "Authorized acquisition scope" %}: {{ item.evidence.procurement_scope }} {{ item.evidence.complementary_scope }}</p>{% endfor %}{% endif %}
+{% if snapshot.assurance.scenarios %}<h2>{% translate "Target architecture and transition" %}</h2>{% for item in snapshot.assurance.scenarios %}<h3>{{ item.title }}</h3><p>{{ item.target }}</p><p>{{ item.gaps }}</p><p>{{ item.transition_strategy }}</p>{% for transition in item.transitions %}<p>{{ transition.action }} · {{ transition.kind }} · {{ transition.target }}</p>{% endfor %}{% endfor %}{% endif %}
+{% if deliberations %}<h2>{% translate "Recorded external deliberations" %}</h2>{% for decision in deliberations %}<section class="decision-block"><h3>{{ decision.get_gate_display }}</h3><p>{% if decision.gate == 'COMMITTEE_APPRAISAL' %}{{ snapshot.assurance.committee.name|default:decision.body.name }}{% else %}{{ snapshot.assurance.approving_authority.name|default:decision.body.name }}{% endif %} · {{ decision.reference }} · {{ decision.decided_on }} · {{ decision.get_outcome_display }}</p>{% if not public_version %}<p>{{ decision.opinion|linebreaksbr }}</p><p>{% translate "Recorded by" %}: {{ decision.recorded_by }} · {{ decision.evidence_url }} {{ decision.evidence_name }} · {{ decision.evidence_sha256 }}</p>{% endif %}</section>{% endfor %}{% endif %}
 </body>
 </html>

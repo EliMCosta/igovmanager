@@ -13,6 +13,7 @@ from core.permissions import scope_queryset
 from governance import service_management_models as m
 from governance.release_api import run
 from governance.release_api import scoped as release_scoped
+from governance.scoped_serializers import redact_relations, scope_relation_fields
 from governance.services import service_management as services
 from integrations.operational_models import OperationalRecord, OperationalRule
 
@@ -33,6 +34,8 @@ RESOURCES = {
 
 
 def related_queryset(actor, model):
+    if not actor or not actor.is_authenticated:
+        return model.objects.none()
     from governance.models import ContinuityExercise, PlanningAction
     from governance.services.planning import can_view_cycle, scoped_planning_cycles
 
@@ -76,30 +79,15 @@ def related_queryset(actor, model):
 
 class ManagementSerializer(serializers.ModelSerializer):
     def get_fields(self):
-        fields = super().get_fields()
         request = self.context.get("request")
-        actor = request.user if request else None
-        for field in fields.values():
-            relation = getattr(field, "child_relation", field)
-            if getattr(relation, "queryset", None) is not None:
-                relation.queryset = (
-                    related_queryset(actor, relation.queryset.model) if actor else relation.queryset.none()
-                )
-        return fields
+        return scope_relation_fields(
+            super().get_fields(), request.user if request else None, related_queryset
+        )
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        for field in instance._meta.get_fields():
-            if not field.is_relation or field.name not in data:
-                continue
-            permitted = related_queryset(self.context["request"].user, field.related_model)
-            related = getattr(instance, field.name)
-            if field.many_to_many:
-                data[field.name] = [
-                    str(pk) for pk in related.filter(pk__in=permitted).values_list("pk", flat=True)
-                ]
-            elif related is not None and not permitted.filter(pk=related.pk).exists():
-                data[field.name] = None
+        actor = self.context["request"].user
+        redact_relations(data, instance, actor, related_queryset)
         if isinstance(instance, OperationalRecord):
             from governance.release_models import ReleaseStage
             from integrations.operational_models import OperationalUpdate

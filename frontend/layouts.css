@@ -4717,3 +4717,5 @@ a.panel:focus-visible {
   .workspace-toolbar .filter-toolbar { flex-basis: 100%; }
   .workspace-toolbar .filter-search { flex-basis: 100%; max-width: none; }
 }
+
+.architecture-graph { height: clamp(16rem, 48vh, 32rem); min-height: 16rem; }

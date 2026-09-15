@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -124,11 +125,13 @@ from governance.models import (
     Product,
     Service,
 )
+from governance.planning_value_models import PlanningResourceEnvelope, PlanningStrategicReference
 from governance.services.objectives import objective_catalog
 from governance.services.planning import (
     can_view_cycle,
     clone_annual_cycle,
     close_need_campaign,
+    configure_plan_organization,
     consolidate_need_campaign,
     decide_inventory,
     decide_monitoring_period,
@@ -296,6 +299,13 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                         requested_owner=form.cleaned_data["owner"],
                     )
                 item = form.save(commit=False)
+                if cycle is not None:
+                    configured = configure_plan_organization(
+                        locked_cycle,
+                        request.user,
+                        form.cleaned_data.get("plan_organization") or locked_cycle.mode,
+                    )
+                    item.mode = configured.mode
                 if item._state.adding:
                     item.created_by = request.user
                 item.save()
@@ -311,7 +321,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext("New planning cycle") if cycle is None else gettext("Edit Cycle"),
+            "title": gettext("New planning cycle") if cycle is None else gettext("Cycle settings"),
             "cancel_url": (
                 reverse("management:planning-cycle-detail", args=[cycle.pk])
                 if cycle
@@ -464,6 +474,16 @@ def planning_campaign_edit(request: HttpRequest, foundation_pk) -> HttpResponse:
 
 
 _PLANNING_CONTENT = {
+    "resource-envelope": (
+        PlanningResourceEnvelope,
+        "plan_revision",
+        gettext_lazy("Budget and capacity limits"),
+    ),
+    "strategic-reference": (
+        PlanningStrategicReference,
+        "plan_revision",
+        gettext_lazy("Strategic instrument alignment"),
+    ),
     "improvement-proposal": (
         PlanningImprovementProposal,
         "plan_revision",
@@ -513,6 +533,8 @@ _PLANNING_CONTENT = {
 
 
 _PLANNING_CONTENT_TABS = {
+    "resource-envelope": "resources",
+    "strategic-reference": "strategy",
     "improvement-proposal": "actions",
     "annex": "actions",
     "commitment": "actions",
@@ -568,7 +590,29 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     from governance.pdca_views import limit_commitment_form
 
     limit_commitment_form(form, parent, request.user)
+    if "unit" in form.fields and isinstance(form.instance, PlanningResourceEnvelope):
+        units = OrganizationUnit.objects.filter(active=True)
+        if parent.plan.cycle.scope != "INSTITUTIONAL":
+            units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
+        form.fields["unit"].queryset = units
+    if isinstance(form.instance, PlanningStrategicReference):
+        form.fields["document_revision"].queryset = scope_queryset(
+            GuidingDocumentRevision.objects.filter(state="APPROVED"),
+            request.user,
+            field="document__unit_id",
+            capability=CapabilityCode.PLANNING_MANAGE,
+        )
+    if "execution_unit" in form.fields:
+        units = OrganizationUnit.objects.filter(active=True)
+        if parent.plan.cycle.scope != "INSTITUTIONAL":
+            units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
+        form.fields["execution_unit"].queryset = units
+        form.fields["execution_unit"].required = True
+        if not form.is_bound and not form.initial.get("execution_unit") and units.count() == 1:
+            form.initial["execution_unit"] = units.first().pk
     strategic_revision = parent.strategic_plan_revision or parent
+    if "strategic_action" in form.fields:
+        form.fields["strategic_action"].queryset = PlanningAction.objects.filter(plan_revision=parent.strategic_plan_revision) if parent.strategic_plan_revision_id else PlanningAction.objects.none()
     needs = PlanningNeed.objects.filter(
         campaign__foundation=parent.foundation,
         state=PlanningNeedState.ACCEPTED,
@@ -1234,9 +1278,10 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
-    if not _planning_has_scope(request.user, revision.plan.cycle, CapabilityCode.PLANNING_APPROVE):
+    if not _planning_has_scope(request.user, revision.plan.cycle, CapabilityCode.PLANNING_MANAGE if revision.plan.cycle.external_decisions else CapabilityCode.PLANNING_APPROVE):
         raise PermissionDenied
     form = PlanningDecisionForm(request.POST or None, request.FILES or None)
+    form.fields["expected_state"] = forms.ChoiceField(choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")], widget=forms.HiddenInput, initial=revision.state)
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:
@@ -1249,6 +1294,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
                 opinion=values["opinion"],
                 upload=values.get("evidence"),
                 evidence_url=values.get("evidence_url", ""),
+                expected_state=values["expected_state"],
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -1466,6 +1512,10 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
         PlanningArtifactKind.SIGNED_INTERNAL,
     } and not can_view_cycle(request.user, cycle, restricted=True):
         raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
+    if artifact.kind in {PlanningArtifactKind.GENERATED_INTERNAL, PlanningArtifactKind.SIGNED_INTERNAL}:
+        from governance.services.planning_assurance import can_read_evidence
+        if not can_read_evidence(request.user, artifact.plan_revision):
+            raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
     response = FileResponse(artifact.file.open("rb"), content_type="application/pdf")
     response["Content-Disposition"] = content_disposition_header(True, artifact.filename)
     response["X-Content-Type-Options"] = "nosniff"
@@ -1681,6 +1731,25 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         initial={target_field: request.GET.get("target")} if request.GET.get("target") else None,
     )
     form.instance.period = period
+    if kind == "action" and item is None and request.method == "GET" and request.GET.get("target"):
+        from governance.services.planning_value import execution_evidence
+
+        target = (
+            monitoring_targets(period, kind, request.user, editable_only=True)
+            .filter(pk=request.GET["target"])
+            .first()
+        )
+        if target:
+            evidence = execution_evidence(request.user, target)
+            if evidence:
+                form.initial["narrative"] = (
+                    gettext("Delivery evidence for review:")
+                    + "\n"
+                    + "\n".join(
+                        f"{row['project'].code}: {row['project'].get_status_display()} · {row['progress']}%"
+                        for row in evidence
+                    )
+                )
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     form.fields[target_field].queryset = monitoring_targets(period, kind, request.user, editable_only=True)

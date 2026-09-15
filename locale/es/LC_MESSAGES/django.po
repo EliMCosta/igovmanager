@@ -37653,3 +37653,1776 @@ msgstr "Los compromisos del proveedor no cubren todos los objetivos del servicio
 
 msgid "Create change"
 msgstr "Crear cambio"
+
+msgid "Plan organization"
+msgstr "Organización de los planes"
+
+msgid "Integrated document"
+msgstr "Documento integrado"
+
+msgid "Separate PETI and PDTI"
+msgstr "PETI y PDTI separados"
+
+msgid "Plan settings"
+msgstr "Configuración de los planes"
+
+msgid "Cycle settings"
+msgstr "Configuración del ciclo"
+
+msgid "Choose one integrated document or separate strategic and tactical plans. This can only change before plan revisions or portfolio links exist."
+msgstr "Elija un documento integrado o planes estratégico y táctico separados. La organización solo puede cambiarse antes de que existan revisiones de los planes o vínculos con portafolios."
+
+msgid "Select a valid plan organization."
+msgstr "Seleccione una organización de los planes válida."
+
+msgid "Plan organization cannot change after revisions or portfolio links exist."
+msgstr "La organización de los planes no puede cambiarse después de crear revisiones o vínculos con portafolios."
+
+msgid "A linked record is outside your access."
+msgstr "Un registro vinculado está fuera de su acceso."
+
+msgid "A public reference requires a publishable source document."
+msgstr "Una referencia pública requiere un documento de origen publicable."
+
+msgid "A selected solution is immutable. Create another option and record a new decision."
+msgstr "Una solución seleccionada es inmutable. Cree otra opción y registre una nueva decisión."
+
+msgid "Activities and handoffs"
+msgstr "Actividades y transferencias de responsabilidad"
+
+msgid "Add option"
+msgstr "Añadir opción"
+
+msgid "Allocate every budget item to an action before assessing resource limits."
+msgstr "Vincule cada partida presupuestaria a una acción antes de evaluar los límites de recursos."
+
+msgid "Annual running cost"
+msgstr "Costo anual de operación"
+
+msgid "Applicability and contribution"
+msgstr "Aplicabilidad y contribución"
+
+msgid "Applies to plans awaiting approval using this template. Approved history is preserved."
+msgstr "Se aplica a los planes pendientes de aprobación que usan esta plantilla. Se conserva el historial aprobado."
+
+msgid "Approved measurement"
+msgstr "Medición aprobada"
+
+msgid "Authoritative procurement record"
+msgstr "Registro oficial de la contratación"
+
+msgid "Available budget"
+msgstr "Presupuesto disponible"
+
+msgid "Available person-days"
+msgstr "Personas-día disponibles"
+
+msgid "Awaiting approved monitoring"
+msgstr "Pendiente de seguimiento aprobado"
+
+msgid "Awaiting outcome verification"
+msgstr "Pendiente de verificación del resultado"
+
+msgid "Beneficiaries"
+msgstr "Beneficiarios"
+
+msgid "Benefit baseline"
+msgstr "Línea base del beneficio"
+
+msgid "Benefit target"
+msgstr "Meta del beneficio"
+
+msgid "Budget and capacity limits"
+msgstr "Límites de presupuesto y capacidad"
+
+msgid "Budget and capacity position"
+msgstr "Situación del presupuesto y la capacidad"
+
+msgid "Build"
+msgstr "Desarrollar"
+
+msgid "Capacity reserved for ongoing operations"
+msgstr "Capacidad reservada para operaciones continuas"
+
+msgid "Capacity reserves ongoing operations first. Action effort is allocated to its planned start year; split multi-year work into annual actions. Budget totals use linked annual budget items."
+msgstr "La capacidad reserva primero las operaciones continuas. El esfuerzo se asigna al año previsto de inicio; divida el trabajo plurianual en acciones anuales. Los totales presupuestarios usan las partidas anuales vinculadas."
+
+msgid "Choose reopen, verify or withdraw and explain the reason."
+msgstr "Elija reabrir, verificar o retirar y explique el motivo."
+
+msgid "Code in the campaign"
+msgstr "Código en la campaña"
+
+msgid "Commitments against available resources"
+msgstr "Compromisos y recursos disponibles"
+
+msgid "Committed budget"
+msgstr "Presupuesto asignado"
+
+msgid "Committed in a plan"
+msgstr "Incluida en un plan aprobado"
+
+msgid "Compare reuse, process improvement, procurement and the current situation. Amounts use the organization currency."
+msgstr "Compare reutilización, mejora de procesos, contratación y la situación actual. Los importes usan la moneda de la organización."
+
+msgid "Comparison and decision rationale"
+msgstr "Comparación y justificación de la decisión"
+
+msgid "Connect institutional outcomes, needs, delivery and verified results across planning periods."
+msgstr "Conecte resultados institucionales, necesidades, entregas y resultados verificados entre períodos de planificación."
+
+msgid "Continuing needs inventory"
+msgstr "Inventario continuo de necesidades"
+
+msgid "Contracted"
+msgstr "Contratada"
+
+msgid "Decision recorded."
+msgstr "Decisión registrada."
+
+#, python-format
+msgid "Define budget and capacity limits for action %(code)s."
+msgstr "Defina límites de presupuesto y capacidad para la acción %(code)s."
+
+msgid "Delivery evidence for review:"
+msgstr "Evidencias de entrega para revisión:"
+
+msgid "Delivery progress and verified outcomes are shown separately. Approved plan history remains unchanged."
+msgstr "El avance de las entregas y los resultados verificados se presentan por separado. Se conserva el historial aprobado del plan."
+
+msgid "Demand formalization document (DFD)"
+msgstr "Documento de Formalización de la Demanda (DFD)"
+
+msgid "Direction, commitments and delivery"
+msgstr "Orientación, compromisos y entregas"
+
+#, python-format
+msgid "Document the solution choice for the needs of action %(code)s."
+msgstr "Documente la elección de la solución para las necesidades de la acción %(code)s."
+
+msgid "Enter a need code for this campaign."
+msgstr "Indique un código de necesidad para esta campaña."
+
+msgid "Estimate assumptions and evidence"
+msgstr "Supuestos y evidencias de la estimación"
+
+#, python-format
+msgid "Estimate the person-days required by action %(code)s."
+msgstr "Estime las personas-día necesarias para la acción %(code)s."
+
+msgid "Estimated person-days"
+msgstr "Estimación de personas-día"
+
+msgid "Evidence requirements"
+msgstr "Requisitos de evidencia"
+
+msgid "Executing unit"
+msgstr "Unidad ejecutora"
+
+msgid "Explain the comparison and the reason for selecting this solution."
+msgstr "Explique la comparación y el motivo de la elección de esta solución."
+
+msgid "Fiscal year"
+msgstr "Ejercicio fiscal"
+
+msgid "Funding and capacity assumptions"
+msgstr "Supuestos de financiación y capacidad"
+
+#, python-format
+msgid "Goal %(code)s must use indicators of its strategic objective."
+msgstr "La meta %(code)s debe usar indicadores de su objetivo estratégico."
+
+msgid "Improve the process or service"
+msgstr "Mejorar el proceso o servicio"
+
+msgid "Incomplete estimates or unallocated budget"
+msgstr "Estimaciones incompletas o presupuesto sin asignar"
+
+msgid "Initial cost"
+msgstr "Costo inicial"
+
+msgid "Institutional objective"
+msgstr "Objetivo institucional"
+
+#, python-format
+msgid "Link an indicator, target value and deadline to goal %(code)s."
+msgstr "Vincule un indicador, valor objetivo y plazo a la meta %(code)s."
+
+msgid "Link procurement"
+msgstr "Vincular contratación"
+
+msgid "Link the resulting contract."
+msgstr "Vincule el contrato resultante."
+
+msgid "Maintain the current situation"
+msgstr "Mantener la situación actual"
+
+msgid "Mark the need ready for outcome verification first."
+msgstr "Primero, marque la necesidad como lista para verificar el resultado."
+
+msgid "Need satisfied"
+msgstr "Necesidad satisfecha"
+
+msgid "Needs and outcomes"
+msgstr "Necesidades y resultados"
+
+msgid "Needs and value"
+msgstr "Necesidades y valor"
+
+msgid "Needs inventory"
+msgstr "Inventario de necesidades"
+
+msgid "New record"
+msgstr "Nuevo registro"
+
+msgid "Next review"
+msgstr "Próxima evaluación"
+
+msgid "No limits recorded. Resource feasibility has not been demonstrated."
+msgstr "No hay límites registrados. No se ha demostrado la viabilidad de los recursos."
+
+msgid "No procurement references. A need may be met without a procurement."
+msgstr "No hay referencias de contratación. Una necesidad puede satisfacerse sin contratación."
+
+msgid "No records match this scope and filter."
+msgstr "Ningún registro coincide con este alcance y filtro."
+
+msgid "No solution options recorded."
+msgstr "No hay opciones de solución registradas."
+
+msgid "No verified outcome yet. Delivery completion alone does not demonstrate the expected benefit."
+msgstr "Aún no hay resultados verificados. Completar la entrega, por sí solo, no demuestra el beneficio esperado."
+
+msgid "No visible linked project."
+msgstr "No hay proyectos vinculados visibles."
+
+msgid "No visible needs linked to this value stream."
+msgstr "No hay necesidades visibles vinculadas a este flujo de valor."
+
+msgid "No visible planning commitments yet. Propose this need to an open campaign."
+msgstr "Aún no hay compromisos de planificación visibles. Proponga esta necesidad a una campaña abierta."
+
+msgid "Not achieved"
+msgstr "No alcanzado"
+
+msgid "Objective or initiative identifier"
+msgstr "Identificador del objetivo o iniciativa"
+
+msgid "Official action progress"
+msgstr "Avance oficial de la acción"
+
+msgid "Open campaign"
+msgstr "Campaña abierta"
+
+msgid "Operating capacity exceeds available capacity."
+msgstr "La capacidad operativa supera la capacidad disponible."
+
+msgid "Operational acceptance and ownership"
+msgstr "Aceptación operativa y responsabilidad"
+
+msgid "Option"
+msgstr "Opción"
+
+msgid "Other applicable instrument"
+msgstr "Otro instrumento aplicable"
+
+msgid "Outcome owner"
+msgstr "Responsable del resultado"
+
+msgid "Outcome verification requires an approved planning commitment."
+msgstr "La verificación del resultado requiere un compromiso de planificación aprobado."
+
+msgid "Outcome, adoption and effectiveness evidence"
+msgstr "Evidencias de resultado, adopción y efectividad"
+
+msgid "Overcommitted"
+msgstr "Por encima de los límites"
+
+msgid "PCA item identifier"
+msgstr "Identificador de la partida en el PCA"
+
+msgid "Partially achieved"
+msgstr "Parcialmente alcanzado"
+
+msgid "Person-days"
+msgstr "Personas-día"
+
+msgid "Planned person-days"
+msgstr "Personas-día planificadas"
+
+msgid "Planning and value"
+msgstr "Planificación y valor"
+
+msgid "Planning evidence requirements"
+msgstr "Requisitos de evidencia de la planificación"
+
+msgid "Preliminary technical study (ETP)"
+msgstr "Estudio Técnico Preliminar (ETP)"
+
+msgid "Problem or opportunity"
+msgstr "Problema u oportunidad"
+
+msgid "Processes and services"
+msgstr "Procesos y servicios"
+
+msgid "Procure"
+msgstr "Contratar"
+
+msgid "Procurement references"
+msgstr "Referencias de contratación"
+
+msgid "Propose planning need"
+msgstr "Proponer necesidad a la planificación"
+
+msgid "Propose to a plan"
+msgstr "Proponer a un plan"
+
+msgid "Propose to a planning campaign"
+msgstr "Proponer a una campaña de planificación"
+
+msgid "Public value and expected outcome"
+msgstr "Valor público y resultado esperado"
+
+msgid "Ready to verify the outcome"
+msgstr "Lista para verificar el resultado"
+
+msgid "Record"
+msgstr "Registro"
+
+msgid "Record solution choice"
+msgstr "Registrar elección de la solución"
+
+msgid "Record the benefit target and operational acceptance first."
+msgstr "Registre primero la meta del beneficio y la aceptación operativa."
+
+msgid "Record the technical study and terms of reference before supplier selection."
+msgstr "Registre el estudio técnico y los términos de referencia antes de seleccionar al proveedor."
+
+msgid "Recorded project cost (may support multiple actions)"
+msgstr "Costo registrado del proyecto (puede apoyar varias acciones)"
+
+msgid "Remaining budget"
+msgstr "Saldo del presupuesto"
+
+msgid "Remaining person-days"
+msgstr "Saldo de personas-día"
+
+msgid "Reopen the need before changing its proposed work."
+msgstr "Reabra la necesidad antes de modificar el trabajo propuesto."
+
+msgid "Reopen this need before proposing another commitment."
+msgstr "Reabra esta necesidad antes de proponer otro compromiso."
+
+msgid "Requesting units"
+msgstr "Unidades solicitantes"
+
+msgid "Require a documented solution choice"
+msgstr "Exigir elección documentada de la solución"
+
+msgid "Require annual budget and capacity limits"
+msgstr "Exigir límites anuales de presupuesto y capacidad"
+
+msgid "Resolve budget or capacity overcommitments before approval."
+msgstr "Resuelva los excesos de presupuesto o capacidad antes de la aprobación."
+
+msgid "Result reviews are immutable."
+msgstr "Las evaluaciones de resultados son inmutables."
+
+msgid "Result reviews are immutable. Record a new review."
+msgstr "Las evaluaciones de resultados son inmutables. Registre una nueva evaluación."
+
+msgid "Reuse an existing solution"
+msgstr "Reutilizar una solución existente"
+
+msgid "Review realized benefit"
+msgstr "Evaluar beneficio realizado"
+
+#, python-format
+msgid "Review the superseded strategic instrument %(reference)s."
+msgstr "Revise el instrumento estratégico sustituido %(reference)s."
+
+msgid "Risks and dependencies"
+msgstr "Riesgos y dependencias"
+
+msgid "Schedule a follow-up for an outcome that is not achieved."
+msgstr "Programe una nueva evaluación para un resultado no alcanzado."
+
+msgid "Scope and feasibility"
+msgstr "Alcance y viabilidad"
+
+msgid "Select a goal in this plan revision."
+msgstr "Seleccione una meta de esta revisión del plan."
+
+msgid "Select a measurement with one unambiguous target in this need's approved commitments."
+msgstr "Seleccione una medición con un único valor objetivo en los compromisos aprobados de esta necesidad."
+
+msgid "Select a record in the requesting unit."
+msgstr "Seleccione un registro de la unidad solicitante."
+
+msgid "Select a solution"
+msgstr "Seleccionar solución"
+
+msgid "Select an active executing unit within the cycle scope."
+msgstr "Seleccione una unidad ejecutora activa dentro del alcance del ciclo."
+
+msgid "Select an approved guiding document revision."
+msgstr "Seleccione una revisión aprobada de un documento orientador."
+
+msgid "Select an option of this open need."
+msgstr "Seleccione una opción de esta necesidad abierta."
+
+#, python-format
+msgid "Select the executing unit for action %(code)s."
+msgstr "Seleccione la unidad ejecutora de la acción %(code)s."
+
+msgid "Solution appraisal"
+msgstr "Análisis de soluciones"
+
+msgid "Solution option"
+msgstr "Opción de solución"
+
+msgid "Solution options"
+msgstr "Opciones de solución"
+
+msgid "Strategic instrument alignment"
+msgstr "Alineación con instrumentos estratégicos"
+
+msgid "Supplier selection"
+msgstr "Selección del proveedor"
+
+msgid "Terms of reference (TR)"
+msgstr "Términos de Referencia (TR)"
+
+msgid "The accountable outcome owner must verify the result."
+msgstr "El responsable del resultado debe realizar la verificación."
+
+msgid "The approved measurement has not reached the committed target."
+msgstr "La medición aprobada no alcanzó el valor objetivo comprometido."
+
+msgid "The contract belongs to another requesting unit."
+msgstr "El contrato pertenece a otra unidad solicitante."
+
+msgid "The fiscal year must fall within the plan."
+msgstr "El ejercicio fiscal debe estar dentro de la vigencia del plan."
+
+msgid "The measurement must use the benefit indicator."
+msgstr "La medición debe usar el indicador del beneficio."
+
+msgid "The next review must be in the future."
+msgstr "La próxima evaluación debe ser futura."
+
+msgid "The parent need is immutable."
+msgstr "La necesidad de origen es inmutable."
+
+msgid "The requesting unit and requester are immutable."
+msgstr "La unidad solicitante y el solicitante son inmutables."
+
+msgid "The requesting unit is outside the campaign."
+msgstr "La unidad solicitante está fuera de la campaña."
+
+msgid "The resource envelope must belong to a covered unit."
+msgstr "El límite de recursos debe pertenecer a una unidad incluida."
+
+msgid "The responsible unit is immutable."
+msgstr "La unidad responsable es inmutable."
+
+msgid "The selected solution must belong to this need."
+msgstr "La solución seleccionada debe pertenecer a esta necesidad."
+
+msgid "This source already has a restricted need. Contact its owner."
+msgstr "Este origen ya tiene una necesidad restringida. Contacte al responsable."
+
+msgid "Trace needs and value"
+msgstr "Rastrear necesidades y valor"
+
+msgid "Unit / year"
+msgstr "Unidad / año"
+
+msgid "Unknown demand source."
+msgstr "Origen de necesidad desconocido."
+
+msgid "Unsupported fields."
+msgstr "Campos no admitidos."
+
+msgid "Update need status"
+msgstr "Actualizar estado de la necesidad"
+
+msgid "Use approved measurement evidence and explain the observed outcome."
+msgstr "Use evidencia de medición aprobada y explique el resultado observado."
+
+msgid "Value stream"
+msgstr "Flujo de valor"
+
+msgid "Value streams"
+msgstr "Flujos de valor"
+
+msgid "Verified outcome"
+msgstr "Resultado verificado"
+
+msgid "Verified results"
+msgstr "Resultados verificados"
+
+msgid "Verify the outcome"
+msgstr "Verificar resultado"
+
+msgid "Why action is needed"
+msgstr "Por qué actuar"
+
+msgid "Withdraw"
+msgstr "Retirar"
+
+msgid "Within recorded limits"
+msgstr "Dentro de los límites registrados"
+
+msgid "You cannot manage needs in this unit."
+msgstr "No puede gestionar necesidades en esta unidad."
+
+
+msgid "Maintain enterprise architecture"
+msgstr "Mantener arquitectura empresarial"
+
+
+msgid "Validate enterprise architecture"
+msgstr "Validar arquitectura empresarial"
+
+
+msgid "Maintain architecture records and scenarios."
+msgstr "Mantener registros y escenarios arquitectónicos."
+
+
+msgid "Validate the realized enterprise architecture."
+msgstr "Validar la arquitectura empresarial realizada."
+
+
+msgid "Enterprise architecture"
+msgstr "Arquitectura Empresarial"
+
+
+msgid "Specify the committee or final approval stage."
+msgstr "Indique la etapa de revisión del Comité o de aprobación final."
+
+
+msgid "The revision is not awaiting committee appraisal."
+msgstr "La revisión no está pendiente de evaluación por el Comité."
+
+
+msgid "The revision is not awaiting final approval."
+msgstr "La revisión no está pendiente de aprobación final."
+
+
+msgid "Institutional capability"
+msgstr "Capacidad institucional"
+
+
+msgid "Business process"
+msgstr "Proceso de negocio"
+
+
+msgid "Data entity or dataset"
+msgstr "Entidad o conjunto de datos"
+
+
+msgid "Application interface"
+msgstr "Interfaz de aplicación"
+
+
+msgid "Architecture principle"
+msgstr "Principio arquitectónico"
+
+
+msgid "Catalog resource"
+msgstr "Recurso del catálogo"
+
+
+msgid "Purpose and scope"
+msgstr "Finalidad y alcance"
+
+
+msgid "Information classification"
+msgstr "Clasificación de la información"
+
+
+msgid "Authoritative source"
+msgstr "Fuente oficial"
+
+
+msgid "Source and evidence"
+msgstr "Origen y evidencia"
+
+
+msgid "Pending verification"
+msgstr "Pendiente de verificación"
+
+
+msgid "Retired"
+msgstr "Retirado"
+
+
+msgid "Select exactly the canonical identity required by this element type."
+msgstr "Seleccione exactamente la identidad canónica requerida por el tipo de elemento."
+
+
+msgid "Select an institutional capability reference."
+msgstr "Seleccione una referencia de capacidad institucional."
+
+
+msgid "The catalog resource belongs to another unit."
+msgstr "El recurso del catálogo pertenece a otra unidad."
+
+
+msgid "The value stream belongs to another unit."
+msgstr "El flujo de valor pertenece a otra unidad."
+
+
+msgid "Data records require classification and an authoritative source."
+msgstr "Los registros de datos requieren clasificación y fuente oficial."
+
+
+msgid "Link the guiding document for this principle."
+msgstr "Vincule el documento rector de este principio."
+
+
+msgid "Only capabilities and business processes have same-type hierarchies."
+msgstr "Solo las capacidades y los procesos de negocio tienen jerarquías del mismo tipo."
+
+
+msgid "An architecture hierarchy cannot contain cycles."
+msgstr "Una jerarquía arquitectónica no puede contener ciclos."
+
+
+msgid "The canonical architecture identity is immutable."
+msgstr "La identidad arquitectónica canónica es inmutable."
+
+
+msgid "Capability realized by process"
+msgstr "Capacidad realizada por proceso"
+
+
+msgid "Process supported by resource"
+msgstr "Proceso apoyado por recurso"
+
+
+msgid "Produces data"
+msgstr "Produce datos"
+
+
+msgid "Uses data"
+msgstr "Utiliza datos"
+
+
+msgid "Integrates with"
+msgstr "Se integra con"
+
+
+msgid "Value stream includes process"
+msgstr "Flujo de valor incluye proceso"
+
+
+msgid "Governed by principle"
+msgstr "Regido por principio"
+
+
+msgid "Meaning and evidence"
+msgstr "Significado y evidencia"
+
+
+msgid "Invalid enterprise relationship endpoints."
+msgstr "Origen o destino no válido para la relación empresarial."
+
+
+msgid "The relationship is maintained by the source unit."
+msgstr "La relación es mantenida por la unidad de origen."
+
+
+msgid "The relationship must preserve restricted visibility."
+msgstr "La relación debe preservar la visibilidad restringida."
+
+
+msgid "Architecture snapshots are immutable."
+msgstr "Las versiones congeladas de la arquitectura son inmutables."
+
+
+msgid "Preserve the architecture snapshot history."
+msgstr "Conserve el historial de versiones congeladas de la arquitectura."
+
+
+msgid "Target architecture"
+msgstr "Arquitectura objetivo"
+
+
+msgid "Gaps and justification"
+msgstr "Brechas y justificación"
+
+
+msgid "Migration, coexistence and retirement"
+msgstr "Migración, coexistencia y retirada"
+
+
+msgid "Architecture proposals belong to an editable plan revision."
+msgstr "Las propuestas arquitectónicas pertenecen a una revisión editable del plan."
+
+
+msgid "Select a baseline from this unit."
+msgstr "Seleccione una línea base de esta unidad."
+
+
+msgid "Create"
+msgstr "Crear"
+
+
+msgid "Integrate"
+msgstr "Integrar"
+
+
+msgid "Replace"
+msgstr "Sustituir"
+
+
+msgid "Consolidate"
+msgstr "Consolidar"
+
+
+msgid "Retire"
+msgstr "Retirar"
+
+
+msgid "Expected change and acceptance criteria"
+msgstr "Cambio esperado y criterios de aceptación"
+
+
+msgid "Target metadata"
+msgstr "Metadatos objetivo"
+
+
+msgid "Approved metadata changes: title, description, beneficiaries, inputs, outputs, classification, authoritative_source."
+msgstr "Cambios aprobados de metadatos: title, description, beneficiaries, inputs, outputs, classification, authoritative_source."
+
+
+msgid "Target metadata contains unsupported fields or values."
+msgstr "Los metadatos objetivo contienen campos o valores no permitidos."
+
+
+msgid "The transition action must belong to the scenario's plan revision."
+msgstr "La acción de transición debe pertenecer a la revisión del plan del escenario."
+
+
+msgid "The transition element belongs to another unit."
+msgstr "El elemento de la transición pertenece a otra unidad."
+
+
+msgid "Essential requirements and acceptance criteria"
+msgstr "Requisitos esenciales y criterios de aceptación"
+
+
+msgid "Catalog and existing initiatives examined"
+msgstr "Catálogo e iniciativas existentes examinados"
+
+
+msgid "Existing solution meets the need"
+msgstr "La solución existente satisface la necesidad"
+
+
+msgid "Viable adaptation"
+msgstr "Adaptación viable"
+
+
+msgid "Existing alternatives are insufficient"
+msgstr "Las alternativas existentes son insuficientes"
+
+
+msgid "Additional spending strictly required"
+msgstr "Gasto complementario estrictamente necesario"
+
+
+msgid "Authorized acquisition scope"
+msgstr "Alcance autorizado de la adquisición"
+
+
+msgid "For each dimension: applicable, conclusion, evidence."
+msgstr "Para cada dimensión: aplicabilidad, conclusión y evidencia."
+
+
+msgid "Select an alternative belonging to this need."
+msgstr "Seleccione una alternativa de esta necesidad."
+
+
+msgid "The scenario must belong to this plan revision."
+msgstr "El escenario debe pertenecer a esta revisión del plan."
+
+
+msgid "The assessment identity is immutable."
+msgstr "La identidad del dictamen es inmutable."
+
+
+msgid "Authorized procurement scope"
+msgstr "Alcance autorizado de la contratación"
+
+
+msgid "The assessment and action must belong to the same revision."
+msgstr "El dictamen y la acción deben pertenecer a la misma revisión."
+
+
+msgid "The authorization must cover the procurement need."
+msgstr "La autorización debe cubrir la necesidad de la adquisición."
+
+
+msgid "The allocation year is outside the authorized plan."
+msgstr "El ejercicio de la asignación está fuera del plan autorizado."
+
+
+msgid "Support responsibility and escalation"
+msgstr "Responsabilidad del soporte y escalamiento"
+
+
+msgid "Knowledge, training and migration evidence"
+msgstr "Evidencias de conocimiento, formación y migración"
+
+
+msgid "Service agreements or justified non-applicability"
+msgstr "Acuerdos de servicio o justificación de no aplicabilidad"
+
+
+msgid "Monitoring and observability"
+msgstr "Monitoreo y observabilidad"
+
+
+msgid "Recovery plans and exercises or justified non-applicability"
+msgstr "Planes y ejercicios de recuperación o justificación de no aplicabilidad"
+
+
+msgid "Delivery acceptance evidence"
+msgstr "Evidencia de aceptación de la entrega"
+
+
+msgid "An accepted handover and its action identity are immutable."
+msgstr "Una transferencia aceptada y la identidad de su acción son inmutables."
+
+
+msgid "Unavailable"
+msgstr "No disponible"
+
+
+msgid "Acceptance or verification evidence"
+msgstr "Evidencia de aceptación o verificación"
+
+
+msgid "Accepted release stage"
+msgstr "Etapa de liberación aceptada"
+
+
+msgid "Implemented change"
+msgstr "Cambio implementado"
+
+
+msgid "Baseline title"
+msgstr "Título de la línea base"
+
+
+msgid "Architecture evidence recorded."
+msgstr "Evidencia arquitectónica registrada."
+
+
+msgid "Record architecture evidence"
+msgstr "Registrar evidencia arquitectónica"
+
+
+msgid "CSV content"
+msgstr "Contenido CSV"
+
+
+msgid "Import architecture"
+msgstr "Importar arquitectura"
+
+
+msgid "Architecture coverage and dependencies"
+msgstr "Cobertura y dependencias arquitectónicas"
+
+
+msgid "Committee appraising the draft"
+msgstr "Comité que evalúa el borrador"
+
+
+msgid "Authority approving this plan"
+msgstr "Autoridad que aprueba este plan"
+
+
+msgid "Committee appraisal"
+msgstr "Evaluación por el Comité"
+
+
+msgid "Strategic action authorizing this detail"
+msgstr "Acción estratégica que autoriza este detalle"
+
+
+msgid "Preliminary reuse and feasibility analysis"
+msgstr "Análisis preliminar de reutilización y viabilidad"
+
+
+msgid "Monitoring sources and evaluation schedule"
+msgstr "Fuentes de monitoreo y calendario de evaluación"
+
+
+msgid "Operational ownership, support and recovery requirements"
+msgstr "Requisitos de responsabilidad operativa, soporte y recuperación"
+
+
+msgid "Select a macro action from the authorizing strategic revision."
+msgstr "Seleccione una acción macro de la revisión estratégica que autoriza."
+
+
+msgid "Applicable: %(dimension)s"
+msgstr "Aplicable: %(dimension)s"
+
+
+msgid "Conclusion: %(dimension)s"
+msgstr "Conclusión: %(dimension)s"
+
+
+msgid "Evidence or justified non-applicability: %(dimension)s"
+msgstr "Evidencia o justificación de no aplicabilidad: %(dimension)s"
+
+
+msgid "Need, solution and linked evidence"
+msgstr "Necesidad, solución y evidencias vinculadas"
+
+
+msgid "Integrated solution assessment"
+msgstr "Dictamen integrado de solución"
+
+
+msgid "Save the handover before the operational owner accepts it."
+msgstr "Guarde la transferencia a operación antes de la aceptación del responsable."
+
+
+msgid "Operational handover"
+msgstr "Transferencia a operación"
+
+
+msgid "Assess solution and alternatives"
+msgstr "Analizar solución y alternativas"
+
+
+msgid "Allocate approved procurement scope"
+msgstr "Asignar alcance de adquisición aprobado"
+
+
+msgid "Final approving authority"
+msgstr "Autoridad de aprobación final"
+
+
+msgid "Plan approval authority"
+msgstr "Autoridad de aprobación del plan"
+
+
+msgid "Plan code"
+msgstr "Código del plan"
+
+
+msgid "Additional tactical plan"
+msgstr "Plan Táctico adicional"
+
+
+msgid "Operational outcome commitment"
+msgstr "Compromiso de resultado operativo"
+
+
+msgid "Essential requirements"
+msgstr "Requisitos esenciales"
+
+
+msgid "Awaiting triage"
+msgstr "Pendiente de clasificación"
+
+
+msgid "Existing service"
+msgstr "Servicio existente"
+
+
+msgid "Existing initiative"
+msgstr "Iniciativa existente"
+
+
+msgid "Plan investment"
+msgstr "Planificar inversión"
+
+
+msgid "Deferred"
+msgstr "Aplazada"
+
+
+msgid "The operational outcome belongs to another unit."
+msgstr "El resultado operativo pertenece a otra unidad."
+
+
+msgid "Partner"
+msgstr "Socio"
+
+
+msgid "Partnership instrument or reference"
+msgstr "Instrumento o referencia de la colaboración"
+
+
+msgid "Responsibilities and commitments"
+msgstr "Responsabilidades y compromisos"
+
+
+msgid "Partnership"
+msgstr "Colaboración"
+
+
+msgid "Identify the partner, instrument and commitments."
+msgstr "Identifique al socio, el instrumento y los compromisos."
+
+
+msgid "Triage and route the need"
+msgstr "Clasificar y derivar la necesidad"
+
+
+msgid "Disposition"
+msgstr "Derivación"
+
+
+msgid "Rationale"
+msgstr "Fundamento"
+
+
+msgid "Responsible service"
+msgstr "Servicio responsable"
+
+
+msgid "Architecture elements"
+msgstr "Elementos arquitectónicos"
+
+
+msgid "Enterprise relationships"
+msgstr "Relaciones empresariales"
+
+
+msgid "Architecture baselines"
+msgstr "Líneas base de arquitectura"
+
+
+msgid "Target scenarios"
+msgstr "Escenarios objetivo"
+
+
+msgid "Architecture transitions"
+msgstr "Transiciones arquitectónicas"
+
+
+msgid "A required module is disabled; the analysis cannot be waived."
+msgstr "Un módulo necesario está deshabilitado; el análisis no puede omitirse."
+
+
+msgid "You cannot perform this architecture action in this unit."
+msgstr "No puede ejecutar esta acción arquitectónica en esta unidad."
+
+
+msgid "Capture a baseline from verified architecture records."
+msgstr "Capture una línea base a partir de registros arquitectónicos verificados."
+
+
+msgid "Unsupported or derived fields."
+msgstr "Campos no permitidos o calculados."
+
+
+msgid "Revise the plan before changing its architecture proposal."
+msgstr "Revise el plan antes de cambiar su propuesta arquitectónica."
+
+
+msgid "Confirm the approved transition with its execution evidence before verifying this element."
+msgstr "Confirme la transición aprobada con evidencia de ejecución antes de verificar este elemento."
+
+
+msgid "Record the evidence used to verify the realized architecture."
+msgstr "Registre la evidencia utilizada para verificar la arquitectura realizada."
+
+
+msgid "Verify both endpoints before verifying their relationship."
+msgstr "Verifique ambos elementos antes de verificar su relación."
+
+
+msgid "Schedule a future architecture review."
+msgstr "Programe una revisión futura de la arquitectura."
+
+
+msgid "Verify the scoped architecture records before capturing a baseline."
+msgstr "Verifique los registros arquitectónicos del alcance antes de capturar la línea base."
+
+
+msgid "Impact follows visible verified enterprise relationships and operational dependencies. Hidden or unverified relationships are excluded; this is a scoped analysis."
+msgstr "El impacto recorre relaciones empresariales verificadas y dependencias operativas visibles. Se excluyen relaciones ocultas o no verificadas; este análisis se limita al alcance accesible."
+
+
+msgid "This transition was already confirmed."
+msgstr "Esta transición ya fue confirmada."
+
+
+msgid "Realization requires an approved scenario and acceptance evidence."
+msgstr "La realización requiere un escenario aprobado y evidencia de aceptación."
+
+
+msgid "Select an accepted release stage in your scope."
+msgstr "Seleccione una etapa de liberación aceptada en su alcance."
+
+
+msgid "The accepted release must deliver this architecture resource."
+msgstr "La liberación aceptada debe entregar este recurso arquitectónico."
+
+
+msgid "Select a completed change in your scope."
+msgstr "Seleccione un cambio completado en su alcance."
+
+
+msgid "The implemented change must cover this architecture resource."
+msgstr "El cambio implementado debe cubrir este recurso arquitectónico."
+
+
+msgid "Technical transitions require an accepted release or completed change."
+msgstr "Las transiciones técnicas requieren una liberación aceptada o un cambio completado."
+
+
+msgid "Confirm retirement in the canonical catalog before realizing this transition."
+msgstr "Confirme la retirada en el catálogo canónico antes de realizar esta transición."
+
+
+msgid "A canonical identity in the CSV is invalid or outside your scope."
+msgstr "Una identidad canónica del CSV no es válida o está fuera de su alcance."
+
+
+msgid "The CSV exceeds the 2 MB limit."
+msgstr "El CSV supera el límite de 2 MB."
+
+
+msgid "Use the architecture CSV column names."
+msgstr "Utilice los nombres de columnas del CSV de arquitectura."
+
+
+msgid "Import at most 1000 records at a time."
+msgstr "Importe como máximo 1000 registros a la vez."
+
+
+msgid "Repeated code in the CSV."
+msgstr "Código repetido en el CSV."
+
+
+msgid "The CSV changed after preview."
+msgstr "El CSV cambió después de la vista previa."
+
+
+msgid "Resolve every preview error before importing."
+msgstr "Resuelva todos los errores de la vista previa antes de importar."
+
+
+msgid "Both equivalent deliberations must be proven before reuse."
+msgstr "Ambas decisiones equivalentes deben acreditarse antes de reutilizarlas."
+
+
+msgid "The deliberation stage changed. Reload the revision before recording another decision."
+msgstr "La etapa de decisión cambió. Recargue la revisión antes de registrar otra decisión."
+
+
+msgid "The technical evidence or decision authority changed; return the draft for new appraisal."
+msgstr "La evidencia técnica o la autoridad decisora cambió; devuelva el borrador para una nueva evaluación."
+
+
+msgid "The committee must appraise this exact revision before final approval."
+msgstr "El Comité debe evaluar esta revisión exacta antes de la aprobación final."
+
+
+msgid "Alternative: reuse an existing catalog solution"
+msgstr "Alternativa: reutilizar una solución existente del catálogo"
+
+
+msgid "Alternative: improve the business process"
+msgstr "Alternativa: mejorar el proceso de negocio"
+
+
+msgid "Alternative: adapt an existing solution"
+msgstr "Alternativa: adaptar una solución existente"
+
+
+msgid "Alternative: develop a solution"
+msgstr "Alternativa: desarrollar una solución"
+
+
+msgid "Alternative: acquire a solution"
+msgstr "Alternativa: adquirir una solución"
+
+
+msgid "Alternative: partnership and counterpart commitments"
+msgstr "Alternativa: colaboración y compromisos de la contraparte"
+
+
+msgid "Alternative: maintain the current situation"
+msgstr "Alternativa: mantener la situación actual"
+
+
+msgid "Architecture, integrations and impact"
+msgstr "Arquitectura, integraciones e impactos"
+
+
+msgid "Effort, capacity, skills and schedule"
+msgstr "Esfuerzo, capacidad, competencias y plazo"
+
+
+msgid "Lifecycle costs on the same comparison horizon"
+msgstr "Costos del ciclo de vida en el mismo horizonte de comparación"
+
+
+msgid "Risks and treatment"
+msgstr "Riesgos y tratamiento"
+
+
+msgid "Security and privacy"
+msgstr "Seguridad y privacidad"
+
+
+msgid "Accessibility and interoperability"
+msgstr "Accesibilidad e interoperabilidad"
+
+
+msgid "Continuity and recovery"
+msgstr "Continuidad y recuperación"
+
+
+msgid "Existing contracts, licenses and exit conditions"
+msgstr "Contratos existentes, licencias y condiciones de salida"
+
+
+msgid "Baseline, target, accountable owner and evaluation date"
+msgstr "Situación inicial, meta, responsable y fecha de evaluación"
+
+
+msgid "Only the formal cycle team can prepare solution assessments."
+msgstr "Solo el equipo formal del ciclo puede elaborar dictámenes de solución."
+
+
+msgid "Only cycle coordination can consolidate the assessment."
+msgstr "Solo la coordinación del ciclo puede consolidar el dictamen."
+
+
+msgid "Return or revise the plan before editing its technical evidence."
+msgstr "Devuelva o revise el plan antes de editar sus evidencias técnicas."
+
+
+msgid "Operational handover requires an approved action."
+msgstr "La transferencia a operación requiere una acción aprobada."
+
+
+msgid "The operational owner must accept the handover."
+msgstr "El responsable de operación debe aceptar la transferencia."
+
+
+msgid "Complete the linked task before accepting delivery."
+msgstr "Complete la tarea vinculada antes de aceptar la entrega."
+
+
+msgid "Accept the release before operational handover."
+msgstr "Acepte la liberación antes de la transferencia a operación."
+
+
+msgid "Confirm the architecture transitions before operational handover."
+msgstr "Confirme las transiciones arquitectónicas antes de la transferencia a operación."
+
+
+msgid "Accept the operational handover before evaluating the need result."
+msgstr "Acepte la transferencia a operación antes de evaluar el resultado de la necesidad."
+
+
+msgid "Return the submitted revision before changing its decision authority."
+msgstr "Devuelva la revisión enviada antes de cambiar su autoridad decisora."
+
+
+msgid "Additional tactical plans require a separate planning cycle and an accessible authority."
+msgstr "Los planes tácticos adicionales requieren un ciclo con planes separados y una autoridad accesible."
+
+
+msgid "An assessment reference is outside your scope."
+msgstr "Una referencia del dictamen está fuera de su alcance."
+
+
+msgid "Link this need to a plan action before assessing its solution."
+msgstr "Vincule esta necesidad a una acción del plan antes de analizar su solución."
+
+
+msgid "Describe the requirements and the alternatives examined."
+msgstr "Describa los requisitos y las alternativas examinadas."
+
+
+msgid "Assess every required technical dimension."
+msgstr "Evalúe todas las dimensiones técnicas requeridas."
+
+
+msgid "Complete applicability, conclusion and evidence: %(dimension)s."
+msgstr "Complete la aplicabilidad, la conclusión y la evidencia: %(dimension)s."
+
+
+msgid "Resolve relevant pending evidence: %(dimension)s."
+msgstr "Resuelva la evidencia relevante pendiente: %(dimension)s."
+
+
+msgid "Identify the catalog elements supporting reuse or adaptation."
+msgstr "Identifique los elementos del catálogo que permiten la reutilización o adaptación."
+
+
+msgid "An existing adequate solution requires the reuse alternative."
+msgstr "Una solución existente adecuada requiere la alternativa de reutilización."
+
+
+msgid "A viable adaptation requires the improvement alternative."
+msgstr "Una adaptación viable requiere la alternativa de mejora."
+
+
+msgid "Describe the target architecture and transition for the proposed change."
+msgstr "Describa la arquitectura objetivo y la transición del cambio propuesto."
+
+
+msgid "Verify or refresh the linked architecture evidence."
+msgstr "Verifique o actualice la evidencia arquitectónica vinculada."
+
+
+msgid "Define the implementation and retirement transitions for the target scenario."
+msgstr "Defina las transiciones de implantación y retirada del escenario objetivo."
+
+
+msgid "Consolidate the current technical assessment before proceeding."
+msgstr "Consolide el dictamen técnico actual antes de continuar."
+
+
+msgid "Configure the committee responsible for appraising this plan."
+msgstr "Configure el Comité responsable de evaluar este plan."
+
+
+msgid "Configure the external authority approving this plan."
+msgstr "Configure la autoridad externa que aprueba este plan."
+
+
+msgid "Define strategic macro actions and their annual budget limits."
+msgstr "Defina acciones macro estratégicas y sus límites presupuestarios anuales."
+
+
+msgid "Define monitoring and evaluation for action %(action)s."
+msgstr "Defina el monitoreo y la evaluación de la acción %(action)s."
+
+
+msgid "Record the preliminary reuse analysis for action %(action)s."
+msgstr "Registre el análisis preliminar de reutilización de la acción %(action)s."
+
+
+msgid "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
+msgstr "Registre límites presupuestarios anuales, incluido cero cuando corresponda, para la acción estratégica %(action)s."
+
+
+msgid "Link action %(action)s to its authorizing strategic action."
+msgstr "Vincule la acción %(action)s a la acción estratégica que la autoriza."
+
+
+msgid "Define operational handover requirements for action %(action)s."
+msgstr "Defina los requisitos de transferencia a operación de la acción %(action)s."
+
+
+msgid "Complete the integrated solution assessment for need %(need)s."
+msgstr "Complete el dictamen integrado de solución de la necesidad %(need)s."
+
+
+msgid "An approved strategic plan must authorize the tactical commitments."
+msgstr "Un plan estratégico aprobado debe autorizar los compromisos tácticos."
+
+
+msgid "Every tactical budget item must refer to an authorized strategic action."
+msgstr "Cada partida presupuestaria táctica debe estar vinculada a una acción estratégica autorizada."
+
+
+msgid "Tactical allocations exceed the strategic authorization for %(year)s."
+msgstr "Las asignaciones tácticas superan la autorización estratégica de %(year)s."
+
+
+msgid "The action history contains a cycle."
+msgstr "El historial de la acción contiene un ciclo."
+
+
+msgid "Link the procurement to an approved assessment and annual allocation."
+msgstr "Vincule la adquisición a un dictamen aprobado y a una asignación anual."
+
+
+msgid "A current approved tactical or consolidated plan must authorize the acquisition."
+msgstr "Un plan táctico o consolidado vigente y aprobado debe autorizar la adquisición."
+
+
+msgid "Committee appraisal of this authorization could not be proven."
+msgstr "No se pudo acreditar la evaluación de esta autorización por el Comité."
+
+
+msgid "Final approval of this authorization could not be proven."
+msgstr "No se pudo acreditar la aprobación final de esta autorización."
+
+
+msgid "The catalog already meets the need; duplicate procurement is blocked."
+msgstr "El catálogo ya satisface la necesidad; la adquisición duplicada está bloqueada."
+
+
+msgid "Limit the acquisition to the approved complementary scope."
+msgstr "Limite la adquisición al alcance complementario aprobado."
+
+
+msgid "The approved solution does not authorize procurement."
+msgstr "La solución aprobada no autoriza adquisición."
+
+
+msgid "The acquisition must match the scope explicitly approved in the technical assessment."
+msgstr "La adquisición debe corresponder al alcance aprobado explícitamente en el dictamen técnico."
+
+
+msgid "The action does not cover this procurement need."
+msgstr "La acción no cubre la necesidad de esta adquisición."
+
+
+msgid "Specify the authorized scope and positive annual amount."
+msgstr "Indique el alcance autorizado y el importe anual positivo."
+
+
+msgid "Procurement allocations exceed the action's annual authorization."
+msgstr "Las asignaciones de adquisiciones superan la autorización anual de la acción."
+
+
+msgid "Preserve the authorized allocation after supplier selection."
+msgstr "Conserve la asignación autorizada después de seleccionar al proveedor."
+
+
+msgid "The parent procurement is immutable."
+msgstr "La adquisición de origen es inmutable."
+
+
+msgid "Select a disposition and explain the triage decision."
+msgstr "Seleccione una derivación y justifique la decisión de clasificación."
+
+
+msgid "Reopen the need before triage."
+msgstr "Reabra la necesidad antes de clasificarla."
+
+
+msgid "Select the existing service responsible for this need."
+msgstr "Seleccione el servicio existente responsable de esta necesidad."
+
+
+msgid "Identify the existing initiative."
+msgstr "Identifique la iniciativa existente."
+
+
+msgid "Select a service in the need's responsible unit."
+msgstr "Seleccione un servicio de la unidad responsable de la necesidad."
+
+
+msgid "Preserve the existing referral; record another need for a different destination."
+msgstr "Conserve la derivación existente; registre otra necesidad para un destino diferente."
+
+
+msgid "Preserve concluded procurement as history; register new work separately."
+msgstr "Conserve la adquisición concluida como historial; registre nuevos trabajos por separado."
+
+
+msgid "Lifecycle cost"
+msgstr "Costo del ciclo de vida"
+
+
+msgid "Comparison horizon"
+msgstr "Horizonte de comparación"
+
+
+msgid "Target architecture and transition"
+msgstr "Arquitectura objetivo y transición"
+
+
+msgid "Recorded external deliberations"
+msgstr "Decisiones externas registradas"
+
+
+msgid "Architecture, solutions and approval requirements"
+msgstr "Arquitectura, soluciones y requisitos de aprobación"
+
+
+msgid "Verify realized architecture"
+msgstr "Verificar arquitectura realizada"
+
+
+msgid "Confirm transition acceptance"
+msgstr "Confirmar aceptación de la transición"
+
+
+msgid "This record needs verification or reconciliation. The previous confirmed snapshot remains unchanged."
+msgstr "Este registro requiere verificación o conciliación. La versión confirmada anterior se conserva."
+
+
+msgid "An approved proposal does not become current architecture until its execution is confirmed."
+msgstr "Una propuesta aprobada solo se convierte en arquitectura vigente tras confirmar su ejecución."
+
+
+msgid "Realization evidence"
+msgstr "Evidencia de realización"
+
+
+msgid "Frozen evidence"
+msgstr "Evidencia congelada"
+
+
+msgid "Current and target architecture"
+msgstr "Arquitectura actual y objetivo"
+
+
+msgid "Architecture comparison"
+msgstr "Comparación arquitectónica"
+
+
+msgid "Element"
+msgstr "Elemento"
+
+
+msgid "Frozen baseline"
+msgstr "Línea base congelada"
+
+
+msgid "Approved or proposed transition"
+msgstr "Transición aprobada o propuesta"
+
+
+msgid "Explained impact"
+msgstr "Impacto explicado"
+
+
+msgid "Visualization limit reached. This analysis is partial."
+msgstr "Se alcanzó el límite de visualización. Este análisis es parcial."
+
+
+msgid "Import validated rows"
+msgstr "Importar filas validadas"
+
+
+msgid "All rows must be valid. Imported records remain pending verification."
+msgstr "Todas las filas deben ser válidas. Los registros importados quedan pendientes de verificación."
+
+
+msgid "Verified current architecture, proposed changes and the evidence connecting them."
+msgstr "Arquitectura actual verificada, cambios propuestos y evidencias que los conectan."
+
+
+msgid "Coverage and dependencies"
+msgstr "Cobertura y dependencias"
+
+
+msgid "Pending verification or reconciliation"
+msgstr "Pendiente de verificación o conciliación"
+
+
+msgid "Realized"
+msgstr "Realizada"
+
+
+msgid "Capture verified baseline"
+msgstr "Capturar línea base verificada"
+
+
+msgid "Preview CSV import"
+msgstr "Vista previa de importación CSV"
+
+
+msgid "Export JSON"
+msgstr "Exportar JSON"
+
+
+msgid "Only records visible in your scope are included. Unverified relationships do not establish confirmed coverage."
+msgstr "Solo se incluyen registros visibles en su alcance. Las relaciones no verificadas no acreditan cobertura."
+
+
+msgid "Architecture repository"
+msgstr "Repositorio de arquitectura"
+
+
+msgid "Verified enterprise relationships"
+msgstr "Relaciones empresariales verificadas"
+
+
+msgid "The graph is limited to 500 visible verified elements. The tables below provide keyboard access to the records."
+msgstr "El grafo se limita a 500 elementos visibles y verificados. Las tablas siguientes permiten acceder a los registros con el teclado."
+
+
+msgid "Capability and process hierarchy"
+msgstr "Jerarquía de capacidades y procesos"
+
+
+msgid "Parent"
+msgstr "Elemento padre"
+
+
+msgid "No visible architecture elements."
+msgstr "No hay elementos arquitectónicos visibles."
+
+
+msgid "Capability–process–application coverage"
+msgstr "Cobertura capacidad–proceso–aplicación"
+
+
+msgid "Coverage matrix"
+msgstr "Matriz de cobertura"
+
+
+msgid "Supporting resources"
+msgstr "Recursos de apoyo"
+
+
+msgid "No verified coverage in the visible scope."
+msgstr "No hay cobertura verificada en el alcance visible."
+
+
+msgid "Applications and data"
+msgstr "Aplicaciones y datos"
+
+
+msgid "Data matrix"
+msgstr "Matriz de datos"
+
+
+msgid "No verified data flows."
+msgstr "No hay flujos de datos verificados."
+
+
+msgid "Potential overlapping solutions"
+msgstr "Soluciones potencialmente superpuestas"
+
+
+msgid "Shared process coverage suggests a review; it does not establish duplication or authorize consolidation."
+msgstr "La cobertura del mismo proceso sugiere un análisis; no acredita duplicación ni autoriza consolidación."
+
+
+msgid "No candidates in the verified visible scope."
+msgstr "No hay candidatos en el alcance visible y verificado."
+
+
+msgid "Capabilities, processes, applications and data"
+msgstr "Capacidades, procesos, aplicaciones y datos"
+
+
+msgid "No visible relationships."
+msgstr "No hay relaciones visibles."
+
+
+msgid "The formal cycle team prepares the evidence. Coordination consolidates it for committee appraisal with the plan."
+msgstr "El equipo formal del ciclo elabora las evidencias. La coordinación las consolida para su evaluación por el Comité junto con el plan."
+
+
+msgid "Assess a need"
+msgstr "Analizar una necesidad"
+
+
+msgid "Committee"
+msgstr "Comité"
+
+
+msgid "Create another tactical plan within the shared strategic authorization"
+msgstr "Crear otro plan táctico dentro de la autorización estratégica compartida"
+
+
+msgid "Consolidate technical assessment"
+msgstr "Consolidar dictamen técnico"
+
+
+msgid "No integrated assessments recorded for this revision."
+msgstr "No hay dictámenes integrados registrados en esta revisión."
+
+
+msgid "No visible target scenarios."
+msgstr "No hay escenarios objetivo visibles."
+
+
+msgid "Execution and operational acceptance"
+msgstr "Ejecución y aceptación operativa"
+
+
+msgid "Approved operational requirements"
+msgstr "Requisitos operativos aprobados"
+
+
+msgid "Save handover"
+msgstr "Guardar transferencia a operación"
+
+
+msgid "Accept operational responsibility"
+msgstr "Aceptar responsabilidad operativa"
+
+
+msgid "Approved scope and annual allocations"
+msgstr "Alcance aprobado y asignaciones anuales"
+
+
+msgid "Authorization conditions met. They will be checked again before advancement."
+msgstr "Condiciones de autorización cumplidas. Se verificarán nuevamente antes de avanzar."
+
+
+msgid "No approved allocation linked."
+msgstr "No hay asignaciones aprobadas vinculadas."
+
+msgid "Awaiting final approval"
+msgstr "Pendiente de aprobación final"
+
+msgid "Pending assessments"
+msgstr "Dictámenes pendientes"
+
+msgid "Blocked procurements"
+msgstr "Adquisiciones bloqueadas"
+
+msgid "Outdated architecture"
+msgstr "Arquitectura desactualizada"
+
+msgid "Unverified outcomes"
+msgstr "Resultados no verificados"
+
+msgid "Architecture requirement"
+msgstr "Requisito arquitectónico"
+
+msgid "Architecture decision"
+msgstr "Decisión arquitectónica"
+
+msgid "Architecture gap"
+msgstr "Brecha arquitectónica"
+
+msgid "Satisfies requirement"
+msgstr "Satisface el requisito"
+
+msgid "Governed by decision"
+msgstr "Regido por decisión"
+
+msgid "Aligned with IT process"
+msgstr "Alineado con el proceso de TIC"
+
+msgid "Parent architecture element"
+msgstr "Elemento arquitectónico padre"
+
+msgid "Identity and evidence"
+msgstr "Identidad y evidencias"
+
+msgid "Business context"
+msgstr "Contexto de negocio"
+
+msgid "Data governance"
+msgstr "Gobernanza de datos"
+
+msgid "Canonical links"
+msgstr "Vínculos canónicos"
+
+msgid "Target scenario"
+msgstr "Escenario objetivo"
+
+msgid "Comparison horizon (years)"
+msgstr "Horizonte de comparación (años)"
+
+msgid "Change: %(field)s"
+msgstr "Cambiar: %(field)s"
+
+msgid "Transition and acceptance"
+msgstr "Transición y aceptación"
+
+msgid "Proposed changes to the element"
+msgstr "Cambios propuestos para el elemento"
+
+msgid "Annual planning allocations cannot be negative."
+msgstr "Las asignaciones anuales de planificación no pueden ser negativas."

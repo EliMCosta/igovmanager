@@ -99,7 +99,7 @@ def configure_catalog_field(form, actor):
     linked = {
         kind: set(str(pk) for pk in getattr(project, kind).values_list("pk", flat=True))
         if existing
-        else set()
+        else {str(pk) for pk in form.initial.get(kind, ())}
         for kind in ("products", "services")
     }
     contributed = {

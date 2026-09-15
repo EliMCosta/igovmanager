@@ -1,0 +1,687 @@
+"""Scoped demand intake, investment choices, evidence and continuing outcomes."""
+
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import F, Q, Sum
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.models import CapabilityCode, OrganizationUnit
+from core.permissions import has_action_capability, scope_queryset
+from governance import models as m
+from governance.services import planning
+from governance.services.review_support import record_transition
+from governance.services.scoped_records import apply_scoped_values
+
+RESOURCES = {
+    "needs": (m.PlanningDemand, gettext_lazy("Continuing needs inventory")),
+    "streams": (m.ValueStream, gettext_lazy("Value streams")),
+    "options": (m.PlanningSolutionOption, gettext_lazy("Solution options")),
+    "procurements": (m.PlanningProcurement, gettext_lazy("Procurement references")),
+}
+
+
+def visible_demands(actor):
+    rows = scope_queryset(m.PlanningDemand.objects.all(), actor, capability=CapabilityCode.PLANNING_MANAGE)
+    contributed = scope_queryset(
+        m.PlanningDemand.objects.filter(Q(owner=actor) | Q(requester=actor)),
+        actor,
+        capability=CapabilityCode.PLANNING_CONTRIBUTE,
+    )
+    rows = m.PlanningDemand.objects.filter(Q(pk__in=rows) | Q(pk__in=contributed))
+    if not actor.is_superuser:
+        rows = rows.filter(~Q(visibility="RESTRICTED") | Q(owner=actor) | Q(requester=actor))
+    return rows
+
+
+def visible(actor, model):
+    if model is m.PlanningDemand:
+        return visible_demands(actor)
+    if model in {m.PlanningSolutionOption, m.PlanningProcurement}:
+        return model.objects.filter(demand__in=visible_demands(actor))
+    if model is m.ValueStream:
+        return scope_queryset(model.objects.all(), actor, capability=CapabilityCode.PLANNING_MANAGE)
+    if model is m.PlanningResultReview:
+        from governance.services.service_management import visible as service_visible
+
+        return model.objects.filter(measurement__in=related(actor, m.IndicatorMeasurement)).filter(
+            Q(demand__in=visible_demands(actor)) | Q(benefit__in=service_visible(actor, m.ServiceBenefit))
+        )
+    raise ValueError(model)
+
+
+def require(actor, record, action="update"):
+    unit_id = (
+        record.demand.unit_id
+        if isinstance(record, (m.PlanningSolutionOption, m.PlanningProcurement))
+        else record.unit_id
+    )
+    managed = has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(unit_id))
+    contributed = (
+        isinstance(record, m.PlanningDemand)
+        and has_action_capability(actor, CapabilityCode.PLANNING_CONTRIBUTE, action, unit_id=str(unit_id))
+        and (record._state.adding or actor.pk in {record.owner_id, record.requester_id})
+    )
+    if not managed and not contributed:
+        raise PermissionDenied(_("You cannot manage needs in this unit."))
+    if not record._state.adding and not visible(actor, type(record)).filter(pk=record.pk).exists():
+        raise PermissionDenied
+    if isinstance(record, (m.PlanningSolutionOption, m.PlanningProcurement)):
+        if not visible_demands(actor).filter(pk=record.demand_id).exists():
+            raise PermissionDenied
+
+
+def related(actor, model):
+    from compliance.models import ComplianceFinding
+    from integrations.operational_models import OperationalRecord
+
+    if model is OperationalRecord:
+        from governance.services.service_management import visible as service_visible
+
+        return service_visible(actor, model)
+    if model is ComplianceFinding:
+        from compliance.permissions import scoped_findings
+
+        return scoped_findings(actor)
+    if model is m.PlanningResultReview:
+        return visible(actor, model)
+    if model in {entry[0] for entry in RESOURCES.values()}:
+        return visible(actor, model)
+    if model is OrganizationUnit:
+        return scope_queryset(
+            model.objects.filter(active=True),
+            actor,
+            field="pk",
+            roles=(CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE),
+        )
+    if model is get_user_model():
+        return model.objects.filter(is_active=True)
+    if model is m.IndicatorMeasurement:
+        indicators = scope_queryset(m.PerformanceIndicator.objects.all(), actor)
+        return planning.visible_indicator_measurements(
+            model.objects.filter(indicator__in=indicators, state="APPROVED"), actor
+        )
+    from governance.service_management_api import related_queryset
+
+    return related_queryset(actor, model)
+
+
+@transaction.atomic
+def save_record(actor, instance, values):
+    from governance.services import architecture, planning_assurance
+
+    architecture.lock()
+    adding = instance._state.adding
+    if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
+        parent_id = (
+            values["demand"].pk
+            if adding
+            else type(instance).objects.values_list("demand_id", flat=True).get(pk=instance.pk)
+        )
+        m.PlanningDemand.objects.select_for_update().get(pk=parent_id)
+    if not adding:
+        instance = type(instance).objects.select_for_update().get(pk=instance.pk)
+        require(actor, instance)
+        if isinstance(instance, m.PlanningProcurement) and instance.state in {"CONTRACTED", "CANCELLED"}:
+            raise ValidationError(
+                _("Preserve concluded procurement as history; register new work separately.")
+            )
+        if isinstance(instance, m.PlanningDemand) and instance.state in {"SATISFIED", "WITHDRAWN"}:
+            raise ValidationError(_("Reopen the need before changing its proposed work."))
+    editable = {
+        f.name for f in instance._meta.get_fields() if getattr(f, "editable", False) and not f.auto_created
+    }
+    if set(values) - editable:
+        raise ValidationError(_("Unsupported fields."))
+    for name, value in values.items():
+        field = instance._meta.get_field(name)
+        if not adding and name == "demand" and value.pk != instance.demand_id:
+            raise ValidationError(_("The parent need is immutable."))
+        if name == "owner" and value.pk != (actor.pk if adding else instance.owner_id):
+            unit_id = values["unit"].pk if "unit" in values else instance.unit_id
+            if not has_action_capability(
+                actor,
+                CapabilityCode.PLANNING_MANAGE,
+                "assign" if adding else "reassign",
+                unit_id=str(unit_id),
+            ):
+                raise PermissionDenied
+        if field.is_relation:
+            if not adding and not field.many_to_many and field.related_model is not get_user_model():
+                previous_id = getattr(instance, field.attname)
+                if (
+                    previous_id
+                    and previous_id != getattr(value, "pk", None)
+                    and not related(actor, field.related_model).filter(pk=previous_id).exists()
+                ):
+                    raise PermissionDenied(_("A linked record is outside your access."))
+    relations = apply_scoped_values(actor, instance, values, related)
+    if adding and isinstance(instance, m.PlanningDemand):
+        instance.requester = actor
+    if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
+        instance.demand = m.PlanningDemand.objects.select_for_update().get(pk=instance.demand_id)
+        if instance.demand.state in {"SATISFIED", "WITHDRAWN"}:
+            raise ValidationError(_("Reopen the need before changing its proposed work."))
+    require(actor, instance, "create" if adding else "update")
+    instance.full_clean()
+    if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
+        planning_assurance.require_procurement(instance)
+    instance.save()
+    for name, rows in relations.items():
+        relation = getattr(instance, name)
+        permitted = related(actor, relation.model)
+        retained = list(relation.exclude(pk__in=permitted))
+        relation.set([*retained, *rows])
+    record_transition(instance, actor, "CREATE" if adding else "UPDATE")
+    return instance
+
+
+@transaction.atomic
+def select_option(actor, demand, option, reason):
+    demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
+    require(actor, demand)
+    if not has_action_capability(
+        actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(demand.unit_id)
+    ):
+        raise PermissionDenied
+    option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
+    if option.demand_id != demand.pk or demand.state in {"SATISFIED", "WITHDRAWN"}:
+        raise ValidationError(_("Select an option of this open need."))
+    if not reason.strip():
+        raise ValidationError(_("Explain the comparison and the reason for selecting this solution."))
+    demand.selected_option = option
+    demand.decision_reason = reason.strip()
+    demand.decided_by = actor
+    demand.decided_at = timezone.now()
+    demand.save()
+    record_transition(
+        demand,
+        actor,
+        "SOLUTION_SELECTED",
+        metadata={"option": str(option.pk), "reason": reason, "solution": solution_snapshot(demand)},
+    )
+    return demand
+
+
+def solution_snapshot(demand):
+    option = demand.selected_option
+    if not option:
+        return {}
+    return {
+        "option_id": str(option.pk),
+        "title": option.title,
+        "approach": option.approach,
+        "description": option.description,
+        "benefit": option.expected_benefit,
+        "risks": option.risks,
+        "initial_cost": str(option.initial_cost),
+        "annual_running_cost": str(option.annual_running_cost),
+        "person_days": str(option.person_days),
+        "assumptions": option.assumptions,
+        "reason": demand.decision_reason,
+        "decided_at": demand.decided_at.isoformat() if demand.decided_at else None,
+        "migration_cost": str(option.migration_cost),
+        "retirement_cost": str(option.retirement_cost),
+        "partner": option.partner,
+        "partnership_reference": option.partnership_reference,
+        "partnership_commitments": option.partnership_commitments,
+    }
+
+
+def plan_solution_choices(revision, *, public=False, restricted=True):
+    """The business inventory freezes first; investment choices freeze with the plan."""
+    needs = planning._visible(
+        m.PlanningNeed.objects.filter(planning_actions__plan_revision=revision)
+        .select_related("unit", "inventory_item__selected_option")
+        .order_by("unit__code", "code")
+        .distinct(),
+        public=public,
+        restricted=restricted,
+    )
+    if public:
+        needs = needs.filter(inventory_item__visibility="PUBLIC")
+    elif not restricted:
+        needs = needs.exclude(inventory_item__visibility="RESTRICTED")
+    return [
+        {
+            "need": need.code,
+            "unit": need.unit.code,
+            "inventory_id": str(need.inventory_item_id),
+            "choice": solution_snapshot(need.inventory_item),
+        }
+        for need in needs
+        if need.inventory_item_id and need.inventory_item.selected_option_id
+    ]
+
+
+@transaction.atomic
+def adopt_demand(actor, demand, campaign, code):
+    # Match the campaign -> need lock order of collection and triage.
+    campaign = (
+        m.PlanningNeedCampaign.objects.select_for_update()
+        .select_related("foundation__cycle")
+        .get(pk=campaign.pk)
+    )
+    demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
+    require(actor, demand)
+    cycle = campaign.foundation.cycle
+    planning.ensure_cycle_manager(actor, cycle, action="create")
+    planning.ensure_need_campaign_collecting(campaign)
+    if demand.state in {"SATISFIED", "WITHDRAWN"}:
+        raise ValidationError(_("Reopen this need before proposing another commitment."))
+    if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=demand.unit_id).exists():
+        raise ValidationError(_("The requesting unit is outside the campaign."))
+    existing = m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=demand).first()
+    if existing:
+        return existing
+    if not code.strip():
+        raise ValidationError(_("Enter a need code for this campaign."))
+    need = m.PlanningNeed.objects.create(
+        campaign=campaign,
+        inventory_item=demand,
+        solution_snapshot=solution_snapshot(demand),
+        code=code,
+        unit=demand.unit,
+        requester=actor,
+        title=demand.title,
+        category=demand.category,
+        description=demand.description,
+        justification=demand.justification,
+        expected_outcome=demand.expected_outcome,
+        visibility=demand.visibility,
+    )
+    if demand.service_id:
+        need.services.add(demand.service)
+    if demand.process_id:
+        need.processes.add(demand.process)
+    if demand.institutional_objective_id:
+        versions = m.InstitutionalObjectiveVersion.objects.filter(
+            objective_id=demand.institutional_objective_id,
+            document_revision_id__in=m.PlanningGuidingDocument.objects.filter(
+                foundation=campaign.foundation
+            ).values("document_revision_id"),
+        )
+        if versions.count() == 1:
+            m.PlanningNeedAlignment.objects.create(
+                need=need,
+                institutional_objective_version=versions.get(),
+                rationale=demand.justification,
+                visibility=demand.visibility,
+            )
+    record_transition(
+        demand, actor, "PROPOSED_TO_PLAN", metadata={"need": str(need.pk), "campaign": str(campaign.pk)}
+    )
+    return need
+
+
+@transaction.atomic
+def refer_source(actor, kind, pk):
+    from compliance.models import ComplianceFinding
+    from governance.services.architecture import lock
+    from integrations.operational_models import OperationalRecord
+
+    lock()
+    from governance.services.service_management import visible as service_visible
+
+    sources = {
+        "improvement": (m.ServiceImprovement, "source_improvement"),
+        "risk": (m.GovernanceRisk, "source_risk"),
+        "decision": (m.GovernanceDecision, "source_decision"),
+        "operation": (OperationalRecord, "source_operation"),
+        "finding": (ComplianceFinding, "source_finding"),
+        "contract": (m.Contract, "source_contract"),
+        "result": (m.PlanningResultReview, "source_result"),
+    }
+    if kind not in sources:
+        raise ValidationError(_("Unknown demand source."))
+    model, field = sources[kind]
+    queryset = service_visible(actor, model) if kind == "improvement" else related(actor, model)
+    source = queryset.select_for_update().get(pk=pk)
+    subject = source.demand or source.benefit if kind == "result" else source
+    unit = subject.program.unit if kind == "finding" else subject.unit
+    owner = getattr(subject, "owner", None) or actor
+    title = str(getattr(subject, "title", "") or subject)
+    existing = visible_demands(actor).filter(**{field: source}).first()
+    if existing:
+        return existing
+    if m.PlanningDemand.objects.filter(**{field: source}).exists():
+        raise PermissionDenied(_("This source already has a restricted need. Contact its owner."))
+    demand = m.PlanningDemand(
+        unit=unit,
+        owner=owner,
+        requester=actor,
+        title=title,
+        category="OTHER",
+        description=getattr(subject, "description", "") or getattr(subject, "decision", "") or title,
+        justification=getattr(source, "analysis", "") or getattr(subject, "rationale", "") or title,
+        expected_outcome=getattr(subject, "expected_result", "")
+        or getattr(subject, "recommendation", "")
+        or title,
+        visibility="RESTRICTED",
+        **{field: source},
+    )
+    require(actor, demand, "create")
+    demand.save()
+    record_transition(demand, actor, "SOURCE_REFERRED", metadata={"source": str(source.pk), "kind": kind})
+    return demand
+
+
+@transaction.atomic
+def transition_demand(actor, demand, state, reason):
+    from governance.services import architecture, planning_assurance
+
+    architecture.lock()
+    demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
+    require(actor, demand)
+    if state not in {"OPEN", "VERIFY", "WITHDRAWN"} or not reason.strip():
+        raise ValidationError(_("Choose reopen, verify or withdraw and explain the reason."))
+    if (
+        state == "VERIFY"
+        and not demand.plan_entries.filter(planning_actions__plan_revision__state="APPROVED").exists()
+        and not (
+            demand.triage in {"OPERATION", "IMPROVEMENT"}
+            and demand.triage_task_id
+            and demand.triage_task.status == "DONE"
+            and demand.operational_benefit_id
+            and demand.operational_benefit.handover_evidence.strip()
+        )
+    ):
+        raise ValidationError(_("Outcome verification requires an approved planning commitment."))
+    if state == "VERIFY" and (issues := planning_assurance.delivery_issues(demand)):
+        raise ValidationError(issues)
+    demand.state = state
+    demand.save()
+    record_transition(demand, actor, "DEMAND_" + state, metadata={"reason": reason})
+    return demand
+
+
+@transaction.atomic
+def review_result(actor, subject, measurement, outcome, analysis, next_review=None):
+    subject = type(subject).objects.select_for_update().get(pk=subject.pk)
+    if isinstance(subject, m.PlanningDemand):
+        require(actor, subject)
+        if subject.state not in {"VERIFY", "SATISFIED"}:
+            raise ValidationError(_("Mark the need ready for outcome verification first."))
+    else:
+        from governance.services.service_management import require as service_require
+
+        service_require(actor, subject, "update")
+        if not subject.handover_evidence.strip() or subject.target_value is None:
+            raise ValidationError(_("Record the benefit target and operational acceptance first."))
+    if actor.pk != subject.owner_id:
+        raise PermissionDenied(_("The accountable outcome owner must verify the result."))
+    measurement = m.IndicatorMeasurement.objects.select_for_update().get(
+        pk=measurement.pk, pk__in=related(actor, m.IndicatorMeasurement).values("pk")
+    )
+    if measurement.state != "APPROVED" or not analysis.strip():
+        raise ValidationError(_("Use approved measurement evidence and explain the observed outcome."))
+    target = None
+    direction = measurement.indicator.direction
+    if isinstance(subject, m.ServiceBenefit):
+        if measurement.indicator_id != subject.indicator_id:
+            raise ValidationError(_("The measurement must use the benefit indicator."))
+        target = subject.target_value
+    else:
+        commitments = m.PlanningIndicatorCommitment.objects.filter(
+            goals__actions__needs__inventory_item=subject,
+            plan_revision__state="APPROVED",
+            indicator=measurement.indicator,
+            plan_revision__start_date__lte=measurement.period_end,
+        ).distinct()
+        commitments = planning.visible_indicator_commitments(commitments, actor)
+        targets = {(item.target_value, item.definition_snapshot["direction"]["code"]) for item in commitments}
+        if not targets and subject.operational_benefit_id:
+            benefit = subject.operational_benefit
+            if (
+                benefit.indicator_id == measurement.indicator_id
+                and benefit.target_value is not None
+                and benefit.handover_evidence.strip()
+                and benefit.service_id == subject.triage_service_id
+                and related(actor, m.ServiceBenefit).filter(pk=benefit.pk).exists()
+            ):
+                targets.add((benefit.target_value, benefit.indicator.direction))
+        if len(targets) != 1:
+            raise ValidationError(
+                _("Select a measurement with one unambiguous target in this need's approved commitments.")
+            )
+        target, direction = targets.pop()
+    actual = measurement.actual_value
+    met = (
+        actual >= target
+        if direction == "AT_LEAST"
+        else actual <= target
+        if direction == "AT_MOST"
+        else actual == target
+    )
+    if outcome == "MET" and not met:
+        raise ValidationError(_("The approved measurement has not reached the committed target."))
+    if outcome != "MET" and not next_review:
+        raise ValidationError(_("Schedule a follow-up for an outcome that is not achieved."))
+    if next_review and next_review <= timezone.localdate():
+        raise ValidationError(_("The next review must be in the future."))
+    review = m.PlanningResultReview.objects.create(
+        demand=subject if isinstance(subject, m.PlanningDemand) else None,
+        benefit=subject if isinstance(subject, m.ServiceBenefit) else None,
+        measurement=measurement,
+        outcome=outcome,
+        analysis=analysis.strip(),
+        next_review=next_review,
+        reviewed_by=actor,
+        snapshot={
+            "indicator": measurement.indicator.code,
+            "actual": str(actual),
+            "target": str(target),
+            "direction": direction,
+            "period_end": str(measurement.period_end),
+            "evidence": measurement.evidence_url,
+        },
+    )
+    if isinstance(subject, m.PlanningDemand):
+        subject.state = "SATISFIED" if outcome_complete(subject) else "VERIFY"
+        subject.save()
+    record_transition(
+        subject, actor, "OUTCOME_REVIEWED", metadata={"review": str(review.pk), "outcome": outcome}
+    )
+    return review
+
+
+def outcome_complete(subject):
+    required = m.PlanningIndicatorCommitment.objects.filter(
+        goals__actions__needs__inventory_item=subject, plan_revision__state="APPROVED"
+    ).distinct()
+    latest = {}
+    for evidence in subject.result_reviews.select_related("measurement").order_by("-created_at", "-pk"):
+        latest.setdefault(evidence.measurement.indicator_id, evidence)
+    if not required and subject.operational_benefit_id:
+        benefit = subject.operational_benefit
+        evidence = latest.get(benefit.indicator_id)
+        return bool(
+            evidence
+            and evidence.outcome == "MET"
+            and evidence.measurement.state == "APPROVED"
+            and benefit.target_value is not None
+            and Decimal(evidence.snapshot["target"]) == benefit.target_value
+            and evidence.snapshot["direction"] == benefit.indicator.direction
+        )
+    complete = bool(required)
+    for commitment in required:
+        evidence = latest.get(commitment.indicator_id)
+        complete = complete and bool(
+            evidence
+            and evidence.outcome == "MET"
+            and evidence.measurement.state == "APPROVED"
+            and Decimal(evidence.snapshot["target"]) == commitment.target_value
+            and evidence.snapshot["direction"] == commitment.definition_snapshot["direction"]["code"]
+            and evidence.measurement.period_end >= commitment.plan_revision.start_date
+        )
+    return complete
+
+
+def lock_plan_demands(revision):
+    return list(
+        m.PlanningDemand.objects.select_for_update()
+        .filter(
+            pk__in=m.PlanningNeed.objects.filter(planning_actions__plan_revision=revision).values(
+                "inventory_item_id"
+            )
+        )
+        .order_by("pk")
+    )
+
+
+def mark_plan_demands(revision):
+    for demand in lock_plan_demands(revision):
+        if demand.state == "OPEN" or demand.state == "SATISFIED" and not outcome_complete(demand):
+            demand.state = "PLANNED"
+            demand.save(update_fields=["state", "updated_at"])
+
+
+def traceability(actor, demand):
+    from governance.service_management_api import related_queryset
+    from work.permissions import project_queryset_for_user
+
+    require(actor, demand, "read")
+    actions = (
+        related_queryset(actor, m.PlanningAction)
+        .filter(needs__inventory_item=demand)
+        .distinct()
+        .select_related("plan_revision__plan", "goal__strategic_objective", "execution_unit")
+    )
+    projects = project_queryset_for_user(actor)
+    rows = []
+    for action in actions:
+        links = projects.filter(planning_action_links__action=action).distinct()
+        updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
+        restricted = planning.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
+        goal = action.goal if restricted or action.goal.visibility != "RESTRICTED" else None
+        objective = (
+            goal.strategic_objective
+            if goal and (restricted or goal.strategic_objective.visibility != "RESTRICTED")
+            else None
+        )
+        rows.append(
+            {
+                "action": action,
+                "goal": goal,
+                "objective": objective,
+                "projects": list(links),
+                "official": updates.first(),
+                "url": planning._planning_cycle_link(
+                    action.plan_revision.plan.cycle_id, "plan", revision=action.plan_revision_id
+                ),
+            }
+        )
+    return rows
+
+
+def resource_position(revision, *, public=False, restricted=True):
+    rows = []
+    for envelope in planning._visible(
+        m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).select_related("unit"),
+        public=public,
+        restricted=restricted,
+    ):
+        actions = planning._visible(
+            m.PlanningAction.objects.filter(plan_revision=revision, execution_unit=envelope.unit),
+            public=public,
+            restricted=restricted,
+        )
+        budgets = planning._visible(
+            m.PlanningBudgetItem.objects.filter(
+                plan_revision=revision, fiscal_year=envelope.fiscal_year, action__in=actions
+            ),
+            public=public,
+            restricted=restricted,
+        )
+        total = budgets.aggregate(value=Sum("planned_amount"))["value"] or Decimal(0)
+        # Capacity is charged in the planned start year; show this assumption explicitly.
+        days = actions.filter(planned_start__year=envelope.fiscal_year).aggregate(
+            value=Sum("estimated_person_days")
+        )["value"] or Decimal(0)
+        available_days = envelope.available_person_days - envelope.operating_person_days
+        # Other currently approved plans consume the same annual team capacity.
+        # Superseded revisions of this plan are replaced, never counted twice.
+        shared_days = Decimal(0)
+        if not public and restricted:
+            others = m.PlanningAction.objects.filter(
+                execution_unit=envelope.unit,
+                planned_start__year=envelope.fiscal_year,
+                plan_revision__state="APPROVED",
+                plan_revision__plan__current_revision_id=F("plan_revision_id"),
+            ).exclude(plan_revision__plan_id=revision.plan_id)
+            shared_days = others.aggregate(value=Sum("estimated_person_days"))["value"] or Decimal(0)
+        incomplete = (
+            actions.filter(
+                planned_start__year=envelope.fiscal_year, estimated_person_days__isnull=True
+            ).exists()
+            or planning._visible(
+                m.PlanningBudgetItem.objects.filter(
+                    plan_revision=revision, fiscal_year=envelope.fiscal_year, action__isnull=True
+                ),
+                public=public,
+                restricted=restricted,
+            ).exists()
+        )
+        rows.append(
+            {
+                "unit": envelope.unit.code,
+                "year": envelope.fiscal_year,
+                "budget": envelope.available_budget,
+                "allocated_budget": total,
+                "budget_remaining": envelope.available_budget - total,
+                "capacity": available_days,
+                "allocated_days": days,
+                "other_approved_days": shared_days,
+                "days_remaining": available_days - days - shared_days,
+                "overcommitted": total > envelope.available_budget or days + shared_days > available_days,
+                "incomplete": incomplete,
+                "assumptions": envelope.assumptions,
+            }
+        )
+    return rows
+
+
+def ensure_inventory_entry(need):
+    """Called only after the existing campaign contribution checks have passed."""
+    if not need.inventory_item_id:
+        objective = need.institutional_alignments.select_related("institutional_objective_version").first()
+        demand = m.PlanningDemand.objects.create(
+            unit=need.unit,
+            owner=need.requester,
+            requester=need.requester,
+            title=need.title,
+            category=need.category,
+            description=need.description,
+            justification=need.justification,
+            expected_outcome=need.expected_outcome,
+            visibility=need.visibility,
+            institutional_objective_id=objective.institutional_objective_version.objective_id
+            if objective
+            else None,
+        )
+        need.inventory_item = demand
+    demand = m.PlanningDemand.objects.select_for_update().get(pk=need.inventory_item_id)
+    need.solution_snapshot = solution_snapshot(demand)
+    need.save(update_fields=["inventory_item", "solution_snapshot", "updated_at"])
+
+
+def execution_evidence(actor, action):
+    from work.models import ProjectCost
+    from work.permissions import can_view_project_detail
+    from work.planning import project_references
+
+    projects = list(project_references(action, actor))
+    evidence = []
+    for project in projects:
+        row = {"project": project, "progress": project.progress_percent, "actual_cost": None}
+        if can_view_project_detail(actor, project):
+            row["actual_cost"] = ProjectCost.objects.filter(project=project).aggregate(total=Sum("actual"))[
+                "total"
+            ]
+        evidence.append(row)
+    # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.
+    return evidence

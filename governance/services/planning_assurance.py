@@ -1,0 +1,708 @@
+"""Plan-bound technical evidence, budget authority and procurement gates."""
+
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import F, Q, Sum
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+from governance import models as m
+from governance.services import architecture as arch
+from governance.services import planning
+from governance.services.review_support import record_transition
+from governance.services.scoped_records import apply_scoped_values
+
+DIMENSIONS = {
+    "alternative_reuse": gettext_lazy("Alternative: reuse an existing catalog solution"),
+    "alternative_process": gettext_lazy("Alternative: improve the business process"),
+    "alternative_adapt": gettext_lazy("Alternative: adapt an existing solution"),
+    "alternative_build": gettext_lazy("Alternative: develop a solution"),
+    "alternative_buy": gettext_lazy("Alternative: acquire a solution"),
+    "alternative_partner": gettext_lazy("Alternative: partnership and counterpart commitments"),
+    "alternative_no_change": gettext_lazy("Alternative: maintain the current situation"),
+    "architecture": gettext_lazy("Architecture, integrations and impact"),
+    "capacity": gettext_lazy("Effort, capacity, skills and schedule"),
+    "cost": gettext_lazy("Lifecycle costs on the same comparison horizon"),
+    "risk": gettext_lazy("Risks and treatment"),
+    "security": gettext_lazy("Security and privacy"),
+    "accessibility": gettext_lazy("Accessibility and interoperability"),
+    "continuity": gettext_lazy("Continuity and recovery"),
+    "contracts": gettext_lazy("Existing contracts, licenses and exit conditions"),
+    "outcomes": gettext_lazy("Baseline, target, accountable owner and evaluation date"),
+}
+
+
+def team(actor, revision, *, consolidate=False):
+    arch.require_module("planning-cycles")
+    cycle = revision.plan.cycle
+    membership = cycle.team_memberships.filter(user=actor, active=True)
+    if not membership.exists() or not planning.can_view_cycle(actor, cycle, restricted=True):
+        raise PermissionDenied(_("Only the formal cycle team can prepare solution assessments."))
+    if consolidate:
+        if not membership.filter(role="COORDINATOR").exists():
+            raise PermissionDenied(_("Only cycle coordination can consolidate the assessment."))
+        planning.ensure_cycle_manager(actor, cycle, action="execute")
+    elif not (
+        planning._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action="update")
+        or planning._has_cycle_contributor_capability(actor, cycle, action="update")
+    ):
+        raise PermissionDenied
+
+
+def visible_assessments(actor):
+    cycles = planning.scoped_planning_cycles(actor)
+    rows = m.PlanningSolutionAssessment.objects.filter(plan_revision__plan__cycle__in=cycles).select_related(
+        "plan_revision__plan__cycle"
+    )
+    rows = rows.filter(
+        pk__in=[
+            r.pk for r in rows if planning.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
+        ]
+    )
+    from governance.services.planning_value import visible_demands
+
+    rows = rows.filter(demand__in=visible_demands(actor))
+    # Do not leak frozen evidence when access to one of its source records was withdrawn.
+    for name in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
+        model = m.PlanningSolutionAssessment._meta.get_field(name).related_model
+        rows = rows.exclude(**{f"{name}__in": model.objects.exclude(pk__in=related(actor, model))})
+    rows = rows.exclude(
+        scenario__in=m.ArchitectureScenario.objects.exclude(
+            pk__in=arch.visible(actor, m.ArchitectureScenario)
+        )
+    )
+    return rows.distinct()
+
+
+def can_read_evidence(actor, revision):
+    if revision.solution_assessments.exists() or revision.architecture_scenarios.exists():
+        try:
+            arch.require_module()
+        except PermissionDenied:
+            return False
+    return not (
+        revision.solution_assessments.exclude(pk__in=visible_assessments(actor)).exists()
+        or revision.architecture_scenarios.exclude(
+            pk__in=arch.visible(actor, m.ArchitectureScenario)
+        ).exists()
+    )
+
+
+def related(actor, model):
+    if model is m.PlanningOperationalHandover:
+        rows = model.objects.filter(action__in=related(actor, m.PlanningAction))
+        return rows.exclude(service__in=m.Service.objects.exclude(pk__in=related(actor, m.Service)))
+    if model is m.PlanningSolutionAssessment:
+        return visible_assessments(actor)
+    if model in {entry[0] for entry in arch.RESOURCES.values()} or model is m.ICTPlanRevision:
+        return arch.related(actor, model)
+    if model in {m.PlanningDemand, m.PlanningSolutionOption, m.PlanningProcurement}:
+        from governance.services.planning_value import visible
+
+        return visible(actor, model)
+    from governance.service_management_api import related_queryset
+
+    return related_queryset(actor, model)
+
+
+def editable(revision):
+    if revision.state not in {"DRAFT", "RETURNED"}:
+        raise ValidationError(_("Return or revise the plan before editing its technical evidence."))
+
+
+@transaction.atomic
+def save_handover(actor, instance, values):
+    arch.lock()
+    if not instance._state.adding:
+        instance = m.PlanningOperationalHandover.objects.select_for_update().get(pk=instance.pk)
+        if not related(actor, type(instance)).filter(pk=instance.pk).exists():
+            raise PermissionDenied
+    if set(values) - set(arch.editable_fields(type(instance))):
+        raise ValidationError(_("Unsupported or derived fields."))
+    apply_scoped_values(actor, instance, values, related)
+    instance.action = (
+        m.PlanningAction.objects.select_for_update()
+        .select_related("plan_revision__plan__cycle")
+        .get(pk=instance.action_id)
+    )
+    planning.ensure_cycle_manager(actor, instance.action.plan_revision.plan.cycle)
+    if instance.action.plan_revision.state != "APPROVED":
+        raise ValidationError(_("Operational handover requires an approved action."))
+    instance.save()
+    record_transition(instance, actor, "HANDOVER_SAVE")
+    return instance
+
+
+@transaction.atomic
+def accept_handover(actor, instance):
+    arch.lock()
+    instance = (
+        m.PlanningOperationalHandover.objects.select_for_update()
+        .select_related("action__plan_revision__plan__cycle")
+        .get(pk=instance.pk)
+    )
+    if not related(actor, type(instance)).filter(pk=instance.pk).exists() or instance.owner_id != actor.pk:
+        raise PermissionDenied(_("The operational owner must accept the handover."))
+    if instance.service_id:
+        if not has_action_capability(
+            actor, CapabilityCode.SERVICES_MANAGE, "execute", unit_id=str(instance.service.unit_id)
+        ):
+            raise PermissionDenied
+    else:
+        planning.ensure_cycle_manager(actor, instance.action.plan_revision.plan.cycle, action="execute")
+    if instance.task_id and instance.task.status != "DONE":
+        raise ValidationError(_("Complete the linked task before accepting delivery."))
+    if instance.release_stage_id and instance.release_stage.state != "ACCEPTED":
+        raise ValidationError(_("Accept the release before operational handover."))
+    if instance.action.architecture_transitions.filter(realized_at__isnull=True).exists():
+        raise ValidationError(_("Confirm the architecture transitions before operational handover."))
+    instance.full_clean()
+    instance.snapshot = arch.definition(instance)
+    instance.accepted_at = timezone.now()
+    instance.accepted_by = actor
+    instance.save()
+    record_transition(instance, actor, "HANDOVER_ACCEPT", metadata={"digest": arch.digest(instance.snapshot)})
+    return instance
+
+
+def delivery_issues(demand):
+    actions = m.PlanningAction.objects.filter(
+        needs__inventory_item=demand, plan_revision__state="APPROVED"
+    ).distinct()
+    return [
+        _("Accept the operational handover before evaluating the need result.")
+        for action in actions
+        if action.plan_revision.snapshot.get("restricted", {}).get("assurance")
+        and not m.PlanningOperationalHandover.objects.filter(
+            action=action, accepted_at__isnull=False
+        ).exists()
+    ]
+
+
+@transaction.atomic
+def configure_authority(actor, plan, body):
+    arch.lock()
+    plan = m.ICTPlan.objects.select_for_update().get(pk=plan.pk)
+    planning.ensure_cycle_manager(actor, plan.cycle)
+    if plan.revisions.filter(state__in=["APPRAISAL", "REVIEW"]).exists():
+        raise ValidationError(_("Return the submitted revision before changing its decision authority."))
+    if not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
+        raise PermissionDenied
+    plan.approval_body = body
+    plan.save()
+    record_transition(plan, actor, "PLANNING_AUTHORITY", metadata={"body": str(body.pk)})
+    return plan
+
+
+@transaction.atomic
+def create_tactical_plan(actor, cycle, code, title, body):
+    arch.lock()
+    cycle = m.PlanningCycle.objects.select_for_update().get(pk=cycle.pk)
+    planning.ensure_cycle_manager(actor, cycle, action="create")
+    if cycle.mode != "SEPARATE" or not related(actor, m.GovernanceBody).filter(pk=body.pk).exists():
+        raise ValidationError(
+            _("Additional tactical plans require a separate planning cycle and an accessible authority.")
+        )
+    plan = m.ICTPlan(cycle=cycle, kind="PDTI", code=code, title=title, approval_body=body)
+    plan.full_clean()
+    plan.save()
+    record_transition(plan, actor, "TACTICAL_PLAN_CREATE")
+    return plan
+
+
+@transaction.atomic
+def save_assessment(actor, instance, values):
+    arch.lock()
+    adding = instance._state.adding
+    if not adding:
+        instance = m.PlanningSolutionAssessment.objects.select_for_update().get(pk=instance.pk)
+        if not visible_assessments(actor).filter(pk=instance.pk).exists():
+            raise PermissionDenied
+    if set(values) - set(arch.editable_fields(type(instance))):
+        raise ValidationError(_("Unsupported or derived fields."))
+    relations = apply_scoped_values(actor, instance, values, related)
+    revision = (
+        m.ICTPlanRevision.objects.select_for_update()
+        .select_related("plan__cycle")
+        .get(pk=instance.plan_revision_id)
+    )
+    team(actor, revision)
+    editable(revision)
+    if not revision.planningactions.filter(needs__inventory_item_id=instance.demand_id).exists():
+        raise ValidationError(_("Link this need to a plan action before assessing its solution."))
+    if not has_action_capability(
+        actor, CapabilityCode.PLANNING_MANAGE, "update", unit_id=str(instance.demand.unit_id)
+    ) and not has_action_capability(
+        actor, CapabilityCode.PLANNING_CONTRIBUTE, "update", unit_id=str(instance.demand.unit_id)
+    ):
+        raise PermissionDenied
+    instance.state = "DRAFT"
+    instance.save()
+    for name, rows in relations.items():
+        getattr(instance, name).set(rows)
+    record_transition(instance, actor, "SOLUTION_ASSESSMENT_SAVE")
+    return instance
+
+
+def assessment_definition(item):
+    from governance.services.planning_value import solution_snapshot
+
+    option = item.option
+    # Never read the mutable global selection for an approved assessment.
+    demand = item.demand
+    demand.selected_option = option
+    return arch.json_ready(
+        {
+            "requirements": item.requirements,
+            "need": {
+                "id": str(demand.pk),
+                "description": demand.description,
+                "essential_requirements": demand.essential_requirements,
+                "beneficiaries": demand.beneficiaries,
+                "service": str(demand.service_id or ""),
+                "process": str(demand.process_id or ""),
+                "institutional_objective": str(demand.institutional_objective_id or ""),
+                "outcome": demand.expected_outcome,
+            },
+            "catalog_analysis": item.catalog_analysis,
+            "conclusion": item.conclusion,
+            "complementary_scope": item.complementary_scope,
+            "dimensions": item.dimensions,
+            "procurement_scope": item.procurement_scope,
+            "comparison_years": item.comparison_years,
+            "solution": {
+                key: val
+                for key, val in solution_snapshot(demand).items()
+                if key not in {"reason", "decided_at"}
+            },
+            "lifecycle_cost": option.initial_cost
+            + option.migration_cost
+            + option.retirement_cost
+            + option.annual_running_cost * item.comparison_years,
+            "elements": [
+                {"id": str(e.pk), "definition": arch.definition(e)} for e in item.elements.order_by("pk")
+            ],
+            "contracts": [
+                {"id": str(c.pk), "updated_at": c.updated_at} for c in item.contracts.order_by("pk")
+            ],
+            "risks": [{"id": str(row.pk), "updated_at": row.updated_at} for row in item.risks.order_by("pk")],
+            "controls": [
+                {"id": str(row.pk), "updated_at": row.updated_at} for row in item.controls.order_by("pk")
+            ],
+            "continuity": [
+                {"id": str(row.pk), "updated_at": row.updated_at}
+                for row in item.continuity_plans.order_by("pk")
+            ],
+            "projects": sorted(str(pk) for pk in item.projects.values_list("pk", flat=True)),
+            "scenario": scenario_definition(item.scenario) if item.scenario_id else None,
+        }
+    )
+
+
+def scenario_definition(scenario):
+    return {
+        "title": scenario.title,
+        "baseline": scenario.baseline.digest,
+        "target": scenario.target_description,
+        "gaps": scenario.gaps,
+        "transition_strategy": scenario.transition_strategy,
+        "transitions": [
+            {
+                "element": str(t.element_id),
+                "action": t.action.code,
+                "kind": t.kind,
+                "target": t.target_definition,
+                "attributes": t.target_attributes,
+            }
+            for t in scenario.transitions.select_related("action").order_by(
+                "element_id", "action__code", "kind"
+            )
+        ],
+    }
+
+
+def assessment_issues(item, *, current=False):
+    issues = []
+    modules = {"architecture"}
+    for field, module in {
+        "contracts": "contracts-register",
+        "risks": "risks",
+        "controls": "compliance-programs",
+        "continuity_plans": "continuity",
+        "projects": "projects",
+    }.items():
+        if getattr(item, field).exists():
+            modules.add(module)
+    for module in modules:
+        try:
+            arch.require_module(module)
+        except PermissionDenied:
+            issues.append(_("A required module is disabled; the analysis cannot be waived."))
+
+    if not item.requirements.strip() or not item.catalog_analysis.strip():
+        issues.append(_("Describe the requirements and the alternatives examined."))
+    if not isinstance(item.dimensions, dict) or set(item.dimensions) != set(DIMENSIONS):
+        issues.append(_("Assess every required technical dimension."))
+    else:
+        for key, label in DIMENSIONS.items():
+            row = item.dimensions[key]
+            if (
+                not isinstance(row, dict)
+                or type(row.get("applicable")) is not bool
+                or not str(row.get("conclusion", "")).strip()
+                or not str(row.get("evidence", "")).strip()
+            ):
+                issues.append(
+                    _("Complete applicability, conclusion and evidence: %(dimension)s.")
+                    % {"dimension": label}
+                )
+            if isinstance(row, dict) and row.get("pending"):
+                issues.append(_("Resolve relevant pending evidence: %(dimension)s.") % {"dimension": label})
+    if (
+        item.conclusion in {"EXISTING", "ADAPT"}
+        and not item.elements.filter(kind="RESOURCE", resource__isnull=False).exists()
+    ):
+        issues.append(_("Identify the catalog elements supporting reuse or adaptation."))
+    if item.conclusion == "EXISTING" and item.option.approach != "REUSE":
+        issues.append(_("An existing adequate solution requires the reuse alternative."))
+    if item.conclusion == "ADAPT" and item.option.approach != "IMPROVE":
+        issues.append(_("A viable adaptation requires the improvement alternative."))
+    if item.option.approach != "NO_CHANGE" and item.conclusion != "EXISTING" and not item.scenario_id:
+        issues.append(_("Describe the target architecture and transition for the proposed change."))
+    for element in item.elements.all():
+        if not arch.is_current(element):
+            issues.append(_("Verify or refresh the linked architecture evidence."))
+    if item.scenario_id and not item.scenario.transitions.exists():
+        issues.append(_("Define the implementation and retirement transitions for the target scenario."))
+    if current and (item.state != "COMPLETE" or item.snapshot != assessment_definition(item)):
+        issues.append(_("Consolidate the current technical assessment before proceeding."))
+    return issues
+
+
+@transaction.atomic
+def complete_assessment(actor, item):
+    arch.lock()
+    item = (
+        m.PlanningSolutionAssessment.objects.select_for_update()
+        .select_related("plan_revision__plan__cycle")
+        .get(pk=item.pk)
+    )
+    team(actor, item.plan_revision, consolidate=True)
+    editable(item.plan_revision)
+    issues = assessment_issues(item)
+    if issues:
+        raise ValidationError(issues)
+    item.snapshot = assessment_definition(item)
+    item.state = "COMPLETE"
+    item.completed_by = actor
+    item.completed_at = timezone.now()
+    item.save()
+    record_transition(
+        item, actor, "SOLUTION_ASSESSMENT_CONSOLIDATE", metadata={"digest": arch.digest(item.snapshot)}
+    )
+    return item
+
+
+def plan_issues(revision):
+    issues = []
+    if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
+        issues.append(_("Annual planning allocations cannot be negative."))
+    if not revision.plan.cycle.appraisal_body_id:
+        issues.append(_("Configure the committee responsible for appraising this plan."))
+    if not revision.plan.approval_body_id:
+        issues.append(_("Configure the external authority approving this plan."))
+    actions = list(revision.planningactions.select_related("strategic_action", "goal"))
+    if revision.plan.kind == "PETI" and not actions:
+        issues.append(_("Define strategic macro actions and their annual budget limits."))
+    for action in actions:
+        if not action.monitoring_method.strip():
+            issues.append(
+                _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code}
+            )
+        if revision.plan.kind == "PETI":
+            if not action.preliminary_analysis.strip():
+                issues.append(
+                    _("Record the preliminary reuse analysis for action %(action)s.")
+                    % {"action": action.code}
+                )
+            if not action.budget_items.exists():
+                issues.append(
+                    _(
+                        "Record annual budget limits, including zero when applicable, for strategic action %(action)s."
+                    )
+                    % {"action": action.code}
+                )
+            continue
+        if revision.plan.kind == "PDTI":
+            if (
+                not action.strategic_action_id
+                or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
+            ):
+                issues.append(
+                    _("Link action %(action)s to its authorizing strategic action.") % {"action": action.code}
+                )
+        if not action.handover_requirements.strip():
+            issues.append(
+                _("Define operational handover requirements for action %(action)s.") % {"action": action.code}
+            )
+        for need in action.needs.select_related("inventory_item"):
+            assessment = revision.solution_assessments.filter(demand_id=need.inventory_item_id).first()
+            if not assessment:
+                issues.append(
+                    _("Complete the integrated solution assessment for need %(need)s.") % {"need": need.code}
+                )
+            else:
+                issues.extend(assessment_issues(assessment, current=True))
+    issues.extend(strategic_budget_issues(revision))
+    return list(dict.fromkeys(issues))
+
+
+def strategic_budget_issues(revision):
+    if revision.plan.kind != "PDTI":
+        return []
+    issues = []
+    strategic = revision.strategic_plan_revision
+    if not strategic or strategic.state != "APPROVED":
+        return [_("An approved strategic plan must authorize the tactical commitments.")]
+    others = m.PlanningBudgetItem.objects.filter(
+        plan_revision__state="APPROVED",
+        plan_revision__plan__current_revision_id=F("plan_revision_id"),
+        action__strategic_action__plan_revision=strategic,
+    ).exclude(plan_revision__plan_id=revision.plan_id)
+    totals = {}
+    for entry in list(others.select_related("action")) + list(
+        revision.planningbudgetitems.select_related("action")
+    ):
+        if entry.planned_amount < 0:
+            issues.append(_("Annual planning allocations cannot be negative."))
+            continue
+        if not entry.action_id or not entry.action.strategic_action_id:
+            issues.append(_("Every tactical budget item must refer to an authorized strategic action."))
+            continue
+        key = (entry.action.strategic_action_id, entry.fiscal_year)
+        totals[key] = totals.get(key, Decimal(0)) + entry.planned_amount
+    for (action_id, year), allocated in totals.items():
+        limit = strategic.planningbudgetitems.filter(action_id=action_id, fiscal_year=year).aggregate(
+            total=Sum("planned_amount")
+        )["total"] or Decimal(0)
+        if allocated > limit:
+            issues.append(
+                _("Tactical allocations exceed the strategic authorization for %(year)s.") % {"year": year}
+            )
+    return issues
+
+
+def payload(revision, *, public=False, restricted=True):
+    if public or not restricted:
+        return {"assessments_omitted": True}
+    return {
+        "assessments": [
+            {"need": str(a.demand_id), "state": a.state, "evidence": a.snapshot}
+            for a in revision.solution_assessments.order_by("demand_id")
+        ],
+        "scenarios": [scenario_definition(s) for s in revision.architecture_scenarios.order_by("title")],
+        "action_requirements": [
+            {
+                "code": a.code,
+                "strategic_action": a.strategic_action.code if a.strategic_action_id else None,
+                "preliminary_analysis": a.preliminary_analysis,
+                "monitoring": a.monitoring_method,
+                "handover": a.handover_requirements,
+            }
+            for a in revision.planningactions.select_related("strategic_action").order_by("code")
+        ],
+        "committee": authority_snapshot(revision.plan.cycle.appraisal_body),
+        "approving_authority": authority_snapshot(revision.plan.approval_body),
+    }
+
+
+def authority_snapshot(body):
+    return {"id": str(body.pk), "name": body.name, "mandate": body.mandate} if body else None
+
+
+def action_lineage(action):
+    ids = {action.pk}
+    cursor = action
+    while cursor.predecessor_action_id:
+        if cursor.predecessor_action_id in ids:
+            raise ValidationError(_("The action history contains a cycle."))
+        ids.add(cursor.predecessor_action_id)
+        cursor = cursor.predecessor_action
+    return ids
+
+
+def procurement_issues(procurement):
+    issues = []
+    allocations = list(
+        procurement.allocations.select_related(
+            "assessment__plan_revision__plan", "action__plan_revision__plan"
+        )
+    )
+    if not allocations:
+        return [_("Link the procurement to an approved assessment and annual allocation.")]
+    for row in allocations:
+        assessment, revision = row.assessment, row.action.plan_revision
+        if (
+            revision.plan.kind == "PETI"
+            or revision.state != "APPROVED"
+            or revision.plan.current_revision_id != revision.pk
+            or not revision.start_date <= timezone.localdate() <= revision.end_date
+        ):
+            issues.append(
+                _("A current approved tactical or consolidated plan must authorize the acquisition.")
+            )
+        if not revision.decisions.filter(
+            gate="COMMITTEE_APPRAISAL", outcome="APPROVED", snapshot_hash=revision.content_hash
+        ).exists():
+            issues.append(_("Committee appraisal of this authorization could not be proven."))
+        if not revision.decisions.filter(
+            gate="FINAL_DRAFT", outcome="APPROVED", snapshot_hash=revision.content_hash
+        ).exists():
+            issues.append(_("Final approval of this authorization could not be proven."))
+        issues.extend(assessment_issues(assessment, current=True))
+        if assessment.conclusion in {"EXISTING", "ADAPT"}:
+            if not assessment.complementary_scope.strip():
+                issues.append(_("The catalog already meets the need; duplicate procurement is blocked."))
+            elif row.scope.strip() != assessment.complementary_scope.strip():
+                issues.append(_("Limit the acquisition to the approved complementary scope."))
+        if assessment.option.approach == "NO_CHANGE":
+            issues.append(_("The approved solution does not authorize procurement."))
+        approved_scope = (
+            assessment.complementary_scope
+            if assessment.conclusion in {"EXISTING", "ADAPT"}
+            else assessment.procurement_scope
+        )
+        if not approved_scope.strip() or row.scope.strip() != approved_scope.strip():
+            issues.append(
+                _("The acquisition must match the scope explicitly approved in the technical assessment.")
+            )
+        if not row.action.needs.filter(inventory_item_id=procurement.demand_id).exists():
+            issues.append(_("The action does not cover this procurement need."))
+        if not row.scope.strip() or row.amount <= 0:
+            issues.append(_("Specify the authorized scope and positive annual amount."))
+        authorized = row.action.budget_items.filter(fiscal_year=row.fiscal_year).aggregate(
+            total=Sum("planned_amount")
+        )["total"] or Decimal(0)
+        used = m.PlanningProcurementAllocation.objects.filter(
+            action_id__in=action_lineage(row.action), fiscal_year=row.fiscal_year
+        ).filter(
+            Q(procurement__state__in=["SELECTION", "CONTRACTED"]) | Q(procurement=procurement)
+        ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
+        if used > authorized:
+            issues.append(_("Procurement allocations exceed the action's annual authorization."))
+    return list(dict.fromkeys(issues))
+
+
+def require_procurement(procurement):
+    arch.require_module("planning-cycles")
+    arch.require_module()
+    issues = procurement_issues(procurement)
+    if issues:
+        raise ValidationError(issues)
+
+
+@transaction.atomic
+def save_allocation(actor, instance, values):
+    arch.lock()
+    adding = instance._state.adding
+    if not adding:
+        instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
+        from governance.services.planning_value import require
+
+        require(actor, instance.procurement, "update")
+        if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
+            raise ValidationError(_("Preserve the authorized allocation after supplier selection."))
+    if set(values) - set(arch.editable_fields(type(instance))):
+        raise ValidationError(_("Unsupported fields."))
+    for name, value in values.items():
+        if not adding and name == "procurement" and value.pk != instance.procurement_id:
+            raise ValidationError(_("The parent procurement is immutable."))
+    apply_scoped_values(actor, instance, values, related)
+    from governance.services.planning_value import require
+
+    require(actor, instance.procurement, "update")
+    if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
+        raise ValidationError(_("Preserve the authorized allocation after supplier selection."))
+    instance.save()
+    record_transition(instance, actor, "PROCUREMENT_ALLOCATION_SAVE")
+    return instance
+
+
+@transaction.atomic
+def triage(actor, demand, disposition, reason, *, service=None, project=None):
+    arch.lock()
+    from governance.services.planning_value import related as value_related
+    from governance.services.planning_value import require
+
+    demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
+    require(actor, demand)
+    if (
+        disposition not in {"OPERATION", "IMPROVEMENT", "EXISTING", "PLANNING", "DEFERRED"}
+        or not reason.strip()
+    ):
+        raise ValidationError(_("Select a disposition and explain the triage decision."))
+    if demand.state in {"SATISFIED", "WITHDRAWN"}:
+        raise ValidationError(_("Reopen the need before triage."))
+    if disposition in {"OPERATION", "IMPROVEMENT"} and service is None:
+        raise ValidationError(_("Select the existing service responsible for this need."))
+    if disposition == "EXISTING" and project is None:
+        raise ValidationError(_("Identify the existing initiative."))
+    for record in (service, project):
+        if record and not value_related(actor, type(record)).filter(pk=record.pk).exists():
+            raise PermissionDenied
+    if disposition in {"OPERATION", "IMPROVEMENT"}:
+        from datetime import timedelta
+
+        from governance.services import service_management
+        from work.services import create_task
+
+        if service.unit_id != demand.unit_id:
+            raise ValidationError(_("Select a service in the need's responsible unit."))
+        if demand.triage_task_id and (demand.triage != disposition or demand.triage_service_id != service.pk):
+            raise ValidationError(
+                _("Preserve the existing referral; record another need for a different destination.")
+            )
+        if disposition == "IMPROVEMENT" and not demand.triage_improvement_id:
+            arch.require_module("service-management")
+            improvement = m.ServiceImprovement(
+                unit=demand.unit,
+                owner=service.owner,
+                title=demand.title,
+                service=service,
+                source_key=f"planning-demand:{demand.pk}",
+                expected_result=demand.expected_outcome,
+                due_date=timezone.localdate() + timedelta(days=30),
+            )
+            service_management.require(actor, improvement, "create")
+            improvement.save()
+            demand.triage_improvement = improvement
+            record_transition(
+                improvement,
+                actor,
+                "PLANNING_NEED_REFERRAL",
+                metadata={"need": str(demand.pk), "reason": reason},
+            )
+        if not demand.triage_task_id:
+            demand.triage_task = create_task(
+                actor=actor,
+                title=demand.title,
+                assignee=service.owner,
+                unit=demand.unit,
+                description=f"{demand.description}\n\n{demand.expected_outcome}\n\n{reason}",
+                acceptance_criteria=demand.essential_requirements,
+            )
+            if demand.triage_improvement_id:
+                demand.triage_improvement.task = demand.triage_task
+                demand.triage_improvement.save()
+    demand.triage = disposition
+    demand.triage_reason = reason
+    demand.triage_service = service
+    demand.triage_project = project
+    demand.save()
+    record_transition(demand, actor, "NEED_TRIAGE", metadata={"disposition": disposition, "reason": reason})
+    return demand

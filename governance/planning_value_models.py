@@ -1,0 +1,411 @@
+"""Continuing demand and value records, alongside immutable planning commitments."""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.fields import MoneyField
+from core.models import TimeStampedUUIDModel
+from governance.models import ICTPlanRevisionContent, PlanningNeedCategory, PlanningVisibility
+from governance.release_models import ValidatedRecord
+
+
+class ValueStream(ValidatedRecord):
+    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    title = models.CharField(gettext_lazy("Value stream"), max_length=220)
+    beneficiaries = models.TextField(gettext_lazy("Beneficiaries"))
+    expected_outcome = models.TextField(gettext_lazy("Public value and expected outcome"))
+    description = models.TextField(gettext_lazy("Activities and handoffs"))
+    processes = models.ManyToManyField("governance.ITProcess", blank=True, related_name="value_streams")
+    services = models.ManyToManyField("governance.Service", blank=True, related_name="value_streams")
+
+    class Meta:
+        ordering = ["title", "pk"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if not self._state.adding and type(self).objects.get(pk=self.pk).unit_id != self.unit_id:
+            raise ValidationError(_("The responsible unit is immutable."))
+
+
+class PlanningDemand(ValidatedRecord):
+    triage_task = models.ForeignKey(
+        "work.Task", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    triage_improvement = models.ForeignKey(
+        "governance.ServiceImprovement",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="referred_demands",
+    )
+    operational_benefit = models.ForeignKey(
+        "governance.ServiceBenefit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Operational outcome commitment"),
+    )
+    source_operation = models.OneToOneField(
+        "integrations.OperationalRecord", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    source_finding = models.OneToOneField(
+        "compliance.ComplianceFinding", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    source_contract = models.ForeignKey(
+        "governance.Contract", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    source_result = models.OneToOneField(
+        "governance.PlanningResultReview",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="followup_need",
+    )
+    essential_requirements = models.TextField(gettext_lazy("Essential requirements"), blank=True)
+    beneficiaries = models.TextField(gettext_lazy("Beneficiaries"), blank=True)
+    triage = models.CharField(
+        max_length=16,
+        default="PENDING",
+        editable=False,
+        choices=[
+            ("PENDING", gettext_lazy("Awaiting triage")),
+            ("OPERATION", gettext_lazy("Existing service")),
+            ("IMPROVEMENT", gettext_lazy("Service improvement")),
+            ("EXISTING", gettext_lazy("Existing initiative")),
+            ("PLANNING", gettext_lazy("Plan investment")),
+            ("DEFERRED", gettext_lazy("Deferred")),
+        ],
+    )
+    triage_reason = models.TextField(blank=True, editable=False)
+    triage_project = models.ForeignKey(
+        "work.Project", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    triage_service = models.ForeignKey(
+        "governance.Service",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="triaged_demands",
+    )
+    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_demands"
+    )
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False, related_name="submitted_demands"
+    )
+    title = models.CharField(gettext_lazy("Need"), max_length=220)
+    category = models.CharField(max_length=16, choices=PlanningNeedCategory.choices)
+    description = models.TextField(gettext_lazy("Problem or opportunity"))
+    justification = models.TextField(gettext_lazy("Why action is needed"))
+    expected_outcome = models.TextField(gettext_lazy("Expected result"))
+    visibility = models.CharField(max_length=12, choices=PlanningVisibility.choices, default="INTERNAL")
+    value_stream = models.ForeignKey(
+        ValueStream, on_delete=models.PROTECT, null=True, blank=True, related_name="demands"
+    )
+    institutional_objective = models.ForeignKey(
+        "governance.InstitutionalObjective", on_delete=models.PROTECT, null=True, blank=True
+    )
+    service = models.ForeignKey("governance.Service", on_delete=models.PROTECT, null=True, blank=True)
+    process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, null=True, blank=True)
+    source_improvement = models.OneToOneField(
+        "governance.ServiceImprovement", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    source_risk = models.OneToOneField(
+        "governance.GovernanceRisk", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    source_decision = models.OneToOneField(
+        "governance.GovernanceDecision", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
+    state = models.CharField(
+        max_length=16,
+        default="OPEN",
+        editable=False,
+        choices=[
+            ("OPEN", gettext_lazy("Open")),
+            ("PLANNED", gettext_lazy("Committed in a plan")),
+            ("VERIFY", gettext_lazy("Awaiting outcome verification")),
+            ("SATISFIED", gettext_lazy("Need satisfied")),
+            ("WITHDRAWN", gettext_lazy("Withdrawn")),
+        ],
+    )
+    selected_option = models.ForeignKey(
+        "PlanningSolutionOption",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="selected_for",
+    )
+    decision_reason = models.TextField(blank=True, editable=False)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="demand_decisions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if self.operational_benefit_id and self.operational_benefit.unit_id != self.unit_id:
+            raise ValidationError(_("The operational outcome belongs to another unit."))
+        if self.selected_option_id and self.selected_option.demand_id != self.pk:
+            raise ValidationError(_("The selected solution must belong to this need."))
+        if not self._state.adding:
+            old = type(self).objects.get(pk=self.pk)
+            if old.unit_id != self.unit_id or old.requester_id != self.requester_id:
+                raise ValidationError(_("The requesting unit and requester are immutable."))
+
+
+class PlanningSolutionOption(ValidatedRecord):
+    migration_cost = MoneyField(max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)])
+    retirement_cost = MoneyField(
+        max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)]
+    )
+    partner = models.CharField(gettext_lazy("Partner"), max_length=240, blank=True)
+    partnership_reference = models.CharField(
+        gettext_lazy("Partnership instrument or reference"), max_length=500, blank=True
+    )
+    partnership_commitments = models.TextField(gettext_lazy("Responsibilities and commitments"), blank=True)
+    demand = models.ForeignKey(PlanningDemand, on_delete=models.PROTECT, related_name="options")
+    title = models.CharField(gettext_lazy("Solution option"), max_length=220)
+    approach = models.CharField(
+        max_length=16,
+        choices=[
+            ("REUSE", gettext_lazy("Reuse an existing solution")),
+            ("IMPROVE", gettext_lazy("Improve the process or service")),
+            ("BUILD", gettext_lazy("Build")),
+            ("BUY", gettext_lazy("Procure")),
+            ("PARTNER", gettext_lazy("Partnership")),
+            ("NO_CHANGE", gettext_lazy("Maintain the current situation")),
+        ],
+    )
+    description = models.TextField(gettext_lazy("Scope and feasibility"))
+    expected_benefit = models.TextField(gettext_lazy("Expected benefit"))
+    risks = models.TextField(gettext_lazy("Risks and dependencies"))
+    initial_cost = MoneyField(max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)])
+    annual_running_cost = MoneyField(
+        max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)]
+    )
+    person_days = models.DecimalField(
+        gettext_lazy("Estimated person-days"),
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(0)],
+    )
+    assumptions = models.TextField(gettext_lazy("Estimate assumptions and evidence"))
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if self.approach == "PARTNER" and not (
+            self.partner.strip() and self.partnership_reference and self.partnership_commitments.strip()
+        ):
+            raise ValidationError(_("Identify the partner, instrument and commitments."))
+        if not self._state.adding:
+            old = type(self).objects.get(pk=self.pk)
+            if old.demand_id != self.demand_id:
+                raise ValidationError(_("The parent need is immutable."))
+            if old.demand.selected_option_id == self.pk:
+                raise ValidationError(
+                    _("A selected solution is immutable. Create another option and record a new decision.")
+                )
+
+
+class PlanningResultReview(TimeStampedUUIDModel):
+    demand = models.ForeignKey(
+        PlanningDemand, on_delete=models.PROTECT, null=True, blank=True, related_name="result_reviews"
+    )
+    benefit = models.ForeignKey(
+        "governance.ServiceBenefit",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="result_reviews",
+    )
+    measurement = models.ForeignKey("governance.IndicatorMeasurement", on_delete=models.PROTECT)
+    outcome = models.CharField(
+        max_length=12,
+        choices=[
+            ("MET", gettext_lazy("Verified")),
+            ("PARTIAL", gettext_lazy("Partially achieved")),
+            ("MISSED", gettext_lazy("Not achieved")),
+        ],
+    )
+    analysis = models.TextField(gettext_lazy("Outcome, adoption and effectiveness evidence"))
+    next_review = models.DateField(gettext_lazy("Next review"), null=True, blank=True)
+    snapshot = models.JSONField(default=dict, editable=False)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(demand__isnull=False, benefit__isnull=True)
+                    | models.Q(demand__isnull=True, benefit__isnull=False)
+                ),
+                name="planning_result_one_subject",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(_("Result reviews are immutable. Record a new review."))
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(_("Result reviews are immutable."))
+
+
+class PlanningProcurement(ValidatedRecord):
+    demand = models.ForeignKey(PlanningDemand, on_delete=models.PROTECT, related_name="procurements")
+    title = models.CharField(gettext_lazy("Procurement"), max_length=220)
+    fiscal_year = models.PositiveSmallIntegerField()
+    pca_reference = models.CharField(gettext_lazy("PCA item identifier"), max_length=160)
+    dfd_url = models.URLField(gettext_lazy("Demand formalization document (DFD)"))
+    etp_url = models.URLField(gettext_lazy("Preliminary technical study (ETP)"), blank=True)
+    tr_url = models.URLField(gettext_lazy("Terms of reference (TR)"), blank=True)
+    external_url = models.URLField(gettext_lazy("Authoritative procurement record"))
+    contract = models.ForeignKey("governance.Contract", on_delete=models.PROTECT, null=True, blank=True)
+    state = models.CharField(
+        max_length=16,
+        default="PLANNED",
+        choices=[
+            ("PLANNED", gettext_lazy("Planned")),
+            ("PREPARATION", gettext_lazy("Preparation")),
+            ("SELECTION", gettext_lazy("Supplier selection")),
+            ("CONTRACTED", gettext_lazy("Contracted")),
+            ("CANCELLED", gettext_lazy("Cancelled")),
+        ],
+    )
+
+    class Meta:
+        ordering = ["fiscal_year", "title"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["demand", "fiscal_year", "pca_reference"], name="planning_procurement_reference"
+            )
+        ]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if not self.demand_id:
+            return
+        if self.state in {"SELECTION", "CONTRACTED"} and (not self.etp_url or not self.tr_url):
+            raise ValidationError(
+                _("Record the technical study and terms of reference before supplier selection.")
+            )
+        if self.state == "CONTRACTED" and not self.contract_id:
+            raise ValidationError(_("Link the resulting contract."))
+        if not self._state.adding and type(self).objects.get(pk=self.pk).demand_id != self.demand_id:
+            raise ValidationError(_("The parent need is immutable."))
+
+
+class PlanningResourceEnvelope(ICTPlanRevisionContent):
+    unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
+    fiscal_year = models.PositiveSmallIntegerField()
+    available_budget = MoneyField(max_digits=20, decimal_places=4, validators=[MinValueValidator(0)])
+    available_person_days = models.DecimalField(
+        max_digits=12, decimal_places=2, validators=[MinValueValidator(0)]
+    )
+    operating_person_days = models.DecimalField(
+        gettext_lazy("Capacity reserved for ongoing operations"),
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+        validators=[MinValueValidator(0)],
+    )
+    assumptions = models.TextField(gettext_lazy("Funding and capacity assumptions"))
+
+    class Meta(ICTPlanRevisionContent.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan_revision", "unit", "fiscal_year"], name="planning_resource_envelope_unit_year"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.unit} · {self.fiscal_year}"
+
+    def clean(self):
+        if not self.plan_revision_id or not self.unit_id:
+            return
+        cycle = self.plan_revision.plan.cycle
+        if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=self.unit_id).exists():
+            raise ValidationError(_("The resource envelope must belong to a covered unit."))
+        if (
+            self.fiscal_year is not None
+            and not self.plan_revision.start_date.year <= self.fiscal_year <= self.plan_revision.end_date.year
+        ):
+            raise ValidationError(_("The fiscal year must fall within the plan."))
+        if (
+            self.operating_person_days is not None
+            and self.available_person_days is not None
+            and self.operating_person_days > self.available_person_days
+        ):
+            raise ValidationError(_("Operating capacity exceeds available capacity."))
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+
+class PlanningStrategicReference(ICTPlanRevisionContent):
+    document_revision = models.ForeignKey("governance.GuidingDocumentRevision", on_delete=models.PROTECT)
+    instrument = models.CharField(
+        max_length=16,
+        choices=[
+            ("EFGD", "EFGD"),
+            ("ENGD", "ENGD"),
+            ("PPA", "PPA"),
+            ("PTD", "PTD"),
+            ("PDA", "PDA"),
+            ("OTHER", gettext_lazy("Other applicable instrument")),
+        ],
+    )
+    reference = models.CharField(gettext_lazy("Objective or initiative identifier"), max_length=160)
+    contribution = models.TextField(gettext_lazy("Applicability and contribution"))
+    goal = models.ForeignKey("governance.PlanningGoal", on_delete=models.PROTECT, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.instrument} · {self.reference}"
+
+    def clean(self):
+        if not self.document_revision_id:
+            return
+        if self.document_revision.state not in {"APPROVED", "SUPERSEDED"}:
+            raise ValidationError(_("Select an approved guiding document revision."))
+        if self.visibility == "PUBLIC" and self.document_revision.document.visibility != "PUBLISHABLE":
+            raise ValidationError(_("A public reference requires a publishable source document."))
+        if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
+            raise ValidationError(_("Select a goal in this plan revision."))
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

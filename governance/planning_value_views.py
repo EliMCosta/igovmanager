@@ -1,0 +1,443 @@
+"""Needs and outcomes workspace using the existing management form components."""
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.db import models
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from django.views.decorators.http import require_POST
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+from governance import models as m
+from governance.forms import StyledModelForm
+from governance.services import planning_value as services
+from governance.services.planning import scoped_planning_cycles
+
+FIELD_LABELS = {
+    "unit": gettext_lazy("Unit"),
+    "owner": gettext_lazy("Outcome owner"),
+    "requester": gettext_lazy("Requester"),
+    "category": gettext_lazy("Category"),
+    "visibility": gettext_lazy("Visibility"),
+    "value_stream": gettext_lazy("Value stream"),
+    "institutional_objective": gettext_lazy("Institutional objective"),
+    "service": gettext_lazy("Service"),
+    "process": gettext_lazy("Process"),
+    "processes": gettext_lazy("Processes"),
+    "services": gettext_lazy("Services"),
+    "state": gettext_lazy("Status"),
+    "demand": gettext_lazy("Need"),
+    "approach": gettext_lazy("Approach"),
+    "initial_cost": gettext_lazy("Initial cost"),
+    "annual_running_cost": gettext_lazy("Annual running cost"),
+    "fiscal_year": gettext_lazy("Fiscal year"),
+    "contract": gettext_lazy("Contract"),
+}
+
+
+class CommandForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class", "ui-select" if isinstance(field.widget, forms.Select) else "ui-input"
+            )
+
+
+def definition(kind):
+    if kind not in services.RESOURCES:
+        raise Http404
+    return services.RESOURCES[kind]
+
+
+def url(kind, pk=None):
+    return (
+        reverse("management:planning-value-detail", args=[kind, pk])
+        if pk
+        else reverse("management:planning-value-list", args=[kind])
+    )
+
+
+@login_required
+def workspace(request, kind="needs"):
+    model, title = definition(kind)
+    if not any(
+        has_action_capability(request.user, cap, "read")
+        for cap in (CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE)
+    ):
+        raise PermissionDenied
+    rows = services.visible(request.user, model)
+    query = request.GET.get("q", "").strip()
+    if query:
+        rows = rows.filter(title__icontains=query)
+    if kind == "needs":
+        state = request.GET.get("state", "")
+        if state:
+            rows = rows.filter(state=state)
+        cycle = request.GET.get("cycle")
+        if cycle:
+            try:
+                cycle = get_object_or_404(scoped_planning_cycles(request.user), pk=cycle)
+            except ValidationError as exc:
+                raise Http404 from exc
+            rows = rows.filter(plan_entries__campaign__foundation__cycle=cycle).distinct()
+        rows = rows.select_related("owner", "unit", "value_stream")
+    return render(
+        request,
+        "management/planning_value_list.html",
+        {
+            "kind": kind,
+            "title": title,
+            "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
+            "query": query,
+            "states": m.PlanningDemand._meta.get_field("state").choices,
+            "selected_state": request.GET.get("state", ""),
+            "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create")
+            or (
+                kind == "needs"
+                and has_action_capability(request.user, CapabilityCode.PLANNING_CONTRIBUTE, "create")
+            ),
+        },
+    )
+
+
+@login_required
+def edit(request, kind, pk=None):
+    model, title = definition(kind)
+    instance = get_object_or_404(services.visible(request.user, model), pk=pk) if pk else model()
+    if pk:
+        services.require(request.user, instance)
+    fields = [
+        f.name
+        for f in model._meta.fields
+        if f.editable and not f.auto_created and f.name not in {"id", "created_at", "updated_at"}
+    ] + [f.name for f in model._meta.many_to_many]
+    widgets = {
+        f.name: forms.DateInput(attrs={"type": "date"})
+        for f in model._meta.fields
+        if isinstance(f, models.DateField)
+    }
+    form_class = forms.modelform_factory(
+        model, form=StyledModelForm, fields=fields, widgets=widgets, labels=FIELD_LABELS
+    )
+    initial = {}
+    if kind in {"options", "procurements"} and not pk:
+        try:
+            demand = get_object_or_404(services.visible_demands(request.user), pk=request.GET.get("need"))
+        except ValidationError as exc:
+            raise Http404 from exc
+        instance.demand = demand
+        initial["demand"] = demand.pk
+    form = form_class(request.POST or None, instance=instance, initial=initial)
+    if kind == "needs" and not pk:
+        form.instance.requester = request.user
+        form.initial.setdefault("owner", request.user.pk)
+    for name, field in list(form.fields.items()):
+        if name in FIELD_LABELS:
+            field.label = FIELD_LABELS[name]
+        if hasattr(field, "queryset"):
+            field.queryset = services.related(request.user, field.queryset.model)
+            model_field = model._meta.get_field(name)
+            previous_id = (
+                getattr(instance, model_field.attname, None) if not model_field.many_to_many else None
+            )
+            if (
+                pk
+                and previous_id
+                and name not in {"owner", "unit"}
+                and not field.queryset.filter(pk=previous_id).exists()
+            ):
+                form.fields.pop(name)
+    if "demand" in form.fields:
+        form.fields["demand"].disabled = True
+    if pk and "unit" in form.fields:
+        form.fields["unit"].disabled = True
+    if request.method == "POST" and form.is_valid():
+        try:
+            record = services.save_record(request.user, instance, form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, _("Record saved."))
+            return redirect(
+                url("needs", record.demand_id)
+                if kind in {"options", "procurements"}
+                else url(kind, record.pk)
+            )
+    return render(
+        request,
+        "management/form.html",
+        {"title": title, "form": form, "cancel_url": url(kind, pk) if pk else url(kind)},
+    )
+
+
+@login_required
+def detail(request, kind, pk):
+    model, title = definition(kind)
+    record = get_object_or_404(services.visible(request.user, model), pk=pk)
+    editable = True
+    try:
+        services.require(request.user, record)
+    except PermissionDenied:
+        editable = False
+    fields = []
+    for field in model._meta.fields:
+        if field.name in {
+            "id",
+            "created_at",
+            "updated_at",
+            "title",
+            "decision_reason",
+            "selected_option",
+            "decided_by",
+            "decided_at",
+        } or field.name.startswith("source_"):
+            continue
+        value = getattr(record, field.name)
+        if (
+            field.is_relation
+            and value
+            and not services.related(request.user, type(value)).filter(pk=value.pk).exists()
+        ):
+            value = _("Restricted")
+        elif field.choices:
+            value = getattr(record, "get_" + field.name + "_display")()
+        if value is not None and value != "":
+            fields.append(
+                (FIELD_LABELS.get(field.name, field.verbose_name), value, isinstance(field, models.URLField))
+            )
+    context = {"kind": kind, "title": title, "record": record, "fields": fields, "can_edit": editable}
+    if kind == "procurements":
+        from governance.services import planning_assurance
+
+        context["authorization_issues"] = planning_assurance.procurement_issues(record)
+        context["allocations"] = record.allocations.filter(
+            assessment__in=planning_assurance.visible_assessments(request.user)
+        ).select_related("action", "assessment")
+    if kind == "needs":
+        context.update(
+            options=record.options.all(),
+            procurements=record.procurements.all(),
+            trace=services.traceability(request.user, record),
+            reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
+            can_control=editable,
+            can_select=has_action_capability(
+                request.user, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(record.unit_id)
+            )
+            and record.state not in {"SATISFIED", "WITHDRAWN"},
+            can_appraise=has_action_capability(
+                request.user, CapabilityCode.PLANNING_MANAGE, "create", unit_id=str(record.unit_id)
+            )
+            and record.state not in {"SATISFIED", "WITHDRAWN"},
+            can_review=editable
+            and record.owner_id == request.user.pk
+            and record.state in {"VERIFY", "SATISFIED"},
+        )
+        from governance.services.service_management import visible as service_visible
+
+        context["can_edit"] = editable and record.state not in {"SATISFIED", "WITHDRAWN"}
+        context["sources"] = []
+        for field, route, args in (
+            ("source_improvement", "management:service-management-detail", ["improvements"]),
+            ("source_risk", "management:risk-detail", []),
+            ("source_decision", "management:decision-detail", []),
+        ):
+            source = getattr(record, field)
+            if source and services.related(request.user, type(source)).filter(pk=source.pk).exists():
+                context["sources"].append(
+                    {"label": str(source), "url": reverse(route, args=[*args, source.pk])}
+                )
+        context["benefits"] = (
+            service_visible(request.user, m.ServiceBenefit)
+            .filter(planning_action__needs__inventory_item=record)
+            .distinct()
+        )
+    if kind == "options" and record.demand.selected_option_id == record.pk:
+        context["can_edit"] = False
+    if kind == "streams":
+        context["demands"] = services.visible_demands(request.user).filter(value_stream=record)
+        context["stream_processes"] = services.related(request.user, m.ITProcess).filter(value_streams=record)
+        context["stream_services"] = services.related(request.user, m.Service).filter(value_streams=record)
+    return render(request, "management/planning_value_detail.html", context)
+
+
+@login_required
+def command(request, pk, operation):
+    demand = get_object_or_404(services.visible_demands(request.user), pk=pk)
+    services.require(request.user, demand)
+    fields = {}
+    titles = {
+        "triage": _("Triage and route the need"),
+        "select": _("Select a solution"),
+        "adopt": _("Propose to a planning campaign"),
+        "transition": _("Update need status"),
+        "review": _("Verify the outcome"),
+    }
+    if operation not in titles:
+        raise Http404
+    if operation == "triage":
+        from governance.services import planning_assurance
+        from work.models import Project
+
+        fields = {
+            "disposition": forms.ChoiceField(
+                label=_("Disposition"),
+                choices=[
+                    choice
+                    for choice in m.PlanningDemand._meta.get_field("triage").choices
+                    if choice[0] != "PENDING"
+                ],
+            ),
+            "reason": forms.CharField(label=_("Rationale"), widget=forms.Textarea),
+            "service": forms.ModelChoiceField(
+                label=_("Responsible service"),
+                queryset=services.related(request.user, m.Service),
+                required=False,
+            ),
+            "project": forms.ModelChoiceField(
+                label=_("Existing initiative"),
+                queryset=planning_assurance.related(request.user, Project),
+                required=False,
+            ),
+        }
+    elif operation == "select":
+        fields = {
+            "option": forms.ModelChoiceField(queryset=demand.options.all(), label=_("Solution option")),
+            "reason": forms.CharField(widget=forms.Textarea, label=_("Comparison and decision rationale")),
+        }
+    elif operation == "adopt":
+        fields = {
+            "campaign": forms.ModelChoiceField(
+                queryset=m.PlanningNeedCampaign.objects.filter(
+                    foundation__cycle__in=scoped_planning_cycles(request.user), state="OPEN"
+                ),
+                label=_("Open campaign"),
+            ),
+            "code": forms.CharField(max_length=60, label=_("Code in the campaign")),
+        }
+    elif operation == "transition":
+        fields = {
+            "state": forms.ChoiceField(
+                choices=[
+                    ("OPEN", _("Reopen")),
+                    ("VERIFY", _("Ready to verify the outcome")),
+                    ("WITHDRAWN", _("Withdraw")),
+                ]
+            ),
+            "reason": forms.CharField(label=_("Reason"), widget=forms.Textarea),
+        }
+    else:
+        fields = review_fields(request.user)
+    form = type("DemandCommandForm", (CommandForm,), fields)(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            functions = {
+                "select": services.select_option,
+                "adopt": services.adopt_demand,
+                "transition": services.transition_demand,
+            }
+            if operation == "triage":
+                planning_assurance.triage(request.user, demand, **form.cleaned_data)
+            elif operation == "review":
+                services.review_result(request.user, demand, **form.cleaned_data)
+            else:
+                functions[operation](request.user, demand, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, _("Decision recorded."))
+            return redirect(url("needs", demand.pk))
+    return render(
+        request,
+        "management/form.html",
+        {"title": titles[operation], "form": form, "cancel_url": url("needs", demand.pk)},
+    )
+
+
+def review_fields(actor):
+    return {
+        "measurement": forms.ModelChoiceField(
+            queryset=services.related(actor, m.IndicatorMeasurement), label=_("Approved measurement")
+        ),
+        "outcome": forms.ChoiceField(
+            choices=m.PlanningResultReview._meta.get_field("outcome").choices, label=_("Verified outcome")
+        ),
+        "analysis": forms.CharField(
+            label=_("Outcome, adoption and effectiveness evidence"), widget=forms.Textarea
+        ),
+        "next_review": forms.DateField(
+            required=False, label=_("Next review"), widget=forms.DateInput(attrs={"type": "date"})
+        ),
+    }
+
+
+@login_required
+def benefit_review(request, pk):
+    from governance.services.service_management import visible as service_visible
+
+    benefit = get_object_or_404(service_visible(request.user, m.ServiceBenefit), pk=pk)
+    form = type("BenefitReviewForm", (CommandForm,), review_fields(request.user))(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.review_result(request.user, benefit, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            return redirect("management:service-management-detail", kind="benefits", pk=benefit.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": _("Review realized benefit"),
+            "form": form,
+            "cancel_url": reverse("management:service-management-detail", args=["benefits", pk]),
+        },
+    )
+
+
+@login_required
+@require_POST
+def refer(request, kind, pk):
+    try:
+        demand = services.refer_source(request.user, kind, pk)
+    except ObjectDoesNotExist as exc:
+        raise Http404 from exc
+    return redirect(url("needs", demand.pk))
+
+
+@login_required
+def profile(request, pk):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    template = get_object_or_404(m.PlanningTemplate, pk=pk)
+    form_class = forms.modelform_factory(
+        m.PlanningTemplate,
+        form=StyledModelForm,
+        fields=["require_solution_appraisal", "require_resource_envelopes"],
+    )
+    form = form_class(request.POST or None, instance=template)
+    form.fields["require_solution_appraisal"].help_text = _(
+        "Applies to plans awaiting approval using this template. Approved history is preserved."
+    )
+    if request.method == "POST" and form.is_valid():
+        from governance.services.review_support import record_transition
+
+        template = form.save()
+        record_transition(template, request.user, "PLANNING_PROFILE_UPDATED")
+        return redirect("management:planning-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": _("Planning evidence requirements"),
+            "form": form,
+            "cancel_url": reverse("management:planning-list"),
+        },
+    )

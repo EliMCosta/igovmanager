@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F, Q
+from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -361,7 +362,7 @@ def planning_cycles_in_attention(queryset, *, today=None):
                 PlanningFoundationState.INVENTORY_RETURNED,
             ]
         )
-        | Q(plans__revisions__state__in=[ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED])
+        | Q(plans__revisions__state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED])
         | Q(plans__current_revision__next_review__lte=horizon)
     ).distinct()
 
@@ -723,12 +724,20 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
         user=cycle.owner,
         defaults={"role": PlanningTeamRole.COORDINATOR, "active": True},
     )
+    _initialize_cycle_plans(cycle)
+    record_transition(cycle, actor, "PLANNING_CYCLE_INITIALIZE")
+    return cycle
+
+
+def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
     expected = (
-        ((ICTPlanKind.PETI, gettext("IT strategic plan")), (ICTPlanKind.PDTI, gettext("IT tactical plan")))
+        ((ICTPlanKind.PETI, "PETI"), (ICTPlanKind.PDTI, "PDTI"))
         if cycle.mode == PlanningMode.SEPARATE
         else ((ICTPlanKind.CONSOLIDATED, "PETI-PDTI"),)
     )
     for kind, suffix in expected:
+        if ICTPlan.objects.filter(cycle=cycle, kind=kind).exists():
+            continue
         ICTPlan.objects.get_or_create(
             cycle=cycle,
             kind=kind,
@@ -744,7 +753,41 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
     unexpected = ICTPlan.objects.filter(cycle=cycle).exclude(kind__in=[item[0] for item in expected])
     if unexpected.exists():
         raise ValidationError(gettext("The cycle has types of plan incompatible with the modality."))
-    record_transition(cycle, actor, "PLANNING_CYCLE_INITIALIZE")
+
+
+@transaction.atomic
+def configure_plan_organization(cycle: PlanningCycle, actor, mode: str) -> PlanningCycle:
+    cycle = PlanningCycle.objects.select_for_update(of=("self",)).get(pk=cycle.pk)
+    ensure_cycle_manager(actor, cycle, action="update")
+    if mode not in PlanningMode.values:
+        raise ValidationError(gettext("Select a valid plan organization."))
+    if mode == cycle.mode:
+        return cycle
+    plans = cycle.plans.select_for_update(of=("self",))
+    list(plans)
+    if plans.filter(revisions__isnull=False).exists():
+        raise ValidationError(
+            gettext("Plan organization cannot change after revisions or portfolio links exist.")
+        )
+    previous_mode = cycle.mode
+    try:
+        plans.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            gettext("Plan organization cannot change after revisions or portfolio links exist.")
+        ) from exc
+    cycle.mode = mode
+    cycle.save(update_fields=["mode", "updated_at"])
+    _initialize_cycle_plans(cycle)
+    record_transition(
+        cycle,
+        actor,
+        "PLANNING_PLAN_ORGANIZATION_CHANGE",
+        metadata={
+            "previous_mode": previous_mode,
+            "mode": mode,
+        },
+    )
     return cycle
 
 
@@ -1078,6 +1121,8 @@ def diagnosis_payload(
                 "justification": item.justification,
                 "expected_outcome": item.expected_outcome,
                 "alignment_rationale": item.alignment_rationale,
+                "inventory_id": str(item.inventory_item_id or ""),
+                "solution": item.solution_snapshot,
                 "institutional_alignments": _need_alignments_payload(
                     item,
                     public=public,
@@ -1195,7 +1240,7 @@ def plan_payload(
     public: bool = False,
     restricted: bool = True,
 ) -> dict:
-    if revision.state == ICTPlanRevisionState.REVIEW and revision.snapshot:
+    if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW} and revision.snapshot:
         if _hash(revision.snapshot) != revision.snapshot_sha256:
             raise ValidationError(gettext("The submitted contents of the plan failed to check integrity."))
         return deepcopy(revision.snapshot["public" if public else "restricted" if restricted else "internal"])
@@ -1292,7 +1337,37 @@ def plan_payload(
         if revision.foundation_id
         else {}
     )
+    from governance.models import PlanningStrategicReference
+    from governance.services.planning_value import plan_solution_choices, resource_position
+
+    references = _visible(
+        PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
+            "document_revision__document", "goal"
+        ),
+        public=public,
+        restricted=restricted,
+    )
+    if public:
+        references = references.filter(document_revision__document__visibility="PUBLISHABLE")
+    from governance.services import planning_assurance
+
     return {
+        "assurance": planning_assurance.payload(revision, public=public, restricted=restricted),
+        "solution_choices": plan_solution_choices(revision, public=public, restricted=restricted),
+        "resource_position": resource_position(revision, public=public, restricted=restricted),
+        "strategic_references": [
+            {
+                "instrument": item.instrument,
+                "reference": item.reference,
+                "document": str(item.document_revision),
+                "contribution": item.contribution,
+                "goal": item.goal.code
+                if item.goal_id
+                and _narrative(item.goal.code, item.goal.visibility, public=public, restricted=restricted)
+                else "",
+            }
+            for item in references
+        ],
         "plan": {
             "id": str(revision.plan_id),
             "revision_id": str(revision.pk),
@@ -1420,6 +1495,9 @@ def plan_payload(
                 "indicators": [
                     {
                         "code": commitment.definition_snapshot["code"],
+                        "target": commitment.target_value,
+                        "unit": commitment.definition_snapshot["unit_of_measure"]["label"],
+                        "deadline": commitment.target_date,
                         "source": (
                             "strategic"
                             if revision.strategic_plan_revision_id
@@ -1428,9 +1506,7 @@ def plan_payload(
                         ),
                     }
                     for commitment in (
-                        []
-                        if public
-                        else _visible(
+                        _visible(
                             item.indicator_commitments.order_by("indicator__code"),
                             public=public,
                             restricted=restricted,
@@ -1448,6 +1524,14 @@ def plan_payload(
                 "title": item.title,
                 "description": item.description,
                 "goal": item.goal.code,
+                "execution_unit": item.execution_unit.code if item.execution_unit_id else "",
+                "requesting_units": sorted(
+                    set(
+                        _visible(item.needs.all(), public=public, restricted=restricted).values_list(
+                            "unit__code", flat=True
+                        )
+                    )
+                ),
                 "annex_id": str(item.annex_id or ""),
                 "annex": item.annex.title if item.annex_id else "",
                 "owner": _user_name(item.owner),
@@ -1456,7 +1540,12 @@ def plan_payload(
                 "baseline_status": item.baseline_status,
                 "baseline_progress_percent": item.baseline_progress_percent,
                 "estimated_cost": item.estimated_cost,
-                "needs": list(item.needs.order_by("code").values_list("code", flat=True)),
+                "estimated_person_days": item.estimated_person_days,
+                "needs": list(
+                    _visible(item.needs.order_by("code"), public=public, restricted=restricted).values_list(
+                        "code", flat=True
+                    )
+                ),
                 "services": list(item.services.order_by("name").values_list("name", flat=True)),
                 **(
                     {
@@ -2036,6 +2125,9 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
         raise ValidationError(gettext("The need is not editable."))
+    from governance.services.planning_value import ensure_inventory_entry
+
+    ensure_inventory_entry(need)
     need.state = PlanningNeedState.SUBMITTED
     submission_time = timezone.now()
     need.submitted_at = need.submitted_at or submission_time
@@ -2439,7 +2531,42 @@ def plan_content_issues(
     *,
     lock_objectives: bool = False,
 ) -> list[str]:
-    errors = pdca.planning_issues(revision)
+    from governance.services import planning_assurance
+
+    errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
+    from governance.models import PlanningResourceEnvelope, PlanningStrategicReference
+    from governance.services.planning_value import plan_solution_choices, resource_position
+
+    for reference in PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
+        "document_revision__document"
+    ):
+        if reference.document_revision.document.current_revision_id != reference.document_revision_id:
+            errors.append(
+                gettext("Review the superseded strategic instrument %(reference)s.")
+                % {"reference": reference.reference}
+            )
+    if revision.plan.cycle.template.require_resource_envelopes:
+        if PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=True).exists():
+            errors.append(
+                gettext("Allocate every budget item to an action before assessing resource limits.")
+            )
+        for action in PlanningAction.objects.filter(plan_revision=revision):
+            if action.estimated_person_days is None:
+                errors.append(
+                    gettext("Estimate the person-days required by action %(code)s.") % {"code": action.code}
+                )
+            years = {action.planned_start.year, *action.budget_items.values_list("fiscal_year", flat=True)}
+            if any(
+                not PlanningResourceEnvelope.objects.filter(
+                    plan_revision=revision, unit_id=action.execution_unit_id, fiscal_year=year
+                ).exists()
+                for year in years
+            ):
+                errors.append(
+                    gettext("Define budget and capacity limits for action %(code)s.") % {"code": action.code}
+                )
+        if any(row["overcommitted"] for row in resource_position(revision)):
+            errors.append(gettext("Resolve budget or capacity overcommitments before approval."))
     kind = revision.plan.kind
     strategic = kind in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}
     tactical = kind in {ICTPlanKind.PDTI, ICTPlanKind.CONSOLIDATED}
@@ -2535,6 +2662,16 @@ def plan_content_issues(
             )
         allowed_indicator_revisions = {revision.pk, strategic_revision.pk}
         for goal in goals:
+            if not goal.indicator_commitments.exists():
+                errors.append(
+                    gettext("Link an indicator, target value and deadline to goal %(code)s.")
+                    % {"code": goal.code}
+                )
+            elif goal.indicator_commitments.exclude(objective=goal.strategic_objective).exists():
+                errors.append(
+                    gettext("Goal %(code)s must use indicators of its strategic objective.")
+                    % {"code": goal.code}
+                )
             if goal.indicator_commitments.exclude(plan_revision_id__in=allowed_indicator_revisions).exists():
                 errors.extend(
                     ValidationError(
@@ -2544,7 +2681,24 @@ def plan_content_issues(
                     ).messages
                 )
         covered_need_ids = set()
+        choices = (
+            revision.snapshot.get("restricted", {}).get("solution_choices", [])
+            if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
+            else plan_solution_choices(revision)
+        )
+        appraised = {item["inventory_id"] for item in choices}
         for action in actions:
+            if revision.plan.cycle.template.require_solution_appraisal and any(
+                str(need.inventory_item_id) not in appraised for need in action.needs.all()
+            ):
+                errors.append(
+                    gettext("Document the solution choice for the needs of action %(code)s.")
+                    % {"code": action.code}
+                )
+            if not action.execution_unit_id:
+                errors.append(
+                    gettext("Select the executing unit for action %(code)s.") % {"code": action.code}
+                )
             if not action.needs.exists():
                 errors.extend(
                     ValidationError(
@@ -2769,7 +2923,7 @@ def _retarget_dependent_pdti(
             plan__cycle=revision.plan.cycle,
             plan__kind=ICTPlanKind.PDTI,
             strategic_plan_revision=revision.predecessor,
-            state=ICTPlanRevisionState.REVIEW,
+            state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW],
         )
     )
     if submitted_pdti_revisions:
@@ -2821,6 +2975,11 @@ def _retarget_dependent_pdti(
             "indicator"
         )
     }
+    macro_actions = {
+        action.predecessor_action_id: action
+        for action in PlanningAction.objects.filter(plan_revision=revision)
+        if action.predecessor_action_id
+    }
     retargeted_pdti_revisions = []
     for pdti_revision in open_pdti_revisions:
         goals = list(
@@ -2852,8 +3011,17 @@ def _retarget_dependent_pdti(
             if commitment.plan_revision_id == revision.predecessor_id
             and commitment.indicator_id not in indicator_by_id
         }
-        if missing_objectives or missing_indicators:
-            missing_codes = ", ".join(sorted(missing_objectives | missing_indicators))
+        actions = list(
+            PlanningAction.objects.filter(plan_revision=pdti_revision, strategic_action__isnull=False)
+            .select_related("strategic_action")
+        )
+        missing_actions = {
+            action.strategic_action.code
+            for action in actions
+            if action.strategic_action_id not in macro_actions
+        }
+        if missing_objectives or missing_indicators or missing_actions:
+            missing_codes = ", ".join(sorted(missing_objectives | missing_indicators | missing_actions))
             notify(
                 revision.plan.cycle.owner,
                 key=f"planning-pdti-retarget-failed:{pdti_revision.pk}:{revision.pk}",
@@ -2875,6 +3043,9 @@ def _retarget_dependent_pdti(
             continue
         pdti_revision.strategic_plan_revision = revision
         pdti_revision.save(update_fields=["strategic_plan_revision", "updated_at"])
+        for action in actions:
+            replacement = macro_actions[action.strategic_action_id]
+            PlanningAction.objects.filter(pk=action.pk).update(strategic_action=replacement)
         retargeted_pdti_revisions.append(pdti_revision)
         for commitment in own_commitments:
             if commitment.objective.plan_revision_id == revision.predecessor_id:
@@ -2915,8 +3086,10 @@ def _retarget_dependent_pdti(
 
     if carry_unchanged:
         for pdti_revision in retargeted_pdti_revisions:
-            if pdti_revision.predecessor_id and pdti_revision.predecessor.content_hash == _plan_content_hash(
-                pdti_revision
+            if (
+                pdti_revision.predecessor_id
+                and pdti_revision.predecessor.content_hash == _plan_content_hash(pdti_revision)
+                and _approval_reuse_decisions(pdti_revision.predecessor)
             ):
                 _carry_plan_approval(pdti_revision, actor)
 
@@ -2937,8 +3110,7 @@ def _retarget_dependent_pdti(
         )
 
 
-def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
-    predecessor = revision.predecessor
+def _approval_reuse_decisions(predecessor):
     carried = (
         predecessor.approval_carried_from
         or predecessor.decisions.filter(
@@ -2949,7 +3121,24 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
         .first()
     )
     if carried is None:
-        raise ValidationError(gettext("Previous approval could not be proven for reuse."))
+        return None
+    committee = predecessor.decisions.filter(
+        gate=PlanningGate.COMMITTEE_APPRAISAL, outcome=PlanningDecisionOutcome.APPROVED,
+        snapshot_hash=predecessor.content_hash,
+    ).first()
+    if not committee or carried.snapshot_hash != predecessor.content_hash:
+        return None
+    return committee, carried
+
+
+def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
+    predecessor = revision.predecessor
+    decisions = _approval_reuse_decisions(predecessor)
+    if decisions is None:
+        raise ValidationError(gettext("Both equivalent deliberations must be proven before reuse."))
+    committee, carried = decisions
+    for decision in (committee, carried):
+        _clone_row(decision, plan_revision_id=revision.pk)
     _validate_objective_version_overlaps(revision, lock=True)
     restricted_payload = plan_payload(revision)
     internal = plan_payload(revision, restricted=False)
@@ -2985,6 +3174,9 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     _retarget_dependent_pdti(revision, actor, carry_unchanged=True)
     _queue_plan_artifacts(revision)
     create_monitoring_periods(revision)
+    from governance.services.planning_value import mark_plan_demands
+
+    mark_plan_demands(revision)
     record_transition(
         revision,
         actor,
@@ -2996,6 +3188,9 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
 
 @transaction.atomic
 def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanRevision:
+    from governance.services import architecture
+
+    architecture.lock()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan__cycle__final_body", "foundation", "predecessor")
@@ -3005,11 +3200,18 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
         raise ValidationError(gettext("The revision of the plan is not editable."))
     pdca.lock_management_definitions(revision)
+    from governance.services.planning_value import lock_plan_demands
+
+    lock_plan_demands(revision)
     _validate_plan_content(revision, lock_objectives=True)
     current_hash = _plan_content_hash(revision)
-    if revision.predecessor_id and revision.predecessor.content_hash == current_hash:
+    if (
+        revision.predecessor_id
+        and revision.predecessor.content_hash == current_hash
+        and _approval_reuse_decisions(revision.predecessor)
+    ):
         return _carry_plan_approval(revision, actor)
-    _validate_decision_recorder(recorder, actor, revision.plan.cycle, revision.plan.cycle.final_body)
+    _validate_decision_recorder(recorder, actor, revision.plan.cycle, revision.plan.cycle.appraisal_body)
     revision.snapshot = _json_ready(
         {
             "restricted": plan_payload(revision),
@@ -3019,7 +3221,7 @@ def submit_plan_revision(revision: ICTPlanRevision, actor, recorder) -> ICTPlanR
     )
     revision.snapshot_sha256 = _hash(revision.snapshot)
     revision.content_hash = current_hash
-    revision.state = ICTPlanRevisionState.REVIEW
+    revision.state = ICTPlanRevisionState.APPRAISAL
     revision.submitted_by = actor
     revision.submitted_at = timezone.now()
     revision.decision_recorder = recorder
@@ -3063,7 +3265,11 @@ def decide_plan_revision(
     opinion: str,
     upload=None,
     evidence_url: str = "",
+    expected_state: str | None = None,
 ) -> ICTPlanRevision:
+    from governance.services import architecture
+
+    architecture.lock()
     revision = (
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related(
@@ -3075,23 +3281,39 @@ def decide_plan_revision(
         )
         .get(pk=revision.pk)
     )
-    if revision.state != ICTPlanRevisionState.REVIEW:
+    if revision.state not in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
         raise ValidationError(gettext("The draft is not in deliberation."))
+    if expected_state is not None and revision.state != expected_state:
+        raise ValidationError(gettext("The deliberation stage changed. Reload the revision before recording another decision."))
+    appraisal = revision.state == ICTPlanRevisionState.APPRAISAL
+    body = revision.plan.cycle.appraisal_body if appraisal else revision.plan.approval_body
     if actor.pk != revision.decision_recorder_id:
         raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
     _validate_decision_recorder(
-        actor, revision.submitted_by, revision.plan.cycle, revision.plan.cycle.final_body
+        actor, revision.submitted_by, revision.plan.cycle, body
     )
     pdca.lock_management_definitions(revision)
+    from governance.services.planning_value import lock_plan_demands
+
+    lock_plan_demands(revision)
     if outcome == PlanningDecisionOutcome.APPROVED:
         _validate_plan_content(revision, lock_objectives=True)
     current_hash = revision.content_hash
+    if outcome == PlanningDecisionOutcome.APPROVED:
+        from governance.services import planning_assurance
+        if planning_assurance.payload(revision) != revision.snapshot.get("restricted", {}).get("assurance"):
+            raise ValidationError(gettext("The technical evidence or decision authority changed; return the draft for new appraisal."))
     if outcome == PlanningDecisionOutcome.APPROVED and _plan_content_hash(revision) != current_hash:
         raise ValidationError(gettext("The draft was changed after submission; return it to new submission."))
+    if not appraisal and outcome == PlanningDecisionOutcome.APPROVED and not revision.decisions.filter(
+        gate=PlanningGate.COMMITTEE_APPRAISAL, outcome=PlanningDecisionOutcome.APPROVED,
+        snapshot_hash=current_hash,
+    ).exists():
+        raise ValidationError(gettext("The committee must appraise this exact revision before final approval."))
     decision = _create_decision(
-        gate=PlanningGate.FINAL_DRAFT,
+        gate=PlanningGate.COMMITTEE_APPRAISAL if appraisal else PlanningGate.FINAL_DRAFT,
         target=revision,
-        body=revision.plan.cycle.final_body,
+        body=body,
         outcome=outcome,
         reference=reference,
         decided_on=decided_on,
@@ -3105,6 +3327,16 @@ def decide_plan_revision(
     if outcome == PlanningDecisionOutcome.RETURNED:
         revision.state = ICTPlanRevisionState.RETURNED
         revision.save(update_fields=["state", "updated_at"])
+    elif appraisal:
+        if not revision.plan.cycle.external_decisions:
+            final_recorder = (
+                revision.decision_recorder if body.pk == revision.plan.approval_body_id
+                else revision.plan.approval_body.chair
+            )
+            _validate_decision_recorder(final_recorder, revision.submitted_by, revision.plan.cycle, revision.plan.approval_body)
+            revision.decision_recorder = final_recorder
+        revision.state = ICTPlanRevisionState.REVIEW
+        revision.save(update_fields=["state", "decision_recorder", "updated_at"])
     else:
         restricted_payload = plan_payload(revision)
         internal = plan_payload(revision, restricted=False)
@@ -3137,6 +3369,9 @@ def decide_plan_revision(
         revision.plan.save(update_fields=["current_revision", "updated_at"])
         _queue_plan_artifacts(revision)
         create_monitoring_periods(revision)
+        from governance.services.planning_value import mark_plan_demands
+
+        mark_plan_demands(revision)
         _retarget_dependent_pdti(revision, actor)
     notify(
         revision.submitted_by,
@@ -3159,7 +3394,10 @@ def decide_plan_revision(
 
 
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
-    snapshot = revision.snapshot["public" if public else "restricted"]
+    snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
+    from governance.services.planning_assurance import DIMENSIONS
+    for assessment in snapshot.get("assurance", {}).get("assessments", []):
+        assessment["evidence"]["dimension_rows"] = [(DIMENSIONS.get(key, key), value) for key, value in assessment["evidence"].get("dimensions", {}).items()]
     html = render_to_string(
         "exports/planning_plan_pdf.html",
         {
@@ -3168,6 +3406,7 @@ def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
             "content_hash": revision.content_hash,
             "approved_by": _user_name(revision.approved_by),
             "approved_at": revision.approved_at,
+            "deliberations": revision.decisions.select_related("body", "recorded_by").order_by("created_at", "pk"),
         },
     )
     return HTML(string=html).write_pdf()
@@ -3981,8 +4220,32 @@ def _clone_plan_contents(
             plan_revision_id=target.pk,
             action_id=action_map[item.action_id].pk if item.action_id else None,
         )
+    from governance.models import PlanningResourceEnvelope, PlanningStrategicReference
+
+    for item in PlanningResourceEnvelope.objects.filter(plan_revision=source):
+        _clone_row(item, plan_revision_id=target.pk)
+    for item in PlanningStrategicReference.objects.filter(plan_revision=source):
+        _clone_row(
+            item, plan_revision_id=target.pk, goal_id=goal_map[item.goal_id].pk if item.goal_id else None
+        )
     for item in PlanningPlanSection.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
+    from governance import architecture_models as architecture_models
+    from governance.services.planning_assurance import assessment_definition
+
+    scenario_map = {}
+    for scenario in source.architecture_scenarios.all():
+        cloned_scenario = _clone_row(scenario, plan_revision_id=target.pk)
+        scenario_map[scenario.pk] = cloned_scenario
+        for transition in scenario.transitions.all():
+            _clone_row(transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk)
+    for assessment in source.solution_assessments.all():
+        cloned_assessment = _clone_row(assessment, plan_revision_id=target.pk,
+            scenario_id=scenario_map[assessment.scenario_id].pk if assessment.scenario_id else None)
+        for field in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
+            getattr(cloned_assessment, field).set(getattr(assessment, field).all())
+        if cloned_assessment.snapshot != assessment_definition(cloned_assessment):
+            architecture_models.PlanningSolutionAssessment.objects.filter(pk=cloned_assessment.pk).update(state="DRAFT")
     pending_improvements = (
         pdca.m.PlanningImprovement.objects.filter(
             Q(review__period__plan_revision=source)

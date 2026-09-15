@@ -79,6 +79,13 @@ class ProcessPractice(ManagedRecord):
 
 
 class ServiceBenefit(ManagedRecord):
+    baseline_value = models.DecimalField(
+        _("Benefit baseline"), max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    target_value = models.DecimalField(
+        _("Benefit target"), max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    handover_evidence = models.TextField(_("Operational acceptance and ownership"), blank=True)
     service = models.ForeignKey("governance.Service", on_delete=models.PROTECT, related_name="benefits")
     planning_action = models.ForeignKey(
         "governance.PlanningAction", on_delete=models.PROTECT, null=True, blank=True

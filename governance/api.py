@@ -235,6 +235,7 @@ from governance.services.planning import (
     can_view_cycle,
     clone_annual_cycle,
     close_need_campaign,
+    configure_plan_organization,
     consolidate_need_campaign,
     decide_inventory,
     decide_monitoring_period,
@@ -950,6 +951,8 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
         )
         serializer.instance = locked
         try:
+            mode = serializer.validated_data.pop("mode", locked.mode)
+            serializer.instance = configure_plan_organization(locked, self.request.user, mode)
             serializer.save()
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
@@ -1221,6 +1224,17 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
 
+    @decorators.action(detail=True, methods=["post"], url_path="authority")
+    def configure_authority(self, request, pk=None):
+        from governance.planning_value_api import run
+        from governance.services import planning_assurance
+        class Authority(serializers.Serializer):
+            body = serializers.PrimaryKeyRelatedField(queryset=planning_assurance.related(request.user, GovernanceBody))
+        command = Authority(data=request.data)
+        command.is_valid(raise_exception=True)
+        item = run(planning_assurance.configure_authority, request.user, self.get_object(), command.validated_data["body"])
+        return response.Response(self.get_serializer(item).data)
+
     @decorators.action(detail=True, methods=["post"], url_path="record-history")
     def register_history(self, request, pk=None):
         input_serializer = PlanningLegacyInputSerializer(data=request.data)
@@ -1308,13 +1322,31 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="decide")
     def decide_revision_action(self, request, pk=None):
+        revision = self.get_object()
+        expected_state = {"appraise_revision": "APPRAISAL", "final_approval": "REVIEW"}.get(
+            self.action, request.data.get("expected_state", revision.state)
+        )
+        if expected_state not in {"APPRAISAL", "REVIEW"}:
+            raise serializers.ValidationError(gettext("Specify the committee or final approval stage."))
         try:
             item = decide_plan_revision(
-                self.get_object(), request.user, **_planning_decision_payload(request)
+                revision, request.user, expected_state=expected_state, **_planning_decision_payload(request)
             )
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="appraise")
+    def appraise_revision(self, request, pk=None):
+        if self.get_object().state != "APPRAISAL":
+            raise serializers.ValidationError(gettext("The revision is not awaiting committee appraisal."))
+        return self.decide_revision_action(request, pk)
+
+    @decorators.action(detail=True, methods=["post"], url_path="final-approval")
+    def final_approval(self, request, pk=None):
+        if self.get_object().state != "REVIEW":
+            raise serializers.ValidationError(gettext("The revision is not awaiting final approval."))
+        return self.decide_revision_action(request, pk)
 
     @decorators.action(detail=True, methods=["post"], url_path="upload-signed")
     def upload_signed(self, request, pk=None):

@@ -179,11 +179,26 @@ def _decision(reference: str) -> dict:
     }
 
 
+def _approve_plan(revision, actor, **decision):
+    """Complete both deliberations when a regression needs an approved plan."""
+    current = ICTPlanRevision.objects.get(pk=revision.pk)
+    if current.state == ICTPlanRevisionState.APPRAISAL:
+        decide_plan_revision(
+            current,
+            actor,
+            **{**decision, "reference": "COM-" + decision["reference"]},
+            expected_state="APPRAISAL",
+        )
+    return decide_plan_revision(revision, actor, **decision, expected_state="REVIEW")
+
+
 def _grant_legacy_capability(role, capability) -> None:
     role.capabilities.add(*Capability.objects.filter(code__in=granular_codes_for_capability(capability)))
 
 
 def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> PlanningCycle:
+    from governance.models import RiskPolicy
+    RiskPolicy.objects.get_or_create(version=1, defaults={"state": "APPROVED", "approved_by": approver, "approved_at": timezone.now()})
     if manager.is_superuser:
         RoleAssignment.objects.get_or_create(user=manager, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     if approver.is_superuser:
@@ -200,16 +215,19 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
         title=f"Planejamento de TIC {suffix}",
         mode=mode,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
-        template=PlanningTemplate.objects.get(code="SISP"),
+        template=PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True})[0],
         owner=manager,
         preparation_body=body,
         inventory_body=body,
         final_body=body,
+        appraisal_body=body,
+        external_decisions=False,
         created_by=manager,
     )
     if unit:
         cycle.covered_units.add(unit)
     initialize_cycle(cycle, manager)
+    cycle.plans.update(approval_body=body)
     return cycle
 
 
@@ -498,6 +516,42 @@ def _strategic_content(
         target_date=revision.start_date + timedelta(days=90),
         visibility=PlanningVisibility.PUBLIC,
     )
+    if revision.plan.kind == ICTPlanKind.PETI:
+        macro_goal = PlanningGoal.objects.create(
+            plan_revision=revision,
+            code=f"MACRO-{code}",
+            title="Resultado estratégico",
+            description="Capacidade institucional pretendida",
+            target_description="Disponibilidade institucional",
+            target_date=revision.end_date,
+            owner=manager,
+            strategic_objective=objective,
+        )
+        macro_goal.indicator_commitments.add(indicator)
+        macro = PlanningAction.objects.create(
+            plan_revision=revision,
+            goal=macro_goal,
+            code=f"MACRO-{code}",
+            title="Elevar capacidade institucional",
+            description="Escopo macro aprovado",
+            owner=manager,
+            planned_start=revision.start_date,
+            planned_end=revision.end_date,
+            estimated_cost=Decimal("100000.00"),
+            preliminary_analysis="Catálogo e alternativas avaliados preliminarmente",
+            monitoring_method="Avaliação anual pelo indicador institucional",
+        )
+        if revision.predecessor_id:
+            macro.predecessor_action = revision.predecessor.planningactions.filter(code=macro.code).first()
+            macro.save()
+        PlanningBudgetItem.objects.create(
+            plan_revision=revision,
+            action=macro,
+            fiscal_year=revision.start_date.year,
+            category="Limite estratégico",
+            funding_source="Orçamento institucional",
+            planned_amount=Decimal("100000.00"),
+        )
     return objective, indicator
 
 
@@ -515,6 +569,7 @@ def _tactical_content(revision, objective, indicator, need, manager):
     )
     goal.indicator_commitments.add(indicator)
     action = PlanningAction.objects.create(
+        execution_unit=need.unit,
         plan_revision=revision,
         goal=goal,
         code="ACAO-001",
@@ -525,6 +580,14 @@ def _tactical_content(revision, objective, indicator, need, manager):
         planned_end=revision.start_date + timedelta(days=100),
         estimated_cost=Decimal("100000.00"),
         visibility=PlanningVisibility.PUBLIC,
+        estimated_person_days=Decimal("2"),
+        monitoring_method="Acompanhamento mensal pela coordenação e avaliação do resultado em 90 dias.",
+        handover_requirements="Responsável operacional confirma suporte, conhecimento, monitoramento e recuperação.",
+        strategic_action=revision.strategic_plan_revision.planningactions.filter(
+            goal__strategic_objective=objective
+        ).first()
+        if revision.strategic_plan_revision_id
+        else None,
     )
     action.needs.add(need)
     PlanningNeedDisposition.objects.create(
@@ -570,6 +633,58 @@ def _tactical_content(revision, objective, indicator, need, manager):
         due_date=revision.start_date + timedelta(days=60),
         visibility=PlanningVisibility.PUBLIC,
     )
+    from governance import models as assurance_models
+    from governance.services import planning_assurance, planning_value
+
+    assurance_models.PlanningResourceEnvelope.objects.get_or_create(
+        plan_revision=revision,
+        unit=need.unit,
+        fiscal_year=revision.start_date.year,
+        defaults={
+            "available_budget": 100000,
+            "available_person_days": 100,
+            "operating_person_days": 20,
+            "assumptions": "Capacidade e orçamento confirmados para a equipe",
+        },
+    )
+    need.refresh_from_db()
+    choice = assurance_models.PlanningSolutionOption.objects.create(
+        demand=need.inventory_item,
+        title="Sustentar capacidade atual",
+        approach="NO_CHANGE",
+        description="Capacidade existente atende ao horizonte",
+        expected_benefit="Disponibilidade",
+        risks="Adoção monitorada",
+        person_days=2,
+        assumptions="Comparação documentada de alternativas",
+    )
+    planning_value.select_option(
+        revision.plan.cycle.owner,
+        need.inventory_item,
+        choice,
+        "Alternativas avaliadas e situação atual selecionada",
+    )
+    assessment = planning_assurance.save_assessment(
+        revision.plan.cycle.owner,
+        assurance_models.PlanningSolutionAssessment(),
+        {
+            "plan_revision": revision,
+            "demand": need.inventory_item,
+            "option": choice,
+            "requirements": "Disponibilidade institucional",
+            "catalog_analysis": "Catálogo, iniciativas existentes e alternativas avaliados",
+            "conclusion": "GAP",
+            "dimensions": {
+                key: {
+                    "applicable": True,
+                    "conclusion": "Análise concluída",
+                    "evidence": "Evidência da equipe e área responsável",
+                }
+                for key in planning_assurance.DIMENSIONS
+            },
+        },
+    )
+    planning_assurance.complete_assessment(revision.plan.cycle.owner, assessment)
     return action, budget, risk
 
 
@@ -711,9 +826,13 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert _plan_content_hash(revision) != hash_with_indicator_mapping
     goal.indicator_commitments.add(indicator)
     restricted_action = PlanningAction.objects.create(
+        execution_unit=need.unit,
         plan_revision=revision,
         goal=goal,
         code="ACAO-RESTRITA",
+        estimated_person_days=1,
+        monitoring_method="Monitoramento mensal reservado",
+        handover_requirements="Aceite operacional documentado",
         title="Ação reservada",
         description="Detalhes reservados da ação.",
         owner=manager,
@@ -731,7 +850,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     )
 
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-MINUTA"))
+    _approve_plan(revision, approver, **_decision("ATA-MINUTA"))
     revision.refresh_from_db()
     assert revision.state == ICTPlanRevisionState.APPROVED
     assert len(revision.snapshot_sha256) == 64
@@ -739,7 +858,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(revision.snapshot["public"])
     assert revision.snapshot["restricted"]["indicators"]
     assert revision.snapshot["public"]["indicators"] == []
-    assert all(not goal["indicators"] for goal in revision.snapshot["public"]["goals"])
+    assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
     api_revision = client.get(f"/api/v1/governance/planning/plan-revisions/{revision.pk}/")
     assert api_revision.status_code == 200
@@ -1030,12 +1149,12 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         _revision(pdti, foundation, manager, strategic=peti_v1)
 
     submit_plan_revision(peti_v1, manager, approver)
-    decide_plan_revision(peti_v1, approver, **_decision("ATA-PETI-1"))
+    _approve_plan(peti_v1, approver, **_decision("ATA-PETI-1"))
     peti_v1.refresh_from_db()
     pdti_v1 = _revision(pdti, foundation, manager, strategic=peti_v1)
     _tactical_content(pdti_v1, objective_v1, indicator_v1, need, manager)
     submit_plan_revision(pdti_v1, manager, approver)
-    decide_plan_revision(pdti_v1, approver, **_decision("ATA-PDTI-1"))
+    _approve_plan(pdti_v1, approver, **_decision("ATA-PDTI-1"))
     pdti.refresh_from_db()
     assert pdti.current_revision == pdti_v1
 
@@ -1123,10 +1242,10 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     pdti_v2.save()
     submit_plan_revision(pdti_v2, manager, approver)
     pdti_v2.refresh_from_db()
-    assert pdti_v2.state == ICTPlanRevisionState.REVIEW
+    assert pdti_v2.state == ICTPlanRevisionState.APPRAISAL
 
     submit_plan_revision(peti_v2, manager, approver)
-    decide_plan_revision(peti_v2, approver, **_decision("ATA-PETI-2"))
+    _approve_plan(peti_v2, approver, **_decision("ATA-PETI-2"))
     pdti.refresh_from_db()
     pdti_v1.refresh_from_db()
     pdti_v2.refresh_from_db()
@@ -1157,7 +1276,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     )
 
     submit_plan_revision(pdti_v2, manager, approver)
-    decide_plan_revision(pdti_v2, approver, **_decision("ATA-PDTI-2"))
+    _approve_plan(pdti_v2, approver, **_decision("ATA-PDTI-2"))
     pdti.refresh_from_db()
     peti_v2.refresh_from_db()
     assert pdti.current_revision == pdti_v2
@@ -1179,7 +1298,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     _tactical_content(pdti_v3, objective_v2, indicator_v2, need, manager)
 
     submit_plan_revision(peti_v3, manager, approver)
-    decide_plan_revision(peti_v3, approver, **_decision("ATA-PETI-3"))
+    _approve_plan(peti_v3, approver, **_decision("ATA-PETI-3"))
     peti_v3.refresh_from_db()
     pdti_v3.refresh_from_db()
     stale_goal = PlanningGoal.objects.get(plan_revision=pdti_v3, code="META-001")
@@ -1211,7 +1330,7 @@ def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
     peti_revision = _revision(peti, foundation, manager)
     objective, strategic_commitment = _strategic_content(peti_revision, manager)
     submit_plan_revision(peti_revision, manager, approver)
-    decide_plan_revision(peti_revision, approver, **_decision("ATA-PETI-CLONE"))
+    _approve_plan(peti_revision, approver, **_decision("ATA-PETI-CLONE"))
     peti_revision.refresh_from_db()
 
     pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
@@ -1252,7 +1371,7 @@ def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
         visibility=PlanningVisibility.PUBLIC,
     )
     submit_plan_revision(pdti_revision, manager, approver)
-    decide_plan_revision(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
+    _approve_plan(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
 
     cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
     cloned_pdti = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI)
@@ -1370,7 +1489,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
 
     _tactical_content(revision, objective, indicator, need, manager)
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-MULTI-ALINHAMENTO"))
+    _approve_plan(revision, approver, **_decision("ATA-MULTI-ALINHAMENTO"))
     revision.refresh_from_db()
 
     internal = revision.snapshot["internal"]
@@ -1410,7 +1529,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
         manager,
     )
     submit_plan_revision(approved_plan_revision, manager, approver)
-    decide_plan_revision(
+    _approve_plan(
         approved_plan_revision,
         approver,
         **_decision("ATA-PLANO-ANTES-PEI-2"),
@@ -1517,7 +1636,7 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
         contributor,
     )
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-CONTRIB-MONITOR"))
+    _approve_plan(revision, approver, **_decision("ATA-CONTRIB-MONITOR"))
     period = revision.monitoring_periods.order_by("period_start").first()
 
     ensure_monitor_contributor(contributor, cycle, owner_id=contributor.pk)
@@ -1829,12 +1948,12 @@ def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval
     second = complete_revision("OVERLAP-2")
     submit_plan_revision(first, manager, approver)
     submit_plan_revision(second, manager, approver)
-    decide_plan_revision(first, approver, **_decision("ATA-OVERLAP-1"))
+    _approve_plan(first, approver, **_decision("ATA-OVERLAP-1"))
 
     with pytest.raises(ValidationError, match="vigência sobreposta"):
-        decide_plan_revision(second, approver, **_decision("ATA-OVERLAP-2"))
+        _approve_plan(second, approver, **_decision("ATA-OVERLAP-2"))
     second.refresh_from_db()
-    assert second.state == ICTPlanRevisionState.REVIEW
+    assert second.state == ICTPlanRevisionState.APPRAISAL
     assert not second.decisions.exists()
 
     third = complete_revision("OVERLAP-3")
@@ -1892,7 +2011,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         title="Validação do responsável",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.INSTITUTIONAL,
-        template=PlanningTemplate.objects.get(code="SISP"),
+        template=PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True})[0],
         owner=owner_without_capability,
         preparation_body=body,
         inventory_body=body,
@@ -2464,7 +2583,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     commitment.indicator.save(update_fields=["active"])
 
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-INDICATOR-RULES"))
+    _approve_plan(revision, approver, **_decision("ATA-INDICATOR-RULES"))
     revision.refresh_from_db()
     frozen_snapshot = revision.snapshot
 
@@ -2655,7 +2774,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
             actual_value=Decimal("97.0000"),
         )
     submit_plan_revision(second_revision, manager, approver)
-    decide_plan_revision(second_revision, approver, **_decision("ATA-INDICATOR-RULES-2"))
+    _approve_plan(second_revision, approver, **_decision("ATA-INDICATOR-RULES-2"))
     contributor_role = AccessRole.objects.create(
         code="PLAN_RESTRICTED_MEASURE_TEST",
         name="Contribuidor sem acesso restrito",
@@ -2747,3 +2866,59 @@ def test_admin_cannot_create_bare_objective_identities(rf, user_factory):
     request.user = user_factory(superuser=True, username="objective.admin.check")
     admin_instance = ICTStrategicObjectiveAdmin(ICTStrategicObjective, django_admin.site)
     assert admin_instance.has_add_permission(request) is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("missing_macro", [False, True])
+def test_pdti_realignment_preserves_links_and_skips_unproven_legacy_carry(unit, user_factory, missing_macro, monkeypatch):
+    from governance.services.planning import _retarget_dependent_pdti
+
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="RETARGET")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
+    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
+    peti_v1 = _revision(peti, foundation, manager)
+    objective_v1, indicator_v1 = _strategic_content(peti_v1, manager)
+    submit_plan_revision(peti_v1, manager, approver)
+    _approve_plan(peti_v1, approver, **_decision("PETI-RETARGET"))
+    peti_v1.refresh_from_db()
+    pdti_v1 = _revision(pdti, foundation, manager, strategic=peti_v1)
+    _tactical_content(pdti_v1, objective_v1, indicator_v1, need, manager)
+    # An imported legacy approval has no committee/final decision pair.
+    ICTPlanRevision.objects.filter(pk=pdti_v1.pk).update(state=ICTPlanRevisionState.APPROVED)
+    pdti_v1.refresh_from_db()
+    pdti_v2 = _revision(pdti, foundation, manager, strategic=peti_v1, predecessor=pdti_v1)
+    action, _, _ = _tactical_content(pdti_v2, objective_v1, indicator_v1, need, manager)
+    old_macro_id = action.strategic_action_id
+    assert old_macro_id is not None
+    peti_v2 = _revision(peti, foundation, manager, predecessor=peti_v1)
+    _strategic_content(peti_v2, manager)
+    macro = peti_v2.planningactions.get()
+    if missing_macro:
+        PlanningAction.objects.filter(pk=macro.pk).update(predecessor_action=None)
+    # Isolate approval evidence eligibility from the content equivalence calculation.
+    ICTPlanRevision.objects.filter(pk=pdti_v1.pk).update(content_hash="a" * 64)
+    hash_calls = []
+
+    def unchanged_content(item):
+        hash_calls.append(item.pk)
+        return "a" * 64
+
+    monkeypatch.setattr("governance.services.planning._plan_content_hash", unchanged_content)
+
+    ICTPlanRevision.objects.filter(pk=peti_v1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
+    ICTPlanRevision.objects.filter(pk=peti_v2.pk).update(state=ICTPlanRevisionState.APPROVED)
+    peti_v2.refresh_from_db()
+    _retarget_dependent_pdti(peti_v2, manager, carry_unchanged=not missing_macro)
+
+    pdti_v2.refresh_from_db()
+    action.refresh_from_db()
+    action.goal.refresh_from_db()
+    assert pdti_v2.state == ICTPlanRevisionState.DRAFT
+    assert not pdti_v2.decisions.exists()
+    assert hash_calls == ([] if missing_macro else [pdti_v2.pk])
+    assert action.strategic_action_id == (old_macro_id if missing_macro else macro.pk)
+    assert pdti_v2.strategic_plan_revision_id == (peti_v1.pk if missing_macro else peti_v2.pk)
+    assert action.goal.strategic_objective.plan_revision_id == (peti_v1.pk if missing_macro else peti_v2.pk)

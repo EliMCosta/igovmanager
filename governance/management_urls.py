@@ -1,7 +1,15 @@
 from django.urls import path
 
 from compliance import views as compliance_views
-from governance import grc_views, pdca_views, release_views, service_management_views
+from governance import (
+    architecture_views,
+    grc_views,
+    pdca_views,
+    planning_assurance_views,
+    planning_value_views,
+    release_views,
+    service_management_views,
+)
 from governance.management_views import (
     catalog,
     changes,
@@ -27,6 +35,34 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("governance/planning/cycles/<uuid:pk>/tactical/", planning_assurance_views.tactical, name="planning-tactical-create"),
+    path("governance/planning/actions/<uuid:pk>/handover/", planning_assurance_views.handover, name="planning-handover"),
+    path("governance/planning/revisions/<uuid:pk>/assurance/", planning_assurance_views.workspace, name="planning-assurance"),
+    path("governance/planning/revisions/<uuid:revision_pk>/assessments/create/", planning_assurance_views.edit, name="planning-assessment-create"),
+    path("governance/planning/revisions/<uuid:revision_pk>/assessments/<uuid:pk>/", planning_assurance_views.edit, name="planning-assessment-edit"),
+    path("governance/planning/assessments/<uuid:pk>/consolidate/", planning_assurance_views.consolidate, name="planning-assessment-consolidate"),
+    path("governance/planning/plans/<uuid:pk>/authority/", planning_assurance_views.authority, name="planning-authority"),
+    path("governance/planning/procurements/<uuid:procurement_pk>/allocations/create/", planning_assurance_views.allocation, name="planning-allocation-create"),
+    path("governance/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/", planning_assurance_views.allocation, name="planning-allocation-edit"),
+    path("architecture/", architecture_views.workspace, name="architecture"),
+    path("architecture/matrices/", architecture_views.matrices, name="architecture-matrices"),
+    path("architecture/graph/", architecture_views.graph, name="architecture-graph"),
+    path("architecture/import/", architecture_views.import_records, name="architecture-import"),
+    path("architecture/export/", architecture_views.export, name="architecture-export"),
+    path("architecture/capture/", architecture_views.command, {"operation": "capture"}, name="architecture-capture"),
+    path("architecture/<str:kind>/", architecture_views.workspace, name="architecture-list"),
+    path("architecture/<str:kind>/create/", architecture_views.edit, name="architecture-create"),
+    path("architecture/<str:kind>/<uuid:pk>/", architecture_views.detail, name="architecture-detail"),
+    path("architecture/<str:kind>/<uuid:pk>/edit/", architecture_views.edit, name="architecture-edit"),
+    path("architecture/<str:kind>/<uuid:pk>/<str:operation>/", architecture_views.command, name="architecture-command"),
+    path("governance/planning/value/<str:kind>/", planning_value_views.workspace, name="planning-value-list"),
+    path("governance/planning/value/<str:kind>/create/", planning_value_views.edit, name="planning-value-create"),
+    path("governance/planning/value/<str:kind>/<uuid:pk>/", planning_value_views.detail, name="planning-value-detail"),
+    path("governance/planning/value/<str:kind>/<uuid:pk>/edit/", planning_value_views.edit, name="planning-value-edit"),
+    path("governance/planning/demands/<uuid:pk>/<str:operation>/", planning_value_views.command, name="planning-value-command"),
+    path("governance/planning/referrals/<str:kind>/<uuid:pk>/", planning_value_views.refer, name="planning-value-refer"),
+    path("governance/planning/benefits/<uuid:pk>/review/", planning_value_views.benefit_review, name="planning-benefit-review"),
+    path("governance/planning/profiles/<uuid:pk>/", planning_value_views.profile, name="planning-profile"),
     path("service-management/", service_management_views.workspace, name="service-management"),
     path(
         "service-management/<str:kind>/", service_management_views.workspace, name="service-management-list"

@@ -105,6 +105,7 @@ GROUPS = {
         ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
     ),
     "strategy": (
+        ("strategic-reference", m.PlanningStrategicReference, gettext_lazy("Strategic instrument alignment")),
         ("theme", m.PlanningStrategicTheme, gettext_lazy("Themes")),
         ("plan-section", m.PlanningPlanSection, gettext_lazy("Complementary texts")),
     ),
@@ -121,6 +122,7 @@ GROUPS = {
         ("milestone", m.PlanningMilestone, gettext_lazy("Milestones")),
     ),
     "resources": (
+        ("resource-envelope", m.PlanningResourceEnvelope, gettext_lazy("Budget and capacity limits")),
         (gettext("personnel"), m.PlanningPersonnelAction, gettext_lazy("Staff")),
         ("budget", m.PlanningBudgetItem, gettext_lazy("Budget")),
         ("risk", m.PlanningRisk, gettext_lazy("Risks")),
@@ -222,7 +224,7 @@ def content_groups(key, parent, user, cycle, editable):
         return result
     for kind, model, title in GROUPS.get(key, ()):
         if isinstance(parent, m.ICTPlanRevision):
-            if parent.plan.kind == "PETI" and key in {"actions", "resources"}:
+            if parent.plan.kind == "PETI" and key in {"actions", "resources"} and kind not in {"goal", "action", "budget", "resource-envelope"}:
                 continue
             if parent.plan.kind == "PDTI" and kind == "theme":
                 continue
@@ -312,6 +314,8 @@ def content_groups(key, parent, user, cycle, editable):
 
 def workspace(request, cycle):
     user = request.user
+    from governance.services.planning_value import plan_solution_choices, resource_position
+
     can_manage = managers(user, cycle)
     plans = list(cycle.plans.select_related("current_revision"))
     from work.ppm_services import visible as visible_management_records
@@ -328,7 +332,7 @@ def workspace(request, cycle):
     for plan in plans:
         plan.visible_portfolio = portfolios.get(plan.pk)
         plan.has_open_revision = any(
-            r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "REVIEW"} for r in revisions
+            r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"} for r in revisions
         )
     selected_id = request.GET.get("revision")
     revision = next((r for r in revisions if str(r.pk) == selected_id), None)
@@ -337,7 +341,7 @@ def workspace(request, cycle):
 
         raise Http404(gettext("Nonexistent review in this cycle."))
     if revision is None:
-        revision = next((r for r in revisions if r.state in {"DRAFT", "RETURNED", "REVIEW"}), None)
+        revision = next((r for r in revisions if r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}), None)
         revision = revision or next((p.current_revision for p in plans if p.current_revision_id), None)
     if revision:
         revision.plan.visible_portfolio = portfolios.get(revision.plan_id)
@@ -348,7 +352,7 @@ def workspace(request, cycle):
         not selected_id
         and not foundation_id
         and pending_foundation
-        and not any(r.state in {"DRAFT", "RETURNED", "REVIEW"} for r in revisions)
+        and not any(r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"} for r in revisions)
     ):
         revision = None
     foundation = (
@@ -491,7 +495,7 @@ def workspace(request, cycle):
     )
     prep_recorders = recorders(user, cycle, cycle.preparation_body) if can_manage else []
     inventory_recorders = recorders(user, cycle, cycle.inventory_body) if can_manage else []
-    final_recorders = recorders(user, cycle, cycle.final_body) if can_manage else []
+    final_recorders = recorders(user, cycle, cycle.appraisal_body) if can_manage and cycle.appraisal_body_id else []
     from governance.services.publication import scoped_publications
 
     publications = scoped_publications(user).filter(
@@ -615,6 +619,22 @@ def workspace(request, cycle):
             )
         ]
     return {
+        "solution_choices": (
+            revision.snapshot.get(
+                "restricted" if domain.can_view_cycle(user, cycle, restricted=True) else "internal", {}
+            ).get("solution_choices", [])
+            if revision and revision.state not in {"DRAFT", "RETURNED"}
+            else plan_solution_choices(
+                revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+            )
+            if revision
+            else []
+        ),
+        "resource_position": resource_position(
+            revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+        )
+        if revision
+        else [],
         "overview_pending": overview_pending,
         "pending_periods": pending_periods,
         "publications": publications,
@@ -657,12 +677,10 @@ def workspace(request, cycle):
         "prep_recorders": prep_recorders,
         "inventory_recorders": inventory_recorders,
         "final_recorders": final_recorders,
-        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_APPROVE),
-        "can_publish": domain._has_cycle_capability(
-            user,
-            cycle,
-            CapabilityCode.PUBLICATIONS_PREPARE,
-            action="publish",
+        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE),
+        "can_publish": any(
+            domain._has_cycle_capability(user, cycle, CapabilityCode.PUBLICATIONS_PREPARE, action=action)
+            for action in ("create", "update")
         ),
         "plan_url": url("plan", "approvals"),
         "needs_url": url("needs"),
@@ -705,6 +723,7 @@ def monitoring_owner(item, kind):
 
 
 def monitoring_workspace(period, user, *, mine=False):
+    from governance.services.planning_value import execution_evidence
     from work.planning import project_references
 
     cycle = period.plan_revision.plan.cycle
@@ -761,6 +780,7 @@ def monitoring_workspace(period, user, *, mine=False):
                     "editable": editable,
                     "url": url,
                     "projects": project_references(item, user) if kind == "action" else [],
+                    "delivery_evidence": execution_evidence(user, item) if kind == "action" else [],
                 }
             )
         groups.append(
@@ -783,7 +803,7 @@ def monitoring_workspace(period, user, *, mine=False):
         "mine": mine,
         "can_monitor": can_monitor,
         "can_view_restricted": domain.can_view_cycle(user, cycle, restricted=True),
-        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_APPROVE),
+        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
         "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),

@@ -1352,6 +1352,8 @@ def _seed_planning(context: SyntheticContext) -> None:
         preparation_body=body,
         inventory_body=body,
         final_body=body,
+        appraisal_body=body,
+        external_decisions=False,
         created_by=bruno,
         monitoring_cadence=IndicatorPeriodicity.MONTHLY,
     )
@@ -1372,6 +1374,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         kind=ICTPlanKind.CONSOLIDATED,
         code=CURRENT_PLANNING_CODE,
         title="PETI/PDTI 2026–2027",
+        approval_body=body,
     )
     foundation = _checked(
         PlanningFoundationRevision,
@@ -1546,6 +1549,10 @@ def _seed_planning(context: SyntheticContext) -> None:
         plan_revision=plan_revision,
         goal=goal,
         code="ACE-ACAO-01",
+        estimated_person_days=20,
+        execution_unit=context.units["TIC"],
+        monitoring_method="Monthly approved availability measurement, evaluated by the service owner.",
+        handover_requirements="Service owner accepts support, knowledge, service levels and recovery exercise.",
         title="Deploy service platform redundancy",
         description="Distribute critical components and test portal recovery.",
         owner=bruno,
@@ -1908,7 +1915,129 @@ def _seed_compliance(context: SyntheticContext) -> None:
             verification_method="Internal campaigns and verified evidence",
             resources="Team and budget of the planned action",
         )
+    from governance import models as planning_models
+    from governance.services import architecture, planning_assurance, planning_value
+
+    architecture_role, _ = AccessRole.objects.get_or_create(
+        code="ACE-PLANNING-ARCHITECTURE", defaults={"name": "Synthetic planning architecture team"}
+    )
+    architecture_role.capabilities.set(
+        Capability.objects.filter(code__startswith="governance.architecture.")
+        | Capability.objects.filter(code="governance.topology.read")
+    )
+    RoleAssignment.objects.get_or_create(user=bruno, role=architecture_role, unit=context.units["TIC"])
+    element = architecture.save_record(
+        bruno,
+        planning_models.ArchitectureElement(),
+        {
+            "unit": context.units["TIC"],
+            "owner": bruno,
+            "kind": "RESOURCE",
+            "code": "ACE-ARCH-CLUSTER",
+            "title": "Current service platform",
+            "resource": context.services["cluster"].topology_node,
+            "description": "Synthetic current cluster capacity",
+            "source_evidence": "Synthetic acceptance catalog",
+            "next_review": context.today + timedelta(days=90),
+        },
+    )
+    architecture.verify(bruno, element, "Synthetic TI capacity validation")
+    baseline = architecture.capture(bruno, context.units["TIC"], "Synthetic current architecture")
+    scenario = architecture.save_record(
+        bruno,
+        planning_models.ArchitectureScenario(),
+        {
+            "unit": context.units["TIC"],
+            "owner": bruno,
+            "title": "Redundant service platform",
+            "baseline": baseline,
+            "plan_revision": revision,
+            "target_description": "Redundant cluster supporting the availability commitment",
+            "gaps": "Single point of failure",
+            "transition_strategy": "Deploy, exercise recovery, accept and operate",
+        },
+    )
+    architecture.save_record(
+        bruno,
+        planning_models.ArchitectureTransition(),
+        {
+            "unit": context.units["TIC"],
+            "owner": bruno,
+            "title": "Cluster redundancy",
+            "scenario": scenario,
+            "element": element,
+            "action": planned_action,
+            "kind": "CHANGE",
+            "target_definition": "Validated redundancy and recovery exercise before operational acceptance",
+        },
+    )
+    for budget_year in planned_action.budget_items.values_list("fiscal_year", flat=True).distinct():
+        planning_models.PlanningResourceEnvelope.objects.get_or_create(
+            plan_revision=revision,
+            unit=context.units["TIC"],
+            fiscal_year=budget_year,
+            defaults={
+                "available_budget": 100000,
+                "available_person_days": 100,
+                "operating_person_days": 60,
+                "assumptions": "Synthetic team reserves operational capacity before transformation",
+            },
+        )
+    demand = planned_action.needs.get().inventory_item
+    option = planning_value.save_record(
+        bruno,
+        planning_models.PlanningSolutionOption(),
+        {
+            "demand": demand,
+            "title": "Adapt the existing service platform",
+            "approach": "IMPROVE",
+            "description": "Add redundancy to the existing cluster",
+            "expected_benefit": "Availability target met",
+            "risks": "Migration and recovery risk",
+            "initial_cost": 100000,
+            "annual_running_cost": 0,
+            "person_days": 20,
+            "assumptions": "Synthetic capacity and cost estimate; existing support contract",
+        },
+    )
+    planning_value.select_option(
+        bruno, demand, option, "Synthetic comparison favors improving the existing catalog solution"
+    )
+    assessment = planning_assurance.save_assessment(
+        bruno,
+        planning_models.PlanningSolutionAssessment(),
+        {
+            "plan_revision": revision,
+            "demand": demand,
+            "option": option,
+            "scenario": scenario,
+            "requirements": "99.9% availability and verified recovery",
+            "catalog_analysis": "Existing cluster can be adapted; no replacement service required",
+            "conclusion": "ADAPT",
+            "complementary_scope": "Redundancy components for the existing cluster",
+            "elements": [element],
+            "dimensions": {
+                key: {
+                    "applicable": True,
+                    "conclusion": str(label),
+                    "evidence": "Synthetic acceptance evidence: existing capacity, approved target and planned recovery exercise",
+                }
+                for key, label in planning_assurance.DIMENSIONS.items()
+            },
+        },
+    )
+    planning_assurance.complete_assessment(bruno, assessment)
     submit_plan_revision(revision, bruno, admin)
+    decide_plan_revision(
+        revision,
+        admin,
+        outcome=PlanningDecisionOutcome.APPROVED,
+        decided_on=context.planning_start - timedelta(days=1),
+        opinion="Committee appraised the synthetic integrated assessment",
+        evidence_url="https://sei.example.invalid/decisoes/planejamento-ace-comite",
+        reference="CGTIC-ACE-APRECIACAO",
+        expected_state="APPRAISAL",
+    )
     decide_plan_revision(
         revision,
         admin,
@@ -2532,9 +2661,7 @@ def _seed_work(context: SyntheticContext) -> None:
         start_date=training.planned_end,
         due_date=training.planned_end,
     )
-    _save_reviewed_dependency(
-        actor=admin, predecessor=organization, successor=material, dependency_type="SS"
-    )
+    _save_reviewed_dependency(actor=admin, predecessor=organization, successor=material, dependency_type="SS")
     for predecessor, successor in (
         (organization, ready),
         (material, ready),

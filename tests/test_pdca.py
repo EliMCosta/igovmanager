@@ -45,6 +45,8 @@ def approve(revision, manager, approver):
     revision.refresh_from_db()
     decide_plan_revision(revision, approver, **_decision("PDCA-APROVACAO"))
     revision.refresh_from_db()
+    decide_plan_revision(revision, approver, **_decision("PDCA-APROVACAO-FINAL"))
+    revision.refresh_from_db()
 
 
 def test_baseline_requires_approved_plan_and_internal_campaign_is_covered(planning_case, catalog_factory):
@@ -372,12 +374,26 @@ def test_browser_pdca_journey(planning_case, catalog_factory, live_server, clien
 
 
 def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case, monkeypatch):
+    from core.models import AccessRole, Capability
     from work.models import ProjectStatus, TaskStatus
     from work.planning import create_linked_project
     from work.services import create_task, transition_project, transition_task
 
     manager, approver, _, _, _, _, action = planning_case
+    AccessRole.objects.get(code="PLANNING_WORK_MANAGER_TEST").capabilities.add(
+        Capability.objects.get(code="portfolio.products.read")
+    )
     today = timezone.localdate()
+    action.products.add(
+        m.Product.objects.create(
+            name="Produto da entrega urgente",
+            unit=action.execution_unit,
+            owner=manager,
+            description="Produto existente",
+            purpose="Entrega urgente",
+            expected_results="Continuidade",
+        )
+    )
     project = create_linked_project(
         actor=manager,
         action=action,
@@ -387,6 +403,7 @@ def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case
         manager=manager,
         planned_start=today,
         planned_end=today + timedelta(days=20),
+        products=list(action.products.all()),
     )
     authorization = pdca.request_authorization(
         actor=manager,

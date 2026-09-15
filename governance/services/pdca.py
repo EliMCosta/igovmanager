@@ -246,7 +246,7 @@ def action_authorized(action, *, on_date=None):
         return False
     if approved_revision(revision, today) and approved_revision(revision, on_date):
         return True
-    if revision.state not in {"DRAFT", "RETURNED", "REVIEW"}:
+    if revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}:
         return False
     definition = action_definition(action)
     return any(
@@ -691,7 +691,7 @@ def governance_attention(user, *, cycles, today=None):
     cycle_ids = [cycle.pk for cycle in cycles]
     restricted_ids = [cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)]
     revisions = m.ICTPlanRevision.objects.filter(
-        plan__cycle_id__in=cycle_ids, state__in=["DRAFT", "REVIEW", "RETURNED", "APPROVED"]
+        plan__cycle_id__in=cycle_ids, state__in=["DRAFT", "APPRAISAL", "REVIEW", "RETURNED", "APPROVED"]
     )
     actions = m.PlanningAction.objects.filter(plan_revision__in=revisions)
     internal_actions = (

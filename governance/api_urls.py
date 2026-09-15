@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
 
+from governance import architecture_api
 from governance.api import (
     AccessRoleViewSet,
     ApplicationViewSet,
@@ -85,9 +86,25 @@ from governance.pdca_api import (
     PlanningProposalViewSet,
     PlanningReviewViewSet,
 )
+from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
 from governance.service_management_api import VIEWSETS
 
 router = DefaultRouter()
+for architecture_route, architecture_view in (
+    ("architecture-elements", architecture_api.ArchitectureElementViewSet),
+    ("architecture-relations", architecture_api.ArchitectureRelationViewSet),
+    ("architecture-snapshots", architecture_api.ArchitectureSnapshotViewSet),
+    ("architecture-scenarios", architecture_api.ArchitectureScenarioViewSet),
+    ("architecture-transitions", architecture_api.ArchitectureTransitionViewSet),
+    ("planning-solution-assessments", architecture_api.PlanningSolutionAssessmentViewSet),
+    ("planning-procurement-allocations", architecture_api.PlanningProcurementAllocationViewSet),
+    ("planning-operational-handovers", architecture_api.PlanningOperationalHandoverViewSet),
+):
+    router.register(architecture_route, architecture_view, basename=architecture_route)
+
+for resource, viewset in VALUE_VIEWSETS.items():
+    router.register(f"governance/planning/value/{resource}", viewset, basename=f"planning-value-{resource}")
+
 
 for resource, viewset in VIEWSETS.items():
     router.register(f"service-management/{resource}", viewset, basename=f"service-management-{resource}")

@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load i18n %}{% load govtic %}{% block title %}{{ decision.reference }}{% endblock %}{% block content %}
+{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% url 'management:planning-value-refer' 'decision' decision.pk %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}
 <div class="content-heading"><div><span class="eyebrow text-primary">{{ decision.reference }}</span><h1>{{ decision.title }}</h1><p class="detail-prose">{{ decision.decision_body.name }} · <span class="ui-badge ui-tone-{{ decision.status|status_class }}">{{ decision.get_status_display }}</span></p></div>{% if decision.status != 'IMPLEMENTED' and 'governance.strategy.update' in capabilities %}{% module_link "management:decision-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:decision-edit' decision.pk %}" title="{% translate "Edit Followup" %}" aria-label="{% translate "Edit Followup" %}">{% include "_action_icon.html" with name="edit" label=_("Edit Followup") %}</a>{% endmodule_link %}{% endif %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

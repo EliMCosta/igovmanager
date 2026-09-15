@@ -423,7 +423,8 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert revision.foundation.state == PlanningFoundationState.READY
     assert revision.foundation.need_campaign.state == PlanningNeedCampaignState.CONSOLIDATED
     assert revision.approved_by_id != revision.submitted_by_id
-    assert revision.decisions.get().snapshot_hash == revision.content_hash
+    assert set(revision.decisions.values_list("gate", flat=True)) == {"COMMITTEE_APPRAISAL", "FINAL_DRAFT"}
+    assert all(decision.snapshot_hash == revision.content_hash for decision in revision.decisions.all())
     assert len(revision.snapshot_sha256) == 64
     assert set(revision.snapshot) == {"restricted", "internal", "public"}
     assert revision.snapshot["public"]["objectives"][0]["code"] == "ACE-OBJ-01"

@@ -69,6 +69,10 @@ BRANCHES = {
 }
 
 ITEMS = {
+    "architecture": NavigationItem(
+        "architecture", gettext_lazy("Enterprise architecture"), "management:architecture",
+        "management", icon="topology",
+    ),
     "service-management": NavigationItem(
         "service-management",
         gettext_lazy("Service management"),
@@ -415,6 +419,7 @@ for _service_route in (
     "service-management-create",
     "service-management-detail",
     "service-management-edit",
+    "planning-benefit-review",
 ):
     _route(
         "management",
@@ -488,6 +493,13 @@ _routes(
     "management",
     "planning",
     (
+        "planning-value-list",
+        "planning-value-create",
+        "planning-value-detail",
+        "planning-value-edit",
+        "planning-value-command",
+        "planning-value-refer",
+        "planning-profile",
         "planning-need-disposition",
         "planning-decision-evidence",
         "planning-action-projects",
@@ -939,6 +951,13 @@ _routes(
     ),
 )
 _route("management", "topology", "topology")
+_route("management", "architecture-graph", "architecture")
+_route("management", "planning-handover", "planning", local_item="planning-cycles")
+_route("management", "planning-tactical-create", "planning", local_item="planning-cycles")
+for _architecture_route in ("architecture", "architecture-list", "architecture-create", "architecture-edit", "architecture-detail", "architecture-command", "architecture-capture", "architecture-import", "architecture-export", "architecture-matrices"):
+    _route("management", _architecture_route, "architecture")
+for _assurance_route in ("planning-assurance", "planning-assessment-create", "planning-assessment-edit", "planning-assessment-consolidate", "planning-authority", "planning-allocation-create", "planning-allocation-edit"):
+    _route("management", _assurance_route, "planning", local_item="planning-cycles")
 _route("management", "topology-inventory-list", "topology", gettext_lazy("Topology Inventory"))
 _route("management", "topology-matrix", "topology", gettext_lazy("Consumer matrix × dependence"))
 _route("management", "topology-matrix-export", "topology", gettext_lazy("Export matrix"))

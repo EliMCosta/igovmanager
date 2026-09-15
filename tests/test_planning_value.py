@@ -1,0 +1,703 @@
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+from django.utils import timezone, translation
+from rest_framework.test import APIClient
+
+from governance import models as m
+from governance.services import planning_value as value
+from governance.services.planning import plan_content_issues, plan_payload
+from tests.test_planning import _approve_plan
+from tests.test_planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def english_messages():
+    with translation.override("en"):
+        yield
+
+
+def demand(actor, unit, **overrides):
+    return value.save_record(
+        actor,
+        m.PlanningDemand(),
+        {
+            "unit": unit,
+            "owner": actor,
+            "title": "Reduce citizen waiting time",
+            "category": "SERVICE",
+            "description": "Slow service",
+            "justification": "Citizen access",
+            "expected_outcome": "Reduce turnaround to five days",
+            "visibility": "INTERNAL",
+            **overrides,
+        },
+    )
+
+
+def option(actor, need, **overrides):
+    return value.save_record(
+        actor,
+        m.PlanningSolutionOption(),
+        {
+            "demand": need,
+            "title": "Reuse the existing service",
+            "approach": "REUSE",
+            "description": "Simplify the workflow",
+            "expected_benefit": "Faster access",
+            "risks": "Adoption",
+            "initial_cost": Decimal("100.00"),
+            "annual_running_cost": Decimal("10.00"),
+            "person_days": Decimal("2"),
+            "assumptions": "Two staff days based on a pilot",
+            **overrides,
+        },
+    )
+
+
+def test_goal_and_executing_unit_are_approval_requirements(planning_case):
+    *_, revision, action = planning_case
+    action.goal.indicator_commitments.clear()
+    m.PlanningAction.objects.filter(pk=action.pk).update(execution_unit=None)
+    issues = plan_content_issues(revision)
+    assert any(action.goal.code in issue and "indicator" in issue for issue in issues)
+    assert any(action.code in issue and "unit" in issue for issue in issues)
+
+
+def test_executing_unit_must_be_in_cycle_scope(planning_case, other_unit):
+    _, _, cycle, _, need, _, action = planning_case
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    cycle.covered_units.through.objects.create(planningcycle=cycle, organizationunit=need.unit)
+    action.refresh_from_db()
+    action.execution_unit = other_unit
+    with pytest.raises(ValidationError):
+        action.save()
+
+
+def test_need_identity_and_solution_survive_plan_adoption(planning_case):
+    actor, _, _, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    choice = option(actor, item)
+    value.select_option(actor, item, choice, "Reuse meets the need with lower lifecycle cost")
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    campaign = m.PlanningNeedCampaign.objects.get(foundation=foundation)
+    adopted = value.adopt_demand(actor, item, campaign, "NEW-NEED")
+    assert adopted.inventory_item_id == item.pk
+    assert adopted.solution_snapshot["title"] == choice.title
+    assert value.adopt_demand(actor, item, campaign, "IGNORED").pk == adopted.pk
+    with pytest.raises(ValidationError):
+        value.save_record(actor, choice, {"title": "Rewrite selected option"})
+    newer = option(actor, item, title="New alternative")
+    value.select_option(actor, item, newer, "Revised decision")
+    adopted.refresh_from_db()
+    assert adopted.solution_snapshot["title"] == choice.title
+
+
+def test_solution_and_intake_reject_cross_scope(planning_case, other_unit, user_factory):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    first = demand(actor, original.unit)
+    second = demand(actor, original.unit)
+    choice = option(actor, second)
+    with pytest.raises(ValidationError):
+        value.select_option(actor, first, choice, "Wrong need")
+    outsider = user_factory(role=None)
+    with pytest.raises(PermissionDenied):
+        value.select_option(outsider, second, choice, "No authority")
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    cycle.covered_units.through.objects.create(planningcycle=cycle, organizationunit=original.unit)
+    outside = demand(actor, other_unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    with pytest.raises(ValidationError):
+        value.adopt_demand(
+            actor, outside, m.PlanningNeedCampaign.objects.get(foundation=foundation), "OUTSIDE"
+        )
+
+
+def test_resource_limits_detect_overcommitment_and_reserve_operations(planning_case):
+    actor, _, cycle, _, original, revision, action = planning_case
+    m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).delete()
+    m.PlanningResourceEnvelope.objects.create(
+        plan_revision=revision,
+        unit=original.unit,
+        fiscal_year=action.planned_start.year,
+        available_budget=Decimal("1000.00"),
+        available_person_days=Decimal("10"),
+        operating_person_days=Decimal("8"),
+        assumptions="Reserve ongoing services",
+    )
+    action.estimated_person_days = Decimal("3")
+    action.save()
+    row = value.resource_position(revision)[0]
+    assert row["capacity"] == 2 and row["days_remaining"] == -1
+    assert row["overcommitted"]
+    cycle.template.require_resource_envelopes = True
+    cycle.template.save()
+    assert any("overcommitments" in issue for issue in plan_content_issues(revision))
+
+
+def test_result_requires_approved_relevant_measurement_and_accountable_owner(planning_case, user_factory):
+    actor, _, _, _, need, revision, action = planning_case
+    item = demand(actor, need.unit)
+    m.PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=item)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.PlanningDemand.objects.filter(pk=item.pk).update(state="VERIFY")
+    commitment = action.goal.indicator_commitments.get()
+    measurement = m.IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=revision.start_date,
+        period_end=revision.start_date + timedelta(days=10),
+        actual_value=commitment.target_value,
+        measured_by=actor,
+        notes="Source evidence",
+        evidence_url="https://example.test/evidence",
+    )
+    with pytest.raises(m.IndicatorMeasurement.DoesNotExist):
+        value.review_result(actor, item, measurement, "MET", "Verified adoption")
+    m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
+    unauthorized_owner = user_factory(superuser=True)
+    with pytest.raises(PermissionDenied):
+        value.review_result(unauthorized_owner, item, measurement, "MET", "Other owner")
+    review = value.review_result(actor, item, measurement, "MET", "Verified adoption")
+    item.refresh_from_db()
+    assert item.state == "SATISFIED"
+    assert review.snapshot["target"] == str(commitment.target_value)
+    with pytest.raises(ValidationError):
+        review.save()
+    with pytest.raises(ValidationError):
+        review.delete()
+
+
+def test_procurement_does_not_claim_readiness_without_artifacts(planning_case):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    with pytest.raises(ValidationError):
+        value.save_record(
+            actor,
+            m.PlanningProcurement(),
+            {
+                "demand": item,
+                "title": "Service procurement",
+                "fiscal_year": timezone.localdate().year,
+                "pca_reference": "PCA-01",
+                "dfd_url": "https://example.test/dfd",
+                "external_url": "https://example.test/procurement",
+                "state": "SELECTION",
+            },
+        )
+
+
+def test_new_workspace_and_commands_render(client, planning_case):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    choice = option(actor, item)
+    client.force_login(actor)
+    for kind in ("needs", "streams", "procurements"):
+        assert client.get(reverse("management:planning-value-list", args=[kind])).status_code == 200
+    for kind, pk in (("needs", item.pk), ("options", choice.pk)):
+        assert client.get(reverse("management:planning-value-detail", args=[kind, pk])).status_code == 200
+    for operation in ("select", "adopt", "transition", "review"):
+        assert (
+            client.get(reverse("management:planning-value-command", args=[item.pk, operation])).status_code
+            == 200
+        )
+    assert client.get(reverse("management:planning-value-create", args=["needs"])).status_code == 200
+    assert (
+        client.get(
+            reverse("management:planning-value-create", args=["options"]), {"need": item.pk}
+        ).status_code
+        == 200
+    )
+
+
+def test_api_blocks_forged_state_and_scope(planning_case, user_factory):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    api = APIClient()
+    api.force_authenticate(actor)
+    endpoint = reverse("planning-value-needs-detail", args=[item.pk])
+    result = api.patch(endpoint, {"state": "SATISFIED", "selected_option": None}, format="json")
+    assert result.status_code == 200, result.data
+    item.refresh_from_db()
+    assert item.state == "OPEN"
+    api.force_authenticate(user_factory(role=None))
+    assert api.get(endpoint).status_code == 404
+
+
+def test_plan_export_includes_measurements_and_units(planning_case):
+    *_, revision, action = planning_case
+    payload = plan_payload(revision, public=True)
+    goal = next(row for row in payload["goals"] if row["code"] == action.goal.code)
+    assert goal["indicators"][0]["target"] is not None
+    row = next(row for row in payload["actions"] if row["code"] == action.code)
+    assert row["execution_unit"] == action.execution_unit.code
+    assert row["requesting_units"]
+
+
+def test_inventory_html_writes_and_invalid_input(client, planning_case):
+    actor, _, _, foundation, original, revision, _ = planning_case
+    client.force_login(actor)
+    endpoint = reverse("management:planning-value-create", args=["needs"])
+    assert client.post(endpoint, {"title": "Incomplete"}).status_code == 200
+    response = client.post(
+        endpoint,
+        {
+            "unit": original.unit_id,
+            "owner": actor.pk,
+            "title": "Improve citizen access",
+            "category": "SERVICE",
+            "description": "Long queues",
+            "justification": "Access",
+            "expected_outcome": "Shorter waiting time",
+            "visibility": "INTERNAL",
+        },
+    )
+    assert response.status_code == 302
+    item = m.PlanningDemand.objects.get(title="Improve citizen access")
+    assert item.requester_id == actor.pk
+    for kind in ("resource-envelope", "strategic-reference"):
+        endpoint = reverse("management:planning-content-create", args=[kind, revision.pk])
+        assert client.get(endpoint).status_code == 200
+        assert client.post(endpoint, {}).status_code == 200
+
+
+def test_improvement_referral_is_scoped_idempotent_and_preserves_source(planning_case, user_factory):
+    actor, _, _, _, original, _, _ = planning_case
+    improvement = m.ServiceImprovement.objects.create(
+        title="Reduce delays",
+        owner=actor,
+        unit=original.unit,
+        source_key="value-referral",
+        expected_result="Timely access",
+        due_date=timezone.localdate(),
+    )
+    item = value.refer_source(actor, "improvement", improvement.pk)
+    assert item.source_improvement_id == improvement.pk
+    assert item.visibility == "RESTRICTED"
+    assert value.refer_source(actor, "improvement", improvement.pk).pk == item.pk
+    outsider = user_factory(role=None)
+    assert not value.visible_demands(outsider).filter(pk=item.pk).exists()
+
+
+def test_internal_instrument_cannot_leak_through_public_plan(planning_case):
+    _, _, _, foundation, _, revision, action = planning_case
+    source = m.PlanningGuidingDocument.objects.get(foundation=foundation).document_revision
+    m.GuidingDocument.objects.filter(pk=source.document_id).update(visibility="INTERNAL")
+    source.refresh_from_db()
+    reference = m.PlanningStrategicReference(
+        plan_revision=revision,
+        document_revision=source,
+        instrument="PPA",
+        reference="SECRET-REF",
+        contribution="Internal contribution",
+        visibility="PUBLIC",
+        goal=action.goal,
+    )
+    with pytest.raises(ValidationError):
+        reference.save()
+    reference.visibility = "INTERNAL"
+    reference.save()
+    assert "SECRET-REF" not in str(plan_payload(revision, public=True))
+    assert "SECRET-REF" in str(plan_payload(revision))
+
+
+def test_resource_profile_rejects_unknown_effort_and_unallocated_cost(planning_case):
+    _, _, cycle, _, _, revision, action = planning_case
+    action.estimated_person_days = None
+    action.save()
+    cycle.template.require_resource_envelopes = True
+    cycle.template.save()
+    m.PlanningBudgetItem.objects.filter(plan_revision=revision).update(action=None)
+    issues = plan_content_issues(revision)
+    assert any("person-days" in issue for issue in issues)
+    assert any("every budget item" in issue for issue in issues)
+
+
+def test_closed_need_requires_explicit_reopening(planning_case):
+    actor, _, _, _, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    value.transition_demand(actor, item, "WITHDRAWN", "No longer applicable")
+    with pytest.raises(ValidationError):
+        value.save_record(actor, item, {"expected_outcome": "Changed outcome"})
+    value.transition_demand(actor, item, "OPEN", "New circumstances")
+    assert value.save_record(actor, item, {"expected_outcome": "Changed outcome"}).state == "OPEN"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_browser_need_to_verified_result(planning_case, live_server, client):
+    import json
+    import os
+    import subprocess
+    from pathlib import Path
+
+    if os.environ.get("GOVTIC_PLANNING_BROWSER") != "1":
+        pytest.skip("Enable GOVTIC_PLANNING_BROWSER=1 for the Podman browser journey.")
+    from governance.services.planning import submit_plan_revision
+    from tests.test_planning import _decision
+
+    actor, approver, _, _, need, revision, action = planning_case
+    submit_plan_revision(revision, actor, approver)
+    _approve_plan(revision, approver, **_decision("VALUE-BROWSER"))
+    item = need.inventory_item
+    assert item is not None
+    choice = option(actor, item)
+    from governance.services import planning_assurance
+
+    action.refresh_from_db()
+    handover = planning_assurance.save_handover(
+        actor,
+        m.PlanningOperationalHandover(),
+        {
+            "action": action,
+            "owner": actor,
+            "support": "Service owner",
+            "knowledge": "Operating procedure",
+            "service_levels": "Agreed turnaround",
+            "monitoring": "Approved measurements",
+            "recovery": "Recovery plan",
+            "acceptance": "Delivery accepted by operations",
+        },
+    )
+    planning_assurance.accept_handover(actor, handover)
+    value.transition_demand(actor, item, "VERIFY", "Delivery accepted; verify the outcome")
+    commitment = action.goal.indicator_commitments.get()
+    measurement = m.IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=revision.start_date,
+        period_end=revision.start_date + timedelta(days=10),
+        actual_value=commitment.target_value,
+        measured_by=actor,
+        notes="Evidence",
+        evidence_url="https://example.test/value",
+    )
+    m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
+    from core.models import Role, RoleAssignment
+
+    RoleAssignment.objects.get_or_create(user=actor, role_id=Role.SERVICE_ARCHITECT, unit=None)
+    service = m.Service.objects.create(
+        unit=need.unit,
+        owner=actor,
+        name="Service outcome",
+        service_type="BUSINESS",
+        description="Operational result",
+    )
+    benefit = m.ServiceBenefit.objects.create(
+        unit=need.unit,
+        owner=actor,
+        title="Realized service benefit",
+        service=service,
+        planning_action=action,
+        indicator=commitment.indicator,
+        expected_result="Effective service",
+        due_date=revision.end_date,
+        target_value=commitment.target_value,
+        handover_evidence="Accepted by operations",
+    )
+    client.force_login(actor)
+    payload = {
+        "benefit": reverse("management:service-management-detail", args=["benefits", benefit.pk]),
+        "base": live_server.url,
+        "session": client.session.session_key,
+        "title": item.title,
+        "option": str(choice.pk),
+        "measurement": str(measurement.pk),
+        "detail": reverse("management:planning-value-detail", args=["needs", item.pk]),
+        "select": reverse("management:planning-value-command", args=[item.pk, "select"]),
+        "review": reverse("management:planning-value-command", args=[item.pk, "review"]),
+        "list": reverse("management:planning-value-list", args=["needs"]),
+    }
+    root = Path(__file__).resolve().parents[1]
+    artifacts = Path(os.environ.get("GOVTIC_TEST_ARTIFACTS", root / "test-results")) / "planning-value"
+    artifacts.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        [
+            "podman",
+            "run",
+            "--rm",
+            "-i",
+            "--security-opt",
+            "label=disable",
+            "--network",
+            "host",
+            "-v",
+            f"{root}:/app:ro",
+            "-v",
+            f"{artifacts}:/artifacts",
+            "-w",
+            "/app",
+            "-e",
+            "NODE_PATH=/work/node_modules",
+            os.environ.get("GOVTIC_PLAYWRIGHT_IMAGE", "localhost/govtic-playwright:1.62.1"),
+            "node",
+            "acceptance/planning-value.browser.cjs",
+        ],
+        input=json.dumps(payload),
+        text=True,
+        capture_output=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    item.refresh_from_db()
+    assert item.state == "SATISFIED" and item.selected_option_id == choice.pk
+    assert benefit.result_reviews.get().outcome == "MET"
+
+
+def test_all_committed_outcomes_are_required_to_satisfy_a_need(planning_case):
+    from tests.test_planning import _strategic_content
+
+    actor, _, _, _, need, revision, action = planning_case
+    _, second = _strategic_content(revision, actor, code="SECOND-OUTCOME")
+    # A second action contributes an independently measurable outcome to the same need.
+    second_goal = m.PlanningGoal.objects.create(
+        plan_revision=revision,
+        strategic_objective=second.objective,
+        code="SECOND-GOAL",
+        title="Second outcome",
+        description="Second outcome",
+        target_description="Second target",
+        target_date=revision.end_date,
+        owner=actor,
+    )
+    second_goal.indicator_commitments.add(second)
+    second_action = m.PlanningAction.objects.create(
+        plan_revision=revision,
+        goal=second_goal,
+        code="SECOND-ACTION",
+        title="Second action",
+        description="Independent contribution",
+        owner=actor,
+        execution_unit=need.unit,
+        planned_start=revision.start_date,
+        planned_end=revision.end_date,
+    )
+    second_action.needs.add(need)
+    item = need.inventory_item
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    value.transition_demand(actor, item, "VERIFY", "Assess both outcomes")
+    for index, commitment in enumerate((action.goal.indicator_commitments.get(), second)):
+        measurement = m.IndicatorMeasurement.objects.create(
+            indicator=commitment.indicator,
+            period_start=revision.start_date,
+            period_end=revision.start_date + timedelta(days=10),
+            actual_value=Decimal("100"),
+            measured_by=actor,
+            notes="Evidence",
+            evidence_url="https://example.test/value",
+        )
+        m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
+        value.review_result(actor, item, measurement, "MET", "Verified")
+        item.refresh_from_db()
+        assert item.state == ("VERIFY" if index == 0 else "SATISFIED")
+
+
+def test_new_plan_evidence_clones_without_changing_history(planning_case):
+    from governance.services.planning import clone_annual_cycle, submit_plan_revision
+    from tests.test_planning import _decision
+
+    actor, approver, cycle, foundation, need, revision, action = planning_case
+    m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).delete()
+    m.PlanningResourceEnvelope.objects.create(
+        plan_revision=revision,
+        unit=need.unit,
+        fiscal_year=revision.start_date.year,
+        available_budget=Decimal("200000"),
+        available_person_days=Decimal("100"),
+        assumptions="Funding",
+    )
+    reference = m.PlanningStrategicReference.objects.create(
+        plan_revision=revision,
+        document_revision=m.PlanningGuidingDocument.objects.get(foundation=foundation).document_revision,
+        instrument="PPA",
+        reference="PROGRAM-01",
+        contribution="Aligned",
+        goal=action.goal,
+    )
+    submit_plan_revision(revision, actor, approver)
+    _approve_plan(revision, approver, **_decision("VALUE-CLONE"))
+    revision.refresh_from_db()
+    frozen_hash = revision.snapshot_sha256
+    new_foundation, revisions = clone_annual_cycle(cycle, actor)
+    copied = revisions[0]
+    assert m.PlanningResourceEnvelope.objects.filter(plan_revision=copied).count() == 1
+    copied_reference = m.PlanningStrategicReference.objects.get(plan_revision=copied)
+    assert copied_reference.document_revision_id == reference.document_revision_id
+    assert copied_reference.goal_id != reference.goal_id
+    assert new_foundation.need_campaign.needs.get(code=need.code).inventory_item_id == need.inventory_item_id
+    revision.refresh_from_db()
+    assert revision.snapshot_sha256 == frozen_hash
+
+
+def test_inventory_migration_preserves_approved_snapshots(planning_case):
+    import importlib
+
+    from django.apps import apps
+    from django.db import connection
+
+    from governance.services.planning import clone_annual_cycle, submit_plan_revision
+    from tests.test_planning import _decision
+
+    actor, approver, cycle, foundation, need, revision, _ = planning_case
+    submit_plan_revision(revision, actor, approver)
+    _approve_plan(revision, approver, **_decision("VALUE-MIGRATION"))
+    revision.refresh_from_db()
+    previous_snapshot, previous_hash = revision.snapshot, revision.snapshot_sha256
+    m.PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=None)
+    latest_foundation, _ = clone_annual_cycle(cycle, actor)
+    latest_need = latest_foundation.need_campaign.needs.get(code=need.code)
+    # Seed the latest legacy description before exercising the data migration.
+    m.PlanningNeed.objects.filter(pk=latest_need.pk).update(title="Current business need")
+    migration = importlib.import_module("governance.migrations.0026_existing_needs_inventory")
+    from types import SimpleNamespace
+
+    migration.backfill_inventory(apps, SimpleNamespace(connection=connection))
+    need.refresh_from_db()
+    assert need.inventory_item.state == "PLANNED"
+    assert need.inventory_item.title == "Current business need"
+    latest_need.refresh_from_db()
+    assert latest_need.inventory_item_id == need.inventory_item_id
+    assert need.inventory_item.requester_id == need.requester_id
+    revision.refresh_from_db()
+    assert revision.snapshot == previous_snapshot and revision.snapshot_sha256 == previous_hash
+
+
+def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, other_unit, user_factory):
+    from core.models import AccessRole, CapabilityCode, Role, RoleAssignment
+    from tests.test_planning import _grant_legacy_capability
+
+    manager, _, _, _, original, _, _ = planning_case
+    contributor = user_factory(role=None)
+    role = AccessRole.objects.create(code="VALUE-CONTRIBUTOR", name="Contributor")
+    _grant_legacy_capability(role, CapabilityCode.PLANNING_CONTRIBUTE)
+    RoleAssignment.objects.create(user=contributor, role=role, unit=original.unit)
+    item = demand(contributor, original.unit)
+    assert value.visible_demands(contributor).filter(pk=item.pk).exists()
+    with pytest.raises(PermissionDenied):
+        demand(contributor, other_unit)
+    RoleAssignment.objects.get_or_create(user=manager, role_id=Role.SERVICE_ARCHITECT, unit=None)
+    service = m.Service.objects.create(
+        unit=other_unit,
+        owner=manager,
+        name="Shared service",
+        service_type="BUSINESS",
+        description="Shared delivery",
+    )
+    linked = demand(manager, original.unit, service=service)
+    assert linked.service_id == service.pk
+    with pytest.raises(PermissionDenied):
+        value.save_record(contributor, linked, {"service": None})
+    with pytest.raises(PermissionDenied):
+        value.save_record(contributor, item, {"service": service})
+    choice = option(contributor, item)
+    with pytest.raises(PermissionDenied):
+        value.select_option(contributor, item, choice, "Unauthorized investment decision")
+    managed = demand(manager, original.unit)
+    with pytest.raises(PermissionDenied):
+        value.save_record(contributor, managed, {"owner": contributor})
+    other = demand(manager, other_unit)
+    assert not value.visible_demands(contributor).filter(pk=other.pk).exists()
+    with pytest.raises(ValidationError):
+        value.save_record(manager, choice, {"demand": other})
+
+
+def test_solution_can_be_chosen_after_inventory_approval_and_freezes_with_plan(planning_case):
+    from governance.services.planning import submit_plan_revision
+    from tests.test_planning import _decision
+
+    actor, approver, cycle, _, need, revision, _ = planning_case
+    cycle.template.require_solution_appraisal = True
+    cycle.template.save()
+    m.PlanningDemand.objects.filter(pk=need.inventory_item_id).update(selected_option=None)
+    assert any("solution choice" in issue for issue in plan_content_issues(revision))
+    assert need.state == "ACCEPTED" and need.solution_snapshot == {}
+    selected = option(actor, need.inventory_item)
+    value.select_option(actor, need.inventory_item, selected, "Appraisal after business inventory approval")
+    assert plan_content_issues(revision) == []
+    submit_plan_revision(revision, actor, approver)
+    replacement = option(actor, need.inventory_item, title="Alternative for next revision")
+    value.select_option(actor, need.inventory_item, replacement, "Later decision")
+    _approve_plan(revision, approver, **_decision("LATE-APPRAISAL"))
+    revision.refresh_from_db()
+    need.refresh_from_db()
+    assert need.solution_snapshot == {}
+    assert revision.snapshot["restricted"]["solution_choices"][0]["choice"]["title"] == selected.title
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_intake_creates_one_plan_entry(planning_case):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections, connection
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL is required to exercise row locking.")
+    actor, _, _, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    campaign = m.PlanningNeedCampaign.objects.get(foundation=foundation)
+    barrier = Barrier(2)
+
+    def adopt(index):
+        close_old_connections()
+        try:
+            barrier.wait(timeout=10)
+            return value.adopt_demand(actor, item, campaign, f"CONCURRENT-{index}").pk
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(adopt, range(2)))
+    assert results[0] == results[1]
+    assert m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=item).count() == 1
+
+
+@pytest.mark.parametrize("kind", ["PETI", "PDTI", "CONSOLIDATED"])
+@pytest.mark.parametrize("required", [False, True])
+def test_resource_envelope_gate_obeys_template_for_every_plan_kind(planning_case, kind, required):
+    _, _, cycle, _, _, revision, action = planning_case
+    revision.plan.kind = kind
+    revision.plan.cycle.template.require_resource_envelopes = required
+    m.PlanningResourceEnvelope.objects.filter(plan_revision=revision).delete()
+    m.PlanningAction.objects.filter(pk=action.pk).update(estimated_person_days=None)
+    issues = plan_content_issues(revision)
+    assert any("Estimate the person-days" in issue for issue in issues) is required
+    assert any("Define budget and capacity limits" in issue for issue in issues) is required
+
+
+def test_peti_workspace_exposes_resource_envelope_form(client, planning_case):
+    actor, _, cycle, _, _, revision, _ = planning_case
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="PETI")
+    cycle.template.require_resource_envelopes = True
+    cycle.template.save()
+    client.force_login(actor)
+    result = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]), {
+        "tab": "plan", "section": "resources", "revision": str(revision.pk),
+    })
+    assert result.status_code == 200
+    assert reverse("management:planning-content-create", args=["resource-envelope", revision.pk]) in result.content.decode()
+
+
+def test_legacy_decide_api_accepts_existing_payload_and_rejects_stale_stage(planning_case):
+    from governance.services.planning import submit_plan_revision
+    from tests.test_planning import _decision
+
+    actor, approver, _, _, _, revision, _ = planning_case
+    submit_plan_revision(revision, actor, approver)
+    api = APIClient()
+    api.force_authenticate(approver)
+    url = reverse("ictplanrevision-decide-revision-action", args=[revision.pk])
+    payload = _decision("LEGACY-CLIENT")
+    result = api.post(url, payload, format="json")
+    assert result.status_code == 200, result.data
+    revision.refresh_from_db()
+    assert revision.state == "REVIEW"
+    result = api.post(url, payload | {"expected_state": "APPRAISAL"}, format="json")
+    assert result.status_code == 400
+    revision.refresh_from_db()
+    assert revision.state == "REVIEW"

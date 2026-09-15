@@ -94,6 +94,12 @@ def _user_acts_in_unit(user, unit) -> bool:
 
 
 FIELD_LABELS = {
+    "instrument": gettext_lazy("Instrument"),
+    "execution_unit": gettext_lazy("Executing unit"),
+    "estimated_person_days": gettext_lazy("Estimated person-days"),
+    "available_budget": gettext_lazy("Available budget"),
+    "available_person_days": gettext_lazy("Available person-days"),
+    "operating_person_days": gettext_lazy("Capacity reserved for ongoing operations"),
     "theme": gettext_lazy("Strategic theme"),
     "acceptance_criteria": gettext_lazy("Acceptance criteria"),
     "baseline_progress_percent": gettext_lazy("Initial progress (%)"),
@@ -2640,14 +2646,27 @@ class GLPIConnectionForm(StyledModelForm):
 
 
 class PlanningCycleForm(StyledModelForm):
+    plan_organization = forms.ChoiceField(
+        label=gettext_lazy("Plan organization"),
+        choices=[
+            ("CONSOLIDATED", gettext_lazy("Integrated document")),
+            ("SEPARATE", gettext_lazy("Separate PETI and PDTI")),
+        ],
+        required=False,
+        help_text=gettext_lazy(
+            "Choose one integrated document or separate strategic and tactical plans. "
+            "This can only change before plan revisions or portfolio links exist."
+        ),
+    )
+
     layout_sections = (
         {
             "title": gettext_lazy("Identification"),
-            "fields": ("code", "title", "mode", "scope", "template", "covered_units"),
+            "fields": ("code", "title", "scope", "template", "covered_units"),
         },
         {
             "title": gettext_lazy("Scope and responsibility"),
-            "fields": ("owner", "preparation_body", "inventory_body", "final_body"),
+            "fields": ("owner", "preparation_body", "inventory_body", "appraisal_body", "final_body"),
         },
         {
             "title": gettext_lazy("Monitoring"),
@@ -2660,19 +2679,33 @@ class PlanningCycleForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         if self.instance._state.adding:
             self.initial.setdefault("external_decisions", True)
+            self.fields.pop("plan_organization")
+        else:
+            self.initial["plan_organization"] = self.instance.mode
+            self.layout_sections = (
+                *self.layout_sections,
+                {
+                    "title": gettext_lazy("Plan settings"),
+                    "fields": ("plan_organization",),
+                },
+            )
+            self.fields["plan_organization"].disabled = (
+                self.instance.plans.filter(revisions__isnull=False).exists()
+                or self.instance.plans.filter(management_portfolio__isnull=False).exists()
+            )
 
     class Meta:
         model = PlanningCycle
         fields = [
             "code",
             "title",
-            "mode",
             "scope",
             "template",
             "covered_units",
             "owner",
             "preparation_body",
             "inventory_body",
+            "appraisal_body",
             "final_body",
             "monitoring_cadence",
             "external_decisions",

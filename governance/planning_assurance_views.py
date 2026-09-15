@@ -1,0 +1,318 @@
+"""Planning-team assessment forms and procurement authorization allocations."""
+
+from django import forms
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.translation import gettext as _
+
+from governance import models as m
+from governance.forms import StyledModelForm
+from governance.planning_value_views import CommandForm
+from governance.services import architecture as arch
+from governance.services import planning
+from governance.services import planning_assurance as service
+
+
+def assessment_form(actor, *args, **kwargs):
+    fields = [name for name in arch.editable_fields(m.PlanningSolutionAssessment) if name != "dimensions"]
+    base = forms.modelform_factory(m.PlanningSolutionAssessment, form=StyledModelForm, fields=fields)
+    form_fields = {}
+    for key, label in service.DIMENSIONS.items():
+        form_fields[f"{key}_applicable"] = forms.BooleanField(
+            label=_("Applicable: %(dimension)s") % {"dimension": label}, required=False
+        )
+        form_fields[f"{key}_conclusion"] = forms.CharField(
+            label=_("Conclusion: %(dimension)s") % {"dimension": label},
+            widget=forms.Textarea(attrs={"rows": 2}),
+        )
+        form_fields[f"{key}_evidence"] = forms.CharField(
+            label=_("Evidence or justified non-applicability: %(dimension)s") % {"dimension": label},
+            widget=forms.Textarea(attrs={"rows": 2}),
+        )
+    form = type("IntegratedAssessmentForm", (base,), form_fields)(*args, **kwargs)
+    for name, label in {
+        "plan_revision": _("Plan revision"),
+        "demand": _("Need"),
+        "option": _("Solution option"),
+        "scenario": _("Target scenario"),
+        "conclusion": _("Conclusion"),
+        "comparison_years": _("Comparison horizon (years)"),
+        "elements": _("Architecture elements"),
+        "risks": _("Risks"),
+        "controls": _("Controls"),
+        "continuity_plans": _("Continuity plans"),
+        "projects": _("Projects"),
+    }.items():
+        form.fields[name].label = label
+    for name in ("contracts", "controls"):
+        form.fields[name].description = ""
+    form.layout_sections = [{"title": _("Need, solution and linked evidence"), "fields": fields}] + [
+        {
+            "title": label,
+            "fields": [f"{key}_{name}" for name in ("applicable", "conclusion", "evidence")],
+            "secondary": True,
+        }
+        for key, label in service.DIMENSIONS.items()
+    ]
+    for field in form.fields.values():
+        if hasattr(field, "queryset"):
+            field.queryset = service.related(actor, field.queryset.model)
+    for key in service.DIMENSIONS:
+        previous = form.instance.dimensions.get(key, {})
+        for name in ("applicable", "conclusion", "evidence"):
+            form.initial[f"{key}_{name}"] = previous.get(name, True if name == "applicable" else "")
+    return form
+
+
+@login_required
+def workspace(request, pk):
+    revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=pk)
+    arch.require_module("planning-cycles")
+    assessments = service.visible_assessments(request.user).filter(plan_revision=revision)
+    rows = [
+        {
+            "item": item,
+            "dimensions": [
+                (service.DIMENSIONS[key], value)
+                for key, value in item.dimensions.items()
+                if key in service.DIMENSIONS
+            ],
+            "issues": service.assessment_issues(item, current=True),
+        }
+        for item in assessments
+    ]
+    required_needs = (
+        service.related(request.user, m.PlanningDemand)
+        .filter(plan_entries__planning_actions__plan_revision=revision)
+        .distinct()
+    )
+    missing_assessments = required_needs.exclude(pk__in=assessments.values("demand_id")).count()
+    return render(
+        request,
+        "management/planning_assurance.html",
+        {
+            "metrics": {
+                "pending": missing_assessments + sum(bool(row["issues"]) for row in rows),
+                "blocked": sum(
+                    bool(service.procurement_issues(record))
+                    for record in service.related(request.user, m.PlanningProcurement)
+                    .filter(demand__plan_entries__planning_actions__plan_revision=revision)
+                    .exclude(state__in=["CONTRACTED", "CANCELLED"])
+                    .distinct()
+                ),
+                "outdated": sum(
+                    not arch.is_current(element)
+                    for element in arch.visible(request.user, m.ArchitectureElement)
+                    .filter(planningsolutionassessment__plan_revision=revision)
+                    .distinct()
+                ),
+                "outcomes": service.related(request.user, m.PlanningDemand)
+                .filter(plan_entries__planning_actions__plan_revision=revision)
+                .exclude(state__in=["SATISFIED", "WITHDRAWN"])
+                .distinct()
+                .count(),
+            },
+            "title": _("Integrated solution assessment"),
+            "revision": revision,
+            "rows": rows,
+            "issues": service.plan_issues(revision),
+            "editable": revision.state in {"DRAFT", "RETURNED"},
+            "scenarios": arch.visible(request.user, m.ArchitectureScenario).filter(plan_revision=revision),
+            "actions": service.related(request.user, m.PlanningAction).filter(plan_revision=revision),
+        },
+    )
+
+
+@login_required
+def handover(request, pk):
+    action = get_object_or_404(service.related(request.user, m.PlanningAction), pk=pk)
+    existing = m.PlanningOperationalHandover.objects.filter(action=action).first()
+    instance = (
+        get_object_or_404(service.related(request.user, m.PlanningOperationalHandover), pk=existing.pk)
+        if existing
+        else m.PlanningOperationalHandover(action=action, owner=request.user)
+    )
+    form_class = forms.modelform_factory(
+        m.PlanningOperationalHandover,
+        form=StyledModelForm,
+        fields=arch.editable_fields(m.PlanningOperationalHandover),
+    )
+    form = form_class(request.POST or None, instance=instance)
+    for field in form.fields.values():
+        if hasattr(field, "queryset"):
+            field.queryset = service.related(request.user, field.queryset.model)
+    form.fields["action"].disabled = True
+    if instance.accepted_at:
+        for field in form.fields.values():
+            field.disabled = True
+    if request.method == "POST" and form.is_valid():
+        try:
+            if request.POST.get("accept"):
+                if instance._state.adding:
+                    raise ValidationError(_("Save the handover before the operational owner accepts it."))
+                service.accept_handover(request.user, instance)
+            else:
+                service.save_handover(request.user, instance, form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-handover", pk=action.pk)
+    return render(
+        request,
+        "management/planning_handover.html",
+        {
+            "form": form,
+            "record": instance,
+            "saved": not instance._state.adding,
+            "title": _("Operational handover"),
+            "action": action,
+        },
+    )
+
+
+@login_required
+def edit(request, revision_pk, pk=None):
+    revision = get_object_or_404(arch.related(request.user, m.ICTPlanRevision), pk=revision_pk)
+    service.team(request.user, revision)
+    service.editable(revision)
+    item = (
+        get_object_or_404(service.visible_assessments(request.user), pk=pk, plan_revision=revision)
+        if pk
+        else m.PlanningSolutionAssessment(plan_revision=revision)
+    )
+    form = assessment_form(request.user, request.POST or None, instance=item)
+    form.fields["plan_revision"].disabled = True
+    form.initial["plan_revision"] = revision.pk
+    if request.method == "POST" and form.is_valid():
+        values = form.cleaned_data.copy()
+        values["dimensions"] = {
+            key: {name: values.pop(f"{key}_{name}") for name in ("applicable", "conclusion", "evidence")}
+            for key in service.DIMENSIONS
+        }
+        try:
+            item = service.save_assessment(request.user, item, values)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-assurance", pk=revision.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": _("Assess solution and alternatives"),
+            "form": form,
+            "cancel_url": reverse("management:planning-assurance", args=[revision.pk]),
+        },
+    )
+
+
+@login_required
+def consolidate(request, pk):
+    from django.views.decorators.http import require_POST
+
+    @require_POST
+    def execute(request):
+        item = get_object_or_404(service.visible_assessments(request.user), pk=pk)
+        from django.contrib import messages
+
+        try:
+            service.complete_assessment(request.user, item)
+        except ValidationError as exc:
+            messages.error(request, " · ".join(exc.messages))
+        return redirect("management:planning-assurance", pk=item.plan_revision_id)
+
+    return execute(request)
+
+
+@login_required
+def allocation(request, procurement_pk, pk=None):
+    procurement = get_object_or_404(service.related(request.user, m.PlanningProcurement), pk=procurement_pk)
+    model = m.PlanningProcurementAllocation
+    item = get_object_or_404(model, pk=pk, procurement=procurement) if pk else model(procurement=procurement)
+    form_class = forms.modelform_factory(model, form=StyledModelForm, fields=arch.editable_fields(model))
+    form = form_class(request.POST or None, instance=item)
+    for field in form.fields.values():
+        if hasattr(field, "queryset"):
+            field.queryset = service.related(request.user, field.queryset.model)
+    form.fields["procurement"].disabled = True
+    form.initial["procurement"] = procurement.pk
+    if request.method == "POST" and form.is_valid():
+        try:
+            service.save_allocation(request.user, item, form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-value-detail", kind="procurements", pk=procurement.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": _("Allocate approved procurement scope"),
+            "form": form,
+            "cancel_url": reverse("management:planning-value-detail", args=["procurements", procurement.pk]),
+        },
+    )
+
+
+@login_required
+def authority(request, pk):
+    plan = get_object_or_404(
+        m.ICTPlan.objects.filter(cycle__in=planning.scoped_planning_cycles(request.user)), pk=pk
+    )
+    planning.ensure_cycle_manager(request.user, plan.cycle)
+
+    class AuthorityForm(CommandForm):
+        body = forms.ModelChoiceField(
+            label=_("Final approving authority"), queryset=service.related(request.user, m.GovernanceBody)
+        )
+
+    form = AuthorityForm(request.POST or None, initial={"body": plan.approval_body_id})
+    if request.method == "POST" and form.is_valid():
+        try:
+            service.configure_authority(request.user, plan, form.cleaned_data["body"])
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-cycle-detail", pk=plan.cycle_id)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "title": _("Plan approval authority"),
+            "form": form,
+            "cancel_url": reverse("management:planning-cycle-detail", args=[plan.cycle_id]),
+        },
+    )
+
+
+@login_required
+def tactical(request, pk):
+    cycle = get_object_or_404(planning.scoped_planning_cycles(request.user), pk=pk)
+    planning.ensure_cycle_manager(request.user, cycle, action="create")
+
+    class TacticalForm(CommandForm):
+        code = forms.CharField(label=_("Plan code"), max_length=60)
+        title = forms.CharField(label=_("Title"), max_length=255)
+        body = forms.ModelChoiceField(
+            label=_("Final approving authority"), queryset=service.related(request.user, m.GovernanceBody)
+        )
+
+    form = TacticalForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            service.create_tactical_plan(request.user, cycle, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("management:planning-cycle-detail", pk=cycle.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": _("Additional tactical plan"),
+            "cancel_url": reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        },
+    )

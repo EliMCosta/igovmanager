@@ -1192,6 +1192,7 @@ def planning_action_project_create(request, pk):
         "planned_start": action.planned_start,
         "planned_end": action.planned_end,
         "products": action.products.values_list("pk", flat=True),
+        "services": action.services.values_list("pk", flat=True),
     }
     oei_ids = list(
         action.goal.strategic_objective.institutional_alignments.values_list(
@@ -1222,7 +1223,7 @@ def planning_action_project_create(request, pk):
         if selected_unit or form.fields["unit"].required and len(candidates) == 1:
             form.initial["unit"] = (selected_unit or candidates[0]).pk
         form.initial["products"] = list(
-            form.fields["products"].queryset.filter(pk__in=initial["products"]).values_list("pk", flat=True)
+            form.catalog_item_fields["products"].queryset.filter(pk__in=initial["products"]).values_list("pk", flat=True)
         )
         if (
             initial.get("institutional_objective")

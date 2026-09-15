@@ -312,6 +312,9 @@ def detail(request, kind, pk):
             request.user, services.CAPABILITIES[model], "update", unit_id=str(obj.unit_id)
         )
     )
+    from governance.models import PlanningResultReview
+    from governance.services.planning_value import visible as visible_value
+
     return render(
         request,
         "management/service_management_detail.html",
@@ -319,6 +322,9 @@ def detail(request, kind, pk):
             "title": title,
             "record": obj,
             "history": history,
+            "result_reviews": visible_value(request.user, PlanningResultReview).filter(benefit=obj)
+            if kind == "benefits"
+            else [],
             "operational_context": operational_context,
             "can_create_change": kind == "operations"
             and obj.kind in {"PROBLEM", "REQUEST"}

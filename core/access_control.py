@@ -100,7 +100,7 @@ VIEWER_READ_CAPABILITIES = {
         "PUBLICATION",
         "COMPLIANCE",
     }
-    and code not in {CapabilityCode.COMPLIANCE_ASSURANCE_READ, CapabilityCode.PRODUCTS_MANAGE}
+    and code not in {CapabilityCode.COMPLIANCE_ASSURANCE_READ, CapabilityCode.PRODUCTS_MANAGE, CapabilityCode.ARCHITECTURE_MANAGE, CapabilityCode.ARCHITECTURE_REVIEW}
 }
 
 PROTECTED_ROLE_DEFINITIONS = {
@@ -158,6 +158,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         gettext_lazy("Service Architect"),
         gettext_lazy("Maintains the technical catalogue, topology and operational analysis."),
         {
+            CapabilityCode.ARCHITECTURE_MANAGE,
+            CapabilityCode.ARCHITECTURE_REVIEW,
             CapabilityCode.SERVICES_MANAGE,
             CapabilityCode.APPLICATIONS_MANAGE,
             CapabilityCode.CONFIGURATION_ITEMS_MANAGE,

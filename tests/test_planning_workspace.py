@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
-from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
 from governance.models import (
     PlanningBudgetItem,
     PlanningNeed,
@@ -18,7 +18,6 @@ from governance.models import (
 from governance.services.planning import (
     close_need_campaign,
     consolidate_need_campaign,
-    decide_plan_revision,
     ensure_need_alignment_editor,
     ensure_need_campaign_collecting,
     plan_content_issues,
@@ -28,6 +27,7 @@ from governance.services.planning import (
     triage_need,
 )
 from tests.test_planning import (
+    _approve_plan,
     _approved_foundation,
     _cycle,
     _decision,
@@ -57,13 +57,17 @@ def _grant_work_management(user) -> None:
 
 @pytest.fixture
 def planning_case(unit, user_factory):
-    from governance.models import PlanningTemplate
+    from governance.models import PlanningTemplate, RiskPolicy
 
     PlanningTemplate.objects.get_or_create(
         code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
     )
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
+    RiskPolicy.objects.get_or_create(
+        version=1,
+        defaults={"state": "APPROVED", "approved_by": approver, "approved_at": timezone.now()},
+    )
     _grant_work_management(manager)
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
@@ -158,7 +162,7 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
     revision.save()
     assert plan_content_issues(revision) == []
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-WORKSPACE"))
+    _approve_plan(revision, approver, **_decision("ATA-WORKSPACE"))
     revision.refresh_from_db()
     assert revision.snapshot["restricted"]["need_dispositions"][0]["state"] == "INCLUDED"
     assert (
@@ -228,6 +232,23 @@ def test_workspace_six_tabs_and_every_content_group_is_reachable(client, plannin
         reverse("management:planning-content-create", args=["action", revision.pk]), {"goal": action.goal_id}
     )
     assert str(response.context["form"]["goal"].value()) == str(action.goal_id)
+
+
+@pytest.mark.django_db
+def test_plan_publication_preparation_uses_editor_permissions(client, planning_case):
+    from core.permissions import has_action_capability
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state="APPROVED")
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    client.force_login(manager)
+    url = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    assert not client.get(url, {"tab": "versions"}).context["can_publish"]
+    RoleAssignment.objects.create(user=manager, role_id=Role.EDITOR, unit=None)
+    assert not has_action_capability(manager, CapabilityCode.PUBLICATIONS_PREPARE, "publish", unit_id="")
+    response = client.get(url, {"tab": "versions"})
+    assert response.context["can_publish"]
+    assert reverse("management:publication-prepare", args=["PLAN", revision.plan_id]) in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -304,7 +325,7 @@ def test_default_legacy_workspace_preserves_approved_foundation(client, planning
 def test_linked_projects_are_operational_idempotent_and_scope_checked(client, planning_case, user_factory):
     manager, approver, _, _, _, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-LINK"))
+    _approve_plan(revision, approver, **_decision("ATA-LINK"))
     revision.refresh_from_db()
     snapshot = revision.snapshot
     project = create_linked_project(
@@ -341,7 +362,7 @@ def test_linked_projects_are_operational_idempotent_and_scope_checked(client, pl
 def test_monitoring_lists_pending_items_and_edits_existing_updates(client, planning_case):
     manager, approver, _, _, _, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ATA-MONITOR"))
+    _approve_plan(revision, approver, **_decision("ATA-MONITOR"))
     period = revision.monitoring_periods.first()
     client.force_login(manager)
     result = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
@@ -407,6 +428,8 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     from governance.services.planning import generate_plan_artifacts
 
     manager, approver, source_cycle, foundation, _, source_revision, source_action = planning_case
+    RoleAssignment.objects.get_or_create(user=manager, role_id=Role.EDITOR, unit=None)
+    RoleAssignment.objects.get_or_create(user=approver, role_id=Role.PUBLISHER, unit=None)
     client.force_login(manager)
     manager_session = client.session.session_key
     from django.test import Client
@@ -418,7 +441,12 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
 
     document_source = PlanningGuidingDocument.objects.get(foundation=foundation)
     today = timezone.localdate()
+    import base64
+
+    from tests.test_planning import _blank_pdf
+
     payload = {
+        "decisionPdf": base64.b64encode(_blank_pdf().read()).decode(),
         "base": live_server.url,
         "managerSession": manager_session,
         "approverSession": approver_session,
@@ -566,7 +594,7 @@ def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(plann
         planned_end=action.planned_end,
     )
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("ANUAL"))
+    _approve_plan(revision, approver, **_decision("ANUAL"))
     revision.refresh_from_db()
     frozen_hash = revision.content_hash
     _, revisions = clone_annual_cycle(cycle, manager)
@@ -951,13 +979,15 @@ def test_planning_project_unit_is_selected_only_when_unambiguous(client, plannin
     response = client.get(url)
     form = response.context["form"]
     assert not form["unit"].value()
-    assert list(form["products"].value()) == [product.pk]
+    assert [item["id"] for item in form.fields["version_links"].widget.items if item["item_only"]] == [
+        str(product.pk)
+    ]
     assert "Criar e vincular projeto" in response.content.decode()
     membership.objects.filter(planningcycle=cycle, organizationunit=other_unit).delete()
     assert str(client.get(url).context["form"]["unit"].value()) == str(unit.pk)
     posted = client.post(url, {"title": "Minha escolha", "unit": "", "products": []})
     assert not posted.context["form"]["unit"].value()
-    assert not posted.context["form"]["products"].value()
+    assert not any(item["item_only"] for item in posted.context["form"].fields["version_links"].widget.items)
 
 
 @pytest.mark.django_db

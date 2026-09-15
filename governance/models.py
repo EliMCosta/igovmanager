@@ -1393,6 +1393,12 @@ class ICTPlanKind(models.TextChoices):
 
 
 class PlanningTemplate(TimeStampedUUIDModel):
+    require_solution_appraisal = models.BooleanField(
+        gettext_lazy("Require a documented solution choice"), default=False
+    )
+    require_resource_envelopes = models.BooleanField(
+        gettext_lazy("Require annual budget and capacity limits"), default=False
+    )
     code = models.CharField(max_length=40, unique=True, verbose_name=gettext_lazy("Code"))
     name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
     description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
@@ -1490,14 +1496,21 @@ class PlanningTeamRole(models.TextChoices):
 
 
 class PlanningCycle(TimeStampedUUIDModel):
+    appraisal_body = models.ForeignKey(
+        "GovernanceBody", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="appraised_planning_cycles", verbose_name=gettext_lazy("Committee appraising the draft"),
+    )
     external_decisions = models.BooleanField(
-        gettext_lazy("External deliberations documented by IT"), default=False
+        gettext_lazy("External deliberations documented by IT"), default=True
     )
     code = models.CharField(max_length=40, unique=True, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
     mode = models.CharField(
-        max_length=16, choices=PlanningMode.choices, verbose_name=gettext_lazy("Modality")
+        max_length=16,
+        choices=PlanningMode.choices,
+        default=PlanningMode.CONSOLIDATED,
+        verbose_name=gettext_lazy("Modality"),
     )
     scope = models.CharField(
         max_length=20, choices=PlanningScope.choices, verbose_name=gettext_lazy("Coverage")
@@ -2151,6 +2164,15 @@ class PlanningNeedState(models.TextChoices):
 
 
 class PlanningNeed(TimeStampedUUIDModel):
+    inventory_item = models.ForeignKey(
+        "governance.PlanningDemand",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="plan_entries",
+    )
+    solution_snapshot = models.JSONField(default=dict, blank=True, editable=False)
     products = models.ManyToManyField(
         Product, blank=True, related_name="planningneeds", verbose_name=gettext_lazy("Products")
     )
@@ -2269,6 +2291,8 @@ class PlanningNeed(TimeStampedUUIDModel):
             }:
                 frozen = (
                     "campaign_id",
+                    "inventory_item_id",
+                    "solution_snapshot",
                     "code",
                     "unit_id",
                     "requester_id",
@@ -2541,6 +2565,10 @@ class PlanningNeedScore(TimeStampedUUIDModel):
 
 
 class ICTPlan(TimeStampedUUIDModel):
+    approval_body = models.ForeignKey(
+        "GovernanceBody", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="authorized_plans", verbose_name=gettext_lazy("Authority approving this plan"),
+    )
     cycle = models.ForeignKey(
         PlanningCycle, on_delete=models.PROTECT, related_name="plans", verbose_name=gettext_lazy("Cycle")
     )
@@ -2562,7 +2590,7 @@ class ICTPlan(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("IT plans")
         ordering = ["cycle", "kind"]
         constraints = [
-            models.UniqueConstraint(fields=["cycle", "kind"], name="uniq_cycle_plan_kind"),
+            models.UniqueConstraint(fields=["cycle", "kind"], condition=~models.Q(kind=ICTPlanKind.PDTI), name="uniq_cycle_plan_kind"),
             models.UniqueConstraint(fields=["cycle", "code"], name="uniq_cycle_plan_code"),
         ]
 
@@ -2599,8 +2627,9 @@ class ICTPlan(TimeStampedUUIDModel):
 
 
 class ICTPlanRevisionState(models.TextChoices):
+    APPRAISAL = "APPRAISAL", gettext_lazy("Committee appraisal")
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In deliberation")
+    REVIEW = "REVIEW", gettext_lazy("Awaiting final approval")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
@@ -2759,6 +2788,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 condition=models.Q(
                     state__in=[
                         ICTPlanRevisionState.DRAFT,
+                        ICTPlanRevisionState.APPRAISAL,
                         ICTPlanRevisionState.REVIEW,
                         ICTPlanRevisionState.RETURNED,
                     ]
@@ -2847,7 +2877,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Approved reviews are immutable."))
             if (
                 previous
-                and previous.state == ICTPlanRevisionState.REVIEW
+                and previous.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
                 and any(
                     getattr(previous, field) != getattr(self, field)
                     for field in (
@@ -3480,6 +3510,29 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
+    strategic_action = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="tactical_actions", verbose_name=gettext_lazy("Strategic action authorizing this detail"),
+    )
+    preliminary_analysis = models.TextField(gettext_lazy("Preliminary reuse and feasibility analysis"), blank=True)
+    monitoring_method = models.TextField(gettext_lazy("Monitoring sources and evaluation schedule"), blank=True)
+    handover_requirements = models.TextField(gettext_lazy("Operational ownership, support and recovery requirements"), blank=True)
+    estimated_person_days = models.DecimalField(
+        gettext_lazy("Estimated person-days"),
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+    )
+    execution_unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="executed_planning_actions",
+        verbose_name=gettext_lazy("Executing unit"),
+    )
     products = models.ManyToManyField(
         Product, blank=True, related_name="planningactions", verbose_name=gettext_lazy("Products")
     )
@@ -3569,6 +3622,20 @@ class PlanningAction(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
+        if self.strategic_action_id and (
+            self.plan_revision.plan.kind != ICTPlanKind.PDTI
+            or self.strategic_action.plan_revision_id != self.plan_revision.strategic_plan_revision_id
+        ):
+            raise ValidationError({"strategic_action": gettext("Select a macro action from the authorizing strategic revision.")})
+        if self.execution_unit_id:
+            cycle = self.plan_revision.plan.cycle
+            if not self.execution_unit.active or (
+                cycle.scope != PlanningScope.INSTITUTIONAL
+                and not cycle.covered_units.filter(pk=self.execution_unit_id).exists()
+            ):
+                raise ValidationError(
+                    {"execution_unit": gettext("Select an active executing unit within the cycle scope.")}
+                )
         if self.annex_id:
             visibility_levels = {"PUBLIC": 0, "INTERNAL": 1, "RESTRICTED": 2}
             if self.annex.plan_revision_id != self.plan_revision_id:
@@ -3863,6 +3930,7 @@ class PlanningPlanSection(ICTPlanRevisionContent):
 
 
 class PlanningGate(models.TextChoices):
+    COMMITTEE_APPRAISAL = "COMMITTEE_APPRAISAL", gettext_lazy("Committee appraisal")
     WORK_PLAN = "WORK_PLAN", gettext_lazy("Work plan")
     NEEDS_INVENTORY = "NEEDS_INVENTORY", gettext_lazy("Inventory of needs")
     FINAL_DRAFT = "FINAL_DRAFT", gettext_lazy("Final draft")
@@ -8091,6 +8159,25 @@ from governance.pdca_models import (  # noqa: E402, F401
     PlanningManagementReview,
 )
 
+from .architecture_models import (  # noqa: E402, F401
+    ArchitectureElement,
+    ArchitectureRelation,
+    ArchitectureScenario,
+    ArchitectureSnapshot,
+    ArchitectureTransition,
+    PlanningOperationalHandover,
+    PlanningProcurementAllocation,
+    PlanningSolutionAssessment,
+)
+from .planning_value_models import (  # noqa: E402, F401
+    PlanningDemand,
+    PlanningProcurement,
+    PlanningResourceEnvelope,
+    PlanningResultReview,
+    PlanningSolutionOption,
+    PlanningStrategicReference,
+    ValueStream,
+)
 from .release_models import (  # noqa: E402, F401
     DeploymentState,
     DeploymentTarget,
