@@ -17,3 +17,5 @@ backups/
 /secure-controls-framework-scf-*.csv
 refs/
 locale/**/*.mo
+
+/performance-results/

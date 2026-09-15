@@ -6,21 +6,24 @@ This guide describes where data enters, is validated, persisted, and consumed. I
 
 ```mermaid
 flowchart LR
-    U[Authenticated user / API client] -->|Form, JSON, or upload| W[Django web]
-    C[Citizen] -->|Public query| N[Nginx]
-    N --> W
+    U[Authenticated user / API client] -->|HTTPS form, JSON, or upload| E[HTTPS entry point]
+    C[Citizen] -->|HTTPS public query| E
+    E --> N[GovTIC Nginx]
+    N -->|HTTP| W[Django web]
     W <-->|Identity and groups| L[LDAP]
     W <-->|Data and queue| DB[(PostgreSQL)]
     W <-->|Authorized files| F[(Private media)]
     K[Django worker] <-->|Jobs, data, and results| DB
     K <-->|Evidence and generated files| F
     K <-->|Synchronization| G[GLPI]
-    G -->|Signed webhook| W
+    G -->|HTTPS signed webhook| E
     K -->|Notifications| S[SMTP]
     N -->|CSS, JavaScript, and images| A[(Static files)]
 ```
 
-Production traffic enters through the proxy. Web and worker share the database and private media but run separately. Scheduling is part of the worker. Static assets are public; evidence, attachments, and private reports are served only through authorized routes. Database and private media form one recovery set.
+Production traffic, including authenticated requests and webhooks, enters through the proxy. The HTTPS entry point is a logical boundary: with corporate TLS termination it is the external proxy forwarding HTTP to GovTIC Nginx; with local termination it is GovTIC Nginx itself. Both paths forward HTTP to Django. See [deployment and network boundaries](architecture.md#deployment-and-network-boundaries).
+
+Web and worker share the database and private media but run separately. Scheduling is part of the worker. Static assets are public; evidence, attachments, and private reports are served only through authorized routes. Database and private media form one recovery set.
 
 ## Management request
 

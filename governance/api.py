@@ -1228,11 +1228,20 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     def configure_authority(self, request, pk=None):
         from governance.planning_value_api import run
         from governance.services import planning_assurance
+
         class Authority(serializers.Serializer):
-            body = serializers.PrimaryKeyRelatedField(queryset=planning_assurance.related(request.user, GovernanceBody))
+            body = serializers.PrimaryKeyRelatedField(
+                queryset=planning_assurance.related(request.user, GovernanceBody)
+            )
+
         command = Authority(data=request.data)
         command.is_valid(raise_exception=True)
-        item = run(planning_assurance.configure_authority, request.user, self.get_object(), command.validated_data["body"])
+        item = run(
+            planning_assurance.configure_authority,
+            request.user,
+            self.get_object(),
+            command.validated_data["body"],
+        )
         return response.Response(self.get_serializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="record-history")

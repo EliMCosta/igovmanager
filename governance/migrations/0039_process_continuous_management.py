@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("governance", "0038_process_apqc_classification"),
     ]
@@ -45,9 +44,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="processcycle",
             name="priority_reason",
-            field=models.TextField(
-                blank=True, verbose_name="Priority rationale and strategic contribution"
-            ),
+            field=models.TextField(blank=True, verbose_name="Priority rationale and strategic contribution"),
         ),
         migrations.AddField(
             model_name="processcycle",

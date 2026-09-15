@@ -63,9 +63,7 @@ def task_columns(request, tasks):
         for task in cards:
             task_capabilities = capabilities(request.user, task, grouped)
             task.transitions = task_capabilities["transitions"]
-            task.board_actions = [
-                (a, ACTION_LABELS[a]) for a in task_capabilities["actions"]
-            ]
+            task.board_actions = [(a, ACTION_LABELS[a]) for a in task_capabilities["actions"]]
         query = request.GET.copy()
         query[parameter] = str(page + 1)
         columns.append(

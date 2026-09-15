@@ -244,10 +244,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
     decisions_open = decision_metrics["open"]
     decisions_overdue = decision_metrics["overdue"]
-    decisions = _bounded_records(
-        decision_queryset.select_related("unit", "owner", "decision_body"),
-        decision_priority_filter,
-        ordering=(F("due_date").asc(nulls_last=True), "reference", "title"),
+    decisions = (
+        _bounded_records(
+            decision_queryset.select_related("unit", "owner", "decision_body"),
+            decision_priority_filter,
+            ordering=(F("due_date").asc(nulls_last=True), "reference", "title"),
+        )
+        if decisions_open
+        else []
     )
 
     risk_queryset = _scoped(
@@ -304,15 +308,21 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "NO_DATA",
         ]
     )
-    indicators = _bounded_records(
-        indicator_queryset.select_related("unit", "owner", "unit_of_measure"),
-        indicator_priority_filter,
-        ordering=(
-            "_dashboard_urgency",
-            F("_dashboard_period_end").asc(nulls_last=True),
-            "code",
-            "name",
-        ),
+    indicators = (
+        _bounded_records(
+            indicator_queryset.select_related("unit", "owner", "unit_of_measure"),
+            indicator_priority_filter,
+            ordering=(
+                "_dashboard_urgency",
+                F("_dashboard_period_end").asc(nulls_last=True),
+                "code",
+                "name",
+            ),
+        )
+        if indicator_counts[MeasurementResult.WARNING]
+        + indicator_counts[MeasurementResult.MISSED]
+        + indicator_counts["NO_DATA"]
+        else []
     )
     indicators_without_data = indicator_counts["NO_DATA"]
     indicators_attention = (
@@ -331,10 +341,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         )
     )
     changes_waiting = change_queryset.filter(status=ChangeStatus.ASSESSED).count()
-    changes = _bounded_records(
-        change_queryset.select_related("unit", "owner", "change_type"),
-        Q(status=ChangeStatus.ASSESSED),
-        ordering=("_dashboard_urgency", "planned_start", "external_reference", "title"),
+    changes = (
+        _bounded_records(
+            change_queryset.select_related("unit", "owner", "change_type"),
+            Q(status=ChangeStatus.ASSESSED),
+            ordering=("_dashboard_urgency", "planned_start", "external_reference", "title"),
+        )
+        if changes_waiting
+        else []
     )
 
     plan_queryset = _scoped(
@@ -362,10 +376,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     active_plan_count = plan_metrics["active"]
     attention_plan_count = plan_metrics["attention"]
     plan_candidates = plan_attention_filter | Q(next_review__lte=horizon)
-    plans = _bounded_records(
-        plan_queryset.select_related("unit", "owner", "service", "process", "strategy"),
-        plan_candidates,
-        ordering=("_dashboard_urgency", "next_review", "code", "title"),
+    plans = (
+        _bounded_records(
+            plan_queryset.select_related("unit", "owner", "service", "process", "strategy"),
+            plan_candidates,
+            ordering=("_dashboard_urgency", "next_review", "code", "title"),
+        )
+        if active_plan_count
+        else []
     )
 
     service_queryset = _scoped(
@@ -440,10 +458,14 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     contract_candidates = active_contract_queryset.select_related("unit", "supplier").prefetch_related(
         "assignments"
     )
-    action_contracts = _bounded_records(
-        contract_candidates,
-        Q(_dashboard_renewal_state__in=CONTRACT_ACTION_STATES),
-        ordering=(F("current_end_date").asc(nulls_last=True), "number", "year"),
+    action_contracts = (
+        _bounded_records(
+            contract_candidates,
+            Q(_dashboard_renewal_state__in=CONTRACT_ACTION_STATES),
+            ordering=(F("current_end_date").asc(nulls_last=True), "number", "year"),
+        )
+        if sum(renewal_counts[state] for state in CONTRACT_ACTION_STATES)
+        else []
     )
     current_value = contract_metrics["portfolio_value"]
 

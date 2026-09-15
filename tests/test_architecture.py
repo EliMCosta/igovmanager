@@ -255,20 +255,29 @@ def test_repository_definition_queries_do_not_grow_per_element(architect, unit, 
     assert result["pending"] == 0
 
 
-def test_bulk_definitions_preserve_canonical_content_and_detect_source_changes(user_factory, unit, django_assert_num_queries):
+def test_bulk_definitions_preserve_canonical_content_and_detect_source_changes(
+    user_factory, unit, django_assert_num_queries
+):
     actor = user_factory(superuser=True)
     service = m.Service.objects.create(
         name="Canonical service", service_type="BUSINESS", unit=unit, owner=actor, description="Original"
     )
     node = m.TopologyNode.objects.get(service=service)
     item = m.ArchitectureElement.objects.create(
-        unit=unit, owner=actor, title="Catalog resource", code="RESOURCE", kind="RESOURCE",
-        resource=node, description="Canonical service", source_evidence="Catalog owner confirmation",
+        unit=unit,
+        owner=actor,
+        title="Catalog resource",
+        code="RESOURCE",
+        kind="RESOURCE",
+        resource=node,
+        description="Canonical service",
+        source_evidence="Catalog owner confirmation",
         next_review=timezone.localdate() + timedelta(days=90),
     )
     expected = arch.definition(m.ArchitectureElement.objects.get(pk=item.pk))
     m.ArchitectureElement.objects.filter(pk=item.pk).update(
-        state="VERIFIED", current_snapshot={"definition": expected},
+        state="VERIFIED",
+        current_snapshot={"definition": expected},
     )
     loaded = arch.with_definitions(m.ArchitectureElement.objects.all()).get(pk=item.pk)
     with django_assert_num_queries(0):

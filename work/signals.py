@@ -106,6 +106,12 @@ def capture_source_users(sender, instance, raw=False, **kwargs):
         return
     if label not in RESPONSIBILITY_SOURCE_MODELS:
         return
+    # Saving a source synchronizes tasks after its audit event. Acquire the
+    # task graph lock first, as project/task writes do, to avoid an audit/graph
+    # deadlock when those operations run concurrently.
+    from .project_services import lock_graph
+
+    lock_graph()
     user_ids = _related_user_ids(instance)
     if instance.pk:
         previous = sender.objects.filter(pk=instance.pk).first()

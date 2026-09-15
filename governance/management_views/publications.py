@@ -341,8 +341,6 @@ def publication_prepare(request: HttpRequest, resource_type: str, pk) -> HttpRes
         publication = prepare_draft(resource, request.user)
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
-        if isinstance(resource, GuidingDocument):
-            return redirect("management:guiding-document-detail", pk=resource.pk)
         return redirect("management:publication-list")
     messages.success(request, gettext("Draft created with the authorized public fields."))
     return redirect("management:publication-detail", pk=publication.pk)

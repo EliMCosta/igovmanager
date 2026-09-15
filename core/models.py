@@ -231,9 +231,18 @@ class CapabilityCode(models.TextChoices):
 
 
 CAPABILITY_METADATA = {
-    CapabilityCode.PROCESSES_REVIEW: (CapabilityCategory.PORTFOLIO, gettext_lazy("Independently review process models and effectiveness.")),
-    CapabilityCode.ARCHITECTURE_MANAGE: (CapabilityCategory.GOVERNANCE, gettext_lazy("Maintain architecture records and scenarios.")),
-    CapabilityCode.ARCHITECTURE_REVIEW: (CapabilityCategory.GOVERNANCE, gettext_lazy("Validate the realized enterprise architecture.")),
+    CapabilityCode.PROCESSES_REVIEW: (
+        CapabilityCategory.PORTFOLIO,
+        gettext_lazy("Independently review process models and effectiveness."),
+    ),
+    CapabilityCode.ARCHITECTURE_MANAGE: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Maintain architecture records and scenarios."),
+    ),
+    CapabilityCode.ARCHITECTURE_REVIEW: (
+        CapabilityCategory.GOVERNANCE,
+        gettext_lazy("Validate the realized enterprise architecture."),
+    ),
     CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage products.")),
     CapabilityCode.APPLICATIONS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage applications.")),
     CapabilityCode.CONFIGURATION_ITEMS_MANAGE: (

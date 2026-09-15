@@ -10,7 +10,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("compliance", "0004_alter_assessmentcampaign_options_and_more"),
         ("core", "0020_security_record_protection"),
@@ -44,16 +43,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningaction",
             name="monitoring_method",
-            field=models.TextField(
-                blank=True, verbose_name="Monitoring sources and evaluation schedule"
-            ),
+            field=models.TextField(blank=True, verbose_name="Monitoring sources and evaluation schedule"),
         ),
         migrations.AddField(
             model_name="planningaction",
             name="preliminary_analysis",
-            field=models.TextField(
-                blank=True, verbose_name="Preliminary reuse and feasibility analysis"
-            ),
+            field=models.TextField(blank=True, verbose_name="Preliminary reuse and feasibility analysis"),
         ),
         migrations.AddField(
             model_name="planningaction",
@@ -220,16 +215,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningsolutionoption",
             name="partnership_commitments",
-            field=models.TextField(
-                blank=True, verbose_name="Responsibilities and commitments"
-            ),
+            field=models.TextField(blank=True, verbose_name="Responsibilities and commitments"),
         ),
         migrations.AddField(
             model_name="planningsolutionoption",
             name="partnership_reference",
-            field=models.URLField(
-                blank=True, verbose_name="Partnership instrument or reference"
-            ),
+            field=models.URLField(blank=True, verbose_name="Partnership instrument or reference"),
         ),
         migrations.SeparateDatabaseAndState(
             # Backfill without invoking live currency settings or audit signals.
@@ -284,9 +275,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="planningcycle",
             name="external_decisions",
-            field=models.BooleanField(
-                default=True, verbose_name="External deliberations documented by IT"
-            ),
+            field=models.BooleanField(default=True, verbose_name="External deliberations documented by IT"),
         ),
         migrations.AlterField(
             model_name="planningdecision",
@@ -426,9 +415,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "objectives",
-                    models.ManyToManyField(
-                        blank=True, to="governance.institutionalobjective"
-                    ),
+                    models.ManyToManyField(blank=True, to="governance.institutionalobjective"),
                 ),
                 (
                     "owner",
@@ -694,9 +681,7 @@ class Migration(migrations.Migration):
                 ("gaps", models.TextField(verbose_name="Gaps and justification")),
                 (
                     "transition_strategy",
-                    models.TextField(
-                        verbose_name="Migration, coexistence and retirement"
-                    ),
+                    models.TextField(verbose_name="Migration, coexistence and retirement"),
                 ),
                 (
                     "owner",
@@ -782,9 +767,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "target_definition",
-                    models.TextField(
-                        verbose_name="Expected change and acceptance criteria"
-                    ),
+                    models.TextField(verbose_name="Expected change and acceptance criteria"),
                 ),
                 ("realization_evidence", models.TextField(blank=True, editable=False)),
                 ("realized_at", models.DateTimeField(editable=False, null=True)),
@@ -884,15 +867,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "requirements",
-                    models.TextField(
-                        verbose_name="Essential requirements and acceptance criteria"
-                    ),
+                    models.TextField(verbose_name="Essential requirements and acceptance criteria"),
                 ),
                 (
                     "catalog_analysis",
-                    models.TextField(
-                        verbose_name="Catalog and existing initiatives examined"
-                    ),
+                    models.TextField(verbose_name="Catalog and existing initiatives examined"),
                 ),
                 (
                     "conclusion",
@@ -907,9 +886,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "complementary_scope",
-                    models.TextField(
-                        blank=True, verbose_name="Additional spending strictly required"
-                    ),
+                    models.TextField(blank=True, verbose_name="Additional spending strictly required"),
                 ),
                 (
                     "comparison_years",
@@ -970,9 +947,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "elements",
-                    models.ManyToManyField(
-                        blank=True, to="governance.architectureelement"
-                    ),
+                    models.ManyToManyField(blank=True, to="governance.architectureelement"),
                 ),
                 (
                     "option",
@@ -1069,9 +1044,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="architectureelement",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="architecture_element_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="architecture_element_code"),
         ),
         migrations.AddConstraint(
             model_name="architecturerelation",

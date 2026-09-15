@@ -1590,8 +1590,12 @@ class PlanningTeamRole(models.TextChoices):
 
 class PlanningCycle(TimeStampedUUIDModel):
     appraisal_body = models.ForeignKey(
-        "GovernanceBody", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="appraised_planning_cycles", verbose_name=gettext_lazy("Committee appraising the draft"),
+        "GovernanceBody",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="appraised_planning_cycles",
+        verbose_name=gettext_lazy("Committee appraising the draft"),
     )
     external_decisions = models.BooleanField(
         gettext_lazy("External deliberations documented by IT"), default=True
@@ -2659,8 +2663,12 @@ class PlanningNeedScore(TimeStampedUUIDModel):
 
 class ICTPlan(TimeStampedUUIDModel):
     approval_body = models.ForeignKey(
-        "GovernanceBody", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="authorized_plans", verbose_name=gettext_lazy("Authority approving this plan"),
+        "GovernanceBody",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="authorized_plans",
+        verbose_name=gettext_lazy("Authority approving this plan"),
     )
     cycle = models.ForeignKey(
         PlanningCycle, on_delete=models.PROTECT, related_name="plans", verbose_name=gettext_lazy("Cycle")
@@ -2683,7 +2691,11 @@ class ICTPlan(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("IT plans")
         ordering = ["cycle", "kind"]
         constraints = [
-            models.UniqueConstraint(fields=["cycle", "kind"], condition=~models.Q(kind=ICTPlanKind.PDTI), name="uniq_cycle_plan_kind"),
+            models.UniqueConstraint(
+                fields=["cycle", "kind"],
+                condition=~models.Q(kind=ICTPlanKind.PDTI),
+                name="uniq_cycle_plan_kind",
+            ),
             models.UniqueConstraint(fields=["cycle", "code"], name="uniq_cycle_plan_code"),
         ]
 
@@ -3604,12 +3616,22 @@ class PlanningActionStatus(models.TextChoices):
 
 class PlanningAction(ICTPlanRevisionContent):
     strategic_action = models.ForeignKey(
-        "self", on_delete=models.PROTECT, null=True, blank=True,
-        related_name="tactical_actions", verbose_name=gettext_lazy("Strategic action authorizing this detail"),
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="tactical_actions",
+        verbose_name=gettext_lazy("Strategic action authorizing this detail"),
     )
-    preliminary_analysis = models.TextField(gettext_lazy("Preliminary reuse and feasibility analysis"), blank=True)
-    monitoring_method = models.TextField(gettext_lazy("Monitoring sources and evaluation schedule"), blank=True)
-    handover_requirements = models.TextField(gettext_lazy("Operational ownership, support and recovery requirements"), blank=True)
+    preliminary_analysis = models.TextField(
+        gettext_lazy("Preliminary reuse and feasibility analysis"), blank=True
+    )
+    monitoring_method = models.TextField(
+        gettext_lazy("Monitoring sources and evaluation schedule"), blank=True
+    )
+    handover_requirements = models.TextField(
+        gettext_lazy("Operational ownership, support and recovery requirements"), blank=True
+    )
     estimated_person_days = models.DecimalField(
         gettext_lazy("Estimated person-days"),
         max_digits=12,
@@ -3719,7 +3741,13 @@ class PlanningAction(ICTPlanRevisionContent):
             self.plan_revision.plan.kind != ICTPlanKind.PDTI
             or self.strategic_action.plan_revision_id != self.plan_revision.strategic_plan_revision_id
         ):
-            raise ValidationError({"strategic_action": gettext("Select a macro action from the authorizing strategic revision.")})
+            raise ValidationError(
+                {
+                    "strategic_action": gettext(
+                        "Select a macro action from the authorizing strategic revision."
+                    )
+                }
+            )
         if self.execution_unit_id:
             cycle = self.plan_revision.plan.cycle
             if not self.execution_unit.active or (

@@ -139,7 +139,9 @@ def safe_definition(actor, model, content, *, allowed_references=None):
     def allowed_ids(model, ids=None):
         if allowed_references is not None:
             if model not in allowed_references:
-                allowed_references[model] = {str(pk) for pk in related(actor, model).values_list("pk", flat=True)}
+                allowed_references[model] = {
+                    str(pk) for pk in related(actor, model).values_list("pk", flat=True)
+                }
             return allowed_references[model]
         rows = related(actor, model)
         if ids is not None:
@@ -280,20 +282,31 @@ def save_record(actor, instance, values):
 def with_definitions(rows):
     """Load definition dependencies in bounded queries for repository reads."""
     paths = ["capability", "decision", "resource"] + [
-        "resource__" + name for name in (
-            "service", "product", "application", "configuration_item", "process", "contract", "supplier"
+        "resource__" + name
+        for name in (
+            "service",
+            "product",
+            "application",
+            "configuration_item",
+            "process",
+            "contract",
+            "supplier",
         )
     ]
     if rows.model is m.ArchitectureElement:
         return rows.select_related(*paths).prefetch_related("objectives", "resource__outgoing_edges")
     if rows.model is m.ArchitectureRelation:
-        return rows.select_related("source", "target", *[
-            endpoint + "__" + path for endpoint in ("source", "target") for path in paths
-        ]).prefetch_related(*[
-            endpoint + "__" + path
-            for endpoint in ("source", "target")
-            for path in ("objectives", "resource__outgoing_edges")
-        ])
+        return rows.select_related(
+            "source",
+            "target",
+            *[endpoint + "__" + path for endpoint in ("source", "target") for path in paths],
+        ).prefetch_related(
+            *[
+                endpoint + "__" + path
+                for endpoint in ("source", "target")
+                for path in ("objectives", "resource__outgoing_edges")
+            ]
+        )
     return rows
 
 
@@ -354,7 +367,8 @@ def is_current(record, *, current_definition=None):
     return bool(
         record.state in {"VERIFIED", "RETIRED"}
         and record.current_snapshot
-        and record.current_snapshot.get("definition") == (definition(record) if current_definition is None else current_definition)
+        and record.current_snapshot.get("definition")
+        == (definition(record) if current_definition is None else current_definition)
         and (
             record.state == "RETIRED"
             or not isinstance(record, m.ArchitectureElement)
@@ -466,7 +480,9 @@ def repository(actor, unit=None):
             "title": e.title,
             "state": e.state,
             "current": is_current(e, current_definition=(pending := definition(e))),
-            "definition": safe_definition(actor, type(e), e.current_snapshot.get("definition"), allowed_references=allowed_references),
+            "definition": safe_definition(
+                actor, type(e), e.current_snapshot.get("definition"), allowed_references=allowed_references
+            ),
             "pending": safe_definition(actor, type(e), pending, allowed_references=allowed_references),
         }
         for e in elements
@@ -476,7 +492,9 @@ def repository(actor, unit=None):
             "id": str(e.pk),
             "state": e.state,
             "current": is_current(e),
-            "definition": safe_definition(actor, type(e), e.current_snapshot.get("definition"), allowed_references=allowed_references),
+            "definition": safe_definition(
+                actor, type(e), e.current_snapshot.get("definition"), allowed_references=allowed_references
+            ),
         }
         for e in relations
     ]
@@ -514,9 +532,7 @@ def impact(actor, element, *, limit=500):
     if root not in elements:
         raise PermissionDenied
     adjacency = {}
-    for relation in (
-        with_definitions(visible(actor, m.ArchitectureRelation).filter(state="VERIFIED"))
-    ):
+    for relation in with_definitions(visible(actor, m.ArchitectureRelation).filter(state="VERIFIED")):
         if is_current(relation):
             source, target = str(relation.source_id), str(relation.target_id)
             adjacency.setdefault(target, []).append((source, relation.kind, "enterprise"))

@@ -17,8 +17,8 @@ function fixture(kind = "tasks") {
       <select name="before" aria-label="Posição"><option value="">No fim</option><option value="${item === "a" ? "b" : "a"}" data-destination="">Antes do outro cartão</option></select>`}
       <button type="submit">Aplicar</button></form></details></article>`).join("") : '<p class="project-column-empty">Nenhum cartão.</p>'}</div>
     ${kind === "tasks" && index === 0 ? '<a href="?view=kanban&page_todo=2" data-work-more>Carregar mais</a>' : ""}</section>`).join("");
-  return `<div data-work-metrics>Indicadores atualizados</div><section data-work-board="${kind}"><p data-work-announcement role="status"></p><button data-work-refresh hidden>Atualizar quadro</button>
-    <div class="project-board">${cards}</div><dialog data-work-dialog><form method="dialog"><label>Motivo<textarea required></textarea></label><button value="confirm">Confirmar</button><button value="cancel" formnovalidate>Cancelar</button></form></dialog></section>`;
+  return `<!doctype html><html><head><meta charset="utf-8"></head><body><div data-work-metrics>Indicadores atualizados</div><section data-work-board="${kind}"><p data-work-announcement role="status"></p><button data-work-refresh hidden>Atualizar quadro</button>
+    <div class="project-board">${cards}</div><dialog data-work-dialog><form method="dialog"><label>Motivo<textarea required></textarea></label><button value="confirm">Confirmar</button><button value="cancel" formnovalidate>Cancelar</button></form></dialog></section></body></html>`;
 }
 
 async function setup(page, kind = "tasks") {

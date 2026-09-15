@@ -2,13 +2,13 @@
 
 ## Production preparation and startup
 
-Copy `.env.example` into a protected environment file, restrict it to mode 0600, and replace example values. Configure distinct strong passwords, `DJANGO_SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEYS`, public hostname, CSRF origin, and certificates. Do not version environment files, certificates, keys, backups, or real spreadsheets.
+Copy `.env.example` into a protected environment file, restrict it to mode 0600, and replace example values. Configure distinct strong passwords, `DJANGO_SECRET_KEY`, `CREDENTIAL_ENCRYPTION_KEYS`, public hostname, and CSRF origin. Configure certificates at the chosen HTTPS entry point as described below. Do not version environment files, certificates, keys, backups, or real spreadsheets.
 
 Use one Podman service account on the host and install the checkout at `/opt/govtic`, or adjust the supplied unit paths. The host requires Podman, podman-compose, and the project virtual environment (`uv sync --frozen`). The account must be able to read `/etc/govtic/production.env`.
 
 Set `GOVTIC_IMAGE` and `RESTIC_IMAGE` to verified, downloaded `repository@sha256:...` references. `POSTGRES_USER`/`POSTGRES_PASSWORD` identify the database owner; distinct `POSTGRES_RUNTIME_USER`/`POSTGRES_RUNTIME_PASSWORD` are used exclusively by web/worker. Only the one-shot `maintenance` service receives owner credentials.
 
-Set `COMPOSE_PROJECT_NAME` and `COMPOSE_FILE` in that file, for example `COMPOSE_FILE=compose.yml:compose.tls.yml`. All operations use the same project and overlays. Do not load the file with shell `source`.
+Set `COMPOSE_PROJECT_NAME` and `COMPOSE_FILE` in that file: use `COMPOSE_FILE=compose.yml` behind a corporate HTTPS proxy, or `COMPOSE_FILE=compose.yml:compose.tls.yml` for TLS in GovTIC Nginx. Preserve any additional integration overlays required by the installation. All operations use the same project and overlays. Do not load the file with shell `source`.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
@@ -20,6 +20,42 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 Bootstrap refuses an already migrated database. It migrates as the owner, provisions minimum runtime permissions, reconciles tasks, publishes static assets, and verifies deployment. Restarting web does not apply migrations; startup rejects pending migrations. For an existing installation, first create a recovery copy using the previous version/procedure, stop proxy/web/worker, run migrations and `deploy.provision_database` through maintenance, publish static files, and run preflight before resuming runtime services.
 
 Health endpoints `/account/live/` (process), `/account/ready/` (database), and `/account/health/` (readiness alias) bypass session/LDAP queries and HTTPS redirection. Database failure returns 503 without details. Never cache these endpoints. Compose without local TLS requires a trusted upstream HTTPS terminator and restricted access to the proxy HTTP port.
+
+## Production ingress and proxy trust
+
+### Corporate HTTPS proxy with internal HTTP
+
+Use the existing corporate proxy for certificates and route its upstream to `http://GOVTIC_SERVER_IP:8084`. Keep the separate GovTIC `proxy` service for static files, cache, and application route policies. Set these values in the protected production environment file, replacing the example hostname:
+
+```dotenv
+COMPOSE_FILE=compose.yml
+HTTP_PORT=8084
+DJANGO_ALLOWED_HOSTS=govtic.example.internal
+DJANGO_CSRF_TRUSTED_ORIGINS=https://govtic.example.internal
+DJANGO_SECURE_SSL_REDIRECT=true
+```
+
+This is an ingress configuration excerpt; the other required production settings still apply. Without `compose.tls.yml`, `TLS_CERT_PATH`, `TLS_KEY_PATH`, and `HTTPS_PORT` are unused by the base stack. `.env.example` selects HTTP port `80`, so replace that value when using the upstream port shown here.
+
+Restrict the published HTTP port to the corporate proxy using host/network controls. The supplied mapping publishes without selecting a host interface; binding to a server-network IP alone does not restrict which sources can connect. Keep web and database ports unpublished. HTTP between servers carries unencrypted traffic and requires a controlled network.
+
+At the corporate proxy, preserve the public `Host`, overwrite client-supplied `X-Forwarded-Proto` with the actual client protocol, and establish a trustworthy client-address header chain. Redirect client HTTP to HTTPS at that entry point. GovTIC Nginx preserves an incoming `X-Forwarded-Proto: https`, and Django uses it to recognize the original secure connection. Neither the Nginx protocol map nor Django's `SECURE_PROXY_SSL_HEADER` verifies the sender's address; restricting the HTTP ingress is essential. Secure session/CSRF cookies remain enabled with production debug disabled.
+
+### Client IP and limits behind a corporate proxy
+
+The supplied Nginx configuration has no `real_ip_header` / `set_real_ip_from` configuration. Request limits use `$binary_remote_addr`, and `X-Real-IP` sent to Django is overwritten with `$remote_addr`. Behind a corporate proxy, that is normally the proxy's address, so users can share both Nginx request limits and the application's source-based authentication-failure limit.
+
+Before relying on per-client limits, configure Nginx's real-IP handling for the actual proxy topology: trust only the corporate proxy addresses as seen by Nginx, select the address header sanitized by that proxy, and account for any additional trusted hops. Do not trust arbitrary client-provided headers or all networks. This is a deployment-specific configuration requirement, not behavior already supplied by the repository.
+
+Separately, set `AUTH_TRUSTED_PROXY_CIDRS` to the immediate Nginx peer addresses as seen by Django, using narrow IPv4 `/32`, IPv6 `/128`, or dedicated proxy-network ranges. The application's authentication throttle reads `X-Real-IP` only from a trusted peer. This setting neither configures Nginx real-IP handling nor validates `X-Forwarded-Proto`. Trusting the corporate proxy address alone is insufficient when Django's immediate peer is the GovTIC Nginx container.
+
+### TLS in GovTIC Nginx
+
+Use `COMPOSE_FILE=compose.yml:compose.tls.yml` when GovTIC Nginx owns TLS. Set `TLS_CERT_PATH` and `TLS_KEY_PATH` to certificate/key files readable by the container-owning account, and normally use `HTTP_PORT=80` and `HTTPS_PORT=443`. The overlay mounts those files read-only, adds host HTTPS port `443` → container `8443`, and retains HTTP port `80` → container `8080` for HTTPS redirection. The supplied redirect assumes the standard HTTPS port. Nginx forwards HTTP to `web:8000`; no application-server certificate is required.
+
+### Ingress validation
+
+From the intended user network, verify the certificate, HTTP-to-HTTPS redirect, login/MFA, a state-changing form submission, static assets, and health routes. Confirm that generated URLs retain the public HTTPS host and that requests do not enter a redirect loop. For corporate termination, also verify that unauthorized sources cannot reach the backend HTTP port and that two distinct client IPs remain distinct at Nginx and in the application's authentication source handling. These checks require the actual network/proxy deployment; local application checks do not establish them.
 
 ## English URL and API cutover
 
@@ -53,7 +89,10 @@ Account/organization language preferences, Portuguese and Spanish translations, 
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated complete HTTPS origins. |
 | `DJANGO_SECURE_SSL_REDIRECT` | Enable when trusted forwarding correctly identifies HTTPS. |
-| `AUTH_TRUSTED_PROXY_CIDRS` | Trusted proxy networks for client-address handling. |
+| `AUTH_TRUSTED_PROXY_CIDRS` | Immediate proxy peers trusted by Django to supply `X-Real-IP` for authentication throttling; does not validate `X-Forwarded-Proto` or configure Nginx. |
+| `COMPOSE_FILE` | Base stack plus selected overlays; see production ingress above. |
+| `HTTP_PORT`, `HTTPS_PORT` | Published host ports; HTTPS is used only with the TLS overlay. |
+| `TLS_CERT_PATH`, `TLS_KEY_PATH` | Host certificate/key files mounted only by the TLS overlay. |
 | `POSTGRES_*` | Database owner and distinct runtime connection credentials. |
 | `LDAP_*` | Connection, search, groups, TLS, and role mappings. |
 | `SMTP_*`, `DEFAULT_FROM_EMAIL` | Notification delivery. |

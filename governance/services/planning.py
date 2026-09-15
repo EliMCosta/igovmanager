@@ -362,7 +362,13 @@ def planning_cycles_in_attention(queryset, *, today=None):
                 PlanningFoundationState.INVENTORY_RETURNED,
             ]
         )
-        | Q(plans__revisions__state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW, ICTPlanRevisionState.RETURNED])
+        | Q(
+            plans__revisions__state__in=[
+                ICTPlanRevisionState.APPRAISAL,
+                ICTPlanRevisionState.REVIEW,
+                ICTPlanRevisionState.RETURNED,
+            ]
+        )
         | Q(plans__current_revision__next_review__lte=horizon)
     ).distinct()
 
@@ -3012,8 +3018,9 @@ def _retarget_dependent_pdti(
             and commitment.indicator_id not in indicator_by_id
         }
         actions = list(
-            PlanningAction.objects.filter(plan_revision=pdti_revision, strategic_action__isnull=False)
-            .select_related("strategic_action")
+            PlanningAction.objects.filter(
+                plan_revision=pdti_revision, strategic_action__isnull=False
+            ).select_related("strategic_action")
         )
         missing_actions = {
             action.strategic_action.code
@@ -3123,7 +3130,8 @@ def _approval_reuse_decisions(predecessor):
     if carried is None:
         return None
     committee = predecessor.decisions.filter(
-        gate=PlanningGate.COMMITTEE_APPRAISAL, outcome=PlanningDecisionOutcome.APPROVED,
+        gate=PlanningGate.COMMITTEE_APPRAISAL,
+        outcome=PlanningDecisionOutcome.APPROVED,
         snapshot_hash=predecessor.content_hash,
     ).first()
     if not committee or carried.snapshot_hash != predecessor.content_hash:
@@ -3284,14 +3292,14 @@ def decide_plan_revision(
     if revision.state not in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
         raise ValidationError(gettext("The draft is not in deliberation."))
     if expected_state is not None and revision.state != expected_state:
-        raise ValidationError(gettext("The deliberation stage changed. Reload the revision before recording another decision."))
+        raise ValidationError(
+            gettext("The deliberation stage changed. Reload the revision before recording another decision.")
+        )
     appraisal = revision.state == ICTPlanRevisionState.APPRAISAL
     body = revision.plan.cycle.appraisal_body if appraisal else revision.plan.approval_body
     if actor.pk != revision.decision_recorder_id:
         raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
-    _validate_decision_recorder(
-        actor, revision.submitted_by, revision.plan.cycle, body
-    )
+    _validate_decision_recorder(actor, revision.submitted_by, revision.plan.cycle, body)
     pdca.lock_management_definitions(revision)
     from governance.services.planning_value import lock_plan_demands
 
@@ -3301,15 +3309,27 @@ def decide_plan_revision(
     current_hash = revision.content_hash
     if outcome == PlanningDecisionOutcome.APPROVED:
         from governance.services import planning_assurance
+
         if planning_assurance.payload(revision) != revision.snapshot.get("restricted", {}).get("assurance"):
-            raise ValidationError(gettext("The technical evidence or decision authority changed; return the draft for new appraisal."))
+            raise ValidationError(
+                gettext(
+                    "The technical evidence or decision authority changed; return the draft for new appraisal."
+                )
+            )
     if outcome == PlanningDecisionOutcome.APPROVED and _plan_content_hash(revision) != current_hash:
         raise ValidationError(gettext("The draft was changed after submission; return it to new submission."))
-    if not appraisal and outcome == PlanningDecisionOutcome.APPROVED and not revision.decisions.filter(
-        gate=PlanningGate.COMMITTEE_APPRAISAL, outcome=PlanningDecisionOutcome.APPROVED,
-        snapshot_hash=current_hash,
-    ).exists():
-        raise ValidationError(gettext("The committee must appraise this exact revision before final approval."))
+    if (
+        not appraisal
+        and outcome == PlanningDecisionOutcome.APPROVED
+        and not revision.decisions.filter(
+            gate=PlanningGate.COMMITTEE_APPRAISAL,
+            outcome=PlanningDecisionOutcome.APPROVED,
+            snapshot_hash=current_hash,
+        ).exists()
+    ):
+        raise ValidationError(
+            gettext("The committee must appraise this exact revision before final approval.")
+        )
     decision = _create_decision(
         gate=PlanningGate.COMMITTEE_APPRAISAL if appraisal else PlanningGate.FINAL_DRAFT,
         target=revision,
@@ -3330,10 +3350,13 @@ def decide_plan_revision(
     elif appraisal:
         if not revision.plan.cycle.external_decisions:
             final_recorder = (
-                revision.decision_recorder if body.pk == revision.plan.approval_body_id
+                revision.decision_recorder
+                if body.pk == revision.plan.approval_body_id
                 else revision.plan.approval_body.chair
             )
-            _validate_decision_recorder(final_recorder, revision.submitted_by, revision.plan.cycle, revision.plan.approval_body)
+            _validate_decision_recorder(
+                final_recorder, revision.submitted_by, revision.plan.cycle, revision.plan.approval_body
+            )
             revision.decision_recorder = final_recorder
         revision.state = ICTPlanRevisionState.REVIEW
         revision.save(update_fields=["state", "decision_recorder", "updated_at"])
@@ -3396,8 +3419,12 @@ def decide_plan_revision(
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
     snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
     from governance.services.planning_assurance import DIMENSIONS
+
     for assessment in snapshot.get("assurance", {}).get("assessments", []):
-        assessment["evidence"]["dimension_rows"] = [(DIMENSIONS.get(key, key), value) for key, value in assessment["evidence"].get("dimensions", {}).items()]
+        assessment["evidence"]["dimension_rows"] = [
+            (DIMENSIONS.get(key, key), value)
+            for key, value in assessment["evidence"].get("dimensions", {}).items()
+        ]
     html = render_to_string(
         "exports/planning_plan_pdf.html",
         {
@@ -3406,7 +3433,9 @@ def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
             "content_hash": revision.content_hash,
             "approved_by": _user_name(revision.approved_by),
             "approved_at": revision.approved_at,
-            "deliberations": revision.decisions.select_related("body", "recorded_by").order_by("created_at", "pk"),
+            "deliberations": revision.decisions.select_related("body", "recorded_by").order_by(
+                "created_at", "pk"
+            ),
         },
     )
     return HTML(string=html).write_pdf()
@@ -4238,14 +4267,21 @@ def _clone_plan_contents(
         cloned_scenario = _clone_row(scenario, plan_revision_id=target.pk)
         scenario_map[scenario.pk] = cloned_scenario
         for transition in scenario.transitions.all():
-            _clone_row(transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk)
+            _clone_row(
+                transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk
+            )
     for assessment in source.solution_assessments.all():
-        cloned_assessment = _clone_row(assessment, plan_revision_id=target.pk,
-            scenario_id=scenario_map[assessment.scenario_id].pk if assessment.scenario_id else None)
+        cloned_assessment = _clone_row(
+            assessment,
+            plan_revision_id=target.pk,
+            scenario_id=scenario_map[assessment.scenario_id].pk if assessment.scenario_id else None,
+        )
         for field in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
             getattr(cloned_assessment, field).set(getattr(assessment, field).all())
         if cloned_assessment.snapshot != assessment_definition(cloned_assessment):
-            architecture_models.PlanningSolutionAssessment.objects.filter(pk=cloned_assessment.pk).update(state="DRAFT")
+            architecture_models.PlanningSolutionAssessment.objects.filter(pk=cloned_assessment.pk).update(
+                state="DRAFT"
+            )
     pending_improvements = (
         pdca.m.PlanningImprovement.objects.filter(
             Q(review__period__plan_revision=source)

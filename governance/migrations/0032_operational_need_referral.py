@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("governance", "0031_partnership_instrument_reference"),
         ("work", "0021_project_approach_views"),

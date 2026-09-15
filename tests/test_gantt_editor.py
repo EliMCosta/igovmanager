@@ -551,3 +551,42 @@ def test_review_reuses_workspace_structure_labels(project_setup):
     applied = apply_gantt(actor=actor, project=project, token=result["token"])
     assert {row["id"]: row["structure_label"] for row in applied["workspace"]["tasks"]} == expected
     assert Task.objects.get(pk=child.pk).structure_type == "ACTIVITY"
+
+
+def test_editor_computes_each_visible_task_capability_once(project_setup):
+    from collections import Counter
+    from unittest.mock import patch
+
+    from work.gantt_services import capabilities
+
+    actor, project = project_setup
+    task_for(actor, project, "Once A")
+    task_for(actor, project, "Once B")
+    with patch("work.gantt_services.capabilities", wraps=capabilities) as calculate:
+        data = editor_data(actor=actor, project=project)
+    counts = Counter(str(call.args[1].pk) for call in calculate.call_args_list)
+    for row in data["tasks"]:
+        assert counts[row["id"]] == 1
+        assert row["capabilities"]["actions"] == row["board_actions"]
+
+
+def test_gantt_display_filters_do_not_mutate_editor_graph(client, project_setup):
+    from unittest.mock import patch
+
+    from django.urls import reverse
+
+    from work.project_queries import workspace_data
+
+    actor, project = project_setup
+    first = task_for(actor, project, "Visible first")
+    second = task_for(actor, project, "Hidden second")
+    client.force_login(actor)
+    with patch("work.gantt_services.workspace_data", wraps=workspace_data) as build:
+        response = client.get(
+            reverse("management:project-workspace", args=[project.pk, "gantt"]), {"q": "Visible first"}
+        )
+    assert response.status_code == 200
+    assert build.call_count == 1
+    editor_rows = response.context["gantt_editor_data"]["tasks"]
+    assert {str(first.pk), str(second.pk)} <= {row["id"] for row in editor_rows}
+    assert all("end_date" not in row and "ancestors" not in row for row in editor_rows)

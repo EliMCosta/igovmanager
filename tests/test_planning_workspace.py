@@ -248,7 +248,10 @@ def test_plan_publication_preparation_uses_editor_permissions(client, planning_c
     assert not has_action_capability(manager, CapabilityCode.PUBLICATIONS_PREPARE, "publish", unit_id="")
     response = client.get(url, {"tab": "versions"})
     assert response.context["can_publish"]
-    assert reverse("management:publication-prepare", args=["PLAN", revision.plan_id]) in response.content.decode()
+    assert (
+        reverse("management:publication-prepare", args=["PLAN", revision.plan_id])
+        in response.content.decode()
+    )
 
 
 @pytest.mark.django_db

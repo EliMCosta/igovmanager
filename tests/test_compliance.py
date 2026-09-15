@@ -1383,6 +1383,97 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
         assessment.save()
 
 
+@pytest.mark.django_db(transaction=True)
+def test_assessment_submission_and_project_creation_use_consistent_locks(catalog_factory, user_factory):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections, connection, connections
+
+    from core.management.commands.verify_audit import verify_chain
+    from tests.test_work import grant_work_management
+    from work.services import create_project
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL advisory locks required")
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    grant_work_management(executor)
+    program = ComplianceProgram.objects.create(code="LOCKS", name="Concurrent assessment")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    today = timezone.localdate()
+    campaign = start_campaign(
+        program=program,
+        name="Concurrent submission",
+        starts_on=today,
+        due_date=today + timedelta(days=5),
+        actor=executor,
+        reviewer=reviewer,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.PARTIAL
+    assessment.actual_maturity = 2
+    assessment.justification = "Verified evidence"
+    assessment.save()
+    create_evidence(
+        actor=executor,
+        program=program,
+        assessment=assessment,
+        title="Record",
+        url="https://example.org/evidence",
+    )
+    barrier = Barrier(2)
+
+    def write(submit):
+        close_old_connections()
+        checked = False
+
+        def check_lock_order(execute, sql, params, many, context):
+            nonlocal checked
+            if not checked and "pg_advisory_xact_lock" in sql and params == [734_821_047]:
+                checked = True
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid() "
+                        "AND locktype = 'advisory' AND classid = 0 AND objid = %s AND granted)",
+                        [734_821_057],
+                    )
+                    assert cursor.fetchone()[0], "Audit lock acquired before task graph lock"
+            return execute(sql, params, many, context)
+
+        try:
+            barrier.wait(timeout=15)
+            with connection.execute_wrapper(check_lock_order):
+                if submit:
+                    submit_assessment(assessment, executor)
+                else:
+                    create_project(
+                        actor=executor,
+                        manager=executor,
+                        code="CONCURRENT-ASSESSMENT",
+                        title="Concurrent project",
+                        description="Lock-order regression",
+                        planned_start=today,
+                        planned_end=today + timedelta(days=5),
+                    )
+            assert checked
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(write, submit) for submit in (True, False)]
+        for future in futures:
+            future.result(timeout=30)
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+    assert verify_chain()["status"] == "ok"
+
+
 @pytest.mark.django_db
 def test_compliance_lists_expose_creation_at_the_required_context(
     client,

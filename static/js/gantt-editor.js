@@ -26,7 +26,7 @@
   let selectedIds = new Set(), connection = null;
   let history = [], future = [], tasks = [], dependencies = [], chart = null, reviewToken = null;
   let host, list, scale, startButton, todayButton, dialog;
-  let visibleIds = new Set([...root.querySelectorAll("[data-gantt-row]")].map(row => row.dataset.ganttRow));
+  let visibleIds = new Set(JSON.parse(document.getElementById("project-gantt-data").textContent).map(row => row.id));
   const initialVisibleIds = new Set(visibleIds);
   let collapsed = new Set();
   let previewChanges = [], previewTransitions = {}, nextRef = 0;
@@ -39,8 +39,17 @@
   const node = (tag, text, attrs = {}) => { const element = document.createElement(tag); if (text !== null) element.textContent = text; for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
   const button = (text, callback) => { const element = node("button", text, { type: "button", class: "ui-button ui-button-small ui-button-secondary" }); element.addEventListener("click", callback); return element; };
   const svg = (tag, attrs) => { const element = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value); return element; };
-  const current = id => tasks.find(task => task.id === id);
-  const isGroup = task => task.type === "PACKAGE" || tasks.some(child => child.parent === task.id);
+  let taskIndex = new Map(), childrenIndex = new Map();
+  const indexTasks = () => {
+    taskIndex = new Map(tasks.map(task => [task.id, task]));
+    childrenIndex = new Map();
+    for (const task of tasks) {
+      if (!childrenIndex.has(task.parent)) childrenIndex.set(task.parent, []);
+      childrenIndex.get(task.parent).push(task);
+    }
+  };
+  const current = id => taskIndex.get(id);
+  const isGroup = task => task.type === "PACKAGE" || childrenIndex.has(task.id);
   const canDates = task => !isGroup(task) && !task.source_managed && task.status === "TODO" && task.capabilities.manage;
   const canEdit = task => !task.source_managed && !["DONE", "CANCELLED"].includes(task.status) && task.capabilities.manage;
   const visibleTasks = () => tasks.filter(task => {
@@ -52,6 +61,7 @@
 
   function derive() {
     tasks = clone(base.tasks);
+    indexTasks();
     dependencies = clone(base.dependencies);
     visibleIds = new Set(initialVisibleIds);
     for (const op of operations()) {
@@ -62,7 +72,7 @@
           capabilities: clone(base.new_task_capabilities), required_role: op.required_role, required_capability: op.required_capability,
           scheduling_mode: op.scheduling_mode || base.default_scheduling_mode || "AUTO", working_duration:op.working_duration ?? null, earliest_start:op.earliest_start || null, deadline:op.deadline || null,
           acceptance_criteria: op.acceptance_criteria || "", source_managed: false };
-        tasks.push(task); visibleIds.add(task.id);
+        tasks.push(task); taskIndex.set(task.id, task); visibleIds.add(task.id);
       } else if (op.type === "update") task.title = op.title;
       else if (op.type === "scheduling") Object.assign(task, op);
       else if (op.type === "dates") { task.start = op.start; task.end = op.end; visibleIds.add(task.id); }
@@ -75,8 +85,9 @@
     }
     for (const task of tasks) if (previewTransitions[task.id]) task.capabilities.transitions = previewTransitions[task.id];
     for (const change of previewChanges) if (change.kind === "task" && current(change.id)) Object.assign(current(change.id), change.after);
+    indexTasks();
     const roll = task => {
-      const children = tasks.filter(child => child.parent === task.id);
+      const children = childrenIndex.get(task.id) || [];
       for (const child of children) roll(child);
       if (!children.length && task.type !== "PACKAGE") {
         task.leaf_total = task.type === "ACTIVITY" && task.status !== "CANCELLED" ? 1 : 0;
@@ -99,7 +110,7 @@
       task.progress = task.leaf_total ? Math.round(task.leaf_done * 100 / task.leaf_total) : task.status === "DONE" ? 100 : 0;
     }
     const ordered = [];
-    const visit = task => { ordered.push(task); tasks.filter(child => child.parent === task.id).forEach(visit); };
+    const visit = task => { ordered.push(task); (childrenIndex.get(task.id) || []).forEach(visit); };
     tasks.filter(task => !current(task.parent)).forEach(visit);
     tasks = ordered;
     if (selected && !current(selected)) { selected = null; $("[data-gantt-selection]").replaceChildren(node("span", gettext("Select a task to edit."))); }
@@ -129,6 +140,7 @@
     else if (!preserve) selectedIds = new Set(id ? [id] : []);
     selected = selectedIds.has(id) ? id : [...selectedIds].at(-1) || null; selectedLink = null;
     id = selected;
+    if (id && rowWindow.select(visibleTasks(), id)) { draw(); return; }
     for (const element of root.querySelectorAll("[data-gantt-row], .bar-wrapper")) {
       const elementId = element.dataset.ganttRow || element.dataset.id;
       const match = selectedIds.has(elementId);
@@ -148,10 +160,14 @@
     if (focus) host.focus({ preventScroll: true });
   }
 
+  let rowWindow;
+
   function draw() {
-    const previous = chart ? { left: chart.$container.scrollLeft, top: chart.$container.scrollTop } : null;
-    const rows = visibleTasks();
-    const shownIds = new Set(rows.map(task => task.id));
+    const previous = chart && !rowWindow.changed ? { left: chart.$container.scrollLeft, top: chart.$container.scrollTop } : null;
+    rowWindow.changed = false;
+    const allRows = visibleTasks();
+    const rows = rowWindow.slice(allRows);
+    const shownIds = new Set(allRows.map(task => task.id));
     selectedIds = new Set([...selectedIds].filter(id => shownIds.has(id)));
     if (selected && !shownIds.has(selected)) {
       selected = [...selectedIds].at(-1) || null;
@@ -200,9 +216,15 @@
       return;
     }
     const shown = new Set(rows.map(task => task.id));
+    const predecessors = new Map();
+    for (const dep of dependencies) {
+      if (!shown.has(dep.predecessor) || !shown.has(dep.successor)) continue;
+      if (!predecessors.has(dep.successor)) predecessors.set(dep.successor, []);
+      predecessors.get(dep.successor).push(dep.predecessor);
+    }
     chart = new window.Gantt(host, rows.map(task => ({
       id: task.id, name: escape(task.title), start: task.start, end: task.end, progress: task.progress,
-      dependencies: dependencies.filter(dep => dep.successor === task.id && shown.has(dep.predecessor)).map(dep => dep.predecessor),
+      dependencies: predecessors.get(task.id) || [],
       custom_class: `project-status-${task.status.toLowerCase()}`,
     })), {
       view_mode: scale.value, language: window.govticLocale.language.split('-')[0], readonly: true, bar_height: 14, padding: 34,
@@ -240,7 +262,7 @@
         "aria-label": interpolate(gettext("%(point)s of %(task)s"), {point: port === "S" ? gettext("Start") : gettext("End"), task: task.title}, true), role: "button",
       }));
     }
-    window.GanttGroups.render(host, tasks);
+    window.GanttGroups.render(host, rows);
     window.GanttDependencies.render(chart, dependencies, id => current(id)?.title || id);
     list.style.height = `${chart.$container.clientHeight}px`;
     chart.$container.addEventListener("scroll", () => { if (list.scrollTop !== chart.$container.scrollTop) list.scrollTop = chart.$container.scrollTop; }, { passive: true });
@@ -704,7 +726,7 @@
   function startEditing() {
     if (active || !base.can_edit) return;
     active = true;
-    collapsed = new Set([...root.querySelectorAll("[data-hierarchy-toggle][aria-expanded='false']")].map(element => element.dataset.hierarchyToggle));
+    collapsed = new Set(root.ganttCollapsedIds || [...root.querySelectorAll("[data-hierarchy-toggle][aria-expanded='false']")].map(element => element.dataset.hierarchyToggle));
     root.classList.add("gantt-is-editing"); root.setAttribute("tabindex", "-1");
     $("[data-gantt-edit]").hidden = true; $("[data-gantt-edit-actions]").hidden = false;
     const replaceControl = selector => { const previous = $(selector), replacement = previous.cloneNode(true); if (previous instanceof HTMLSelectElement) replacement.value = previous.value; previous.replaceWith(replacement); replacement.disabled = false; return replacement; };
@@ -721,6 +743,7 @@
       replacement.addEventListener("click", () => { collapsed = replacement.dataset.hierarchyAll === "collapse" ? new Set(tasks.filter(isGroup).map(task => task.id)) : new Set(); draw(); });
     }
     if (root.ganttZoom) root.ganttZoom.redraw = () => { endConnection(false); draw(); };
+    rowWindow = new window.GanttRowWindow(root, () => { selectedIds.clear(); selected = null; draw(); });
     derive(); draw();
     if (oldScroll && chart) { chart.$container.scrollLeft = oldScroll.left; chart.$container.scrollTop = oldScroll.top; }
     scale.addEventListener("change", () => { endConnection(false); draw(); });

@@ -198,7 +198,10 @@ def _grant_legacy_capability(role, capability) -> None:
 
 def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> PlanningCycle:
     from governance.models import RiskPolicy
-    RiskPolicy.objects.get_or_create(version=1, defaults={"state": "APPROVED", "approved_by": approver, "approved_at": timezone.now()})
+
+    RiskPolicy.objects.get_or_create(
+        version=1, defaults={"state": "APPROVED", "approved_by": approver, "approved_at": timezone.now()}
+    )
     if manager.is_superuser:
         RoleAssignment.objects.get_or_create(user=manager, role_id=Role.GOVERNANCE_MANAGER, unit=None)
     if approver.is_superuser:
@@ -215,7 +218,9 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
         title=f"Planejamento de TIC {suffix}",
         mode=mode,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
-        template=PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True})[0],
+        template=PlanningTemplate.objects.get_or_create(
+            code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+        )[0],
         owner=manager,
         preparation_body=body,
         inventory_body=body,
@@ -2011,7 +2016,9 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         title="Validação do responsável",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.INSTITUTIONAL,
-        template=PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True})[0],
+        template=PlanningTemplate.objects.get_or_create(
+            code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+        )[0],
         owner=owner_without_capability,
         preparation_body=body,
         inventory_body=body,
@@ -2870,7 +2877,9 @@ def test_admin_cannot_create_bare_objective_identities(rf, user_factory):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
-def test_pdti_realignment_preserves_links_and_skips_unproven_legacy_carry(unit, user_factory, missing_macro, monkeypatch):
+def test_pdti_realignment_preserves_links_and_skips_unproven_legacy_carry(
+    unit, user_factory, missing_macro, monkeypatch
+):
     from governance.services.planning import _retarget_dependent_pdti
 
     manager = user_factory(superuser=True)

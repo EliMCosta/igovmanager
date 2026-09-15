@@ -694,6 +694,12 @@ def test_incompatibility_applies_across_distinct_units(client, unit, other_unit,
 def test_concurrent_incompatible_assignments_never_both_persist(user_factory):
     if connection.vendor != "postgresql":
         pytest.skip("A serialização concorrente é validada no PostgreSQL.")
+    # Transactional tests flush data between cases, including the editable matrix.
+    SegregationRule.objects.get_or_create(
+        role_a_id=Role.EDITOR,
+        role_b_id=Role.PUBLISHER,
+        defaults={"reason": "Separate preparation from publication."},
+    )
     user = user_factory(role=None)
     barrier = Barrier(2)
 

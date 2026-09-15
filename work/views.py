@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -173,7 +173,20 @@ def project_list(request: HttpRequest) -> HttpResponse:
 
         filter_form = FilterForm(params, actor=request.user)
         filter_invalid = filter_invalid or not filter_form.is_valid()
-        data = ManagementData(request.user)
+        project_filters = {"pk__in": []} if filter_invalid else {}
+        if not filter_invalid:
+            for name, field in (
+                ("status", "status"),
+                ("unit", "unit"),
+                ("manager", "manager"),
+                ("start", "planned_end__gte"),
+                ("end", "planned_start__lte"),
+            ):
+                if value := filter_form.cleaned_data.get(name):
+                    project_filters[field] = value
+        data = ManagementData(request.user, project_filters=project_filters, defer_task_facts=True)
+        if not filter_invalid and filter_form.cleaned_data.get("automatic_health"):
+            data.load_task_facts(data.objects["project"])
         programs = list(data.objects["program"].values())
         portfolios = list(data.objects["portfolio"].values())
         if filter_invalid:
@@ -184,6 +197,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 key=lambda pk: (data.objects["project"][pk].code, str(pk)),
             )
         page = Paginator(project_ids, 30).get_page(request.GET.get("page"))
+        data.load_task_facts(page.object_list)
         projects = [data.objects["project"][pk] for pk in page.object_list]
         page.object_list = projects
         rows = [data.row(project) for project in projects]
@@ -203,7 +217,15 @@ def project_list(request: HttpRequest) -> HttpResponse:
         queryset = (
             project_queryset_for_user(request.user)
             .select_related("institutional_objective")
-            .prefetch_related("tasks", "memberships")
+            .prefetch_related(
+                Prefetch(
+                    "tasks",
+                    queryset=Task.objects.only(
+                        "pk", "project_id", "parent_id", "structure_type", "status", "due_date"
+                    ),
+                ),
+                "memberships",
+            )
         )
         queryset = apply_active_unit_scope(queryset, request.user)
         query = request.GET.get("q", "").strip()
@@ -222,19 +244,42 @@ def project_list(request: HttpRequest) -> HttpResponse:
             queryset = queryset.filter(status=selected_status)
         if unit_id:
             queryset = queryset.filter(unit_id=unit_id)
-        projects = list(queryset)
+        projects = list(queryset) if automatic_health else queryset
         if automatic_health == "ACTION_REQUIRED":
             projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]
         elif automatic_health in {"OVERDUE", "ATTENTION", "ON_TRACK"}:
             projects = [project for project in projects if project.health == automatic_health]
         page = _page(request, projects)
 
-    for project in page:
-        project.detail_visible = can_view_project_detail(request.user, project)
-        if project.detail_visible:
-            from .project_queries import outcomes
+    from .project_queries import project_outcomes
 
-            project.outcomes = outcomes(project, request.user)
+    detail_ids = set(
+        project_queryset_for_user(request.user, detail=True)
+        .filter(pk__in=[project.pk for project in page])
+        .values_list("pk", flat=True)
+    )
+    summaries = project_outcomes([project for project in page if project.pk in detail_ids], request.user)
+    for project in page:
+        if can_view_ppm:
+            metrics = data.project_metrics[project.pk]
+            project.list_health = metrics["automatic_health"]
+            total, done = metrics["tasks_total"], metrics["tasks_done"]
+        else:
+            task_facts = list(project.tasks.all())
+            project.list_health = project.health_from_tasks(task_facts)
+            parents = {task.parent_id for task in task_facts if task.parent_id}
+            leaves = [
+                task
+                for task in task_facts
+                if task.structure_type == "ACTIVITY" and task.pk not in parents and task.status != "CANCELLED"
+            ]
+            total, done = len(leaves), sum(task.status == "DONE" for task in leaves)
+        project.list_progress = (
+            round(done * 100 / total) if total else (100 if project.status == "COMPLETED" else 0)
+        )
+        project.detail_visible = project.pk in detail_ids
+        if project.detail_visible:
+            project.outcomes = summaries[project.pk]
     view_query = request.GET.copy()
     view_query.pop("page", None)
     view_query["view"] = "list"
@@ -1226,7 +1271,9 @@ def planning_action_project_create(request, pk):
         if selected_unit or form.fields["unit"].required and len(candidates) == 1:
             form.initial["unit"] = (selected_unit or candidates[0]).pk
         form.initial["products"] = list(
-            form.catalog_item_fields["products"].queryset.filter(pk__in=initial["products"]).values_list("pk", flat=True)
+            form.catalog_item_fields["products"]
+            .queryset.filter(pk__in=initial["products"])
+            .values_list("pk", flat=True)
         )
         if (
             initial.get("institutional_objective")

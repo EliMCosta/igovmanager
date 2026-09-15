@@ -811,10 +811,19 @@ def test_process_context_creation_and_filters(client, unit, other_unit, user_fac
     assert response.context["form"].initial["unit"] == unit.pk
     assert response.context["form"].fields["parent"].disabled
     data = {
-        "code": "CHILD-WEB", "name": "Child", "description": "Description", "purpose": "Outcome",
-        "category": group.category_id, "unit": unit.pk, "owner": owner.pk,
-        "parent": hidden.pk, "classification_level": "PROCESS", "criticality": "HIGH",
-        "lifecycle": "PLANNED", "inputs": "Input", "outputs": "Output",
+        "code": "CHILD-WEB",
+        "name": "Child",
+        "description": "Description",
+        "purpose": "Outcome",
+        "category": group.category_id,
+        "unit": unit.pk,
+        "owner": owner.pk,
+        "parent": hidden.pk,
+        "classification_level": "PROCESS",
+        "criticality": "HIGH",
+        "lifecycle": "PLANNED",
+        "inputs": "Input",
+        "outputs": "Output",
         "next_review": group.next_review.isoformat(),
     }
     response = client.post(url, data)
@@ -822,9 +831,15 @@ def test_process_context_creation_and_filters(client, unit, other_unit, user_fac
     child = ITProcess.objects.get(code="CHILD-WEB")
     assert child.parent == group  # The contextual parent cannot be replaced in POST.
     assert response.url == reverse("management:process-detail", args=[child.pk])
-    response = client.get(reverse("management:process-list"), {
-        "parent": group.pk, "owner": owner.pk, "classification_level": "PROCESS", "lifecycle": "",
-    })
+    response = client.get(
+        reverse("management:process-list"),
+        {
+            "parent": group.pk,
+            "owner": owner.pk,
+            "classification_level": "PROCESS",
+            "lifecycle": "",
+        },
+    )
     assert list(response.context["page"]) == [child]
     for parent_id in (hidden.pk, "invalid"):
         assert client.get(reverse("management:process-create"), {"parent": parent_id}).status_code == 404
@@ -873,5 +888,10 @@ def test_governance_process_migration_is_additive():
     seed(apps, editor)
     after = set(role.capabilities.values_list("code", flat=True))
     assert before <= after
-    assert {"portfolio.processes.create", "portfolio.processes.update", "portfolio.processes.review", "portfolio.processes.approve"} <= after
+    assert {
+        "portfolio.processes.create",
+        "portfolio.processes.update",
+        "portfolio.processes.review",
+        "portfolio.processes.approve",
+    } <= after
     assert set(custom.capabilities.values_list("code", flat=True)) == {"portfolio.processes.read"}

@@ -8,20 +8,17 @@ for (const [language, createLabel, childLabel] of [
   ['es', 'Nuevo proceso', 'Añadir elemento secundario'],
 ]) {
   test(`process hierarchy and hub in ${language}`, async ({ browser, baseURL }, testInfo) => {
-    const context = await browser.newContext({ baseURL, locale: language });
+    const context = await browser.newContext({ baseURL, locale: 'pt-BR' });
     const page = await context.newPage();
     let originalLanguage;
     try {
       await page.goto('/account/login/');
-      await page.locator('details').filter({ has: page.locator('#language-select') }).locator('summary').click();
-      await page.locator('#language-select').selectOption(language);
-      await page.locator('.language-selector button[type=submit]').click();
       await page.locator('[name=username]').fill('bruno.governanca');
       await page.locator('[name=password]').fill(PASSWORD);
       await page.locator('.login-card button[type=submit]').click();
       await expect(page).toHaveURL(/\/management\/$/);
-      originalLanguage = await page.locator('html').getAttribute('lang');
-      // The authenticated preference can override the anonymous language cookie.
+      originalLanguage = await page.locator('#language-select').inputValue();
+      // Capture the original selection before changing the authenticated preference.
       const languageMenu = page.locator('details').filter({ has: page.locator('#language-select') });
       await languageMenu.locator('summary').click();
       await page.locator('#language-select').selectOption(language);
@@ -76,7 +73,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.locator('nav[aria-label]').filter({ has: page.locator('[aria-current="step"]') })).toBeVisible();
     } finally {
-      if (originalLanguage && await page.locator('#language-select').count()) {
+      if (originalLanguage !== undefined && await page.locator('#language-select').count()) {
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
         const preferences = page.locator('details').filter({ has: page.locator('#language-select') });
         if ((await preferences.getAttribute('open')) === null) await preferences.locator('summary').click();

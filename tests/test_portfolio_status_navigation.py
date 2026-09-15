@@ -26,7 +26,9 @@ def portfolio_reader(user_factory):
     role = AccessRole.objects.create(code="PORTFOLIO_TABS", name="Portfolio tabs")
     role.capabilities.add(
         *Capability.objects.filter(
-            code__in={code for capability in capabilities for code in granular_codes_for_capability(capability)}
+            code__in={
+                code for capability in capabilities for code in granular_codes_for_capability(capability)
+            }
         )
     )
     actor = user_factory(role=None)

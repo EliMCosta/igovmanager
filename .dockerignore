@@ -23,3 +23,9 @@ secure-controls-framework-scf-*.csv
 PAINEL_CONTRATOS_GERENCIAL_ESTRATEGICO_v2.xlsx
 # Requirements and architecture reference documents are not included.
 locale/**/*.mo
+
+performance-results
+# Host-mounted acceptance catalogs and reference material are not build inputs.
+fixtures
+refs
+docs

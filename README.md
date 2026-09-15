@@ -107,13 +107,15 @@ export LOCAL_ADMIN_PASSWORD='password-with-at-least-14-characters'
 ./.venv/bin/python manage.py bootstrap_admin
 ```
 
-For an initialized container stack:
+For an initialized production container stack behind a corporate HTTPS proxy, run from the checkout with the protected environment file and the same `COMPOSE_PROJECT_NAME` used at deployment:
 
 ```bash
-podman compose -f compose.yml -f compose.tls.yml exec \
+podman compose --env-file /etc/govtic/production.env -f compose.yml exec \
   -e LOCAL_ADMIN_PASSWORD='password-with-at-least-14-characters' \
   web python manage.py bootstrap_admin
 ```
+
+For TLS in GovTIC Nginx, add `-f compose.tls.yml` before `exec`; include any other deployed overlays in the same order. Pass files explicitly for direct Podman Compose commands: the installed provider selects Compose files before reading `--env-file`, so that option alone does not apply its `COMPOSE_FILE` value. The `deploy.operations` commands read the production file and pass the selected files explicitly.
 
 The command authorizes one MFA enrollment. First login requires enrollment through a QR code or manual key and confirmation of TOTP before protected functionality becomes available. Do not keep `LOCAL_ADMIN_PASSWORD` in the permanent environment file.
 
@@ -201,7 +203,36 @@ Use Compose `exec web` or `run --rm --no-deps web` for helper commands. Manually
 
 ## Production and quality checks
 
+### Recommended hardware for up to 50 simultaneous users
+
+Start with **4 dedicated vCPUs, 8 GiB RAM, and SSD storage** for a single host running GovTIC web, PostgreSQL, the background worker, and Nginx. This is a provisional sizing recommendation for 50 active users following a mixed browsing, editing, and report workload; sustained latency targets still require validation on the deployment hardware.
+
+| Resource | Recommendation |
+| --- | --- |
+| CPU | 4 dedicated vCPUs with sustained capacity. |
+| Memory | 8 GiB host RAM: a 4 GiB application container budget plus room for the OS, container runtime, filesystem cache, and operational tasks. |
+| Storage | SSD; size for the database, growing audit history, uploaded files, PostgreSQL WAL, temporary files, and retained container images. Disk capacity and IOPS were not benchmarked. |
+| Backups and integrations | External backup storage; size separately for GLPI, LDAP, SMTP, and telemetry services if colocated. |
+
+Monitor free disk space, including WAL growth, following [PostgreSQL disk usage guidance](https://www.postgresql.org/docs/current/diskusage.html). Keep backups outside the application host and verify restores using the operations workflow.
+
+The tested application allocation was:
+
+| Service | CPU quota | Memory limit |
+| --- | ---: | ---: |
+| Web (Gunicorn, 4 workers × 2 threads) | 2.8 | 2,048 MiB |
+| PostgreSQL | 0.8 | 1,280 MiB |
+| Background worker | 0.3 | 640 MiB |
+| Nginx | 0.1 | 128 MiB |
+| **Total** | **4.0** | **4,096 MiB** |
+
+These are benchmark settings, not automatically applied production defaults. The benchmark used container quotas on a larger host; an actual 4 vCPU / 8 GiB host has not been validated.
+
+**Measurement status (2026-09-15):** after pagination optimizations, a 120-second measurement at 50 concurrent users recorded zero failures across 2,862 business operations. The synthetic dataset contained 100 projects, 10,000 tasks, 1,000 catalog items, 100 contracts, and about 100,000 initial audit events. Dashboard, Gantt, and Kanban p95 were 200, 350, and 220 ms; comment writes were 130 ms and asynchronous contract reports 1.4 seconds. Telemetry was disabled; the load generator and SMTP fixture were outside the application budget.
+
 Production uses distinct runtime database permissions, explicit migrations, OTLP/HTTPS telemetry, and Restic backups to external RustFS. Configure digest-pinned images, distinct passwords, TLS, and real endpoints following [Operations](docs/operations.md).
+
+Nginx already runs as the separate `proxy` service. Behind a corporate HTTPS proxy, use `COMPOSE_FILE=compose.yml`: the corporate proxy holds the certificate and forwards HTTP to GovTIC Nginx. For TLS in GovTIC Nginx, use `COMPOSE_FILE=compose.yml:compose.tls.yml`. Both forward HTTP to Gunicorn. Configure ingress restrictions, forwarding headers, and client-IP handling using [production ingress and proxy trust](docs/operations.md#production-ingress-and-proxy-trust); the supplied configuration does not restore individual client IPs behind an upstream proxy.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env

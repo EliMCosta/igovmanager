@@ -9,11 +9,9 @@ from work.release_models import ProjectReleaseLink, VersionProject
 
 
 def module_enabled(key):
-    from core.models import ModuleConfiguration
-    from core.module_access import ModuleAvailability
+    from core.module_access import current_availability
 
-    disabled = ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first()
-    return ModuleAvailability(disabled or ()).enabled(key)
+    return current_availability().enabled(key)
 
 
 def visible_versions(actor):

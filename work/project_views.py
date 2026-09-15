@@ -1,9 +1,12 @@
+import hashlib
+import json
 from datetime import date
 from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,7 +33,14 @@ from .models import (
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
 from .project_configuration import OKR_RESOURCES, portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
-from .project_queries import checkin_results, cost_totals, project_scope_rows, workspace_data
+from .project_queries import (
+    checkin_results,
+    cost_totals,
+    hydrate_workspace_rows,
+    project_scope_rows,
+    workspace_data,
+    workspace_outline,
+)
 from .project_services import (
     RESOURCE_MODELS,
     ProjectConflict,
@@ -104,7 +114,22 @@ def workspace(request, pk, tab):
     task_links_enabled = availability_for_request(request).enabled("tasks")
     if tab == "okrs" and not project.okr_visible:
         raise Http404
-    data = workspace_data(project, request.user, unit_scope=active_unit_scope(request.user))
+    unit_scope = active_unit_scope(request.user)
+    from .project_services import connected_projects
+    from .workspace_facts import WorkspaceFacts
+
+    facts = WorkspaceFacts(connected_projects(project)) if tab == "gantt" else None
+    editor = editor_data(actor=request.user, project=project, facts=facts) if tab == "gantt" else None
+    # The editor already builds the unscoped workspace. Copy its rows before
+    # adding display-only fields and filtering the table; keep the editor's
+    # complete graph untouched. Selected unit scopes retain their own query.
+    data = (
+        {**editor, "tasks": [dict(row) for row in editor["tasks"]]}
+        if editor is not None and unit_scope is None
+        else workspace_data(project, request.user, unit_scope=unit_scope, facts=facts)
+        if tab in {"gantt", "management"}
+        else workspace_outline(project, request.user, unit_scope=unit_scope)
+    )
     rows = data["tasks"]
     by_id = {row["id"]: row for row in rows}
     for row in rows:
@@ -161,6 +186,29 @@ def workspace(request, pk, tab):
             and row["end_date"] < today
             and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED}
         )
+    summary_rows = rows
+    page = None
+    column_pages = {}
+    if tab == "work":
+        page = Paginator([row for row in rows if row["type"] != "PACKAGE"], 30).get_page(
+            request.GET.get("page")
+        )
+        rows = hydrate_workspace_rows(project, request.user, data["tasks"], list(page))
+        page.object_list = rows
+    elif tab == "kanban":
+        selected = []
+        for status, _ in TaskStatus.choices:
+            cards = sorted(
+                (row for row in rows if row["status"] == status and not row["group"]),
+                key=lambda row: (row["board_position"], row["id"]),
+            )
+            column = Paginator(cards, 30).get_page(request.GET.get("page_" + status))
+            column_pages[status] = column
+            selected.extend(column)
+        rows = hydrate_workspace_rows(project, request.user, data["tasks"], selected)
+    elif tab not in {"gantt", "management"}:
+        rows = []
+    for row in rows:
         row["priority_label"] = WorkPriority(row["priority"]).label
         row["assignee_initials"] = "".join(word[0] for word in row["assignee_name"].split()[:2]).upper()
         row["url"] = reverse("management:task-detail", args=[row["id"]])
@@ -168,6 +216,10 @@ def workspace(request, pk, tab):
     scheduled_ids = {row["id"] for row in scheduled_rows}
     visible_ids = {row["id"] for row in rows}
     dependencies = [dep for dep in data["dependencies"] if dep["successor"] in visible_ids]
+    dependencies_by_successor = {}
+    for dep in dependencies:
+        if dep["predecessor"] in scheduled_ids:
+            dependencies_by_successor.setdefault(dep["successor"], []).append(dep["predecessor"])
     gantt = [
         {
             "id": row["id"],
@@ -189,14 +241,10 @@ def workspace(request, pk, tab):
             "blocked_start": row["blocked_start"],
             "blocked_finish": row["blocked_finish"],
             "url": row["url"] if task_links_enabled else "",
-            "dependencies": [
-                dep["predecessor"]
-                for dep in dependencies
-                if dep["successor"] == row["id"] and dep["predecessor"] in scheduled_ids
-            ],
+            "dependencies": dependencies_by_successor.get(row["id"], []),
             "custom_class": f"project-status-{row['status'].lower()}",
         }
-        for row in scheduled_rows
+        for row in (scheduled_rows if tab == "gantt" else [])
     ]
     context = {
         "project": project,
@@ -211,7 +259,28 @@ def workspace(request, pk, tab):
             request.user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
         ),
         "rows": rows,
-        "scope_rows": project_scope_rows(project, rows),
+        "page": page,
+        "has_workspace_filters": any(
+            request.GET.get(name)
+            for name in (
+                "q",
+                "assignee",
+                "unit",
+                "priority",
+                "delivery",
+                "due",
+                "cycle",
+                "objective",
+                "key_result",
+                "cancelled",
+            )
+        ),
+        "history_page": Paginator(
+            project.activities.select_related("actor").order_by("-created_at", "-pk"), 30
+        ).get_page(request.GET.get("page"))
+        if tab == "history"
+        else None,
+        "scope_rows": project_scope_rows(project, rows) if tab == "management" else [],
         "execution_rows": [
             {
                 **row,
@@ -220,20 +289,20 @@ def workspace(request, pk, tab):
                 ),
                 "depth": sum(by_id[ancestor]["type"] != "PACKAGE" for ancestor in row["ancestors"].split()),
             }
-            for row in rows
+            for row in (rows if tab == "work" else [])
             if row["type"] != "PACKAGE"
         ],
         "scheduled_rows": scheduled_rows,
         "unscheduled_rows": [row for row in rows if not row["start"] or not row["end"]],
         "workspace_summary": {
-            "total": sum(not row["group"] for row in rows),
-            "done": sum(not row["group"] and row["status"] == TaskStatus.DONE for row in rows),
-            "overdue": sum(not row["group"] and row["overdue"] for row in rows),
+            "total": sum(not row["group"] for row in summary_rows),
+            "done": sum(not row["group"] and row["status"] == TaskStatus.DONE for row in summary_rows),
+            "overdue": sum(not row["group"] and row["overdue"] for row in summary_rows),
             "blocked": sum(
                 not row["group"]
                 and row["status"] not in {TaskStatus.DONE, TaskStatus.CANCELLED}
                 and (row["status"] == TaskStatus.BLOCKED or row["blocked_by_dependency"])
-                for row in rows
+                for row in summary_rows
             ),
         },
         "status_choices": [
@@ -243,20 +312,18 @@ def workspace(request, pk, tab):
         ],
         "outcomes": data["outcomes"],
         "dependencies": dependencies,
+        "board_version": hashlib.sha256(
+            json.dumps(data["tasks"], sort_keys=True, default=str).encode()
+        ).hexdigest()
+        if tab == "kanban"
+        else "",
         "columns": [
-            (
-                value,
-                label,
-                sorted(
-                    [row for row in rows if row["status"] == value and not row["group"]],
-                    key=lambda row: (row["board_position"], row["id"]),
-                ),
-            )
-            for value, label in TaskStatus.choices
+            (value, label, column_pages[value])
+            for value, label in (TaskStatus.choices if tab == "kanban" else [])
             if value != TaskStatus.CANCELLED or request.GET.get("cancelled") == "1"
         ],
         "gantt_data": gantt,
-        "gantt_editor_data": editor_data(actor=request.user, project=project) if tab == "gantt" else None,
+        "gantt_editor_data": editor,
         "calendar_data": [
             {"date": c.date.isoformat(), "label": c.label, "working": c.working}
             for c in project.calendar_exceptions.all()
@@ -272,8 +339,20 @@ def workspace(request, pk, tab):
             for kind, label in RESOURCE_LABELS.items()
             if kind in {"charter", "stakeholders", "costs", "risks", "changes"}
         ],
-        "cost_totals": cost_totals(project),
+        "cost_totals": cost_totals(project) if tab == "management" else {},
     }
+    if tab == "kanban":
+        detailed = {row["id"]: row for row in rows}
+        for status, column in column_pages.items():
+            column.object_list = [detailed[row["id"]] for row in column.object_list]
+            params = request.GET.copy()
+            params["page_" + status] = column.number + 1
+            column.more_url = "?" + params.urlencode()
+            params["page_" + status] = max(1, column.number - 1)
+            column.previous_url = "?" + params.urlencode()
+            column.next_task = (
+                column.paginator.object_list[column.end_index()]["id"] if column.has_next() else ""
+            )
     baseline_id = request.GET.get("baseline")
     # Historical snapshots can include task titles that are now restricted.
     if tab == "gantt" and all(can_view_task(request.user, t) for t in project.tasks.all()):

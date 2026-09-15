@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("compliance", "0004_alter_assessmentcampaign_options_and_more"),
         ("core", "0021_architecture_permissions"),
@@ -43,9 +42,7 @@ class Migration(migrations.Migration):
                 ("expected_outcome", models.TextField(verbose_name="Expected outcome")),
                 (
                     "analysis",
-                    models.TextField(
-                        blank=True, verbose_name="Bottlenecks, causes and evidence"
-                    ),
+                    models.TextField(blank=True, verbose_name="Bottlenecks, causes and evidence"),
                 ),
                 (
                     "baseline_evidence",
@@ -220,9 +217,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "purpose",
-                    models.CharField(
-                        choices=[("AS_IS", "AS IS"), ("TO_BE", "TO BE")], max_length=5
-                    ),
+                    models.CharField(choices=[("AS_IS", "AS IS"), ("TO_BE", "TO BE")], max_length=5),
                 ),
                 ("title", models.CharField(max_length=220, verbose_name="Model name")),
                 ("xml", models.TextField()),
@@ -590,11 +585,7 @@ class Migration(migrations.Migration):
             ],
             options={
                 "ordering": ["created_at", "pk"],
-                "constraints": [
-                    models.UniqueConstraint(
-                        fields=("cycle", "key"), name="unique_bpm_referral"
-                    )
-                ],
+                "constraints": [models.UniqueConstraint(fields=("cycle", "key"), name="unique_bpm_referral")],
             },
         ),
     ]

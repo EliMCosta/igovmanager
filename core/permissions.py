@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import lru_cache
 
 from django.contrib.auth.models import AbstractBaseUser
+from django.db import connection
 from django.db.models import Q, QuerySet
 
 from .access_control import CRUD_ACTIONS, EXTRA_ACTIONS, LEGACY_ACTIONS
@@ -12,6 +16,69 @@ from .models import (
     Role,
     RoleAssignment,
 )
+
+_read_capability_snapshot = ContextVar("read_capability_snapshot", default=None)
+
+
+@contextmanager
+def read_capability_snapshot(user, *, enabled=True):
+    """Reuse grants during one read request; service writes always read live state."""
+    token = _read_capability_snapshot.set(
+        {"user_id": user.pk, "grants": None} if enabled and user.is_authenticated else None
+    )
+    try:
+        yield
+    finally:
+        _read_capability_snapshot.reset(token)
+
+
+def invalidate_capability_snapshot(instance):
+    snapshot = _read_capability_snapshot.get()
+    if snapshot is not None and instance._meta.label_lower in {
+        "core.roleassignment",
+        "core.accessrole",
+        "core.capability",
+        "core.accessrole_capabilities",
+    }:
+        snapshot["grants"] = None
+
+
+def _snapshot_has_capability(user, capabilities, unit_id):
+    snapshot = _read_capability_snapshot.get()
+    if snapshot is None or snapshot["user_id"] != user.pk:
+        return None
+    if connection.needs_rollback:
+        return None
+    transaction_state = (connection.in_atomic_block, tuple(connection.savepoint_ids))
+    if snapshot.get("transaction_state") != transaction_state:
+        snapshot["grants"] = None
+        snapshot["transaction_state"] = transaction_state
+    key = (tuple(capabilities), unit_id)
+    if snapshot["grants"] is not None and key in snapshot.get("decisions", {}):
+        return snapshot["decisions"][key]
+    if unit_id not in (None, ""):
+        # Preserve the ORM's UUID normalization and invalid-scope errors.
+        unit_id = str(RoleAssignment._meta.get_field("unit").target_field.get_prep_value(unit_id))
+    if snapshot["grants"] is None:
+        snapshot["decisions"] = {}
+        all_grants, business_grants = {}, {}
+        for role, unit, code in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
+            "role_id", "unit_id", "role__capabilities__code"
+        ):
+            if code:
+                scope = str(unit) if unit is not None else ""
+                all_grants.setdefault(code, set()).add(scope)
+                if role != Role.ADMIN:
+                    business_grants.setdefault(code, set()).add(scope)
+        snapshot["grants"] = (all_grants, business_grants)
+    grants = snapshot["grants"][any(not is_configuration_capability(code) for code in capabilities)]
+    result = any(
+        code in grants and (unit_id is None or "" in grants[code] or str(unit_id) in grants[code])
+        for code in capabilities
+    )
+    snapshot["decisions"][key] = result
+    return result
+
 
 _LEGACY_GOVERNANCE_READ_CAPABILITIES = (
     CapabilityCode.GOVERNANCE_MANAGE,
@@ -49,8 +116,16 @@ MANAGEMENT_UNIT_SCOPE_ATTR = "_management_unit_scope_id"
 # models deliberately have no implicit scope: a new query must add its
 # permission mapping before it can expose records.
 DEFAULT_SCOPE_CAPABILITIES = {
-    **{f"governance.{name}": (CapabilityCode.ARCHITECTURE_MANAGE, CapabilityCode.ARCHITECTURE_REVIEW)
-       for name in ("architectureelement", "architecturerelation", "architecturesnapshot", "architecturescenario", "architecturetransition")},
+    **{
+        f"governance.{name}": (CapabilityCode.ARCHITECTURE_MANAGE, CapabilityCode.ARCHITECTURE_REVIEW)
+        for name in (
+            "architectureelement",
+            "architecturerelation",
+            "architecturesnapshot",
+            "architecturescenario",
+            "architecturetransition",
+        )
+    },
     "governance.changepolicy": (CapabilityCode.CHANGES_MANAGE, CapabilityCode.CHANGES_REVIEW),
     "governance.governancebody": (CapabilityCode.GOVERNANCE_MANAGE,),
     "governance.governancedecision": (CapabilityCode.GOVERNANCE_MANAGE,),
@@ -163,13 +238,16 @@ def has_any_capability(user: AbstractBaseUser, *capabilities: str, unit_id: str 
     effective = list(dict.fromkeys(str(capability) for capability in capabilities))
     if not effective:
         return False
-    queryset = _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective)
     if user.is_superuser:
         # The contingency account receives configuration access from its
         # superuser status, but business data still requires an explicitly
         # assigned active role and its normal unit scope.
         if any(is_configuration_capability(capability) for capability in capabilities):
             return True
+    cached = _snapshot_has_capability(user, effective, unit_id)
+    if cached is not None:
+        return cached
+    queryset = _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective)
     # A user holding the built-in Administrator role still cannot obtain data
     # access through that role, even if an old database row contains legacy
     # business capabilities.
@@ -182,6 +260,7 @@ def has_capability(user: AbstractBaseUser, capability: str, *, unit_id: str | No
     return has_action_capability(user, capability, "read", unit_id=unit_id)
 
 
+@lru_cache(maxsize=1024)
 def action_capability_candidates(capability: str, action: str) -> tuple[str, ...]:
     """Return explicit action codes while retaining legacy capability codes."""
     value = str(capability)
@@ -286,6 +365,9 @@ def globally_scoped(
     assignments = RoleAssignment.objects.filter(user=user, unit=None, role__active=True)
     if capability is not None:
         capability_values = set(action_capability_candidates(capability, "read"))
+        cached = _snapshot_has_capability(user, sorted(capability_values), "")
+        if cached is not None:
+            return cached
         if any(not is_configuration_capability(value) for value in capability_values):
             assignments = assignments.exclude(role_id=Role.ADMIN)
         assignments = assignments.filter(role__capabilities__code__in=capability_values)
@@ -295,6 +377,9 @@ def globally_scoped(
             effective_roles = _effective_capabilities(user, role_values)
             if not effective_roles:
                 return False
+            cached = _snapshot_has_capability(user, effective_roles, "")
+            if cached is not None:
+                return cached
             assignments = assignments.filter(role__capabilities__code__in=effective_roles)
             if any(not is_configuration_capability(value) for value in effective_roles):
                 assignments = assignments.exclude(role_id=Role.ADMIN)

@@ -906,7 +906,9 @@ class ITProcessForm(StyledModelForm):
         "category": gettext_lazy("Operational category"),
     }
     field_descriptions = {
-        "category": gettext_lazy("Select the operational category. This is separate from the process classification hierarchy."),
+        "category": gettext_lazy(
+            "Select the operational category. This is separate from the process classification hierarchy."
+        ),
         "criticality": gettext_lazy("Select the impact of the process interruption for the organization."),
         "document_url": gettext_lazy("Please provide the address of the official process documentation."),
         "lifecycle": gettext_lazy("Select the current stage of the process life cycle."),

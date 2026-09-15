@@ -228,6 +228,7 @@ class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.Mode
             data["no_personnel_reason"] = ""
             data["no_budget_reason"] = ""
         from governance.services.planning_assurance import can_read_evidence
+
         restricted = restricted and can_read_evidence(request.user, instance)
         if instance.snapshot:
             key = "restricted" if restricted else "internal"

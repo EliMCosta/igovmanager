@@ -76,7 +76,7 @@ def _version(projects):
     return fingerprint(schedule_snapshot(projects))
 
 
-def capabilities(actor, task, grouped):
+def capabilities(actor, task, grouped, *, facts=None):
     group = task.pk in grouped or task.structure_type == TaskStructure.PACKAGE
     edit = can_manage_task(actor, task) and not task.is_terminal and not task.source_managed
     dates = edit and not group and task.status == TaskStatus.TODO
@@ -111,7 +111,7 @@ def capabilities(actor, task, grouped):
                 actions.append("cancel")
     from .task_workflow import ACTIONS, transition_options
 
-    transitions = transition_options(actor, task, grouped) if task.pk else []
+    transitions = transition_options(actor, task, grouped, facts=facts) if task.pk else []
     if task.project_id and transitions:
         actions = [
             action
@@ -132,13 +132,19 @@ def capabilities(actor, task, grouped):
     }
 
 
-def editor_data(*, actor, project):
-    projects, tasks, dependencies = _load(actor, project)
-    data = workspace_data(project, actor)
-    grouped = {task.parent_id for task in tasks.values() if task.parent_id}
+def editor_data(*, actor, project, facts=None):
+    from .project_configuration import require_project_view
+    from .workspace_facts import WorkspaceFacts
+
+    require_detail(actor, project)
+    require_project_view(project, "gantt")
+    facts = facts or WorkspaceFacts(connected_projects(project))
+    projects = list(facts.projects.values())
+    tasks = facts.tasks
+    dependencies = {str(dep.pk): dep for dep in facts.dependencies}
+    data = workspace_data(project, actor, include_capabilities=True, facts=facts)
     for row in data["tasks"]:
         task = tasks[row["id"]]
-        row["capabilities"] = capabilities(actor, task, grouped)
         row["required_role"] = str(task.required_role_id) if task.required_role_id else None
         row["required_capability"] = str(task.required_capability_id) if task.required_capability_id else None
     # Editing the connected graph requires the same access as the schedule editor.
@@ -149,7 +155,7 @@ def editor_data(*, actor, project):
     )
     data.update(
         {
-            "version": _version(projects),
+            "version": fingerprint(schedule_snapshot(projects, facts=facts)),
             "can_edit": allowed,
             "can_create": allowed
             and has_action_capability(

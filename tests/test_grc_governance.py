@@ -1173,6 +1173,7 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
         follow=True,
     )
     assert rejected_publication.status_code == 200
+    assert rejected_publication.redirect_chain == [(reverse("management:publication-list"), 302)]
     assert (
         "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada"
         in rejected_publication.content.decode()

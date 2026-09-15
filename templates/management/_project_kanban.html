@@ -5,10 +5,10 @@
   <div class="project-timeline-controls"><label class="project-density"><input type="checkbox" data-board-compact> {% translate "Compact cards" %}</label><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand Frame" %}" aria-label="{% translate "Expand Frame" %}">{% include "_action_icon.html" with name="expand" label=_("Expand Frame") %}</button><span class="sr-only" data-project-expand-message role="status"></span></div>
 </div>
 <p class="project-board-announcement" role="status" aria-live="polite" data-board-announcement></p>
-<div class="project-board" data-project-board tabindex="0" role="region" aria-label="{% translate "Kanban Table" %}" aria-describedby="board-help">
+<div class="project-board" data-project-board data-version="{{ board_version }}" tabindex="0" role="region" aria-label="{% translate "Kanban Table" %}" aria-describedby="board-help">
 {% for status,label,cards in columns %}
-  <section class="project-column project-status-{{ status|lower }}" data-status="{{ status }}" aria-label="{{ label }}">
-    <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards|length %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards|length }}</span></header>
+  <section class="project-column project-status-{{ status|lower }}" data-status="{{ status }}" data-next-task="{{ cards.next_task }}" aria-label="{{ label }}">
+    <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}</span></header>
     <div class="project-column-cards" tabindex="0" role="region" aria-label="{% blocktranslate with value0=label %}Tasks: {{ value0 }}{% endblocktranslate %}">
     {% for row in cards %}
       <article class="project-card{% if row.overdue %} is-overdue{% endif %}" data-task="{{ row.id }}">
@@ -44,6 +44,8 @@
       </article>
     {% empty %}<div class="project-column-empty"><span aria-hidden="true">＋</span><p>{% translate "No Tasks" %}</p><small>{% translate "Drag a card into this column." %}</small></div>{% endfor %}
     </div>
+    {% if cards.has_next %}<a class="ui-button ui-button-secondary" href="{{ cards.more_url }}" data-board-more>{% translate "Load more" %} · {{ label }}</a>{% endif %}
+    {% if cards.has_previous %}<a class="ui-button ui-button-secondary" href="{{ cards.previous_url }}">{% translate "Previous tasks" %} · {{ label }}</a><p class="small">{% translate "Page" %} {{ cards.number }} {% translate "of" %} {{ cards.paginator.num_pages }}</p>{% endif %}
   </section>
 {% endfor %}
 </div>

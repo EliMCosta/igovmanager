@@ -11,7 +11,11 @@ def apply_scoped_values(actor, instance, values, related):
         if field.is_relation:
             rows = list(value) if field.many_to_many else [value] if value is not None else []
             ids = {row.pk for row in rows}
-            permitted = set(related(actor, field.related_model).filter(pk__in=ids).values_list("pk", flat=True)) if ids else set()
+            permitted = (
+                set(related(actor, field.related_model).filter(pk__in=ids).values_list("pk", flat=True))
+                if ids
+                else set()
+            )
             if ids - permitted:
                 raise PermissionDenied(_("A linked record is outside your access."))
         if field.many_to_many:

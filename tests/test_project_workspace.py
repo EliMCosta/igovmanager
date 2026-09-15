@@ -1464,7 +1464,10 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     url = reverse("management:project-workspace", args=[project.pk, "work"])
     response = client.get(url)
     assert response.status_code == 200
-    scope = response.context["scope_rows"]
+    assert response.context["scope_rows"] == []
+    scope = client.get(reverse("management:project-workspace", args=[project.pk, "management"])).context[
+        "scope_rows"
+    ]
     execution = response.context["execution_rows"]
     assert [(row["id"], row["structure_label"]) for row in scope] == [
         (str(delivery.pk), "Entrega/Fase"),
@@ -1510,10 +1513,10 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert f'href="{gantt_url}">Gantt</a>' in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
     response = client.get(url, {"delivery": str(delivery.pk)})
-    assert len(response.context["scope_rows"]) == 2
+    assert response.context["scope_rows"] == []
     assert len(response.context["execution_rows"]) == 3
     response = client.get(url, {"q": delivery.title})
-    assert response.context["scope_rows"][0]["structure_label"] == "Entrega/Fase"
+    assert response.context["scope_rows"] == []
     assert response.context["execution_rows"] == []
 
 

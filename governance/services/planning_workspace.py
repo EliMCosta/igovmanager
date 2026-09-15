@@ -224,7 +224,11 @@ def content_groups(key, parent, user, cycle, editable):
         return result
     for kind, model, title in GROUPS.get(key, ()):
         if isinstance(parent, m.ICTPlanRevision):
-            if parent.plan.kind == "PETI" and key in {"actions", "resources"} and kind not in {"goal", "action", "budget", "resource-envelope"}:
+            if (
+                parent.plan.kind == "PETI"
+                and key in {"actions", "resources"}
+                and kind not in {"goal", "action", "budget", "resource-envelope"}
+            ):
                 continue
             if parent.plan.kind == "PDTI" and kind == "theme":
                 continue
@@ -332,7 +336,8 @@ def workspace(request, cycle):
     for plan in plans:
         plan.visible_portfolio = portfolios.get(plan.pk)
         plan.has_open_revision = any(
-            r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"} for r in revisions
+            r.plan_id == plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+            for r in revisions
         )
     selected_id = request.GET.get("revision")
     revision = next((r for r in revisions if str(r.pk) == selected_id), None)
@@ -341,7 +346,9 @@ def workspace(request, cycle):
 
         raise Http404(gettext("Nonexistent review in this cycle."))
     if revision is None:
-        revision = next((r for r in revisions if r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}), None)
+        revision = next(
+            (r for r in revisions if r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}), None
+        )
         revision = revision or next((p.current_revision for p in plans if p.current_revision_id), None)
     if revision:
         revision.plan.visible_portfolio = portfolios.get(revision.plan_id)
@@ -495,7 +502,9 @@ def workspace(request, cycle):
     )
     prep_recorders = recorders(user, cycle, cycle.preparation_body) if can_manage else []
     inventory_recorders = recorders(user, cycle, cycle.inventory_body) if can_manage else []
-    final_recorders = recorders(user, cycle, cycle.appraisal_body) if can_manage and cycle.appraisal_body_id else []
+    final_recorders = (
+        recorders(user, cycle, cycle.appraisal_body) if can_manage and cycle.appraisal_body_id else []
+    )
     from governance.services.publication import scoped_publications
 
     publications = scoped_publications(user).filter(
@@ -677,7 +686,11 @@ def workspace(request, cycle):
         "prep_recorders": prep_recorders,
         "inventory_recorders": inventory_recorders,
         "final_recorders": final_recorders,
-        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE),
+        "can_approve": domain._has_cycle_capability(
+            user,
+            cycle,
+            CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
+        ),
         "can_publish": any(
             domain._has_cycle_capability(user, cycle, CapabilityCode.PUBLICATIONS_PREPARE, action=action)
             for action in ("create", "update")
@@ -803,7 +816,11 @@ def monitoring_workspace(period, user, *, mine=False):
         "mine": mine,
         "can_monitor": can_monitor,
         "can_view_restricted": domain.can_view_cycle(user, cycle, restricted=True),
-        "can_approve": domain._has_cycle_capability(user, cycle, CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE),
+        "can_approve": domain._has_cycle_capability(
+            user,
+            cycle,
+            CapabilityCode.PLANNING_MANAGE if cycle.external_decisions else CapabilityCode.PLANNING_APPROVE,
+        ),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
         "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),

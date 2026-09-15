@@ -23,6 +23,12 @@ from core.navigation import (
 from governance.models import GovernanceSettings
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 
+CONTEXTUAL_LISTS = {
+    "management:architecture-list": "elements",
+    "management:planning-value-list": "needs",
+    "management:service-management-list": "improvements",
+}
+
 
 def _request_for(route_name, *, kwargs=None, query=None):
     path = reverse(route_name, kwargs=kwargs)
@@ -167,6 +173,8 @@ def test_every_internal_list_keeps_combinable_filter_controls_visible(client, us
     client.force_login(admin)
 
     for route_name in sorted(NAVIGABLE_LIST_DESTINATIONS):
+        if route_name in CONTEXTUAL_LISTS:
+            continue  # These lists select their scope in the URL, checked below.
         response = client.get(reverse(route_name))
         assert response.status_code == 200, route_name
         body = response.content.decode()
@@ -179,6 +187,21 @@ def test_every_internal_list_keeps_combinable_filter_controls_visible(client, us
         assert any(len(re.findall(r'\bname="[^"]+"', form)) >= 2 for form in get_forms), (
             f"{route_name} não permite combinar critérios de filtro"
         )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("route_name", "kind"), CONTEXTUAL_LISTS.items())
+def test_contextual_lists_keep_search_and_navigation(client, user_factory, route_name, kind):
+    reader = user_factory(role=None)
+    data_role = AccessRole.objects.create(code="CONTEXT_LIST_READ", name="Leitura contextual")
+    data_role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
+    RoleAssignment.objects.create(user=reader, role=data_role, unit=None)
+    client.force_login(reader)
+    response = client.get(reverse(route_name, kwargs={"kind": kind}), {"q": "verification"})
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'name="q" value="verification"' in body
+    assert 'aria-current="page"' in body
 
 
 @pytest.mark.parametrize(

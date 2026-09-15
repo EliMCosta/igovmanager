@@ -59,7 +59,12 @@ class RequestContextMiddleware:
         request_token = audit_request_id.set(request_id)
         source_token = audit_source.set("API" if request.path.startswith("/api/") else "WEB")
         try:
-            response = self.get_response(request)
+            from .module_access import read_module_availability
+            from .permissions import read_capability_snapshot
+
+            read = request.method in {"GET", "HEAD"}
+            with read_capability_snapshot(request.user, enabled=read), read_module_availability(enabled=read):
+                response = self.get_response(request)
             if response.status_code == 403:
                 from .security_events import security_event
 

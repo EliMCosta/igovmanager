@@ -23,7 +23,28 @@ from integrations.models import (
     SyncDirection,
     SyncState,
 )
-from integrations.sync import reconcile_mapping, sync_external_item
+from integrations.sync import reconcile_mapping, sync_external_item, to_glpi_payload
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "duration"),
+    [(None, None, 0), ("2026-01-01", None, 0), ("2026-01-01", "2027-01-01", 12)],
+)
+def test_contract_payload_uses_glpi_zero_duration_for_unspecified_term(start, end, duration):
+    mapping = ExternalMapping(entity_type=ExternalEntityType.CONTRACT)
+    payload = to_glpi_payload(
+        mapping,
+        {
+            "status": "NORMAL",
+            "object": "Support",
+            "number": "42",
+            "year": 2026,
+            "start_date": start,
+            "end_date": end,
+        },
+    )
+    assert payload["duration"] == duration
+    assert payload["begin_date"] == start
 
 
 def grant_synced_data_operation(user) -> None:

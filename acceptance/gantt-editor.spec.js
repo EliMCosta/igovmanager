@@ -48,6 +48,7 @@ async function setup(page, overrides = {}, edit = true) {
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-dependencies.js" });
   await page.addScriptTag({ path: "static/js/gantt-groups.js" });
+  await page.addScriptTag({ path: "static/js/gantt-row-window.js" });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   await page.addScriptTag({ path: "static/js/gantt-columns.js" });
   await page.addScriptTag({ path: "static/js/gantt-editor.js" });
@@ -293,7 +294,9 @@ for (const scale of ["Day", "Week", "Month"]) {
     const errors = []; page.on("pageerror", error => errors.push(error.message));
     await setup(page);
     await page.locator("[data-gantt-scale]").selectOption(scale);
-    await select(page, "first"); await ctrlBar(page, "second");
+    // Select without the locate button's smooth scroll moving the next target.
+    await page.locator('[data-gantt-row="first"] .gantt-editor-title').click();
+    await ctrlBar(page, "second");
     await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
     await expect(page.locator("[data-gantt-selection]")).toContainText("2 selecionada(s)");
     await ctrlBar(page, "second"); await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(1);

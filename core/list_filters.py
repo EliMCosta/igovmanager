@@ -102,7 +102,9 @@ def status_tabs_context(
             required_status = requirements.get(conflict_value)
             if required_status is not None and required_status != value:
                 query.pop(conflict_parameter, None)
-        tabs.append({"value": value, "label": label, "url": f"?{query.urlencode()}", "active": value == selected})
+        tabs.append(
+            {"value": value, "label": label, "url": f"?{query.urlencode()}", "active": value == selected}
+        )
 
     clear_query = {parameter: selected if selected is not None else default}
     clear_filter_url = f"{clear_url}?{urlencode(clear_query)}"

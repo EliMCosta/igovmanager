@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("governance", "0028_architecture_existing_records"),
         ("work", "0021_project_approach_views"),
@@ -38,21 +37,15 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "support",
-                    models.TextField(
-                        verbose_name="Support responsibility and escalation"
-                    ),
+                    models.TextField(verbose_name="Support responsibility and escalation"),
                 ),
                 (
                     "knowledge",
-                    models.TextField(
-                        verbose_name="Knowledge, training and migration evidence"
-                    ),
+                    models.TextField(verbose_name="Knowledge, training and migration evidence"),
                 ),
                 (
                     "service_levels",
-                    models.TextField(
-                        verbose_name="Service agreements or justified non-applicability"
-                    ),
+                    models.TextField(verbose_name="Service agreements or justified non-applicability"),
                 ),
                 (
                     "monitoring",
@@ -85,16 +78,12 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningsolutionassessment",
             name="procurement_scope",
-            field=models.TextField(
-                blank=True, verbose_name="Authorized acquisition scope"
-            ),
+            field=models.TextField(blank=True, verbose_name="Authorized acquisition scope"),
         ),
         migrations.AddConstraint(
             model_name="ictplanrevision",
             constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("state__in", ["DRAFT", "APPRAISAL", "REVIEW", "RETURNED"])
-                ),
+                condition=models.Q(("state__in", ["DRAFT", "APPRAISAL", "REVIEW", "RETURNED"])),
                 fields=("plan",),
                 name="uniq_open_ict_plan_revision",
             ),
@@ -122,9 +111,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningoperationalhandover",
             name="owner",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name="planningoperationalhandover",

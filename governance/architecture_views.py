@@ -142,7 +142,9 @@ def workspace(request, kind="elements"):
     if kind == "elements" and request.GET.get("domain"):
         rows = rows.filter(kind=request.GET["domain"])
     if kind in {"elements", "relations"} and request.GET.get("pending"):
-        rows = rows.filter(pk__in=[row.pk for row in service.with_definitions(rows) if not service.is_current(row)])
+        rows = rows.filter(
+            pk__in=[row.pk for row in service.with_definitions(rows) if not service.is_current(row)]
+        )
     return render(
         request,
         "management/architecture_list.html",
@@ -433,12 +435,18 @@ def matrices(request):
 @login_required
 def graph(request):
     check_read(request.user)
-    rows = list(service.with_definitions(service.visible(request.user, m.ArchitectureElement).filter(state="VERIFIED"))[:501])
+    rows = list(
+        service.with_definitions(
+            service.visible(request.user, m.ArchitectureElement).filter(state="VERIFIED")
+        )[:501]
+    )
     elements = [row for row in rows[:500] if service.is_current(row)]
     ids = {row.pk for row in elements}
-    edges = service.with_definitions(service.visible(request.user, m.ArchitectureRelation).filter(
-        source_id__in=ids, target_id__in=ids, state="VERIFIED"
-    ))
+    edges = service.with_definitions(
+        service.visible(request.user, m.ArchitectureRelation).filter(
+            source_id__in=ids, target_id__in=ids, state="VERIFIED"
+        )
+    )
     return JsonResponse(
         {
             "nodes": [

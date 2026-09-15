@@ -20,7 +20,7 @@ from tests.planning_helpers import plan_execution
 from tests.test_contracts import contract as contract_fixture
 from tests.test_contracts import supplier as supplier
 from tests.test_governance_oversight import reference
-from tests.test_planning import _decision
+from tests.test_planning import _approve_plan, _decision
 from tests.test_planning_workspace import planning_case as planning_fixture
 from work.models import Task
 from work.services import assign_task
@@ -113,7 +113,8 @@ def test_submitted_plan_survives_person_name_change(planning_case, outcome):
     submit_plan_revision(revision, manager, approver)
     manager.first_name = "Nome atualizado no diretório"
     manager.save(update_fields=["first_name"])
-    decide_plan_revision(revision, approver, **(_decision("NAME-CHANGE") | {"outcome": outcome}))
+    decide = _approve_plan if outcome == "APPROVED" else decide_plan_revision
+    decide(revision, approver, **(_decision("NAME-CHANGE") | {"outcome": outcome}))
     revision.refresh_from_db()
     assert revision.state == outcome
     assert "Nome atualizado no diretório" not in str(revision.snapshot)
@@ -125,7 +126,7 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
 ):
     manager, approver, cycle, foundation, need, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("APPROVE"))
+    _approve_plan(revision, approver, **_decision("APPROVE"))
     revision.refresh_from_db()
     period = revision.monitoring_periods.first()
     for objective in m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision):
@@ -525,7 +526,13 @@ def test_plan_submitted_before_snapshot_capture_remains_recoverable(planning_cas
     if outcome == "RETURNED":
         manager.first_name = "Cadastro atualizado"
         manager.save(update_fields=["first_name"])
-    decide_plan_revision(revision, approver, **(_decision("PRE-SNAPSHOT") | {"outcome": outcome}))
+    else:
+        with pytest.raises(ValidationError, match="evidência técnica"):
+            decide_plan_revision(revision, approver, **_decision("PRE-SNAPSHOT"))
+    decide_plan_revision(revision, approver, **(_decision("PRE-SNAPSHOT") | {"outcome": "RETURNED"}))
+    if outcome == "APPROVED":
+        submit_plan_revision(revision, manager, approver)
+        _approve_plan(revision, approver, **_decision("RESUBMITTED"))
     revision.refresh_from_db()
     assert revision.state == outcome
 
@@ -552,7 +559,7 @@ def test_plan_publication_preview_download_uses_public_artifact_and_publication_
 
     manager, approver, cycle, foundation, need, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)
-    decide_plan_revision(revision, approver, **_decision("PDF-PREVIEW"))
+    _approve_plan(revision, approver, **_decision("PDF-PREVIEW"))
     revision.refresh_from_db()
     generate_plan_artifacts(revision)
     RoleAssignment.objects.create(user=manager, role=Role.EDITOR, unit=None)

@@ -58,9 +58,9 @@ test("dataset exposes valid states across all core workflows", async ({
     ["/management/governance/continuity/", "ACE-PCN-01"],
     ["/management/governance/suppliers/assessments/", "Public Cloud"],
     ["/management/compliance/catalog/", "SCF 2026.2"],
-    ["/management/compliance/campaigns/", "Quarterly critical control campaign"],
+    ["/management/compliance/campaigns/?q=Quarterly+critical+control+campaign", "Quarterly critical control campaign"],
     [
-      "/management/compliance/assessments/",
+      "/management/compliance/assessments/?q=Quarterly+critical+control+campaign",
       "Quarterly critical control campaign",
     ],
     ["/management/compliance/external-audits/", "AUD-EXT-ACE-01"],
@@ -72,7 +72,7 @@ test("dataset exposes valid states across all core workflows", async ({
     const response = await page.goto(url);
     expect(response.status(), url).toBe(200);
     await expect(
-      page.getByText(content, { exact: false }).first(),
+      page.getByText(content, { exact: false }).filter({ visible: true }).first(),
       url,
     ).toBeVisible();
   }

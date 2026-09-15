@@ -169,6 +169,8 @@
     return hasChildren;
   });
   const updateHierarchy = () => {
+    const timeline = document.querySelector(".project-timeline");
+    if (timeline) timeline.ganttCollapsedIds = [...collapsed];
     hierarchyRows.forEach(row => { row.hidden = ancestors.get(row.dataset.hierarchyRow).some(id => collapsed.has(id)); });
     toggles.forEach(button => {
       const expanded = !collapsed.has(button.dataset.hierarchyToggle);
@@ -232,7 +234,11 @@
           selection.append(warning);
         }
       };
-      const chart = new window.Gantt(host, tasks, {
+      const root = host.closest(".project-timeline");
+      let pageRows = tasks;
+      const rowWindow = new window.GanttRowWindow(root, () => document.dispatchEvent(new Event("project-hierarchy-change")));
+      pageRows = rowWindow.slice(tasks);
+      const chart = new window.Gantt(host, pageRows.map(task => ({ ...task, dependencies: task.dependencies.filter(id => pageRows.some(row => row.id === id)) })), {
         view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
         bar_height: 14, padding: 34, upper_header_height: 36, lower_header_height: 30,
         container_height: Math.min(480, 76 + tasks.length * 48 + 18),
@@ -270,12 +276,11 @@
             }
           }
         });
-        window.GanttGroups.render(host, rawTasks);
+        window.GanttGroups.render(host, pageRows.map(task => byId.get(task.id)));
         if (editorData) window.GanttDependencies.render(chart, JSON.parse(editorData.textContent).dependencies, id => rawTasks.find(task => task.id === id)?.name || id);
         list.style.height = `${chart.$container.clientHeight}px`;
         if (selectedId) selectTask(selectedId);
       };
-      const root = host.closest(".project-timeline");
       const zoom = document.createElement("div");
       zoom.className = "gantt-navigation-buttons";
       zoom.setAttribute("role", "group");
@@ -313,11 +318,17 @@
         },
         redraw() { this.apply(chart); decorateBars(); },
       };
+      const listHeading = list.querySelector(".project-gantt-list-heading");
+      const listRows = new Map([...list.querySelectorAll("[data-gantt-row]")].map(row => [row.dataset.ganttRow, row]));
+      const updateList = () => list.replaceChildren(listHeading, ...pageRows.map(task => listRows.get(task.id)).filter(Boolean));
+      updateList();
       decorateBars();
       document.addEventListener("project-hierarchy-change", () => {
         const visibleIds = new Set(hierarchyRows.filter(row => !row.hidden).map(row => row.dataset.hierarchyRow));
-        const visibleTasks = tasks.filter(task => visibleIds.has(task.id)).map(task => ({
-          ...task, dependencies: task.dependencies.filter(id => visibleIds.has(id)),
+        pageRows = rowWindow.slice(tasks.filter(task => visibleIds.has(task.id)));
+        const pageIds = new Set(pageRows.map(task => task.id));
+        const visibleTasks = pageRows.map(task => ({
+          ...task, dependencies: task.dependencies.filter(id => pageIds.has(id)),
         }));
         if (selectedId && !visibleIds.has(selectedId)) {
           selectedId = ancestors.get(selectedId).find(id => visibleIds.has(id)) || null;
@@ -326,6 +337,8 @@
         chart.options.container_height = Math.min(480, 76 + visibleTasks.length * 31 + 18);
         chart.$container.scrollLeft = 0;
         chart.refresh(visibleTasks);
+        updateList();
+        rowWindow.changed = false;
         chart.$container.scrollLeft = left;
         list.scrollTop = chart.$container.scrollTop;
         decorateBars();
@@ -396,14 +409,15 @@
     button.textContent = option.textContent;
     form.querySelector("[data-action-help]").textContent = option.dataset.warnings || "";
   };
-  board.querySelectorAll(".project-card-form").forEach(form => {
+  const initializeForm = form => {
     updateAction(form);
     form.elements.target_status.addEventListener("change", () => {
       form.elements.justification.value = "";
       form.elements.before.value = "";
       updateAction(form);
     });
-  });
+  };
+  board.querySelectorAll(".project-card-form").forEach(initializeForm);
   const clearDropHints = () => board.querySelectorAll(".is-drag-over, .is-drop-before, .is-drop-after").forEach(element => element.classList.remove("is-drag-over", "is-drop-before", "is-drop-after"));
   const requestReason = form => {
     pendingForm = form;
@@ -430,7 +444,7 @@
   let submitting = false;
   board.addEventListener("submit", async event => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || loadingCards) return;
     const form = event.target;
     if (form.elements.target_status.selectedOptions[0].dataset.reasonRequired === "true" && !form.elements.justification.value.trim()) {
       requestReason(form);
@@ -461,7 +475,7 @@
       }
     }
   });
-  board.querySelectorAll("[data-task]").forEach(card => {
+  const initializeCard = card => {
     if (!card.querySelector("[data-card-handle]")) return;
     card.draggable = true;
     card.querySelectorAll("h4 a").forEach(link => { link.draggable = false; });
@@ -469,10 +483,55 @@
     card.addEventListener("pointerdown", event => {
       card.draggable = !event.target.closest("details, button, input, select, textarea, a:not(h4 a), [contenteditable]");
     });
+  };
+  board.querySelectorAll("[data-task]").forEach(initializeCard);
+  let loadingCards = false;
+  board.addEventListener("click", async event => {
+    const link = event.target.closest("[data-board-more]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (loadingCards || submitting) return;
+    loadingCards = true;
+    link.setAttribute("aria-disabled", "true");
+    const column = link.closest("[data-status]");
+    column.setAttribute("aria-busy", "true");
+    announce(gettext("Loading tasks..."));
+    try {
+      const response = await fetch(link.href, { headers: { Accept: "text/html" } });
+      if (!response.ok || response.redirected) throw new Error(gettext("Unable to load tasks. Refresh the board and check your session."));
+      const document = new DOMParser().parseFromString(await response.text(), "text/html");
+      const nextBoard = document.querySelector("[data-project-board]");
+      if (!nextBoard) throw new Error(gettext("Unable to load tasks. Refresh the board and check your session."));
+      if (nextBoard.dataset.version !== board.dataset.version) {
+        // Never combine pages from different task/visibility snapshots.
+        window.location.reload();
+        return;
+      }
+      const nextColumn = [...nextBoard.querySelectorAll("[data-status]")].find(item => item.dataset.status === column.dataset.status);
+      if (!nextColumn) throw new Error(gettext("Unable to load tasks. Refresh the board and check your session."));
+      const existing = new Set([...board.querySelectorAll("[data-task]")].map(card => card.dataset.task));
+      const cards = [...nextColumn.querySelectorAll("[data-task]")].filter(card => !existing.has(card.dataset.task));
+      for (const card of cards) {
+        column.querySelector(".project-column-cards").append(card);
+        initializeCard(card);
+        card.querySelectorAll(".project-card-form").forEach(initializeForm);
+      }
+      column.dataset.nextTask = nextColumn.dataset.nextTask;
+      const more = nextColumn.querySelector("[data-board-more]");
+      if (more) link.setAttribute("href", more.getAttribute("href")); else link.remove();
+      cards[0]?.querySelector("h4 a")?.focus({ preventScroll: true });
+      announce(gettext("Tasks loaded."));
+    } catch (error) {
+      announce(error.message || gettext("Unable to load tasks. Please try again."), true);
+    } finally {
+      loadingCards = false;
+      link.removeAttribute("aria-disabled");
+      column.removeAttribute("aria-busy");
+    }
   });
   board.addEventListener("dragstart", event => {
     const card = event.target.closest("[data-task]");
-    if (submitting || !card?.draggable || !card.querySelector("[data-card-handle]")) { event.preventDefault(); return; }
+    if (submitting || loadingCards || !card?.draggable || !card.querySelector("[data-card-handle]")) { event.preventDefault(); return; }
     dragged = card;
     dropHandled = false;
     event.dataTransfer.setData("text/plain", dragged.dataset.task);
@@ -487,7 +546,7 @@
       const rect = card.getBoundingClientRect();
       return event.clientY <= rect.top + rect.height / 2;
     });
-    return { card: next || cards.at(-1), after: !next, before: next?.dataset.task || "" };
+    return { card: next || cards.at(-1), after: !next, before: next?.dataset.task || column.dataset.nextTask || "" };
   };
   board.addEventListener("dragover", event => {
     const column = event.target.closest("[data-status]");

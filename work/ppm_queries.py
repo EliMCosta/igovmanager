@@ -2,6 +2,9 @@
 
 from collections import Counter, defaultdict
 from copy import copy
+from dataclasses import dataclass
+from datetime import date, datetime
+from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -53,13 +56,34 @@ def ratio(done, total):
     return round(done * 100 / total) if total else None
 
 
+@dataclass(slots=True)
+class _SummaryTask:
+    """Only the task facts required by portfolio health, rollups and timelines."""
+
+    pk: UUID
+    project_id: UUID
+    parent_id: UUID | None
+    title: str
+    status: str
+    structure_type: str
+    start_date: date | None
+    due_date: date | None
+    closed_at: datetime | None
+
+    @property
+    def is_terminal(self):
+        return self.status in {"DONE", "CANCELLED"}
+
+
 class ManagementData:
-    def __init__(self, actor):
+    def __init__(self, actor, *, project_filters=None, defer_task_facts=False):
         self.actor = actor
-        self.objects = {
-            kind: {obj.pk: obj for obj in visible(actor, kind)}
-            for kind in ("project", "program", "portfolio")
-        }
+        self.objects = {}
+        for kind in ("project", "program", "portfolio"):
+            records = visible(actor, kind)
+            if kind == "project" and project_filters is not None:
+                records = records.filter(**project_filters)
+            self.objects[kind] = {obj.pk: obj for obj in records}
         self.by_key = {graph_key(obj): obj for items in self.objects.values() for obj in items.values()}
         self.program_projects = defaultdict(set)
         self.portfolio_projects = defaultdict(set)
@@ -136,6 +160,7 @@ class ManagementData:
             self.reports.setdefault(f"{kind}:{getattr(report, kind + '_id')}", report_data(report))
         self.detail_ids = set(
             visible(actor, "project")
+            .filter(pk__in=self.objects["project"])
             .filter(
                 Q(created_by=actor)
                 | Q(manager=actor)
@@ -146,36 +171,9 @@ class ManagementData:
             .values_list("pk", flat=True)
         )
         self.tasks = defaultdict(list)
-        for task in Task.objects.filter(project_id__in=self.objects["project"]).order_by("position", "pk"):
-            self.tasks[task.project_id].append(task)
-        self.visible_task_ids = set(
-            task_queryset_for_user(actor).filter(project_id__in=self.detail_ids).values_list("pk", flat=True)
-        )
+        self.visible_task_ids = set()
         self.project_metrics = {}
-        today = timezone.localdate()
-        for pk, project in self.objects["project"].items():
-            tasks = self.tasks[pk]
-            health = project.health_from_tasks(tasks, today=today)
-            calculate_rollup(tasks)
-            parents = {task.parent_id for task in tasks}
-            leaves = [
-                t
-                for t in tasks
-                if t.structure_type == "ACTIVITY" and t.pk not in parents and t.status != "CANCELLED"
-            ]
-            deliveries = [
-                t
-                for t in tasks
-                if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
-            ]
-            self.project_metrics[pk] = {
-                "deliveries_total": len(deliveries),
-                "deliveries_done": sum(t.status == "DONE" for t in deliveries),
-                "tasks_total": len(leaves),
-                "tasks_done": sum(t.status == "DONE" for t in leaves),
-                "overdue": health == "OVERDUE",
-                "automatic_health": health,
-            }
+        self.loaded_project_ids = set()
         self.relations = []
         self.pending = defaultdict(int)
         for relation in relation_rows():
@@ -203,9 +201,72 @@ class ManagementData:
                 }
             )
         self.operational = []
+        if not defer_task_facts:
+            self.load_task_facts(self.objects["project"])
+
+    def load_task_facts(self, project_ids):
+        """Load health and timeline facts only for projects required by this view."""
+        project_ids = set(project_ids) - self.loaded_project_ids
+        if not project_ids:
+            return
+        actor = self.actor
+        for values in (
+            Task.objects.filter(project_id__in=project_ids)
+            .order_by("position", "pk")
+            .values_list(
+                "pk",
+                "project_id",
+                "parent_id",
+                "title",
+                "status",
+                "structure_type",
+                "start_date",
+                "due_date",
+                "closed_at",
+            )
+        ):
+            task = _SummaryTask(*values)
+            self.tasks[task.project_id].append(task)
+        visible_ids = set(
+            task_queryset_for_user(
+                actor, Task.objects.filter(project_id__in=project_ids & self.detail_ids)
+            ).values_list("pk", flat=True)
+        )
+        today = timezone.localdate()
+        for pk in project_ids:
+            project = self.objects["project"][pk]
+            tasks = self.tasks[pk]
+            health = project.health_from_tasks(tasks, today=today)
+            calculate_rollup(tasks)
+            parents = {task.parent_id for task in tasks}
+            leaves = [
+                t
+                for t in tasks
+                if t.structure_type == "ACTIVITY" and t.pk not in parents and t.status != "CANCELLED"
+            ]
+            deliveries = [
+                t
+                for t in tasks
+                if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
+            ]
+            self.project_metrics[pk] = {
+                "deliveries_total": len(deliveries),
+                "deliveries_done": sum(t.status == "DONE" for t in deliveries),
+                "tasks_total": len(leaves),
+                "tasks_done": sum(t.status == "DONE" for t in leaves),
+                "overdue": health == "OVERDUE",
+                "automatic_health": health,
+            }
+        self.visible_task_ids.update(visible_ids)
+        predecessor_ids = TaskDependency.objects.filter(successor_id__in=visible_ids).values_list(
+            "predecessor_id", flat=True
+        )
+        visible_predecessors = task_queryset_for_user(
+            actor, Task.objects.filter(pk__in=predecessor_ids, project_id__in=self.detail_ids)
+        ).values_list("pk", flat=True)
         for dep in (
             TaskDependency.objects.filter(
-                successor_id__in=self.visible_task_ids, predecessor_id__in=self.visible_task_ids
+                successor_id__in=visible_ids, predecessor_id__in=visible_predecessors
             )
             .select_related("predecessor", "successor__project")
             .prefetch_related("predecessor__activities", "successor__project__calendar_exceptions")
@@ -229,6 +290,7 @@ class ManagementData:
                     "justification": gettext("Range: {value0} business days").format(value0=f"{dep.lag}"),
                 }
             )
+        self.loaded_project_ids.update(project_ids)
 
     def project_ids(self, obj):
         if kind_of(obj) == "project":

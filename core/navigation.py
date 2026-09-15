@@ -70,8 +70,11 @@ BRANCHES = {
 
 ITEMS = {
     "architecture": NavigationItem(
-        "architecture", gettext_lazy("Enterprise architecture"), "management:architecture",
-        "management", icon="topology",
+        "architecture",
+        gettext_lazy("Enterprise architecture"),
+        "management:architecture",
+        "management",
+        icon="topology",
     ),
     "service-management": NavigationItem(
         "service-management",
@@ -338,6 +341,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "compliance:tracking-list",
         "management:release-list",
         "management:access-role-list",
+        "management:architecture-list",
         "management:segregation-rule-list",
         "management:audit-list",
         "management:change-list",
@@ -355,6 +359,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:objective-list",
         "management:page-list",
         "management:planning-list",
+        "management:planning-value-list",
         "management:pool-policy-list",
         "management:process-list",
         "management:project-list",
@@ -365,6 +370,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:grc-report-list",
         "management:risk-policy-list",
         "management:service-list",
+        "management:service-management-list",
         "management:product-list",
         "management:application-list",
         "management:configuration-item-list",
@@ -954,12 +960,41 @@ _route("management", "topology", "topology")
 _route("management", "architecture-graph", "architecture")
 _route("management", "planning-handover", "planning", local_item="planning-cycles")
 _route("management", "planning-tactical-create", "planning", local_item="planning-cycles")
-for _bpm_route in ("bpm-workspace", "bpm-start", "bpm-launch", "bpm-element-link", "bpm-cycle", "bpm-edit", "bpm-referral", "bpm-model", "bpm-model-data"):
+for _bpm_route in (
+    "bpm-workspace",
+    "bpm-start",
+    "bpm-launch",
+    "bpm-element-link",
+    "bpm-cycle",
+    "bpm-edit",
+    "bpm-referral",
+    "bpm-model",
+    "bpm-model-data",
+):
     _route("management", _bpm_route, "processes", gettext_lazy("Process improvement"))
 
-for _architecture_route in ("architecture", "architecture-list", "architecture-create", "architecture-edit", "architecture-detail", "architecture-command", "architecture-capture", "architecture-import", "architecture-export", "architecture-matrices"):
+for _architecture_route in (
+    "architecture",
+    "architecture-list",
+    "architecture-create",
+    "architecture-edit",
+    "architecture-detail",
+    "architecture-command",
+    "architecture-capture",
+    "architecture-import",
+    "architecture-export",
+    "architecture-matrices",
+):
     _route("management", _architecture_route, "architecture")
-for _assurance_route in ("planning-assurance", "planning-assessment-create", "planning-assessment-edit", "planning-assessment-consolidate", "planning-authority", "planning-allocation-create", "planning-allocation-edit"):
+for _assurance_route in (
+    "planning-assurance",
+    "planning-assessment-create",
+    "planning-assessment-edit",
+    "planning-assessment-consolidate",
+    "planning-authority",
+    "planning-allocation-create",
+    "planning-allocation-edit",
+):
     _route("management", _assurance_route, "planning", local_item="planning-cycles")
 _route("management", "topology-inventory-list", "topology", gettext_lazy("Topology Inventory"))
 _route("management", "topology-matrix", "topology", gettext_lazy("Consumer matrix × dependence"))

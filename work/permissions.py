@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.db.models import Exists, F, OuterRef, Q, QuerySet
 
-from core.models import CapabilityCode, RoleAssignment
+from core.models import CapabilityCode, Role, RoleAssignment
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 
 from .adapters import source_can_view
@@ -117,7 +117,11 @@ def can_view_project_summary(user, project: Project) -> bool:
 
 def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project]:
     queryset = Project.objects.select_related("unit", "manager")
+    if detail and (not user.is_authenticated or not user.is_active):
+        return queryset.none()
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
+    if detail:
+        assignments = assignments.exclude(role_id=Role.ADMIN)
     assignments = assignments.filter(
         role__capabilities__code__in=action_capability_candidates(CapabilityCode.PROJECTS_MANAGE, "read")
     )
@@ -128,8 +132,20 @@ def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project
             unit_id__in=assignments.filter(unit__isnull=False).values("unit_id")
         ).distinct()
     if detail:
-        ids = [project.pk for project in candidate if can_view_project_detail(user, project)]
-        return queryset.filter(pk__in=ids)
+        visible = (
+            candidate.filter(
+                Q(created_by=user)
+                | Q(manager=user)
+                | Q(memberships__user=user)
+                | Q(products__owner=user)
+                | Q(services__owner=user)
+            )
+            .order_by()
+            .values("pk")
+        )
+        # Keep the outer queryset free of DISTINCT so callers can still lock
+        # project rows with SELECT FOR UPDATE on PostgreSQL.
+        return queryset.filter(pk__in=visible)
     return candidate
 
 
@@ -291,6 +307,8 @@ def can_view_task(user, task: Task) -> bool:
         return True
     if task.assignee_id == user.pk:
         return True
+    if can_manage_task(user, task):
+        return True
     if task.followers.filter(user=user).exists():
         return True
     if task.project_id and (
@@ -299,7 +317,7 @@ def can_view_task(user, task: Task) -> bool:
         or is_portfolio_participant(user, task.project)
     ):
         return True
-    return can_manage_task(user, task) or can_claim_task(user, task)
+    return can_claim_task(user, task)
 
 
 def task_queryset_for_user(
@@ -326,13 +344,23 @@ def task_queryset_for_user(
         user, CapabilityCode.TASKS_MANAGE, "read", unit_id=""
     ) and not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "read"):
         return queryset.none()
+    if not claimable_only and has_action_capability(user, CapabilityCode.TASKS_MANAGE, "update", unit_id=""):
+        # Global read/update authority proves access to every manual task.
+        # Avoid participation joins and nested ID subqueries for this common
+        # management view; source-owned tasks still require their adapter.
+        allowed_ids = [
+            task.pk
+            for task in queryset.filter(source_managed=True).iterator(chunk_size=200)
+            if source_can_view(user=user, task=task)
+        ]
+        return queryset.filter(Q(source_managed=False) | Q(pk__in=allowed_ids))
     managed = Q(project__manager=user) | Q(project__created_by=user)
     management_assignments = RoleAssignment.objects.filter(
         Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
         user=user,
         role__active=True,
         role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update"),
-    )
+    ).exclude(role_id=Role.ADMIN)
     managed |= Q(Exists(management_assignments))
     direct = (
         Q(assignee=user)
@@ -360,13 +388,16 @@ def task_queryset_for_user(
         user=user,
         role__active=True,
         role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "read"),
-    )
+    ).exclude(role_id=Role.ADMIN)
     if read_assignments.filter(unit__isnull=True).exists():
         authorized_scope = Q()
     else:
         authorized_scope = Q(unit_id__in=read_assignments.filter(unit__isnull=False).values("unit_id"))
-    if claimable_only or managed_only:
+    manual_management = Q(source_managed=False) & authorized_scope & Q(Exists(management_assignments))
+    if claimable_only:
         automatic_access = Q(pk__in=[])
+    elif managed_only:
+        automatic_access = manual_management
     else:
         automatic_access = (
             Q(source_managed=False)
@@ -381,6 +412,10 @@ def task_queryset_for_user(
                 | Q(project__services__owner=user)
             )
         )
+        # Manual tasks have no additional source authorization. An explicit
+        # read/update assignment therefore proves management access in SQL,
+        # just as can_view_task -> can_manage_task does for a single object.
+        automatic_access |= manual_management
     automatic_ids = candidates.filter(automatic_access).values("pk")
     checked = candidates.exclude(pk__in=automatic_ids)
     allowed_ids = []

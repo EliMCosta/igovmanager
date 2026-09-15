@@ -168,6 +168,7 @@ test("collapsing hierarchy keeps groups, selection, and bars synchronized", asyn
   await page.addStyleTag({ path: "static/css/project-workspace.css" });
   await page.addScriptTag({ path: "static/vendor/frappe-gantt.umd.js" });
   await page.addScriptTag({ path: "static/js/gantt-groups.js" });
+  await page.addScriptTag({ path: "static/js/gantt-row-window.js" });
   await page.addScriptTag({ path: "static/js/project-workspace.js" });
   await page.locator('[data-gantt-locate="child"]').click();
   const group = page.locator('[data-hierarchy-toggle="activity"]');

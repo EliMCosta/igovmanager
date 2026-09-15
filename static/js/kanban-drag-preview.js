@@ -8,6 +8,10 @@
   let y = 0;
   const emptyImage = document.createElement("canvas");
   emptyImage.width = emptyImage.height = 1;
+  // WebKit needs a rendered drag image; a detached canvas cancels the drag.
+  emptyImage.setAttribute("aria-hidden", "true");
+  Object.assign(emptyImage.style, { position: "fixed", left: "0", top: "0", pointerEvents: "none" });
+  document.body.append(emptyImage);
   const clear = () => {
     cancelAnimationFrame(frame);
     frame = 0;

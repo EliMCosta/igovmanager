@@ -21,7 +21,6 @@ services:
   web:
     stop_grace_period: 100s
     image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
-    build: .
     environment: &app_environment
       DJANGO_DEBUG: "false"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Defina DJANGO_SECRET_KEY}

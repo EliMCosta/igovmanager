@@ -173,6 +173,12 @@ def capture_before(sender, instance, raw=False, **kwargs):
 
 @receiver(post_save)
 def audit_save(sender, instance, created=False, raw=False, **kwargs):
+    from .permissions import invalidate_capability_snapshot
+
+    invalidate_capability_snapshot(instance)
+    from .module_access import invalidate_module_availability
+
+    invalidate_module_availability(instance)
     if raw or not should_audit(instance):
         return
     user_model = get_user_model()
@@ -192,6 +198,12 @@ def audit_save(sender, instance, created=False, raw=False, **kwargs):
 
 @receiver(post_delete)
 def audit_delete(sender, instance, **kwargs):
+    from .permissions import invalidate_capability_snapshot
+
+    invalidate_capability_snapshot(instance)
+    from .module_access import invalidate_module_availability
+
+    invalidate_module_availability(instance)
     if not should_audit(instance):
         return
     user_model = get_user_model()
@@ -210,6 +222,10 @@ def audit_delete(sender, instance, **kwargs):
 
 @receiver(m2m_changed)
 def audit_many_to_many(sender, instance, action, reverse, model, pk_set, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        from .permissions import invalidate_capability_snapshot
+
+        invalidate_capability_snapshot(instance)
     if action not in {"post_add", "post_remove", "post_clear"} or not should_audit(instance):
         return
     user_model = get_user_model()

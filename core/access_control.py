@@ -100,7 +100,13 @@ VIEWER_READ_CAPABILITIES = {
         "PUBLICATION",
         "COMPLIANCE",
     }
-    and code not in {CapabilityCode.COMPLIANCE_ASSURANCE_READ, CapabilityCode.PRODUCTS_MANAGE, CapabilityCode.ARCHITECTURE_MANAGE, CapabilityCode.ARCHITECTURE_REVIEW}
+    and code
+    not in {
+        CapabilityCode.COMPLIANCE_ASSURANCE_READ,
+        CapabilityCode.PRODUCTS_MANAGE,
+        CapabilityCode.ARCHITECTURE_MANAGE,
+        CapabilityCode.ARCHITECTURE_REVIEW,
+    }
 }
 
 PROTECTED_ROLE_DEFINITIONS = {

@@ -10,7 +10,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0020_security_record_protection"),
         ("governance", "0024_planning_integrated_default"),
@@ -57,9 +56,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningtemplate",
             name="require_solution_appraisal",
-            field=models.BooleanField(
-                default=False, verbose_name="Require a documented solution choice"
-            ),
+            field=models.BooleanField(default=False, verbose_name="Require a documented solution choice"),
         ),
         migrations.AddField(
             model_name="servicebenefit",
@@ -75,9 +72,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="servicebenefit",
             name="handover_evidence",
-            field=models.TextField(
-                blank=True, verbose_name="Operational acceptance and ownership"
-            ),
+            field=models.TextField(blank=True, verbose_name="Operational acceptance and ownership"),
         ),
         migrations.AddField(
             model_name="servicebenefit",
@@ -415,9 +410,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "sort_order",
-                    models.PositiveSmallIntegerField(
-                        default=100, verbose_name="Display order"
-                    ),
+                    models.PositiveSmallIntegerField(default=100, verbose_name="Display order"),
                 ),
                 (
                     "instrument",
@@ -580,9 +573,7 @@ class Migration(migrations.Migration):
                 ("fiscal_year", models.PositiveSmallIntegerField()),
                 (
                     "pca_reference",
-                    models.CharField(
-                        max_length=160, verbose_name="PCA item identifier"
-                    ),
+                    models.CharField(max_length=160, verbose_name="PCA item identifier"),
                 ),
                 (
                     "dfd_url",
@@ -590,9 +581,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "etp_url",
-                    models.URLField(
-                        blank=True, verbose_name="Preliminary technical study (ETP)"
-                    ),
+                    models.URLField(blank=True, verbose_name="Preliminary technical study (ETP)"),
                 ),
                 (
                     "tr_url",
@@ -680,9 +669,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "sort_order",
-                    models.PositiveSmallIntegerField(
-                        default=100, verbose_name="Display order"
-                    ),
+                    models.PositiveSmallIntegerField(default=100, verbose_name="Display order"),
                 ),
                 ("fiscal_year", models.PositiveSmallIntegerField()),
                 (
@@ -780,9 +767,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "analysis",
-                    models.TextField(
-                        verbose_name="Outcome, adoption and effectiveness evidence"
-                    ),
+                    models.TextField(verbose_name="Outcome, adoption and effectiveness evidence"),
                 ),
                 (
                     "next_review",
@@ -830,12 +815,8 @@ class Migration(migrations.Migration):
                 "constraints": [
                     models.CheckConstraint(
                         condition=models.Q(
-                            models.Q(
-                                ("benefit__isnull", True), ("demand__isnull", False)
-                            ),
-                            models.Q(
-                                ("benefit__isnull", False), ("demand__isnull", True)
-                            ),
+                            models.Q(("benefit__isnull", True), ("demand__isnull", False)),
+                            models.Q(("benefit__isnull", False), ("demand__isnull", True)),
                             _connector="OR",
                         ),
                         name="planning_result_one_subject",

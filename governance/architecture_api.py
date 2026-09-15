@@ -38,7 +38,11 @@ class ArchitectureRealizationCommand(ArchitectureVerificationCommand):
 
 class RecordSerializer(serializers.ModelSerializer):
     def relation_lookup(self):
-        return arch.related if self.Meta.model in {row[0] for row in arch.RESOURCES.values()} else assurance.related
+        return (
+            arch.related
+            if self.Meta.model in {row[0] for row in arch.RESOURCES.values()}
+            else assurance.related
+        )
 
     def get_fields(self):
         request = self.context.get("request")

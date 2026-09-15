@@ -270,6 +270,8 @@ def execution_start(task):
     """Resolve the current cycle from immutable history, or the in-memory draft."""
     if hasattr(task, "_gantt_execution_start"):
         return task._gantt_execution_start
+    if hasattr(task, "_workspace_execution_start"):
+        return task._workspace_execution_start
     started, unstarted = None, False
     for event in sorted(task.activities.all(), key=lambda event: (event.created_at, str(event.pk))):
         target = event.metadata.get("to") if event.event_type in {"STATUS_CHANGED", "SOURCE_CLOSED"} else None
@@ -305,15 +307,22 @@ def execution_not_started(task):
         return False
     if hasattr(task, "_gantt_execution_unstarted"):
         return task._gantt_execution_unstarted
-    event = task.activities.order_by("-created_at", "-pk").filter(event_type="STATUS_CHANGED").first()
+    if hasattr(task, "_workspace_execution_unstarted"):
+        return task._workspace_execution_unstarted
+    prefetched = getattr(task, "_prefetched_objects_cache", {}).get("activities")
+    if prefetched is not None:
+        event = max(
+            (event for event in prefetched if event.event_type == "STATUS_CHANGED"),
+            key=lambda event: (event.created_at, str(event.pk)),
+            default=None,
+        )
+    else:
+        event = task.activities.order_by("-created_at", "-pk").filter(event_type="STATUS_CHANGED").first()
     if event and "policy_version" in event.metadata:
         return event.metadata["execution_unstarted"]
     if task.status in {TaskStatus.TODO, TaskStatus.CANCELLED}:
         return True
     if task.status == TaskStatus.BLOCKED:
-        if hasattr(task, "_gantt_execution_unstarted"):
-            return task._gantt_execution_unstarted
-        event = task.activities.filter(event_type="STATUS_CHANGED").order_by("-created_at", "-pk").first()
         return bool(event and event.metadata.get("from") == "TODO" and event.metadata.get("to") == "BLOCKED")
     return False
 
@@ -514,8 +523,12 @@ def save_dependency(
     return dependency
 
 
-def schedule_snapshot(projects):
-    tasks = Task.objects.filter(project__in=projects).prefetch_related("activities").order_by("pk")
+def schedule_snapshot(projects, *, facts=None):
+    tasks = (
+        sorted(facts.tasks.values(), key=lambda task: task.pk)
+        if facts is not None
+        else Task.objects.filter(project__in=projects).prefetch_related("activities").order_by("pk")
+    )
     return {
         "as_of": timezone.localdate().isoformat(),
         "projects": [
@@ -563,13 +576,21 @@ def schedule_snapshot(projects):
                 "dependency_type": d.dependency_type,
                 "version": d.updated_at.isoformat(),
             }
-            for d in TaskDependency.objects.filter(
-                Q(predecessor__project__in=projects) | Q(successor__project__in=projects)
-            ).order_by("pk")
+            for d in (
+                facts.dependencies
+                if facts is not None
+                else TaskDependency.objects.filter(
+                    Q(predecessor__project__in=projects) | Q(successor__project__in=projects)
+                ).order_by("pk")
+            )
         ],
         "calendar": [
             {"project": str(c.project_id), "date": c.date.isoformat(), "working": c.working}
-            for c in CalendarException.objects.filter(project__in=projects).order_by("project_id", "date")
+            for c in (
+                facts.calendar()
+                if facts is not None
+                else CalendarException.objects.filter(project__in=projects).order_by("project_id", "date")
+            )
         ],
     }
 
@@ -586,13 +607,18 @@ def fingerprint(snapshot):
 
 
 def connected_projects(project):
-    ids = {project.pk}
-    edges = list(TaskDependency.objects.values_list("predecessor__project_id", "successor__project_id"))
-    while True:
-        expanded = ids | {b for a, b in edges if a in ids} | {a for a, b in edges if b in ids}
-        if ids == expanded:
-            return list(Project.objects.filter(pk__in=ids).order_by("pk"))
-        ids = expanded
+    edges = defaultdict(set)
+    for predecessor, successor in TaskDependency.objects.values_list(
+        "predecessor__project_id", "successor__project_id"
+    ):
+        edges[predecessor].add(successor)
+        edges[successor].add(predecessor)
+    ids, pending = {project.pk}, deque([project.pk])
+    while pending:
+        for neighbor in edges[pending.popleft()] - ids:
+            ids.add(neighbor)
+            pending.append(neighbor)
+    return list(Project.objects.filter(pk__in=ids).order_by("pk"))
 
 
 def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=None):

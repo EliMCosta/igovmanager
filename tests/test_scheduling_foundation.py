@@ -255,7 +255,10 @@ def test_start_only_preserves_duration_and_replay_is_stale(project_setup):
 
 
 @pytest.mark.parametrize("structure_type", ["ACTIVITY", "MILESTONE"])
-def test_html_start_only_recalculates_finish_and_confirms_dependents(project_setup, client, structure_type):
+@pytest.mark.parametrize("start_weekday", [0, 4], ids=["monday", "friday"])
+def test_html_start_only_recalculates_finish_and_confirms_dependents(
+    project_setup, client, structure_type, start_weekday
+):
     actor, project = project_setup
     first = create_task(
         actor=actor,
@@ -271,6 +274,7 @@ def test_html_start_only_recalculates_finish_and_confirms_dependents(project_set
     second.refresh_from_db()
     before = first.start_date, first.due_date, second.start_date
     new_start = first.start_date + timedelta(days=14)
+    new_start += timedelta(days=(start_weekday - new_start.weekday()) % 7)
     values = {name: value if value is not None else "" for name, value in model_to_dict(first).items()}
     values.update(project=str(project.pk), parent=str(first.parent_id), start_date=new_start.isoformat())
     client.force_login(actor)
@@ -290,7 +294,8 @@ def test_html_start_only_recalculates_finish_and_confirms_dependents(project_set
     second.refresh_from_db()
     assert first.start_date == first.earliest_start == new_start
     assert first.working_duration == (0 if structure_type == "MILESTONE" else 2)
-    assert first.due_date == new_start + timedelta(days=0 if structure_type == "MILESTONE" else 1)
+    elapsed_days = 0 if structure_type == "MILESTONE" else 3 if start_weekday == 4 else 1
+    assert first.due_date == new_start + timedelta(days=elapsed_days)
     assert second.start_date > first.due_date
 
 

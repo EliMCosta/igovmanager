@@ -1,6 +1,6 @@
 """Project task policy, shared by persistence and presentation."""
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.translation import gettext
 
 STATUSES = ("TODO", "IN_PROGRESS", "WAITING", "BLOCKED", "DONE", "CANCELLED")
@@ -55,8 +55,35 @@ def resolve_target(action="", target_status=None):
     return target
 
 
+class _PresentationChecks:
+    """Memoize checks only while building one task's display options."""
+
+    def __init__(self):
+        self.results = {}
+
+    def run(self, key, callback):
+        if key not in self.results:
+            try:
+                self.results[key] = callback()
+            except (ValidationError, PermissionDenied) as exc:
+                self.results[key] = exc
+        result = self.results[key]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
 def evaluate_project_transition(
-    *, actor, task, target, justification="", dependencies=None, grouped=None, check_reason=True
+    *,
+    actor,
+    task,
+    target,
+    justification="",
+    dependencies=None,
+    grouped=None,
+    check_reason=True,
+    _checks=None,
+    _validated=False,
 ):
     from .models import ProjectStatus, TaskStructure
     from .permissions import can_manage_task
@@ -64,7 +91,12 @@ def evaluate_project_transition(
     from .services import _require_task_executor, _require_task_planning
 
     policy = task.project.task_workflow
-    validate_task_workflow(policy)
+    if not _validated:
+        validate_task_workflow(policy)
+
+    def checked(key, callback):
+        return _checks.run(key, callback) if _checks is not None else callback()
+
     group = (
         is_group(task)
         if grouped is None
@@ -76,17 +108,17 @@ def evaluate_project_transition(
     if target == task.status:
         raise ValidationError(gettext("The task is already in this status."))
     if task.is_terminal or target == "TODO":
-        if not can_manage_task(actor, task):
+        if not checked("manage", lambda: can_manage_task(actor, task)):
             from django.core.exceptions import PermissionDenied
 
             raise PermissionDenied(gettext("You can't reopen this task."))
     if target == "CANCELLED":
-        if not can_manage_task(actor, task, action="delete"):
+        if not checked("delete", lambda: can_manage_task(actor, task, action="delete")):
             from django.core.exceptions import PermissionDenied
 
             raise PermissionDenied(gettext("You can't cancel this task."))
     elif target != "TODO":
-        _require_task_executor(actor, task)
+        checked("execute", lambda: _require_task_executor(actor, task))
     if task.source_managed and (task.is_terminal or target in TERMINAL or target == "TODO"):
         raise ValidationError(gettext("Change this task in the source module."))
     if target not in TERMINAL and task.project.status in {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}:
@@ -121,7 +153,7 @@ def evaluate_project_transition(
     if target in {"IN_PROGRESS", "DONE"}:
         if (target == "IN_PROGRESS" or task.status == "TODO") and task.project.status != ProjectStatus.ACTIVE:
             raise ValidationError(gettext("Activate the project before performing the task."))
-        _require_task_planning(task)
+        checked("planning", lambda: _require_task_planning(task))
         action = "start" if target == "IN_PROGRESS" else "done"
         if dependency_conflicts(task, action, dependencies):
             restriction(
@@ -129,7 +161,13 @@ def evaluate_project_transition(
                 gettext("Pending dependency: predecessor event or working-day interval not satisfied."),
             )
     if target == "DONE":
-        if task.checklist.filter(completed_at__isnull=True).exists():
+        checklist = getattr(task, "_prefetched_objects_cache", {}).get("checklist") if _checks else None
+        incomplete = (
+            any(item.completed_at is None for item in checklist)
+            if checklist is not None
+            else task.checklist.filter(completed_at__isnull=True).exists()
+        )
+        if incomplete:
             restriction("require_checklist", gettext("Complete all items in the checklist."))
         if task.structure_type == TaskStructure.MILESTONE and not task.acceptance_criteria.strip():
             restriction(
@@ -138,13 +176,21 @@ def evaluate_project_transition(
     return warnings
 
 
-def transition_options(actor, task, grouped=None, dependencies=None):
+def transition_options(actor, task, grouped=None, dependencies=None, *, facts=None):
     from django.core.exceptions import PermissionDenied
 
     from .models import TaskStatus
 
     if not task.project_id:
         return []
+    checks = _PresentationChecks()
+    # Validate once for this display batch; mutation evaluation always validates live policy.
+    if facts is None or task.project_id not in facts.validated_policies:
+        validate_task_workflow(task.project.task_workflow)
+        if facts is not None:
+            facts.validated_policies.add(task.project_id)
+    if facts is not None:
+        dependencies = facts.incoming[task.pk] + facts.outgoing[task.pk]
     result = []
     for target in STATUSES:
         if target == task.status:
@@ -158,6 +204,8 @@ def transition_options(actor, task, grouped=None, dependencies=None):
                 grouped=grouped,
                 dependencies=dependencies,
                 check_reason=False,
+                _checks=checks,
+                _validated=True,
             )
         except (ValidationError, PermissionDenied) as exc:
             reason = " ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)

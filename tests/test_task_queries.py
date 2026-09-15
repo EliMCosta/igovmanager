@@ -170,3 +170,94 @@ def test_task_filters_limit_source_checks(user_factory):
         assert list(queryset.values_list("title", flat=True)) == ["selected"]
     assert check.call_count == 1
     assert check.call_args.args[1].title == "selected"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("managed_only", [False, True])
+def test_manual_manager_authorization_is_bounded_before_pagination(
+    user_factory, django_assert_max_num_queries, managed_only
+):
+    manager = user_factory()
+    other = user_factory()
+    grant_work_management(manager)
+    Task.objects.bulk_create([Task(title=f"Other person's task {i}", assignee=other) for i in range(40)])
+    # A manager with read/update authority can see these manual tasks, without
+    # loading the whole result set to repeat the same authorization per row.
+    with django_assert_max_num_queries(8):
+        result = list(task_queryset_for_user(manager, managed_only=managed_only)[:10])
+    assert len(result) == 10
+    assert all(can_view_task(manager, task) and can_manage_task(manager, task) for task in result)
+
+
+@pytest.mark.django_db
+def test_sql_manual_manager_path_preserves_unit_and_source_boundaries(unit, other_unit, user_factory):
+    manager = user_factory()
+    owner = user_factory()
+    grant_work_management(manager, unit=unit)
+    local = Task.objects.create(title="Local", assignee=owner, unit=unit)
+    foreign = Task.objects.create(title="Foreign", assignee=owner, unit=other_unit)
+    source = Task.objects.create(
+        title="Restricted source",
+        assignee=owner,
+        unit=unit,
+        source_managed=True,
+        source_type="unknown",
+        source_key="perf-restricted",
+    )
+    for managed_only in (False, True):
+        assert set(
+            task_queryset_for_user(manager, managed_only=managed_only).values_list("pk", flat=True)
+        ) == {local.pk}
+    assert can_view_task(manager, local)
+    assert not can_view_task(manager, foreign)
+    assert not can_view_task(manager, source)
+
+
+@pytest.mark.django_db
+def test_project_detail_queryset_matches_object_permissions_without_per_project_queries(
+    unit, other_unit, user_factory, django_assert_max_num_queries
+):
+    from work.permissions import can_view_project_detail, project_queryset_for_user
+
+    manager = user_factory()
+    outsider = user_factory()
+    grant_work_management(manager)
+    grant_work_management(outsider)
+    today = timezone.localdate()
+    projects = [
+        create_project(
+            actor=outsider,
+            manager=outsider,
+            unit=unit if i % 2 else other_unit,
+            code=f"PERF-{i}",
+            title=f"Project {i}",
+            description="Query growth regression",
+            planned_start=today,
+            planned_end=today + timedelta(days=30),
+        )
+        for i in range(12)
+    ]
+    ProjectMember.objects.create(project=projects[0], user=manager, unit=projects[0].unit, added_by=outsider)
+    expected = {p.pk for p in projects if can_view_project_detail(manager, p)}
+    with django_assert_max_num_queries(2):
+        actual = set(project_queryset_for_user(manager, detail=True).values_list("pk", flat=True))
+    assert actual == expected == {projects[0].pk}
+    manager.is_active = False
+    assert not project_queryset_for_user(manager, detail=True).exists()
+
+
+@pytest.mark.django_db
+def test_sql_manager_path_does_not_use_legacy_admin_business_grants(unit, other_unit, user_factory):
+    from core.models import AccessRole, RoleAssignment
+
+    viewer = user_factory()
+    other = user_factory()
+    grant_work_management(viewer, unit=unit)
+    RoleAssignment.objects.create(user=viewer, role=Role.ADMIN)
+    # Emulate an old persisted row; the normal role editor correctly rejects it.
+    AccessRole.capabilities.through.objects.get_or_create(
+        accessrole_id=Role.ADMIN, capability_id="management.tasks.update"
+    )
+    foreign = Task.objects.create(title="Outside managed unit", assignee=other, unit=other_unit)
+    assert not can_manage_task(viewer, foreign)
+    assert not task_queryset_for_user(viewer, managed_only=True).filter(pk=foreign.pk).exists()

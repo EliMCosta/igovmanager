@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.translation import gettext_lazy
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -255,6 +256,12 @@ SPECTACULAR_SETTINGS = {
         "SyncStateEnum": "integrations.models.SyncState.choices",
         "WebhookStateEnum": "integrations.models.WebhookState.choices",
         "PlanningVisibilityEnum": "governance.models.PlanningVisibility.choices",
+        "ArchitectureVisibilityEnum": [
+            ("INTERNAL", gettext_lazy("Internal")),
+            ("RESTRICTED", gettext_lazy("Restricted")),
+        ],
+        "PlanningNeedCategoryEnum": "governance.models.PlanningNeedCategory.choices",
+        "WorkPriorityEnum": "work.models.WorkPriority.choices",
         "RiskStatusEnum": "governance.models.RiskStatus.choices",
         "TaskStatusEnum": "work.models.TaskStatus.choices",
         "ResponseStatusEnum": "compliance.models.FindingResponseStatus.choices",

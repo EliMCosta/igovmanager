@@ -612,7 +612,11 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
             form.initial["execution_unit"] = units.first().pk
     strategic_revision = parent.strategic_plan_revision or parent
     if "strategic_action" in form.fields:
-        form.fields["strategic_action"].queryset = PlanningAction.objects.filter(plan_revision=parent.strategic_plan_revision) if parent.strategic_plan_revision_id else PlanningAction.objects.none()
+        form.fields["strategic_action"].queryset = (
+            PlanningAction.objects.filter(plan_revision=parent.strategic_plan_revision)
+            if parent.strategic_plan_revision_id
+            else PlanningAction.objects.none()
+        )
     needs = PlanningNeed.objects.filter(
         campaign__foundation=parent.foundation,
         state=PlanningNeedState.ACCEPTED,
@@ -1278,10 +1282,20 @@ def planning_plan_submit(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
-    if not _planning_has_scope(request.user, revision.plan.cycle, CapabilityCode.PLANNING_MANAGE if revision.plan.cycle.external_decisions else CapabilityCode.PLANNING_APPROVE):
+    if not _planning_has_scope(
+        request.user,
+        revision.plan.cycle,
+        CapabilityCode.PLANNING_MANAGE
+        if revision.plan.cycle.external_decisions
+        else CapabilityCode.PLANNING_APPROVE,
+    ):
         raise PermissionDenied
     form = PlanningDecisionForm(request.POST or None, request.FILES or None)
-    form.fields["expected_state"] = forms.ChoiceField(choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")], widget=forms.HiddenInput, initial=revision.state)
+    form.fields["expected_state"] = forms.ChoiceField(
+        choices=[("APPRAISAL", "APPRAISAL"), ("REVIEW", "REVIEW")],
+        widget=forms.HiddenInput,
+        initial=revision.state,
+    )
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data
         try:
@@ -1514,6 +1528,7 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
     if artifact.kind in {PlanningArtifactKind.GENERATED_INTERNAL, PlanningArtifactKind.SIGNED_INTERNAL}:
         from governance.services.planning_assurance import can_read_evidence
+
         if not can_read_evidence(request.user, artifact.plan_revision):
             raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
     response = FileResponse(artifact.file.open("rb"), content_type="application/pdf")

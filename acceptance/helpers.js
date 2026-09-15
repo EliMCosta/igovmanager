@@ -18,12 +18,19 @@ async function loadTranslations(page) {
 
 async function login(page, username, { totp = "" } = {}) {
   await page.goto("/account/login/");
-  await page.getByLabel(/usuário/i).fill(username);
+  const usernameField = page.getByLabel(/usuário/i);
+  await expect(usernameField).toBeFocused();
+  await usernameField.fill(username);
   await page.getByLabel(/^senha/i).fill(PASSWORD);
   if (totp) {
     await page.getByLabel(/código TOTP/i).fill(totp);
   }
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/account/login/"),
+    page.getByRole("button", { name: "Entrar", exact: true }).click(),
+  ]);
+  await response.finished();
 }
 
 async function expectManagementHome(page) {

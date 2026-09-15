@@ -676,11 +676,19 @@ def test_peti_workspace_exposes_resource_envelope_form(client, planning_case):
     cycle.template.require_resource_envelopes = True
     cycle.template.save()
     client.force_login(actor)
-    result = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]), {
-        "tab": "plan", "section": "resources", "revision": str(revision.pk),
-    })
+    result = client.get(
+        reverse("management:planning-cycle-detail", args=[cycle.pk]),
+        {
+            "tab": "plan",
+            "section": "resources",
+            "revision": str(revision.pk),
+        },
+    )
     assert result.status_code == 200
-    assert reverse("management:planning-content-create", args=["resource-envelope", revision.pk]) in result.content.decode()
+    assert (
+        reverse("management:planning-content-create", args=["resource-envelope", revision.pk])
+        in result.content.decode()
+    )
 
 
 def test_legacy_decide_api_accepts_existing_payload_and_rejects_stale_stage(planning_case):

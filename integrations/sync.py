@@ -516,7 +516,7 @@ def to_glpi_payload(mapping: ExternalMapping, local: dict) -> dict:
             "name": local["object"][:255],
             "num": f"{local['number']}/{local['year']}",
             "begin_date": local.get("start_date"),
-            "duration": _duration_months(local.get("start_date"), local.get("end_date")),
+            "duration": _duration_months(local.get("start_date"), local.get("end_date")) or 0,
             "cost": local.get("current_value"),
             "is_deleted": local["status"] == ContractStatus.CLOSED,
         }
