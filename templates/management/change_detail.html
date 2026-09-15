@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load govtic %}
 {% block title %}{{ change.external_reference }}{% endblock %}
-{% load release_links %}
+{% load release_links process_cycles %}
 {% block content %}
 <div class="content-heading">
   <div>
@@ -109,6 +109,7 @@
   </section>
 {% elif change.implementation_notes %}<section class="panel"><h2>{% translate "Post-implementation review" %}</h2><p class="preline detail-prose">{{ change.implementation_notes }}</p></section>{% endif %}
 {% release_relations change %}
+{% process_cycles change %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

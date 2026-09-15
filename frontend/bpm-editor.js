@@ -1,0 +1,131 @@
+import Modeler from 'bpmn-js/lib/Modeler';
+import Viewer from 'bpmn-js/lib/NavigatedViewer';
+import { BpmnPropertiesPanelModule, BpmnPropertiesProviderModule } from 'bpmn-js-properties-panel';
+import lintModule from 'bpmn-js-bpmnlint';
+import startEvent from 'bpmnlint/rules/start-event-required';
+import endEvent from 'bpmnlint/rules/end-event-required';
+import noDisconnected from 'bpmnlint/rules/no-disconnected';
+import labelRequired from 'bpmnlint/rules/label-required';
+import 'bpmn-js/dist/assets/diagram-js.css';
+import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css';
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
+import 'bpmn-js-bpmnlint/dist/assets/css/bpmn-js-bpmnlint.css';
+import './bpm-editor.css';
+
+const root = document.querySelector('[data-bpm-editor]');
+if (root) {
+  const config = JSON.parse(document.getElementById('bpm-config').textContent);
+  const status = root.querySelector('[data-bpm-status]');
+  const saveButton = root.querySelector('[data-bpm-save]');
+  const source = root.querySelector('[data-bpm-source]');
+  const rules = { 'start-event-required': startEvent, 'end-event-required': endEvent,
+    'no-disconnected': noDisconnected, 'label-required': labelRequired };
+  const linting = { bpmnlint: { config: { rules: Object.fromEntries(Object.keys(rules).map(key => [key, 'warn'])) },
+    resolver: { resolveRule(pkg, name) { if (pkg !== 'bpmnlint' || !rules[name]) throw new Error('Unknown modeling rule'); return rules[name]; } } }, active: true };
+  const modeler = config.editable ? new Modeler({ container: root.querySelector('[data-bpm-canvas]'),
+    propertiesPanel: { parent: root.querySelector('[data-bpm-properties]') },
+    additionalModules: [BpmnPropertiesPanelModule, BpmnPropertiesProviderModule, lintModule], linting })
+    : new Viewer({ container: root.querySelector('[data-bpm-canvas]') });
+  let dirty = false;
+  let sequence = 0;
+  let busy = false;
+  let loaded = false;
+  let sourceDirty = false;
+  const fit = (viewer = modeler) => {
+    const canvas = viewer.get('canvas');
+    const { inner, outer } = canvas.viewbox(false);
+    const scale = Math.min(1, Math.max(1, outer.width - 64) / Math.max(1, inner.width), Math.max(1, outer.height - 64) / Math.max(1, inner.height));
+    const width = outer.width / scale, height = outer.height / scale;
+    canvas.viewbox({ x: inner.x + (inner.width - width) / 2, y: inner.y + (inner.height - height) / 2, width, height });
+  };
+  const announce = (text, error = false) => { status.textContent = text; status.classList.toggle('bpm-error', error); };
+  const download = (content, type, name) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const markDirty = () => { dirty = true; sequence += 1; announce(root.dataset.unsaved); if (saveButton) saveButton.disabled = busy; };
+  const load = async xml => { await modeler.importXML(xml); fit(); if (source) source.value = xml; };
+  const save = async () => {
+    if (busy || !loaded) return false;
+    busy = true; saveButton.disabled = true;
+    const atSave = sequence;
+    try {
+      if (sourceDirty) { await load(source.value); sourceDirty = false; }
+      const { xml } = await modeler.saveXML({ format: true });
+      const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+      const result = await fetch(config.url, { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify({ xml, version: config.version }) });
+      const data = await result.json();
+      if (!result.ok) throw new Error(data.error || root.dataset.failed);
+      config.version = data.version;
+      document.querySelectorAll('[data-bpm-decision] [name=version]').forEach(input => { input.value = data.version; });
+      dirty = sequence !== atSave;
+      if (source && !dirty) source.value = xml;
+      announce(dirty ? root.dataset.unsaved : root.dataset.saved);
+      return !dirty;
+    } catch (error) { announce(`${root.dataset.failed} ${error.message}`, true); return false; }
+    finally { busy = false; saveButton.disabled = !dirty; }
+  };
+  modeler.on('commandStack.changed', () => { if (loaded) markDirty(); });
+  const contextLink = document.querySelector('[data-bpm-context]');
+  if (contextLink) {
+    const contextUrl = contextLink.href;
+    modeler.on('selection.changed', event => {
+      const url = new URL(contextUrl);
+      if (event.newSelection.length === 1) url.searchParams.set('element', event.newSelection[0].id);
+      contextLink.href = url.href;
+    });
+  }
+  load(config.xml).then(() => {
+    loaded = true;
+    if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
+    announce(root.dataset.ready);
+  }).catch(error => announce(`${root.dataset.loadError} ${error.message}`, true));
+  let resizeTimer;
+  new ResizeObserver(() => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!loaded) return;
+      modeler.get('canvas').resized();
+      fit();
+      if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
+    }, 100);
+  }).observe(root.querySelector('[data-bpm-canvas]'));
+  saveButton?.addEventListener('click', save);
+  root.querySelector('[data-bpm-tools]')?.addEventListener('click', () => modeler.get('palette').toggle());
+  root.querySelector('[data-bpm-fit]').addEventListener('click', () => fit());
+  root.querySelector('[data-bpm-download]')?.addEventListener('click', async () => {
+    try { const { xml } = await modeler.saveXML({ format: true }); download(xml, 'application/xml', 'process-working-copy.bpmn'); }
+    catch { download(config.xml, 'application/xml', 'process-saved.bpmn'); }
+  });
+  root.querySelector('[data-bpm-svg]')?.addEventListener('click', async () => {
+    try { const { svg } = await modeler.saveSVG(); download(svg, 'image/svg+xml', 'process.svg'); }
+    catch (error) { announce(error.message, true); }
+  });
+  root.querySelector('[data-bpm-import]')?.addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > 2000000) { announce('BPMN: maximum 2 MB.', true); return; }
+    try { await load(await file.text()); markDirty(); }
+    catch (error) { announce(error.message, true); }
+  });
+  root.querySelector('[data-bpm-apply]')?.addEventListener('click', async () => {
+    try { await load(source.value); sourceDirty = false; markDirty(); } catch (error) { announce(error.message, true); }
+  });
+  source?.addEventListener('input', () => { sourceDirty = true; markDirty(); });
+  document.querySelector('[data-bpm-decision]')?.addEventListener('submit', async event => {
+    if (!dirty) return;
+    event.preventDefault();
+    if (await save()) event.target.requestSubmit(event.submitter);
+  });
+  window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+  let baselineViewer;
+  root.querySelector('[data-bpm-comparison]')?.addEventListener('toggle', async event => {
+    if (!event.target.open) return;
+    try {
+      if (!baselineViewer) { baselineViewer = new Viewer({ container: root.querySelector('[data-bpm-baseline]') }); await baselineViewer.importXML(config.baseline); }
+      fit(baselineViewer);
+    } catch (error) { announce(error.message, true); }
+  });
+}

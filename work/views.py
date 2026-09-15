@@ -326,6 +326,8 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     if scope is not None and not scope.contains(project.unit_id):
         raise Http404(gettext("Project outside the unit analyzed."))
     detailed = can_view_project_detail(request.user, project)
+    from governance.services import bpm
+
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
@@ -336,6 +338,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     context = {
         "project": project,
         "detailed": detailed,
+        "bpm_cycles": bpm.visible(request.user).filter(deliveries__project=project) if detailed else [],
         "portfolio_rows": portfolio_rows(project, request.user) if detailed else [],
         "portfolio_issues": portfolio_issues(project, request.user) if detailed else [],
         "product_managers": project_product_managers(project, request.user) if detailed else [],

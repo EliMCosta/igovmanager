@@ -1,0 +1,2 @@
+{% load i18n %}
+{% if cycles %}<section class="panel my-4"><h2>{% translate "Originating process improvements" %}</h2>{% for cycle in cycles %}<p><a href="{% url 'management:bpm-cycle' cycle.pk %}">{{ cycle.title }}</a> · {{ cycle.get_state_display }}</p>{% endfor %}</section>{% endif %}

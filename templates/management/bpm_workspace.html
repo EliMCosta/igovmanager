@@ -1,0 +1,8 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Process improvement" %} · {{ process.name }}{% endblock %}
+{% block content %}
+<div class="content-heading"><div><span class="eyebrow">{{ process.code }}</span><h1>{% translate "Process improvement" %}</h1><p>{{ process.name }}</p></div><div class="flex gap-2 flex-wrap"><a class="ui-button ui-button-secondary" href="{% url 'management:process-detail' process.pk %}">{% translate "Process overview" %}</a>{% if can_create %}<a class="ui-button ui-button-primary" href="{% url 'management:bpm-start' process.pk %}">{% translate "Start improvement" %}</a>{% endif %}</div></div>
+<section class="panel mb-4"><h2>{% translate "Operational baseline" %}</h2>{% if baseline %}<a href="{% url 'management:bpm-model' baseline.pk %}">{{ baseline.title }}</a><p>{% translate "Approved" %} · {{ baseline.approved_at }}</p>{% else %}<p>{% translate "No verified BPMN baseline yet. Start an improvement to document the current process." %}</p>{% endif %}</section>
+<section class="panel"><h2>{% translate "Improvement cycles" %}</h2>{% for cycle in cycles %}<div class="person-row"><div><a href="{% url 'management:bpm-cycle' cycle.pk %}">{{ cycle.title }}</a><p>{{ cycle.expected_outcome }}</p></div><span>{{ cycle.get_state_display }}</span></div>{% empty %}<p>{% translate "Start with a problem or opportunity. Process context will be carried into the models and delivery work." %}</p>{% endfor %}</section>
+{% endblock %}

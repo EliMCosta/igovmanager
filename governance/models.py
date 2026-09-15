@@ -8169,6 +8169,13 @@ from .architecture_models import (  # noqa: E402, F401
     PlanningProcurementAllocation,
     PlanningSolutionAssessment,
 )
+from .bpm_models import (  # noqa: E402, F401
+    ProcessBaselineAdoption,
+    ProcessCycle,
+    ProcessDelivery,
+    ProcessElementReference,
+    ProcessModelRevision,
+)
 from .planning_value_models import (  # noqa: E402, F401
     PlanningDemand,
     PlanningProcurement,

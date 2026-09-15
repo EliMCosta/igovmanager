@@ -1,0 +1,833 @@
+"""BPM orchestration with scoped, repeatable referrals to existing workflows."""
+
+import hashlib
+import xml.etree.ElementTree as ET
+
+from django.apps import apps
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability, scope_queryset
+from governance import models as m
+from governance.bpm_models import (
+    BPM_TARGETS,
+    ProcessBaselineAdoption,
+    ProcessCycle,
+    ProcessDelivery,
+    ProcessModelRevision,
+)
+from governance.services import architecture, planning_value, service_management
+from governance.services.review_support import notify, record_transition
+
+CAP = CapabilityCode.PROCESSES_MANAGE
+BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
+NS = {"b": BPMN}
+TERMINAL = {"CLOSED", "CANCELLED"}
+CONTEXT = {"risk", "control", "continuity", "contract", "practice", "improvement", "demand", "program"}
+LABELS = {
+    "improvement": gettext_lazy("Improvement"),
+    "task": gettext_lazy("Task"),
+    "project": gettext_lazy("Project"),
+    "program": gettext_lazy("Program"),
+    "demand": gettext_lazy("Planning need"),
+    "change": gettext_lazy("Change"),
+    "stage": gettext_lazy("Release stage"),
+    "transition": gettext_lazy("Architecture transition"),
+    "handover": gettext_lazy("Operational handover"),
+    "risk": gettext_lazy("Risk"),
+    "control": gettext_lazy("Control"),
+    "continuity": gettext_lazy("Continuity plan"),
+    "contract": gettext_lazy("Contract"),
+    "practice": gettext_lazy("Process practice"),
+}
+
+
+def processes(actor):
+    return scope_queryset(
+        m.ITProcess.objects.select_related("unit", "owner"),
+        actor,
+        roles=(CAP, CapabilityCode.PROCESSES_REVIEW),
+    )
+
+
+def visible(actor):
+    allowed = processes(actor)
+    return (
+        ProcessCycle.objects.filter(process__in=allowed)
+        .exclude(participants__in=m.ITProcess.objects.exclude(pk__in=allowed))
+        .select_related("process", "owner", "baseline", "selected")
+        .distinct()
+    )
+
+
+def require(actor, cycle, action="update"):
+    architecture.require_module("processes")
+    ids = [cycle.process_id]
+    if not cycle._state.adding:
+        ids += list(cycle.participants.values_list("pk", flat=True))
+    rows = list(processes(actor).filter(pk__in=ids))
+    if (
+        len(rows) != len(set(ids))
+        or not actor.is_active
+        or any(not has_action_capability(actor, CAP, action, unit_id=str(p.unit_id)) for p in rows)
+    ):
+        raise PermissionDenied(_("You cannot perform this process action in the participating units."))
+
+
+def locked(actor, cycle, action="update", version=None):
+    # Reuse the existing cross-module lock order before row locks.
+    from work.catalog_links import lock_catalog_links
+
+    lock_catalog_links()
+    architecture.lock()
+    cycle = (
+        ProcessCycle.objects.select_for_update(of=("self",))
+        .select_related("process", "baseline", "selected", "owner")
+        .get(pk=cycle.pk)
+    )
+    require(actor, cycle, action)
+    if version is not None and cycle.version != version:
+        raise ValidationError(
+            _("This cycle changed. Reload before continuing; your changes were not applied.")
+        )
+    return cycle
+
+
+def changed(cycle, actor, action, **metadata):
+    cycle.version += 1
+    cycle.save()
+    record_transition(cycle, actor, action, metadata=metadata)
+
+
+def parse_xml(xml, *, complete=False):
+    if not isinstance(xml, str) or len(xml.encode("utf-8")) > 2_000_000:
+        raise ValidationError(_("BPMN files must be UTF-8 XML smaller than 2 MB."))
+    if any(token in xml.upper() for token in ("<!DOCTYPE", "<!ENTITY")):
+        raise ValidationError(_("XML entities and document types are not allowed."))
+    try:
+        root = ET.fromstring(xml)
+    except (ET.ParseError, ValueError) as exc:
+        raise ValidationError(_("Invalid BPMN XML.")) from exc
+    if root.tag != f"{{{BPMN}}}definitions" or not root.findall("b:process", NS):
+        raise ValidationError(_("The file must contain BPMN 2.0 definitions and a process."))
+    elements = list(root.iter())
+    if len(elements) > 10000:
+        raise ValidationError(_("This diagram exceeds the 10,000 element limit."))
+    ids = [e.get("id") for e in elements if e.get("id")]
+    if len(ids) != len(set(ids)):
+        raise ValidationError(_("BPMN element identifiers must be unique."))
+    for element in elements:
+        if element.tag.rsplit("}", 1)[-1] in {"script", "import"}:
+            raise ValidationError(_("Executable scripts and external imports are not supported."))
+    for container in elements:
+        flows = container.findall("b:sequenceFlow", NS)
+        local_ids = {e.get("id") for e in container}
+        for flow in flows:
+            if any(flow.get(attr) not in local_ids for attr in ("sourceRef", "targetRef")):
+                raise ValidationError(
+                    _("A sequence flow must connect elements in the same process or subprocess.")
+                )
+    outline = [
+        {
+            "id": e.get("id"),
+            "kind": e.tag.rsplit("}", 1)[-1],
+            "name": e.get("name", ""),
+            "documentation": "\n".join(d.text or "" for d in e.findall("b:documentation", NS)),
+        }
+        for e in elements
+        if e.tag.startswith("{" + BPMN + "}") and e.get("id")
+    ]
+    if complete:
+        for process in root.findall("b:process", NS):
+            if process.find("b:startEvent", NS) is None or process.find("b:endEvent", NS) is None:
+                raise ValidationError(_("Include a start and end event before submitting this process."))
+            if not process.findall("b:sequenceFlow", NS):
+                raise ValidationError(_("Connect the process activities before submitting."))
+    return outline
+
+
+def starter(process):
+    root = ET.Element(
+        "definitions",
+        {
+            "xmlns": BPMN,
+            "xmlns:bpmndi": "http://www.omg.org/spec/BPMN/20100524/DI",
+            "xmlns:dc": "http://www.omg.org/spec/DD/20100524/DC",
+            "xmlns:di": "http://www.omg.org/spec/DD/20100524/DI",
+            "id": "Definitions_1",
+            "targetNamespace": "https://govtic.org/bpmn",
+        },
+    )
+    p = ET.SubElement(root, "process", {"id": "Process_1", "name": process.name, "isExecutable": "false"})
+    ET.SubElement(p, "documentation").text = process.purpose
+    for kind, ident, name in (
+        ("startEvent", "Start_1", _("Start")),
+        ("task", "Task_1", process.name),
+        ("endEvent", "End_1", _("End")),
+    ):
+        ET.SubElement(p, kind, {"id": ident, "name": name})
+    for ident, source, target in (("Flow_1", "Start_1", "Task_1"), ("Flow_2", "Task_1", "End_1")):
+        ET.SubElement(p, "sequenceFlow", {"id": ident, "sourceRef": source, "targetRef": target})
+        ET.SubElement(next(e for e in p if e.get("id") == source), "outgoing").text = ident
+        ET.SubElement(next(e for e in p if e.get("id") == target), "incoming").text = ident
+    plane = ET.SubElement(
+        ET.SubElement(root, "bpmndi:BPMNDiagram", {"id": "Diagram_1"}),
+        "bpmndi:BPMNPlane",
+        {"id": "Plane_1", "bpmnElement": "Process_1"},
+    )
+    for ident, x, y, w, h in (
+        ("Start_1", 140, 120, 36, 36),
+        ("Task_1", 240, 98, 160, 80),
+        ("End_1", 460, 120, 36, 36),
+    ):
+        shape = ET.SubElement(plane, "bpmndi:BPMNShape", {"id": ident + "_di", "bpmnElement": ident})
+        ET.SubElement(shape, "dc:Bounds", {"x": str(x), "y": str(y), "width": str(w), "height": str(h)})
+    for ident, start, end in (("Flow_1", 176, 240), ("Flow_2", 400, 460)):
+        edge = ET.SubElement(plane, "bpmndi:BPMNEdge", {"id": ident + "_di", "bpmnElement": ident})
+        for x in (start, end):
+            ET.SubElement(edge, "di:waypoint", {"x": str(x), "y": "138"})
+    return ET.tostring(root, encoding="unicode")
+
+
+def latest_baseline(process):
+    adoption = ProcessBaselineAdoption.objects.filter(process=process).select_related("revision").first()
+    return adoption.revision if adoption else None
+
+
+@transaction.atomic
+def start(
+    actor,
+    process,
+    *,
+    title,
+    problem,
+    expected_outcome,
+    due_date,
+    participants=(),
+    indicator=None,
+    target_value=None,
+    previous=None,
+):
+    from work.catalog_links import lock_catalog_links
+
+    lock_catalog_links()
+    architecture.lock()
+    process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    cycle = ProcessCycle(
+        process=process,
+        unit=process.unit,
+        owner=process.owner,
+        created_by=actor,
+        title=title,
+        problem=problem,
+        expected_outcome=expected_outcome,
+        due_date=due_date,
+        indicator=indicator,
+        target_value=target_value,
+        previous_cycle=previous,
+    )
+    require(actor, cycle, "create")
+    if previous:
+        existing = ProcessCycle.objects.filter(previous_cycle=previous).first()
+        if existing:
+            require(actor, existing, "read")
+            return existing
+    for participant in participants:
+        if not processes(actor).filter(pk=participant.pk).exists() or not has_action_capability(
+            actor, CAP, "create", unit_id=str(participant.unit_id)
+        ):
+            raise PermissionDenied
+    if indicator and not related(actor, type(indicator)).filter(pk=indicator.pk).exists():
+        raise PermissionDenied
+    cycle.baseline = latest_baseline(process)
+    if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
+        raise PermissionDenied(_("The current baseline includes a restricted process scope."))
+    cycle.state = "DESIGN" if cycle.baseline else "ANALYZE"
+    cycle.scope_snapshot = {
+        "name": process.name,
+        "purpose": process.purpose,
+        "inputs": process.inputs,
+        "outputs": process.outputs,
+    }
+    cycle.save()
+    cycle.participants.set(participants)
+    # Carry over authoritative practice/risk context without making new copies.
+    for kind, queryset in (
+        ("practice", related(actor, m.ProcessPractice).filter(process=process)),
+        ("risk", related(actor, m.GovernanceRisk).filter(processes=process)),
+    ):
+        for target in queryset:
+            ProcessDelivery.objects.create(
+                cycle=cycle,
+                kind=kind,
+                key=f"{kind}:{target.pk}",
+                required=False,
+                reason=_("Inherited from the process catalog."),
+                created_by=actor,
+                **{kind: target},
+            )
+    record_transition(cycle, actor, "BPM_STARTED")
+    create_revision(actor, cycle, "TO_BE" if cycle.baseline else "AS_IS")
+    return cycle
+
+
+@transaction.atomic
+def create_revision(actor, cycle, purpose, parent=None):
+    cycle = locked(actor, cycle)
+    if cycle.state not in {"ANALYZE", "DESIGN"} or purpose not in {"AS_IS", "TO_BE"}:
+        raise ValidationError(_("Models can be prepared during analysis and design."))
+    if purpose == "TO_BE" and not cycle.baseline_id:
+        raise ValidationError(_("Verify the AS IS baseline first."))
+    if purpose == "AS_IS" and cycle.baseline_id:
+        raise ValidationError(_("This cycle already has its AS IS baseline."))
+    parent = parent or (cycle.baseline if purpose == "TO_BE" else None)
+    if parent and (parent.cycle_id != cycle.pk and parent.pk != cycle.baseline_id):
+        raise ValidationError(_("Select a source revision from this cycle or its baseline."))
+    xml = parent.xml if parent else starter(cycle.process)
+    revision = ProcessModelRevision.objects.create(
+        cycle=cycle,
+        parent=parent,
+        purpose=purpose,
+        title=f"{purpose.replace('_', ' ')} · {cycle.title}"[:220],
+        xml=xml,
+        digest=hashlib.sha256(xml.encode()).hexdigest(),
+        created_by=actor,
+        edited_by=actor,
+    )
+    if parent and parent.cycle_id == cycle.pk:
+        for reference in parent.element_references.all():
+            m.ProcessElementReference.objects.create(
+                revision=revision, element_id=reference.element_id, delivery=reference.delivery
+            )
+    changed(cycle, actor, "BPM_MODEL_CREATED", revision=str(revision.pk))
+    return revision
+
+
+@transaction.atomic
+def save_revision(actor, revision, *, xml, version, title=None):
+    cycle = locked(actor, revision.cycle)
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    if cycle.state not in {"ANALYZE", "DESIGN"} or revision.state != "DRAFT":
+        raise ValidationError(_("Only draft models in analysis or design can be edited."))
+    if version != revision.version:
+        raise ValidationError(
+            _("Another editor saved this model. Download your work and reload before merging.")
+        )
+    elements = {e["id"] for e in parse_xml(xml)}
+    if revision.element_references.exclude(element_id__in=elements).exists():
+        raise ValidationError(_("Remove the activity's context links before deleting it from the diagram."))
+    revision.xml, revision.digest = xml, hashlib.sha256(xml.encode()).hexdigest()
+    revision.version += 1
+    revision.edited_by = actor
+    if title:
+        revision.title = title
+    revision.save()
+    record_transition(revision, actor, "BPM_MODEL_SAVED", metadata={"digest": revision.digest})
+    return revision
+
+
+def related(actor, model):
+    if model._meta.label_lower == "compliance.programcontrol":
+        from compliance.permissions import scoped_programs
+
+        return model.objects.filter(program__in=scoped_programs(actor))
+    if model is m.ITProcess:
+        return processes(actor)
+    if model is m.ArchitectureTransition:
+        return architecture.visible(actor, model)
+    if model is m.PlanningOperationalHandover:
+        from governance.services.planning_assurance import related as assurance_related
+
+        return assurance_related(actor, model)
+    return planning_value.related(actor, model)
+
+
+def validate_target(actor, cycle, target):
+    if not related(actor, type(target)).filter(pk=target.pk).exists():
+        raise PermissionDenied(_("This destination is outside your access."))
+    unit = getattr(target, "unit_id", None)
+    if target._meta.label_lower == "compliance.programcontrol":
+        unit = target.program.unit_id
+    elif isinstance(target, m.ReleaseStage):
+        unit = target.release.unit_id
+    elif isinstance(target, m.IndicatorMeasurement):
+        unit = target.indicator.unit_id
+    units = {cycle.unit_id, *cycle.participants.values_list("unit_id", flat=True)}
+    if unit and unit not in units:
+        raise ValidationError(
+            _("Add the destination process to the cycle scope before linking another unit.")
+        )
+
+
+@transaction.atomic
+def refer(actor, cycle, *, kind, reason, target=None, required=True, create=False, values=None, key=None):
+    cycle = locked(actor, cycle)
+    if kind not in BPM_TARGETS or not reason.strip():
+        raise ValidationError(_("Select a destination and explain its purpose."))
+    key = key or (f"{kind}:{target.pk}" if target else f"{kind}:primary")
+    row = ProcessDelivery.objects.select_for_update().filter(cycle=cycle, key=key).first()
+    if cycle.state not in {"ANALYZE", "DESIGN"} and not (cycle.state == "IMPLEMENT" and row):
+        raise ValidationError(_("Return to design before changing implementation requirements."))
+    if row and row.kind != kind:
+        raise ValidationError(_("Preserve the referral destination type."))
+    if row and row.target:
+        validate_target(actor, cycle, row.target)
+        return row
+    if create:
+        values = dict(values or {})
+        if kind == "project" and key != "project:primary":
+            values.setdefault(
+                "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
+            )
+        target = create_destination(actor, cycle, kind, values)
+    if target:
+        if target._meta.label_lower != BPM_TARGETS[kind].lower():
+            raise ValidationError(_("The destination type does not match."))
+        validate_target(actor, cycle, target)
+    row = row or ProcessDelivery(cycle=cycle, key=key, kind=kind, created_by=actor)
+    if cycle.state == "IMPLEMENT" and (row.reason != reason or row.required != required):
+        raise ValidationError(_("Preserve the approved referral requirements."))
+    row.reason, row.required = reason, required
+    setattr(row, kind, target)
+    row.save()
+    if kind == "improvement":
+        task = None
+        if target:
+            if not target.task_id:
+                service_management.create_improvement_task(actor=actor, record=target)
+                target.refresh_from_db()
+            task = target.task
+        refer(actor, cycle, kind="task", reason=reason, target=task, required=True, key=f"{key}:task")
+        cycle.refresh_from_db()
+    # A changed routing definition invalidates a pending design review.
+    if cycle.state == "DESIGN":
+        cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
+    if not target:
+        notify(
+            cycle.owner,
+            key=f"bpm-referral:{row.pk}",
+            title=_("Process referral awaiting assignment"),
+            message=_("Open the process cycle to assign the required delivery work."),
+            link=f"/management/process-cycles/{cycle.pk}/",
+        )
+    if kind in {"program", "project"}:
+        from work.ppm_services import associate
+
+        programs = cycle.deliveries.exclude(program=None)
+        projects = cycle.deliveries.exclude(project=None)
+        for program in programs:
+            for project in projects:
+                if not program.program.memberships.filter(project=project.project).exists():
+                    associate(actor=actor, parent=program.program, child=project.project)
+    changed(cycle, actor, "BPM_REFERRED", referral=str(row.pk), kind=kind)
+    return row
+
+
+def create_destination(actor, cycle, kind, values):
+    today = timezone.localdate()
+    if kind in {"project", "program", "improvement", "task"} and cycle.due_date < today:
+        raise ValidationError(_("Update the cycle target date before creating delivery work."))
+    allowed = {
+        "change": {"change_type", "planned_start", "planned_end", "likelihood"},
+        "project": {"code", "approach", "title"},
+        "program": {"title"},
+        "task": {"project", "title"},
+        "improvement": {"title"},
+        "demand": {"title"},
+    }
+    if set(values) - allowed.get(kind, set()):
+        raise ValidationError(_("Unsupported destination fields."))
+    common = dict(unit=cycle.unit, title=values.get("title") or cycle.title, owner=cycle.owner)
+    projects = list(cycle.deliveries.exclude(project=None).select_related("project")[:2])
+    project = projects[0].project if len(projects) == 1 else None
+    if project:
+        validate_target(actor, cycle, project)
+    if kind == "improvement":
+        architecture.require_module("service-management")
+        record = m.ServiceImprovement(
+            **common,
+            process=cycle.process,
+            project=project,
+            source_key=f"bpm:{cycle.pk}",
+            expected_result=cycle.expected_outcome,
+            due_date=cycle.due_date,
+        )
+        service_management.require(actor, record, "create")
+        record.save()
+        record_transition(record, actor, "BPM_CREATED", metadata={"cycle": str(cycle.pk)})
+        return record
+    if kind == "task":
+        from work.services import create_task
+
+        architecture.require_module("tasks")
+        return create_task(
+            actor=actor,
+            title=common["title"],
+            assignee=cycle.owner,
+            unit=cycle.unit,
+            project=values.get("project", project),
+            description=cycle.problem + "\n\n" + cycle.expected_outcome,
+            due_date=cycle.due_date,
+        )
+    if kind == "project":
+        from work.services import create_project
+
+        architecture.require_module("projects")
+        return create_project(
+            actor=actor,
+            code=values.get("code") or f"BPM-{cycle.pk.hex[:10].upper()}",
+            title=common["title"],
+            description=cycle.problem + "\n\n" + cycle.expected_outcome,
+            manager=cycle.owner,
+            unit=cycle.unit,
+            planned_start=today,
+            planned_end=cycle.due_date,
+            approach=values.get("approach", "TRADITIONAL"),
+        )
+    if kind == "program":
+        from work.ppm_services import save_group
+
+        architecture.require_module("projects")
+        return save_group(
+            actor=actor,
+            kind="program",
+            values=dict(
+                title=common["title"],
+                description=cycle.problem,
+                objective=cycle.expected_outcome,
+                unit=cycle.unit,
+                manager=cycle.owner,
+                planned_start=today,
+                planned_end=cycle.due_date,
+            ),
+        )
+    if kind == "demand":
+        architecture.require_module("planning-cycles")
+        record = m.PlanningDemand(
+            **common,
+            process=cycle.process,
+            requester=actor,
+            description=cycle.problem,
+            justification=cycle.problem,
+            expected_outcome=cycle.expected_outcome,
+            category="OTHER",
+            visibility="RESTRICTED",
+        )
+        planning_value.require(actor, record, "create")
+        record.save()
+        record_transition(record, actor, "BPM_CREATED", metadata={"cycle": str(cycle.pk)})
+        return record
+    if kind == "change":
+        architecture.require_module("changes")
+        if not has_action_capability(
+            actor, CapabilityCode.CHANGES_MANAGE, "create", unit_id=str(cycle.unit_id)
+        ):
+            raise PermissionDenied
+        record = m.ChangeAssessment(
+            **common, requester=actor, description=cycle.problem + "\n\n" + cycle.expected_outcome, **values
+        )
+        record.full_clean(exclude=["external_reference"])
+        record.save()
+        record.target_nodes.set(
+            m.TopologyNode.objects.filter(Q(process=cycle.process) | Q(process__in=cycle.participants.all()))
+        )
+        record_transition(record, actor, "BPM_CREATED", metadata={"cycle": str(cycle.pk)})
+        return record
+    raise ValidationError(_("Create this record in its owning workspace, then link it here."))
+
+
+def delivery_ready(row):
+    target = row.target
+    if target is None:
+        return False
+    if row.kind == "task":
+        return target.status == "DONE"
+    if row.kind == "project":
+        return target.status == "COMPLETED"
+    if row.kind == "change":
+        return (
+            target.status == "IMPLEMENTED"
+            and not m.ChangeReview.objects.filter(change=target, verified_at=None).exists()
+        )
+    if row.kind == "stage":
+        return target.state == "ACCEPTED"
+    if row.kind == "transition":
+        return target.realized_at is not None
+    if row.kind == "handover":
+        return target.accepted_at is not None
+    if row.kind == "demand":
+        from governance.services.planning_assurance import delivery_issues
+
+        return target.state in {"VERIFY", "SATISFIED"} and not delivery_issues(target)
+    # Context records retain their own lifecycles; creation is not implementation evidence.
+    return True
+
+
+def readiness(cycle):
+    rows = list(cycle.deliveries.all())
+    issues = [
+        _("Resolve the required referral: %(kind)s") % {"kind": LABELS[r.kind]}
+        for r in rows
+        if r.required and not delivery_ready(r)
+    ]
+    if not any(
+        r.required and r.kind in {"task", "project", "change", "stage", "transition", "handover"}
+        for r in rows
+    ):
+        issues.append(
+            _("Link at least one required implementation task, project, change, release or handover.")
+        )
+    if not cycle.selected_id or cycle.selected.state != "APPROVED":
+        issues.append(_("Approve a TO BE model first."))
+    baseline = latest_baseline(cycle.process)
+    if (baseline.pk if baseline else None) != cycle.baseline_id:
+        issues.append(
+            _("The operational baseline changed. Start a follow-up cycle against the current baseline.")
+        )
+    return issues
+
+
+def design_snapshot(cycle):
+    return {
+        "problem": cycle.problem,
+        "outcome": cycle.expected_outcome,
+        "analysis": cycle.analysis,
+        "solution": planning_value.solution_snapshot(cycle.selected.solution.demand)
+        if cycle.selected_id and cycle.selected.solution_id
+        else {},
+        "indicator": str(cycle.indicator_id or ""),
+        "target": str(cycle.target_value),
+        "direction": cycle.indicator.direction if cycle.indicator_id else "",
+        "participants": sorted(str(pk) for pk in cycle.participants.values_list("pk", flat=True)),
+        "deliveries": [
+            {"id": str(r.pk), "kind": r.kind, "required": r.required, "reason": r.reason}
+            for r in cycle.deliveries.all()
+        ],
+    }
+
+
+@transaction.atomic
+def model_decision(actor, revision, operation, evidence, version, solution=None):
+    cycle = locked(
+        actor,
+        revision.cycle,
+        "approve" if operation == "approve" else "review" if operation == "return" else "update",
+    )
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    if revision.version != version or cycle.state not in {"ANALYZE", "DESIGN"}:
+        raise ValidationError(_("Reload the model before this decision."))
+    if operation == "submit" and revision.state == "DRAFT":
+        parse_xml(revision.xml, complete=True)
+        if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
+            raise ValidationError(_("Record the analysis and baseline evidence before review."))
+        if revision.purpose == "TO_BE" and not cycle.deliveries.exists():
+            raise ValidationError(_("Choose the implementation route before design approval."))
+        if solution:
+            validate_target(actor, cycle, solution)
+            if revision.purpose != "TO_BE" or not cycle.deliveries.filter(demand=solution.demand).exists():
+                raise ValidationError(_("Choose an alternative from a need linked to this cycle."))
+            revision.solution = solution
+        revision.state, revision.submitted_by = "REVIEW", actor
+    elif operation in {"approve", "return"} and revision.state == "REVIEW":
+        if (
+            actor.pk in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
+            or not evidence.strip()
+        ):
+            raise ValidationError(_("An independent reviewer must record decision evidence."))
+        revision.evidence = evidence
+        revision.state = "APPROVED" if operation == "approve" else "DRAFT"
+        if operation == "approve":
+            if revision.solution_id:
+                validate_target(actor, cycle, revision.solution)
+                if revision.solution.demand.selected_option_id != revision.solution_id:
+                    raise ValidationError(
+                        _("Select this alternative in the planning need before approving its design.")
+                    )
+            revision.approved_by, revision.approved_at = actor, timezone.now()
+    else:
+        raise ValidationError(_("This model is not awaiting that action."))
+    revision.version += 1
+    revision.save()
+    if operation == "approve":
+        if revision.purpose == "AS_IS":
+            m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+            if latest_baseline(cycle.process):
+                raise ValidationError(_("A baseline was already adopted. Start from the current baseline."))
+            ProcessBaselineAdoption.objects.create(
+                process=cycle.process, revision=revision, accepted_by=actor, evidence=evidence
+            )
+            cycle.baseline, cycle.state = revision, "DESIGN"
+        else:
+            cycle.selected, cycle.state = revision, "IMPLEMENT"
+            cycle.approval_snapshot = design_snapshot(cycle)
+    changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)
+    if operation == "approve" and revision.purpose == "AS_IS":
+        # The model author gets a ready-to-edit copy without repeating metadata.
+        create_revision(revision.created_by, cycle, "TO_BE")
+    return revision
+
+
+@transaction.atomic
+def link_element(actor, revision, element_id, delivery):
+    cycle = locked(actor, revision.cycle)
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    if cycle.state not in {"ANALYZE", "DESIGN"} or revision.state != "DRAFT":
+        raise ValidationError(_("Only draft model context can be edited."))
+    if element_id not in {e["id"] for e in parse_xml(revision.xml)} or delivery.cycle_id != cycle.pk:
+        raise ValidationError(_("Select an element and context from this cycle."))
+    if delivery.target:
+        validate_target(actor, cycle, delivery.target)
+    item, _created = m.ProcessElementReference.objects.get_or_create(
+        revision=revision, element_id=element_id, delivery=delivery
+    )
+    revision.version += 1
+    revision.edited_by = actor
+    revision.save()
+    record_transition(
+        revision, actor, "BPM_ELEMENT_LINKED", metadata={"element": element_id, "delivery": str(delivery.pk)}
+    )
+    return item
+
+
+@transaction.atomic
+def unlink_element(actor, revision, reference, version):
+    cycle = locked(actor, revision.cycle)
+    revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
+    if cycle.state not in {"ANALYZE", "DESIGN"} or revision.state != "DRAFT" or revision.version != version:
+        raise ValidationError(_("Reload the draft model before removing context."))
+    item = revision.element_references.get(pk=reference)
+    item.delete()
+    revision.version += 1
+    revision.edited_by = actor
+    revision.save()
+    record_transition(revision, actor, "BPM_ELEMENT_UNLINKED", metadata={"reference": str(reference)})
+
+
+@transaction.atomic
+def transition(actor, cycle, operation, *, evidence, version, measurement=None, outcome=None):
+    action = "review" if operation == "verify" else "execute" if operation == "adopt" else "update"
+    cycle = locked(actor, cycle, action, version)
+    if not evidence.strip():
+        raise ValidationError(_("Record evidence or explain this decision."))
+    if operation == "adopt" and cycle.state == "IMPLEMENT":
+        if actor.pk != cycle.owner_id:
+            raise PermissionDenied(_("The process owner must accept operational adoption."))
+        m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+        if issues := readiness(cycle):
+            raise ValidationError(issues)
+        if design_snapshot(cycle) != cycle.approval_snapshot:
+            raise ValidationError(
+                _("The approved implementation scope changed. Return to design for review.")
+            )
+        for row in cycle.deliveries.all():
+            if row.target:
+                validate_target(actor, cycle, row.target)
+        ProcessBaselineAdoption.objects.create(
+            process=cycle.process,
+            revision=cycle.selected,
+            accepted_by=actor,
+            evidence=evidence,
+            delivery_snapshot=cycle.approval_snapshot["deliveries"],
+        )
+        cycle.state = "MEASURE"
+    elif operation == "verify" and cycle.state == "MEASURE":
+        if actor.pk in {cycle.owner_id, cycle.created_by_id}:
+            raise ValidationError(_("Effectiveness requires an independent reviewer."))
+        if outcome not in {"EFFECTIVE", "PARTIAL", "INEFFECTIVE"}:
+            raise ValidationError(_("Select the observed outcome."))
+        if cycle.indicator_id:
+            if not measurement:
+                raise ValidationError(_("Select an approved measurement of the agreed indicator."))
+            validate_target(actor, cycle, measurement)
+            adopted = ProcessBaselineAdoption.objects.get(revision=cycle.selected)
+            if (
+                measurement.state != "APPROVED"
+                or measurement.indicator_id != cycle.indicator_id
+                or measurement.period_end < adopted.created_at.date()
+            ):
+                raise ValidationError(_("Use an approved measurement covering the adopted process."))
+            actual, target = measurement.actual_value, cycle.target_value
+            direction = cycle.approval_snapshot["direction"]
+            met = (
+                actual >= target
+                if direction == "AT_LEAST"
+                else actual <= target
+                if direction == "AT_MOST"
+                else actual == target
+            )
+            if outcome == "EFFECTIVE" and not met:
+                raise ValidationError(
+                    _("The agreed target was not met. Record a partial or ineffective outcome.")
+                )
+        elif measurement:
+            raise ValidationError(_("This cycle uses qualitative acceptance evidence."))
+        for row in cycle.deliveries.filter(kind="improvement").exclude(improvement=None):
+            validate_target(actor, cycle, row.improvement)
+            if row.improvement.effective is not True:
+                service_management.verify_record(
+                    actor=actor, record=row.improvement, notes=evidence, effective=outcome == "EFFECTIVE"
+                )
+        cycle.measurement, cycle.outcome, cycle.verification = measurement, outcome, evidence
+        cycle.reviewed_by, cycle.reviewed_at, cycle.state = actor, timezone.now(), "CLOSED"
+    elif operation == "redesign" and cycle.state == "IMPLEMENT":
+        cycle.state, cycle.selected, cycle.approval_snapshot = "DESIGN", None, {}
+    elif operation == "defer" and cycle.state in {"ANALYZE", "DESIGN", "IMPLEMENT"}:
+        cycle.resume_state, cycle.state = cycle.state, "DEFERRED"
+    elif operation == "resume" and cycle.state == "DEFERRED":
+        cycle.state, cycle.resume_state = cycle.resume_state, ""
+    elif operation == "cancel" and cycle.state not in TERMINAL:
+        cycle.state = "CANCELLED"
+    else:
+        raise ValidationError(_("This cycle is not awaiting that action."))
+    changed(cycle, actor, "BPM_" + operation.upper(), evidence=evidence)
+    return cycle
+
+
+@transaction.atomic
+def update_analysis(actor, cycle, *, version, values):
+    cycle = locked(actor, cycle, version=version)
+    if cycle.state not in {"ANALYZE", "DESIGN"}:
+        raise ValidationError(_("Return to design before changing the agreed scope."))
+    values = dict(values)
+    participants = values.pop("participants", None)
+    if participants is not None:
+        for process in participants:
+            if not processes(actor).filter(pk=process.pk).exists() or not has_action_capability(
+                actor, CAP, "update", unit_id=str(process.unit_id)
+            ):
+                raise PermissionDenied
+        cycle.participants.set(participants)
+        for row in cycle.deliveries.all():
+            if row.target:
+                validate_target(actor, cycle, row.target)
+    allowed = {
+        "title",
+        "problem",
+        "expected_outcome",
+        "analysis",
+        "baseline_evidence",
+        "due_date",
+        "indicator",
+        "target_value",
+    }
+    if set(values) - allowed:
+        raise ValidationError(_("Unsupported process field."))
+    for key, value in values.items():
+        if key == "indicator" and value:
+            validate_target(actor, cycle, value)
+        setattr(cycle, key, value)
+    # Review submissions refer to the previous scope and must be resubmitted.
+    cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
+    changed(cycle, actor, "BPM_ANALYSIS_UPDATED")
+    return cycle
+
+
+def target_model(kind):
+    if kind not in BPM_TARGETS:
+        raise ValidationError(_("Unknown referral type."))
+    return apps.get_model(BPM_TARGETS[kind])

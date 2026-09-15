@@ -6,6 +6,7 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ process.code }} · {{ process.category.display_label }}</span><h1>{{ process.name }}</h1><p>{{ process.unit }}</p></div>
   <div class="flex gap-2 flex-wrap">
+    <a class="ui-button ui-button-secondary" href="{% url 'management:bpm-workspace' process.pk %}">{% translate "Process improvement" %}</a>
     {% if 'portfolio.processes.update' in capabilities %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:process-edit' process.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>

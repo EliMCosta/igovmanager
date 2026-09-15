@@ -3,6 +3,7 @@ from django.urls import path
 from compliance import views as compliance_views
 from governance import (
     architecture_views,
+    bpm_views,
     grc_views,
     pdca_views,
     planning_assurance_views,
@@ -35,6 +36,15 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("process-cycles/start/", bpm_views.launch, name="bpm-launch"),
+    path("process-models/<uuid:pk>/context/", bpm_views.element_link, name="bpm-element-link"),
+    path("processes/<uuid:pk>/bpm/", bpm_views.workspace, name="bpm-workspace"),
+    path("processes/<uuid:pk>/bpm/start/", bpm_views.start, name="bpm-start"),
+    path("process-cycles/<uuid:pk>/", bpm_views.detail, name="bpm-cycle"),
+    path("process-cycles/<uuid:pk>/edit/", bpm_views.edit, name="bpm-edit"),
+    path("process-cycles/<uuid:pk>/refer/<str:kind>/", bpm_views.referral, name="bpm-referral"),
+    path("process-models/<uuid:pk>/", bpm_views.model, name="bpm-model"),
+    path("process-models/<uuid:pk>/data/", bpm_views.model_data, name="bpm-model-data"),
     path("governance/planning/cycles/<uuid:pk>/tactical/", planning_assurance_views.tactical, name="planning-tactical-create"),
     path("governance/planning/actions/<uuid:pk>/handover/", planning_assurance_views.handover, name="planning-handover"),
     path("governance/planning/revisions/<uuid:pk>/assurance/", planning_assurance_views.workspace, name="planning-assurance"),

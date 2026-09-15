@@ -1,0 +1,530 @@
+import json
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AccessRole, Capability, Role, RoleAssignment
+from governance import models as m
+from governance.services import bpm
+from work import services as work
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def actors(user_factory, unit):
+    role = AccessRole.objects.create(code="BPM_TEST", name="Process delivery test")
+    role.capabilities.add(*Capability.objects.all())
+    actors = user_factory(role=None), user_factory(role=None)
+    for actor in actors:
+        RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+    return actors
+
+
+@pytest.fixture
+def process(actors, unit):
+    return m.ITProcess.objects.create(
+        code="BPM",
+        name="Case handling",
+        description="Requests wait in a queue",
+        purpose="Respond within two days",
+        inputs="Request",
+        outputs="Decision",
+        unit=unit,
+        owner=actors[0],
+        category=m.ReferenceValue.objects.get_or_create(
+            kind="PROCESS_CATEGORY", code="BPM", defaults={"label": "Management"}
+        )[0],
+        next_review=timezone.localdate() + timedelta(days=90),
+    )
+
+
+def start(actor, process):
+    cycle = bpm.start(
+        actor,
+        process,
+        title="Reduce waiting",
+        problem="Repeated entry",
+        expected_outcome="Respond within two days",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    cycle.refresh_from_db()
+    return bpm.update_analysis(
+        actor,
+        cycle,
+        version=cycle.version,
+        values={
+            "analysis": "Owner interview: repeated validation",
+            "baseline_evidence": "Five-day average from case register",
+        },
+    )
+
+
+def approve(author, reviewer, revision):
+    revision = bpm.model_decision(author, revision, "submit", "", revision.version)
+    return bpm.model_decision(
+        reviewer, revision, "approve", "Reviewed with process participants", revision.version
+    )
+
+
+def designed(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    delivery = bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    cycle.refresh_from_db()
+    return cycle, delivery
+
+
+def test_small_improvement_complete_cycle_preserves_history(actors, process):
+    author, reviewer = actors
+    cycle, delivery = designed(actors, process)
+    old = cycle.baseline
+    assert cycle.selected.parent_id == old.pk
+    with pytest.raises(ValidationError):
+        bpm.transition(author, cycle, "adopt", evidence="Done", version=cycle.version)
+    task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle = bpm.transition(
+        author, cycle, "adopt", evidence="Procedure and training accepted", version=cycle.version
+    )
+    assert cycle.state == "MEASURE"
+    assert bpm.latest_baseline(process).pk == cycle.selected_id
+    assert m.ProcessBaselineAdoption.objects.filter(process=process).count() == 2
+    with pytest.raises(ValidationError):
+        old.save()
+    with pytest.raises(ValidationError):
+        bpm.transition(
+            author, cycle, "verify", evidence="Interview evidence", version=cycle.version, outcome="EFFECTIVE"
+        )
+    cycle = bpm.transition(
+        reviewer,
+        cycle,
+        "verify",
+        evidence="Case register confirms the expected response",
+        version=cycle.version,
+        outcome="EFFECTIVE",
+    )
+    assert cycle.state == "CLOSED"
+
+
+def test_stale_editor_and_cycle_updates_are_rejected(actors, process):
+    author = actors[0]
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    saved = bpm.save_revision(
+        author, revision, xml=revision.xml.replace("Case handling", "Handle cases"), version=revision.version
+    )
+    with pytest.raises(ValidationError):
+        bpm.save_revision(author, revision, xml=revision.xml, version=1)
+    assert saved.version == 2
+    version = cycle.version
+    bpm.update_analysis(author, cycle, version=version, values={"analysis": "New analysis"})
+    with pytest.raises(ValidationError):
+        bpm.update_analysis(author, cycle, version=version, values={"analysis": "Lost write"})
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        '<!DOCTYPE test [<!ENTITY leak SYSTEM "file:///etc/passwd">]><definitions/>',
+        "<definitions/>",
+        f'<definitions xmlns="{bpm.BPMN}"><process id="P"><task id="T"/><task id="T"/></process></definitions>',
+        f'<definitions xmlns="{bpm.BPMN}"><process id="P"><sequenceFlow id="F" sourceRef="missing" targetRef="other"/></process></definitions>',
+        f'<definitions xmlns="{bpm.BPMN}"><process id="P"><script>fetch()</script></process></definitions>',
+    ],
+)
+def test_invalid_bpmn_is_rejected(xml):
+    with pytest.raises(ValidationError):
+        bpm.parse_xml(xml)
+
+
+def test_program_project_change_referrals_are_composable_and_idempotent(actors, process):
+    actor = actors[0]
+    cycle = start(actor, process)
+    program = bpm.refer(actor, cycle, kind="program", reason="Coordinate benefits", create=True)
+    project = bpm.refer(actor, cycle, kind="project", reason="Deliver redesign", create=True)
+    assert bpm.refer(actor, cycle, kind="project", reason="Deliver redesign", create=True).pk == project.pk
+    assert program.program.memberships.filter(project=project.project).exists()
+    values = {
+        "change_type": m.ReferenceValue.objects.get_or_create(
+            kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+        )[0],
+        "planned_start": timezone.now() + timedelta(days=1),
+        "planned_end": timezone.now() + timedelta(days=1, hours=1),
+        "likelihood": 2,
+    }
+    change = bpm.refer(actor, cycle, kind="change", reason="Controlled adoption", create=True, values=values)
+    assert change.change.status == "DRAFT"
+    assert change.change.target_nodes.filter(process=process).exists()
+    assert not bpm.delivery_ready(change)
+
+
+def test_scope_revocation_hides_cycle_and_its_models(actors, process, user_factory, unit, other_unit, client):
+    user = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    cycle = start(actors[0], process)
+    other = m.ITProcess.objects.create(
+        code="OTHER",
+        name="Other",
+        description="Other",
+        purpose="Other",
+        inputs="Other",
+        outputs="Other",
+        unit=other_unit,
+        owner=actors[0],
+        category=process.category,
+        next_review=process.next_review,
+    )
+    cycle.participants.add(other)
+    assert not bpm.visible(user).filter(pk=cycle.pk).exists()
+    client.force_login(user)
+    assert (
+        client.get(reverse("management:bpm-model-data", args=[cycle.revisions.get().pk])).status_code == 404
+    )
+    with pytest.raises(PermissionDenied):
+        bpm.refer(user, cycle, kind="task", reason="Outside scope", create=True)
+
+
+def test_review_permissions_are_independent(actors, process, user_factory, unit):
+    author = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    reviewer = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    revision = bpm.model_decision(author, revision, "submit", "", revision.version)
+    with pytest.raises(ValidationError):
+        bpm.model_decision(author, revision, "approve", "Self review", revision.version)
+    approved = bpm.model_decision(reviewer, revision, "approve", "Independent evidence", revision.version)
+    assert approved.state == "APPROVED"
+
+
+def test_pending_referral_can_be_resolved_without_reapproving_design(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get())
+    cycle.refresh_from_db()
+    pending = bpm.refer(author, cycle, kind="task", reason="Deliver training", required=True)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    cycle.refresh_from_db()
+    snapshot = cycle.approval_snapshot
+    resolved = bpm.refer(
+        author, cycle, kind="task", reason=pending.reason, required=True, create=True, key=pending.key
+    )
+    assert resolved.pk == pending.pk and resolved.task_id
+    cycle.refresh_from_db()
+    assert bpm.design_snapshot(cycle) == snapshot
+    with pytest.raises(ValidationError):
+        bpm.refer(author, cycle, kind="project", reason="New scope", create=True)
+
+
+def test_followup_uses_current_baseline_once(actors, process):
+    cycle, _ = designed(actors, process)
+    kwargs = {
+        "title": cycle.title,
+        "problem": "New evidence",
+        "expected_outcome": cycle.expected_outcome,
+        "due_date": cycle.due_date,
+        "previous": cycle,
+    }
+    followup = bpm.start(actors[0], process, **kwargs)
+    assert bpm.start(actors[0], process, **kwargs).pk == followup.pk
+    assert followup.baseline_id == cycle.baseline_id
+
+
+def test_workspace_forms_and_editor_json(actors, process, client):
+    author = actors[0]
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    client.force_login(author)
+    for route, args in (
+        ("bpm-workspace", [process.pk]),
+        ("bpm-start", [process.pk]),
+        ("bpm-cycle", [cycle.pk]),
+        ("bpm-edit", [cycle.pk]),
+        ("bpm-model", [revision.pk]),
+        ("bpm-referral", [cycle.pk, "project"]),
+        ("bpm-referral", [cycle.pk, "change"]),
+    ):
+        response = client.get(reverse("management:" + route, args=args))
+        assert response.status_code == 200, response.content[:2000]
+    endpoint = reverse("management:bpm-model-data", args=[revision.pk])
+    assert client.get(endpoint)["Content-Type"] == "application/xml"
+    result = client.post(
+        endpoint,
+        json.dumps({"version": revision.version, "xml": revision.xml}),
+        content_type="application/json",
+    )
+    assert result.status_code == 200, result.content
+    assert (
+        client.post(
+            endpoint, json.dumps({"version": 1, "xml": revision.xml}), content_type="application/json"
+        ).status_code
+        == 409
+    )
+
+
+@pytest.mark.parametrize(
+    ("route", "parameter"),
+    [
+        ("bpm-start", "previous"),
+        ("bpm-start", "project"),
+        ("bpm-launch", "project"),
+        ("bpm-referral", "referral"),
+    ],
+)
+def test_malformed_query_ids_return_404(actors, process, client, route, parameter):
+    cycle = start(actors[0], process)
+    client.force_login(actors[0])
+    args = {
+        "bpm-start": [process.pk],
+        "bpm-launch": [],
+        "bpm-referral": [cycle.pk, "task"],
+    }[route]
+    response = client.get(reverse("management:" + route, args=args), {parameter: "not-a-uuid"})
+    assert response.status_code == 404
+
+
+def test_incomplete_draft_can_be_saved_but_not_submitted(actors, process, client):
+    cycle = start(actors[0], process)
+    revision = cycle.revisions.get()
+    client.force_login(actors[0])
+    xml = f'<definitions xmlns="{bpm.BPMN}"><process id="P"><task id="T"/></process></definitions>'
+    response = client.post(
+        reverse("management:bpm-model-data", args=[revision.pk]),
+        json.dumps({"version": revision.version, "xml": xml}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    revision.refresh_from_db()
+    assert revision.xml == xml
+    with pytest.raises(ValidationError):
+        bpm.model_decision(actors[0], revision, "submit", "", revision.version)
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT"
+
+
+@pytest.mark.parametrize("operation", [None, "unknown"])
+def test_invalid_cycle_action_preserves_analysis_navigation(actors, process, client, operation):
+    cycle = start(actors[0], process)
+    cycle = bpm.transition(actors[0], cycle, "defer", evidence="Wait", version=cycle.version)
+    cycle = bpm.transition(actors[0], cycle, "resume", evidence="Continue", version=cycle.version)
+    assert cycle.state == "ANALYZE"
+    client.force_login(actors[0])
+    data = {"version": cycle.version, "evidence": "Decision"}
+    if operation is not None:
+        data["operation"] = operation
+    response = client.post(reverse("management:bpm-cycle", args=[cycle.pk]), data)
+    assert response.status_code == 200
+    assert response.context["form"].non_field_errors()
+    assert {op for op, _ in response.context["actions"]} == {"defer", "cancel"}
+    assert reverse("management:bpm-edit", args=[cycle.pk]) in response.content.decode()
+    version = cycle.version
+    cycle.refresh_from_db()
+    assert cycle.state == "ANALYZE" and cycle.version == version
+
+
+def test_process_only_improvement_creates_one_task(actors, process, client):
+    cycle = start(actors[0], process)
+    client.force_login(actors[0])
+    url = reverse("management:bpm-referral", args=[cycle.pk, "improvement"])
+    data = {"mode": "create", "reason": cycle.expected_outcome}
+    for _ in range(2):
+        response = client.post(url, data)
+        assert response.status_code == 302, response.content[:3000]
+    improvement = cycle.deliveries.get(kind="improvement").improvement
+    assert improvement.process_id == process.pk and improvement.service_id is None
+    assert cycle.deliveries.filter(task=improvement.task).count() == 1
+
+
+def test_more_than_one_project_reuses_program_membership(actors, process):
+    actor = actors[0]
+    cycle = start(actor, process)
+    program = bpm.refer(actor, cycle, kind="program", reason="Coordinate", create=True)
+    first = bpm.refer(actor, cycle, kind="project", reason="First delivery", create=True)
+    second = bpm.refer(
+        actor,
+        cycle,
+        kind="project",
+        reason="Second delivery",
+        create=True,
+        key="project:second",
+        values={"title": "Second project"},
+    )
+    assert first.project_id != second.project_id
+    assert program.program.memberships.count() == 2
+
+
+def test_process_only_demand_triage_reuses_process_owner(actors, process):
+    from governance.services.planning_assurance import triage
+
+    actor = actors[0]
+    cycle = start(actor, process)
+    demand = bpm.refer(actor, cycle, kind="demand", reason="Need redesign", create=True).demand
+    result = triage(actor, demand, "IMPROVEMENT", "Procedure-only improvement")
+    assert result.triage_improvement.process_id == process.pk
+    assert result.triage_task.assignee_id == process.owner_id
+    assert result.triage_improvement.task_id == result.triage_task_id
+
+
+def test_incomplete_outcome_cannot_be_reported_effective(actors, process):
+    from decimal import Decimal
+
+    author, reviewer = actors
+    indicator = m.PerformanceIndicator.objects.create(
+        code="BPM-TIME",
+        name="Response time",
+        description="Elapsed days from request to response",
+        unit=process.unit,
+        process=process,
+        owner=author,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=m.ReferenceValue.objects.get_or_create(
+            kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
+        )[0],
+        direction="AT_MOST",
+        target_value=Decimal("2"),
+        warning_value=Decimal("3"),
+        periodicity="MONTHLY",
+        calculation_method="Case register",
+    )
+    cycle = start(author, process)
+    cycle = bpm.update_analysis(
+        author, cycle, version=cycle.version, values={"indicator": indicator, "target_value": Decimal("2")}
+    )
+    approve(author, reviewer, cycle.revisions.get())
+    cycle.refresh_from_db()
+    row = bpm.refer(author, cycle, kind="task", reason="Implement", create=True)
+    approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    task = work.transition_task(actor=author, task=row.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=task, target_status="DONE")
+    cycle.refresh_from_db()
+    cycle = bpm.transition(author, cycle, "adopt", evidence="Training accepted", version=cycle.version)
+    measure = m.IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate(),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("4"),
+        measured_by=author,
+        state="DRAFT",
+        legacy_unplanned=True,
+        reviewer=reviewer,
+        approved_by=reviewer,
+        approved_at=timezone.now(),
+    )
+    # Imported observation retains the platform's explicit legacy execution contract.
+    measure.state = "APPROVED"
+    measure.save()
+    with pytest.raises(ValidationError):
+        bpm.transition(
+            reviewer,
+            cycle,
+            "verify",
+            evidence="Still four days",
+            version=cycle.version,
+            outcome="EFFECTIVE",
+            measurement=measure,
+        )
+    reviewed = bpm.transition(
+        reviewer,
+        cycle,
+        "verify",
+        evidence="Still four days; revise validation step",
+        version=cycle.version,
+        outcome="PARTIAL",
+        measurement=measure,
+    )
+    assert reviewed.outcome == "PARTIAL"
+
+
+def test_element_context_survives_derivation_and_blocks_orphans(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    row = bpm.refer(author, cycle, kind="task", reason="Implementation", create=True)
+    revision = cycle.revisions.get()
+    bpm.link_element(author, revision, "Task_1", row)
+    revision.refresh_from_db()
+    with pytest.raises(ValidationError):
+        bpm.save_revision(
+            author, revision, xml=revision.xml.replace("Task_1", "Task_2"), version=revision.version
+        )
+    approve(author, reviewer, revision)
+    assert cycle.revisions.get(purpose="TO_BE").element_references.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_referral_creates_one_destination(actors, process):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.contrib.auth import get_user_model
+    from django.db import close_old_connections, connection
+
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL transaction locks")
+    actor = actors[0]
+    cycle = start(actor, process)
+    barrier = Barrier(2)
+
+    def submit(_):
+        close_old_connections()
+        try:
+            person = get_user_model().objects.get(pk=actor.pk)
+            barrier.wait(timeout=10)
+            return bpm.refer(person, cycle, kind="task", reason="One required delivery", create=True).pk
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = list(pool.map(submit, range(2)))
+    assert len(set(ids)) == 1
+    assert cycle.deliveries.filter(kind="task").count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_bpm_browser(actors, process, client, live_server):
+    import os
+    import subprocess
+    from pathlib import Path
+
+    if os.environ.get("GOVTIC_BPM_BROWSER") != "1":
+        pytest.skip("Enable the BPM browser acceptance journey")
+    from core.models import UserIdentity
+
+    actor = actors[0]
+    UserIdentity.objects.filter(user=actor).update(preferred_language="en")
+    cycle = start(actor, process)
+    revision = cycle.revisions.get()
+    client.force_login(actor)
+    from django.test import Client
+
+    reviewer_client = Client()
+    UserIdentity.objects.filter(user=actors[1]).update(preferred_language="en")
+    reviewer_client.force_login(actors[1])
+    artifacts = Path("/tmp/govtic-bpm-browser")
+    artifacts.mkdir(exist_ok=True)
+    payload = {
+        "base": live_server.url,
+        "session": client.session.session_key,
+        "reviewerSession": reviewer_client.session.session_key,
+        "artifacts": str(artifacts),
+        "model": reverse("management:bpm-model", args=[revision.pk]),
+        "cycle": reverse("management:bpm-cycle", args=[cycle.pk]),
+        "edit": reverse("management:bpm-edit", args=[cycle.pk]),
+        "workspace": reverse("management:bpm-workspace", args=[process.pk]),
+        "referral": reverse("management:bpm-referral", args=[cycle.pk, "change"]),
+    }
+    result = subprocess.run(
+        ["node", "acceptance/bpm.browser.cjs"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    revision.refresh_from_db()
+    assert "Latest accepted draft edit" in revision.xml

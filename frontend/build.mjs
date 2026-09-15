@@ -1,4 +1,5 @@
 import { copyFile, mkdir } from 'node:fs/promises';
+import { build } from 'esbuild';
 
 const vendor = 'static/vendor';
 await mkdir(`${vendor}/fonts`, { recursive: true });
@@ -16,3 +17,7 @@ const assets = {
   '@fontsource-variable/ibm-plex-sans/LICENSE': 'fonts/ibm-plex-sans-OFL.txt',
 };
 await Promise.all(Object.entries(assets).map(([source, target]) => copyFile(`node_modules/${source}`, `${vendor}/${target}`)));
+await build({ entryPoints: ['frontend/bpm-editor.js'], bundle: true, minify: true,
+  outfile: `${vendor}/bpm-editor.js`, loader: { '.woff': 'file', '.woff2': 'file', '.ttf': 'file', '.eot': 'file', '.svg': 'file' },
+  legalComments: 'linked', target: ['es2022'] });
+await copyFile('node_modules/bpmn-js/LICENSE', `${vendor}/bpmn-js-LICENSE.txt`);

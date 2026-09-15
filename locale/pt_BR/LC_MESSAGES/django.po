@@ -39147,3 +39147,273 @@ msgstr "Alterações propostas para o elemento"
 
 msgid "Annual planning allocations cannot be negative."
 msgstr "As dotações anuais do planejamento não podem ser negativas."
+
+msgid "Process improvement"
+msgstr "Melhoria de processos"
+
+msgid "Process improvements"
+msgstr "Melhorias de processos"
+
+msgid "Start improvement"
+msgstr "Iniciar melhoria"
+
+msgid "Start process improvement"
+msgstr "Iniciar melhoria de processo"
+
+msgid "Process overview"
+msgstr "Visão geral do processo"
+
+msgid "Operational baseline"
+msgstr "Linha de base operacional"
+
+msgid "Improvement cycles"
+msgstr "Ciclos de melhoria"
+
+msgid "Analyze AS IS"
+msgstr "Analisar AS IS"
+
+msgid "Design TO BE"
+msgstr "Desenhar TO BE"
+
+msgid "Measure results"
+msgstr "Medir resultados"
+
+msgid "Reviewed"
+msgstr "Revisado"
+
+msgid "Improvement"
+msgstr "Melhoria"
+
+msgid "Expected outcome"
+msgstr "Resultado esperado"
+
+msgid "Bottlenecks, causes and evidence"
+msgstr "Gargalos, causas e evidências"
+
+msgid "Baseline performance or measurement gaps"
+msgstr "Desempenho inicial ou lacunas de medição"
+
+msgid "Model name"
+msgstr "Nome do modelo"
+
+msgid "Awaiting review"
+msgstr "Aguardando revisão"
+
+msgid "Partially effective"
+msgstr "Parcialmente eficaz"
+
+msgid "Ineffective"
+msgstr "Ineficaz"
+
+msgid "Evidence or decision reason"
+msgstr "Evidência ou justificativa da decisão"
+
+msgid "Observed outcome"
+msgstr "Resultado observado"
+
+msgid "Outcome and scope"
+msgstr "Resultado e escopo"
+
+msgid "Performance and participating processes"
+msgstr "Desempenho e processos participantes"
+
+msgid "Analyze process improvement"
+msgstr "Analisar melhoria de processo"
+
+msgid "Process to improve"
+msgstr "Processo a melhorar"
+
+msgid "Start process improvement from project"
+msgstr "Iniciar melhoria de processo a partir do projeto"
+
+msgid "Start process improvement from this project"
+msgstr "Iniciar melhoria de processo a partir deste projeto"
+
+msgid "Accept and adopt TO BE"
+msgstr "Aceitar e adotar TO BE"
+
+msgid "Return to design"
+msgstr "Retornar ao desenho"
+
+msgid "Record effectiveness review"
+msgstr "Registrar verificação de eficácia"
+
+msgid "Cancel cycle"
+msgstr "Cancelar ciclo"
+
+msgid "Delivery route"
+msgstr "Encaminhamento da execução"
+
+msgid "Link existing"
+msgstr "Vincular existente"
+
+msgid "Create with cycle context"
+msgstr "Criar com o contexto do ciclo"
+
+msgid "Request referral from responsible manager"
+msgstr "Solicitar encaminhamento ao gestor responsável"
+
+msgid "Existing record"
+msgstr "Registro existente"
+
+msgid "Expected contribution"
+msgstr "Contribuição esperada"
+
+msgid "Required before adoption"
+msgstr "Obrigatório antes da adoção"
+
+msgid "Initiative name"
+msgstr "Nome da iniciativa"
+
+msgid "Change window start"
+msgstr "Início da janela de mudança"
+
+msgid "Change window end"
+msgstr "Fim da janela de mudança"
+
+msgid "Awaiting referral"
+msgstr "Aguardando encaminhamento"
+
+msgid "Resolve referral"
+msgstr "Resolver encaminhamento"
+
+msgid "Analyze and define outcome"
+msgstr "Analisar e definir resultado"
+
+msgid "Process models"
+msgstr "Modelos de processo"
+
+msgid "AS IS baseline"
+msgstr "Linha de base AS IS"
+
+msgid "Delivery and assurance"
+msgstr "Execução e garantia"
+
+msgid "Small improvement and task"
+msgstr "Melhoria simples e tarefa"
+
+msgid "Planning, releases and assurance"
+msgstr "Planejamento, releases e garantia"
+
+msgid "Before adoption"
+msgstr "Antes da adoção"
+
+msgid "Start follow-up with current baseline"
+msgstr "Iniciar acompanhamento com a linha de base atual"
+
+msgid "Analysis and history"
+msgstr "Análise e histórico"
+
+msgid "Baseline evidence"
+msgstr "Evidências da linha de base"
+
+msgid "Add another project to this transformation"
+msgstr "Adicionar outro projeto a esta transformação"
+
+msgid "Back to cycle"
+msgstr "Voltar ao ciclo"
+
+msgid "Save model"
+msgstr "Salvar modelo"
+
+msgid "Import BPMN"
+msgstr "Importar BPMN"
+
+msgid "Import BPMN file"
+msgstr "Importar arquivo BPMN"
+
+msgid "Download working copy"
+msgstr "Baixar cópia de trabalho"
+
+msgid "Export SVG"
+msgstr "Exportar SVG"
+
+msgid "Fit diagram"
+msgstr "Ajustar diagrama"
+
+msgid "Download saved BPMN"
+msgstr "Baixar BPMN salvo"
+
+msgid "Loading diagram…"
+msgstr "Carregando diagrama…"
+
+msgid "BPMN diagram"
+msgstr "Diagrama BPMN"
+
+msgid "Element properties"
+msgstr "Propriedades do elemento"
+
+msgid "Compare with AS IS baseline"
+msgstr "Comparar com a linha de base AS IS"
+
+msgid "AS IS baseline diagram"
+msgstr "Diagrama da linha de base AS IS"
+
+msgid "Edit BPMN source without dragging"
+msgstr "Editar código BPMN sem arrastar"
+
+msgid "Apply XML to diagram"
+msgstr "Aplicar XML ao diagrama"
+
+msgid "Saved activity and documentation list"
+msgstr "Lista salva de atividades e documentação"
+
+msgid "Element context"
+msgstr "Contexto do elemento"
+
+msgid "Link element to context"
+msgstr "Vincular elemento ao contexto"
+
+msgid "Model review"
+msgstr "Revisão do modelo"
+
+msgid "Submit saved model for review"
+msgstr "Enviar modelo salvo para revisão"
+
+msgid "Approve model"
+msgstr "Aprovar modelo"
+
+msgid "Return for revision"
+msgstr "Devolver para revisão"
+
+msgid "Create alternative or revision"
+msgstr "Criar alternativa ou revisão"
+
+msgid "Model saved."
+msgstr "Modelo salvo."
+
+msgid "Unsaved changes"
+msgstr "Alterações não salvas"
+
+msgid "Model ready."
+msgstr "Modelo pronto."
+
+msgid "Could not save. Your work is still in the editor; download a copy before reloading."
+msgstr "Não foi possível salvar. Seu trabalho permanece no editor; baixe uma cópia antes de recarregar."
+
+msgid "Could not open the diagram. The BPMN file and text view remain available below."
+msgstr "Não foi possível abrir o diagrama. O arquivo BPMN e a visualização textual continuam disponíveis abaixo."
+
+msgid "Originating process improvements"
+msgstr "Melhorias de processo de origem"
+
+msgid "Process cycle updated."
+msgstr "Ciclo de processo atualizado."
+
+msgid "No verified BPMN baseline yet. Start an improvement to document the current process."
+msgstr "Ainda não há linha de base BPMN verificada. Inicie uma melhoria para documentar o processo atual."
+
+msgid "Start with a problem or opportunity. Process context will be carried into the models and delivery work."
+msgstr "Comece com um problema ou oportunidade. O contexto do processo será levado aos modelos e à execução."
+
+msgid "Verify AS IS, design TO BE, then implement through the linked workflows. Adoption and effectiveness are separate decisions."
+msgstr "Verifique AS IS, desenhe TO BE e implemente pelos fluxos vinculados. Adoção e eficácia são decisões separadas."
+
+msgid "Choose how this improvement will be delivered. Existing records can be reused."
+msgstr "Escolha como esta melhoria será executada. Registros existentes podem ser reutilizados."
+
+msgid "Reuse the cycle's practices, controls and delivery records for individual activities."
+msgstr "Reutilize as práticas, os controles e os registros de execução do ciclo nas atividades."
+
+msgid "Modeling tools"
+msgstr "Ferramentas de modelagem"

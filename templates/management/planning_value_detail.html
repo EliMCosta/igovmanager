@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n govtic %}
+{% load i18n govtic process_cycles %}
 {% block title %}{{ record }}{% endblock %}
 {% block content %}
 <header class="page-header"><div class="page-header-main"><p class="page-header-eyebrow">{{ title }}</p><h1>{{ record }}</h1></div><div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:planning-value-list' kind %}">{% translate "Back" %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{% url 'management:planning-value-edit' kind record.pk %}">{% translate "Edit" %}</a>{% endif %}</div></header>
@@ -23,4 +23,5 @@
 <section class="panel mb-4"><h2>{% translate "Processes and services" %}</h2>{% for process in stream_processes %}<p><a href="{% url 'management:process-detail' process.pk %}">{{ process }}</a></p>{% endfor %}{% for service in stream_services %}<p><a href="{% url 'management:service-detail' service.pk %}">{{ service }}</a></p>{% endfor %}</section>
 <section class="panel"><h2>{% translate "Needs and outcomes" %}</h2>{% for demand in demands %}<p><a href="{% url 'management:planning-value-detail' 'needs' demand.pk %}">{{ demand }}</a> · {{ demand.get_state_display }}</p>{% empty %}<p>{% translate "No visible needs linked to this value stream." %}</p>{% endfor %}</section>
 {% endif %}
+{% process_cycles record %}
 {% endblock %}

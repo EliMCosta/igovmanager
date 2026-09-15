@@ -147,6 +147,7 @@ class CapabilityCode(models.TextChoices):
     )
     SERVICES_MANAGE = "portfolio.services.manage", gettext_lazy("Manage Services")
     PROCESSES_MANAGE = "portfolio.processes.manage", gettext_lazy("Manage processes")
+    PROCESSES_REVIEW = "portfolio.processes.review", gettext_lazy("Review process models and outcomes")
     PROJECTS_MANAGE = "portfolio.projects.manage", gettext_lazy("Manage Projects")
     PROGRAMS_MANAGE = "portfolio.programs.manage", gettext_lazy("Manage project programs")
     MANAGEMENT_PORTFOLIOS_MANAGE = (
@@ -230,6 +231,7 @@ class CapabilityCode(models.TextChoices):
 
 
 CAPABILITY_METADATA = {
+    CapabilityCode.PROCESSES_REVIEW: (CapabilityCategory.PORTFOLIO, gettext_lazy("Independently review process models and effectiveness.")),
     CapabilityCode.ARCHITECTURE_MANAGE: (CapabilityCategory.GOVERNANCE, gettext_lazy("Maintain architecture records and scenarios.")),
     CapabilityCode.ARCHITECTURE_REVIEW: (CapabilityCategory.GOVERNANCE, gettext_lazy("Validate the realized enterprise architecture.")),
     CapabilityCode.PRODUCTS_MANAGE: (CapabilityCategory.PORTFOLIO, gettext_lazy("Manage products.")),

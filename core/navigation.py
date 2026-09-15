@@ -954,6 +954,9 @@ _route("management", "topology", "topology")
 _route("management", "architecture-graph", "architecture")
 _route("management", "planning-handover", "planning", local_item="planning-cycles")
 _route("management", "planning-tactical-create", "planning", local_item="planning-cycles")
+for _bpm_route in ("bpm-workspace", "bpm-start", "bpm-launch", "bpm-element-link", "bpm-cycle", "bpm-edit", "bpm-referral", "bpm-model", "bpm-model-data"):
+    _route("management", _bpm_route, "processes", gettext_lazy("Process improvement"))
+
 for _architecture_route in ("architecture", "architecture-list", "architecture-create", "architecture-edit", "architecture-detail", "architecture-command", "architecture-capture", "architecture-import", "architecture-export", "architecture-matrices"):
     _route("management", _architecture_route, "architecture")
 for _assurance_route in ("planning-assurance", "planning-assessment-create", "planning-assessment-edit", "planning-assessment-consolidate", "planning-authority", "planning-allocation-create", "planning-allocation-edit"):

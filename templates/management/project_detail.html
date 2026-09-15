@@ -10,6 +10,7 @@
 {% if detailed %}{% include "management/_project_tabs.html" %}{% endif %}
 
 {% if detailed %}{% include "management/_project_portfolio.html" %}{% endif %}
+{% if bpm_cycles %}<section class="panel mb-4"><h2>{% translate "Process improvements" %}</h2>{% for cycle in bpm_cycles %}<p><a href="{% url 'management:bpm-cycle' cycle.pk %}">{{ cycle.title }}</a> · {{ cycle.get_state_display }}</p>{% endfor %}</section>{% endif %}
 {% if project.legacy_unplanned %}<p class="ui-alert ui-alert-info">{% translate "Project prior to integrated planning. Existing implementation has been preserved; link the next initiatives to current planning." %}</p>{% endif %}
 
 <div class="project-overview">

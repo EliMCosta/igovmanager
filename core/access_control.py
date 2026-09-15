@@ -164,6 +164,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.APPLICATIONS_MANAGE,
             CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
             CapabilityCode.PROCESSES_MANAGE,
+            CapabilityCode.PROCESSES_REVIEW,
             "portfolio.versions.manage",
             "portfolio.technical_documents.manage",
             "governance.releases.manage",

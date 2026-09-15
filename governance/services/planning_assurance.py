@@ -648,11 +648,12 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
         raise ValidationError(_("Select a disposition and explain the triage decision."))
     if demand.state in {"SATISFIED", "WITHDRAWN"}:
         raise ValidationError(_("Reopen the need before triage."))
-    if disposition in {"OPERATION", "IMPROVEMENT"} and service is None:
+    process = demand.process if disposition == "IMPROVEMENT" and service is None else None
+    if disposition in {"OPERATION", "IMPROVEMENT"} and service is None and process is None:
         raise ValidationError(_("Select the existing service responsible for this need."))
     if disposition == "EXISTING" and project is None:
         raise ValidationError(_("Identify the existing initiative."))
-    for record in (service, project):
+    for record in (service, project, process):
         if record and not value_related(actor, type(record)).filter(pk=record.pk).exists():
             raise PermissionDenied
     if disposition in {"OPERATION", "IMPROVEMENT"}:
@@ -661,9 +662,10 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
         from governance.services import service_management
         from work.services import create_task
 
-        if service.unit_id != demand.unit_id:
+        responsible = service or process
+        if responsible.unit_id != demand.unit_id:
             raise ValidationError(_("Select a service in the need's responsible unit."))
-        if demand.triage_task_id and (demand.triage != disposition or demand.triage_service_id != service.pk):
+        if demand.triage_task_id and (demand.triage != disposition or demand.triage_service_id != (service.pk if service else None)):
             raise ValidationError(
                 _("Preserve the existing referral; record another need for a different destination.")
             )
@@ -671,9 +673,10 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
             arch.require_module("service-management")
             improvement = m.ServiceImprovement(
                 unit=demand.unit,
-                owner=service.owner,
+                owner=responsible.owner,
                 title=demand.title,
                 service=service,
+                process=process,
                 source_key=f"planning-demand:{demand.pk}",
                 expected_result=demand.expected_outcome,
                 due_date=timezone.localdate() + timedelta(days=30),
@@ -691,7 +694,7 @@ def triage(actor, demand, disposition, reason, *, service=None, project=None):
             demand.triage_task = create_task(
                 actor=actor,
                 title=demand.title,
-                assignee=service.owner,
+                assignee=responsible.owner,
                 unit=demand.unit,
                 description=f"{demand.description}\n\n{demand.expected_outcome}\n\n{reason}",
                 acceptance_criteria=demand.essential_requirements,
