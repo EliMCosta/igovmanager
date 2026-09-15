@@ -32,6 +32,7 @@ from governance.management_views.common import (
     _posted_reason,
     _posted_reassignment,
     _posted_reviewer,
+    _process_creation_context,
     _scoped,
     _workflow_actions,
     capabilities_required,
@@ -169,6 +170,7 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("The plan is not available for change."))
     form = ContinuityPlanForm(request.POST or None, instance=plan)
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
+    process_context = _process_creation_context(form, request, *CONTINUITY_WRITE_ROLES) if not plan else None
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)
         item.unit = item.target.unit
@@ -195,6 +197,8 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": (
                 reverse("management:continuity-detail", args=[plan.pk])
                 if plan
+                else reverse("management:process-detail", args=[process_context.pk])
+                if process_context
                 else reverse("management:continuity-list")
             ),
             "plan": plan,

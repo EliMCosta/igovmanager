@@ -11,7 +11,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -370,6 +370,39 @@ class Product(TimeStampedUUIDModel):
 
 
 class ITProcess(TimeStampedUUIDModel):
+    class ClassificationLevel(models.TextChoices):
+        CATEGORY = "CATEGORY", gettext_lazy("Category")
+        PROCESS_GROUP = "PROCESS_GROUP", gettext_lazy("Process group")
+        PROCESS = "PROCESS", gettext_lazy("Process")
+        ACTIVITY = "ACTIVITY", gettext_lazy("Activity")
+        TASK = "TASK", gettext_lazy("Task")
+
+    classification_level = models.CharField(
+        max_length=16,
+        choices=ClassificationLevel.choices,
+        blank=True,
+        default="",
+        verbose_name=gettext_lazy("Classification level"),
+    )
+    apqc_edition = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name=gettext_lazy("APQC PCF edition"),
+    )
+    apqc_version = models.CharField(
+        max_length=40,
+        blank=True,
+        default="",
+        verbose_name=gettext_lazy("APQC PCF version"),
+    )
+    apqc_element_id = models.CharField(
+        max_length=5,
+        blank=True,
+        default="",
+        verbose_name=gettext_lazy("APQC element ID"),
+        validators=[RegexValidator(r"\A[0-9]{5}\Z", gettext_lazy("Enter the five-digit APQC element ID."))],
+    )
     code = models.CharField(max_length=40, verbose_name=gettext_lazy("Code"))
     name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
     slug = models.SlugField(max_length=220, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
@@ -400,7 +433,7 @@ class ITProcess(TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="subprocesses",
-        verbose_name=gettext_lazy("Upper unit"),
+        verbose_name=gettext_lazy("Parent process"),
     )
     criticality = models.CharField(
         max_length=12,
@@ -427,6 +460,24 @@ class ITProcess(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("IT processes")
         ordering = ["code", "name"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    classification_level__in=["", "CATEGORY", "PROCESS_GROUP", "PROCESS", "ACTIVITY", "TASK"]
+                ),
+                name="process_classification_level_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(apqc_edition="", apqc_version="", apqc_element_id="")
+                    | (
+                        ~models.Q(apqc_edition="")
+                        & ~models.Q(apqc_version="")
+                        & ~models.Q(apqc_element_id="")
+                        & ~models.Q(classification_level="")
+                    )
+                ),
+                name="process_apqc_mapping_complete",
+            ),
             models.UniqueConstraint(fields=["unit", "code"], name="uniq_it_process_unit_code"),
             models.CheckConstraint(
                 condition=models.Q(parent__isnull=True) | ~models.Q(parent=models.F("id")),
@@ -445,6 +496,7 @@ class ITProcess(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
+        self._validate_classification()
         _validate_reference(
             self.category if self.category_id else None,
             ReferenceValueKind.PROCESS_CATEGORY,
@@ -490,6 +542,47 @@ class ITProcess(TimeStampedUUIDModel):
                     )
         if self.last_review and self.next_review and self.next_review <= self.last_review:
             raise ValidationError({"next_review": gettext("The next revision should be after the last one.")})
+
+    def _validate_classification(self) -> None:
+        errors = {}
+        mapping_fields = ("apqc_edition", "apqc_version", "apqc_element_id")
+        for field in mapping_fields:
+            value = getattr(self, field)
+            if isinstance(value, str):
+                setattr(self, field, value.strip())
+        if any(getattr(self, field) for field in mapping_fields):
+            for field in mapping_fields:
+                if not getattr(self, field):
+                    errors[field] = gettext("Provide the edition, version and element ID together.")
+            if not self.classification_level:
+                errors["classification_level"] = gettext(
+                    "Select a classification level before mapping to APQC."
+                )
+
+        levels = self.ClassificationLevel.values
+        if self.classification_level in levels:
+            index = levels.index(self.classification_level)
+            if self.parent_id and (index == 0 or self.parent.classification_level != levels[index - 1]):
+                errors["parent"] = gettext(
+                    "The parent must have the immediately preceding classification level."
+                )
+            next_level = levels[index + 1] if index + 1 < len(levels) else None
+        else:
+            next_level = None
+        if not self._state.adding:
+            children = self.subprocesses.exclude(classification_level="")
+            if next_level:
+                children = children.exclude(classification_level=next_level)
+            if children.exists():
+                errors["classification_level"] = gettext(
+                    "This level is incompatible with existing classified children."
+                )
+            if self.classification_level == self.ClassificationLevel.TASK and self.subprocesses.exists():
+                errors["classification_level"] = gettext("A task cannot have child processes.")
+        if self.parent_id and self.parent.classification_level == self.ClassificationLevel.TASK:
+            errors["parent"] = gettext("A task cannot have child processes.")
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()

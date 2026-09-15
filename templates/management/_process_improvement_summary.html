@@ -1,0 +1,5 @@
+{% load i18n %}
+<h3>{% translate "Operational baseline" %}</h3>
+{% if baseline %}<p><a href="{% url 'management:bpm-model' baseline.pk %}">{{ baseline.title }}</a> · {% translate "Approved" %} · {{ baseline.approved_at }}</p>{% else %}<p>{% translate "No verified BPMN baseline yet. Start an improvement to document the current process." %}</p>{% endif %}
+<h3 class="mt-4">{% translate "Improvement cycles" %}</h3>
+{% for cycle in cycles %}<div class="person-row"><div><a href="{% url 'management:bpm-cycle' cycle.pk %}">{{ cycle.title }}</a><p>{{ cycle.expected_outcome }}</p></div><div>{{ cycle.get_state_display }}{% if cycle.outcome %} · {{ cycle.get_outcome_display }}{% endif %}</div></div>{% empty %}<p>{% translate "Start with a problem or opportunity. Process context will be carried into the models and delivery work." %}</p>{% endfor %}

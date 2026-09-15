@@ -67,6 +67,166 @@ def make_process(unit, owner, *, code="PRC-1", name="Gestão de incidentes", **k
 
 
 @pytest.mark.django_db
+def test_apqc_hierarchy_supports_five_levels_and_incremental_classification(unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    parent = None
+    nodes = []
+    for index, _level in enumerate(ITProcess.ClassificationLevel.values):
+        node = make_process(unit, owner, code=f"PCF-{index}", parent=parent)
+        node.full_clean()
+        nodes.append(node)
+        parent = node
+    for node, level in zip(nodes, ITProcess.ClassificationLevel.values, strict=True):
+        node.classification_level = level
+        node.full_clean()
+        node.save()
+    for node in nodes:
+        node.refresh_from_db()
+        node.full_clean()
+    # Existing local process codes and operational categories are independent of PCF.
+    assert nodes[2].code == "PCF-2"
+    assert nodes[2].category.code == "OPERATION"
+    root_process = make_process(unit, owner, code="ROOT", classification_level="PROCESS")
+    root_process.full_clean()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("child_level", ["CATEGORY", "PROCESS", "ACTIVITY", "TASK"])
+def test_apqc_hierarchy_rejects_skipped_or_reversed_levels(unit, user_factory, child_level):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    parent = make_process(unit, owner, classification_level="CATEGORY")
+    child = make_process(unit, owner, code="CHILD", parent=parent)
+    child.classification_level = child_level
+    with pytest.raises(ValidationError) as exc:
+        child.full_clean()
+    assert "parent" in exc.value.message_dict
+
+
+@pytest.mark.django_db
+def test_apqc_hierarchy_protects_children_and_task_leaves(unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    parent = make_process(unit, owner, classification_level="PROCESS")
+    child = make_process(unit, owner, code="CHILD", parent=parent, classification_level="ACTIVITY")
+    for level in ["", "CATEGORY", "TASK"]:
+        parent.classification_level = level
+        with pytest.raises(ValidationError) as exc:
+            parent.full_clean()
+        assert "classification_level" in exc.value.message_dict
+    child.classification_level = "TASK"
+    child.parent = None
+    child.full_clean()
+    child.save()
+    leaf_child = make_process(unit, owner, code="LEAF-CHILD", parent=child)
+    with pytest.raises(ValidationError) as exc:
+        leaf_child.full_clean()
+    assert "parent" in exc.value.message_dict
+    with pytest.raises(ValidationError) as exc:
+        child.full_clean()
+    assert "classification_level" in exc.value.message_dict
+
+
+@pytest.mark.django_db
+def test_apqc_api_mapping_and_parent_updates(client, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    parent = make_process(unit, owner, classification_level="PROCESS_GROUP")
+    process = make_process(unit, owner, code="MAPPED", parent=parent)
+    client.force_login(owner)
+    url = f"/api/v1/processes/{process.pk}/"
+    for data, field in [
+        ({"apqc_edition": "Cross-Industry"}, "apqc_version"),
+        (
+            {"apqc_edition": "Cross-Industry", "apqc_version": "8.0", "apqc_element_id": "12345"},
+            "classification_level",
+        ),
+        (
+            {
+                "classification_level": "PROCESS",
+                "apqc_edition": "Cross-Industry",
+                "apqc_version": "8.0",
+                "apqc_element_id": "8.1.1",
+            },
+            "apqc_element_id",
+        ),
+        ({"classification_level": "ACTIVITY"}, "parent"),
+    ]:
+        response = client.patch(url, data, content_type="application/json")
+        assert response.status_code == 400, response.content
+        assert field in response.json()["error"]["detail"]
+    mapping = {
+        "classification_level": "PROCESS",
+        "apqc_edition": "Cross-Industry",
+        "apqc_version": "8.0",
+        "apqc_element_id": "12345",
+    }
+    response = client.patch(url, mapping, content_type="application/json")
+    assert response.status_code == 200, response.content
+    for field, value in mapping.items():
+        assert response.json()[field] == value
+    response = client.patch(url, {"purpose": "Updated purpose"}, content_type="application/json")
+    assert response.status_code == 200, response.content
+    assert response.json()["apqc_element_id"] == "12345"
+    unclassified_parent = make_process(unit, owner, code="UNCLASSIFIED")
+    response = client.patch(url, {"parent": str(unclassified_parent.pk)}, content_type="application/json")
+    assert response.status_code == 400
+    process.refresh_from_db()
+    assert process.parent_id == parent.pk
+    for level in ["", "PROCESS"]:
+        response = client.patch(
+            f"/api/v1/processes/{parent.pk}/",
+            {"classification_level": level},
+            content_type="application/json",
+        )
+        assert response.status_code == 400, response.content
+        parent.refresh_from_db()
+        assert parent.classification_level == "PROCESS_GROUP"
+    response = client.patch(url, {"apqc_element_id": ""}, content_type="application/json")
+    assert response.status_code == 400
+    response = client.patch(
+        url, {"apqc_edition": "", "apqc_version": "", "apqc_element_id": ""}, content_type="application/json"
+    )
+    assert response.status_code == 200, response.content
+
+
+@pytest.mark.django_db
+def test_apqc_process_form_and_catalog(client, unit, user_factory):
+    from django.forms.models import model_to_dict
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    process = make_process(unit, owner)
+    client.force_login(owner)
+    url = reverse("management:process-edit", args=[process.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    for field in ["classification_level", "apqc_edition", "apqc_version", "apqc_element_id"]:
+        assert f'name="{field}"' in response.content.decode()
+    data = model_to_dict(process)
+    data = {key: value for key, value in data.items() if value is not None}
+    data.update(
+        classification_level="PROCESS",
+        apqc_edition="Cross-Industry",
+        apqc_version="8.0",
+        apqc_element_id="12345",
+    )
+    response = client.post(url, data)
+    assert response.status_code == 302, response.context["form"].errors
+    process.refresh_from_db()
+    assert process.apqc_element_id == "12345"
+    for target in [
+        reverse("management:process-detail", args=[process.pk]),
+        reverse("management:process-list"),
+    ]:
+        response = client.get(target)
+        assert response.status_code == 200
+        assert "12345" in response.content.decode()
+    data["apqc_version"] = ""
+    response = client.post(url, data)
+    assert response.status_code == 200
+    assert "apqc_version" in response.context["form"].errors
+    process.refresh_from_db()
+    assert process.apqc_version == "8.0"
+
+
+@pytest.mark.django_db
 def test_process_model_hierarchy_review_slug_and_topology_node(unit, other_unit, user_factory):
     owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     assert set(
@@ -635,3 +795,83 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert risk_api.status_code == 200
     assert objective_api.json()["definition"]["processes"] == []
     assert risk_api.json()["processes"] == []
+
+
+@pytest.mark.django_db
+def test_process_context_creation_and_filters(client, unit, other_unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    other = user_factory(role=Role.SERVICE_ARCHITECT, unit=other_unit)
+    group = make_process(unit, owner, classification_level="PROCESS_GROUP")
+    hidden = make_process(other_unit, other, code="HIDDEN", classification_level="PROCESS_GROUP")
+    client.force_login(owner)
+    url = reverse("management:process-create") + f"?parent={group.pk}"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.context["form"].initial["classification_level"] == "PROCESS"
+    assert response.context["form"].initial["unit"] == unit.pk
+    assert response.context["form"].fields["parent"].disabled
+    data = {
+        "code": "CHILD-WEB", "name": "Child", "description": "Description", "purpose": "Outcome",
+        "category": group.category_id, "unit": unit.pk, "owner": owner.pk,
+        "parent": hidden.pk, "classification_level": "PROCESS", "criticality": "HIGH",
+        "lifecycle": "PLANNED", "inputs": "Input", "outputs": "Output",
+        "next_review": group.next_review.isoformat(),
+    }
+    response = client.post(url, data)
+    assert response.status_code == 302
+    child = ITProcess.objects.get(code="CHILD-WEB")
+    assert child.parent == group  # The contextual parent cannot be replaced in POST.
+    assert response.url == reverse("management:process-detail", args=[child.pk])
+    response = client.get(reverse("management:process-list"), {
+        "parent": group.pk, "owner": owner.pk, "classification_level": "PROCESS", "lifecycle": "",
+    })
+    assert list(response.context["page"]) == [child]
+    for parent_id in (hidden.pk, "invalid"):
+        assert client.get(reverse("management:process-create"), {"parent": parent_id}).status_code == 404
+        assert client.get(reverse("management:process-list"), {"parent": parent_id}).status_code == 404
+    task = make_process(unit, owner, code="LEAF", classification_level="TASK")
+    response = client.get(reverse("management:process-detail", args=[task.pk]))
+    assert not response.context["can_add_child"]
+    assert client.get(reverse("management:process-create"), {"parent": task.pk}).status_code == 404
+    response = client.get(reverse("management:process-detail", args=[child.pk]))
+    assert response.context["ancestors"] == [group]
+    assert response.context["can_edit"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("route", ["indicator-create", "continuity-create"])
+def test_process_related_creation_context(client, unit, other_unit, user_factory, route):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    process = make_process(unit, owner)
+    hidden = make_process(other_unit, owner, code="OTHER")
+    client.force_login(owner)
+    response = client.get(reverse("management:" + route), {"process": process.pk})
+    assert response.status_code == 200
+    assert response.context["form"].fields["process"].disabled
+    assert response.context["form"].initial["process"] == process.pk
+    assert response.context["cancel_url"] == reverse("management:process-detail", args=[process.pk])
+    assert client.get(reverse("management:" + route), {"process": hidden.pk}).status_code == 404
+
+
+@pytest.mark.django_db
+def test_governance_process_migration_is_additive():
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    from django.apps import apps
+
+    from core.models import AccessRole, Capability
+
+    role = AccessRole.objects.get(code=Role.GOVERNANCE_MANAGER)
+    role.capabilities.remove(*Capability.objects.filter(code__startswith="portfolio.processes."))
+    before = set(role.capabilities.values_list("code", flat=True))
+    custom = AccessRole.objects.create(code="CUSTOM_PROCESS", name="Custom process role")
+    custom.capabilities.add(Capability.objects.get(code="portfolio.processes.read"))
+    seed = import_module("core.migrations.0023_governance_process_permissions").seed
+    editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+    seed(apps, editor)
+    seed(apps, editor)
+    after = set(role.capabilities.values_list("code", flat=True))
+    assert before <= after
+    assert {"portfolio.processes.create", "portfolio.processes.update", "portfolio.processes.review", "portfolio.processes.approve"} <= after
+    assert set(custom.capabilities.values_list("code", flat=True)) == {"portfolio.processes.read"}

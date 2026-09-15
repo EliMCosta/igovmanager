@@ -33,13 +33,13 @@ RUN uv sync --frozen --no-dev --no-install-project \
         /usr/local/lib/python3.13/site-packages/pip \
         /usr/local/lib/python3.13/site-packages/pip-*.dist-info \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13
-COPY . .
-COPY --from=assets /src/static/vendor ./static/vendor
-COPY --from=assets /src/static/css/govtic.css ./static/css/govtic.css
+COPY --chown=govtic:govtic . .
+COPY --from=assets --chown=govtic:govtic /src/static/vendor ./static/vendor
+COPY --from=assets --chown=govtic:govtic /src/static/css/govtic.css ./static/css/govtic.css
 RUN DJANGO_SETTINGS_MODULE=config.test_settings .venv/bin/python manage.py compilemessages --ignore=.venv --verbosity=0
 RUN chmod +x deploy/start-web.sh deploy/acceptance/init.sh deploy/acceptance/start-web.sh deploy/acceptance/start-worker.sh \
     && mkdir -p /app/staticfiles /app/private-media \
-    && chown -R govtic:govtic /app
+    && chown govtic:govtic /app /app/staticfiles /app/private-media
 USER govtic
 EXPOSE 8000
 CMD ["./deploy/start-web.sh"]

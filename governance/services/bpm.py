@@ -59,6 +59,10 @@ def visible(actor):
     allowed = processes(actor)
     return (
         ProcessCycle.objects.filter(process__in=allowed)
+        .filter(
+            Q(origin_measurement__isnull=True)
+            | Q(origin_measurement__in=related(actor, m.IndicatorMeasurement))
+        )
         .exclude(participants__in=m.ITProcess.objects.exclude(pk__in=allowed))
         .select_related("process", "owner", "baseline", "selected")
         .distinct()
@@ -67,6 +71,11 @@ def visible(actor):
 
 def require(actor, cycle, action="update"):
     architecture.require_module("processes")
+    if (
+        cycle.origin_measurement_id
+        and not related(actor, m.IndicatorMeasurement).filter(pk=cycle.origin_measurement_id).exists()
+    ):
+        raise PermissionDenied(_("The originating measurement is outside your access."))
     ids = [cycle.process_id]
     if not cycle._state.adding:
         ids += list(cycle.participants.values_list("pk", flat=True))
@@ -212,6 +221,10 @@ def start(
     indicator=None,
     target_value=None,
     previous=None,
+    priority="NORMAL",
+    priority_reason="",
+    value_stream=None,
+    origin_measurement=None,
 ):
     from work.catalog_links import lock_catalog_links
 
@@ -230,6 +243,9 @@ def start(
         indicator=indicator,
         target_value=target_value,
         previous_cycle=previous,
+        priority=priority,
+        priority_reason=priority_reason,
+        value_stream=value_stream,
     )
     require(actor, cycle, "create")
     if previous:
@@ -244,6 +260,43 @@ def start(
             raise PermissionDenied
     if indicator and not related(actor, type(indicator)).filter(pk=indicator.pk).exists():
         raise PermissionDenied
+    if value_stream and not planning_value.visible(actor, m.ValueStream).filter(pk=value_stream.pk).exists():
+        raise PermissionDenied
+    if origin_measurement:
+        origin_measurement = (
+            related(actor, m.IndicatorMeasurement)
+            .select_related("indicator")
+            .filter(pk=origin_measurement.pk)
+            .first()
+        )
+        if origin_measurement is None:
+            raise PermissionDenied
+        if (
+            origin_measurement.indicator.process_id != process.pk
+            or origin_measurement.period_end > timezone.localdate()
+        ):
+            raise ValidationError(_("Use an approved measurement of this process as the origin."))
+        if indicator and indicator.pk != origin_measurement.indicator_id:
+            raise ValidationError(
+                _("Keep the origin indicator when starting an improvement from a measurement.")
+            )
+        cycle.indicator = origin_measurement.indicator
+        if target_value is None:
+            cycle.target_value = cycle.indicator.target_value
+        cycle.origin_measurement = origin_measurement
+        cycle.baseline_evidence = _("Measurement on %(date)s: %(actual)s; target: %(target)s.") % {
+            "date": origin_measurement.period_end,
+            "actual": origin_measurement.actual_value,
+            "target": cycle.indicator.target_value,
+        }
+        cycle.origin_snapshot = {
+            "indicator": str(cycle.indicator_id),
+            "name": cycle.indicator.name,
+            "period_end": origin_measurement.period_end.isoformat(),
+            "actual": str(origin_measurement.actual_value),
+            "target": str(cycle.indicator.target_value),
+            "result": origin_measurement.result,
+        }
     cycle.baseline = latest_baseline(process)
     if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
         raise PermissionDenied(_("The current baseline includes a restricted process scope."))
@@ -365,17 +418,45 @@ def validate_target(actor, cycle, target):
 
 
 @transaction.atomic
-def refer(actor, cycle, *, kind, reason, target=None, required=True, create=False, values=None, key=None):
+def refer(
+    actor,
+    cycle,
+    *,
+    kind,
+    reason,
+    target=None,
+    required=True,
+    create=False,
+    values=None,
+    key=None,
+    readiness_area=None,
+):
     cycle = locked(actor, cycle)
     if kind not in BPM_TARGETS or not reason.strip():
         raise ValidationError(_("Select a destination and explain its purpose."))
-    key = key or (f"{kind}:{target.pk}" if target else f"{kind}:primary")
+    key = key or (
+        f"{kind}:{target.pk}"
+        if target
+        else f"{kind}:{readiness_area}:primary"
+        if readiness_area
+        else f"{kind}:primary"
+    )
     row = ProcessDelivery.objects.select_for_update().filter(cycle=cycle, key=key).first()
     if cycle.state not in {"ANALYZE", "DESIGN"} and not (cycle.state == "IMPLEMENT" and row):
         raise ValidationError(_("Return to design before changing implementation requirements."))
+    readiness_area = row.readiness_area if readiness_area is None and row else readiness_area or ""
+    if readiness_area and (
+        readiness_area not in ProcessDelivery.ReadinessArea.values
+        or kind not in {"task", "project", "change", "stage", "transition", "handover", "improvement"}
+    ):
+        raise ValidationError(_("Operational readiness must be supported by delivery work."))
     if row and row.kind != kind:
         raise ValidationError(_("Preserve the referral destination type."))
     if row and row.target:
+        if readiness_area != row.readiness_area:
+            raise ValidationError(
+                _("Preserve the referral readiness area. Create a new delivery requirement instead.")
+            )
         validate_target(actor, cycle, row.target)
         return row
     if create:
@@ -390,9 +471,11 @@ def refer(actor, cycle, *, kind, reason, target=None, required=True, create=Fals
             raise ValidationError(_("The destination type does not match."))
         validate_target(actor, cycle, target)
     row = row or ProcessDelivery(cycle=cycle, key=key, kind=kind, created_by=actor)
-    if cycle.state == "IMPLEMENT" and (row.reason != reason or row.required != required):
+    if cycle.state == "IMPLEMENT" and (
+        row.reason != reason or row.required != required or row.readiness_area != readiness_area
+    ):
         raise ValidationError(_("Preserve the approved referral requirements."))
-    row.reason, row.required = reason, required
+    row.reason, row.required, row.readiness_area = reason, required, readiness_area
     setattr(row, kind, target)
     row.save()
     if kind == "improvement":
@@ -402,7 +485,16 @@ def refer(actor, cycle, *, kind, reason, target=None, required=True, create=Fals
                 service_management.create_improvement_task(actor=actor, record=target)
                 target.refresh_from_db()
             task = target.task
-        refer(actor, cycle, kind="task", reason=reason, target=task, required=True, key=f"{key}:task")
+        refer(
+            actor,
+            cycle,
+            kind="task",
+            reason=reason,
+            target=task,
+            required=True,
+            key=f"{key}:task",
+            readiness_area=readiness_area,
+        )
         cycle.refresh_from_db()
     # A changed routing definition invalidates a pending design review.
     if cycle.state == "DESIGN":
@@ -593,7 +685,7 @@ def readiness(cycle):
 
 
 def design_snapshot(cycle):
-    return {
+    snapshot = {
         "problem": cycle.problem,
         "outcome": cycle.expected_outcome,
         "analysis": cycle.analysis,
@@ -609,6 +701,17 @@ def design_snapshot(cycle):
             for r in cycle.deliveries.all()
         ],
     }
+
+    if cycle.priority != "NORMAL" or cycle.priority_reason or cycle.value_stream_id:
+        snapshot["alignment"] = {
+            "priority": cycle.priority,
+            "rationale": cycle.priority_reason,
+            "value_stream": str(cycle.value_stream_id or ""),
+        }
+    readiness = {str(row.pk): row.readiness_area for row in cycle.deliveries.exclude(readiness_area="")}
+    if readiness:
+        snapshot["operational_readiness"] = readiness
+    return snapshot
 
 
 @transaction.atomic
@@ -814,10 +917,19 @@ def update_analysis(actor, cycle, *, version, values):
         "due_date",
         "indicator",
         "target_value",
+        "priority",
+        "priority_reason",
+        "value_stream",
     }
     if set(values) - allowed:
         raise ValidationError(_("Unsupported process field."))
     for key, value in values.items():
+        if (
+            key == "value_stream"
+            and value
+            and not planning_value.visible(actor, m.ValueStream).filter(pk=value.pk).exists()
+        ):
+            raise PermissionDenied
         if key == "indicator" and value:
             validate_target(actor, cycle, value)
         setattr(cycle, key, value)

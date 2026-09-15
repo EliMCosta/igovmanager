@@ -528,3 +528,99 @@ def test_bpm_browser(actors, process, client, live_server):
     assert result.returncode == 0, result.stdout + result.stderr
     revision.refresh_from_db()
     assert "Latest accepted draft edit" in revision.xml
+
+
+def test_cycle_cancellation_does_not_require_effectiveness_fields(actors, process, client):
+    author, reviewer = actors
+    cycle, delivery = designed(actors, process)
+    work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
+    work.transition_task(actor=author, task=delivery.task, target_status="DONE")
+    cycle = bpm.transition(author, cycle, "adopt", evidence="Accepted", version=cycle.version)
+    client.force_login(author)
+    url = reverse("management:bpm-cycle", args=[cycle.pk])
+    response = client.get(url)
+    cancel = next(item for item in response.context["action_forms"] if item["operation"] == "cancel")
+    assert set(cancel["form"].fields) == {"evidence", "version"}
+    response = client.post(url, {"operation": "cancel", "version": cycle.version, "evidence": "Superseded"})
+    assert response.status_code == 302
+    cycle.refresh_from_db()
+    assert cycle.state == "CANCELLED"
+
+
+def test_cycle_failed_decision_retains_evidence(actors, process, client):
+    cycle = start(actors[0], process)
+    client.force_login(actors[0])
+    response = client.post(
+        reverse("management:bpm-cycle", args=[cycle.pk]),
+        {
+            "operation": "defer",
+            "version": cycle.version - 1,
+            "evidence": "Waiting for delivery funding",
+        },
+    )
+    assert response.status_code == 200
+    assert response.context["form"].errors
+    action = next(item for item in response.context["action_forms"] if item["operation"] == "defer")
+    assert action["form"]["evidence"].value() == "Waiting for delivery funding"
+    cycle.refresh_from_db()
+    assert cycle.state == "ANALYZE"
+
+
+def test_model_return_uses_review_permission_without_approval(actors, process, user_factory, unit, client):
+    author = actors[0]
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    role = AccessRole.objects.create(code="PROCESS_RETURN_ONLY", name="Return process models")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.review"])
+    )
+    reviewer = user_factory(role=None)
+    RoleAssignment.objects.create(user=reviewer, role=role, unit=unit)
+    client.force_login(reviewer)
+    response = client.get(reverse("management:bpm-model", args=[revision.pk]))
+    assert response.status_code == 200
+    assert response.context["can_return"]
+    assert not response.context["can_approve"]
+
+
+def test_cycle_ui_hides_actions_without_participant_unit_permission(
+    actors, process, unit, other_unit, user_factory, client
+):
+    from core.models import Role
+
+    author = actors[0]
+    role = AccessRole.objects.get(code="BPM_TEST")
+    RoleAssignment.objects.create(user=author, role=role, unit=other_unit)
+    participant = m.ITProcess.objects.create(
+        code="PARTICIPANT",
+        name="Other process",
+        description="Other scope",
+        purpose="Coordinate",
+        inputs="Input",
+        outputs="Output",
+        category=process.category,
+        unit=other_unit,
+        owner=author,
+        next_review=process.next_review,
+    )
+    cycle = bpm.start(
+        author,
+        process,
+        title="Shared",
+        problem="Problem",
+        expected_outcome="Outcome",
+        due_date=process.next_review,
+        participants=[participant],
+    )
+    editor = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    RoleAssignment.objects.create(user=editor, role_id=Role.VIEWER, unit=other_unit)
+    client.force_login(editor)
+    # A separate process read grant permits discovery without mutation in the second unit.
+    read_role = AccessRole.objects.create(code="PROCESS_READ", name="Process read")
+    read_role.capabilities.add(Capability.objects.get(code="portfolio.processes.read"))
+    RoleAssignment.objects.create(user=editor, role=read_role, unit=other_unit)
+    response = client.get(reverse("management:bpm-cycle", args=[cycle.pk]))
+    assert response.status_code == 200
+    assert not response.context["can_edit"]
+    assert response.context["actions"] == []

@@ -36,6 +36,7 @@ from governance.management_views.common import (
     _posted_reason,
     _posted_reassignment,
     _posted_reviewer,
+    _process_creation_context,
     _scoped,
     _workflow_actions,
     capabilities_required,
@@ -259,6 +260,9 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
         action="update" if indicator else "create",
     )
     _limit_linked_choices(form, request, *INDICATOR_WRITE_ROLES)
+    process_context = (
+        _process_creation_context(form, request, *INDICATOR_WRITE_ROLES) if not indicator else None
+    )
     if request.method == "POST" and form.is_valid():
         _check_action_unit(
             request.user,
@@ -308,6 +312,8 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "cancel_url": (
                 reverse("management:indicator-detail", args=[indicator.pk])
                 if indicator
+                else reverse("management:process-detail", args=[process_context.pk])
+                if process_context
                 else reverse("management:indicator-list")
             ),
             "indicator": indicator,

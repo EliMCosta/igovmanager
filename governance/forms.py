@@ -885,6 +885,10 @@ class ITProcessForm(StyledModelForm):
             "fields": ("code", "name", "description", "purpose", "category", "parent"),
         },
         {
+            "title": gettext_lazy("Process classification hierarchy"),
+            "fields": ("classification_level", "apqc_edition", "apqc_version", "apqc_element_id"),
+        },
+        {
             "title": gettext_lazy("Scope and responsibility"),
             "fields": ("unit", "owner", "criticality", "lifecycle"),
         },
@@ -897,13 +901,28 @@ class ITProcessForm(StyledModelForm):
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
     services = forms.ModelMultipleChoiceField(queryset=Service.objects.none(), required=False)
-    field_labels = {"parent": gettext_lazy("Parent case")}
+    field_labels = {
+        "parent": gettext_lazy("Parent process"),
+        "category": gettext_lazy("Operational category"),
+    }
     field_descriptions = {
-        "category": gettext_lazy("Select the governance, management or operation category of the process."),
+        "category": gettext_lazy("Select the operational category. This is separate from the process classification hierarchy."),
         "criticality": gettext_lazy("Select the impact of the process interruption for the organization."),
-        "document_url": gettext_lazy("Please provide the address of the official documentation of the case."),
+        "document_url": gettext_lazy("Please provide the address of the official process documentation."),
         "lifecycle": gettext_lazy("Select the current stage of the process life cycle."),
-        "parent": gettext_lazy("Select the macroprocess to which this subprocess belongs, if any."),
+        "parent": gettext_lazy(
+            "Select the parent process, if any. Classified children must follow the next level."
+        ),
+        "classification_level": gettext_lazy(
+            "Category → Process group → Process → Activity → Task. Leave blank until classified. A root may start at any level."
+        ),
+        "apqc_edition": gettext_lazy(
+            "Enter the PCF edition, such as Cross-Industry or the industry-specific edition. Mapping is optional."
+        ),
+        "apqc_version": gettext_lazy("Enter the version of the selected PCF edition."),
+        "apqc_element_id": gettext_lazy(
+            "Enter the five-digit reference ID, not the dotted hierarchy number. Verify the mapping against the selected PCF; GovTIC does not verify taxonomy membership."
+        ),
         "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the process in hours."),
         "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the process in hours."),
         "services": gettext_lazy("Select the services that support this process."),
@@ -951,6 +970,10 @@ class ITProcessForm(StyledModelForm):
             "unit",
             "owner",
             "parent",
+            "classification_level",
+            "apqc_edition",
+            "apqc_version",
+            "apqc_element_id",
             "criticality",
             "lifecycle",
             "inputs",

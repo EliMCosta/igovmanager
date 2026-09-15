@@ -155,6 +155,22 @@ def edit(request, kind, pk=None):
                 and not field.queryset.filter(pk=previous_id).exists()
             ):
                 form.fields.pop(name)
+    process_context = None
+    if kind == "streams" and not pk and request.GET.get("process"):
+        try:
+            process_context = get_object_or_404(
+                services.related(request.user, m.ITProcess), pk=request.GET["process"]
+            )
+        except ValidationError as exc:
+            raise Http404 from exc
+        if not has_action_capability(
+            request.user, CapabilityCode.PLANNING_MANAGE, "create", unit_id=str(process_context.unit_id)
+        ):
+            raise PermissionDenied
+        form.initial.update(
+            processes=[process_context.pk], unit=process_context.unit_id, owner=request.user.pk
+        )
+        form.fields["processes"].disabled = True
     if "demand" in form.fields:
         form.fields["demand"].disabled = True
     if pk and "unit" in form.fields:
@@ -174,7 +190,15 @@ def edit(request, kind, pk=None):
     return render(
         request,
         "management/form.html",
-        {"title": title, "form": form, "cancel_url": url(kind, pk) if pk else url(kind)},
+        {
+            "title": title,
+            "form": form,
+            "cancel_url": reverse("management:process-detail", args=[process_context.pk])
+            if process_context
+            else url(kind, pk)
+            if pk
+            else url(kind),
+        },
     )
 
 

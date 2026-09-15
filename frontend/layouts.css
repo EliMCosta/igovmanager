@@ -4719,3 +4719,31 @@ a.panel:focus-visible {
 }
 
 .architecture-graph { height: clamp(16rem, 48vh, 32rem); min-height: 16rem; }
+
+/* Process navigation and actions must reflow with enlarged or translated text. */
+.process-workspace .panel-heading > a {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bpm-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bpm-stages li {
+  padding-block: .375rem;
+  border-bottom: 2px solid transparent;
+}
+.bpm-stages [aria-current="step"] {
+  border-color: var(--gov-primary);
+  font-weight: 600;
+}
+
+.process-monitoring-item { padding-block: 1rem; border-top: 1px solid var(--gov-border); }
+.process-monitoring-item h3 { margin: 0; }

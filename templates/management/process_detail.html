@@ -3,21 +3,25 @@
 {% load govtic %}
 {% block title %}{{ process.name }}{% endblock %}
 {% block content %}
+<div class="process-workspace">
+<nav aria-label="{% translate "Process hierarchy" %}" class="mb-4"><a href="{% url 'management:process-list' %}">{% translate "Processes" %}</a>{% for ancestor in ancestors %} / <a href="{% url 'management:process-detail' ancestor.pk %}">{{ ancestor.name }}</a>{% endfor %}</nav>
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ process.code }} · {{ process.category.display_label }}</span><h1>{{ process.name }}</h1><p>{{ process.unit }}</p></div>
   <div class="flex gap-2 flex-wrap">
     <a class="ui-button ui-button-secondary" href="{% url 'management:bpm-workspace' process.pk %}">{% translate "Process improvement" %}</a>
-    {% if 'portfolio.processes.update' in capabilities %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:process-edit' process.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:process-edit' process.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
-{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+<nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}"><a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#monitoring">{% translate "Monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a></nav>
+{% if not can_edit %}<p class="text-muted mb-4">{% translate "Read-only access. Process changes require permission in the responsible unit; ownership alone does not grant access." %}</p>{% endif %}
 
-<section class="panel mb-4">
+<section id="overview" class="panel mb-4">
+  <h2>{% translate "Overview" %}</h2>
   <p class="lead detail-prose">{{ process.description }}</p>
   <dl class="detail-grid">
     <div><dt>{% translate "Owner" %}</dt><dd>{{ process.owner.get_full_name|default:process.owner.username }}</dd></div>
-    <div><dt>{% translate "Parent case" %}</dt><dd>{% if process.parent %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent }}</a>{% endmodule_link %}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Parent process" %}</dt><dd>{% if process.parent %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' process.parent.pk %}">{{ process.parent }}</a>{% endmodule_link %}{% else %}—{% endif %}</dd></div>
     <div><dt>{% translate "Criticality" %}</dt><dd>{{ process.get_criticality_display }}</dd></div>
     <div><dt>{% translate "Lifecycle" %}</dt><dd>{{ process.get_lifecycle_display }}</dd></div>
     <div><dt>{% translate "Last revision" %}</dt><dd>{{ process.last_review|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div>
@@ -31,19 +35,40 @@
   <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><h2>{% translate "Inputs" %}</h2><p class="preline detail-prose">{{ process.inputs }}</p></section></div>
   <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><h2>{% translate "Outputs" %}</h2><p class="preline detail-prose">{{ process.outputs }}</p></section></div>
 </div>
+<section id="hierarchy" class="panel mb-4">
+  <h2>{% translate "Process classification hierarchy" %}</h2>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Classification level" %}</dt><dd>{{ process.get_classification_level_display|default:_("Unclassified") }}</dd></div>
+    <div><dt>{% translate "Operational category" %}</dt><dd>{{ process.category.display_label }}</dd></div>
+    <div><dt>{% translate "APQC PCF edition" %}</dt><dd>{{ process.apqc_edition|default:"—" }}</dd></div>
+    <div><dt>{% translate "APQC PCF version" %}</dt><dd>{{ process.apqc_version|default:"—" }}</dd></div>
+    <div><dt>{% translate "APQC element ID" %}</dt><dd>{{ process.apqc_element_id|default:_("Not mapped") }}</dd></div>
+  </dl>
+  <div class="panel-heading mt-4"><h3>{% translate "Children" %}</h3><div class="flex gap-2 flex-wrap"><a href="{% url 'management:process-list' %}?parent={{ process.pk }}&amp;lifecycle=">{% translate "Browse children" %}</a>{% if can_add_child %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:process-create' %}?parent={{ process.pk }}">{% translate "Add child" %}</a>{% endmodule_link %}{% endif %}</div></div>
+  {% for item in process.subprocesses.all %}<div class="person-row"><a href="{% url 'management:process-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>{{ item.get_classification_level_display|default:_("Unclassified") }} · {{ item.get_lifecycle_display }}</span></div>{% empty %}<p>{% translate "No child items yet." %}</p>{% endfor %}
+</section>
+{% include "management/_process_alignment.html" %}
+{% include "management/_process_monitoring.html" %}
+<section id="improvement" class="panel mb-4">
+  <div class="panel-heading"><h2>{% translate "Improvement" %}</h2>{% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:bpm-start' process.pk %}">{% translate "Start improvement" %}</a>{% endmodule_link %}{% endif %}</div>
+  {% include "management/_process_improvement_summary.html" %}
+</section>
+<section id="relationships" aria-labelledby="relationships-heading"><h2 id="relationships-heading" class="mb-4">{% translate "Relationships" %}</h2>
 <div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Supporting services" %}</h2>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ process.topology_node.pk }}">{% translate "See topology" %}</a>{% endmodule_link %}</div>{% for item in services %}<div class="person-row">{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>{% translate "No tied service." %}</p>{% endfor %}</section></div>
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><h2>{% translate "Sub-processes" %}</h2>{% for item in process.subprocesses.all %}<div class="person-row">{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_lifecycle_display }}</span></div>{% empty %}<p>{% translate "No subprocesses." %}</p>{% endfor %}</section></div>
+  <div class="col-span-12"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Supporting services" %}</h2>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ process.topology_node.pk }}">{% translate "See topology" %}</a>{% endmodule_link %}</div>{% for item in services %}<div class="person-row">{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>{% translate "No tied service." %}</p>{% endfor %}</section></div>
+
 </div>
 <div class="grid grid-cols-12 gap-4 mb-4">
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><h2>{% translate "Objectives" %}</h2>{% for item in process.objectives_for_display %}<div class="person-row">{% module_link "management:objective-detail" %}<a href="{% url 'management:objective-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>{% translate "No bound purpose." %}</p>{% endfor %}</section></div>
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><h2>{% translate "Risks" %}</h2>{% for item in process.risks.all %}<div class="person-row">{% module_link "management:risk-detail" %}<a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>{% translate "No tied risk." %}</p>{% endfor %}</section></div>
+
+  <div class="col-span-12"><section class="panel h-full"><h2>{% translate "Risks" %}</h2>{% for item in process.risks.all %}<div class="person-row">{% module_link "management:risk-detail" %}<a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>{% translate "No tied risk." %}</p>{% endfor %}</section></div>
 </div>
 <div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Indicators" %}</h2>{% module_link "management:indicator-list" %}<a href="{% url 'management:indicator-list' %}">{% translate "View all" %}</a>{% endmodule_link %}</div>{% for item in process.indicators.all %}<div class="person-row">{% module_link "management:indicator-detail" %}<a href="{% url 'management:indicator-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a>{% endmodule_link %}<span>{% translate "Target" %} {{ item.target_value }} {{ item.unit_of_measure.display_label }}</span></div>{% empty %}<p>{% translate "No indicator." %}</p>{% endfor %}</section></div>
-  <div class="col-span-12 xl:col-span-6"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Continuity" %}</h2>{% module_link "management:continuity-list" %}<a href="{% url 'management:continuity-list' %}">{% translate "View Plans" %}</a>{% endmodule_link %}</div>{% for item in process.continuity_plans.all %}<div class="person-row">{% module_link "management:continuity-detail" %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>{% translate "No plans." %}</p>{% endfor %}</section></div>
+
+  <div class="col-span-12"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Continuity" %}</h2>{% if can_create_continuity %}{% module_link "management:continuity-create" hide %}<a href="{% url 'management:continuity-create' %}?process={{ process.pk }}">{% translate "Add continuity plan" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:continuity-list" %}<a href="{% url 'management:continuity-list' %}">{% translate "View Plans" %}</a>{% endmodule_link %}</div>{% for item in process.continuity_plans.all %}<div class="person-row">{% module_link "management:continuity-detail" %}<a href="{% url 'management:continuity-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.get_status_display }}</span></div>{% empty %}<p>{% translate "No plans." %}</p>{% endfor %}</section></div>
 </div>
 {% include "management/_planning_relations.html" with planning_object=process %}
+</section>
+</div>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -7,7 +9,7 @@ from django.db.models import (
     Prefetch,
     Q,
 )
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -19,6 +21,7 @@ from core.models import (
     CapabilityCode,
 )
 from core.permissions import (
+    has_action_capability,
     scope_queryset,
 )
 from governance.forms import (
@@ -239,6 +242,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
         ITProcess.objects.select_related("unit", "owner", "category", "parent"),
         request.user,
     )
+    available = queryset.all()
     query = request.GET.get("q", "").strip()
     focus = request.GET.get("focus", "").strip()
     status_tabs = status_tabs_context(
@@ -256,7 +260,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
         },
     )
     lifecycle = status_tabs["status_filter_selected"]
-    if focus not in {"", "active", "high", "critical", "overdue"}:
+    if focus not in {"", "active", "high", "critical", "overdue", "priority"}:
         focus = ""
     if query:
         queryset = queryset.filter(
@@ -277,18 +281,53 @@ def process_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(lifecycle=Lifecycle.ACTIVE, criticality="CRITICAL")
     elif focus == "overdue":
         queryset = queryset.exclude(lifecycle=Lifecycle.RETIRED).filter(next_review__lt=timezone.localdate())
+    if focus == "priority":
+        from governance.services import bpm
+
+        priority_cycles = (
+            bpm.visible(request.user)
+            .exclude(state__in=bpm.TERMINAL)
+            .filter(priority__in=["HIGH", "CRITICAL"])
+        )
+        queryset = queryset.filter(pk__in=priority_cycles.values("process_id"))
+    extra_controls = []
+    extra_labels = []
+    filter_choices = {
+        "classification_level": [
+            ("unclassified", gettext("Unclassified")),
+            *ITProcess.ClassificationLevel.choices,
+        ],
+        "parent": [(str(item.pk), str(item)) for item in available.order_by("code")],
+        "owner": list(available.order_by("owner_id").values_list("owner_id", "owner__username").distinct()),
+    }
+    filter_titles = {
+        "classification_level": gettext("Classification level"),
+        "parent": gettext("Parent process"),
+        "owner": gettext("Owner"),
+    }
+    for key, choices in filter_choices.items():
+        value = request.GET.get(key, "").strip()
+        options = {str(pk): label for pk, label in choices}
+        extra_controls.append(choice_filter(key, filter_titles[key], value, choices))
+        if value:
+            if value not in options:
+                raise Http404
+            queryset = queryset.filter(**{key: "" if value == "unclassified" else value})
+            extra_labels.append(f"{filter_titles[key]}: {options[value]}")
     page = _page(request, queryset)
     labels = {
         "active": gettext("active processes"),
         "high": gettext("high or critical processes"),
         "critical": gettext("critical processes"),
-        "overdue": gettext("processes with unsuccessful revision"),
+        "overdue": gettext("processes overdue for review"),
+        "priority": gettext("With high-priority improvements"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:process-list"),
         total=page.paginator.count,
         filter_id="process-filters",
         controls=[
+            *extra_controls,
             search_filter(
                 "q",
                 gettext("Search"),
@@ -300,15 +339,17 @@ def process_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
-                    ("active", gettext("Assets")),
-                    ("high", gettext("High or critical assets")),
-                    ("critical", gettext("Critical assets")),
+                    ("active", gettext("Active processes")),
+                    ("high", gettext("High or critical processes")),
+                    ("critical", gettext("Critical processes")),
                     ("overdue", gettext("Review overdue")),
+                    ("priority", gettext("With high-priority improvements")),
                 ],
                 empty_label=gettext("Complete catalogue"),
             ),
         ],
         active_labels=[
+            *extra_labels,
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
         ],
@@ -331,6 +372,22 @@ def process_list(request: HttpRequest) -> HttpResponse:
 @capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="create")
 def process_create(request: HttpRequest) -> HttpResponse:
     form = _process_form(request)
+    parent = None
+    if request.GET.get("parent"):
+        try:
+            parent_id = UUID(request.GET["parent"])
+        except ValueError as exc:
+            raise Http404 from exc
+        parent = get_object_or_404(form.fields["parent"].queryset, pk=parent_id)
+        _check_action_unit(request.user, parent.unit_id, "create", CapabilityCode.PROCESSES_MANAGE)
+        levels = ITProcess.ClassificationLevel.values
+        if parent.classification_level == ITProcess.ClassificationLevel.TASK:
+            raise Http404
+        form.fields["parent"].initial = parent
+        form.fields["parent"].disabled = True
+        form.initial.update(parent=parent.pk, unit=parent.unit_id)
+        if parent.classification_level:
+            form.initial["classification_level"] = levels[levels.index(parent.classification_level) + 1]
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             process = form.save()
@@ -341,8 +398,11 @@ def process_create(request: HttpRequest) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("New Case"),
-            "cancel_url": reverse("management:process-list"),
+            "title": gettext_lazy("New process"),
+            "description": gettext_lazy("Create a category, process group, process, activity or task."),
+            "cancel_url": reverse("management:process-detail", args=[parent.pk])
+            if parent
+            else reverse("management:process-list"),
         },
     )
 
@@ -374,10 +434,48 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         and any(item.pk == process.pk for item in objective.display_definition.processes.all())
     ]
     visible_services = scope_queryset(Service.objects.all(), request.user)
+    from governance.services import bpm, process_monitoring
+
+    ancestors = []
+    parent_id = process.parent_id
+    seen = {process.pk}
+    while parent_id and parent_id not in seen:
+        ancestor = visible_processes.filter(pk=parent_id).first()
+        if ancestor is None:
+            break
+        ancestors.insert(0, ancestor)
+        seen.add(ancestor.pk)
+        parent_id = ancestor.parent_id
+    cycles = bpm.visible(request.user).filter(process=process)
+    baseline = bpm.latest_baseline(process)
+    if baseline and not cycles.filter(pk=baseline.cycle_id).exists():
+        baseline = None
+    can_create = has_action_capability(
+        request.user, CapabilityCode.PROCESSES_MANAGE, "create", unit_id=str(process.unit_id)
+    )
     return render(
         request,
         "management/process_detail.html",
-        {"process": process, "services": process_services(process, visible_services)},
+        {
+            **process_monitoring.workspace(request.user, process),
+            "process": process,
+            "services": process_services(process, visible_services),
+            "ancestors": ancestors,
+            "cycles": cycles,
+            "baseline": baseline,
+            "can_create": can_create,
+            "can_create_indicator": has_action_capability(
+                request.user, CapabilityCode.INDICATORS_MANAGE, "create", unit_id=str(process.unit_id)
+            ),
+            "can_create_continuity": has_action_capability(
+                request.user, CapabilityCode.CONTINUITY_MANAGE, "create", unit_id=str(process.unit_id)
+            ),
+            "can_add_child": can_create
+            and process.classification_level != ITProcess.ClassificationLevel.TASK,
+            "can_edit": has_action_capability(
+                request.user, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=str(process.unit_id)
+            ),
+        },
     )
 
 

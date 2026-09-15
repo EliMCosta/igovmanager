@@ -114,6 +114,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         gettext_lazy("Coordinate strategy, governance and the first line of compliance."),
         {
             CapabilityCode.GOVERNANCE_MANAGE,
+            CapabilityCode.PROCESSES_MANAGE,
+            CapabilityCode.PROCESSES_REVIEW,
             CapabilityCode.PLANNING_MANAGE,
             CapabilityCode.PLANNING_CONTRIBUTE,
             CapabilityCode.PLANNING_APPROVE,

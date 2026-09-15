@@ -206,6 +206,28 @@ def _scoped_governance_records(queryset, user, *, roles=None):
     return apply_active_unit_scope(authorized, user)
 
 
+def _process_creation_context(form, request, *capabilities):
+    """Bind a contextual related record to an authorized process."""
+    if not request.GET.get("process"):
+        return None
+    from uuid import UUID
+
+    from django.http import Http404
+    from django.shortcuts import get_object_or_404
+
+    try:
+        pk = UUID(request.GET["process"])
+    except ValueError as exc:
+        raise Http404 from exc
+    process = get_object_or_404(form.fields["process"].queryset, pk=pk)
+    _check_action_unit(request.user, process.unit_id, "create", *capabilities)
+    form.fields["process"].disabled = True
+    form.initial["process"] = process.pk
+    if "unit" in form.fields:
+        form.initial["unit"] = process.unit_id
+    return process
+
+
 def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
     for name, model in (
         ("product", Product),

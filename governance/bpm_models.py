@@ -18,6 +18,32 @@ class ProcessCycle(ValidatedRecord):
         DEFERRED = "DEFERRED", _("Deferred")
         CANCELLED = "CANCELLED", _("Cancelled")
 
+    class Priority(models.TextChoices):
+        NORMAL = "NORMAL", _("Normal")
+        HIGH = "HIGH", _("High")
+        CRITICAL = "CRITICAL", _("Critical")
+
+    priority = models.CharField(
+        _("Improvement priority"), max_length=8, choices=Priority.choices, default=Priority.NORMAL
+    )
+    priority_reason = models.TextField(_("Priority rationale and strategic contribution"), blank=True)
+    value_stream = models.ForeignKey(
+        "governance.ValueStream",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=_("Value stream"),
+    )
+    origin_measurement = models.ForeignKey(
+        "governance.IndicatorMeasurement",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="triggered_process_cycles",
+    )
+    origin_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+
     process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, related_name="bpm_cycles")
     unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
     owner = models.ForeignKey(
@@ -95,6 +121,28 @@ class ProcessCycle(ValidatedRecord):
         return self.title
 
     def clean(self):
+        if self.priority != self.Priority.NORMAL and not self.priority_reason.strip():
+            raise ValidationError(
+                {"priority_reason": _("Explain the urgency and strategic contribution of this priority.")}
+            )
+        previous = type(self).objects.get(pk=self.pk) if not self._state.adding else None
+        if (
+            self.value_stream_id
+            and (previous is None or previous.value_stream_id != self.value_stream_id)
+            and not self.value_stream.processes.filter(pk=self.process_id).exists()
+        ):
+            raise ValidationError({"value_stream": _("Select a value stream linked to this process.")})
+        if self.origin_measurement_id and (
+            self.origin_measurement.state != "APPROVED"
+            or self.origin_measurement.indicator.process_id != self.process_id
+        ):
+            raise ValidationError(_("Use an approved measurement of this process as the origin."))
+        if previous:
+            if (
+                previous.origin_measurement_id != self.origin_measurement_id
+                or previous.origin_snapshot != self.origin_snapshot
+            ):
+                raise ValidationError(_("Preserve the improvement's original measurement evidence."))
         if self.process_id and self.process.unit_id != self.unit_id:
             raise ValidationError(_("Use the process responsible unit."))
         if self.indicator_id and self.indicator.unit_id != self.unit_id:
@@ -182,6 +230,15 @@ BPM_TARGETS = {
 
 
 class ProcessDelivery(ValidatedRecord):
+    class ReadinessArea(models.TextChoices):
+        PROCEDURE = "PROCEDURE", _("Procedures and documentation")
+        TRAINING = "TRAINING", _("Training and communication")
+        RULES = "RULES", _("Responsibilities, rules and service levels")
+        TECHNOLOGY = "TECHNOLOGY", _("Technology and resources")
+
+    readiness_area = models.CharField(
+        _("Operational readiness area"), max_length=12, choices=ReadinessArea.choices, blank=True, default=""
+    )
     cycle = models.ForeignKey(ProcessCycle, on_delete=models.PROTECT, related_name="deliveries")
     kind = models.CharField(max_length=16, choices=[(key, key) for key in BPM_TARGETS])
     key = models.CharField(max_length=100)
@@ -203,6 +260,16 @@ class ProcessDelivery(ValidatedRecord):
         return getattr(self, self.kind)
 
     def clean(self):
+        if self.readiness_area and self.kind not in {
+            "task",
+            "project",
+            "change",
+            "stage",
+            "transition",
+            "handover",
+            "improvement",
+        }:
+            raise ValidationError(_("Operational readiness must be supported by delivery work."))
         populated = [name for name in BPM_TARGETS if getattr(self, f"{name}_id")]
         if populated and populated != [self.kind]:
             raise ValidationError(_("Select exactly one destination matching the referral type."))

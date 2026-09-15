@@ -18,10 +18,15 @@ from django.views.decorators.http import require_http_methods
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
-from governance.bpm_models import ProcessCycle, ProcessModelRevision
+from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
 from governance.services import bpm
+
+
+def can_cycle_action(actor, cycle, action):
+    units = {cycle.unit_id, *cycle.participants.values_list("unit_id", flat=True)}
+    return all(has_action_capability(actor, bpm.CAP, action, unit_id=str(unit)) for unit in units)
 
 
 def cycle_url(cycle):
@@ -60,7 +65,7 @@ def target_url(row):
     return reverse("management:" + route[0], args=route[1]) if route else ""
 
 
-def decision_form(data=None, *, cycle=None, revision=None):
+def decision_form(data=None, *, cycle=None, revision=None, operation=None):
     fields = {
         "evidence": forms.CharField(
             label=_("Evidence or decision reason"), required=False, widget=forms.Textarea(attrs={"rows": 3})
@@ -69,7 +74,7 @@ def decision_form(data=None, *, cycle=None, revision=None):
             widget=forms.HiddenInput, initial=revision.version if revision else cycle.version
         ),
     }
-    if cycle and cycle.state == "MEASURE":
+    if cycle and operation == "verify":
         fields["outcome"] = forms.ChoiceField(
             label=_("Observed outcome"), choices=ProcessCycle._meta.get_field("outcome").choices
         )
@@ -98,7 +103,17 @@ def workspace(request, pk):
 
 
 def cycle_form(actor, *args, create=False, **kwargs):
-    fields = ["title", "problem", "expected_outcome", "due_date", "indicator", "target_value"]
+    fields = [
+        "title",
+        "problem",
+        "expected_outcome",
+        "due_date",
+        "indicator",
+        "target_value",
+        "priority",
+        "priority_reason",
+        "value_stream",
+    ]
     fields += ["participants"]
     if not create:
         fields += ["analysis", "baseline_evidence"]
@@ -114,12 +129,29 @@ def cycle_form(actor, *args, create=False, **kwargs):
             },
         },
     )
+    if args and args[0] is not None and "priority" not in args[0]:
+        data = args[0].copy()
+        data["priority"] = kwargs["instance"].priority or "NORMAL"
+        args = (data, *args[1:])
     form = cls(*args, **kwargs)
     form.fields["indicator"].queryset = bpm.related(actor, m.PerformanceIndicator)
     form.fields["participants"].queryset = bpm.processes(actor)
+    form.fields["priority"].initial = form.instance.priority or "NORMAL"
+    form.fields["value_stream"].queryset = bpm.planning_value.visible(actor, m.ValueStream).filter(
+        processes=form.instance.process
+    )
+    if (
+        form.instance.value_stream_id
+        and not form.fields["value_stream"].queryset.filter(pk=form.instance.value_stream_id).exists()
+    ):
+        form.fields.pop("value_stream")
     if not create:
         form.fields["version"] = forms.IntegerField(widget=forms.HiddenInput, initial=form.instance.version)
     form.layout_sections = [
+        {
+            "title": _("Alignment and priority"),
+            "fields": [f for f in ("priority", "priority_reason", "value_stream") if f in form.fields],
+        },
         {"title": _("Outcome and scope"), "fields": ["title", "problem", "expected_outcome", "due_date"]},
         {
             "title": _("Performance and participating processes"),
@@ -157,13 +189,43 @@ def start(request, pk):
         "expected_outcome": previous.expected_outcome if previous else process.purpose,
         "due_date": timezone.localdate() + timedelta(days=30),
     }
+    if previous:
+        initial.update(
+            priority=previous.priority,
+            priority_reason=previous.priority_reason,
+            value_stream=previous.value_stream_id,
+        )
+    origin = None
+    if request.GET.get("measurement"):
+        origin = get_object_or_404(
+            bpm.related(request.user, m.IndicatorMeasurement)
+            .select_related("indicator")
+            .filter(indicator__process=process, period_end__lte=timezone.localdate()),
+            pk=query_uuid(request, "measurement"),
+        )
+        initial.update(
+            indicator=origin.indicator_id,
+            target_value=origin.indicator.target_value,
+            title=_("Improve %(indicator)s") % {"indicator": origin.indicator.name},
+            problem=_("Measurement on %(date)s: %(actual)s; target: %(target)s.")
+            % {
+                "date": origin.period_end,
+                "actual": origin.actual_value,
+                "target": origin.indicator.target_value,
+            },
+            baseline_evidence=origin.notes,
+        )
     form = cycle_form(request.user, request.POST or None, instance=instance, initial=initial, create=True)
+    if origin:
+        form.fields["indicator"].disabled = True
     if request.method == "POST" and form.is_valid():
         from django.db import transaction
 
         try:
             with transaction.atomic():
-                cycle = bpm.start(request.user, process, **form.cleaned_data, previous=previous)
+                cycle = bpm.start(
+                    request.user, process, **form.cleaned_data, previous=previous, origin_measurement=origin
+                )
                 if source:
                     bpm.refer(
                         request.user, cycle, kind="project", target=source, reason=cycle.expected_outcome
@@ -236,17 +298,70 @@ def edit(request, pk):
     )
 
 
+def cycle_decision_form(actor, cycle, operation, data=None):
+    form = decision_form(data, cycle=cycle, operation=operation)
+    form.auto_id = f"id_{operation}_%s"
+    form.fields["evidence"].required = True
+    if operation == "verify" and cycle.indicator_id:
+        form.fields["measurement"] = forms.ModelChoiceField(
+            label=_("Approved measurement"),
+            queryset=bpm.related(actor, m.IndicatorMeasurement).filter(
+                indicator=cycle.indicator, state="APPROVED"
+            ),
+            required=True,
+        )
+    return form
+
+
+def cycle_guidance(cycle, revisions):
+    stages = [
+        ("ANALYZE", _("Analyze current process")),
+        ("DESIGN", _("Design future process")),
+        ("IMPLEMENT", _("Implement")),
+        ("MEASURE", _("Measure results")),
+        ("CLOSED", _("Reviewed")),
+    ]
+    instructions = {
+        "ANALYZE": _(
+            "Process owner: record the problem and baseline evidence, document the current process (AS IS), then submit it for independent review."
+        ),
+        "DESIGN": _(
+            "Process owner: design the future process (TO BE), choose the delivery work, then submit the model for independent review."
+        ),
+        "IMPLEMENT": _(
+            "Delivery owners complete the linked work. The cycle owner then accepts operational adoption with evidence."
+        ),
+        "MEASURE": _(
+            "An independent reviewer assesses results after adoption. Record an approved measurement when an indicator is agreed, or qualitative evidence otherwise."
+        ),
+        "CLOSED": _("Review the outcome and evidence. Start a follow-up when further improvement is needed."),
+        "DEFERRED": _("This improvement is deferred. Resume it to return to the previous stage."),
+        "CANCELLED": _(
+            "This improvement is cancelled. Its models, decisions and delivery history are preserved."
+        ),
+    }
+    issues = []
+    if cycle.state in {"ANALYZE", "DESIGN"}:
+        if not cycle.analysis.strip():
+            issues.append(_("Record the analysis before submitting a model."))
+        if not cycle.baseline_evidence.strip():
+            issues.append(_("Record baseline performance or measurement gaps."))
+        if cycle.state == "DESIGN" and not cycle.deliveries.exists():
+            issues.append(_("Choose the implementation route before design approval."))
+        purpose = "AS_IS" if cycle.state == "ANALYZE" else "TO_BE"
+        if any(r.purpose == purpose and r.state == "REVIEW" for r in revisions):
+            issues.append(
+                _("Awaiting an independent model reviewer. The author cannot approve their own model.")
+            )
+    return stages, instructions[cycle.state], issues
+
+
 @login_required
 def detail(request, pk):
     cycle = get_object_or_404(bpm.visible(request.user), pk=pk)
     bpm.require(request.user, cycle, "read")
-    form = decision_form(request.POST or None, cycle=cycle)
-    if cycle.state == "MEASURE" and cycle.indicator_id:
-        form.fields["measurement"] = forms.ModelChoiceField(
-            label=_("Approved measurement"),
-            queryset=bpm.related(request.user, m.IndicatorMeasurement).filter(indicator=cycle.indicator),
-            required=True,
-        )
+    operation = request.POST.get("operation") if request.method == "POST" else None
+    form = cycle_decision_form(request.user, cycle, operation, request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
             bpm.transition(request.user, cycle, request.POST.get("operation"), **form.cleaned_data)
@@ -291,9 +406,27 @@ def detail(request, pk):
     actions = [
         (op, label)
         for op, label, cap in actions
-        if has_action_capability(request.user, bpm.CAP, cap, unit_id=str(cycle.unit_id))
+        if can_cycle_action(request.user, cycle, cap)
         and (op != "adopt" or request.user.pk == cycle.owner_id)
         and (op != "verify" or request.user.pk not in {cycle.owner_id, cycle.created_by_id})
+    ]
+    origin_visible = (
+        cycle.origin_measurement_id
+        and bpm.related(request.user, m.IndicatorMeasurement).filter(pk=cycle.origin_measurement_id).exists()
+    )
+    stream_visible = (
+        cycle.value_stream_id
+        and bpm.planning_value.visible(request.user, m.ValueStream).filter(pk=cycle.value_stream_id).exists()
+    )
+    revisions = list(cycle.revisions.all())
+    stages, guidance, preparation_issues = cycle_guidance(cycle, revisions)
+    action_forms = [
+        {
+            "operation": op,
+            "label": label,
+            "form": form if operation == op else cycle_decision_form(request.user, cycle, op),
+        }
+        for op, label in actions
     ]
     from core.models import AuditEvent
 
@@ -302,16 +435,27 @@ def detail(request, pk):
         "management/bpm_cycle.html",
         {
             "cycle": cycle,
-            "revisions": cycle.revisions.all(),
+            "origin_visible": origin_visible,
+            "stream_visible": stream_visible,
+            "readiness_areas": ProcessDelivery.ReadinessArea.choices,
+            "revisions": revisions,
+            "stages": stages,
+            "guidance": guidance,
+            "preparation_issues": preparation_issues,
+            "action_forms": action_forms,
             "deliveries": rows,
             "form": form,
             "actions": actions,
             "issues": bpm.readiness(cycle) if cycle.state == "IMPLEMENT" else [],
-            "can_edit": has_action_capability(request.user, bpm.CAP, "update", unit_id=str(cycle.unit_id)),
+            "can_edit": can_cycle_action(request.user, cycle, "update"),
             "can_followup": cycle.state in {"CLOSED", "CANCELLED"}
             or (cycle.state == "IMPLEMENT" and bpm.latest_baseline(cycle.process).pk != cycle.baseline_id),
             "designing": cycle.state in {"ANALYZE", "DESIGN"},
-            "kinds": bpm.LABELS,
+            "kinds": {
+                kind: label
+                for kind, label in bpm.LABELS.items()
+                if kind not in {"improvement", "task", "project", "change"}
+            },
             "history": AuditEvent.objects.filter(object_id=str(cycle.pk)).order_by("-occurred_at")[:20],
         },
     )
@@ -358,6 +502,19 @@ def referral(request, pk, kind):
             initial=f"{kind}:{uuid4()}" if request.GET.get("new") else f"{kind}:primary",
         ),
     }
+    if kind in {"task", "project", "change", "stage", "transition", "handover", "improvement"}:
+        area = request.GET.get("area", "")
+        if area and area not in ProcessDelivery.ReadinessArea.values:
+            raise Http404
+        fields["readiness_area"] = forms.ChoiceField(
+            label=_("Operational readiness area"),
+            required=False,
+            choices=[("", _("General delivery")), *ProcessDelivery.ReadinessArea.choices],
+            initial=pending.readiness_area if pending else area,
+            disabled=bool(pending and cycle.state == "IMPLEMENT"),
+        )
+        if area and not pending:
+            fields["referral_key"].initial = f"{kind}:{area}:{uuid4()}"
     if kind in {"project", "program"}:
         fields["title"] = forms.CharField(
             label=_("Initiative name"), initial=cycle.title, max_length=220, required=False
@@ -488,11 +645,18 @@ def model(request, pk):
     editable = (
         revision.state == "DRAFT"
         and cycle.state in {"ANALYZE", "DESIGN"}
-        and has_action_capability(request.user, bpm.CAP, "update", unit_id=str(cycle.unit_id))
+        and can_cycle_action(request.user, cycle, "update")
     )
     can_approve = (
         revision.state == "REVIEW"
-        and has_action_capability(request.user, bpm.CAP, "approve", unit_id=str(cycle.unit_id))
+        and cycle.state in {"ANALYZE", "DESIGN"}
+        and can_cycle_action(request.user, cycle, "approve")
+        and request.user.pk not in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
+    )
+    can_return = (
+        revision.state == "REVIEW"
+        and cycle.state in {"ANALYZE", "DESIGN"}
+        and can_cycle_action(request.user, cycle, "review")
         and request.user.pk not in {revision.created_by_id, revision.edited_by_id, revision.submitted_by_id}
     )
     comparison = cycle.baseline if revision.purpose == "TO_BE" else None
@@ -518,9 +682,10 @@ def model(request, pk):
             "editable": editable,
             "can_export": has_action_capability(request.user, bpm.CAP, "export", unit_id=str(cycle.unit_id)),
             "can_approve": can_approve,
+            "can_return": can_return,
             "can_derive": cycle.state == "DESIGN"
             and revision.purpose == "TO_BE"
-            and has_action_capability(request.user, bpm.CAP, "update", unit_id=str(cycle.unit_id)),
+            and can_cycle_action(request.user, cycle, "update"),
             "outline": bpm.parse_xml(revision.xml),
             "element_links": element_links,
             "editor_config": {

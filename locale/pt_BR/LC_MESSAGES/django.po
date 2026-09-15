@@ -39417,3 +39417,336 @@ msgstr "Reutilize as práticas, os controles e os registros de execução do cic
 
 msgid "Modeling tools"
 msgstr "Ferramentas de modelagem"
+
+msgid "Process group"
+msgstr "Grupo de processos"
+
+msgid "Activity"
+msgstr "Atividade"
+
+msgid "Classification level"
+msgstr "Nível de classificação"
+
+msgid "APQC PCF edition"
+msgstr "Edição do PCF da APQC"
+
+msgid "APQC PCF version"
+msgstr "Versão do PCF da APQC"
+
+msgid "APQC element ID"
+msgstr "ID do elemento APQC"
+
+msgid "Parent process"
+msgstr "Processo pai"
+
+msgid "Operational category"
+msgstr "Categoria operacional"
+
+msgid "Process classification hierarchy"
+msgstr "Hierarquia de classificação de processos"
+
+msgid "Unclassified"
+msgstr "Não classificado"
+
+msgid "Not mapped"
+msgstr "Não mapeado"
+
+msgid "Enter the five-digit APQC element ID."
+msgstr "Informe o ID do elemento APQC com cinco dígitos."
+
+msgid "Provide the edition, version and element ID together."
+msgstr "Informe a edição, a versão e o ID do elemento juntos."
+
+msgid "Select a classification level before mapping to APQC."
+msgstr "Selecione um nível de classificação antes de mapear para a APQC."
+
+msgid "The parent must have the immediately preceding classification level."
+msgstr "O processo pai deve ter o nível de classificação imediatamente anterior."
+
+msgid "This level is incompatible with existing classified children."
+msgstr "Este nível é incompatível com os processos filhos já classificados."
+
+msgid "A task cannot have child processes."
+msgstr "Uma tarefa não pode ter processos filhos."
+
+msgid "Select the parent process, if any. Classified children must follow the next level."
+msgstr "Selecione o processo pai, se houver. Os filhos classificados devem seguir o próximo nível."
+
+msgid "Category → Process group → Process → Activity → Task. Leave blank until classified. A root may start at any level."
+msgstr "Categoria → Grupo de processos → Processo → Atividade → Tarefa. Deixe em branco até classificar. Uma raiz pode começar em qualquer nível."
+
+msgid "Enter the PCF edition, such as Cross-Industry or the industry-specific edition. Mapping is optional."
+msgstr "Informe a edição do PCF, como Cross-Industry ou a edição específica do setor. O mapeamento é opcional."
+
+msgid "Enter the version of the selected PCF edition."
+msgstr "Informe a versão da edição do PCF selecionada."
+
+msgid "Enter the five-digit reference ID, not the dotted hierarchy number. Verify the mapping against the selected PCF; GovTIC does not verify taxonomy membership."
+msgstr "Informe o ID de referência com cinco dígitos, não o número hierárquico com pontos. Confira o mapeamento no PCF selecionado; o GovTIC não verifica se o elemento pertence à taxonomia."
+
+msgid "New process"
+msgstr "Novo processo"
+
+msgid "No processes found."
+msgstr "Nenhum processo encontrado."
+
+msgid "Create a process or process group to begin organizing the catalog."
+msgstr "Crie um processo ou grupo de processos para começar a organizar o catálogo."
+
+msgid "Create a category, process group, process, activity or task."
+msgstr "Crie uma categoria, grupo de processos, processo, atividade ou tarefa."
+
+msgid "Select the operational category. This is separate from the process classification hierarchy."
+msgstr "Selecione a categoria operacional. Ela é independente da hierarquia de classificação do processo."
+
+msgid "Please provide the address of the official process documentation."
+msgstr "Informe o endereço da documentação oficial do processo."
+
+msgid "High or critical processes"
+msgstr "Processos de criticidade alta ou crítica"
+
+msgid "Critical processes"
+msgstr "Processos críticos"
+
+msgid "processes overdue for review"
+msgstr "processos com revisão atrasada"
+
+msgid "Process hierarchy"
+msgstr "Hierarquia de processos"
+
+msgid "Process sections"
+msgstr "Seções do processo"
+
+msgid "Children"
+msgstr "Itens filhos"
+
+msgid "Browse children"
+msgstr "Explorar itens filhos"
+
+msgid "Add child"
+msgstr "Adicionar item filho"
+
+msgid "No child items yet."
+msgstr "Nenhum item filho cadastrado."
+
+msgid "Read-only access. Process changes require permission in the responsible unit; ownership alone does not grant access."
+msgstr "Acesso somente para leitura. Alterações exigem permissão na unidade responsável; ser responsável pelo processo não concede acesso automaticamente."
+
+msgid "Add continuity plan"
+msgstr "Adicionar plano de continuidade"
+
+msgid "Analyze current process"
+msgstr "Analisar processo atual"
+
+msgid "Design future process"
+msgstr "Desenhar processo futuro"
+
+msgid "Improvement stages"
+msgstr "Etapas da melhoria"
+
+msgid "Next step and responsibility"
+msgstr "Próximo passo e responsabilidade"
+
+msgid "Process owner: record the problem and baseline evidence, document the current process (AS IS), then submit it for independent review."
+msgstr "Responsável pelo processo: registre o problema e as evidências iniciais, documente o processo atual (AS IS) e envie para revisão independente."
+
+msgid "Process owner: design the future process (TO BE), choose the delivery work, then submit the model for independent review."
+msgstr "Responsável pelo processo: desenhe o processo futuro (TO BE), escolha o trabalho de entrega e envie o modelo para revisão independente."
+
+msgid "Delivery owners complete the linked work. The cycle owner then accepts operational adoption with evidence."
+msgstr "Os responsáveis pelas entregas concluem o trabalho vinculado. Em seguida, o responsável pelo ciclo aceita a adoção operacional com evidências."
+
+msgid "An independent reviewer assesses results after adoption. Record an approved measurement when an indicator is agreed, or qualitative evidence otherwise."
+msgstr "Um revisor independente avalia os resultados após a adoção. Registre uma medição aprovada quando houver indicador acordado ou evidências qualitativas nos demais casos."
+
+msgid "Review the outcome and evidence. Start a follow-up when further improvement is needed."
+msgstr "Revise o resultado e as evidências. Inicie um novo ciclo quando for necessário melhorar mais."
+
+msgid "This improvement is deferred. Resume it to return to the previous stage."
+msgstr "Esta melhoria está adiada. Retome-a para voltar à etapa anterior."
+
+msgid "This improvement is cancelled. Its models, decisions and delivery history are preserved."
+msgstr "Esta melhoria está cancelada. Seus modelos, decisões e histórico de entregas são preservados."
+
+msgid "Record the analysis before submitting a model."
+msgstr "Registre a análise antes de enviar um modelo."
+
+msgid "Record baseline performance or measurement gaps."
+msgstr "Registre o desempenho inicial ou as lacunas de medição."
+
+msgid "Awaiting an independent model reviewer. The author cannot approve their own model."
+msgstr "Aguardando um revisor independente do modelo. O autor não pode aprovar seu próprio modelo."
+
+msgid "AS IS documents how the process works today."
+msgstr "AS IS documenta como o processo funciona hoje."
+
+msgid "TO BE describes the proposed future process. Approval authorizes implementation; adoption follows delivery."
+msgstr "TO BE descreve o processo futuro proposto. A aprovação autoriza a implementação; a adoção ocorre após a entrega."
+
+msgid "Latest review decision"
+msgstr "Última decisão de revisão"
+
+msgid "Improvement priority"
+msgstr "Prioridade da melhoria"
+
+msgid "Priority rationale and strategic contribution"
+msgstr "Justificativa da prioridade e contribuição estratégica"
+
+msgid "Explain the urgency and strategic contribution of this priority."
+msgstr "Explique a urgência e a contribuição estratégica desta prioridade."
+
+msgid "Select a value stream linked to this process."
+msgstr "Selecione um fluxo de valor vinculado a este processo."
+
+msgid "Use an approved measurement of this process as the origin."
+msgstr "Use uma medição aprovada deste processo como origem."
+
+msgid "Preserve the improvement's original measurement evidence."
+msgstr "Preserve a evidência da medição que originou a melhoria."
+
+msgid "Keep the origin indicator when starting an improvement from a measurement."
+msgstr "Mantenha o indicador de origem ao iniciar uma melhoria a partir de uma medição."
+
+msgid "Procedures and documentation"
+msgstr "Procedimentos e documentação"
+
+msgid "Training and communication"
+msgstr "Treinamento e comunicação"
+
+msgid "Responsibilities, rules and service levels"
+msgstr "Responsabilidades, regras e níveis de serviço"
+
+msgid "Technology and resources"
+msgstr "Tecnologia e recursos"
+
+msgid "Operational readiness area"
+msgstr "Área de prontidão operacional"
+
+msgid "Operational readiness must be supported by delivery work."
+msgstr "A prontidão operacional deve ser sustentada por trabalho de entrega."
+
+msgid "Preserve the referral readiness area. Create a new delivery requirement instead."
+msgstr "Preserve a área de prontidão do encaminhamento. Crie um novo requisito de entrega."
+
+msgid "General delivery"
+msgstr "Entrega geral"
+
+msgid "Not enough measurements"
+msgstr "Medições insuficientes"
+
+msgid "Improving"
+msgstr "Melhorando"
+
+msgid "Worsening"
+msgstr "Piorando"
+
+msgid "Unchanged"
+msgstr "Sem alteração"
+
+msgid "Alignment and priority"
+msgstr "Alinhamento e prioridade"
+
+msgid "Alignment and priorities"
+msgstr "Alinhamento e prioridades"
+
+msgid "Improve %(indicator)s"
+msgstr "Melhorar %(indicator)s"
+
+msgid "Measurement on %(date)s: %(actual)s; target: %(target)s."
+msgstr "Medição em %(date)s: %(actual)s; meta: %(target)s."
+
+msgid "Continuous monitoring"
+msgstr "Monitoramento contínuo"
+
+msgid "Approved measurements only. Performance monitoring continues between improvement cycles."
+msgstr "Somente medições aprovadas. O acompanhamento do desempenho continua entre os ciclos de melhoria."
+
+msgid "Indicators with deviations"
+msgstr "Indicadores com desvios"
+
+msgid "Missing or outdated measurements"
+msgstr "Medições ausentes ou desatualizadas"
+
+msgid "Process review overdue"
+msgstr "Revisão do processo atrasada"
+
+msgid "Review process information"
+msgstr "Revisar informações do processo"
+
+msgid "Measurement freshness follows the indicator frequency from the last approved period end; on-demand indicators have no automatic deadline."
+msgstr "A atualização segue a periodicidade do indicador a partir do fim do último período aprovado; indicadores sob demanda não têm prazo automático."
+
+msgid "Record measurement"
+msgstr "Registrar medição"
+
+msgid "Latest approved value"
+msgstr "Último valor aprovado"
+
+msgid "Trend"
+msgstr "Tendência"
+
+msgid "Measurement freshness"
+msgstr "Atualização da medição"
+
+msgid "Outdated measurement"
+msgstr "Medição desatualizada"
+
+msgid "Within the measurement frequency"
+msgstr "Dentro da periodicidade de medição"
+
+msgid "Recent approved measurements"
+msgstr "Medições aprovadas recentes"
+
+msgid "Improve from this measurement"
+msgstr "Melhorar a partir desta medição"
+
+msgid "No approved measurement available. Record and approve a measurement before assessing performance."
+msgstr "Nenhuma medição aprovada disponível. Registre e aprove uma medição antes de avaliar o desempenho."
+
+msgid "No active indicators available for this process."
+msgstr "Nenhum indicador ativo disponível para este processo."
+
+msgid "View all process indicators"
+msgstr "Ver todos os indicadores do processo"
+
+msgid "Add value stream"
+msgstr "Adicionar fluxo de valor"
+
+msgid "No strategic objectives available for this process."
+msgstr "Nenhum objetivo estratégico disponível para este processo."
+
+msgid "No linked value streams available. Connect the process to its beneficiaries and expected value."
+msgstr "Nenhum fluxo de valor vinculado disponível. Conecte o processo aos seus beneficiários e ao valor esperado."
+
+msgid "Prioritized improvements"
+msgstr "Melhorias priorizadas"
+
+msgid "Ordered by declared priority and target date. Priority does not bypass approval or delivery requirements."
+msgstr "Ordenadas pela prioridade declarada e data-alvo. A prioridade não dispensa aprovação nem requisitos de entrega."
+
+msgid "No open improvement cycles."
+msgstr "Nenhum ciclo de melhoria aberto."
+
+msgid "Originating measurement"
+msgstr "Medição de origem"
+
+msgid "Target at origin"
+msgstr "Meta na origem"
+
+msgid "Operational readiness"
+msgstr "Prontidão operacional"
+
+msgid "Identify the applicable preparation work before approving the future process. Required deliveries must be completed before adoption; a link alone is not completion evidence."
+msgstr "Identifique o trabalho de preparação aplicável antes de aprovar o processo futuro. As entregas obrigatórias devem ser concluídas antes da adoção; apenas vincular um registro não comprova a conclusão."
+
+msgid "The originating measurement is outside your access."
+msgstr "A medição de origem está fora do seu acesso."
+
+msgid "Overdue"
+msgstr "Atrasado"
+
+msgid "Strategic objectives"
+msgstr "Objetivos estratégicos"
+
+msgid "With high-priority improvements"
+msgstr "Com melhorias de alta prioridade"

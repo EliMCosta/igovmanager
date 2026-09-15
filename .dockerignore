@@ -8,6 +8,7 @@
 .ruff_cache
 test-results
 playwright-report
+artifacts
 .coverage
 htmlcov
 node_modules
