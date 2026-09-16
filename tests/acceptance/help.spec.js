@@ -4,13 +4,13 @@ const { expectManagementHome, login } = require("./helpers");
 for (const width of [320, 390, 768, 1024, 1440]) {
   test(`help center requires login and provides an accessible index at ${width}px`, async ({ page }, testInfo) => {
     test.setTimeout(90000);
-    await page.goto("/management/help/");
+    await page.goto("/manage/help/");
     await expect(page).toHaveURL(/\/account\/login\/\?next=/);
     await login(page, "iris.leitora");
     await expectManagementHome(page);
 
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/management/tasks/");
+    await page.goto("/manage/tasks/");
     const help = page.getByRole("link", { name: "Ajuda", exact: true });
     await expect(help).toBeVisible();
     const box = await help.boundingBox();
@@ -19,7 +19,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await help.focus();
     await expect(help).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/management\/help\/$/);
+    await expect(page).toHaveURL(/\/manage\/help\/$/);
     await expect(page.getByRole("heading", { name: "Central de ajuda", exact: true })).toBeVisible();
     await expect(help).toHaveAttribute("aria-current", "page");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

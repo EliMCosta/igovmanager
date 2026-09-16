@@ -53,7 +53,7 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     actor, project = setup_project
     assert project.approach == "TRADITIONAL" and not project.okr_enabled and not project.scrum_enabled
     client.force_login(actor)
-    url = f"/api/v1/projects/{project.pk}/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/"
     assert client.patch(url, {"approach": "HYBRID"}, content_type="application/json").status_code == 400
     assert (
         client.patch(url, {"product_manager": actor.pk}, content_type="application/json").status_code == 400
@@ -90,7 +90,7 @@ def test_portfolio_owners_are_dynamic_deduplicated_and_read_only(setup_project, 
     assert client.get(reverse("management:project-edit", args=[project.pk])).status_code == 403
     assert (
         client.patch(
-            f"/api/v1/projects/{project.pk}/", {"title": "Não"}, content_type="application/json"
+            f"/api/v1/portfolio/projects/{project.pk}/", {"title": "Não"}, content_type="application/json"
         ).status_code
         == 403
     )
@@ -103,7 +103,7 @@ def test_portfolio_owners_are_dynamic_deduplicated_and_read_only(setup_project, 
     ProjectMember.objects.create(project=project, user=owner, unit=project.unit, added_by=actor)
     assert can_view_project_detail(owner, project)
     client.force_login(actor)
-    data = client.get(f"/api/v1/projects/{project.pk}/").json()
+    data = client.get(f"/api/v1/portfolio/projects/{project.pk}/").json()
     assert data["product_managers"] == [{"id": replacement.pk, "name": replacement.username}]
     assert "product_manager" not in data
 
@@ -146,7 +146,7 @@ def test_hidden_links_preserved_and_not_exposed(setup_project, other_unit, user_
     update_project(actor=actor, project=project, services=[])
     assert project.services.filter(pk=hidden.pk).exists()
     client.force_login(actor)
-    data = client.get(f"/api/v1/projects/{project.pk}/").json()
+    data = client.get(f"/api/v1/portfolio/projects/{project.pk}/").json()
     assert data["services"] == [] and data["product_managers"] == []
     assert hidden.pk not in ProjectForm(instance=project, actor=actor).catalog_item_fields[
         "services"
@@ -192,7 +192,7 @@ def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, clie
     assert response.status_code == 200 and not response.context["can_add"]
     assert not response.context["can_manage"]
     response = client.post(
-        f"/api/v1/projects/{project.pk}/objectives/",
+        f"/api/v1/portfolio/projects/{project.pk}/objectives/",
         {"cycle": str(cycle.pk), "title": "Meta indevida", "owner": actor.pk},
         content_type="application/json",
     )
@@ -217,7 +217,7 @@ def test_inactive_portfolio_owner_blocks_api_activation(setup_project, user_fact
     owner.save()
     assert owner not in project.product_managers
     client.force_login(actor)
-    response = client.post(f"/api/v1/projects/{project.pk}/activate/", {}, content_type="application/json")
+    response = client.post(f"/api/v1/portfolio/projects/{project.pk}/activate/", {}, content_type="application/json")
     assert response.status_code == 400 and service.name in str(response.json())
     project.refresh_from_db()
     assert project.status == "PLANNED"

@@ -331,7 +331,7 @@ def test_dashboard_and_forms(ppm, client):
 def test_api_services_and_no_delete(ppm, client):
     actor, project, program, portfolio, values, _ = ppm
     client.force_login(actor)
-    url = f"/api/v1/project-programs/{program.pk}/"
+    url = f"/api/v1/portfolio/project-programs/{program.pk}/"
     response = client.post(
         url + "associations/",
         {"child_kind": "project", "child_id": str(project.pk)},
@@ -339,17 +339,17 @@ def test_api_services_and_no_delete(ppm, client):
     )
     assert response.status_code == 201, response.content
     response = client.post(
-        f"/api/v1/projects/{project.pk}/status-reports/",
+        f"/api/v1/portfolio/projects/{project.pk}/status-reports/",
         {"comment": "API", "health": "ON_TRACK"},
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
     assert client.get(url + "executive-summary/").json()["summary"]["projects"] == 1
-    assert client.get("/api/v1/consolidated-management/gantt/").status_code == 200
+    assert client.get("/api/v1/portfolio/consolidated-management/gantt/").status_code == 200
     assert client.delete(url).status_code == 405
     response = client.patch(url, {"status": "COMPLETED"}, content_type="application/json")
     assert response.status_code == 200, response.content
-    assert client.get("/api/v1/consolidated-management/", {"start": "invalid"}).status_code == 400
+    assert client.get("/api/v1/portfolio/consolidated-management/", {"start": "invalid"}).status_code == 400
 
 
 def test_filters_preserve_scope_and_unique_counts(ppm):
@@ -410,15 +410,15 @@ def test_api_does_not_expose_hidden_relations_or_grant_permissions(ppm, user_fac
     Project.objects.filter(pk=project.pk).update(unit=unit)
     reader = user_factory(role=role, unit=unit)
     client.force_login(reader)
-    response = client.get("/api/v1/consolidated-management/")
+    response = client.get("/api/v1/portfolio/consolidated-management/")
     assert response.status_code == 200
     assert "HIDDEN" not in response.content.decode()
     assert response.json()["summary"]["projects"] == 1
     assert response.json()["relations"] == []
-    assert client.get(f"/api/v1/projects/{hidden.pk}/status-reports/").status_code == 404
+    assert client.get(f"/api/v1/portfolio/projects/{hidden.pk}/status-reports/").status_code == 404
     assert (
         client.post(
-            f"/api/v1/projects/{project.pk}/status-reports/",
+            f"/api/v1/portfolio/projects/{project.pk}/status-reports/",
             {"comment": "Negado", "health": "ON_TRACK"},
             content_type="application/json",
         ).status_code
@@ -478,7 +478,7 @@ def test_relation_api_and_unsupported_subject_types(ppm, client):
     actor, project, program, portfolio, _, _ = ppm
     client.force_login(actor)
     response = client.post(
-        f"/api/v1/projects/{project.pk}/management-relationships/",
+        f"/api/v1/portfolio/projects/{project.pk}/management-relationships/",
         {
             "target_kind": "program",
             "target_id": str(program.pk),
@@ -488,10 +488,10 @@ def test_relation_api_and_unsupported_subject_types(ppm, client):
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
-    response = client.get(f"/api/v1/project-programs/{program.pk}/management-relationships/")
+    response = client.get(f"/api/v1/portfolio/project-programs/{program.pk}/management-relationships/")
     assert len(response.json()) == 1
     assert (
-        client.get(f"/api/v1/management-portfolios/{portfolio.pk}/management-relationships/").status_code
+        client.get(f"/api/v1/portfolio/management-portfolios/{portfolio.pk}/management-relationships/").status_code
         == 404
     )
     assert client.get(reverse("management:ppm-detail", args=["invalid", project.pk])).status_code == 404

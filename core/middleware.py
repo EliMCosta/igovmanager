@@ -30,8 +30,6 @@ class ModuleAvailabilityMiddleware:
 
         from core.module_access import availability_for_request, route_requirements
 
-        if not request.path.startswith(("/management/", "/api/v1/")):
-            return None
         requirements = route_requirements(request.resolver_match)
         if requirements and not availability_for_request(request).allows(requirements):
             message = gettext("This module has been disabled by the Administrator.")

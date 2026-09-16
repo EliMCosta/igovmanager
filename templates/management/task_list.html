@@ -4,7 +4,7 @@
 {% block title %}{% translate "Tasks" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Management" %}</span><h1>{% translate "Tasks" %}</h1><p class="page-header-description">{% translate "Personal responsibilities, queues of tasks and synchronized tasks of the platform." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Management area" %}</span><h1>{% translate "Tasks" %}</h1><p class="page-header-description">{% translate "Personal responsibilities, queues of tasks and synchronized tasks of the platform." %}</p></div>
   <div class="page-header-actions">
     {% module_link "management:task-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:task-create' %}">{% translate "New Task" %}</a>{% endmodule_link %}
     {% if can_manage_pools %}{% module_link "management:pool-policy-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:pool-policy-list' %}">{% translate "Task queue policies" %}</a>{% endmodule_link %}{% endif %}

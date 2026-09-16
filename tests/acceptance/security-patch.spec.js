@@ -43,7 +43,7 @@ test('integration secrets stay masked and TLS cannot be disabled', async ({page}
   await expect(page.locator('input[name=app_token]')).toHaveValue('');
   await expect(page.locator('[name=verify_tls]')).toHaveCount(0);
   const headers = {'X-CSRFToken':await csrf(page)};
-  const result = await page.request.patch(`/api/v1/integrations/connections/${fixture.connection}/`, {data:{verify_tls:false}, headers});
+  const result = await page.request.patch(`/api/v1/settings/integrations/connections/${fixture.connection}/`, {data:{verify_tls:false}, headers});
   expect(result.status()).toBe(400);
   await page.goto('/admin/integrations/glpiwebhooksubscription/add/');
   await page.locator('[name=connection]').selectOption(fixture.connection);
@@ -55,7 +55,7 @@ test('integration secrets stay masked and TLS cannot be disabled', async ({page}
 
 test('release review is independent and downloads contain verified bytes', async ({page, browser, baseURL}) => {
   await login(page, 'operator');
-  await page.goto(`/management/releases/records/versions/${fixture.version}/`);
+  await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   const approve = page.getByRole('button', {name:/Aprovar versão|Aprovar versao|Aprovar/}).first();
   await expect(approve).toBeVisible();
   await approve.click();
@@ -63,7 +63,7 @@ test('release review is independent and downloads contain verified bytes', async
   const context = await browser.newContext({locale: "pt-BR", baseURL});
   const reviewer = await context.newPage();
   await login(reviewer, 'reviewer');
-  await reviewer.goto(`/management/releases/records/versions/${fixture.version}/`);
+  await reviewer.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   await reviewer.getByRole('button', {name:/Aprovar/}).first().click();
   await expect(reviewer.getByRole('alert')).toContainText('Operação registrada.');
   const download = reviewer.getByRole('link', {name:/Baixar/}).first();
@@ -76,14 +76,14 @@ test('release review is independent and downloads contain verified bytes', async
 
 test('imports render and export admission rejects a third pending job', async ({page}) => {
   await login(page, 'operator');
-  await page.goto('/management/imports/create/');
+  await page.goto('/manage/operation/imports/create/');
   await expect(page.locator('input[type=file]')).toBeVisible();
   const headers = {'X-CSRFToken':await csrf(page)};
   for(let i=0;i<2;i++) {
-    const response = await page.request.post('/management/exports/create/CSV/', {headers, maxRedirects:0});
+    const response = await page.request.post('/manage/operation/exports/create/CSV/', {headers, maxRedirects:0});
     expect(response.status()).toBe(302);
   }
-  const blocked = await page.request.post('/management/exports/create/CSV/', {headers, maxRedirects:0});
+  const blocked = await page.request.post('/manage/operation/exports/create/CSV/', {headers, maxRedirects:0});
   expect(blocked.status()).toBe(429);
   expect(blocked.headers()['retry-after']).toBeTruthy();
 });
@@ -92,7 +92,7 @@ test('CSV import commits through staging and worker confirmation', async ({page}
   test.setTimeout(90000);
   page.on('dialog', dialog => dialog.accept());
   await login(page, 'operator');
-  await page.goto('/management/imports/create/');
+  await page.goto('/manage/operation/imports/create/');
   const number = `SEC-${Date.now()}`;
   const csv = [
     'number;year;supplier_name;tax_id;tax_country;object;unit;start_date;end_date;value',

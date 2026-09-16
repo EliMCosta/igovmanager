@@ -428,6 +428,7 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
 
 class EvidenceSerializer(serializers.ModelSerializer):
+    access_url = serializers.CharField(read_only=True)
     assessment = serializers.PrimaryKeyRelatedField(
         queryset=ControlAssessment.objects.all(), required=False, allow_null=True
     )
@@ -448,6 +449,7 @@ class EvidenceSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "url",
+            "access_url",
             "file",
             "original_name",
             "mime_type",

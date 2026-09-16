@@ -21,7 +21,7 @@ from core.module_access import (
     route_requirements,
 )
 from core.module_api import API_ACTION_REQUIREMENTS, API_EXEMPT_ROUTES, API_EXEMPT_VIEWS, API_MODULES
-from core.navigation import ROUTES, management_navigation_state, sidebar_navigation
+from core.navigation import ROUTES, management_navigation_state, pinned_navigation, sidebar_navigation
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def selection(*disabled):
 
 @pytest.mark.django_db
 def test_default_configuration_needs_no_row_and_loads_once_per_request(django_assert_num_queries):
-    request = RequestFactory().get("/management/")
+    request = RequestFactory().get("/manage/overview/")
     with django_assert_num_queries(1):
         assert all(availability_for_request(request).enabled(key) for key in MODULES)
     assert not ModuleConfiguration.objects.exists()
@@ -45,7 +45,7 @@ def test_default_configuration_needs_no_row_and_loads_once_per_request(django_as
 @pytest.mark.django_db
 def test_settings_save_reenable_and_audit(admin_client):
     url = reverse("management:module-settings")
-    assert url == "/management/settings/modules/"
+    assert url == "/manage/settings/modules/"
     page = admin_client.get(url)
     assert page.status_code == 200
     assert set(page.context["form"]["enabled_keys"].value()) == set(MODULES)
@@ -93,7 +93,7 @@ def test_verified_superuser_can_configure_but_cannot_bypass_disabled_module(clie
     with patch("core.middleware.requires_totp", return_value=False):
         assert client.post(reverse("management:module-settings"), selection("services")).status_code == 302
         assert client.get(reverse("management:service-list")).status_code == 403
-        assert client.get("/api/v1/services/").status_code == 403
+        assert client.get("/api/v1/portfolio/services/").status_code == 403
 
 
 @pytest.mark.django_db
@@ -134,12 +134,12 @@ def test_database_enforces_single_global_row():
 @pytest.mark.parametrize(
     ("disabled", "html", "api"),
     [
-        ("services", "management:service-list", "/api/v1/services/"),
-        ("projects", "management:project-list", "/api/v1/projects/"),
-        ("section-management", "management:risk-list", "/api/v1/governance/risks/"),
-        ("contract-reviews", "management:contract-review-list", "/api/v1/contract-performance-reviews/"),
-        ("compliance-assessments", "compliance:assessment-list", "/api/v1/compliance/assessments/"),
-        ("compliance", "compliance:report-list", "/api/v1/compliance/reports/"),
+        ("services", "management:service-list", "/api/v1/portfolio/services/"),
+        ("projects", "management:project-list", "/api/v1/portfolio/projects/"),
+        ("section-management", "management:risk-list", "/api/v1/management/risks/"),
+        ("contract-reviews", "management:contract-review-list", "/api/v1/portfolio/contract-performance-reviews/"),
+        ("compliance-assessments", "compliance:assessment-list", "/api/v1/management/compliance/assessments/"),
+        ("compliance", "compliance:report-list", "/api/v1/management/compliance/reports/"),
     ],
 )
 def test_disabled_modules_block_html_and_api_reads_and_writes(admin_client, disabled, html, api):
@@ -159,12 +159,12 @@ def test_download_and_shared_actions_block_before_looking_up_objects(admin_clien
     pk = uuid4()
     paths = [
         reverse("compliance:evidence-download", args=[pk]),
-        f"/api/v1/compliance/evidence/{pk}/download/",
+        f"/api/v1/management/compliance/evidence/{pk}/download/",
         reverse("management:planning-action-project-create", args=[pk]),
     ]
     for path in paths:
         assert admin_client.post(path).status_code == 403
-    assert admin_client.post(f"/api/v1/projects/{pk}/kanban/move/").status_code == 403
+    assert admin_client.post(f"/api/v1/portfolio/projects/{pk}/kanban/move/").status_code == 403
 
 
 @pytest.mark.django_db
@@ -172,8 +172,8 @@ def test_project_actions_cannot_change_disabled_tasks(admin_client):
     ModuleConfiguration.objects.create(disabled_keys=["tasks"])
     pk = uuid4()
     for path in (
-        f"/api/v1/projects/{pk}/kanban/move/",
-        f"/api/v1/projects/{pk}/schedule/apply/",
+        f"/api/v1/portfolio/projects/{pk}/kanban/move/",
+        f"/api/v1/portfolio/projects/{pk}/schedule/apply/",
         reverse("management:project-task-create", args=[pk]),
         reverse("management:project-card-move", args=[pk, uuid4()]),
     ):
@@ -201,7 +201,7 @@ def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
 def test_dashboard_segments_remain_visible_when_destination_disabled(
     template_name, chart_key, module, route, disabled
 ):
-    request = RequestFactory().get("/management/")
+    request = RequestFactory().get("/manage/overview/")
     request.module_availability = ModuleAvailability([module] if disabled else [])
     url = reverse(route)
     chart = {
@@ -223,7 +223,7 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
 
 @pytest.mark.parametrize("disabled", [False, True])
 def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disabled):
-    request = RequestFactory().get("/management/")
+    request = RequestFactory().get("/manage/overview/")
     request.module_availability = ModuleAvailability(["planning-objectives"] if disabled else [])
     url = reverse("management:objective-list")
     chart = {
@@ -254,6 +254,29 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
     assert (f'href="{url}"' in body) is not disabled
 
 
+def test_tasks_stay_disableable_and_leave_the_sidebar_when_turned_off():
+    assert "tasks" not in FIXED_ITEMS
+    assert MODULES["tasks"].parent == "section-management"
+    state = {"item": "", "area": "", "section": ""}
+    pinned = pinned_navigation(state, global_capabilities=[], compliance_access=True)
+    assert [item["key"] for item in pinned] == ["tasks"]
+    for disabled in (["tasks"], ["section-management"]):
+        availability = ModuleAvailability(disabled)
+        assert (
+            pinned_navigation(
+                state,
+                global_capabilities=[],
+                compliance_access=True,
+                availability=availability,
+            )
+            == []
+        )
+        sections = sidebar_navigation(
+            state, global_capabilities=[], compliance_access=True, availability=availability
+        )
+        assert all(item["key"] != "tasks" for section in sections for item in section["items"])
+
+
 def test_navigation_chooses_available_submenu_and_omits_empty_branches():
     availability = ModuleAvailability(["compliance-programs", "compliance-campaigns", "contracts-register"])
     state = {"item": "", "area": "", "section": ""}
@@ -280,11 +303,11 @@ def test_export_fallback_respects_compliance_permission():
 
 
 def test_reference_links_keep_labels_but_actions_disappear():
-    request = RequestFactory().get("/management/")
+    request = RequestFactory().get("/manage/overview/")
     request.module_availability = ModuleAvailability(["services"])
     template = Template(
-        "{% module_link 'management:service-list' %}<a href='/management/services/'>Serviço existente</a>{% endmodule_link %}"
-        "{% module_link 'management:service-create' hide %}<a href='/management/services/create/'>Novo serviço</a>{% endmodule_link %}"
+        "{% module_link 'management:service-list' %}<a href='/manage/portfolio/services/'>Serviço existente</a>{% endmodule_link %}"
+        "{% module_link 'management:service-create' hide %}<a href='/manage/portfolio/services/create/'>Novo serviço</a>{% endmodule_link %}"
     )
     assert template.render(Context({"request": request})) == "Serviço existente"
 

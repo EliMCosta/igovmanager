@@ -400,17 +400,17 @@ def test_supplier_api_accepts_international_and_optional_identification(client, 
     user = user_factory(role=Role.CONTRACT_MANAGER)
     client.force_login(user)
     payload = {"legal_name": "Global supplier", "tax_id": "AB-123-X", "tax_country": "US"}
-    response = client.post("/api/v1/suppliers/", payload, content_type="application/json")
+    response = client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json")
     assert response.status_code == 201, response.content
     assert response.json()["tax_id"] == "AB-123-X"
     assert "cnpj" not in response.json()
-    duplicate = client.post("/api/v1/suppliers/", payload, content_type="application/json")
+    duplicate = client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json")
     assert duplicate.status_code == 400
     payload["tax_country"] = "ES"
-    assert client.post("/api/v1/suppliers/", payload, content_type="application/json").status_code == 201
+    assert client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json").status_code == 201
     assert (
         client.post(
-            "/api/v1/suppliers/",
+            "/api/v1/portfolio/suppliers/",
             {"legal_name": "Optional identification"},
             content_type="application/json",
         ).status_code

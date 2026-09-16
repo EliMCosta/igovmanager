@@ -84,7 +84,7 @@ def test_persisted_signed_links_are_idempotent(project_setup, kind, lag):
 def test_preview_read_only_and_atomic_api_apply(project_setup, client):
     actor, project, first, second = pair(project_setup)
     client.force_login(actor)
-    url = f"/api/v1/projects/{project.pk}/dependencies/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/dependencies/"
     values = {"predecessor": str(first.pk), "successor": str(second.pk), "lag": 2}
     with CaptureQueriesContext(connection) as queries:
         response = client.post(url, values, content_type="application/json")

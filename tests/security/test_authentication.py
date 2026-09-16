@@ -123,7 +123,7 @@ def _admin_credentials(admin, *, totp: str = "") -> dict[str, str]:
     return {"username": admin.username, "password": PASSWORD, "totp": totp}
 
 
-def _start_enrollment(client, admin, *, next_url: str = "/management/") -> str:
+def _start_enrollment(client, admin, *, next_url: str = "/manage/overview/") -> str:
     TotpEnrollmentAuthorization.objects.get_or_create(user=admin)
     response = client.post(
         f"/account/login/?next={next_url}",
@@ -164,8 +164,8 @@ def test_first_local_superuser_login_is_restricted_until_enrollment(client, user
 
     assert response.status_code == 302
     assert response.url == "/account/mfa/setup/"
-    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/management/"
-    assert client.get("/management/").url == "/account/mfa/setup/"
+    assert client.session[MFA_ENROLLMENT_NEXT_SESSION_KEY] == "/manage/overview/"
+    assert client.get("/manage/overview/").url == "/account/mfa/setup/"
     assert client.get("/admin/").url == "/account/mfa/setup/"
 
     api_response = client.get("/api/v1/schema/")
@@ -226,7 +226,7 @@ def test_enrollment_shows_matching_qr_and_manual_secret_then_unlocks_access(clie
     code = pyotp.TOTP(secret).now()
     accepted = client.post("/account/mfa/setup/", {"totp": code})
     assert accepted.status_code == 302
-    assert accepted.url == "/management/"
+    assert accepted.url == "/manage/overview/"
 
     credential = TotpCredential.objects.get(user=admin)
     assert credential.secret == secret
@@ -307,7 +307,7 @@ def test_configured_local_superuser_requires_totp_on_both_login_pages(client, us
         _admin_credentials(admin, totp=pyotp.TOTP(secret).generate_otp(next_counter)),
     )
     assert management_login.status_code == 302
-    assert management_login.url == "/management/"
+    assert management_login.url == "/manage/overview/"
 
 
 @pytest.mark.django_db
@@ -320,10 +320,10 @@ def test_configured_superuser_session_without_totp_verification_must_login_again
     )
     client.force_login(admin)
 
-    response = client.get("/management/")
+    response = client.get("/manage/overview/")
 
     assert response.status_code == 302
-    assert response.url == "/account/login/?next=%2Fmanagement%2F"
+    assert response.url == "/account/login/?next=%2Fmanage%2Foverview%2F"
     assert "_auth_user_id" not in client.session
 
 
@@ -339,7 +339,7 @@ def test_existing_superuser_without_enrollment_authorization_fails_closed(client
     assert not TotpCredential.objects.filter(user=admin).exists()
 
     client.force_login(admin)
-    blocked = client.get("/management/")
+    blocked = client.get("/manage/overview/")
     assert blocked.status_code == 302
     assert blocked.url == "/account/login/"
     assert "_auth_user_id" not in client.session
@@ -359,14 +359,14 @@ def test_totp_verification_survives_switching_from_an_authenticated_user(client,
     )
 
     assert response.status_code == 302
-    assert response.url == "/management/"
+    assert response.url == "/manage/overview/"
     assert client.session["_auth_user_id"] == str(admin.pk)
     assert client.session[MFA_VERIFIED_USER_SESSION_KEY] == str(admin.pk)
     assert client.get("/admin/").status_code == 200
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/management/contracts/"])
+@pytest.mark.parametrize("next_url", ["", "/", "/admin/", "/manage/portfolio/contracts/"])
 def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_factory, next_url):
     role_admin = user_factory(role=Role.ADMIN, username="gestor")
     response = client.post(
@@ -374,14 +374,14 @@ def test_role_admin_and_ldap_style_superuser_are_not_in_totp_scope(client, user_
         {"username": role_admin.username, "password": PASSWORD, "next": next_url},
     )
     assert response.status_code == 302
-    assert response.url == "/management/"
+    assert response.url == "/manage/overview/"
 
     client.post("/account/logout/")
     ldap_superuser = user_factory(superuser=True, username="ldap-admin")
     ldap_superuser.set_unusable_password()
     ldap_superuser.save(update_fields=["password"])
     client.force_login(ldap_superuser)
-    assert client.get("/management/").status_code == 200
+    assert client.get("/manage/overview/").status_code == 200
 
 
 @pytest.mark.django_db

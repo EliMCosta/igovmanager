@@ -99,7 +99,7 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     )
     client.force_login(admin)
 
-    response = client.get(f"/management/queue/{job.pk}/")
+    response = client.get(f"/manage/operation/queue/{job.pk}/")
 
     assert response.status_code == 200
     body = response.content.decode()
@@ -109,7 +109,7 @@ def test_job_views_sanitize_payload_result_and_error(client, user_factory):
     assert "segredo-erro" not in body
     assert "segredo-conexao" not in body
 
-    list_response = client.get("/management/queue/")
+    list_response = client.get("/manage/operation/queue/")
 
     assert list_response.status_code == 200
     list_body = list_response.content.decode()
@@ -131,7 +131,7 @@ def test_dead_job_retry_requires_justification(client, user_factory):
     )
     client.force_login(admin)
 
-    response = client.post(f"/management/queue/{job.pk}/retry/", {"reason": ""})
+    response = client.post(f"/manage/operation/queue/{job.pk}/retry/", {"reason": ""})
 
     assert response.status_code == 302
     job.refresh_from_db()

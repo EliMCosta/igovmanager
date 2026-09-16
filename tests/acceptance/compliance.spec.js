@@ -3,8 +3,8 @@ const { csrfToken, login, resetSession } = require("./helpers");
 
 test.use({ actionTimeout: 10000 });
 
-const API = "/api/v1/compliance/";
-const WEB = "/management/compliance/";
+const API = "/api/v1/management/compliance/";
+const WEB = "/manage/management/compliance/";
 const unique = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 function day(offset = 0) {
   const date = new Date();
@@ -14,7 +14,7 @@ function day(offset = 0) {
 async function session(page, user) {
   await resetSession(page);
   await login(page, user);
-  await expect(page).toHaveURL(/\/management\/$/);
+  await expect(page).toHaveURL(/\/manage\/overview\/$/);
 }
 async function list(page, resource) {
   const items = [];

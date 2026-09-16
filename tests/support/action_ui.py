@@ -15,8 +15,8 @@ from tests.support.paths import REPO_ROOT as REPO_ROOT
 
 @pytest.fixture
 def action_pages():
-    request = RequestFactory().get("/management/")
-    request.resolver_match = resolve("/management/")
+    request = RequestFactory().get("/manage/overview/")
+    request.resolver_match = resolve("/manage/overview/")
     request.user = AnonymousUser()
     key = "00000000-0000-0000-0000-000000000001"
     common = {"request": request, "csrf_token": "action-test-token"}

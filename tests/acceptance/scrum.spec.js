@@ -9,7 +9,7 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.context().addCookies([{ name: "sessionid", value: data.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const project = `/management/projects/${data.project}`;
+  const project = `/manage/portfolio/projects/${data.project}`;
   await page.goto(`${project}/`);
   await expect(page.getByRole("link", { name: "Backlog de Produto", exact: true })).toHaveCount(0);
   await page.goto(`${project}/edit/`);

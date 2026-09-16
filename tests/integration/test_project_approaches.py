@@ -69,7 +69,7 @@ def test_creation_defaults_model_services_and_navigation(
     response = client.get(reverse("management:project-detail", args=[project.pk]))
     tabs = response.content.decode().split("data-project-tabs", 1)[1].split("</nav>", 1)[0]
     assert reverse("management:project-workspace", args=[project.pk, view]) in tabs
-    data = client.get(f"/api/v1/projects/{project.pk}/").json()
+    data = client.get(f"/api/v1/portfolio/projects/{project.pk}/").json()
     assert data[f"{view}_enabled"] is True
     assert data["default_scheduling_mode"] == mode
 
@@ -80,10 +80,10 @@ def test_view_toggles_and_disabled_endpoints(project_setup, client):
     client.force_login(actor)
     for suffix in ("gantt/data/", "gantt/simulate/", "gantt/apply/"):
         response = (
-            client.get(f"/api/v1/projects/{project.pk}/{suffix}")
+            client.get(f"/api/v1/portfolio/projects/{project.pk}/{suffix}")
             if "data" in suffix
             else client.post(
-                f"/api/v1/projects/{project.pk}/{suffix}",
+                f"/api/v1/portfolio/projects/{project.pk}/{suffix}",
                 {"version": "stale", "operations": [], "token": "stale"},
                 content_type="application/json",
             )
@@ -93,7 +93,7 @@ def test_view_toggles_and_disabled_endpoints(project_setup, client):
     with pytest.raises(Http404):
         editor_data(actor=actor, project=project)
     response = client.patch(
-        f"/api/v1/projects/{project.pk}/",
+        f"/api/v1/portfolio/projects/{project.pk}/",
         {"gantt_enabled": True, "kanban_enabled": False},
         content_type="application/json",
     )
@@ -106,13 +106,13 @@ def test_view_toggles_and_disabled_endpoints(project_setup, client):
         move_card(actor=actor, task=task, version=task.updated_at.isoformat())
     assert (
         client.post(
-            f"/api/v1/projects/{project.pk}/kanban/move/",
+            f"/api/v1/portfolio/projects/{project.pk}/kanban/move/",
             {"task": str(task.pk), "version": task.updated_at.isoformat()},
             content_type="application/json",
         ).status_code
         == 404
     )
-    assert client.get(f"/api/v1/projects/{project.pk}/work/").status_code == 200
+    assert client.get(f"/api/v1/portfolio/projects/{project.pk}/work/").status_code == 200
     project = update_project(actor=actor, project=project, gantt_enabled=False)
     assert project.default_work_view == "work"
     assert client.get(reverse("management:project-workspace", args=[project.pk, "work"])).status_code == 200
@@ -283,7 +283,7 @@ def test_claim_and_settings_permissions_do_not_expand(project_setup, user_factor
     assert not can_claim_task(outsider, task)  # Membership alone is insufficient.
     client.force_login(outsider)
     assert client.patch(
-        f"/api/v1/projects/{project.pk}/", {"gantt_enabled": True}, content_type="application/json"
+        f"/api/v1/portfolio/projects/{project.pk}/", {"gantt_enabled": True}, content_type="application/json"
     ).status_code in (403, 404)
 
 
@@ -334,7 +334,7 @@ def test_settings_form_switch_and_api_creation(project_setup, client):
     assert project.is_agile and project.default_work_view == "kanban"
     client.force_login(actor)
     response = client.post(
-        "/api/v1/projects/",
+        "/api/v1/portfolio/projects/",
         {
             "code": "API-AGILE",
             "title": "Agile via API",

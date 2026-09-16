@@ -14,9 +14,9 @@ const path = require('node:path');
   page.on('pageerror', error => failures.push(error.message));
   try {
     for (const [name, url] of [
-      ['tasks', '/management/tasks/'],
-      ['gantt', `/management/projects/${account.project}/views/gantt/`],
-      ['kanban', `/management/projects/${account.project}/views/kanban/`],
+      ['tasks', '/manage/tasks/'],
+      ['gantt', `/manage/portfolio/projects/${account.project}/views/gantt/`],
+      ['kanban', `/manage/portfolio/projects/${account.project}/views/kanban/`],
     ]) {
       const response = await page.goto('http://127.0.0.1:18084' + url, { timeout: 120000 });
       if (response.status() !== 200 || !page.url().includes(url)) throw new Error(`${name}: invalid response ${response.status()}`);

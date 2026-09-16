@@ -659,10 +659,10 @@ def test_project_objective_writes_require_approval_and_access(
     }
     api_values = {**values, "manager": actor.pk, "institutional_objective": str(objective.pk)}
     if operation == "create":
-        response = client.post("/api/v1/projects/", api_values)
+        response = client.post("/api/v1/portfolio/projects/", api_values)
     else:
         response = client.patch(
-            f"/api/v1/projects/{project.pk}/",
+            f"/api/v1/portfolio/projects/{project.pk}/",
             {"institutional_objective": str(objective.pk)},
             content_type="application/json",
         )
@@ -698,7 +698,7 @@ def test_project_api_preserves_or_clears_existing_unavailable_objective(client, 
     project = make_project(actor)
     Project.objects.filter(pk=project.pk).update(institutional_objective=objective)
     client.force_login(actor)
-    url = f"/api/v1/projects/{project.pk}/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/"
     response = client.patch(
         url,
         {"title": "Preserved link", "institutional_objective": str(objective.pk)},

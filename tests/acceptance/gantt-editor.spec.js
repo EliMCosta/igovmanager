@@ -258,7 +258,7 @@ test("integrated Gantt saves a real batch and preserves scale and selection", as
   const baseURL = process.env.ACCEPTANCE_BASE_URL || "http://127.0.0.1:8879";
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   const errors = []; page.on("pageerror", error => errors.push(error.message));
-  await page.goto(`${baseURL}/management/projects/${fixture.project}/views/gantt/`);
+  await page.goto(`${baseURL}/manage/portfolio/projects/${fixture.project}/views/gantt/`);
   await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await select(page, fixture.first);
@@ -276,7 +276,7 @@ test("integrated Gantt saves a real batch and preserves scale and selection", as
   await expect(page.getByRole("button", { name: "Editar Gantt", exact: true })).toBeVisible();
   await expect(page.locator("[data-gantt-scale]")).toHaveValue("Month");
   await expect(page.locator("[data-gantt-selection]")).toContainText("Tarefa criada no Gantt");
-  const state = await page.request.get(`${baseURL}/api/v1/projects/${fixture.project}/gantt/data/`);
+  const state = await page.request.get(`${baseURL}/api/v1/portfolio/projects/${fixture.project}/gantt/data/`);
   expect(state.ok()).toBeTruthy();
   expect((await state.json()).tasks.some(task => task.title === "Tarefa criada no Gantt")).toBeTruthy();
   await page.screenshot({ path: test.info().outputPath("gantt-editor-integrated.png"), fullPage: true });
@@ -383,7 +383,7 @@ test("integrated graphical batches save typed relationships and restore multisel
   const fixture = JSON.parse(require("node:fs").readFileSync(process.env.GANTT_EDITOR_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL;
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
-  await page.goto(`${baseURL}/management/projects/${fixture.project}/views/gantt/`);
+  await page.goto(`${baseURL}/manage/portfolio/projects/${fixture.project}/views/gantt/`);
   await page.getByRole("button", { name: "Editar Gantt", exact: true }).click();
   await page.getByRole("button", { name: "Nova tarefa", exact: true }).click();
   await page.getByLabel("Título", { exact: true }).fill("Destino de várias origens");
@@ -402,7 +402,7 @@ test("integrated graphical batches save typed relationships and restore multisel
   ]);
   await expect(page.getByRole("button", { name: "Editar Gantt", exact: true })).toBeVisible();
   await expect(page.locator(".bar-wrapper.is-selected")).toHaveCount(2);
-  const response = await page.request.get(`${baseURL}/api/v1/projects/${fixture.project}/gantt/data/`);
+  const response = await page.request.get(`${baseURL}/api/v1/portfolio/projects/${fixture.project}/gantt/data/`);
   const state = await response.json();
   const task = state.tasks.find(task => task.title === "Destino de várias origens");
   expect(state.dependencies.filter(dep => dep.successor === task.id && dep.dependency_type === "SS")).toHaveLength(2);

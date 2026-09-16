@@ -385,7 +385,7 @@ def test_change_api_execute_permission_is_independent_of_update(
         likelihood=2,
     )
     change.target_nodes.add(target.topology_node)
-    url = f"/api/v1/governance/changes/{change.pk}/submit/"
+    url = f"/api/v1/management/changes/{change.pk}/submit/"
     client.force_login(updater)
     assert client.post(url, {"reviewer": reviewer.pk}).status_code == 403
     client.force_login(executor)
@@ -395,9 +395,9 @@ def test_change_api_execute_permission_is_independent_of_update(
     assert change.status == ChangeStatus.ASSESSED
 
     client.force_login(reviewer)
-    approved = client.post(f"/api/v1/governance/changes/{change.pk}/approve/", {"notes": "Approved"})
+    approved = client.post(f"/api/v1/management/changes/{change.pk}/approve/", {"notes": "Approved"})
     assert approved.status_code == 200, approved.content
-    url = f"/api/v1/governance/changes/{change.pk}/{operation}/"
+    url = f"/api/v1/management/changes/{change.pk}/{operation}/"
     client.force_login(updater)
     assert client.post(url, {"reason": "Changed schedule"}).status_code == 403
     client.force_login(executor)

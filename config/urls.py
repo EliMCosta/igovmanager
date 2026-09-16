@@ -4,8 +4,6 @@ from django.urls import include, path
 from django.utils.functional import lazy
 from django.views.generic import RedirectView
 from django.views.i18n import JavaScriptCatalog
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework.permissions import IsAuthenticated
 
 from core.forms import TotpAdminAuthenticationForm
 from integrations.release_transport import release_artifact, release_callback
@@ -31,21 +29,8 @@ urlpatterns = [
     ),
     path("admin/", admin.site.urls),
     path("", include("governance.public_urls")),
-    path("management/compliance/", include("compliance.urls")),
-    path("management/", include("governance.management_urls")),
+    path("manage/management/compliance/", include("compliance.urls")),
+    path("manage/", include("governance.management_urls")),
     path("account/", include("core.urls")),
-    path(
-        "api/v1/schema/",
-        SpectacularAPIView.as_view(permission_classes=[IsAuthenticated]),
-        name="api-schema",
-    ),
-    path(
-        "api/v1/docs/",
-        SpectacularSwaggerView.as_view(url_name="api-schema", permission_classes=[IsAuthenticated]),
-        name="api-docs",
-    ),
-    path("api/v1/compliance/", include("compliance.api_urls")),
-    path("api/v1/", include("work.api_urls")),
-    path("api/v1/", include("governance.api_urls")),
-    path("api/v1/integrations/", include("integrations.urls")),
+    path("api/v1/", include("config.api_urls")),
 ]

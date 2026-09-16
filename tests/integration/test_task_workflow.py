@@ -151,7 +151,7 @@ def test_policy_versions_and_validation(project_setup, client):
     with pytest.raises(ProjectConflict):
         update_project(actor=actor, project=project, task_workflow=original, task_workflow_version=1)
     response = client.patch(
-        f"/api/v1/projects/{project.pk}/",
+        f"/api/v1/portfolio/projects/{project.pk}/",
         {"task_workflow": original, "task_workflow_version": 1},
         content_type="application/json",
     )
@@ -405,7 +405,7 @@ def test_unrelated_project_update_preserves_workflow(project_setup, client):
     changed = policy(actor, project, require_checklist=True)
     client.force_login(actor)
     response = client.patch(
-        f"/api/v1/projects/{project.pk}/", {"title": "Renamed"}, content_type="application/json"
+        f"/api/v1/portfolio/projects/{project.pk}/", {"title": "Renamed"}, content_type="application/json"
     )
     assert response.status_code == 200
     project.refresh_from_db()

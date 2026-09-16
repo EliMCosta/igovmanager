@@ -243,7 +243,7 @@ def test_disabled_module_preserves_links_and_hides_choices(catalog_project, clie
     with pytest.raises(ValidationError):
         save_links(s, project)
     client.force_login(s["actor"])
-    assert client.get(f"/api/v1/projects/{project.pk}/").json()["version_links"] == []
+    assert client.get(f"/api/v1/portfolio/projects/{project.pk}/").json()["version_links"] == []
 
 
 def test_restricted_release_is_preserved_without_exposure(catalog_project, other_unit, client):
@@ -271,7 +271,7 @@ def test_restricted_release_is_preserved_without_exposure(catalog_project, other
     with pytest.raises(ValidationError):
         save_links(s, project, [{"version": str(s["new"].pk), "releases": [str(hidden.pk)]}])
     client.force_login(s["actor"])
-    for url in (reverse("management:project-edit", args=[project.pk]), f"/api/v1/projects/{project.pk}/"):
+    for url in (reverse("management:project-edit", args=[project.pk]), f"/api/v1/portfolio/projects/{project.pk}/"):
         response = client.get(url)
         assert response.status_code == 200
         assert str(hidden.pk) not in response.content.decode()
@@ -281,7 +281,7 @@ def test_restricted_release_is_preserved_without_exposure(catalog_project, other
 def test_api_partial_update_and_overview(catalog_project, client):
     s, project = catalog_project
     client.force_login(s["actor"])
-    url = f"/api/v1/projects/{project.pk}/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/"
     response = client.patch(url, {"version_links": selection(s)}, content_type="application/json")
     assert response.status_code == 200, response.content
     assert response.json()["version_links"] == selection(s)
@@ -427,7 +427,7 @@ def test_current_manager_can_transfer_project_with_catalog_links(
     links = selection(s) if with_links else []
     if channel == "api":
         response = client.patch(
-            f"/api/v1/projects/{project.pk}/",
+            f"/api/v1/portfolio/projects/{project.pk}/",
             {"manager": s["actor"].pk, "version_links": links},
             content_type="application/json",
         )

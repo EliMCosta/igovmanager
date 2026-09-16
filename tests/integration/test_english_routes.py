@@ -21,16 +21,71 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("health-ready", {}, "/account/ready/"),
         ("health", {}, "/account/health/"),
         ("totp-setup", {}, "/account/mfa/setup/"),
-        ("management:dashboard", {}, "/management/"),
-        ("management:service-create", {}, "/management/services/create/"),
-        ("management:project-workspace", {"pk": PK, "tab": "work"}, f"/management/projects/{PK}/views/work/"),
-        ("management:release-workspace", {"kind": "stages"}, "/management/releases/catalog/stages/"),
-        ("compliance:assessment-list", {}, "/management/compliance/assessments/"),
+        ("management:index", {}, "/manage/"),
+        ("management:dashboard", {}, "/manage/overview/"),
+        ("management:task-list", {}, "/manage/tasks/"),
+        ("management:help", {}, "/manage/help/"),
+        ("management:notification-list", {}, "/manage/notifications/"),
+        ("management:unit-scope-select", {}, "/manage/scope/unit/"),
+        ("management:guiding-document-list", {}, "/manage/governance/guiding-documents/"),
+        ("management:planning-list", {}, "/manage/governance/planning/"),
+        ("management:decision-list", {}, "/manage/governance/decisions/"),
+        ("management:organization", {}, "/manage/governance/organization/"),
+        ("management:architecture", {}, "/manage/management/architecture/"),
+        ("management:service-management", {}, "/manage/management/service-management/"),
+        ("management:risk-list", {}, "/manage/management/risks/"),
+        ("management:indicator-list", {}, "/manage/management/indicators/"),
+        ("management:change-list", {}, "/manage/management/changes/"),
+        ("management:continuity-list", {}, "/manage/management/continuity/"),
+        ("management:supplier-evaluation-list", {}, "/manage/management/suppliers/assessments/"),
+        ("management:topology", {}, "/manage/management/topology/"),
+        ("compliance:program-list", {}, "/manage/management/compliance/programs/"),
+        ("management:project-list", {}, "/manage/portfolio/projects/"),
+        ("management:ppm-dashboard", {}, "/manage/portfolio/portfolio-management/"),
+        ("management:process-list", {}, "/manage/portfolio/processes/"),
+        ("management:product-list", {}, "/manage/portfolio/products/"),
+        ("management:application-list", {}, "/manage/portfolio/applications/"),
+        ("management:configuration-item-list", {}, "/manage/portfolio/configuration-items/"),
+        ("management:supplier-list", {}, "/manage/portfolio/suppliers/"),
+        ("management:contract-list", {}, "/manage/portfolio/contracts/"),
+        ("management:publication-list", {}, "/manage/operation/publications/"),
+        ("management:page-list", {}, "/manage/operation/pages/"),
+        ("management:import-list", {}, "/manage/operation/imports/"),
+        ("management:export-list", {}, "/manage/operation/exports/"),
+        ("management:job-list", {}, "/manage/operation/queue/"),
+        ("management:audit-list", {}, "/manage/operation/audit/"),
+        ("management:settings-overview", {}, "/manage/settings/"),
+        (
+            "management:planning-benefit-review",
+            {"pk": PK},
+            f"/manage/governance/planning/benefits/{PK}/review/",
+        ),
+        ("management:planning-portfolio", {"pk": PK}, f"/manage/governance/planning/plans/{PK}/portfolio/"),
+        ("management:export-create", {"format": "CSV"}, "/manage/operation/exports/create/CSV/"),
+        ("management:bpm-cycle", {"pk": PK}, f"/manage/portfolio/process-cycles/{PK}/"),
+        ("management:bpm-model", {"pk": PK}, f"/manage/portfolio/process-models/{PK}/"),
+        ("management:service-create", {}, "/manage/portfolio/services/create/"),
+        (
+            "management:project-workspace",
+            {"pk": PK, "tab": "work"},
+            f"/manage/portfolio/projects/{PK}/views/work/",
+        ),
+        ("management:release-workspace", {"kind": "stages"}, "/manage/management/releases/catalog/stages/"),
+        ("compliance:assessment-list", {}, "/manage/management/compliance/assessments/"),
         ("public:services", {}, "/services/"),
         ("public:contracts-csv", {}, "/published-contracts.csv"),
         ("public:service-detail", {"slug": "servico-do-cidadao"}, "/services/servico-do-cidadao/"),
-        ("service-list", {}, "/api/v1/services/"),
-        ("compliance-assessment-list", {}, "/api/v1/compliance/assessments/"),
+        ("service-list", {}, "/api/v1/portfolio/services/"),
+        ("task-list", {}, "/api/v1/tasks/"),
+        ("task-pool-policy-list", {}, "/api/v1/tasks/pool-policies/"),
+        ("project-list", {}, "/api/v1/portfolio/projects/"),
+        ("architecture-elements-list", {}, "/api/v1/management/architecture/elements/"),
+        ("planning-solution-assessments-list", {}, "/api/v1/governance/planning/solution-assessments/"),
+        ("versions-list", {}, "/api/v1/management/versions/"),
+        ("api-root", {}, "/api/v1/"),
+        ("integrations:glpiconnection-list", {}, "/api/v1/settings/integrations/connections/"),
+        ("integrations:glpi-webhook", {"connection_id": PK}, f"/api/v1/integrations/glpi/{PK}/webhook"),
+        ("compliance-assessment-list", {}, "/api/v1/management/compliance/assessments/"),
     ],
 )
 def test_canonical_paths_in_every_language(language, name, kwargs, expected):
@@ -42,6 +97,17 @@ def test_canonical_paths_in_every_language(language, name, kwargs, expected):
 @pytest.mark.parametrize(
     "path",
     [
+        "/management/",
+        "/management/tasks/",
+        "/management/governance/guiding-documents/",
+        "/management/compliance/programs/",
+        f"/management/projects/{PK}/edit/",
+        "/manage/governance/",
+        "/manage/management/",
+        "/manage/portfolio/",
+        "/manage/operation/",
+        "/manage/compliance/programs/",
+        "/manage/governance/risks/",
         "/gestao/",
         "/conta/entrar/",
         "/conta/sair/",
@@ -59,13 +125,48 @@ def test_canonical_paths_in_every_language(language, name, kwargs, expected):
         "/api/v1/servicos/",
         "/api/v1/conformidade/avaliacoes/",
         "/api/v1/integracoes/conexoes/",
-        f"/api/v1/compliance/assessments/{PK}/aprovar/",
-        f"/api/v1/projects/{PK}/calendario/",
+        f"/api/v1/management/compliance/assessments/{PK}/aprovar/",
+        f"/api/v1/portfolio/projects/{PK}/calendario/",
     ],
 )
 def test_obsolete_fixed_routes_are_not_registered(path):
     with pytest.raises(Resolver404):
         resolve(path)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_manage_entry_redirect_preserves_query(client, user_factory, method):
+    client.force_login(user_factory())
+    response = getattr(client, method)("/manage/?tab=planning&filter=a%2Bb&filter=c")
+    assert response.status_code == 302
+    assert response.url == "/manage/overview/?tab=planning&filter=a%2Bb&filter=c"
+
+
+@pytest.mark.django_db
+def test_manage_entry_requires_login_and_rejects_writes(client, user_factory):
+    response = client.get("/manage/?tab=planning")
+    assert response.status_code == 302
+    assert response.url == "/account/login/?next=/manage/%3Ftab%3Dplanning"
+    client.force_login(user_factory())
+    for method in ("post", "put", "patch", "delete"):
+        assert getattr(client, method)("/manage/").status_code == 405
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/manage", "/manage/overview", "/manage/tasks"])
+def test_manage_canonical_slashes(client, path):
+    response = client.get(path)
+    assert response.status_code == 301
+    assert response.url == path + "/"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["/management/", "/management/tasks/", "/management/compliance/programs/"])
+def test_removed_management_urls_do_not_redirect_or_accept_writes(client, user_factory, path):
+    client.force_login(user_factory())
+    for method in ("get", "post"):
+        assert getattr(client, method)(path).status_code == 404
 
 
 def html_routes(patterns=None, namespace=""):
@@ -128,11 +229,11 @@ def test_api_routes_round_trip_without_action_collisions(name, entry):
 @pytest.mark.parametrize(
     ("path", "action"),
     [
-        (f"/api/v1/governance/risks/{PK}/add-mitigation/", "add_mitigation"),
-        (f"/api/v1/governance/grc-reports/{PK}/new-version/", "new_version"),
-        (f"/api/v1/compliance/assessments/{PK}/approve/", "approve"),
-        (f"/api/v1/compliance/assessments/{PK}/return/", "return_item"),
-        (f"/api/v1/projects/{PK}/calendar/", "calendar_records"),
+        (f"/api/v1/management/risks/{PK}/add-mitigation/", "add_mitigation"),
+        (f"/api/v1/management/grc-reports/{PK}/new-version/", "new_version"),
+        (f"/api/v1/management/compliance/assessments/{PK}/approve/", "approve"),
+        (f"/api/v1/management/compliance/assessments/{PK}/return/", "return_item"),
+        (f"/api/v1/portfolio/projects/{PK}/calendar/", "calendar_records"),
     ],
 )
 def test_custom_and_generated_api_routes(path, action):

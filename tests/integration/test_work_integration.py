@@ -137,7 +137,7 @@ def test_project_summary_hides_restricted_content_and_institutional_requires_glo
     assert response.status_code == 200
     assert "Descrição reservada" not in response.content.decode()
     assert "Tarefa interna" not in response.content.decode()
-    api_response = client.get(f"/api/v1/projects/{project.pk}/")
+    api_response = client.get(f"/api/v1/portfolio/projects/{project.pk}/")
     assert api_response.status_code == 200
     assert api_response.json()["description"] == ""
     assert api_response.json()["team"] == []
@@ -804,7 +804,7 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
         context = collect_open_responsibilities(user, **kwargs)
         for item in context["tasks"]:
             item["title"] = "Um novo título sem identificação do módulo"
-            item["url"] = "/management/um-novo-endereco/"
+            item["url"] = "/manage/um-novo-endereco/"
         return context
 
     monkeypatch.setattr("work.reconciliation.collect_open_responsibilities", renamed_presentation)

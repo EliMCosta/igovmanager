@@ -408,7 +408,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
     grant_synced_data_operation(administrator)
     client.force_login(administrator)
     update = client.patch(
-        f"/api/v1/integrations/connections/{glpi_connection.pk}/",
+        f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/",
         {
             "name": "GLPI teste atualizado",
             "app_token": "",
@@ -434,7 +434,7 @@ def test_glpi_api_preserves_secrets_and_requires_safe_explicit_reconciliation(
             "external": {"name": "Versão GLPI"},
         },
     )
-    reconcile_url = f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/"
+    reconcile_url = f"/api/v1/settings/integrations/mappings/{mapping.pk}/reconcile/"
     missing_confirmation = client.post(
         reconcile_url,
         {"choice": "external"},
@@ -488,7 +488,7 @@ def test_reconciliation_rejects_malformed_payload_without_queueing(
         state=SyncState.CONFLICT,
     )
     response = client.post(
-        f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/",
+        f"/api/v1/settings/integrations/mappings/{mapping.pk}/reconcile/",
         payload,
         content_type="application/json",
     )
@@ -518,7 +518,7 @@ def test_disabled_connection_blocks_reconciliation_at_entry_and_execution(
         conflict={"external": {"name": "Não importar"}},
     )
     response = client.post(
-        f"/api/v1/integrations/mappings/{mapping.pk}/reconcile/",
+        f"/api/v1/settings/integrations/mappings/{mapping.pk}/reconcile/",
         {"choice": "external", "confirmed": True},
         content_type="application/json",
     )
@@ -555,7 +555,7 @@ def test_glpi_api_never_serializes_oauth_tokens(client, glpi_connection, user_fa
     RoleAssignment.objects.create(user=user, role=role, unit=None)
     client.force_login(user)
 
-    response = client.get("/api/v1/integrations/connections/")
+    response = client.get("/api/v1/settings/integrations/connections/")
 
     assert response.status_code == 200
     connection_payload = response.json()["results"][0]
@@ -574,7 +574,7 @@ def test_glpi_endpoint_change_requires_new_secrets_and_clears_cached_tokens(
     glpi_connection.access_token = "old-access"
     glpi_connection.refresh_token = "old-refresh"
     glpi_connection.save()
-    url = f"/api/v1/integrations/connections/{glpi_connection.pk}/"
+    url = f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/"
     client.force_login(administrator)
 
     rejected = client.patch(
@@ -670,7 +670,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
 
     with patch("integrations.services.client_for", return_value=remote):
         api_response = client.post(
-            f"/api/v1/integrations/connections/{glpi_connection.pk}/test/",
+            f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
     with patch("integrations.services.client_for", return_value=remote):
@@ -678,7 +678,7 @@ def test_glpi_connection_tests_ignore_session_cleanup_failure(
     remote.test_connection.side_effect = RuntimeError("credenciais inválidas")
     with patch("integrations.services.client_for", return_value=remote):
         failed_response = client.post(
-            f"/api/v1/integrations/connections/{glpi_connection.pk}/test/",
+            f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/",
             content_type="application/json",
         )
 
@@ -706,7 +706,7 @@ def test_connection_test_records_same_audit_and_handles_client_creation_failure(
     url = (
         reverse("management:integration-test", args=[glpi_connection.pk])
         if channel == "web"
-        else f"/api/v1/integrations/connections/{glpi_connection.pk}/test/"
+        else f"/api/v1/settings/integrations/connections/{glpi_connection.pk}/test/"
     )
     with patch("integrations.services.client_for", return_value=Mock()) as factory:
         response = client.post(url)

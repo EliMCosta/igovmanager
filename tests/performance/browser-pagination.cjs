@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const url = tab => `http://127.0.0.1:18084/management/projects/${account.project}/views/${tab}/`;
+  const url = tab => `http://127.0.0.1:18084/manage/portfolio/projects/${account.project}/views/${tab}/`;
   const visit = async tab => {
     const response = await page.goto(url(tab));
     assert.equal(response.status(), 200);

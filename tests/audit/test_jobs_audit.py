@@ -44,7 +44,7 @@ def test_job_operator_can_retry_dead_job_and_action_is_audited(client, user_fact
     )
     client.force_login(admin)
     response = client.post(
-        f"/management/queue/{job.pk}/retry/",
+        f"/manage/operation/queue/{job.pk}/retry/",
         {"reason": "Falha transitória corrigida na origem."},
     )
     assert response.status_code == 302

@@ -63,16 +63,20 @@ English paths replace Portuguese routes directly. There are no redirects or comp
 
 | Previous path | Canonical path |
 | --- | --- |
-| `/gestao/` | `/management/` |
+| `/gestao/`, `/management/` | `/manage/` (entry), `/manage/overview/` (Overview) |
 | `/conta/entrar/`, `/conta/sair/` | `/account/login/`, `/account/logout/` |
 | `/conta/vivo/`, `/conta/pronto/`, `/conta/saude/` | `/account/live/`, `/account/ready/`, `/account/health/` |
 | `/servicos/`, `/processos/`, `/fornecedores/`, `/contratos/` | `/services/`, `/processes/`, `/suppliers/`, `/contracts/` |
 | `/documentos-direcionadores/`, `/planejamento/`, `/governanca/<slug>/` | `/guiding-documents/`, `/planning/`, `/governance/<slug>/` |
 | `/contratos-publicados.csv` | `/published-contracts.csv` |
-| `/api/v1/conformidade/` | `/api/v1/compliance/` |
-| `/api/v1/integracoes/` | `/api/v1/integrations/` |
+| `/api/v1/conformidade/`, `/api/v1/compliance/` | `/api/v1/management/compliance/` |
+| `/api/v1/integrations/connections/` | `/api/v1/settings/integrations/connections/` |
 
 Nested resources and actions are also English: for example `projetos` → `projects`, `avaliacoes` → `assessments`, `novo/nova` → `create`, `editar` → `edit`, and `aprovar` → `approve`. Generated project resource paths use `calendar`, `cycles`, `objectives`, `key-results`, `contributions`, `charter`, `stakeholders`, `costs`, `risks`, and `changes`. Release workspaces use English resource keys. Check the candidate's authenticated OpenAPI schema for exact API paths and operation names; update full paths rather than just their prefixes.
+
+The restricted area uses `/manage/`, which redirects authenticated GET/HEAD requests to `/manage/overview/` and preserves the query string. Global tasks, notifications, help, and unit selection live directly under `/manage/`. Module resources use `/manage/governance/`, `/manage/management/`, `/manage/portfolio/`, `/manage/operation/`, and `/manage/settings/`. For example, Compliance programs are at `/manage/management/compliance/programs/`, guiding documents at `/manage/governance/guiding-documents/`, and projects at `/manage/portfolio/projects/`. Existing `/management/...` URLs return 404, including old write endpoints; update callers together with the application and worker images. HTML paths retain trailing slashes, and file endpoints retain their extensions. Public, account, admin, and integration transport paths are unchanged by this hierarchy cutover.
+
+The API follows the same five groups under `/api/v1/<group>/<resource>/`. Global tasks use `/api/v1/tasks/`, with queue policies at `/api/v1/tasks/pool-policies/`. Projects and catalog resources belong to `portfolio/`; risks, releases, service management, architecture, and Compliance belong to `management/`; publications and imports belong to `operation/`. Architecture resources use `management/architecture/`, and planning assurance resources use `governance/planning/`. Integration configuration uses `settings/integrations/`. API resource names and actions are otherwise retained, as are Django route names and JSON format suffixes. Previous collection paths are removed outright, including write endpoints. Update external API clients alongside the web and worker images. The authenticated `/api/v1/` index links to all registered collections, including namespaced integration configuration; schema and Swagger remain at `/api/v1/schema/` and `/api/v1/docs/`. Incoming GLPI webhooks retain `/api/v1/integrations/glpi/...`, and release transports retain `/integrations/releases/...`.
 
 The findings list now uses `internal_page` and `external_page` pagination parameters. Update consumers that previously supplied `internos` or `externos`. Generated report and export filenames also use English labels; clients should use response headers instead of constructing download filenames.
 

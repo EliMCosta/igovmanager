@@ -150,14 +150,14 @@ def test_governance_responsibility_is_materialized_and_source_managed(unit, user
 
 @pytest.mark.django_db
 def test_work_routes_and_api_are_authenticated(client, unit, user_factory):
-    assert client.get("/management/pendencias/").status_code == 404
+    assert client.get("/manage/pendencias/").status_code == 404
     assert client.get(reverse("management:project-list")).status_code == 302
-    assert client.get("/api/v1/projects/").status_code in {401, 403}
+    assert client.get("/api/v1/portfolio/projects/").status_code in {401, 403}
 
     admin = user_factory(role=Role.ADMIN)
     client.force_login(admin)
     assert client.get(reverse("management:project-list")).status_code == 200
     assert client.get(reverse("management:task-list")).status_code == 200
-    assert client.get("/api/v1/projects/").status_code == 200
+    assert client.get("/api/v1/portfolio/projects/").status_code == 200
     assert client.get("/api/v1/tasks/").status_code == 200
-    assert client.get("/api/v1/pool-policies/").status_code == 200
+    assert client.get("/api/v1/tasks/pool-policies/").status_code == 200

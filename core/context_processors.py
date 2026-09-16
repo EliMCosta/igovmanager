@@ -4,7 +4,12 @@ from compliance.permissions import can_access_compliance
 
 from .access_control import LEGACY_ACTIONS
 from .models import CONFIGURATION_CAPABILITIES, CapabilityCode, Notification, Role, RoleAssignment
-from .navigation import command_palette_destinations, management_navigation_state, sidebar_navigation
+from .navigation import (
+    command_palette_destinations,
+    management_navigation_state,
+    pinned_navigation,
+    sidebar_navigation,
+)
 from .permissions import action_capability_candidates, is_configuration_capability
 from .unit_scope import available_management_units
 
@@ -110,6 +115,12 @@ def navigation_context(request):
             )
         )
     )
+    sidebar_pinned = pinned_navigation(
+        management_navigation,
+        global_capabilities=global_capabilities,
+        compliance_access=compliance_access,
+        availability=availability,
+    )
     sidebar_sections = sidebar_navigation(
         management_navigation,
         global_capabilities=global_capabilities,
@@ -131,9 +142,11 @@ def navigation_context(request):
         "management_navigation": management_navigation,
         "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_sections,
+        "management_pinned": sidebar_pinned,
         "command_palette_entries": command_palette_destinations(
             sidebar_sections,
             show_settings=show_settings_navigation,
+            pinned=sidebar_pinned,
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "management_unit_scope": {

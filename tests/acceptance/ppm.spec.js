@@ -9,7 +9,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.context().addCookies([{name:'sessionid', value:fixture.session, url:baseURL}]);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const root = '/management/portfolio-management/';
+  const root = '/manage/portfolio/portfolio-management/';
   async function create(kind, code, title) {
     await page.goto(`${root}${kind}/create/`);
     await page.locator('#id_code').fill(code);
@@ -76,7 +76,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.screenshot({path:test.info().outputPath('ppm-mobile.png'), fullPage:true});
   await page.locator('#ppm-tree a').filter({hasText:'Service modernization'}).first().click();
   await page.getByRole('link', {name:'Abrir projeto', exact:true}).click();
-  await expect(page).toHaveURL(new RegExp(`/management/projects/${fixture.projects[0]}/`));
+  await expect(page).toHaveURL(new RegExp(`/manage/portfolio/projects/${fixture.projects[0]}/`));
   expect(errors).toEqual([]);
 });
 
@@ -85,7 +85,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   test.setTimeout(120000);
   const fixture = JSON.parse(fs.readFileSync(process.env.PPM_FIXTURE, 'utf8'));
   await page.context().addCookies([{name:'sessionid', value:fixture.session, url:process.env.ACCEPTANCE_BASE_URL}]);
-  const root = '/management/portfolio-management/';
+  const root = '/manage/portfolio/portfolio-management/';
   await page.goto(`${root}project/${fixture.projects[0]}/?view=list`);
   await expect(page.locator('.ppm-advanced')).not.toHaveAttribute('open');
   await page.getByRole('link', {name:'Novo programa', exact:true}).click();
@@ -110,14 +110,14 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await page.getByRole('link', {name:'Editar / encerrar'}).click();
   await page.getByRole('button', {name:'Preencher com período dos projetos'}).click();
   await expect(page.locator('#id_planned_end')).toHaveValue(fixture.end);
-  let record = await (await page.request.get(`/api/v1/project-programs/${groupID}/`)).json();
+  let record = await (await page.request.get(`/api/v1/portfolio/project-programs/${groupID}/`)).json();
   expect(record.planned_end).toBe(extendedEnd);
   await page.getByRole('button', {name:'Salvar', exact:true}).click();
   await page.getByRole('link', {name:'Editar / encerrar'}).click();
   await page.locator('#id_status').selectOption('COMPLETED');
   page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', {name:'Salvar', exact:true}).click();
-  record = await (await page.request.get(`/api/v1/project-programs/${groupID}/`)).json();
+  record = await (await page.request.get(`/api/v1/portfolio/project-programs/${groupID}/`)).json();
   expect(record.status).toBe('PLANNED');
   await page.locator('#id_status').selectOption('PLANNED');
   page.once('dialog', dialog => dialog.accept());

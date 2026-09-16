@@ -127,7 +127,7 @@ def test_api_adds_institutional_project_member_without_optional_unit(client, use
     member = user_factory(role=Role.VIEWER)
     project = make_project(admin)
     client.force_login(admin)
-    response = client.post(f"/api/v1/projects/{project.pk}/team/", {"user": member.pk})
+    response = client.post(f"/api/v1/portfolio/projects/{project.pk}/team/", {"user": member.pk})
     assert response.status_code == 201
     assert ProjectMember.objects.get(project=project, user=member).unit is None
 
@@ -263,7 +263,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     grant_work_management(admin)
     client.force_login(admin)
     response = client.post(
-        "/api/v1/projects/",
+        "/api/v1/portfolio/projects/",
         {
             "code": "API-REVIEW",
             "title": "Entrega",
@@ -275,7 +275,7 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
     )
     assert response.status_code == 201
     project = Project.objects.get(pk=response.json()["id"])
-    url = f"/api/v1/projects/{project.pk}/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/"
     plan_execution(project=project)
     assert client.post(url + "activate/").status_code == 200
     task = create_task(actor=admin, title="Entrega", project=project, assignee=admin)

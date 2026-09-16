@@ -310,7 +310,7 @@ def test_report_ui_and_api(grc_case, client):
         reverse("compliance:test-revisions", args=[grc_case[3].pk]),
     ]:
         assert client.get(url).status_code == 200, url
-    assert client.get(f"/api/v1/governance/grc-reports/{report.pk}/preview/").status_code == 200
+    assert client.get(f"/api/v1/management/grc-reports/{report.pk}/preview/").status_code == 200
 
 
 def test_performance_report_without_planning(grc_case, unit):
@@ -517,7 +517,7 @@ def test_rta_and_disposition_end_to_end(grc_case, client, settings, tmp_path):
 def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
     report = report_for(grc_case)
     client.force_login(grc_case[0])
-    endpoint = f"/api/v1/governance/grc-reports/{report.pk}/"
+    endpoint = f"/api/v1/management/grc-reports/{report.pk}/"
     for payload in [
         {"columns": []},
         {"columns": ["private"]},
@@ -526,7 +526,7 @@ def test_report_api_rejects_unknown_and_invalid_parameters(grc_case, client):
     ]:
         assert client.patch(endpoint, payload, content_type="application/json").status_code == 400
     profile = client.post(
-        "/api/v1/governance/grc-report-profiles/",
+        "/api/v1/management/grc-report-profiles/",
         {"program": str(report.program_id), "name": "DIGER trimestral", "columns": reports.DEFAULT_COLUMNS},
         content_type="application/json",
     )
@@ -688,7 +688,7 @@ def test_validated_report_permissions_and_correction_versions(
     unit_reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=grc_case[-1].unit)
     client.force_login(unit_reader)
     assert client.get(reverse("management:grc-report-download", args=[report.pk, "CSV"])).status_code == 403
-    assert client.get(f"/api/v1/governance/grc-reports/{report.pk}/file/?format=PDF").status_code == 404
+    assert client.get(f"/api/v1/management/grc-reports/{report.pk}/file/?format=PDF").status_code == 404
     successor = reports.revise_report(report, grc_case[0])
     assert successor.predecessor_id == report.pk and successor.version == 2
     assert successor.state == "DRAFT" and not successor.pdf_file

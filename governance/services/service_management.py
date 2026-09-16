@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -428,6 +429,7 @@ def ingest_observation(*, actor, values):
 
 def schedule_reviews():
     today = timezone.localdate()
+    review_url = reverse("management:service-management")
     for model, field in (
         (ChangePolicy, "review_due"),
         (ChangeReview, "due_date"),
@@ -446,7 +448,7 @@ def schedule_reviews():
                 key=f"service-review:{record._meta.model_name}:{record.pk}:{today}",
                 title=_("Service governance review due"),
                 message=record.title,
-                link="/management/service-management/",
+                link=review_url,
             )
     for practice in ProcessPractice.objects.all():
         assessed_on = (
@@ -459,7 +461,9 @@ def schedule_reviews():
                 key=f"process-practice-review:{practice.pk}:{due}",
                 title=_("Service governance review due"),
                 message=practice.title,
-                link=f"/management/service-management/practices/{practice.pk}/",
+                link=reverse(
+                    "management:service-management-detail", kwargs={"kind": "practices", "pk": practice.pk}
+                ),
             )
     return {"date": str(today)}
 
@@ -584,7 +588,7 @@ def collect_execution_evidence(collection_id, execution_id):
             ensure_ascii=False,
         ),
         url=settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
-        + f"/management/releases/records/stages/{collection.stage_id}/",
+        + reverse("management:release-record", kwargs={"kind": "stages", "pk": collection.stage_id}),
     )
     CollectedExecutionEvidence.objects.create(
         collection=collection, execution=operation, evidence=evidence, digest=evidence_digest

@@ -23,7 +23,7 @@ def prepare(manifest, index, clients, output):
                 },
                 headers={"Referer": "http://proxy:8080/account/login/"},
             )
-            if response.status_code != 302 or response.headers.get("location") != "/management/":
+            if response.status_code != 302 or response.headers.get("location") != "/manage/overview/":
                 raise RuntimeError(f"Login failed for {account['username']}: {response.status_code}")
             records.append({**account, "cookies": dict(client.cookies)})
         print(f"Authenticated {account['username']}", flush=True)

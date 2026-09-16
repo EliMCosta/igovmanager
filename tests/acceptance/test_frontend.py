@@ -16,7 +16,7 @@ from django.views.i18n import JavaScriptCatalog
 
 from core.forms import TotpAuthenticationForm
 from core.list_filters import status_tabs_context
-from core.navigation import management_navigation_state, sidebar_navigation
+from core.navigation import management_navigation_state, pinned_navigation, sidebar_navigation
 from governance.grc_forms import GRCReportForm
 from governance.models import Lifecycle
 from governance.services.grc_reports import DEFAULT_COLUMNS, PERFORMANCE_COLUMNS, RISK_COLUMNS
@@ -32,8 +32,8 @@ from tests.support.paths import REPO_ROOT as REPO_ROOT
 @override("pt-br")
 def test_frontend_interactions_in_all_browsers(tmp_path):
     root = REPO_ROOT
-    request = RequestFactory().get("/management/")
-    request.resolver_match = resolve("/management/")
+    request = RequestFactory().get("/manage/overview/")
+    request.resolver_match = resolve("/manage/overview/")
     request.user = AnonymousUser()
     from core.context_processors import localization_context
 
@@ -144,6 +144,11 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "units": [SimpleNamespace(pk="review", code="TIC", name="Unidade de tecnologia e governança")]
         },
     }
+    context["management_pinned"] = pinned_navigation(
+        context["management_navigation"],
+        global_capabilities=context["global_capabilities"],
+        compliance_access=False,
+    )
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
         global_capabilities=context["global_capabilities"],
@@ -314,7 +319,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "report-form",
             "grc/report_form.html",
-            "/management/",
+            "/manage/overview/",
             {
                 "form": GRCReportForm(),
                 "risk_columns": list(RISK_COLUMNS.items()),
@@ -326,16 +331,16 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "compliance-form",
             "compliance/form.html",
-            "/management/",
+            "/manage/overview/",
             {"form": review_form(), "title": "Avaliação de controles", "cancel_url": "/public.html"},
         ),
-        ("dashboard", "management/dashboard.html", "/management/", {"tab": "summary"}),
-        ("dashboard-planning", "management/dashboard.html", "/management/", {"tab": "planning"}),
-        ("help", "management/help.html", "/management/help/", {}),
+        ("dashboard", "management/dashboard.html", "/manage/overview/", {"tab": "summary"}),
+        ("dashboard-planning", "management/dashboard.html", "/manage/overview/", {"tab": "planning"}),
+        ("help", "management/help.html", "/manage/help/", {}),
         (
             "settings",
             "management/settings_overview.html",
-            "/management/settings/",
+            "/manage/settings/",
             {
                 "user_count": 12,
                 "role_count": 5,
@@ -347,13 +352,13 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "users",
             "management/user_list.html",
-            "/management/settings/users/",
+            "/manage/settings/users/",
             {"page": Paginator([], 10).page(1)},
         ),
         (
             "tasks",
             "management/task_list.html",
-            "/management/",
+            "/manage/overview/",
             {
                 "page": Paginator([], 10).page(1),
                 "selected_tab": "following",
@@ -364,7 +369,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "project-workspace",
             "management/project_workspace.html",
-            "/management/",
+            "/manage/overview/",
             {
                 "project": SimpleNamespace(
                     pk="00000000-0000-0000-0000-000000000014",
@@ -384,21 +389,21 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "topology-matrix",
             "management/topology_matrix.html",
-            "/management/",
+            "/manage/overview/",
             {"dependency_kinds": [("CONTRACT", "Contrato")]},
         ),
         (
             "effective-controls",
             "compliance/effective_control_list.html",
-            "/management/",
+            "/manage/overview/",
             {"page": Paginator([], 10).page(1), "total": 0},
         ),
-        ("reports", "grc/report_list.html", "/management/", {"states": [("DRAFT", "Rascunho")]}),
-        ("contract-reviews", "management/contract_review_list.html", "/management/", {"mine": True}),
+        ("reports", "grc/report_list.html", "/manage/overview/", {"states": [("DRAFT", "Rascunho")]}),
+        ("contract-reviews", "management/contract_review_list.html", "/manage/overview/", {"mine": True}),
         (
             "services",
             "management/service_list.html",
-            "/management/services/",
+            "/manage/portfolio/services/",
             {
                 "page": Paginator([], 10).page(1),
                 "filter_id": "services",
@@ -459,6 +464,11 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 "management_navigation": management_navigation_state(fixture_request),
             }
             | extra
+        )
+        fixture_context["management_pinned"] = pinned_navigation(
+            fixture_context["management_navigation"],
+            global_capabilities=fixture_context["global_capabilities"],
+            compliance_access=False,
         )
         fixture_context["management_sidebar"] = sidebar_navigation(
             fixture_context["management_navigation"],

@@ -90,28 +90,63 @@ from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
 from governance.service_management_api import VIEWSETS
 
 router = DefaultRouter()
-for architecture_route, architecture_view in (
-    ("architecture-elements", architecture_api.ArchitectureElementViewSet),
-    ("architecture-relations", architecture_api.ArchitectureRelationViewSet),
-    ("architecture-snapshots", architecture_api.ArchitectureSnapshotViewSet),
-    ("architecture-scenarios", architecture_api.ArchitectureScenarioViewSet),
-    ("architecture-transitions", architecture_api.ArchitectureTransitionViewSet),
-    ("planning-solution-assessments", architecture_api.PlanningSolutionAssessmentViewSet),
-    ("planning-procurement-allocations", architecture_api.PlanningProcurementAllocationViewSet),
-    ("planning-operational-handovers", architecture_api.PlanningOperationalHandoverViewSet),
+router.include_root_view = False
+for architecture_route, architecture_view, architecture_basename in (
+    (
+        "management/architecture/elements",
+        architecture_api.ArchitectureElementViewSet,
+        "architecture-elements",
+    ),
+    (
+        "management/architecture/relations",
+        architecture_api.ArchitectureRelationViewSet,
+        "architecture-relations",
+    ),
+    (
+        "management/architecture/snapshots",
+        architecture_api.ArchitectureSnapshotViewSet,
+        "architecture-snapshots",
+    ),
+    (
+        "management/architecture/scenarios",
+        architecture_api.ArchitectureScenarioViewSet,
+        "architecture-scenarios",
+    ),
+    (
+        "management/architecture/transitions",
+        architecture_api.ArchitectureTransitionViewSet,
+        "architecture-transitions",
+    ),
+    (
+        "governance/planning/solution-assessments",
+        architecture_api.PlanningSolutionAssessmentViewSet,
+        "planning-solution-assessments",
+    ),
+    (
+        "governance/planning/procurement-allocations",
+        architecture_api.PlanningProcurementAllocationViewSet,
+        "planning-procurement-allocations",
+    ),
+    (
+        "governance/planning/operational-handovers",
+        architecture_api.PlanningOperationalHandoverViewSet,
+        "planning-operational-handovers",
+    ),
 ):
-    router.register(architecture_route, architecture_view, basename=architecture_route)
+    router.register(architecture_route, architecture_view, basename=architecture_basename)
 
 for resource, viewset in VALUE_VIEWSETS.items():
     router.register(f"governance/planning/value/{resource}", viewset, basename=f"planning-value-{resource}")
 
 
 for resource, viewset in VIEWSETS.items():
-    router.register(f"service-management/{resource}", viewset, basename=f"service-management-{resource}")
-router.register("governance/risk-programs", RiskProgramViewSet, basename="risk-program")
-router.register("governance/risk-referrals", RiskReferralViewSet, basename="risk-referral")
-router.register("governance/grc-reports", GRCReportViewSet, basename="grc-report")
-router.register("governance/grc-report-profiles", GRCReportProfileViewSet, basename="grc-report-profile")
+    router.register(
+        f"management/service-management/{resource}", viewset, basename=f"service-management-{resource}"
+    )
+router.register("management/risk-programs", RiskProgramViewSet, basename="risk-program")
+router.register("management/risk-referrals", RiskReferralViewSet, basename="risk-referral")
+router.register("management/grc-reports", GRCReportViewSet, basename="grc-report")
+router.register("management/grc-report-profiles", GRCReportProfileViewSet, basename="grc-report-profile")
 router.register("governance/planning/annexes", PlanningAnnexViewSet)
 router.register("governance/planning/improvement-proposals", PlanningProposalViewSet)
 router.register("governance/planning/management-commitments", PlanningCommitmentViewSet)
@@ -119,20 +154,20 @@ router.register("governance/planning/authorizations", PlanningAuthorizationViewS
 router.register("governance/planning/pdca-reviews", PlanningReviewViewSet)
 router.register("governance/planning/improvements", PlanningImprovementViewSet)
 router.register("governance/planning/pdca", PlanningPDCAViewSet, basename="planning-pdca")
-router.register("services", ServiceViewSet)
-router.register("products", ProductViewSet)
-router.register("applications", ApplicationViewSet)
-router.register("configuration-items", ConfigurationItemViewSet)
-router.register("processes", ITProcessViewSet)
-router.register("suppliers", SupplierViewSet)
-router.register("contracts", ContractViewSet)
-router.register("instruments", InstrumentViewSet)
-router.register("contract-assignments", AssignmentViewSet)
-router.register("financial-entries", FinancialEntryViewSet)
-router.register("contract-obligations", ContractObligationViewSet)
-router.register("contract-performance-reviews", ContractPerformanceReviewViewSet)
+router.register("portfolio/services", ServiceViewSet)
+router.register("portfolio/products", ProductViewSet)
+router.register("portfolio/applications", ApplicationViewSet)
+router.register("portfolio/configuration-items", ConfigurationItemViewSet)
+router.register("portfolio/processes", ITProcessViewSet)
+router.register("portfolio/suppliers", SupplierViewSet)
+router.register("portfolio/contracts", ContractViewSet)
+router.register("portfolio/instruments", InstrumentViewSet)
+router.register("portfolio/contract-assignments", AssignmentViewSet)
+router.register("portfolio/financial-entries", FinancialEntryViewSet)
+router.register("portfolio/contract-obligations", ContractObligationViewSet)
+router.register("portfolio/contract-performance-reviews", ContractPerformanceReviewViewSet)
 router.register("governance/decisions", GovernanceDecisionViewSet)
-router.register("governance/bodies", GovernanceBodyViewSet)
+router.register("governance/organization/bodies", GovernanceBodyViewSet)
 router.register(
     "governance/guiding-documents/revisions",
     GuidingDocumentRevisionViewSet,
@@ -154,14 +189,14 @@ router.register(
     InstitutionalIndicatorTargetViewSet,
 )
 router.register("governance/guiding-documents", GuidingDocumentViewSet)
-router.register("governance/risks", GovernanceRiskViewSet)
-router.register("governance/risk-policies", RiskPolicyViewSet, basename="risk-policy")
-router.register("governance/indicators", PerformanceIndicatorViewSet)
-router.register("governance/measurements", IndicatorMeasurementViewSet)
-router.register("governance/changes", ChangeAssessmentViewSet)
-router.register("governance/continuity/plans", ContinuityPlanViewSet)
-router.register("governance/continuity/exercises", ContinuityExerciseViewSet)
-router.register("governance/supplier-evaluations", SupplierEvaluationViewSet)
+router.register("management/risks", GovernanceRiskViewSet)
+router.register("management/risk-policies", RiskPolicyViewSet, basename="risk-policy")
+router.register("management/indicators", PerformanceIndicatorViewSet)
+router.register("management/measurements", IndicatorMeasurementViewSet)
+router.register("management/changes", ChangeAssessmentViewSet)
+router.register("management/continuity/plans", ContinuityPlanViewSet)
+router.register("management/continuity/exercises", ContinuityExerciseViewSet)
+router.register("management/supplier-evaluations", SupplierEvaluationViewSet)
 router.register(
     "governance/planning/foundation-revisions",
     PlanningFoundationRevisionViewSet,
@@ -225,26 +260,42 @@ router.register("settings/segregation", SegregationRuleViewSet, basename="segreg
 router.register("settings/users", ResponsibleViewSet, basename="responsible")
 router.register("settings/units", OrganizationUnitViewSet)
 router.register("settings/lists", ReferenceValueViewSet)
-router.register("topology/nodes", TopologyNodeViewSet)
-router.register("topology/relationships", TopologyEdgeViewSet)
-router.register("publications", PublicationViewSet)
-router.register("imports", ImportBatchViewSet)
+router.register("management/topology/nodes", TopologyNodeViewSet)
+router.register("management/topology/relationships", TopologyEdgeViewSet)
+router.register("operation/publications", PublicationViewSet)
+router.register("operation/imports", ImportBatchViewSet)
 
 
 from . import release_api  # noqa: E402
 
-router.register("versions", release_api.VersionViewSet, basename="versions")
-router.register("version-dependencies", release_api.DependencyViewSet, basename="version-dependencies")
-router.register("technical-documents", release_api.TechnicalDocumentViewSet, basename="technical-documents")
-router.register("releases", release_api.ReleaseViewSet, basename="releases")
-router.register("release-items", release_api.ReleaseItemViewSet, basename="release-items")
-router.register("release-stages", release_api.ReleaseStageViewSet, basename="release-stages")
-router.register("release-stage-items", release_api.StageItemViewSet, basename="release-stage-items")
-router.register("deployment-targets", release_api.DeploymentTargetViewSet, basename="deployment-targets")
-router.register("deployment-states", release_api.DeploymentStateViewSet, basename="deployment-states")
-router.register("release-executions", release_api.ReleaseExecutionViewSet, basename="release-executions")
-router.register("release-executors", release_api.ReleaseExecutorViewSet, basename="release-executors")
-router.register("version-projects", release_api.VersionProjectViewSet, basename="version-projects")
-router.register("release-deliveries", release_api.ReleaseDeliveryViewSet, basename="release-deliveries")
+router.register("management/versions", release_api.VersionViewSet, basename="versions")
+router.register(
+    "management/version-dependencies", release_api.DependencyViewSet, basename="version-dependencies"
+)
+router.register(
+    "management/technical-documents", release_api.TechnicalDocumentViewSet, basename="technical-documents"
+)
+router.register("management/releases", release_api.ReleaseViewSet, basename="releases")
+router.register("management/release-items", release_api.ReleaseItemViewSet, basename="release-items")
+router.register("management/release-stages", release_api.ReleaseStageViewSet, basename="release-stages")
+router.register(
+    "management/release-stage-items", release_api.StageItemViewSet, basename="release-stage-items"
+)
+router.register(
+    "management/deployment-targets", release_api.DeploymentTargetViewSet, basename="deployment-targets"
+)
+router.register(
+    "management/deployment-states", release_api.DeploymentStateViewSet, basename="deployment-states"
+)
+router.register(
+    "management/release-executions", release_api.ReleaseExecutionViewSet, basename="release-executions"
+)
+router.register(
+    "management/release-executors", release_api.ReleaseExecutorViewSet, basename="release-executors"
+)
+router.register("management/version-projects", release_api.VersionProjectViewSet, basename="version-projects")
+router.register(
+    "management/release-deliveries", release_api.ReleaseDeliveryViewSet, basename="release-deliveries"
+)
 
 urlpatterns = router.urls

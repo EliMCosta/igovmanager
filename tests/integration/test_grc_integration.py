@@ -516,7 +516,7 @@ def test_finding_risk_handoff_enforces_permissions_and_scope(finding_case, unit,
     assert "unit" in response.context["form"].errors
     assert not m.GovernanceRisk.objects.filter(code="R-WEB").exists()
     response = client.patch(
-        f"/api/v1/compliance/findings/{finding.pk}/",
+        f"/api/v1/management/compliance/findings/{finding.pk}/",
         {
             "risks": [str(other_risk.pk)],
             "severity": "LOW",
@@ -539,7 +539,7 @@ def test_finding_risk_api_rejects_exemption_and_unlinking(finding_case, unit, cl
     finding, manager, _ = finding_case
     risk = create_risk(unit, manager)
     client.force_login(manager)
-    url = f"/api/v1/compliance/findings/{finding.pk}/"
+    url = f"/api/v1/management/compliance/findings/{finding.pk}/"
     response = client.patch(
         url,
         {
@@ -587,7 +587,7 @@ def test_finding_has_no_completion_workflow(finding_case, client):
 
     finding, manager, _ = finding_case
     client.force_login(manager)
-    url = f"/api/v1/compliance/findings/{finding.pk}/"
+    url = f"/api/v1/management/compliance/findings/{finding.pk}/"
     response = client.get(url)
     assert response.status_code == 200
     assert "status" not in response.json()

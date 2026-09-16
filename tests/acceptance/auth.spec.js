@@ -30,7 +30,7 @@ test("a new LDAP login preserves sessions in other browsers", async ({ browser, 
     await expectManagementHome(firstPage);
     await login(secondPage, "iris.leitora");
     await expectManagementHome(secondPage);
-    await firstPage.goto("/management/help/");
+    await firstPage.goto("/manage/help/");
     await expect(firstPage.getByRole("heading", { name: "Central de ajuda", exact: true })).toBeVisible();
   } finally {
     await first.close();
@@ -43,7 +43,7 @@ test("local administrator logs in without LDAP and has global administration", a
 }) => {
   await login(page, "admin.local");
   await expectManagementHome(page);
-  const response = await page.goto("/management/settings/users/");
+  const response = await page.goto("/manage/settings/users/");
   expect(response.status()).toBe(200);
   await expect(
     page.getByRole("heading", { name: "Usuários", exact: true }),
@@ -89,25 +89,25 @@ test("emergency account enrolls real TOTP and requires it on subsequent login", 
 });
 
 const directoryPersonas = [
-  ["ana.admin", "/management/settings/users/", "Usuários"],
+  ["ana.admin", "/manage/settings/users/", "Usuários"],
   [
     "bruno.governanca",
-    "/management/governance/planning/ict-objectives/",
+    "/manage/governance/planning/ict-objectives/",
     "Objetivos Estratégicos de TIC (objetivos estratégicos de TI)",
   ],
   [
     "carla.conformidade",
-    "/management/compliance/programs/",
+    "/manage/management/compliance/programs/",
     "Programas de conformidade",
   ],
-  ["diego.arquiteto", "/management/services/", "Serviços"],
-  ["elena.contratos", "/management/contracts/", "Contratos"],
-  ["fabio.fiscal", "/management/contracts/performance-reviews/", "Revisões contratuais contratuais"],
-  ["gina.editorial", "/management/publications/prepare/", "Preparar conteúdo"],
-  ["hugo.auditor", "/management/audit/", "Trilha de auditoria"],
-  ["iris.leitora", "/management/compliance/catalog/", "Catálogo SCF"],
-  ["joao.multifuncao", "/management/tasks/", "Tarefas"],
-  ["katia.tic", "/management/services/", "Serviços"],
+  ["diego.arquiteto", "/manage/portfolio/services/", "Serviços"],
+  ["elena.contratos", "/manage/portfolio/contracts/", "Contratos"],
+  ["fabio.fiscal", "/manage/portfolio/contracts/performance-reviews/", "Revisões contratuais contratuais"],
+  ["gina.editorial", "/manage/operation/publications/prepare/", "Preparar conteúdo"],
+  ["hugo.auditor", "/manage/operation/audit/", "Trilha de auditoria"],
+  ["iris.leitora", "/manage/management/compliance/catalog/", "Catálogo SCF"],
+  ["joao.multifuncao", "/manage/tasks/", "Tarefas"],
+  ["katia.tic", "/manage/portfolio/services/", "Serviços"],
 ];
 
 for (const [username, target, heading] of directoryPersonas) {
@@ -122,7 +122,7 @@ for (const [username, target, heading] of directoryPersonas) {
       page.getByRole("heading", { name: heading, exact: true }),
     ).toBeVisible();
     if (username === "joao.multifuncao") {
-      expect((await page.request.get("/management/queue/")).status()).toBe(403);
+      expect((await page.request.get("/manage/operation/queue/")).status()).toBe(403);
     }
   });
 }
@@ -131,7 +131,7 @@ test("TIC and ADM roles restrict mutations to assigned scope", async ({
   page,
 }) => {
   await login(page, "katia.tic");
-  await page.goto("/management/services/create/");
+  await page.goto("/manage/portfolio/services/create/");
   const unitOptions = page.getByRole("combobox", { name: /^Unidade obrigatório$/ }).locator("option");
   await expect(unitOptions).toHaveCount(2);
   await expect(unitOptions.nth(1)).toContainText("TIC");
@@ -139,11 +139,11 @@ test("TIC and ADM roles restrict mutations to assigned scope", async ({
   await page.context().clearCookies();
 
   await login(page, "fabio.fiscal");
-  await page.goto("/management/contracts/");
+  await page.goto("/manage/portfolio/contracts/");
   await expect(page.getByRole("link", { name: "Novo contrato" })).toHaveCount(
     0,
   );
-  const forbidden = await page.goto("/management/contracts/create/");
+  const forbidden = await page.goto("/manage/portfolio/contracts/create/");
   expect(forbidden.status()).toBe(403);
 });
 

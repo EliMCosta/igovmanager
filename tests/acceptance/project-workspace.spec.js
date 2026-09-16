@@ -16,7 +16,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and evidence-backed che
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const projectURL = `/management/projects/${fixture.project}`;
+  const projectURL = `/manage/portfolio/projects/${fixture.project}`;
   await page.goto(`${projectURL}/views/gantt/`);
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   await page.getByRole("button", { name: "Localizar no cronograma: Prepare integration", exact: true }).click();
@@ -98,7 +98,7 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const projectURL = `/management/projects/${fixture.project}/views`;
+  const projectURL = `/manage/portfolio/projects/${fixture.project}/views`;
   await page.goto(`${projectURL}/gantt/`);
   const chart = page.locator("#project-gantt .gantt-container");
   const list = page.locator("[data-gantt-list]");
@@ -240,7 +240,7 @@ test("filters preserve package roles and hide overlays without visible tasks", a
   const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
   const baseURL = process.env.ACCEPTANCE_BASE_URL;
   await page.context().addCookies([{ name: "sessionid", value: fixture.session, url: baseURL }]);
-  await page.goto(`/management/projects/${fixture.project}/views/gantt/?q=Portal+package`);
+  await page.goto(`/manage/portfolio/projects/${fixture.project}/views/gantt/?q=Portal+package`);
   await expect(page.locator(".bar-wrapper")).toHaveCount(1);
   await expect(page.locator(".project-work-package")).toHaveCount(1);
   await expect(page.locator(".project-delivery-summary, [data-package-shadow]")).toHaveCount(0);

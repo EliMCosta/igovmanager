@@ -40,7 +40,7 @@
             <li class="ui-nav-item"><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
             <li class="ui-nav-item"><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
             <li class="ui-nav-item"><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
-            <li class="ui-nav-item"><a class="ui-button ui-button-secondary" href="{% url 'management:dashboard' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
+            <li class="ui-nav-item"><a class="ui-button ui-button-secondary" href="{% url 'management:index' %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg> {% translate "Management area" %}</a></li>
           </ul>
         </div>
       </div>

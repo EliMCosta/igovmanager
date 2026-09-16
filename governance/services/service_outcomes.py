@@ -1,6 +1,7 @@
 """Read projections of outcomes and existing improvement workflows."""
 
 from django.db.models import Count, F, Q
+from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import CapabilityCode
@@ -73,7 +74,9 @@ def improvement_queue(actor):
                 "origin": _("Service improvement"),
                 "owner": str(item.owner),
                 "due": item.due_date,
-                "url": f"/management/service-management/improvements/{item.pk}/",
+                "url": reverse(
+                    "management:service-management-detail", kwargs={"kind": "improvements", "pk": item.pk}
+                ),
             }
         )
     from governance.models import PlanningAction
@@ -91,13 +94,11 @@ def improvement_queue(actor):
                 "origin": _("Planning review"),
                 "owner": str(item.owner),
                 "due": item.due_date,
-                "url": f"/management/governance/planning/revisions/{item.review.period.plan_revision_id}/pdca/",
+                "url": reverse("management:planning-pdca", args=[item.review.period.plan_revision_id]),
             }
         )
     # Keep finding and risk lifecycle authority in their existing modules.
     for finding in scoped_findings(actor).filter(risk_disposition="PENDING")[:100]:
-        from django.urls import reverse
-
         rows.append(
             {
                 "title": str(finding),
@@ -120,7 +121,7 @@ def improvement_queue(actor):
                 "origin": _("Risk treatment"),
                 "owner": str(action.task.assignee or ""),
                 "due": action.task.due_date,
-                "url": f"/management/tasks/{action.task_id}/",
+                "url": reverse("management:task-detail", args=[action.task_id]),
             }
         )
     return rows

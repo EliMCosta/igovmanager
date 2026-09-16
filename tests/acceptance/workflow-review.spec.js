@@ -4,7 +4,7 @@ const { login, resetSession, apiList, csrfToken } = require("./helpers");
 test("risk acceptance requires rationale and validity and records the assessment", async ({ page }) => {
   const suffix = Date.now().toString(36);
   await login(page, "operator.local");
-  await page.goto("/management/governance/risks/create/");
+  await page.goto("/manage/management/risks/create/");
   await page.locator('[name="code"]').fill(`R-${suffix}`);
   await page.locator('[name="title"]').fill(`Risco ${suffix}`);
   await page.locator('[name="description"]').fill("Risco acompanhado pela gestão.");
@@ -34,7 +34,7 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
   await login(page, "diego.arquiteto");
   const names = [`Origem ${suffix}`, `Destino ${suffix}`];
   for (const name of names) {
-    await page.goto("/management/services/create/");
+    await page.goto("/manage/portfolio/services/create/");
     await page.getByLabel(/^Nome/).fill(name);
     await page.getByLabel("Tipo de serviço").selectOption("TECHNICAL");
     await page.getByLabel(/^Descrição/).fill("Dependência revisada no navegador.");
@@ -43,7 +43,7 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   }
   async function relation(source, target) {
-    await page.goto("/management/topology/relationships/create/");
+    await page.goto("/manage/management/topology/relationships/create/");
     await page.locator('[name="source"]').selectOption({ label: source });
     await page.locator('[name="target"]').selectOption({ label: target });
     await page.locator('[name="relation"]').selectOption("DEPENDS_ON");
@@ -63,7 +63,7 @@ test("imports reject invalid files, import CSV, and export through the worker", 
   page.on("dialog", dialog => dialog.accept());
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
-  await page.goto("/management/imports/create/");
+  await page.goto("/manage/operation/imports/create/");
   await page.getByLabel("Arquivo CSV").setInputFiles({ name: "invalid.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
   await page.getByRole("button", { name: "Enviar para validação" }).click();
   await expect(page.locator(".error-summary")).toContainText("CSV");
@@ -81,7 +81,7 @@ test("imports reject invalid files, import CSV, and export through the worker", 
     await page.reload();
     return page.locator("#import-status-summary .content-heading").innerText();
   }, { timeout: 60000 }).toContain("Concluída");
-  await page.goto("/management/contracts/");
+  await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("button", { name: "Exportar contratos", exact: true }).click();
   await page.getByRole("button", { name: "CSV completo", exact: true }).click();
   await expect(page.getByRole("link", { name: "Baixar arquivo" })).toBeVisible({ timeout: 60000 });
@@ -93,25 +93,25 @@ test("imports reject invalid files, import CSV, and export through the worker", 
 test("three personas correct, return, and approve compliance assessments", async ({ page }) => {
   page.on("dialog", dialog => dialog.accept());
   await login(page, "bruno.governanca");
-  const seeds = await apiList(page, "/api/v1/compliance/assessments/");
+  const seeds = await apiList(page, "/api/v1/management/compliance/assessments/");
   const seed = seeds.find(item => item.risks.length > 0);
   expect(seed).toBeTruthy();
-  const campaigns = await apiList(page, "/api/v1/compliance/campaigns/");
+  const campaigns = await apiList(page, "/api/v1/management/compliance/campaigns/");
   const source = campaigns.find(item => item.id === seed.campaign);
   const today = new Date().toISOString().slice(0, 10);
   const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const created = await page.request.post("/api/v1/compliance/campaigns/", {
+  const created = await page.request.post("/api/v1/management/compliance/campaigns/", {
     headers: { "X-CSRFToken": await csrfToken(page) },
     data: { program: source.program, name: `[PW] Revisão ${Date.now()}`, starts_on: today,
       due_date: due, controls: [seed.program_control], reviewer: seed.reviewer },
   });
   expect(created.status(), await created.text()).toBe(201);
   const campaign = await created.json();
-  const assessment = (await apiList(page, "/api/v1/compliance/assessments/")).find(item => item.campaign === campaign.id);
+  const assessment = (await apiList(page, "/api/v1/management/compliance/assessments/")).find(item => item.campaign === campaign.id);
   expect(assessment).toBeTruthy();
   await resetSession(page);
   await login(page, "diego.arquiteto");
-  const url = `/management/compliance/assessments/${assessment.id}/`;
+  const url = `/manage/management/compliance/assessments/${assessment.id}/`;
 
   async function execute(notes) {
     await page.getByRole("link", { name: "Executar avaliação", exact: true }).click();

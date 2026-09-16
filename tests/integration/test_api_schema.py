@@ -16,7 +16,7 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     assert "campaign" in components["Report"]["properties"]
     assert components["ScheduleBaseline"]["properties"]["snapshot"]["type"] == "object"
 
-    path = "/api/v1/compliance/finding-dispositions/{id}/"
+    path = "/api/v1/management/compliance/finding-dispositions/{id}/"
     read = schema["paths"][path]["get"]
     assert read["responses"]["200"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/FindingDisposition"

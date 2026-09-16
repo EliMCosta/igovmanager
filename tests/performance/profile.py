@@ -29,14 +29,14 @@ def profile(output, username="perf001", selected_paths=None, include_writes=Fals
     client = Client(HTTP_HOST="localhost")
     client.force_login(user)
     paths = [
-        "/management/",
-        "/management/tasks/",
-        "/management/projects/",
-        "/management/services/",
-        "/management/processes/",
+        "/manage/overview/",
+        "/manage/tasks/",
+        "/manage/portfolio/projects/",
+        "/manage/portfolio/services/",
+        "/manage/portfolio/processes/",
     ]
     if project:
-        paths.extend(f"/management/projects/{project.pk}/views/{tab}/" for tab in ("gantt", "kanban"))
+        paths.extend(f"/manage/portfolio/projects/{project.pk}/views/{tab}/" for tab in ("gantt", "kanban"))
     if selected_paths:
         paths = selected_paths
     output.mkdir(parents=True, exist_ok=True)
@@ -48,8 +48,8 @@ def profile(output, username="perf001", selected_paths=None, include_writes=Fals
             raise RuntimeError("No writable fixture task")
         operations.extend(
             [
-                ("POST", f"/management/tasks/{task.pk}/comment/", {"body": "Separate diagnostic profile"}),
-                ("POST", "/management/exports/create/CSV/", {}),
+                ("POST", f"/manage/tasks/{task.pk}/comment/", {"body": "Separate diagnostic profile"}),
+                ("POST", "/manage/operation/exports/create/CSV/", {}),
             ]
         )
     for index, (method, path, data) in enumerate(operations):

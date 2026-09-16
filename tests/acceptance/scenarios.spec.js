@@ -47,26 +47,26 @@ test("dataset exposes valid states across all core workflows", async ({
 }) => {
   await login(page, "operator.local");
   const scenarios = [
-    ["/management/services/", "Citizen Service Portal"],
-    ["/management/processes/", "ACE-OPS"],
-    ["/management/contracts/", "ACE-001"],
-    ["/management/governance/planning/ict-objectives/", "Improve digital service reliability"],
-    ["/management/governance/planning/", "ACE-PETIPDTI-2026"],
-    ["/management/governance/risks/", "ACE-RISK-01"],
-    ["/management/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
-    ["/management/governance/changes/", "CHG-ACE-001"],
-    ["/management/governance/continuity/", "ACE-PCN-01"],
-    ["/management/governance/suppliers/assessments/", "Public Cloud"],
-    ["/management/compliance/catalog/", "SCF 2026.2"],
-    ["/management/compliance/campaigns/?q=Quarterly+critical+control+campaign", "Quarterly critical control campaign"],
+    ["/manage/portfolio/services/", "Citizen Service Portal"],
+    ["/manage/portfolio/processes/", "ACE-OPS"],
+    ["/manage/portfolio/contracts/", "ACE-001"],
+    ["/manage/governance/planning/ict-objectives/", "Improve digital service reliability"],
+    ["/manage/governance/planning/", "ACE-PETIPDTI-2026"],
+    ["/manage/management/risks/", "ACE-RISK-01"],
+    ["/manage/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
+    ["/manage/management/changes/", "CHG-ACE-001"],
+    ["/manage/management/continuity/", "ACE-PCN-01"],
+    ["/manage/management/suppliers/assessments/", "Public Cloud"],
+    ["/manage/management/compliance/catalog/", "SCF 2026.2"],
+    ["/manage/management/compliance/campaigns/?q=Quarterly+critical+control+campaign", "Quarterly critical control campaign"],
     [
-      "/management/compliance/assessments/?q=Quarterly+critical+control+campaign",
+      "/manage/management/compliance/assessments/?q=Quarterly+critical+control+campaign",
       "Quarterly critical control campaign",
     ],
-    ["/management/compliance/external-audits/?q=AUD-EXT-ACE-01", "AUD-EXT-ACE-01"],
-    ["/management/compliance/findings/", "ACH-ACE-002"],
-    ["/management/imports/", "acceptance-contracts.csv"],
-    ["/management/exports/", "govtic-contracts"],
+    ["/manage/management/compliance/external-audits/?q=AUD-EXT-ACE-01", "AUD-EXT-ACE-01"],
+    ["/manage/management/compliance/findings/", "ACH-ACE-002"],
+    ["/manage/operation/imports/", "acceptance-contracts.csv"],
+    ["/manage/operation/exports/", "govtic-contracts"],
   ];
   for (const [url, content] of scenarios) {
     const response = await page.goto(url);
@@ -82,7 +82,7 @@ test("architect creates and edits services within TIC scope", async ({ page }) =
   const suffix = Date.now().toString(36);
   const name = `[PW] Serviço de aceite ${suffix}`;
   await login(page, "diego.arquiteto");
-  await page.goto("/management/services/create/");
+  await page.goto("/manage/portfolio/services/create/");
   await page.getByLabel("Nome").fill(name);
   await page.getByLabel("Tipo de serviço").selectOption("TECHNICAL");
   await page
@@ -109,7 +109,7 @@ test("publication supports submission, return, and approval with segregation", a
   const suffix = Date.now().toString(36);
   const title = `[PW] Transparência de aceite ${suffix}`;
   await login(page, "gina.editorial");
-  await page.goto("/management/pages/create/");
+  await page.goto("/manage/operation/pages/create/");
   await page.getByLabel("Título").fill(title);
   await page
     .getByLabel("Identificador da URL")
@@ -174,7 +174,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   expect(plan.current_revision).toBeTruthy();
   const users = await apiList(page, "/api/v1/settings/users/");
   const publisher = users.find(item => item.username === "joao.multifuncao");
-  const response = await page.goto(`/management/governance/planning/cycles/${cycle.id}/?tab=versions`);
+  const response = await page.goto(`/manage/governance/planning/cycles/${cycle.id}/?tab=versions`);
   expect(response.status()).toBe(200);
   await page.locator(`form[action*="/PLAN/${plan.id}/"] button`).click();
   await expect(page.getByRole("heading", { name: "Prévia pública", exact: true })).toBeVisible();
@@ -195,9 +195,9 @@ test("contract review supports creation, editing, return, and independent approv
 }) => {
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
-  const contracts = await apiList(page, "/api/v1/contracts/");
+  const contracts = await apiList(page, "/api/v1/portfolio/contracts/");
   const seedContract = contracts.find((item) => item.number === "ACE-001");
-  const seedReviews = await apiList(page, "/api/v1/contract-performance-reviews/");
+  const seedReviews = await apiList(page, "/api/v1/portfolio/contract-performance-reviews/");
   const seedReview = seedReviews.find(
     (item) => item.reviewer && item.state === "APPROVED",
   );
@@ -207,7 +207,7 @@ test("contract review supports creation, editing, return, and independent approv
   const contract = await apiMutation(
     page,
     "post",
-    "/api/v1/contracts/",
+    "/api/v1/portfolio/contracts/",
     {
       number: `PW-${suffix}`,
       year: new Date().getFullYear(),
@@ -226,7 +226,7 @@ test("contract review supports creation, editing, return, and independent approv
   const editedContract = await apiMutation(
     page,
     "patch",
-    `/api/v1/contracts/${contract.id}/`,
+    `/api/v1/portfolio/contracts/${contract.id}/`,
     {
       notes: "Contrato criado e editado pelo teste de aceitação.",
     },
@@ -236,7 +236,7 @@ test("contract review supports creation, editing, return, and independent approv
   const review = await apiMutation(
     page,
     "post",
-    "/api/v1/contract-performance-reviews/",
+    "/api/v1/portfolio/contract-performance-reviews/",
     {
       contract: contract.id,
       reference_month: `${new Date().getFullYear()}-01-01`,
@@ -251,14 +251,14 @@ test("contract review supports creation, editing, return, and independent approv
   const submitted = await apiMutation(
     page,
     "post",
-    `/api/v1/contract-performance-reviews/${review.id}/submit/`,
+    `/api/v1/portfolio/contract-performance-reviews/${review.id}/submit/`,
     { reviewer: seedReview.reviewer },
   );
   expect(submitted.state).toBe("REVIEW");
 
   const csrf = await csrfToken(page);
   const selfApproval = await page.request.post(
-    `/api/v1/contract-performance-reviews/${review.id}/approve/`,
+    `/api/v1/portfolio/contract-performance-reviews/${review.id}/approve/`,
     { data: {}, headers: { "X-CSRFToken": csrf } },
   );
   expect([400, 403]).toContain(selfApproval.status());
@@ -268,7 +268,7 @@ test("contract review supports creation, editing, return, and independent approv
   const returned = await apiMutation(
     page,
     "post",
-    `/api/v1/contract-performance-reviews/${review.id}/return/`,
+    `/api/v1/portfolio/contract-performance-reviews/${review.id}/return/`,
     { reason: "Anexar a memória de cálculo da fiscalização." },
   );
   expect(returned.state).toBe("RETURNED");
@@ -278,7 +278,7 @@ test("contract review supports creation, editing, return, and independent approv
   await apiMutation(
     page,
     "post",
-    `/api/v1/contract-performance-reviews/${review.id}/submit/`,
+    `/api/v1/portfolio/contract-performance-reviews/${review.id}/submit/`,
     {
       reviewer: seedReview.reviewer,
     },
@@ -288,7 +288,7 @@ test("contract review supports creation, editing, return, and independent approv
   const approved = await apiMutation(
     page,
     "post",
-    `/api/v1/contract-performance-reviews/${review.id}/approve/`,
+    `/api/v1/portfolio/contract-performance-reviews/${review.id}/approve/`,
     {},
   );
   expect(approved.state).toBe("APPROVED");
@@ -299,13 +299,13 @@ test("continuity supports return and segregated decisions", async ({
 }) => {
   const suffix = Date.now().toString(36);
   await login(page, "diego.arquiteto");
-  const plans = await apiList(page, "/api/v1/governance/continuity/plans/");
+  const plans = await apiList(page, "/api/v1/management/continuity/plans/");
   const seedPlan = plans.find((item) => item.code === "ACE-PCN-02");
   expect(seedPlan).toBeTruthy();
   const plan = await apiMutation(
     page,
     "post",
-    "/api/v1/governance/continuity/plans/",
+    "/api/v1/management/continuity/plans/",
     {
       code: `PW-PCN-${suffix}`,
       title: "Plano de continuidade criado pelo Playwright",
@@ -329,7 +329,7 @@ test("continuity supports return and segregated decisions", async ({
   await apiMutation(
     page,
     "post",
-    `/api/v1/governance/continuity/plans/${plan.id}/submit/`,
+    `/api/v1/management/continuity/plans/${plan.id}/submit/`,
     {
       reviewer: seedPlan.reviewer,
     },
@@ -340,7 +340,7 @@ test("continuity supports return and segregated decisions", async ({
   const returnedPlan = await apiMutation(
     page,
     "post",
-    `/api/v1/governance/continuity/plans/${plan.id}/return/`,
+    `/api/v1/management/continuity/plans/${plan.id}/return/`,
     { reason: "Detalhar a ordem de recuperação das dependências." },
   );
   expect(returnedPlan.status).toBe("RETURNED");
@@ -349,7 +349,7 @@ test("continuity supports return and segregated decisions", async ({
   await apiMutation(
     page,
     "post",
-    `/api/v1/governance/continuity/plans/${plan.id}/submit/`,
+    `/api/v1/management/continuity/plans/${plan.id}/submit/`,
     {
       reviewer: seedPlan.reviewer,
     },
@@ -359,7 +359,7 @@ test("continuity supports return and segregated decisions", async ({
   const approvedPlan = await apiMutation(
     page,
     "post",
-    `/api/v1/governance/continuity/plans/${plan.id}/approve/`,
+    `/api/v1/management/continuity/plans/${plan.id}/approve/`,
     {},
   );
   expect(approvedPlan.status).toBe("APPROVED");
@@ -369,7 +369,7 @@ test("continuity supports return and segregated decisions", async ({
 test("changes support return and segregated decisions", async ({ page }) => {
   const suffix = Date.now().toString(36);
   await login(page, "diego.arquiteto");
-  const changes = await apiList(page, "/api/v1/governance/changes/");
+  const changes = await apiList(page, "/api/v1/management/changes/");
   const seedChange = changes.find(
     (item) => item.external_reference === "CHG-ACE-002",
   );
@@ -379,7 +379,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
   const change = await apiMutation(
     page,
     "post",
-    "/api/v1/governance/changes/",
+    "/api/v1/management/changes/",
     {
       external_reference: `PW-CHG-${suffix}`,
       title: "Mudança operacional criada pelo Playwright",
@@ -401,7 +401,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
   await apiMutation(
     page,
     "post",
-    `/api/v1/governance/changes/${change.id}/submit/`,
+    `/api/v1/management/changes/${change.id}/submit/`,
     {
       reviewer: seedChange.decision_reviewer,
     },
@@ -411,7 +411,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
   const returnedChange = await apiMutation(
     page,
     "post",
-    `/api/v1/governance/changes/${change.id}/return/`,
+    `/api/v1/management/changes/${change.id}/return/`,
     { reason: "Explicitar a verificação pós-mudança." },
   );
   expect(returnedChange.status).toBe("RETURNED");
@@ -420,7 +420,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
   await apiMutation(
     page,
     "post",
-    `/api/v1/governance/changes/${change.id}/submit/`,
+    `/api/v1/management/changes/${change.id}/submit/`,
     {
       reviewer: seedChange.decision_reviewer,
     },
@@ -430,7 +430,7 @@ test("changes support return and segregated decisions", async ({ page }) => {
   const approvedChange = await apiMutation(
     page,
     "post",
-    `/api/v1/governance/changes/${change.id}/approve/`,
+    `/api/v1/management/changes/${change.id}/approve/`,
     { notes: "Janela, impacto e reversão validados pela governança." },
   );
   expect(approvedChange.status).toBe("APPROVED");
@@ -443,12 +443,12 @@ test("first and second lines complete an SCF campaign with intermediate return",
   await login(page, "bruno.governanca");
   const seedAssessments = await apiList(
     page,
-    "/api/v1/compliance/assessments/",
+    "/api/v1/management/compliance/assessments/",
   );
   const seedAssessment = seedAssessments.find(
     (item) => item.risks.length > 0,
   );
-  const campaigns = await apiList(page, "/api/v1/compliance/campaigns/");
+  const campaigns = await apiList(page, "/api/v1/management/compliance/campaigns/");
   const seedCampaign = campaigns.find(
     (item) => item.id === seedAssessment?.campaign,
   );
@@ -457,7 +457,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   const campaign = await apiMutation(
     page,
     "post",
-    "/api/v1/compliance/campaigns/",
+    "/api/v1/management/compliance/campaigns/",
     {
       program: seedCampaign.program,
       name: `[PW] Campanha SCF ${suffix}`,
@@ -468,7 +468,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     },
     201,
   );
-  const assessments = await apiList(page, "/api/v1/compliance/assessments/");
+  const assessments = await apiList(page, "/api/v1/management/compliance/assessments/");
   const assessment = assessments.find((item) => item.campaign === campaign.id);
   expect(assessment).toBeTruthy();
 
@@ -477,7 +477,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   const inProgress = await apiMutation(
     page,
     "patch",
-    `/api/v1/compliance/assessments/${assessment.id}/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/`,
     {
       result: "NAO_CONFORME",
       actual_maturity: 1,
@@ -489,7 +489,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
     await apiMutation(
       page,
       "patch",
-      `/api/v1/compliance/test-executions/${execution.id}/`,
+      `/api/v1/management/compliance/test-executions/${execution.id}/`,
       {
         result: "FAIL",
         notes: "A amostra do Playwright identificou uma falha controlada.",
@@ -497,17 +497,17 @@ test("first and second lines complete an SCF campaign with intermediate return",
     );
   }
   expect(seedAssessment.risks.length).toBeGreaterThan(0);
-  await apiMutation(page, "patch", `/api/v1/compliance/assessments/${assessment.id}/`, { risks: seedAssessment.risks });
+  await apiMutation(page, "patch", `/api/v1/management/compliance/assessments/${assessment.id}/`, { risks: seedAssessment.risks });
   const submitted = await apiMutation(
     page,
     "post",
-    `/api/v1/compliance/assessments/${assessment.id}/submit/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/submit/`,
     {},
   );
   expect(submitted.state).toBe("SUBMETIDA");
   const csrf = await csrfToken(page);
   const selfApproval = await page.request.post(
-    `/api/v1/compliance/assessments/${assessment.id}/approve/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
     {
       data: { notes: "Tentativa deliberada de autoaprovação." },
       headers: { "X-CSRFToken": csrf },
@@ -520,7 +520,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   const returned = await apiMutation(
     page,
     "post",
-    `/api/v1/compliance/assessments/${assessment.id}/return/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/return/`,
     { notes: "Complementar a justificativa da amostra." },
   );
   expect(returned.state).toBe("DEVOLVIDA");
@@ -529,7 +529,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   await apiMutation(
     page,
     "post",
-    `/api/v1/compliance/assessments/${assessment.id}/submit/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/submit/`,
     {},
   );
   await resetSession(page);
@@ -537,7 +537,7 @@ test("first and second lines complete an SCF campaign with intermediate return",
   const approved = await apiMutation(
     page,
     "post",
-    `/api/v1/compliance/assessments/${assessment.id}/approve/`,
+    `/api/v1/management/compliance/assessments/${assessment.id}/approve/`,
     { notes: "Não conformidade confirmada e encaminhada para tratamento." },
   );
   expect(approved.state).toBe("APROVADA");
@@ -547,21 +547,21 @@ test("second line, inspectors, and auditors view results and private attachments
   page,
 }) => {
   await login(page, "carla.conformidade");
-  await page.goto("/management/compliance/assessments/");
+  await page.goto("/manage/management/compliance/assessments/");
   await expect(
     page.getByText("Não conforme", { exact: false }).first(),
   ).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Aprovada", exact: true }).first(),
   ).toBeVisible();
-  await page.goto("/management/compliance/evidence/?q=Control+sample+record");
+  await page.goto("/manage/management/compliance/evidence/?q=Control+sample+record");
   await expect(page.getByRole("table").getByText("Control sample record", { exact: true })).toBeVisible();
-  await page.goto("/management/compliance/audit-reports/?q=REL-EXT-ACE-01");
+  await page.goto("/manage/management/compliance/audit-reports/?q=REL-EXT-ACE-01");
   await expect(page.getByRole("table").getByRole("link", { name: /^REL-EXT-ACE-01 —/ })).toBeVisible();
 
   await resetSession(page);
   await login(page, "elena.contratos");
-  await page.goto("/management/contracts/");
+  await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("link", { name: /ACE-001/ }).click();
   await expect(
     page.getByText("Monthly availability report"),

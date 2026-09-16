@@ -222,7 +222,7 @@ def test_compliance_closure_api_rejects_nontext_reasons(client, catalog_factory,
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="REASON", name="Justificativa de encerramento")
     target = program
-    url = f"/api/v1/compliance/programs/{program.pk}/archive/"
+    url = f"/api/v1/management/compliance/programs/{program.pk}/archive/"
     if kind == "campaign":
         release, control, _ = catalog_factory()
         baseline, _ = configured_baseline(program, release, control, manager)
@@ -235,7 +235,7 @@ def test_compliance_closure_api_rejects_nontext_reasons(client, catalog_factory,
             status=CampaignStatus.ACTIVE,
             created_by=manager,
         )
-        url = f"/api/v1/compliance/campaigns/{target.pk}/cancel/"
+        url = f"/api/v1/management/compliance/campaigns/{target.pk}/cancel/"
     initial_status = target.status
     client.force_login(manager)
     for value in (None, [], {}):
@@ -256,7 +256,7 @@ def test_program_api_cannot_move_draft_outside_management_scope(
     client.force_login(manager)
     changes = {"unit": str(other_unit.pk)} if destination == "other_unit" else {"unit": None, "parent": None}
     response = client.patch(
-        f"/api/v1/compliance/programs/{program.pk}/", changes, content_type="application/json"
+        f"/api/v1/management/compliance/programs/{program.pk}/", changes, content_type="application/json"
     )
     assert response.status_code == 403
     program.refresh_from_db()
@@ -271,7 +271,7 @@ def test_program_api_cannot_move_draft_outside_management_scope(
 )
 def test_catalog_filters_reject_malformed_identifiers(client, user_factory, endpoint, parameter):
     client.force_login(user_factory(role=Role.VIEWER))
-    response = client.get(f"/api/v1/compliance/{endpoint}/", {parameter: "invalid-uuid"})
+    response = client.get(f"/api/v1/management/compliance/{endpoint}/", {parameter: "invalid-uuid"})
     assert response.status_code == 400
 
 
@@ -280,7 +280,7 @@ def test_baseline_adoption_rejects_invalid_identifier_without_creating_revision(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="ADOPT", name="Adotar catálogo")
     client.force_login(manager)
-    response = client.post(f"/api/v1/compliance/programs/{program.pk}/adopt/", {"release": "invalid"})
+    response = client.post(f"/api/v1/management/compliance/programs/{program.pk}/adopt/", {"release": "invalid"})
     assert response.status_code == 400
     assert not program.baselines.exists()
 
@@ -295,7 +295,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
     program = ComplianceProgram.objects.create(code="API-JOURNEY", name="Ciclo completo")
     baseline, item = configured_baseline(program, release, control, manager)
     client.force_login(manager)
-    base = "/api/v1/compliance/"
+    base = "/api/v1/management/compliance/"
     plan_execution(baseline=baseline)
     assert client.post(base + f"baselines/{baseline.pk}/activate/").status_code == 200
     prepare_procedures(program)
@@ -498,7 +498,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
 
     client.force_login(manager)
     response = client.patch(
-        f"/api/v1/compliance/test-executions/{test_run.pk}/",
+        f"/api/v1/management/compliance/test-executions/{test_run.pk}/",
         {"notes": "Tentativa pela API"},
         content_type="application/json",
     )
@@ -654,12 +654,12 @@ def test_campaign_api_requires_explicit_controls_from_the_active_baseline(
     }
 
     missing = client.post(
-        "/api/v1/compliance/campaigns/",
+        "/api/v1/management/compliance/campaigns/",
         payload,
         content_type="application/json",
     )
     valid = client.post(
-        "/api/v1/compliance/campaigns/",
+        "/api/v1/management/compliance/campaigns/",
         {**payload, "controls": [str(item.pk)]},
         content_type="application/json",
     )
@@ -726,7 +726,7 @@ def test_campaign_rejects_mixed_local_and_central_control_selection(
 
     client.force_login(manager)
     response = client.post(
-        "/api/v1/compliance/campaigns/",
+        "/api/v1/management/compliance/campaigns/",
         {
             "program": str(program.pk),
             "name": campaign_args["name"],
@@ -2001,9 +2001,9 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     # Independent auditors hold the assurance-read capability: read-only access.
     assert 'href="?tab=compliance"' in management_response.content.decode()
     assert client.get(reverse("management:dashboard") + "?tab=compliance").status_code == 200
-    assert client.get("/api/v1/compliance/audit-reports/").status_code == 200
+    assert client.get("/api/v1/management/compliance/audit-reports/").status_code == 200
     engagement_attempt = client.post(
-        "/api/v1/compliance/external-audits/",
+        "/api/v1/management/compliance/external-audits/",
         {
             "program": str(program.pk),
             "reference": "AUD-API-AUDITOR",
@@ -2018,7 +2018,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     client.force_login(second_line)
     with override_settings(MEDIA_ROOT=tmp_path):
         engagement_response = client.post(
-            "/api/v1/compliance/external-audits/",
+            "/api/v1/management/compliance/external-audits/",
             {
                 "program": str(program.pk),
                 "reference": "AUD-API-01",
@@ -2031,7 +2031,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert engagement_response.status_code == 201
         engagement_id = engagement_response.json()["id"]
         diligence_response = client.post(
-            "/api/v1/compliance/audit-diligences/",
+            "/api/v1/management/compliance/audit-diligences/",
             {
                 "engagement": engagement_id,
                 "reference": "DIL-API-01",
@@ -2045,7 +2045,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert diligence_response.status_code == 201
         assert diligence_response.json()["engagement"] == engagement_id
         response = client.post(
-            "/api/v1/compliance/audit-reports/",
+            "/api/v1/management/compliance/audit-reports/",
             {
                 "engagement": engagement_id,
                 "reference": "RAI-API-01",
@@ -2063,7 +2063,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert response.status_code == 201
         report_id = response.json()["id"]
         response = client.post(
-            f"/api/v1/compliance/audit-reports/{report_id}/findings/",
+            f"/api/v1/management/compliance/audit-reports/{report_id}/findings/",
             {
                 "reference": "ACH-AUDIT-01",
                 "title": "Achado indevidamente atribuído à AUDIT",
@@ -2076,7 +2076,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         )
         assert response.status_code == 400
         response = client.post(
-            f"/api/v1/compliance/audit-reports/{report_id}/findings/",
+            f"/api/v1/management/compliance/audit-reports/{report_id}/findings/",
             {
                 "reference": "ACH-API-01",
                 "title": "Achado pela API",
@@ -2100,7 +2100,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
             due_date=visible_finding.remediation_due_date,
         )
         sibling_response = client.post(
-            f"/api/v1/compliance/audit-reports/{report_id}/findings/",
+            f"/api/v1/management/compliance/audit-reports/{report_id}/findings/",
             {
                 "reference": "ACH-CONFIDENCIAL",
                 "title": "Achado reservado a outra equipe",
@@ -2134,7 +2134,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
             next_review=timezone.localdate() + timedelta(days=30),
         )
         inconsistent_risk_response = client.patch(
-            f"/api/v1/compliance/findings/{visible_finding.pk}/",
+            f"/api/v1/management/compliance/findings/{visible_finding.pk}/",
             {
                 "risk_disposition": RiskDisposition.NOT_APPLICABLE,
                 "risk_justification": "Justificativa incompatível com o vínculo.",
@@ -2146,7 +2146,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert "risk_disposition" in inconsistent_risk_response.json()["error"]["detail"]
 
         client.force_login(action_owner)
-        scoped_children = client.get(f"/api/v1/compliance/audit-reports/{report_id}/findings/")
+        scoped_children = client.get(f"/api/v1/management/compliance/audit-reports/{report_id}/findings/")
         assert scoped_children.status_code == 200
         assert {item["id"] for item in scoped_children.json()} == {
             str(visible_finding.pk),
@@ -2157,7 +2157,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert "Achado pela API" in report_detail.content.decode()
         assert "Achado reservado a outra equipe" in report_detail.content.decode()
         assert client.get(reverse("compliance:external-report-download", args=[report_id])).status_code == 403
-        assert client.get(f"/api/v1/compliance/audit-reports/{report_id}/download/").status_code == 403
+        assert client.get(f"/api/v1/management/compliance/audit-reports/{report_id}/download/").status_code == 403
         engagement_detail = client.get(
             reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
         )
@@ -2174,7 +2174,7 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert listed_engagement.reports.count() == 1
 
         client.force_login(second_line)
-        response = client.post(f"/api/v1/compliance/external-audits/{engagement_id}/close/")
+        response = client.post(f"/api/v1/management/compliance/external-audits/{engagement_id}/close/")
         assert response.status_code == 400
 
 
@@ -2666,7 +2666,7 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     body = response.content.decode()
     assert body.index("Conformidade") < body.index("Riscos")
     assert body.count('class="ui-table-scroll dashboard-summary-table"') == 2
-    api_response = client.get("/api/v1/compliance/catalogs/")
+    api_response = client.get("/api/v1/management/compliance/catalogs/")
     assert api_response.status_code == 200
 
 
@@ -2851,14 +2851,14 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     )
 
     client.force_login(viewer)
-    listed = client.get("/api/v1/compliance/programs/")
+    listed = client.get("/api/v1/management/compliance/programs/")
     assert listed.status_code == 200
     assert {item["id"] for item in listed.json()["results"]} == {str(local.pk)}
-    assert client.get(f"/api/v1/compliance/programs/{other.pk}/").status_code == 404
-    assert client.delete(f"/api/v1/compliance/programs/{local.pk}/").status_code == 403
+    assert client.get(f"/api/v1/management/compliance/programs/{other.pk}/").status_code == 404
+    assert client.delete(f"/api/v1/management/compliance/programs/{local.pk}/").status_code == 403
 
     client.force_login(unrelated)
-    assert client.get("/api/v1/compliance/catalogs/").status_code == 403
+    assert client.get("/api/v1/management/compliance/catalogs/").status_code == 403
 
     baseline, _ = create_next_baseline(local, release, manager, parent_revision=parent)
     item = baseline.controls.get()
@@ -2888,7 +2888,7 @@ def test_api_enforces_unit_scope_assignment_access_and_viewer_read_only(
     )
     assessment = campaign.assessments.get()
     client.force_login(unrelated)
-    response = client.get("/api/v1/compliance/assessments/")
+    response = client.get("/api/v1/management/compliance/assessments/")
     assert response.status_code == 200
     assert [entry["id"] for entry in response.json()["results"]] == [str(assessment.pk)]
 
@@ -2931,7 +2931,7 @@ def test_report_download_is_audited_for_web_and_api(tmp_path, client, user_facto
         client.force_login(manager)
         web_response = client.get(reverse("compliance:report-download", args=[report.pk]))
         assert web_response.status_code == 200
-        api_response = client.get(f"/api/v1/compliance/reports/{report.pk}/download/")
+        api_response = client.get(f"/api/v1/management/compliance/reports/{report.pk}/download/")
         assert api_response.status_code == 200
 
     assert set(

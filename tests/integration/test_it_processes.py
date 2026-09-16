@@ -111,7 +111,7 @@ def test_apqc_api_mapping_and_parent_updates(client, unit, user_factory):
     parent = make_process(unit, owner, classification_level="PROCESS_GROUP")
     process = make_process(unit, owner, code="MAPPED", parent=parent)
     client.force_login(owner)
-    url = f"/api/v1/processes/{process.pk}/"
+    url = f"/api/v1/portfolio/processes/{process.pk}/"
     for data, field in [
         ({"apqc_edition": "Cross-Industry"}, "apqc_version"),
         (
@@ -152,7 +152,7 @@ def test_apqc_api_mapping_and_parent_updates(client, unit, user_factory):
     assert process.parent_id == parent.pk
     for level in ["", "PROCESS"]:
         response = client.patch(
-            f"/api/v1/processes/{parent.pk}/",
+            f"/api/v1/portfolio/processes/{parent.pk}/",
             {"classification_level": level},
             content_type="application/json",
         )
@@ -357,14 +357,14 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
         "services": [str(service.pk)],
     }
     client.force_login(architect)
-    assert client.post("/api/v1/processes/", payload, content_type="application/json").status_code == 403
+    assert client.post("/api/v1/portfolio/processes/", payload, content_type="application/json").status_code == 403
 
     other_assignment = RoleAssignment.objects.create(
         user=architect,
         role=Role.SERVICE_ARCHITECT,
         unit=other_unit,
     )
-    response = client.post("/api/v1/processes/", payload, content_type="application/json")
+    response = client.post("/api/v1/portfolio/processes/", payload, content_type="application/json")
     assert response.status_code == 201, response.json()
     process = ITProcess.objects.get(code="PRC-API")
     assert response.json()["services"] == [str(service.pk)]
@@ -372,7 +372,7 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
 
     other_assignment.delete()
     response = client.patch(
-        f"/api/v1/processes/{process.pk}/",
+        f"/api/v1/portfolio/processes/{process.pk}/",
         {"services": []},
         content_type="application/json",
     )
@@ -400,7 +400,7 @@ def test_process_api_rejects_unit_move_that_would_orphan_subprocesses(client, un
 
     client.force_login(architect)
     response = client.patch(
-        f"/api/v1/processes/{parent.pk}/",
+        f"/api/v1/portfolio/processes/{parent.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -423,6 +423,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     assert response.status_code == 200
     expected_navigation_order = (
         ">Visão geral<",
+        ">Tarefas<",
         '<span class="sidebar-label">Governança</span>',
         ">Documentos direcionadores<",
         ">Planejamento de TI<",
@@ -448,6 +449,8 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     management_start = content.index('<span class="sidebar-label">Gestão</span>')
     portfolio_start = content.index('<span class="sidebar-label">Portfólio</span>')
     assert ">Topologia e impacto<" in content[management_start:portfolio_start]
+    assert ">Tarefas<" not in content[management_start:portfolio_start]
+    assert ">Tarefas<" in content[:management_start]
 
     service = Service.objects.create(
         name="Central de serviços",
@@ -769,7 +772,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
 
     objective_api = client.get(f"/api/v1/governance/planning/ict-objectives/{objective.pk}/")
     removed_objective_api = client.get(f"/api/v1/governance/objectives/{objective.pk}/")
-    risk_api = client.get(f"/api/v1/governance/risks/{risk.pk}/")
+    risk_api = client.get(f"/api/v1/management/risks/{risk.pk}/")
     assert objective_api.status_code == 200
     assert removed_objective_api.status_code == 404
     assert risk_api.status_code == 200

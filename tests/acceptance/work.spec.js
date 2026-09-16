@@ -7,7 +7,7 @@ test("projects and tasks integrate navigation, filters, and work queues", async 
 }) => {
   await login(page, "operator.local");
 
-  let response = await page.goto("/management/tasks/");
+  let response = await page.goto("/manage/tasks/");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Tarefas", exact: true })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Caixas de tarefas" });
@@ -26,12 +26,12 @@ test("projects and tasks integrate navigation, filters, and work queues", async 
     /active/,
   );
 
-  response = await page.goto("/management/projects/");
+  response = await page.goto("/manage/portfolio/projects/");
   expect(response.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Projetos", exact: true })).toBeVisible();
   await expect(page.getByRole("form", { name: "Filtrar projetos" })).toBeVisible();
 
-  response = await page.goto("/management/pendencias/");
+  response = await page.goto("/manage/pendencias/");
   expect(response.status()).toBe(404);
 });
 
@@ -66,7 +66,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   expect(actionsResponse.status()).toBe(200);
   const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
   expect(action).toBeTruthy();
-  await page.goto("/management/projects/create/");
+  await page.goto("/manage/portfolio/projects/create/");
   await page.getByLabel(/Código/).fill(`REV-${suffix}`);
   await page.getByLabel(/Título/).fill(projectTitle);
   await page.getByLabel(/Descrição/).fill("Entrega com aceite verificado.");
@@ -83,7 +83,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
   await resetSession(page);
   await login(page, "bruno.governanca");
-  const linkResponse = await page.goto(`/management/governance/planning/actions/${action.id}/projects/`);
+  const linkResponse = await page.goto(`/manage/governance/planning/actions/${action.id}/projects/`);
   expect(linkResponse.status()).toBe(200);
   await page.locator('select[name="project"]').selectOption(projectId);
   await page.getByRole("button", { name: "Vincular projeto", exact: true }).click();

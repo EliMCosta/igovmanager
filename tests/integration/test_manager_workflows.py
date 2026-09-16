@@ -292,7 +292,7 @@ def test_review_api_validates_reviewer_and_return_reason(review_case, contract, 
         recommendation="ACCEPT_WITH_DEDUCTION",
     )
     review.measurements.add(measurement)
-    url = f"/api/v1/contract-performance-reviews/{review.pk}/"
+    url = f"/api/v1/portfolio/contract-performance-reviews/{review.pk}/"
     client.force_login(inspector)
     for value in ("invalid-user", 10**80, [], {}, None):
         response = client.post(url + "submit/", {"reviewer": value}, content_type="application/json")
@@ -465,7 +465,7 @@ def test_approved_change_can_be_cancelled_or_replanned(client, unit, user_factor
     url = (
         reverse("management:change-close", args=[change.pk, outcome])
         if channel == "ui"
-        else f"/api/v1/governance/changes/{change.pk}/{'cancel' if outcome == 'cancelled' else 'replan'}/"
+        else f"/api/v1/management/changes/{change.pk}/{'cancel' if outcome == 'cancelled' else 'replan'}/"
     )
     field = "notes" if channel == "ui" else "reason"
     assert client.post(url, {field: ""}).status_code == (302 if channel == "ui" else 400)

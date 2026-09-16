@@ -11,20 +11,20 @@ test('service governance preserves approval and verifies effectiveness', async (
   await page.context().addCookies([{name:'django_language', value:'en', url:process.env.ACCEPTANCE_BASE_URL}]);
   const errors=[];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`/management/service-management/policies/${fixture.policy}/`);
+  await page.goto(`/manage/management/service-management/policies/${fixture.policy}/`);
   await expect(page.getByRole('heading', {name:'Routine maintenance', exact:true})).toBeVisible();
   await expect(page.getByRole('link', {name:'Edit', exact:true})).toHaveCount(0);
   await expect(page.getByRole('button', {name:'Revoke policy'})).toBeVisible();
   for (const width of [1280,768,390]) {
     await page.setViewportSize({width,height:900});
-    await page.goto('/management/service-management/');
+    await page.goto('/manage/management/service-management/');
     await expect(page.locator('main')).toContainText('Service outcomes');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     const accessibility = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
     expect(accessibility.violations).toEqual([]);
     await page.screenshot({path:test.info().outputPath(`service-governance-${width}.png`), fullPage:true});
   }
-  await page.goto(`/management/service-management/improvements/${fixture.improvement}/`);
+  await page.goto(`/manage/management/service-management/improvements/${fixture.improvement}/`);
   await page.getByLabel('Reason and evidence').fill('The measured response remains above the target.');
   await page.getByLabel('Result', {exact:false}).selectOption('false');
   await page.getByRole('button', {name:'Verify effectiveness'}).focus();

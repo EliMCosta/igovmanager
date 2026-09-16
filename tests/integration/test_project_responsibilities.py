@@ -46,7 +46,7 @@ def test_project_roles_in_service_form_and_api(client, project_values, approach,
     form = ProjectForm(data=payload)
     assert form.is_valid() is valid, form.errors
     client.force_login(values["actor"])
-    response = client.post("/api/v1/projects/", payload)
+    response = client.post("/api/v1/portfolio/projects/", payload)
     assert response.status_code == (201 if valid else 400), response.content
     values["code"] = "SERVICE-ROLES"
     if valid:
@@ -97,7 +97,7 @@ def test_product_manager_participation_follows_portfolio(project_values, user_fa
 def test_changing_approach_requires_matching_role(client, project_values):
     project = create_project(**project_values)
     client.force_login(project_values["actor"])
-    url = f"/api/v1/projects/{project.pk}/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/"
     response = client.patch(url, {"approach": "SCRUM"}, content_type="application/json")
     assert response.status_code == 400
     project.refresh_from_db()
@@ -171,7 +171,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         client.force_login(user)
         assert (
             client.patch(
-                f"/api/v1/projects/{project.pk}/",
+                f"/api/v1/portfolio/projects/{project.pk}/",
                 {"title": f"Atualizado por {user.pk}"},
                 content_type="application/json",
             ).status_code
@@ -184,7 +184,7 @@ def test_project_management_is_limited_to_creator_or_principal(client, user_fact
         client.force_login(user)
         assert (
             client.patch(
-                f"/api/v1/projects/{project.pk}/",
+                f"/api/v1/portfolio/projects/{project.pk}/",
                 {"title": "Alteração indevida"},
                 content_type="application/json",
             ).status_code

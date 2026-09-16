@@ -34,9 +34,9 @@ test('catalog items own their version navigation and the global index is read-on
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/records/versions/${fixture.version}/`));
   await expect(page.locator('[data-context-tabs] [aria-current="page"]')).toHaveText('Versões');
-  await page.locator(`main a[href="/management/releases/records/releases/${fixture.release}/"]`).click();
+  await page.locator(`main a[href="/manage/management/releases/records/releases/${fixture.release}/"]`).click();
   await expect(page).toHaveURL(new RegExp(`/records/releases/${fixture.release}/`));
-  await page.goto('/management/releases/catalog/versions/');
+  await page.goto('/manage/management/releases/catalog/versions/');
   await expect(page.getByRole('heading', {name: 'Todas as versões', exact: true})).toBeVisible();
   await expect(page.getByRole('link', {name: 'Nova versão', exact: true})).toHaveCount(0);
   const accessibility = await new AxeBuilder({page}).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();

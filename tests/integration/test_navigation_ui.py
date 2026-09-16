@@ -16,7 +16,9 @@ from core.models import AccessRole, Capability, Role, RoleAssignment
 from core.navigation import (
     NAVIGABLE_LIST_DESTINATIONS,
     ROUTES,
+    command_palette_destinations,
     management_navigation_state,
+    pinned_navigation,
     sidebar_navigation,
 )
 from governance.models import GovernanceSettings
@@ -51,6 +53,11 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
     context.update(extra or {})
     context["management_navigation"] = management_navigation_state(
         request,
+        compliance_access=context["show_compliance_navigation"],
+    )
+    context["management_pinned"] = pinned_navigation(
+        context["management_navigation"],
+        global_capabilities=context.get("global_capabilities", ()),
         compliance_access=context["show_compliance_navigation"],
     )
     context["management_sidebar"] = sidebar_navigation(
@@ -280,6 +287,8 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
 def test_management_sections_are_collapsible_and_keep_the_existing_order():
     sidebar = _sidebar(_render_management_base("management:dashboard"))
     labels = (
+        ">Visão geral<",
+        ">Tarefas<",
         '<span class="sidebar-label">Governança</span>',
         '<span class="sidebar-label">Gestão</span>',
         '<span class="sidebar-label">Portfólio</span>',
@@ -291,6 +300,42 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     assert 'name="management-sections"' not in sidebar
     assert sidebar.count('<details class="sidebar-section') == 4
     assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 0
+    management = sidebar[
+        sidebar.index('<span class="sidebar-label">Gestão</span>') : sidebar.index(
+            '<span class="sidebar-label">Portfólio</span>'
+        )
+    ]
+    assert ">Tarefas<" not in management
+    nav = sidebar[sidebar.index("<nav ") : sidebar.index('<details class="sidebar-section')]
+    assert f'href="{reverse("management:task-list")}">\n          <svg class="icon"' in nav
+    assert "#inbox" in nav
+    state = {"item": "dashboard", "area": "", "section": ""}
+    pinned = pinned_navigation(state, global_capabilities=(), compliance_access=True)
+    destinations = command_palette_destinations(
+        sidebar_navigation(state, global_capabilities=(), compliance_access=True),
+        show_settings=False,
+        pinned=pinned,
+    )
+    assert [entry["label"] for entry in destinations[:2]] == ["Visão geral", "Tarefas"]
+    assert destinations[1]["section"] == ""
+    assert destinations[1]["url"] == reverse("management:task-list")
+
+
+def test_task_pages_keep_tasks_pinned_and_leave_management_collapsed():
+    request = RequestFactory().get(reverse("management:task-list"))
+    request.resolver_match = resolve(request.path)
+    assert management_navigation_state(request)["section"] == "management"
+    body = _render_management_base("management:task-list")
+    sidebar = _sidebar(body)
+    breadcrumbs = _breadcrumbs(body)
+
+    assert sidebar.count('aria-current="page"') == 1
+    assert (f'<a class="active" aria-current="page" href="{reverse("management:task-list")}">') in sidebar
+    assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 0
+    assert 'class="sidebar-section current-branch"' not in sidebar
+    assert "<span>Gestão</span>" not in breadcrumbs
+    assert f'href="{reverse("management:task-list")}">Tarefas</a>' not in breadcrumbs
+    assert '<li aria-current="page">\n        <span>Tarefas</span>' in breadcrumbs
 
 
 @pytest.mark.parametrize(
@@ -1002,14 +1047,14 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
     assert branch.count('aria-current="page"') == 1
     assert f'href="{reverse(route)}"' in branch
     assert "Visão da governança" not in sidebar
-    assert 'href="/management/governance/"' not in sidebar
+    assert 'href="/manage/governance/"' not in sidebar
 
 
 @pytest.mark.django_db
 def test_removed_governance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
-    assert client.get("/management/governance/").status_code == 404
+    assert client.get("/manage/governance/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("management:governance-dashboard")
 
@@ -1018,7 +1063,7 @@ def test_removed_governance_dashboard_address_returns_not_found(client):
 def test_removed_compliance_dashboard_address_returns_not_found(client):
     from django.urls import NoReverseMatch
 
-    assert client.get("/management/compliance/").status_code == 404
+    assert client.get("/manage/management/compliance/").status_code == 404
     with pytest.raises(NoReverseMatch):
         reverse("compliance:compliance-dashboard")
 

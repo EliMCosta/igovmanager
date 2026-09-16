@@ -224,7 +224,12 @@ def _program_for_user(
 
 
 def _assessment_for_user(request, pk):
-    return get_object_or_404(scoped_assessments(request.user), pk=pk)
+    return get_object_or_404(
+        scoped_assessments(request.user).prefetch_related(
+            "evidence__collectedexecutionevidence_set__execution"
+        ),
+        pk=pk,
+    )
 
 
 def _finding_for_user(request, pk):
@@ -240,7 +245,7 @@ def _finding_for_user(request, pk):
         .prefetch_related(
             "risks",
             "actions__owner",
-            "actions__evidence",
+            "actions__evidence__collectedexecutionevidence_set__execution",
             "responses__prepared_by",
             "deadline_extensions__requested_by",
             "deadline_extensions__decided_by",
@@ -1719,6 +1724,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         assessment = (
             ControlAssessment.objects.select_for_update(of=("self", "campaign"))
             .select_related("campaign", "program_control__control")
+            .prefetch_related("evidence__collectedexecutionevidence_set__execution")
             .get(pk=assessment.pk)
         )
     if not can_execute_assessment(request.user, assessment):

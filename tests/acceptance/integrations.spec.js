@@ -58,7 +58,7 @@ test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, an
     await glpi.get("/apirest.php/Contract?range=0-499")
   ).json();
   await login(page, "operator.local");
-  const localResponse = await page.request.get("/api/v1/contracts/");
+  const localResponse = await page.request.get("/api/v1/portfolio/contracts/");
   expect(localResponse.status()).toBe(200);
   const localContract = paginatedResults(await localResponse.json()).find(item => item.number === "ACE-001");
   expect(localContract).toBeTruthy();
@@ -83,7 +83,7 @@ test("GLPI 10 contains synchronized assets, supplier, contract, cost, ticket, an
   }
   await glpi.dispose();
 
-  await page.goto("/management/settings/integrations/");
+  await page.goto("/manage/settings/integrations/");
   await expect(
     page.getByRole("heading", { name: /GLPI 10/ }),
   ).toBeVisible();
@@ -98,7 +98,7 @@ test("Ticket and Change webhooks require signatures, deduplicate, and update map
 }) => {
   await login(page, "operator.local");
   const connectionsResponse = await page.request.get(
-    "/api/v1/integrations/connections/",
+    "/api/v1/settings/integrations/connections/",
   );
   expect(connectionsResponse.status()).toBe(200);
   const connection = paginatedResults(await connectionsResponse.json()).find(
@@ -148,7 +148,7 @@ test("Ticket and Change webhooks require signatures, deduplicate, and update map
   await expect
     .poll(async () => {
       const response = await page.request.get(
-        "/api/v1/integrations/mappings/",
+        "/api/v1/settings/integrations/mappings/",
       );
       const mappings = paginatedResults(await response.json());
       return new Set(mappings.map((item) => item.entity_type));
@@ -170,7 +170,7 @@ test("reconciliation rejects decisions without explicit confirmation", async ({
 }) => {
   await login(page, "operator.local");
   const mappingsResponse = await page.request.get(
-    "/api/v1/integrations/mappings/?state=CONFLICT",
+    "/api/v1/settings/integrations/mappings/?state=CONFLICT",
   );
   expect(mappingsResponse.status()).toBe(200);
   const mappings = paginatedResults(await mappingsResponse.json());
@@ -178,7 +178,7 @@ test("reconciliation rejects decisions without explicit confirmation", async ({
   expect(conflict).toBeTruthy();
   const csrf = await csrfToken(page);
   const response = await page.request.post(
-    `/api/v1/integrations/mappings/${conflict.id}/reconcile/`,
+    `/api/v1/settings/integrations/mappings/${conflict.id}/reconcile/`,
     {
       data: { choice: "external", confirmed: false },
       headers: { "X-CSRFToken": csrf },
@@ -206,11 +206,11 @@ test("notifications reach Mailpit and jobs remain auditable", async ({
   await mailpit.dispose();
 
   await login(page, "operator.local");
-  await page.goto("/management/queue/?q=notification.email&status=");
+  await page.goto("/manage/operation/queue/?q=notification.email&status=");
   await expect(
     page.getByText("notification.email", { exact: false }).first(),
   ).toBeVisible();
-  await page.goto("/management/audit/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
+  await page.goto("/manage/operation/audit/?q=ACCEPTANCE_SYNTHETIC_DATA_LOADED");
   await expect(
     page.getByRole("cell", { name: "ACCEPTANCE_SYNTHETIC_DATA_LOADED", exact: true }),
   ).toBeVisible();

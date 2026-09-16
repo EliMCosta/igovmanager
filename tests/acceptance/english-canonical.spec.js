@@ -1,5 +1,92 @@
 const { test, expect } = require("@playwright/test");
-const { PASSWORD } = require("./helpers");
+const { login, PASSWORD } = require("./helpers");
+
+test("API discovery and resources use the same groups as the pages", async ({ page }) => {
+  await login(page, "operator.local");
+  const index = await page.request.get("/api/v1/");
+  expect(index.status()).toBe(200);
+  const resources = await index.json();
+  for (const path of [
+    "tasks/",
+    "tasks/pool-policies/",
+    "governance/guiding-documents/",
+    "management/compliance/programs/",
+    "management/risks/",
+    "portfolio/services/",
+    "portfolio/projects/",
+    "operation/publications/",
+    "settings/integrations/connections/",
+  ]) {
+    const url = resources[path.slice(0, -1)];
+    expect(new URL(url).pathname).toBe(`/api/v1/${path}`);
+    const response = await page.request.get(url);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/json");
+  }
+  for (const path of ["projects/", "compliance/programs/", "governance/risks/", "integrations/connections/"]) {
+    expect((await page.request.get(`/api/v1/${path}`, { maxRedirects: 0 })).status()).toBe(404);
+  }
+});
+
+test("restricted area follows the grouped hierarchy end to end", async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  const menuToggle = page.getByRole("button", { name: "Abrir menu", exact: true });
+  if (await menuToggle.isVisible()) await menuToggle.click();
+  await expect(page.locator('a[href="/manage/"]')).toBeVisible();
+  await login(page, "operator.local");
+  await page.goto("/manage/?tab=planning");
+  await expect(page).toHaveURL(/\/manage\/overview\/\?tab=planning$/);
+
+  for (const path of [
+    "/manage/tasks/",
+    "/manage/governance/guiding-documents/",
+    "/manage/management/compliance/programs/",
+    "/manage/portfolio/projects/",
+    "/manage/operation/publications/",
+    "/manage/settings/",
+    "/manage/overview/",
+  ]) {
+    const link = page.locator(`#managementSidebar a[href="${path}"]:not(.sidebar-brand)`);
+    const group = link.locator("xpath=ancestor::details");
+    if (await group.count() && await group.getAttribute("open") === null) {
+      await group.locator("summary").click();
+    }
+    await link.click();
+    await expect(page).toHaveURL(new URL(path, page.url()).href);
+    await expect(link).toHaveAttribute("aria-current", "page");
+    if (path !== "/manage/overview/") {
+      await expect(page.locator(".management-breadcrumbs")).toBeVisible();
+    }
+    const links = await page.locator('a[href], form[action]').evaluateAll(elements =>
+      elements.map(element => element.getAttribute("href") || element.getAttribute("action")),
+    );
+    expect(links.filter(url => url.startsWith("/management/"))).toEqual([]);
+  }
+
+  await page.locator('[data-dialog-open="command-palette"]').click();
+  await page.locator("#command-palette-input").fill("Tarefas");
+  await page.locator('#command-palette-results [href="/manage/tasks/"]').click();
+  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
+  await page.screenshot({ path: testInfo.outputPath("manage-hierarchy.png"), fullPage: true });
+
+  for (const path of ["/manage/help/", "/manage/notifications/"]) {
+    expect((await page.goto(path)).status()).toBe(200);
+    await expect(page.locator(".management-breadcrumbs")).toBeVisible();
+  }
+
+  await page.goto("/manage/operation/exports/");
+  const fileLink = page.locator('main a[href^="/manage/operation/exports/"][href$="/download/"]').first();
+  await expect(fileLink).toBeVisible();
+  const downloadReady = page.waitForEvent("download");
+  await fileLink.click();
+  const download = await downloadReady;
+  expect(await download.failure()).toBeNull();
+  expect(download.suggestedFilename()).toBeTruthy();
+
+  const removed = await page.request.get("/management/", { maxRedirects: 0 });
+  expect(removed.status()).toBe(404);
+});
 
 for (const language of ["en", "pt-br", "es"]) {
   test(`English paths remain canonical with the ${language} interface`, async ({ browser, baseURL }, testInfo) => {
@@ -19,9 +106,9 @@ for (const language of ["en", "pt-br", "es"]) {
       await page.locator("[name=username]").fill("admin.local");
       await page.locator("[name=password]").fill(PASSWORD);
       await page.locator(".login-card button[type=submit]").click();
-      await expect(page).toHaveURL(/\/management\/$/);
+      await expect(page).toHaveURL(/\/manage\/overview\/$/);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
-      await expect(page.locator('a[href="/management/settings/"]').first()).toBeAttached();
+      await expect(page.locator('a[href="/manage/settings/"]').first()).toBeAttached();
       expect(await page.locator('a[href^="/gestao/"], form[action^="/conta/"]').count()).toBe(0);
       if (language === "en") {
         await expect(page.locator("main")).not.toContainText("vencida(s)");

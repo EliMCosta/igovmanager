@@ -657,6 +657,8 @@ def decide_exception(
 @transaction.atomic
 def schedule_compliance_work() -> dict:
     today = timezone.localdate()
+    assessment_list_url = reverse("compliance:assessment-list")
+    planning_list_url = reverse("management:planning-list")
     created = 0
     expiring = list(
         ControlException.objects.select_related("requested_by", "program_control__control").filter(
@@ -676,7 +678,7 @@ def schedule_compliance_work() -> dict:
                 value0=f"{exception.program_control.control.code}",
             ),
             message=gettext_lazy("Control's back to demanding an evaluation."),
-            link="/management/compliance/assessments/",
+            link=assessment_list_url,
             severity=NotificationSeverity.WARNING,
         )
     open_diligence_statuses = {
@@ -856,7 +858,7 @@ def schedule_compliance_work() -> dict:
                 key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
                 title=gettext_lazy("Internal evaluation depends on planning"),
                 message=planning_coverage[item.baseline_id],
-                link="/management/governance/planning/",
+                link=planning_list_url,
                 severity=NotificationSeverity.WARNING,
             )
             continue

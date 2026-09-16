@@ -5,7 +5,7 @@ for (const width of [1440, 390]) {
   test(`administrator selects modules and submenus at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page, process.env.MODULE_SETTINGS_ADMIN || "operator.local");
-    await page.goto("/management/settings/modules/");
+    await page.goto("/manage/settings/modules/");
     await expect(page.getByRole("heading", { name: "Módulos e menus", exact: true })).toBeVisible();
     const original = await page.locator("[data-module-key]").evaluateAll((inputs) =>
       inputs.filter((input) => input.checked).map((input) => input.value),
@@ -42,15 +42,15 @@ for (const width of [1440, 390]) {
       await checkbox("compliance-programs").uncheck();
       await checkbox("compliance-campaigns").uncheck();
       await save();
-      expect((await page.request.get("/api/v1/services/")).status()).toBe(403);
-      expect((await page.goto("/management/services/")).status()).toBe(403);
-      expect((await page.goto("/management/compliance/assessments/")).status()).toBe(200);
-      await expect(page.locator('.sidebar a[href="/management/services/"]')).toHaveCount(0);
-      await expect(page.locator('.sidebar a[href="/management/compliance/assessments/"]')).toHaveCount(1);
-      await expect(page.locator('.module-navigation a[href="/management/compliance/campaigns/"]')).toHaveCount(0);
+      expect((await page.request.get("/api/v1/portfolio/services/")).status()).toBe(403);
+      expect((await page.goto("/manage/portfolio/services/")).status()).toBe(403);
+      expect((await page.goto("/manage/management/compliance/assessments/")).status()).toBe(200);
+      await expect(page.locator('.sidebar a[href="/manage/portfolio/services/"]')).toHaveCount(0);
+      await expect(page.locator('.sidebar a[href="/manage/management/compliance/assessments/"]')).toHaveCount(1);
+      await expect(page.locator('.module-navigation a[href="/manage/management/compliance/campaigns/"]')).toHaveCount(0);
       await expect(page.locator(width < 600 ? ".module-navigation-mobile" : ".module-navigation-desktop")).toBeVisible();
     } finally {
-      await page.goto("/management/settings/modules/");
+      await page.goto("/manage/settings/modules/");
       await page.locator("[data-module-key]").evaluateAll((inputs, selected) => {
         for (const input of inputs) input.checked = selected.includes(input.value);
         inputs[0].dispatchEvent(new Event("change", { bubbles: true }));

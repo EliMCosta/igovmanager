@@ -28,7 +28,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
     await page.locator('#id_code').fill('UI-PDTI-PROJECT');
     await page.getByRole('button', {name:'Criar e vincular projeto', exact:true}).click();
-    await expect(page).toHaveURL(/\/management\/projects\/[a-f0-9-]+\/$/);
+    await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/$/);
     await page.goto(portfolioURL);
     await page.getByRole('link', {name:'Lista', exact:true}).click();
     await expect(page.locator('[aria-label="Resumo executivo"] strong').first()).toHaveText('1');

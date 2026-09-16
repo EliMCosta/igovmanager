@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
@@ -1448,6 +1449,19 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Evidence artifact")
         verbose_name_plural = gettext_lazy("Evidence artifacts")
         ordering = ["-created_at"]
+
+    @property
+    def access_url(self) -> str:
+        """Current destination, separate from the original URL covered by sha256."""
+        if self.kind != EvidenceKind.LINK:
+            return ""
+        collected = next(iter(self.collectedexecutionevidence_set.all()), None)
+        if collected is not None:
+            return reverse(
+                "management:release-record",
+                kwargs={"kind": "stages", "pk": collected.execution.stage_id},
+            )
+        return self.url
 
     def clean(self) -> None:
         if self.kind == EvidenceKind.FILE and not self.file:

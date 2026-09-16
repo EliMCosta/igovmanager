@@ -167,7 +167,7 @@ def test_rasci_is_scoped_hashed_immutable_and_copied(client, unit, other_unit, u
         responsibility=ResponsibilityKind.RESPONSIBLE,
     )
     protected_update = client.patch(
-        f"/api/v1/compliance/responsibilities/{owner_responsibility.pk}/",
+        f"/api/v1/management/compliance/responsibilities/{owner_responsibility.pk}/",
         {"responsibility": ResponsibilityKind.CONSULTED},
         content_type="application/json",
     )
@@ -369,7 +369,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     api_document = client.get(f"/api/v1/governance/guiding-documents/{document.pk}/")
     assert api_document.status_code == 200
     assert api_document.json()["current_status"] == GuidingDocumentRevisionState.APPROVED
-    api_requirements = client.get("/api/v1/compliance/baseline-requirements/")
+    api_requirements = client.get("/api/v1/management/compliance/baseline-requirements/")
     assert api_requirements.status_code == 200
     assert api_requirements.json()["results"][0]["content_hash"] == first.content_hash
 
@@ -583,11 +583,11 @@ def test_new_guiding_document_and_oetic_routes_replace_legacy_routes(
     assert client.get("/api/v1/governance/planning/ict-objectives/").status_code == 200
 
     for legacy_url in (
-        "/management/governance/normativos/",
+        "/manage/governance/normativos/",
         "/normativos/",
         "/api/v1/governance/normativos/",
         "/api/v1/governance/normativos-revisoes/",
-        "/management/governance/planning/objectives/",
+        "/manage/governance/planning/objectives/",
     ):
         assert client.get(legacy_url).status_code == 404, legacy_url
 
@@ -1248,7 +1248,7 @@ def test_baseline_requirement_api_requires_source_revision(client, user_factory)
         },
     ):
         response = client.post(
-            "/api/v1/compliance/baseline-requirements/",
+            "/api/v1/management/compliance/baseline-requirements/",
             payload,
             content_type="application/json",
         )
@@ -1274,7 +1274,7 @@ def test_institutional_governance_body_api_updates_remain_scoped(
 
     client.force_login(global_manager)
     updated = client.patch(
-        f"/api/v1/governance/bodies/{body.pk}/",
+        f"/api/v1/governance/organization/bodies/{body.pk}/",
         {"name": "Comitê Institucional"},
         content_type="application/json",
     )
@@ -1291,7 +1291,7 @@ def test_institutional_governance_body_api_updates_remain_scoped(
     )
     client.force_login(local_manager)
     promoted = client.patch(
-        f"/api/v1/governance/bodies/{local_body.pk}/",
+        f"/api/v1/governance/organization/bodies/{local_body.pk}/",
         {"unit": None, "chair": global_manager.pk},
         content_type="application/json",
     )
@@ -1378,7 +1378,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     client.force_login(global_manager)
 
     member_move = client.patch(
-        f"/api/v1/governance/bodies/{body.pk}/",
+        f"/api/v1/governance/organization/bodies/{body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -1406,7 +1406,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     )
 
     decision_move = client.patch(
-        f"/api/v1/governance/bodies/{decision_body.pk}/",
+        f"/api/v1/governance/organization/bodies/{decision_body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )
@@ -1415,7 +1415,7 @@ def test_governance_body_scope_change_validates_existing_members_and_decisions(
     decision_body.refresh_from_db()
     assert decision_body.unit_id == unit.pk
 
-    protected_delete = client.delete(f"/api/v1/governance/bodies/{decision_body.pk}/")
+    protected_delete = client.delete(f"/api/v1/governance/organization/bodies/{decision_body.pk}/")
     assert protected_delete.status_code == 400
     assert GovernanceBody.objects.filter(pk=decision_body.pk).exists()
 
@@ -1452,7 +1452,7 @@ def test_governance_body_scope_change_validates_normative_revisions(
     client.force_login(author)
 
     response = client.patch(
-        f"/api/v1/governance/bodies/{body.pk}/",
+        f"/api/v1/governance/organization/bodies/{body.pk}/",
         {"unit": str(other_unit.pk)},
         content_type="application/json",
     )

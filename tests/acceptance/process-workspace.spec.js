@@ -16,7 +16,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('[name=username]').fill('bruno.governanca');
       await page.locator('[name=password]').fill(PASSWORD);
       await page.locator('.login-card button[type=submit]').click();
-      await expect(page).toHaveURL(/\/management\/$/);
+      await expect(page).toHaveURL(/\/manage\/overview\/$/);
       originalLanguage = await page.locator('#language-select').inputValue();
       // Capture the original selection before changing the authenticated preference.
       const languageMenu = page.locator('details').filter({ has: page.locator('#language-select') });
@@ -24,7 +24,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('#language-select').selectOption(language);
       await page.locator('.language-selector button[type=submit]').click();
       await expect(page.locator('html')).toHaveAttribute('lang', language);
-      const catalogLink = page.locator('a[href="/management/processes/"]').first();
+      const catalogLink = page.locator('a[href="/manage/portfolio/processes/"]').first();
       if (!(await catalogLink.isVisible())) {
         await page.locator('details').filter({ has: catalogLink }).locator('summary').first().click();
       }

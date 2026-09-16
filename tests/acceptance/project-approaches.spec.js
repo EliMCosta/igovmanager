@@ -14,13 +14,13 @@ test('approach defaults, optional views and lightweight Agile execution', async 
   page.on('pageerror', error => errors.push(error.message));
   try {
     for (const [approach, view, hidden] of [['TRADITIONAL', 'gantt', 'Kanban'], ['SCRUM', 'kanban', 'Gantt']]) {
-      await page.goto(`/management/projects/${projects[approach]}/`);
+      await page.goto(`/manage/portfolio/projects/${projects[approach]}/`);
       await page.getByRole('link', { name: 'Scope and tasks', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/views/${view}/`));
       await expect(page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: 'List', exact: true })).toBeVisible();
     }
-    const base = `/management/projects/${projects.SCRUM}`;
+    const base = `/manage/portfolio/projects/${projects.SCRUM}`;
     await page.locator('[data-task-create]').click();
     await expect(page.locator('input[name=title]')).toBeVisible();
     await expect(page.locator('details.form-section')).toHaveCount(4);
@@ -33,7 +33,7 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await page.locator('input[name=title]').fill('Unscheduled team task');
     await page.getByRole('button', { name: 'Save', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/management\/tasks\/[^/]+\/$/);
+    await expect(page).toHaveURL(/\/manage\/tasks\/[^/]+\/$/);
     await expect(page.locator('.detail-header-meta')).toContainText('Unassigned');
     const taskId = page.url().split('/').filter(Boolean).at(-1);
     let data = await (await page.request.get(`/api/v1/tasks/${taskId}/`)).json();
@@ -90,7 +90,7 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await page.locator('select[name=manager_role]').selectOption('PROJECT_MANAGER');
     await page.getByRole('button', { name: 'Save settings', exact: true }).click();
     await expect(page.locator('[data-error-summary]')).toContainText('Before switching to Traditional');
-    expect((await (await page.request.get(`/api/v1/projects/${projects.SCRUM}/`)).json()).approach).toBe('SCRUM');
+    expect((await (await page.request.get(`/api/v1/portfolio/projects/${projects.SCRUM}/`)).json()).approach).toBe('SCRUM');
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     await page.locator('[name=approach]').scrollIntoViewIfNeeded();
     await expect(page.locator('[name=approach]')).toBeVisible();

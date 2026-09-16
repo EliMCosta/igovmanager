@@ -56,7 +56,7 @@ Do not `source` the environment file: LDAP values may contain characters that mu
 Local endpoints:
 
 - Public portal: <http://127.0.0.1:8000/>
-- Management: <http://127.0.0.1:8000/management/>
+- Management area: <http://127.0.0.1:8000/manage/>
 - Health: <http://127.0.0.1:8000/account/health/>
 - API: <http://127.0.0.1:8000/api/v1/>
 - Authenticated Swagger: <http://127.0.0.1:8000/api/v1/docs/>

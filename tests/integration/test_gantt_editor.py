@@ -306,7 +306,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
     task = task_for(actor, project, "Original")
     api = APIClient()
     api.force_authenticate(actor)
-    prefix = f"/api/v1/projects/{project.pk}/gantt/"
+    prefix = f"/api/v1/portfolio/projects/{project.pk}/gantt/"
     data = api.get(prefix + "data/").json()
     assert data["dependency_graph"] == []
     operation = {"type": "update", "ref": str(task.pk), "title": "Alterada"}
@@ -335,7 +335,7 @@ def test_api_contract_authorization_and_expiry(project_setup, client, user_facto
         prefix + "simulate/", {"version": data["version"], "operations": [operation]}, format="json"
     ).status_code in {403, 404}
     client.force_login(actor)
-    response = client.get(f"/management/projects/{project.pk}/views/gantt/")
+    response = client.get(f"/manage/portfolio/projects/{project.pk}/views/gantt/")
     assert response.status_code == 200
     assert b"gantt-editor.js" in response.content
     assert b'data-simulate-url="' in response.content

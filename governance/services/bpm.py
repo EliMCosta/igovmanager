@@ -9,6 +9,7 @@ from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -507,7 +508,7 @@ def refer(
             key=f"bpm-referral:{row.pk}",
             title=_("Process referral awaiting assignment"),
             message=_("Open the process cycle to assign the required delivery work."),
-            link=f"/management/process-cycles/{cycle.pk}/",
+            link=reverse("management:bpm-cycle", args=[cycle.pk]),
         )
     if kind in {"program", "project"}:
         from work.ppm_services import associate

@@ -1394,7 +1394,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
         == 405
     )
     assert client.get("/api/v1/governance/objectives/").status_code == 404
-    assert client.get("/management/governance/objectives/").status_code == 404
+    assert client.get("/manage/governance/objectives/").status_code == 404
 
     deleted = client.delete(f"{versions_url}{version.pk}/")
     assert deleted.status_code == 204
@@ -2153,7 +2153,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         )
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
-    assert client.get(f"/api/v1/contract-performance-reviews/{contract_review.pk}/").status_code == 404
+    assert client.get(f"/api/v1/portfolio/contract-performance-reviews/{contract_review.pk}/").status_code == 404
     contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
@@ -2209,7 +2209,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
     client.force_login(outsider)
     assert (
-        client.get(f"/api/v1/governance/measurements/{provisional_link.measurement_id}/").status_code == 404
+        client.get(f"/api/v1/management/measurements/{provisional_link.measurement_id}/").status_code == 404
     )
     indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
     assert indicator_page.status_code == 200

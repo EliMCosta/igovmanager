@@ -14,7 +14,7 @@ for (const width of [1440, 768, 390]) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       try {
-        const base = `/management/projects/${fixture.project}`;
+        const base = `/manage/portfolio/projects/${fixture.project}`;
         await page.goto(`${base}/edit/`);
         await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
         await expect(page.locator('select[name="products"], select[name="services"]')).toHaveCount(0);
@@ -45,8 +45,8 @@ for (const width of [1440, 768, 390]) {
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
         await page.goto(`${base}/`);
-        await expect(page.locator(`a[href="/management/releases/${fixture.releases[0]}/"]`)).toBeVisible();
-        await expect(page.locator(`a[href="/management/releases/${fixture.releases[1]}/"]`)).toHaveCount(0);
+        await expect(page.locator(`a[href="/manage/management/releases/${fixture.releases[0]}/"]`)).toBeVisible();
+        await expect(page.locator(`a[href="/manage/management/releases/${fixture.releases[1]}/"]`)).toHaveCount(0);
         await page.screenshot({ path: testInfo.outputPath('catalog-overview.png'), fullPage: true });
         await page.goto(`${base}/edit/`);
         await version.uncheck();

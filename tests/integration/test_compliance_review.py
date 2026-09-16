@@ -26,7 +26,7 @@ def test_direct_control_update_rejects_other_catalog_and_preserves_baseline(
     direct = baseline.direct_controls.get()
     client.force_login(manager)
     response = client.patch(
-        f"/api/v1/compliance/direct-controls/{direct.pk}/",
+        f"/api/v1/management/compliance/direct-controls/{direct.pk}/",
         {"control": str(other_control.pk), "rationale": "Mudança inválida"},
         content_type="application/json",
     )
@@ -46,7 +46,7 @@ def test_direct_control_update_can_correct_an_invalid_request(client, catalog_fa
     direct = baseline.direct_controls.get()
     client.force_login(manager)
     response = client.patch(
-        f"/api/v1/compliance/direct-controls/{direct.pk}/",
+        f"/api/v1/management/compliance/direct-controls/{direct.pk}/",
         {"rationale": "Justificativa revisada"},
         content_type="application/json",
     )
@@ -62,11 +62,11 @@ def test_program_deletion_preserves_history(client, catalog_factory, user_factor
     program = ComplianceProgram.objects.create(code="HISTORY", name="Histórico")
     configured_baseline(program, release, control, manager)
     client.force_login(manager)
-    response = client.delete(f"/api/v1/compliance/programs/{program.pk}/")
+    response = client.delete(f"/api/v1/management/compliance/programs/{program.pk}/")
     assert response.status_code == 409
     assert program.baselines.count() == 1
     empty = ComplianceProgram.objects.create(code="EMPTY", name="Rascunho vazio")
-    assert client.delete(f"/api/v1/compliance/programs/{empty.pk}/").status_code == 204
+    assert client.delete(f"/api/v1/management/compliance/programs/{empty.pk}/").status_code == 204
 
 
 @pytest.mark.django_db
@@ -163,19 +163,19 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
                 backend_pid.put(cursor.fetchone()[0])
             if operation == "assessment":
                 return client.patch(
-                    f"/api/v1/compliance/assessments/{assessment.pk}/",
+                    f"/api/v1/management/compliance/assessments/{assessment.pk}/",
                     {"result": "NAO_CONFORME", "actual_maturity": 1},
                     content_type="application/json",
                 ).status_code
             if operation == "test":
                 return client.patch(
-                    f"/api/v1/compliance/test-executions/{execution.pk}/",
+                    f"/api/v1/management/compliance/test-executions/{execution.pk}/",
                     {"result": "FAIL"},
                     content_type="application/json",
                 ).status_code
             if operation == "evidence":
                 return client.post(
-                    "/api/v1/compliance/evidence/",
+                    "/api/v1/management/compliance/evidence/",
                     {
                         "assessment": str(assessment.pk),
                         "title": "Evidência tardia",
@@ -183,7 +183,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
                     },
                 ).status_code
             return client.post(
-                f"/management/compliance/assessments/{assessment.pk}/execute/",
+                f"/manage/management/compliance/assessments/{assessment.pk}/execute/",
                 {
                     "result": "NAO_CONFORME",
                     "actual_maturity": 1,
@@ -359,12 +359,12 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(
     submit_assessment(assessment, executor)
     other_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     client.force_login(other_reviewer)
-    response = client.get(f"/management/compliance/assessments/{assessment.pk}/")
+    response = client.get(f"/manage/management/compliance/assessments/{assessment.pk}/")
     assert response.status_code == 200
     assert response.context["can_review"] is False
     assert f"/assessments/{assessment.pk}/approve/" not in response.content.decode()
     client.force_login(reviewer)
-    response = client.get(f"/management/compliance/assessments/{assessment.pk}/")
+    response = client.get(f"/manage/management/compliance/assessments/{assessment.pk}/")
     assert response.context["can_review"] is True
     assert f"/assessments/{assessment.pk}/approve/" in response.content.decode()
 
@@ -373,7 +373,7 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(
 def test_assessment_execution_displays_missing_formset_errors_without_saving(client, execution_case):
     assessment, executor, _ = execution_case
     client.force_login(executor)
-    url = f"/management/compliance/assessments/{assessment.pk}/execute/"
+    url = f"/manage/management/compliance/assessments/{assessment.pk}/execute/"
     response = client.post(url, {"result": "NAO_CONFORME", "actual_maturity": 1})
     assert response.status_code == 200
     errors = response.context["formset"].non_form_errors()
@@ -395,7 +395,7 @@ def test_exception_form_handles_a_control_that_does_not_accept_exceptions(
     _, item = configured_baseline(program, release, control, manager)
     client.force_login(manager)
     response = client.post(
-        f"/management/compliance/program-controls/{item.pk}/exceptions/create/",
+        f"/manage/management/compliance/program-controls/{item.pk}/exceptions/create/",
         {
             "justification": "Justificativa preservada",
             "compensating_controls": "Revisão manual",

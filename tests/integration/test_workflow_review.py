@@ -82,7 +82,7 @@ def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, 
     client.force_login(admin)
     for reviewer in ("invalid-user", "", "9" * 60, [], {}, None):
         response = client.post(
-            f"/api/v1/publications/{publication.pk}/{action}/",
+            f"/api/v1/operation/publications/{publication.pk}/{action}/",
             {"reviewer": reviewer, "reason": "Revisor indisponível"},
             content_type="application/json",
         )
@@ -106,7 +106,7 @@ def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, 
 def test_publication_api_rejects_malformed_resource(client, user_factory, resource_type, resource_id):
     client.force_login(user_factory(role=Role.ADMIN))
     response = client.post(
-        "/api/v1/publications/prepare/",
+        "/api/v1/operation/publications/prepare/",
         {"resource_type": resource_type, "resource_id": resource_id},
         content_type="application/json",
     )

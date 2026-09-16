@@ -19,6 +19,7 @@ class NavigationItem:
     branch: str | None = None
     icon: str = ""
     global_capabilities: tuple[str, ...] = ()
+    pinned: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,12 @@ ITEMS = {
         icon="organization",
     ),
     "tasks": NavigationItem(
-        "tasks", gettext_lazy("Tasks"), "management:task-list", "management", icon="briefcase"
+        "tasks",
+        gettext_lazy("Tasks"),
+        "management:task-list",
+        "management",
+        icon="inbox",
+        pinned=True,
     ),
     "compliance": NavigationItem(
         "compliance",
@@ -418,6 +424,7 @@ def _routes(
         _route(namespace, route_name, item, local_item=local_item)
 
 
+_route("management", "index", "dashboard")
 _route("management", "dashboard", "dashboard")
 for _service_route in (
     "service-management",
@@ -1713,6 +1720,46 @@ _route(
 _route("compliance", "report-download", "exports", local_item="compliance-reports")
 
 
+PINNED_ITEMS = tuple(item for item in ITEMS.values() if item.pinned)
+
+
+def _sidebar_link(item, state, *, global_capabilities, compliance_access, availability):
+    if not item.icon or item.key == "applications":
+        return None
+    if item.area == "compliance" and not compliance_access:
+        return None
+    if item.global_capabilities and not set(item.global_capabilities).intersection(global_capabilities):
+        return None
+    url = availability.destination(item.key, compliance_access=compliance_access)
+    if not url:
+        return None
+    return {
+        "key": item.key,
+        "label": item.label,
+        "url": url,
+        "icon": item.icon,
+        "active": state["item"] == item.key or bool(item.area and state["area"] == item.area),
+    }
+
+
+def pinned_navigation(state, *, global_capabilities, compliance_access, availability=None):
+    from core.module_access import ModuleAvailability
+
+    availability = availability or ModuleAvailability()
+    links = []
+    for item in PINNED_ITEMS:
+        link = _sidebar_link(
+            item,
+            state,
+            global_capabilities=global_capabilities,
+            compliance_access=compliance_access,
+            availability=availability,
+        )
+        if link:
+            links.append(link)
+    return links
+
+
 def sidebar_navigation(state, *, global_capabilities, compliance_access, availability=None):
     from core.module_access import ModuleAvailability
 
@@ -1721,26 +1768,17 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
     for section, label in SECTIONS.items():
         links = []
         for item in ITEMS.values():
-            if item.section != section or not item.icon or item.key == "applications":
+            if item.pinned or item.section != section:
                 continue
-            if item.area == "compliance" and not compliance_access:
-                continue
-            if item.global_capabilities and not set(item.global_capabilities).intersection(
-                global_capabilities
-            ):
-                continue
-            url = availability.destination(item.key, compliance_access=compliance_access)
-            if not url:
-                continue
-            links.append(
-                {
-                    "key": item.key,
-                    "label": item.label,
-                    "url": url,
-                    "icon": item.icon,
-                    "active": state["item"] == item.key or bool(item.area and state["area"] == item.area),
-                }
+            link = _sidebar_link(
+                item,
+                state,
+                global_capabilities=global_capabilities,
+                compliance_access=compliance_access,
+                availability=availability,
             )
+            if link:
+                links.append(link)
         if links:
             sections.append(
                 {
@@ -1748,17 +1786,20 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
                     "label": label,
                     "icon": SECTION_ICONS.get(section, ""),
                     "items": links,
-                    "active": state["section"] == section,
+                    "active": state["section"] == section
+                    and state["item"] not in {item.key for item in PINNED_ITEMS},
                 }
             )
     return sections
 
 
-def command_palette_destinations(sections, *, show_settings: bool) -> list[dict[str, str]]:
+def command_palette_destinations(sections, *, show_settings: bool, pinned=()) -> list[dict[str, str]]:
     """Flatten the permitted sidebar navigation into quick-navigation entries."""
     destinations = [
         {"label": str(ITEMS["dashboard"].label), "url": reverse("management:dashboard"), "section": ""},
     ]
+    for item in pinned:
+        destinations.append({"label": str(item["label"]), "url": item["url"], "section": ""})
     for section in sections:
         for item in section["items"]:
             destinations.append(
@@ -1917,6 +1958,7 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         return _empty_state()
 
     item = ITEMS[owner.item]
+    nav_section = "" if item.pinned else (item.section or "")
     state = {
         "section": item.section or "",
         "area": item.area or "",
@@ -1932,8 +1974,8 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
     breadcrumbs: list[dict[str, str | bool]] = [
         {"label": gettext("Management area"), "url": reverse("management:dashboard")}
     ]
-    if item.section:
-        breadcrumbs.append({"label": SECTIONS[item.section]})
+    if nav_section:
+        breadcrumbs.append({"label": SECTIONS[nav_section]})
 
     if item.area:
         area_label, area_url_name = AREAS[item.area]

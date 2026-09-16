@@ -33,6 +33,7 @@ from compliance.api import (
 from compliance.review_api import FindingDispositionViewSet, ProcedureRevisionViewSet
 
 router = DefaultRouter()
+router.include_root_view = False
 router.register("procedure-revisions", ProcedureRevisionViewSet, basename="procedure-revision")
 router.register("finding-dispositions", FindingDispositionViewSet, basename="finding-disposition")
 router.register("catalogs", CatalogReleaseViewSet)

@@ -14,7 +14,8 @@ from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
+from django.views.generic import RedirectView
 
 from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
@@ -29,6 +30,10 @@ from governance.management_views.common import (
 )
 from governance.services.dashboard import (
     build_management_dashboard,
+)
+
+index = login_required(
+    require_safe(RedirectView.as_view(pattern_name="management:dashboard", query_string=True))
 )
 
 

@@ -33,7 +33,7 @@ class GovticUser(HttpUser):
             raise StopUser() from None
         self.client.cookies.update(self.account["cookies"])
         self.client.headers.update(
-            {"Referer": self.host + "/management/", "X-CSRFToken": self.account["cookies"]["csrftoken"]}
+            {"Referer": self.host + "/manage/overview/", "X-CSRFToken": self.account["cookies"]["csrftoken"]}
         )
         self.public = HttpSession(self.host, self.environment.events.request, self)
         self.sequence = itertools.count()
@@ -59,13 +59,13 @@ class GovticUser(HttpUser):
         project = self.account["project"]
         path, name = self.random.choice(
             [
-                ("/management/", "read/dashboard"),
-                ("/management/tasks/", "read/tasks"),
-                ("/management/projects/", "read/projects"),
-                (f"/management/projects/{project}/views/gantt/", "read/gantt"),
-                (f"/management/projects/{project}/views/kanban/", "read/kanban"),
-                ("/management/services/", "read/services"),
-                ("/management/processes/", "read/processes"),
+                ("/manage/overview/", "read/dashboard"),
+                ("/manage/tasks/", "read/tasks"),
+                ("/manage/portfolio/projects/", "read/projects"),
+                (f"/manage/portfolio/projects/{project}/views/gantt/", "read/gantt"),
+                (f"/manage/portfolio/projects/{project}/views/kanban/", "read/kanban"),
+                ("/manage/portfolio/services/", "read/services"),
+                ("/manage/portfolio/processes/", "read/processes"),
             ]
         )
         self.read(path, name)
@@ -73,7 +73,7 @@ class GovticUser(HttpUser):
     @task(15)
     def write_comment(self):
         token = f"perf-{self.account['username']}-{os.environ['PERF_RUN_ID']}-{next(self.sequence)}"
-        path = f"/management/tasks/{self.account['task']}/"
+        path = f"/manage/tasks/{self.account['task']}/"
         with self.client.post(
             path + "comment/",
             data={"body": token},
@@ -119,13 +119,13 @@ class GovticUser(HttpUser):
         size = 0
         try:
             response = self.client.post(
-                "/management/exports/create/CSV/",
+                "/manage/operation/exports/create/CSV/",
                 name="report-http/submit",
                 allow_redirects=False,
                 timeout=60,
             )
             location = response.headers.get("Location", "")
-            if response.status_code != 302 or not location.startswith("/management/exports/"):
+            if response.status_code != 302 or not location.startswith("/manage/operation/exports/"):
                 raise ValueError(f"Report submission: HTTP {response.status_code}")
             self.last_report = started
             while time.perf_counter() - started < 60:

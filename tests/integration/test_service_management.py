@@ -1,9 +1,11 @@
 import hashlib
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import RoleAssignment
@@ -273,15 +275,15 @@ def test_service_management_views_and_api_are_scoped(client, release_setup, unit
     s = release_setup
     policy = make_policy(s, unit)
     client.force_login(s["actor"])
-    assert client.get("/management/service-management/policies/").status_code == 200
-    assert client.get(f"/management/service-management/policies/{policy.pk}/").status_code == 200
-    assert client.get("/management/service-management/policies/create/").status_code == 200
-    assert client.get("/api/v1/service-management/policies/").status_code == 200
+    assert client.get("/manage/management/service-management/policies/").status_code == 200
+    assert client.get(f"/manage/management/service-management/policies/{policy.pk}/").status_code == 200
+    assert client.get("/manage/management/service-management/policies/create/").status_code == 200
+    assert client.get("/api/v1/management/service-management/policies/").status_code == 200
     other = user_factory(role=None)
     RoleAssignment.objects.create(user=other, role=s["actor"].role_assignments.first().role, unit=other_unit)
     client.force_login(other)
-    assert client.get(f"/api/v1/service-management/policies/{policy.pk}/").status_code == 404
-    assert client.get(f"/management/service-management/policies/{policy.pk}/").status_code == 404
+    assert client.get(f"/api/v1/management/service-management/policies/{policy.pk}/").status_code == 404
+    assert client.get(f"/manage/management/service-management/policies/{policy.pk}/").status_code == 404
 
 
 def make_agreement(s, unit, contract=None):
@@ -377,9 +379,9 @@ def test_observation_http_replay_is_idempotent(client, release_setup, unit):
         for key, value in values.items()
     }
     client.force_login(s["actor"])
-    first = client.post("/api/v1/service-management/observations/", data, content_type="application/json")
+    first = client.post("/api/v1/management/service-management/observations/", data, content_type="application/json")
     assert first.status_code == 201, first.content
-    repeated = client.post("/api/v1/service-management/observations/", data, content_type="application/json")
+    repeated = client.post("/api/v1/management/service-management/observations/", data, content_type="application/json")
     assert repeated.status_code == 201, repeated.content
     assert repeated.json()["id"] == first.json()["id"]
 
@@ -395,7 +397,7 @@ def test_standard_authorization_api_uses_execute_permission(client, release_setu
         test_evidence="Passed",
     )
     client.force_login(s["actor"])
-    response = client.post(f"/api/v1/governance/changes/{change.pk}/authorize-standard/")
+    response = client.post(f"/api/v1/management/changes/{change.pk}/authorize-standard/")
     assert response.status_code == 200, response.content
     assert response.json()["status"] == "APPROVED"
 
@@ -645,8 +647,9 @@ def test_operational_analysis_referrals_are_deduplicated(release_setup, unit):
     assert ServiceImprovement.objects.count() == 1
 
 
+@pytest.mark.parametrize("legacy_url", [False, True])
 def test_execution_evidence_is_collected_once_with_authorized_destination(
-    release_setup, local_baseline, user_factory
+    release_setup, local_baseline, user_factory, client, django_assert_num_queries, legacy_url
 ):
     from compliance.services.workflow import start_campaign
     from core.models import Role
@@ -681,12 +684,57 @@ def test_execution_evidence_is_collected_once_with_authorized_destination(
     operation = start_execution(actor=s["actor"], stage=s["stage"])
     dispatch(operation)
     result(operation)
-    first = services.collect_execution_evidence(collection.pk, operation.pk)
+    stage_url = reverse("management:release-record", kwargs={"kind": "stages", "pk": s["stage"].pk})
+    original_path = f"/management/releases/records/stages/{s['stage'].pk}/" if legacy_url else stage_url
+    with patch("governance.services.service_management.reverse", return_value=original_path):
+        first = services.collect_execution_evidence(collection.pk, operation.pk)
     assert services.collect_execution_evidence(collection.pk, operation.pk) == first
     item = CollectedExecutionEvidence.objects.get(collection=collection)
     evidence = json.loads(item.evidence.description)
     assert evidence["destination"]["id"] == str(s["target"].pk)
     assert evidence["result"]["status"] == "SUCCEEDED"
+
+    artifact = item.evidence
+    original = {field.attname: getattr(artifact, field.attname) for field in artifact._meta.concrete_fields}
+    assert artifact.url.endswith(original_path)
+    assert artifact.sha256 == hashlib.sha256(artifact.url.encode()).hexdigest()
+
+    from compliance.permissions import scoped_evidence
+    from compliance.services.evidence import create_evidence
+
+    external = create_evidence(
+        actor=assessment.executor,
+        program=baseline.program,
+        assessment=assessment,
+        title="External reference",
+        url="https://external.example/management/releases/records/stages/reference/",
+    )
+    visible = list(scoped_evidence(assessment.executor))
+    with django_assert_num_queries(0):
+        destinations = {row.pk: row.access_url for row in visible}
+    assert destinations[artifact.pk] == stage_url
+    assert destinations[external.pk] == external.url
+
+    client.force_login(assessment.executor)
+    for url in (
+        reverse("compliance:assessment-detail", args=[assessment.pk]),
+        reverse("compliance:assessment-execute", args=[assessment.pk]),
+        reverse("compliance:evidence-list"),
+    ):
+        response = client.get(url)
+        assert response.status_code == 200
+        assert f'href="{stage_url}"' in response.content.decode()
+        assert f'href="{artifact.url}"' not in response.content.decode()
+        assert f'href="{external.url}"' in response.content.decode()
+    response = client.get(reverse("compliance-evidence-detail", args=[artifact.pk]))
+    assert response.status_code == 200
+    assert response.json()["access_url"] == stage_url
+    assert response.json()["url"] == artifact.url
+    assert response.json()["sha256"] == artifact.sha256
+
+    artifact.refresh_from_db()
+    assert {field: getattr(artifact, field) for field in original} == original
+    assert services.collect_execution_evidence(collection.pk, operation.pk) == first
 
 
 def test_service_measurements_prepare_contract_draft_without_automatic_acceptance(release_setup, unit):
@@ -756,7 +804,7 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
     confirm_correlation(actor=s["actor"], record=record, notes="Confirmed after investigation")
     client.force_login(s["actor"])
     response = client.patch(
-        f"/api/v1/service-management/operations/{record.pk}/",
+        f"/api/v1/management/service-management/operations/{record.pk}/",
         {"service": None},
         content_type="application/json",
     )

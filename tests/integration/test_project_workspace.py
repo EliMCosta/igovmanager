@@ -282,7 +282,7 @@ def test_dependency_api_rejects_standalone_predecessor(client, project_setup, ed
     first = task_for(actor, project, "Original predecessor")
     successor = task_for(actor, project, "Successor")
     standalone = create_task(actor=actor, title="Standalone predecessor", assignee=actor)
-    url = f"/api/v1/projects/{project.pk}/dependencies/"
+    url = f"/api/v1/portfolio/projects/{project.pk}/dependencies/"
     if edit:
         dependency = save_dependency(actor=actor, predecessor=first, successor=successor)
         url += f"{dependency.pk}/"
@@ -656,7 +656,7 @@ def test_workspace_pages_and_api(project_setup, client, tab):
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, tab]))
     assert response.status_code == 200
-    api = client.get(f"/api/v1/projects/{project.pk}/work/")
+    api = client.get(f"/api/v1/portfolio/projects/{project.pk}/work/")
     assert api.status_code == 200
     assert any(row["title"] == "Preparar entrega" for row in api.json()["tasks"])
 
@@ -903,7 +903,7 @@ def test_resource_forms_and_api_create(project_setup, client):
         )
         assert client.get(reverse("management:project-records", args=[project.pk, kind])).status_code == 200
     response = client.post(
-        f"/api/v1/projects/{project.pk}/cycles/",
+        f"/api/v1/portfolio/projects/{project.pk}/cycles/",
         {
             "title": "API",
             "start_date": timezone.localdate().isoformat(),
@@ -933,21 +933,21 @@ def test_card_version_and_permission_enforcement(project_setup, client, user_fac
         move_card(actor=actor, task=task, version=version, action="done")
     client.force_login(actor)
     response = client.post(
-        f"/api/v1/projects/{project.pk}/kanban/move/",
+        f"/api/v1/portfolio/projects/{project.pk}/kanban/move/",
         {"task": str(task.pk), "version": version, "action": "done"},
         content_type="application/json",
     )
     assert response.status_code == 409
     task.refresh_from_db()
     response = client.post(
-        f"/api/v1/projects/{project.pk}/kanban/move/",
+        f"/api/v1/portfolio/projects/{project.pk}/kanban/move/",
         {"task": str(task.pk), "version": task.updated_at.isoformat().replace("+00:00", "Z")},
         content_type="application/json",
     )
     assert response.status_code == 200, response.content
     outsider = user_factory()
     client.force_login(outsider)
-    assert client.get(f"/api/v1/projects/{project.pk}/work/").status_code in {403, 404}
+    assert client.get(f"/api/v1/portfolio/projects/{project.pk}/work/").status_code in {403, 404}
 
 
 @pytest.mark.postgres
@@ -1020,7 +1020,7 @@ def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setu
     ProjectMember.objects.create(project=project, user=other, added_by=actor)
     client.force_login(other)
     response = client.post(
-        f"/api/v1/projects/{project.pk}/calendar/",
+        f"/api/v1/portfolio/projects/{project.pk}/calendar/",
         {"date": timezone.localdate().isoformat(), "working": False, "label": "Indevido"},
         content_type="application/json",
     )
@@ -1262,7 +1262,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         response = client.post(url, values)
         assert response.status_code == 302
     else:
-        url = f"/api/v1/projects/{project.pk}/risks/"
+        url = f"/api/v1/portfolio/projects/{project.pk}/risks/"
         response = client.post(url, values, content_type="application/json")
         assert response.status_code == 201, response.content
         assert response.json()["owner"] == actor.pk

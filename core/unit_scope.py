@@ -6,6 +6,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet
+from django.urls import reverse
 from django.utils.translation import gettext
 
 from .models import OrganizationUnit
@@ -110,7 +111,7 @@ def bind_management_unit_scope(request) -> None:
     request.management_unit_scope = None
     request.user._management_unit_scope = None
     setattr(request.user, MANAGEMENT_UNIT_SCOPE_ATTR, "")
-    if not request.user.is_authenticated or not request.path.startswith("/management/"):
+    if not request.user.is_authenticated or not request.path.startswith(reverse("management:index")):
         return
 
     selected_id = str(request.session.get(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, "") or "")

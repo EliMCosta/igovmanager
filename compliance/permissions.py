@@ -312,7 +312,7 @@ def scoped_evidence(user) -> QuerySet:
         "finding_action__finding__owner",
         "finding_action__owner",
         "uploaded_by",
-    )
+    ).prefetch_related("collectedexecutionevidence_set__execution")
     read_capability = _read_capability(user)
     if not has_action_capability(user, read_capability, "read"):
         return queryset.none()

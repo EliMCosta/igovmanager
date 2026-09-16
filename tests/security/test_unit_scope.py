@@ -1,19 +1,30 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from types import ModuleType
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection
+from django.http import HttpResponse
+from django.test import RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
+from django.urls import include, path, resolve, reverse
 from django.utils import timezone
 
 from compliance.models import ComplianceProgram
 from compliance.permissions import can_view_program, scoped_programs
-from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
+from core.middleware import ModuleAvailabilityMiddleware
+from core.models import CapabilityCode, ModuleConfiguration, OrganizationUnit, Role, RoleAssignment
 from core.permissions import MANAGEMENT_UNIT_SCOPE_ATTR, scope_queryset
-from core.unit_scope import active_unit_scope, available_management_units, resolve_unit_scope
+from core.unit_scope import (
+    MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
+    active_unit_scope,
+    available_management_units,
+    bind_management_unit_scope,
+    resolve_unit_scope,
+)
 from governance.models import (
     Contract,
     GovernanceBody,
@@ -36,6 +47,28 @@ from tests.support.work import grant_work_management as grant_work_management
 from work.models import Project, ProjectStatus, Task
 
 pytestmark = pytest.mark.django_db
+
+
+def test_management_scope_and_module_enforcement_follow_the_mounted_routes(user_factory):
+    unit = OrganizationUnit.objects.create(code="MOUNT", name="Mounted unit")
+    user = user_factory(role=Role.VIEWER, unit=unit)
+    urls = ModuleType("mounted_security_urls")
+    urls.urlpatterns = [path("workspace/", include("governance.management_urls"))]
+    with override_settings(ROOT_URLCONF=urls):
+        request = RequestFactory().get(reverse("management:service-list"))
+        request.user = user
+        request.session = {MANAGEMENT_UNIT_SCOPE_SESSION_KEY: str(unit.pk)}
+        request.resolver_match = resolve(request.path)
+        bind_management_unit_scope(request)
+        assert request.management_unit_scope == unit
+        assert active_unit_scope(user).unit_ids == frozenset({str(unit.pk)})
+
+        ModuleConfiguration.objects.create(disabled_keys=["services"])
+        middleware = ModuleAvailabilityMiddleware(lambda request: HttpResponse())
+        with patch("django.shortcuts.render", return_value=HttpResponse(status=403)) as render:
+            response = middleware.process_view(request, request.resolver_match.func, (), {})
+        assert response.status_code == 403
+        assert render.call_args.kwargs["status"] == 403
 
 
 @pytest.fixture

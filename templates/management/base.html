@@ -36,6 +36,12 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
           <span>{% translate "Overview" %}</span>
         </a>
+        {% for item in management_pinned %}
+        <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
+          <span>{{ item.label }}</span>
+        </a>
+        {% endfor %}
         {% for section in management_sidebar %}
           <details class="sidebar-section{% if section.active %} current-branch{% endif %}"{% if section.active %} open{% endif %}>
             <summary><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ section.icon }}"></use></svg><span class="sidebar-label">{{ section.label }}</span></summary>

@@ -9,9 +9,9 @@ test('schedule preview, cancel, keyboard apply and warnings across views', async
   await context.addCookies([{name:'sessionid',value:fixture.session,url:process.env.ACCEPTANCE_BASE_URL}]);
   const page = await context.newPage();
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-  const base = `/management/projects/${fixture.project}`;
+  const base = `/manage/portfolio/projects/${fixture.project}`;
   try {
-    await page.goto(`/management/tasks/${fixture.second}/edit/`);
+    await page.goto(`/manage/tasks/${fixture.second}/edit/`);
     await expect(page.locator('select[name=scheduling_mode]')).toHaveValue('AUTO');
     const dependencyUrl = `${base}/dependencies/create/`;
     await page.goto(dependencyUrl);
@@ -45,7 +45,7 @@ test('schedule preview, cancel, keyboard apply and warnings across views', async
     const after = await (await page.request.get(`/api/v1/tasks/${fixture.second}/`)).json();
     expect(after.start_date > before.start_date).toBeTruthy();
     expect(after.schedule_warnings.length).toBeGreaterThan(0);
-    await page.goto(`/management/tasks/${fixture.second}/`);
+    await page.goto(`/manage/tasks/${fixture.second}/`);
     await expect(page.locator('.ui-alert-warning')).toContainText([/deadline|prazo/i,/target|meta/i]);
     await page.screenshot({path:testInfo.outputPath('task-schedule.png'),fullPage:true});
     for (const width of [1440,768,390]) {

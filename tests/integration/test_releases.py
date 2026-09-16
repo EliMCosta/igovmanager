@@ -127,7 +127,7 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
     request.user = actor
     assert ReleaseSerializer(s["release"], context={"request": request}).data["id"] == str(s["release"].pk)
     client.force_login(actor)
-    response = client.get(f"/management/releases/records/stages/{s['stage'].pk}/")
+    response = client.get(f"/manage/management/releases/records/stages/{s['stage'].pk}/")
     assert response.status_code == 200
     assert "Sem acesso ao registro" in response.content.decode()
     assert "x" * 40 not in response.content.decode()
@@ -501,9 +501,9 @@ def test_release_pages_and_api_are_available(release_setup, client):
     ][:-1]:
         response = client.get(url)
         assert response.status_code == 200, (url, response.content[:1000])
-    response = client.get("/api/v1/versions/")
+    response = client.get("/api/v1/management/versions/")
     assert response.status_code == 200
-    response = client.get("/api/v1/release-executors/")
+    response = client.get("/api/v1/management/release-executors/")
     assert response.status_code == 200
     assert b"xxxxxxxx" not in response.content
 
@@ -632,7 +632,7 @@ def test_release_relations_respect_module_availability(disabled, object_type):
 
     from core.module_access import ModuleAvailability
 
-    request = RequestFactory().get("/management/")
+    request = RequestFactory().get("/manage/overview/")
     request.user = object()
     request.module_availability = ModuleAvailability(["releases"] if disabled else [])
     obj = SimpleNamespace(pk="record-id", _meta=SimpleNamespace(label_lower=object_type))
@@ -662,7 +662,7 @@ def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
     )
     client.force_login(s["actor"])
     response = client.post(
-        "/api/v1/versions/", {"product": str(hidden.pk), "label": "1"}, content_type="application/json"
+        "/api/v1/management/versions/", {"product": str(hidden.pk), "label": "1"}, content_type="application/json"
     )
     assert response.status_code == 400
     assert not ItemVersion.objects.filter(product=hidden).exists()
@@ -730,10 +730,10 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     assert DeploymentState.objects.get(target_environment=general).installed_id == s["old"].pk
     assert DeploymentState.objects.get(target_environment=pilot).installed_id == s["new"].pk
     client.force_login(s["actor"])
-    response = client.get("/api/v1/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
+    response = client.get("/api/v1/management/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
     assert response.status_code == 200
     assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
-    response = client.get("/api/v1/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language)
+    response = client.get("/api/v1/management/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language)
     assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
 
 
@@ -876,7 +876,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     )
     client.force_login(s["actor"])
     assert client.get(reverse("management:release-version-download", args=[version.pk])).status_code == 409
-    response = client.get(f"/api/v1/versions/{version.pk}/download/")
+    response = client.get(f"/api/v1/management/versions/{version.pk}/download/")
     assert response.status_code == 400 and b"corrupted" not in response.content
 
 

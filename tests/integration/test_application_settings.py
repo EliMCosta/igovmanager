@@ -33,11 +33,11 @@ def test_settings_navigation_uses_only_new_web_paths(client, user_factory):
     admin = user_factory(role=Role.ADMIN, unit=None)
     client.force_login(admin)
 
-    assert reverse("management:settings-overview") == "/management/settings/"
-    assert reverse("management:integration-list") == "/management/settings/integrations/"
-    assert reverse("management:reference-value-list") == "/management/settings/lists/"
-    assert client.get("/management/cadastros/").status_code == 404
-    assert client.get("/management/integrations/").status_code == 404
+    assert reverse("management:settings-overview") == "/manage/settings/"
+    assert reverse("management:integration-list") == "/manage/settings/integrations/"
+    assert reverse("management:reference-value-list") == "/manage/settings/lists/"
+    assert client.get("/manage/cadastros/").status_code == 404
+    assert client.get("/manage/integrations/").status_code == 404
 
     body = client.get(reverse("management:settings-overview")).content.decode()
     assert "Usuários" in body
@@ -66,7 +66,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     assert "Novo processo" not in process_page
 
     allowed = client.post(
-        "/api/v1/services/",
+        "/api/v1/portfolio/services/",
         {
             "name": "Serviço permitido",
             "service_type": ServiceType.BUSINESS,
@@ -78,7 +78,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
         content_type="application/json",
     )
     forbidden = client.post(
-        "/api/v1/services/",
+        "/api/v1/portfolio/services/",
         {
             "name": "Serviço fora do escopo",
             "service_type": ServiceType.BUSINESS,
@@ -90,7 +90,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
         content_type="application/json",
     )
     unrelated = client.post(
-        "/api/v1/processes/",
+        "/api/v1/portfolio/processes/",
         {"code": "PROC-X", "name": "Processo não autorizado", "unit": str(unit.pk)},
         content_type="application/json",
     )
@@ -102,7 +102,7 @@ def test_custom_role_grants_only_its_capability_and_unit_scope(client, unit, oth
     role.active = False
     role.save(update_fields=["active", "updated_at"])
     denied_after_deactivation = client.post(
-        "/api/v1/services/",
+        "/api/v1/portfolio/services/",
         {
             "name": "Serviço após desativação",
             "service_type": ServiceType.BUSINESS,

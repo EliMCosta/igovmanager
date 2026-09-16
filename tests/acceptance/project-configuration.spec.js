@@ -12,7 +12,7 @@ for (const width of [1440, 768, 390]) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const base = `/management/projects/${fixture.project}`;
+    const base = `/manage/portfolio/projects/${fixture.project}`;
     try {
       await page.goto(`${base}/edit/`);
       await expect(page.locator('h2').filter({ hasText: /^Configurações do projeto$/ })).toBeVisible();
