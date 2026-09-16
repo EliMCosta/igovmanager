@@ -1,6 +1,8 @@
 """Explicit ownership of API resources; actions inherit their resource module."""
 
 API_MODULES = {
+    "governance.acquisition_api.ItemViewSet": ("acquisition-items",),
+    **{f"governance.acquisition_api.{name}ViewSet": ("acquisition-catalogs",) for name in ("Catalog", "Profile", "Version", "CatalogItem", "Classification", "Compatibility")},
     **{
         f"governance.architecture_api.{name}": ("architecture",)
         for name in (

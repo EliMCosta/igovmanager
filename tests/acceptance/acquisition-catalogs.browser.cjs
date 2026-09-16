@@ -1,0 +1,64 @@
+const { expect } = require('@playwright/test');
+
+async function acquisitionScenario(page, { contractId, suffix = Date.now().toString() }) {
+  const csv = (description) => Buffer.from('\ufeffcode;description;nature;active;level_1_code;level_1_name\n001;' + description + ';GOODS;true;01;Equipment\n');
+  await page.goto('/manage/acquisition-catalogs/new/');
+  await page.locator('#id_identifier').fill(`browser-${suffix}`);
+  await page.locator('#id_name').fill(`Browser catalog ${suffix}`);
+  await page.locator('#id_nature').selectOption('GOODS');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const catalogUrl = page.url();
+  async function uploadAndPublish(description) {
+    await page.goto(catalogUrl);
+    await page.getByRole('link', { name: 'Upload version', exact: true }).click();
+    // Use a one-level profile created through the same configuration form.
+    await page.locator('#id_profile').selectOption({ label: `Browser profile ${suffix}` });
+    await page.locator('#id_file').setInputFiles({ name: 'catalog.csv', mimeType: 'text/csv', buffer: csv(description) });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(async () => { await page.reload(); return page.locator('main').innerText(); }, { timeout: 60000 }).toContain('Ready to publish');
+    await page.getByRole('button', { name: 'Publish version', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
+    await expect.poll(async () => { await page.reload(); return page.getByText('Processing in the background.', { exact: false }).count(); }, { timeout: 60000 }).toBe(0);
+    return page.url();
+  }
+  await page.goto('/manage/acquisition-catalogs/profiles/new/');
+  await page.locator('#id_name').fill(`Browser profile ${suffix}`);
+  await page.locator('#id_encoding').selectOption('utf-8-sig');
+  await page.locator('#id_code').fill('code');
+  await page.locator('#id_description').fill('description');
+  await page.locator('#id_nature_default').selectOption('GOODS');
+  await page.locator('#id_level_1_label').fill('Group');
+  await page.locator('#id_level_1_code').fill('level_1_code');
+  await page.locator('#id_level_1_name').fill('level_1_name');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/acquisition-catalogs\/$/);
+  await uploadAndPublish(`Original browser item ${suffix}`);
+  await page.goto(`/manage/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
+  await page.getByRole('link', { name: 'Select 001', exact: true }).click();
+  await page.locator('#id_reference_date').fill('2026-09-16');
+  await page.locator('#id_description').fill(`Acquisition browser ${suffix}`);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/acquisition-items\/\?contract=/);
+  await expect(page.getByText(`Original browser item ${suffix}`, { exact: false }).first()).toBeVisible();
+  const versionUrl = await uploadAndPublish(`Replacement browser item ${suffix}`);
+  await page.getByRole('link', { name: 'Reconcile classifications', exact: true }).click();
+  await page.getByRole('checkbox').check();
+  await page.locator('#target').selectOption({ label: `001 — Replacement browser item ${suffix}` });
+  await page.locator('#reason').fill('Equivalent verified against the official source.');
+  await page.getByRole('button', { name: 'Record decision', exact: true }).click();
+  await expect(page.getByText('No pending acquisitions found.', { exact: true })).toBeVisible();
+  await page.goto(`/manage/acquisition-items/?contract=${contractId}`);
+  const row = page.getByRole('row').filter({ hasText: `Acquisition browser ${suffix}` });
+  await expect(row).toContainText(`Original browser item ${suffix}`);
+  await expect(row).toContainText(`Replacement browser item ${suffix}`);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    await expect(row).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow).toBe(false);
+  }
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement.tagName)).not.toBe('BODY');
+  return { catalogUrl, versionUrl, classificationDescription: `Replacement browser item ${suffix}` };
+}
+module.exports = { acquisitionScenario };

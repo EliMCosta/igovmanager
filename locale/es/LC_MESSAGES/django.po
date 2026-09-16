@@ -40029,3 +40029,1115 @@ msgstr "Objetivos estratégicos"
 
 msgid "With high-priority improvements"
 msgstr "Con mejoras de alta prioridad"
+
+
+msgid "A ceiling declaration requires a signed instrument."
+msgstr "La declaración del tope requiere un instrumento firmado."
+
+
+msgid "A classification cannot be its own parent."
+msgstr "Una clasificación no puede ser su propio padre."
+
+
+msgid "A contract is required."
+msgstr "Se requiere un contrato."
+
+
+msgid "A justification is required."
+msgstr "Se requiere una justificación."
+
+
+msgid "A receipt or acceptance cannot be in the future."
+msgstr "Una recepción o aceptación no puede estar en el futuro."
+
+
+msgid "A root classification must have depth one."
+msgstr "Una clasificación raíz debe tener profundidad uno."
+
+
+msgid "A source status cannot be both selectable and inactive."
+msgstr "Un estado de origen no puede ser seleccionable e inactivo a la vez."
+
+
+msgid "A unit is required for quantities."
+msgstr "Se requiere una unidad para las cantidades."
+
+
+msgid "A unit is required."
+msgstr "Se requiere una unidad."
+
+
+msgid "Acquisition"
+msgstr "Adquisición"
+
+
+msgid "Acquisition catalog"
+msgstr "Catálogo de adquisiciones"
+
+
+msgid "Acquisition catalogs"
+msgstr "Catálogos de adquisiciones"
+
+
+msgid "Acquisition catalogs are disabled."
+msgstr "Los catálogos de adquisiciones están deshabilitados."
+
+
+msgid "Acquisition item"
+msgstr "Artículo de adquisición"
+
+
+msgid "Acquisition items"
+msgstr "Artículos de adquisición"
+
+
+msgid "Acquisition provenance is immutable."
+msgstr "La procedencia de la adquisición es inmutable."
+
+
+msgid "Acquisitions to reconcile"
+msgstr "Adquisiciones que conciliar"
+
+
+msgid "Add item"
+msgstr "Añadir artículo"
+
+
+msgid "Additional metadata columns (one per line)"
+msgstr "Columnas adicionales de metadatos (una por línea)"
+
+
+msgid "Amount status"
+msgstr "Estado del importe"
+
+
+msgid "An action source must be a need item."
+msgstr "El origen de una acción debe ser un artículo de necesidad."
+
+
+msgid "An authorized queue operator can inspect and retry this job."
+msgstr "Un operador de cola autorizado puede inspeccionar y reintentar este trabajo."
+
+
+msgid "At least one classification is required."
+msgstr "Se requiere al menos una clasificación."
+
+
+msgid "Automatic matches"
+msgstr "Coincidencias automáticas"
+
+
+msgid "Available item amount"
+msgstr "Importe disponible del artículo"
+
+
+msgid "Available quantity"
+msgstr "Cantidad disponible"
+
+
+msgid "Available shared contract amount"
+msgstr "Importe compartido disponible del contrato"
+
+
+msgid "Awaiting compatibility"
+msgstr "En espera de compatibilidad"
+
+
+msgid "Back to items"
+msgstr "Volver a los artículos"
+
+
+msgid "CSV file"
+msgstr "Archivo CSV"
+
+
+msgid "Catalog identity and nature cannot change."
+msgstr "La identidad y la naturaleza del catálogo no pueden cambiar."
+
+
+msgid "Changed descriptions"
+msgstr "Descripciones modificadas"
+
+
+msgid "Choose a single valid delimiter."
+msgstr "Elija un único delimitador válido."
+
+
+msgid "Classification and items"
+msgstr "Clasificación y artículos"
+
+
+msgid "Classification and provenance"
+msgstr "Clasificación y procedencia"
+
+
+msgid "Classification belongs to another version."
+msgstr "La clasificación pertenece a otra versión."
+
+
+msgid "Classification code and name must occur together."
+msgstr "El código y el nombre de la clasificación deben aparecer juntos."
+
+
+msgid "Code and description are required."
+msgstr "El código y la descripción son obligatorios."
+
+
+msgid "Code column"
+msgstr "Columna del código"
+
+
+msgid "Code or description"
+msgstr "Código o descripción"
+
+
+msgid "Code transformations must be explicitly enabled or disabled."
+msgstr "Las transformaciones de código deben habilitarse o deshabilitarse explícitamente."
+
+
+msgid "Column names and format settings must be text."
+msgstr "Los nombres de columnas y la configuración de formato deben ser texto."
+
+
+msgid "Compatibility decisions recorded."
+msgstr "Decisiones de compatibilidad registradas."
+
+
+msgid "Compatibility records processed"
+msgstr "Registros de compatibilidad procesados"
+
+
+msgid "Complete all supply conditions before confirming consumption."
+msgstr "Complete todas las condiciones de suministro antes de confirmar el consumo."
+
+
+msgid "Conditions and execution"
+msgstr "Condiciones y ejecución"
+
+
+msgid "Confirmed records are immutable; record a correction."
+msgstr "Los registros confirmados son inmutables; registre una corrección."
+
+
+msgid "Confirmed records cannot be deleted."
+msgstr "Los registros confirmados no se pueden eliminar."
+
+
+msgid "Conflicting classification names or normalized codes."
+msgstr "Nombres de clasificación o códigos normalizados en conflicto."
+
+
+msgid "Consumed"
+msgstr "Consumido"
+
+
+msgid "Consumed amount"
+msgstr "Importe consumido"
+
+
+msgid "Consumption exceeds the item amount ceiling."
+msgstr "El consumo supera el tope del importe del artículo."
+
+
+msgid "Consumption exceeds the maximum quantity."
+msgstr "El consumo supera la cantidad máxima."
+
+
+msgid "Consumption exceeds the shared contract ceiling."
+msgstr "El consumo supera el tope compartido del contrato."
+
+
+msgid "Consumption occurred while the item was suspended, cancelled or closed."
+msgstr "El consumo ocurrió mientras el artículo estaba suspendido, cancelado o cerrado."
+
+
+msgid "Consumption requires a contractual item."
+msgstr "El consumo requiere un artículo contractual."
+
+
+msgid "Consumption requires a signed supply instrument effective on the receipt date."
+msgstr "El consumo requiere un instrumento de suministro firmado y vigente en la fecha de recepción."
+
+
+msgid "Consumption requires an amount in the contract ceiling currency."
+msgstr "El consumo requiere un importe en la moneda del tope del contrato."
+
+
+msgid "Consumption requires an amount in the limit currency."
+msgstr "El consumo requiere un importe en la moneda del límite."
+
+
+msgid "Correct the source file and upload a new version."
+msgstr "Corrija el archivo de origen y cargue una nueva versión."
+
+
+msgid "Current"
+msgstr "Actual"
+
+
+msgid "Current classification"
+msgstr "Clasificación actual"
+
+
+msgid "Declare / revise shared contract ceiling"
+msgstr "Declarar / revisar tope compartido del contrato"
+
+
+msgid "Declare the contract ceiling, including when no ceiling is stipulated."
+msgstr "Declare el tope del contrato, incluso cuando no se haya estipulado ninguno."
+
+
+msgid "Default nature"
+msgstr "Naturaleza predeterminada"
+
+
+msgid "Defined"
+msgstr "Definido"
+
+
+msgid "Delimiter"
+msgstr "Delimitador"
+
+
+msgid "Derived acquisitions and revisions"
+msgstr "Adquisiciones derivadas y revisiones"
+
+
+msgid "Description column"
+msgstr "Columna de descripción"
+
+
+msgid "Details and history"
+msgstr "Detalles e historial"
+
+
+msgid "Download CSV template"
+msgstr "Descargar plantilla CSV"
+
+
+msgid "Download original file"
+msgstr "Descargar archivo original"
+
+
+msgid "Duplicate codes in earlier rows."
+msgstr "Códigos duplicados en filas anteriores."
+
+
+msgid "Duplicate item code."
+msgstr "Código de artículo duplicado."
+
+
+msgid "Each level needs a label, code column and name column."
+msgstr "Cada nivel necesita una etiqueta, una columna de código y una columna de nombre."
+
+
+msgid "Edit mapping"
+msgstr "Editar mapeo"
+
+
+msgid "Effective date"
+msgstr "Fecha efectiva"
+
+
+msgid "Encoding"
+msgstr "Codificación"
+
+
+msgid "Example classification"
+msgstr "Clasificación de ejemplo"
+
+
+msgid "Example item"
+msgstr "Artículo de ejemplo"
+
+
+msgid "Find an eligible item"
+msgstr "Encontrar un artículo elegible"
+
+
+msgid "Formalization requires a signed instrument."
+msgstr "La formalización requiere un instrumento firmado."
+
+
+msgid "Formalize / revise supply conditions"
+msgstr "Formalizar / revisar condiciones de suministro"
+
+
+msgid "Formalize the supply conditions before recording consumption."
+msgstr "Formalice las condiciones de suministro antes de registrar el consumo."
+
+
+msgid "Formalized supply"
+msgstr "Suministro formalizado"
+
+
+msgid "Goods"
+msgstr "Bienes"
+
+
+msgid "Historical cutoff"
+msgstr "Corte histórico"
+
+
+msgid "History (years)"
+msgstr "Historial (años)"
+
+
+msgid "Import errors"
+msgstr "Errores de importación"
+
+
+msgid "Import mapping used"
+msgstr "Mapeo de importación utilizado"
+
+
+msgid "Import profile"
+msgstr "Perfil de importación"
+
+
+msgid "Import profiles"
+msgstr "Perfiles de importación"
+
+
+msgid "In planning"
+msgstr "En planificación"
+
+
+msgid "Inactivated items"
+msgstr "Artículos inactivados"
+
+
+msgid "Inactive source values (one per line)"
+msgstr "Valores de origen inactivos (uno por línea)"
+
+
+msgid "Include older acquisitions"
+msgstr "Incluir adquisiciones anteriores"
+
+
+msgid "Include previous plan revisions"
+msgstr "Incluir revisiones anteriores del plan"
+
+
+msgid "Invalid amount or currency."
+msgstr "Importe o moneda no válidos."
+
+
+msgid "Invalid classification parent or depth."
+msgstr "Padre o profundidad de clasificación no válidos."
+
+
+msgid "Invalid consumption reference."
+msgstr "Referencia de consumo no válida."
+
+
+msgid "Invalid reversal date."
+msgstr "Fecha de reversión no válida."
+
+
+msgid "Invalid reversal reference."
+msgstr "Referencia de reversión no válida."
+
+
+msgid "Item code column"
+msgstr "Columna del código del artículo"
+
+
+msgid "Item codes must not exceed 255 characters."
+msgstr "Los códigos de los artículos no pueden superar los 255 caracteres."
+
+
+msgid "Item description column"
+msgstr "Columna de descripción del artículo"
+
+
+msgid "Item nature is incompatible with the catalog."
+msgstr "La naturaleza del artículo es incompatible con el catálogo."
+
+
+msgid "Justification"
+msgstr "Justificación"
+
+
+msgid "Legacy state (historical only)"
+msgstr "Estado heredado (solo histórico)"
+
+
+msgid "Level labels must not exceed 150 characters."
+msgstr "Las etiquetas de nivel no pueden superar los 150 caracteres."
+
+
+msgid "Link to a source acquisition (optional)"
+msgstr "Vincular a una adquisición de origen (opcional)"
+
+
+msgid "Manual decisions"
+msgstr "Decisiones manuales"
+
+
+msgid "Map a nature column or choose goods/services as default."
+msgstr "Mapee una columna de naturaleza o elija bienes/servicios como valor predeterminado."
+
+
+msgid "Map between one and ten classification levels."
+msgstr "Mapee entre uno y diez niveles de clasificación."
+
+
+msgid "Map both code and description columns."
+msgstr "Mapee las columnas de código y descripción."
+
+
+msgid "Map source columns once and reuse the profile. Each uploaded version preserves the mapping used."
+msgstr "Mapee las columnas de origen una vez y reutilice el perfil. Cada versión cargada conserva el mapeo utilizado."
+
+
+msgid "Map the source status values."
+msgstr "Mapee los valores de estado del origen."
+
+
+msgid "Maximum amount"
+msgstr "Importe máximo"
+
+
+msgid "Maximum quantities and amounts are limits, not consumption commitments. Unknown or unstipulated limits are not included in sums."
+msgstr "Las cantidades e importes máximos son límites, no compromisos de consumo. Los límites desconocidos o no estipulados no se incluyen en las sumas."
+
+
+msgid "Maximum quantity"
+msgstr "Cantidad máxima"
+
+
+msgid "Maximum quantity status"
+msgstr "Estado de cantidad máxima"
+
+
+msgid "Maximum supply coverage (not consumption)"
+msgstr "Cobertura máxima de suministro (no consumo)"
+
+
+msgid "Metadata must be a list of column names."
+msgstr "Los metadatos deben ser una lista de nombres de columnas."
+
+
+msgid "Minimum quantity"
+msgstr "Cantidad mínima"
+
+
+msgid "Minimum quantity status"
+msgstr "Estado de cantidad mínima"
+
+
+msgid "Missing or duplicate mapped columns."
+msgstr "Faltan columnas mapeadas o están duplicadas."
+
+
+msgid "Mixed"
+msgstr "Mixto"
+
+
+msgid "More classifications"
+msgstr "Más clasificaciones"
+
+
+msgid "More replacements"
+msgstr "Más reemplazos"
+
+
+msgid "More versions"
+msgstr "Más versiones"
+
+
+msgid "Name column"
+msgstr "Columna del nombre"
+
+
+msgid "Nature column"
+msgstr "Columna de naturaleza"
+
+
+msgid "Nature mappings must resolve to goods or services."
+msgstr "Los mapeos de naturaleza deben resolverse en bienes o servicios."
+
+
+msgid "New catalog"
+msgstr "Nuevo catálogo"
+
+
+msgid "New import profile"
+msgstr "Nuevo perfil de importación"
+
+
+msgid "New items"
+msgstr "Artículos nuevos"
+
+
+msgid "No acquisition items registered."
+msgstr "No hay artículos de adquisición registrados."
+
+
+msgid "No catalogs found. Create a catalog and upload its first version."
+msgstr "No se encontraron catálogos. Cree un catálogo y cargue su primera versión."
+
+
+msgid "No eligible items found. Publish a catalog version first."
+msgstr "No se encontraron artículos elegibles. Publique primero una versión del catálogo."
+
+
+msgid "No equivalent"
+msgstr "Sin equivalente"
+
+
+msgid "No pending acquisitions found."
+msgstr "No se encontraron adquisiciones pendientes."
+
+
+msgid "No planned items found."
+msgstr "No se encontraron artículos planificados."
+
+
+msgid "No records."
+msgstr "No hay registros."
+
+
+msgid "Not stipulated"
+msgstr "No estipulado"
+
+
+msgid "Official description"
+msgstr "Descripción oficial"
+
+
+msgid "Only validated unpublished versions have a publication preview."
+msgstr "Solo las versiones no publicadas y validadas tienen una vista previa de publicación."
+
+
+msgid "Only validated versions can be published."
+msgstr "Solo se pueden publicar versiones validadas."
+
+
+msgid "Operational events"
+msgstr "Eventos operativos"
+
+
+msgid "Operational status"
+msgstr "Estado operativo"
+
+
+msgid "Original classification"
+msgstr "Clasificación original"
+
+
+msgid "Original code"
+msgstr "Código original"
+
+
+msgid "Original version is current"
+msgstr "La versión original es la actual"
+
+
+msgid "Outside the automatic history window"
+msgstr "Fuera de la ventana de historial automático"
+
+
+msgid "Parent classification"
+msgstr "Clasificación padre"
+
+
+msgid "Partial coverage"
+msgstr "Cobertura parcial"
+
+
+msgid "Pending decisions"
+msgstr "Decisiones pendientes"
+
+
+msgid "Review process models and outcomes"
+msgstr "Revisar modelos de procesos y resultados"
+
+
+msgid "Manage acquisition supply conditions"
+msgstr "Gestionar condiciones de suministro de adquisiciones"
+
+
+msgid "Record acquisition consumption"
+msgstr "Registrar consumo de adquisiciones"
+
+
+msgid "Reverse acquisition consumption"
+msgstr "Revertir consumo de adquisiciones"
+
+
+msgid "Manage acquisition operations"
+msgstr "Gestionar operaciones de adquisiciones"
+
+
+msgid "Consult acquisition catalogs"
+msgstr "Consultar catálogos de adquisiciones"
+
+
+msgid "Import acquisition catalogs"
+msgstr "Importar catálogos de adquisiciones"
+
+
+msgid "Publish acquisition catalogs"
+msgstr "Publicar catálogos de adquisiciones"
+
+
+msgid "Reconcile acquisition classifications"
+msgstr "Conciliar clasificaciones de adquisiciones"
+
+
+msgid "Independently review process models and effectiveness."
+msgstr "Revisar de forma independiente los modelos y la eficacia de los procesos."
+
+
+msgid "Manage acquisition supply conditions."
+msgstr "Gestionar condiciones de suministro de adquisiciones."
+
+
+msgid "Record acquisition consumption."
+msgstr "Registrar consumo de adquisiciones."
+
+
+msgid "Reverse acquisition consumption."
+msgstr "Revertir consumo de adquisiciones."
+
+
+msgid "Manage acquisition operations."
+msgstr "Gestionar operaciones de adquisiciones."
+
+
+msgid "Consult acquisition catalogs."
+msgstr "Consultar catálogos de adquisiciones."
+
+
+msgid "Import acquisition catalogs."
+msgstr "Importar catálogos de adquisiciones."
+
+
+msgid "Publish acquisition catalogs."
+msgstr "Publicar catálogos de adquisiciones."
+
+
+msgid "Reconcile acquisition classifications."
+msgstr "Conciliar clasificaciones de adquisiciones."
+
+
+msgid "List criteria with weights that total 100%."
+msgstr "Enumere criterios cuyos pesos sumen 100%."
+
+
+msgid "View classified goods and services"
+msgstr "Ver bienes y servicios clasificados"
+
+
+msgid "% · time limit"
+msgstr "% · límite de tiempo"
+
+
+msgid "Planned source"
+msgstr "Origen planificado"
+
+
+msgid "Planning estimates — not a supply commitment."
+msgstr "Estimaciones de planificación — no son un compromiso de suministro."
+
+
+msgid "Planning, supply and actual consumption are independent views."
+msgstr "La planificación, el suministro y el consumo real son vistas independientes."
+
+
+msgid "Previous classifications"
+msgstr "Clasificaciones anteriores"
+
+
+msgid "Previous replacements"
+msgstr "Reemplazos anteriores"
+
+
+msgid "Previous versions"
+msgstr "Versiones anteriores"
+
+
+msgid "Processed rows"
+msgstr "Filas procesadas"
+
+
+msgid "Processing in the background. Refresh to see progress."
+msgstr "Procesamiento en segundo plano. Actualice para ver el progreso."
+
+
+msgid "Processing was interrupted."
+msgstr "El procesamiento se interrumpió."
+
+
+msgid "Profile name"
+msgstr "Nombre del perfil"
+
+
+msgid "Provide a reason and between one and 1000 acquisition items."
+msgstr "Proporcione un motivo y entre uno y 1000 artículos de adquisición."
+
+
+msgid "Publication impact"
+msgstr "Impacto de la publicación"
+
+
+msgid "Publish version"
+msgstr "Publicar versión"
+
+
+msgid "Published catalog content is immutable."
+msgstr "El contenido publicado del catálogo es inmutable."
+
+
+msgid "Quantity"
+msgstr "Cantidad"
+
+
+msgid "Ready to publish"
+msgstr "Listo para publicar"
+
+
+msgid "Reason / evidence"
+msgstr "Motivo / evidencia"
+
+
+msgid "Receipt / acceptance"
+msgstr "Recepción / aceptación"
+
+
+msgid "Receipts and acceptances"
+msgstr "Recepciones y aceptaciones"
+
+
+msgid "Received / accepted quantity"
+msgstr "Cantidad recibida / aceptada"
+
+
+msgid "Reclassified items"
+msgstr "Artículos reclasificados"
+
+
+msgid "Reconcile classifications"
+msgstr "Conciliar clasificaciones"
+
+
+msgid "Record contractual limits through supply conditions."
+msgstr "Registre los límites contractuales mediante las condiciones de suministro."
+
+
+msgid "Record decision"
+msgstr "Registrar decisión"
+
+
+msgid "Record operational event"
+msgstr "Registrar evento operativo"
+
+
+msgid "Record receipt or acceptance"
+msgstr "Registrar recepción o aceptación"
+
+
+msgid "Record type"
+msgstr "Tipo de registro"
+
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+
+msgid "Reload the form to obtain a valid confirmation key."
+msgstr "Recargue el formulario para obtener una clave de confirmación válida."
+
+
+msgid "Remove a trailing .0 from codes"
+msgstr "Quitar el .0 final de los códigos"
+
+
+msgid "Removed items"
+msgstr "Artículos eliminados"
+
+
+msgid "Replacement in the current version"
+msgstr "Reemplazo en la versión actual"
+
+
+msgid "Reversal"
+msgstr "Reversión"
+
+
+msgid "Reverse"
+msgstr "Revertir"
+
+
+msgid "Reverse receipt or acceptance"
+msgstr "Revertir recepción o aceptación"
+
+
+msgid "Reversed"
+msgstr "Revertido"
+
+
+msgid "Row has an incorrect number of columns."
+msgstr "La fila tiene un número incorrecto de columnas."
+
+
+msgid "Search by code or description"
+msgstr "Buscar por código o descripción"
+
+
+msgid "Search catalogs"
+msgstr "Buscar catálogos"
+
+
+msgid "Search replacement code or description"
+msgstr "Buscar código o descripción de reemplazo"
+
+
+msgid "Search source acquisitions"
+msgstr "Buscar adquisiciones de origen"
+
+
+msgid "Select acquisitions to reconcile"
+msgstr "Seleccione las adquisiciones que se conciliarán"
+
+
+msgid "Select an eligible item from the current catalog version."
+msgstr "Seleccione un artículo elegible de la versión actual del catálogo."
+
+
+msgid "Select an eligible replacement in the current version."
+msgstr "Seleccione un reemplazo elegible en la versión actual."
+
+
+msgid "Select exactly one need, action or contract."
+msgstr "Seleccione exactamente una necesidad, acción o contrato."
+
+
+msgid "Select the current classification of the source need item."
+msgstr "Seleccione la clasificación actual del artículo de necesidad de origen."
+
+
+msgid "Selectable source values (one per line)"
+msgstr "Valores de origen seleccionables (uno por línea)"
+
+
+msgid "Selectable when the source has no status column"
+msgstr "Seleccionable cuando el origen no tenga columna de estado"
+
+
+msgid "Selected classification"
+msgstr "Clasificación seleccionada"
+
+
+msgid "Selection"
+msgstr "Selección"
+
+
+msgid "Shared contract ceiling"
+msgstr "Tope compartido del contrato"
+
+
+msgid "Show"
+msgstr "Mostrar"
+
+
+msgid "Some acquisition items are not accessible."
+msgstr "Algunos artículos de adquisición no son accesibles."
+
+
+msgid "Some quantities cannot be compared."
+msgstr "Algunas cantidades no se pueden comparar."
+
+
+msgid "Source acquisition"
+msgstr "Adquisición de origen"
+
+
+msgid "Source value for goods"
+msgstr "Valor de origen para bienes"
+
+
+msgid "Source value for services"
+msgstr "Valor de origen para servicios"
+
+
+msgid "Status column"
+msgstr "Columna de estado"
+
+
+msgid "Status mappings must contain boolean values."
+msgstr "Los mapeos de estado deben contener valores booleanos."
+
+
+msgid "Supply a three-letter uppercase currency code."
+msgstr "Proporcione un código de moneda de tres letras en mayúsculas."
+
+
+msgid "Supply a valid uppercase currency code."
+msgstr "Proporcione un código de moneda válido en mayúsculas."
+
+
+msgid "Supply a value only when the ceiling is defined."
+msgstr "Proporcione un valor solo cuando el tope esté definido."
+
+
+msgid "Supply a value only when the limit is defined."
+msgstr "Proporcione un valor solo cuando el límite esté definido."
+
+
+msgid "Supply conditions"
+msgstr "Condiciones de suministro"
+
+
+msgid "Supply conditions have not been formalized."
+msgstr "Las condiciones de suministro no se han formalizado."
+
+
+msgid "Supply conditions require a contract."
+msgstr "Las condiciones de suministro requieren un contrato."
+
+
+msgid "The acquisition belongs to another catalog."
+msgstr "La adquisición pertenece a otro catálogo."
+
+
+msgid "The amount has invalid precision for its currency."
+msgstr "El importe tiene una precisión no válida para su moneda."
+
+
+msgid "The catalog changed. Refresh before deciding."
+msgstr "El catálogo cambió. Actualice antes de decidir."
+
+
+msgid "The catalog exceeds the configured upload limit."
+msgstr "El catálogo supera el límite de carga configurado."
+
+
+msgid "The catalog file is empty."
+msgstr "El archivo del catálogo está vacío."
+
+
+msgid "The confirmation key has already been used; reload the record."
+msgstr "La clave de confirmación ya se utilizó; recargue el registro."
+
+
+msgid "The contents of this plan cannot be changed in this state."
+msgstr "El contenido de este plan no se puede cambiar en este estado."
+
+
+msgid "The contract is not open for consumption."
+msgstr "El contrato no está abierto al consumo."
+
+
+msgid "The decision applies to selected acquisitions only. Original classifications remain unchanged."
+msgstr "La decisión se aplica solo a las adquisiciones seleccionadas. Las clasificaciones originales permanecen sin cambios."
+
+
+msgid "The default selection status must be boolean."
+msgstr "El estado de selección predeterminado debe ser booleano."
+
+
+msgid "The import profile must be an object."
+msgstr "El perfil de importación debe ser un objeto."
+
+
+msgid "The instrument must belong to the contract."
+msgstr "El instrumento debe pertenecer al contrato."
+
+
+msgid "The instrument must belong to the item's contract."
+msgstr "El instrumento debe pertenecer al contrato del artículo."
+
+
+msgid "The limit cannot be negative."
+msgstr "El límite no puede ser negativo."
+
+
+msgid "The minimum cannot exceed the maximum."
+msgstr "El mínimo no puede superar el máximo."
+
+
+msgid "The planned source item is not accessible."
+msgstr "El artículo de origen planificado no es accesible."
+
+
+msgid "The receipt date is outside the instrument's validity."
+msgstr "La fecha de recepción está fuera de la vigencia del instrumento."
+
+
+msgid "The source must be a planning acquisition item."
+msgstr "El origen debe ser un artículo de adquisición de planificación."
+
+
+msgid "The source need must be linked to this action."
+msgstr "La necesidad de origen debe estar vinculada a esta acción."
+
+
+msgid "The stipulated total minimum has not been reached. Closing requires a justification."
+msgstr "No se ha alcanzado el mínimo total estipulado. El cierre requiere una justificación."
+
+
+msgid "The target catalog version is no longer current."
+msgstr "La versión de destino del catálogo ya no es la actual."
+
+
+msgid "The unit cannot change after consumption."
+msgstr "La unidad no puede cambiar después del consumo."
+
+
+msgid "This request key was already used with different data."
+msgstr "Esta clave de solicitud ya se utilizó con datos diferentes."
+
+
+msgid "Totals by stage, unit and currency"
+msgstr "Totales por etapa, unidad y moneda"
+
+
+msgid "Unknown file encoding."
+msgstr "Codificación de archivo desconocida."
+
+
+msgid "Unknown portfolio view."
+msgstr "Vista de cartera desconocida."
+
+
+msgid "Unknown source status: %(status)s"
+msgstr "Estado de origen desconocido: %(status)s"
+
+
+msgid "Upload catalog version"
+msgstr "Cargar versión del catálogo"
+
+
+msgid "Upload the first catalog version."
+msgstr "Cargue la primera versión del catálogo."
+
+
+msgid "Upload version"
+msgstr "Cargar versión"
+
+
+msgid "Version published. Automatic compatibility has been queued."
+msgstr "Versión publicada. La compatibilidad automática se ha puesto en cola."
+
+
+msgid "Versioned classifications for goods and services. Original acquisition references remain available."
+msgstr "Clasificaciones versionadas de bienes y servicios. Las referencias originales de adquisición permanecen disponibles."
+
+
+msgid "View source acquisition"
+msgstr "Ver adquisición de origen"
+
+
+msgid "Wait for the current automatic compatibility job to finish."
+msgstr "Espere a que termine el trabajo actual de compatibilidad automática."
+
+
+msgid "You do not have permission for this catalog operation."
+msgstr "No tiene permiso para esta operación del catálogo."
+
+
+msgid "formalized items"
+msgstr "artículos formalizados"

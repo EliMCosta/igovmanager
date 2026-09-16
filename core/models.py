@@ -202,6 +202,14 @@ class CapabilityCode(models.TextChoices):
         "compliance.findings.manage",
         gettext_lazy("Coordinate findings and arrangements"),
     )
+    ACQUISITION_CONDITIONS = "management.acquisition-conditions.update", gettext_lazy("Manage acquisition supply conditions")
+    ACQUISITION_CONSUMPTION = "management.acquisition-consumption.create", gettext_lazy("Record acquisition consumption")
+    ACQUISITION_REVERSALS = "management.acquisition-reversals.create", gettext_lazy("Reverse acquisition consumption")
+    ACQUISITION_OPERATIONS = "management.acquisition-operations.update", gettext_lazy("Manage acquisition operations")
+    ACQUISITION_CATALOG_READ = "management.acquisition-catalogs.read", gettext_lazy("Consult acquisition catalogs")
+    ACQUISITION_CATALOG_IMPORT = "management.acquisition-catalogs.import", gettext_lazy("Import acquisition catalogs")
+    ACQUISITION_CATALOG_PUBLISH = "management.acquisition-catalogs.publish", gettext_lazy("Publish acquisition catalogs")
+    ACQUISITION_CATALOG_RECONCILE = "management.acquisition-catalogs.execute", gettext_lazy("Reconcile acquisition classifications")
     SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("Import SCF catalog")
     CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", gettext_lazy("Consult contractual imports")
     CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", gettext_lazy("Execute contractual imports")
@@ -383,6 +391,14 @@ CAPABILITY_METADATA = {
         CapabilityCategory.COMPLIANCE,
         gettext_lazy("Coordinate findings, responses, and extensions."),
     ),
+    CapabilityCode.ACQUISITION_CONDITIONS: (CapabilityCategory.MANAGEMENT, gettext_lazy("Manage acquisition supply conditions.")),
+    CapabilityCode.ACQUISITION_CONSUMPTION: (CapabilityCategory.MANAGEMENT, gettext_lazy("Record acquisition consumption.")),
+    CapabilityCode.ACQUISITION_REVERSALS: (CapabilityCategory.MANAGEMENT, gettext_lazy("Reverse acquisition consumption.")),
+    CapabilityCode.ACQUISITION_OPERATIONS: (CapabilityCategory.MANAGEMENT, gettext_lazy("Manage acquisition operations.")),
+    CapabilityCode.ACQUISITION_CATALOG_READ: (CapabilityCategory.MANAGEMENT, gettext_lazy("Consult acquisition catalogs.")),
+    CapabilityCode.ACQUISITION_CATALOG_IMPORT: (CapabilityCategory.MANAGEMENT, gettext_lazy("Import acquisition catalogs.")),
+    CapabilityCode.ACQUISITION_CATALOG_PUBLISH: (CapabilityCategory.MANAGEMENT, gettext_lazy("Publish acquisition catalogs.")),
+    CapabilityCode.ACQUISITION_CATALOG_RECONCILE: (CapabilityCategory.MANAGEMENT, gettext_lazy("Reconcile acquisition classifications.")),
     CapabilityCode.SCF_CATALOG_IMPORT: (
         CapabilityCategory.COMPLIANCE,
         gettext_lazy("Import SCF catalog versions."),

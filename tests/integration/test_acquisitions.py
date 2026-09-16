@@ -1,0 +1,572 @@
+import csv
+import io
+from datetime import date
+from unittest.mock import patch
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+
+from core.models import AccessRole, Capability, RoleAssignment
+from governance.acquisition_models import (
+    AcquisitionCatalog,
+    AcquisitionCatalogItem,
+    AcquisitionClassification,
+    AcquisitionCompatibility,
+    AcquisitionImportProfile,
+    AcquisitionItem,
+)
+from governance.services import acquisitions as service
+
+pytest_plugins = ["tests.support.contracts"]
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def actor(user_factory):
+    user = user_factory(role=None)
+    role = AccessRole.objects.create(code="ACQUISITION_TEST", name="Acquisition tests")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=user, role=role)
+    return user
+
+
+@pytest.fixture(autouse=True)
+def private_media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    for name, mapping in service.builtin_profiles().items():
+        AcquisitionImportProfile.objects.get_or_create(name=name, defaults={"mapping": mapping})
+
+
+@pytest.fixture
+def catalog(actor):
+    return service.save_catalog(
+        actor, AcquisitionCatalog(), {"identifier": "test", "name": "Test", "nature": "GOODS"}
+    )
+
+
+def csv_file(rows, levels=1):
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";")
+    headers = ["code", "description", "nature", "active"]
+    for n in range(1, levels + 1):
+        headers += [f"level_{n}_code", f"level_{n}_name"]
+    writer.writerow(headers)
+    writer.writerows(rows)
+    return SimpleUploadedFile("catalog.csv", out.getvalue().encode("utf-8-sig"))
+
+
+def import_rows(actor, catalog, rows, levels=1):
+    mapping = service.builtin_profiles()["Generic CSV"]
+    mapping["levels"] = mapping["levels"][:levels]
+    profile, _ = AcquisitionImportProfile.objects.get_or_create(name="Test", defaults={"mapping": mapping})
+    profile.mapping = mapping
+    version = service.upload(actor, catalog, csv_file(rows, levels), profile)
+    service.import_version(version.pk)
+    version.refresh_from_db()
+    return version
+
+
+def publish_rows(actor, catalog, rows):
+    version = import_rows(actor, catalog, rows)
+    service.publish(actor, version)
+    service.reconcile(version.pk)
+    version.refresh_from_db()
+    catalog.refresh_from_db()
+    return version
+
+
+def row(code="001", name="Desk", active="true", group="01"):
+    return [code, name, "GOODS", active, group, "Group " + group]
+
+
+def acquire(actor, contract, version, code="001", **kwargs):
+    return service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "contract": contract,
+            "original_item": AcquisitionCatalogItem.objects.get(version=version, code=code),
+            "reference_date": date(2026, 1, 1),
+            **kwargs,
+        },
+    )
+
+
+def test_import_snapshot_and_duplicate_upload(actor, catalog):
+    version = import_rows(actor, catalog, [row(name="D" * 1500)])
+    assert version.state == "READY"
+    item = AcquisitionCatalogItem.objects.get(version=version)
+    assert item.code == "001" and len(item.description) == 1500
+    same = service.upload(
+        actor, catalog, csv_file([row(name="D" * 1500)]), AcquisitionImportProfile.objects.get(name="Test")
+    )
+    assert same.pk == version.pk
+    profile = AcquisitionImportProfile.objects.get(name="Test")
+    profile.mapping["code"] = "different"
+    profile.save()
+    version.refresh_from_db()
+    assert version.profile_snapshot["code"] == "code"
+
+
+@pytest.mark.parametrize(
+    "rows", [[row(), row()], [row(code="")], [row(name="")], [row(active="unknown")], [row()[:-1] + [""]]]
+)
+def test_invalid_source_cannot_publish(actor, catalog, rows):
+    version = import_rows(actor, catalog, rows)
+    assert version.state == "INVALID"
+    with pytest.raises(ValidationError):
+        service.publish(actor, version)
+
+
+def test_ten_levels_and_missing_levels(actor, catalog):
+    item = ["0001", "Item", "GOODS", "true"] + [value for n in range(10) for value in (str(n), f"Level {n}")]
+    version = import_rows(actor, catalog, [item], 10)
+    assert version.state == "READY"
+    assert AcquisitionCatalogItem.objects.get(version=version).classification.depth == 10
+    profile = service.builtin_profiles()["Generic CSV"]
+    profile["levels"].append(profile["levels"][0])
+    with pytest.raises(ValidationError):
+        service.validate_profile(profile)
+
+
+def test_normalization_and_reconciliation(actor, catalog, contract):
+    first = publish_rows(
+        actor, catalog, [row(name="Café"), row("002", "Old"), row("003", "Gone"), row("004", "Same")]
+    )
+    items = [acquire(actor, contract, first, code=f"{n:03}") for n in range(1, 5)]
+    second = publish_rows(
+        actor,
+        catalog,
+        [
+            row(name=" Cafe\u0301 ", active="false", group="02"),
+            row("002", "Changed"),
+            row("099", "Gone"),
+            row("004", "Same", group="02"),
+        ],
+    )
+    links = list(AcquisitionCompatibility.objects.filter(version=second).order_by("source__code"))
+    assert [link.result for link in links] == ["AUTOMATIC", "PENDING", "PENDING", "AUTOMATIC"]
+    assert not links[0].target.selectable
+    assert links[3].target.classification.code == "02"
+    items[0].refresh_from_db()
+    assert items[0].original_item.version_id == first.pk
+    with pytest.raises(ValidationError):
+        acquire(actor, contract, second)
+    with pytest.raises(ValidationError):
+        acquire(actor, contract, first)
+
+
+def test_manual_resolution_and_stale_version(actor, catalog, contract):
+    first = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, first)
+    second = publish_rows(actor, catalog, [row("002", "New")])
+    target = AcquisitionCatalogItem.objects.get(version=second)
+    service.resolve(actor, second, [item.pk], target, "Verified equivalent")
+    assert item.compatibilities.get(version=second).result == "MANUAL"
+    third = publish_rows(actor, catalog, [row("002", "New", group="02")])
+    assert item.compatibilities.get(version=third).result == "AUTOMATIC"
+    with pytest.raises(ValidationError):
+        service.resolve(actor, second, [item.pk], target, "Stale")
+    service.resolve(actor, third, [item.pk], None, "No equivalent after review")
+    assert item.compatibilities.get(version=third).result == "NO_EQUIVALENT"
+
+
+def test_history_cutoff_and_active_contract(actor, catalog, contract):
+    first = publish_rows(actor, catalog, [row()])
+    active = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="COMPLETED")
+    ongoing = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="ACTIVE")
+    boundary = acquire(actor, contract, first, reference_date=date(2021, 9, 16), state="COMPLETED")
+    old = acquire(actor, contract, first, reference_date=date(2021, 9, 15), state="COMPLETED")
+    with patch.object(service.timezone, "localdate", return_value=date(2026, 9, 16)):
+        second = publish_rows(actor, catalog, [row(group="02")])
+    assert active.compatibilities.filter(version=second).exists()
+    contract.active = False
+    contract.status = "CLOSED"
+    contract.save()
+    with patch.object(service.timezone, "localdate", return_value=date(2026, 9, 16)):
+        third = publish_rows(actor, catalog, [row(group="03")])
+    assert ongoing.compatibilities.filter(version=third).exists()
+    assert boundary.compatibilities.filter(version=third).exists()
+    assert not old.compatibilities.filter(version=third).exists()
+    service.resolve(
+        actor, third, [old.pk], AcquisitionCatalogItem.objects.get(version=third), "Historical inclusion"
+    )
+    assert old.compatibilities.filter(version=third).exists()
+    with patch.object(service.timezone, "localdate", return_value=date(2024, 2, 29)):
+        assert service._with_cutoff(third).cutoff_date == date(2019, 2, 28)
+
+
+def test_publication_serialized_and_reconcile_idempotent(actor, catalog, contract):
+    first = publish_rows(actor, catalog, [row()])
+    acquire(actor, contract, first)
+    second = import_rows(actor, catalog, [row(group="02")])
+    service.publish(actor, second)
+    third = import_rows(actor, catalog, [row(group="03")])
+    with pytest.raises(ValidationError):
+        service.publish(actor, third)
+    service.reconcile(second.pk)
+    service.reconcile(second.pk)
+    assert AcquisitionCompatibility.objects.filter(version=second).count() == 1
+    service.publish(actor, third)
+
+
+def test_import_retry_from_checkpoint(actor, catalog, monkeypatch):
+    monkeypatch.setattr(service, "BATCH_SIZE", 2)
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    profile.mapping["levels"] = profile.mapping["levels"][:1]
+    version = service.upload(actor, catalog, csv_file([row(str(n)) for n in range(5)]), profile)
+    original = service._save_import_batch
+
+    def interrupted(version, expected, number, *args):
+        if expected == 2:
+            raise OSError("worker interrupted")
+        return original(version, expected, number, *args)
+
+    with patch.object(service, "_save_import_batch", side_effect=interrupted), pytest.raises(OSError):
+        service.import_version(version.pk)
+    version.refresh_from_db()
+    assert version.processed_rows == 2
+    service.import_version(version.pk)
+    assert AcquisitionCatalogItem.objects.filter(version=version).count() == 5
+
+
+def test_scope_denies_foreign_and_scoped_publication(actor, catalog, contract, user_factory, other_unit):
+    version = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, version)
+    outsider = user_factory(role=None)
+    role = AccessRole.objects.get(code="ACQUISITION_TEST")
+    RoleAssignment.objects.create(user=outsider, role=role, unit=other_unit)
+    assert not service.scoped_items(outsider).exists()
+    with pytest.raises(PermissionDenied):
+        service.resolve(outsider, version, [item.pk], None, "Not authorized")
+    with pytest.raises(PermissionDenied):
+        service.save_catalog(
+            outsider, AcquisitionCatalog(), {"identifier": "bad", "name": "Bad", "nature": "GOODS"}
+        )
+
+
+def test_published_content_immutable(actor, catalog):
+    version = publish_rows(actor, catalog, [row()])
+    item = AcquisitionCatalogItem.objects.get(version=version)
+    item.description = "Changed"
+    with pytest.raises(ValidationError):
+        item.save()
+    with pytest.raises(ValidationError):
+        AcquisitionCatalogItem.objects.filter(pk=item.pk).update(description="Changed")
+    with pytest.raises(ValidationError):
+        AcquisitionClassification.objects.filter(version=version).delete()
+    version.profile_snapshot = {}
+    with pytest.raises(ValidationError):
+        version.save()
+
+
+def test_web_and_api_flow(actor, catalog, contract, client):
+    version = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, version)
+    client.force_login(actor)
+    for route, args, query in [
+        ("acquisition-catalog-list", [], ""),
+        ("acquisition-catalog-detail", [catalog.pk], ""),
+        ("acquisition-version", [version.pk], ""),
+        ("acquisition-profile-edit", [AcquisitionImportProfile.objects.get(name="Generic CSV").pk], ""),
+        ("acquisition-items", [], f"?contract={contract.pk}"),
+        ("acquisition-item-edit", [], f"?contract={contract.pk}"),
+        ("acquisition-item-edit", [item.pk], ""),
+        ("acquisition-resolve", [version.pk], "?all=1"),
+    ]:
+        result = client.get(reverse("management:" + route, args=args) + query)
+        assert result.status_code == 200, (route, result.content[:1000])
+    for path in [
+        "acquisition-catalogs",
+        "acquisition-profiles",
+        "acquisition-versions",
+        "acquisition-classifications",
+        "acquisition-catalog-items",
+        "acquisition-items",
+        "acquisition-compatibilities",
+    ]:
+        result = client.get(f"/api/v1/management/{path}/")
+        assert result.status_code == 200, (path, result.content[:1000])
+    result = client.post(
+        "/api/v1/management/acquisition-items/",
+        data={
+            "contract": str(contract.pk),
+            "original_item": str(item.original_item_id),
+            "reference_date": "2026-09-16",
+        },
+        content_type="application/json",
+    )
+    assert result.status_code == 201, result.content
+
+
+def test_planning_items_are_copied_and_frozen(actor, catalog, unit, user_factory, contract):
+    from governance.models import ICTPlanKind, ICTPlanRevision, PlanningMode
+    from governance.services.planning import _clone_plan_contents, plan_payload
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=actor, approver=approver)
+    foundation, need = _approved_foundation(cycle, actor, approver, unit)
+    plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
+    revision = _revision(plan, foundation, actor)
+    objective, indicator = _strategic_content(revision, actor)
+    action, _, _ = _tactical_content(revision, objective, indicator, need, actor)
+    version = publish_rows(actor, catalog, [row()])
+    original = AcquisitionCatalogItem.objects.get(version=version)
+    planned = service.save_item(
+        actor,
+        AcquisitionItem(),
+        {"action": action, "original_item": original, "reference_date": date(2026, 9, 16)},
+    )
+    contractual = service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "contract": contract,
+            "planned_item": planned,
+            "original_item": original,
+            "reference_date": date(2026, 9, 16),
+        },
+    )
+    assert contractual.planned_item == planned
+    action.visibility = "RESTRICTED"
+    action.save()
+    outsider = user_factory(role=None)
+    RoleAssignment.objects.create(user=outsider, role=AccessRole.objects.get(code="ACQUISITION_TEST"))
+    assert not service.scoped_items(outsider).filter(pk=planned.pk).exists()
+    assert not service.scoped_actions(outsider).filter(pk=action.pk).exists()
+    action.visibility = "INTERNAL"
+    action.save()
+    before = plan_payload(revision)
+    assert before["actions"][0]["acquisition_items"][0]["code"] == "001"
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    next_revision = _revision(plan, foundation, actor, predecessor=revision)
+    _clone_plan_contents(revision, next_revision, need_by_key={(str(need.unit_id), need.code): need})
+    clone = AcquisitionItem.objects.get(action__plan_revision=next_revision)
+    assert clone.predecessor == planned and clone.original_item == original
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    with pytest.raises(ValidationError):
+        service.save_item(actor, planned, {"description": "Cannot change approved content"})
+    second = publish_rows(actor, catalog, [row("002", "New")])
+    service.resolve(
+        actor,
+        second,
+        [planned.pk],
+        AcquisitionCatalogItem.objects.get(version=second),
+        "Approved equivalence",
+    )
+    planned.refresh_from_db()
+    assert planned.original_item == original
+    assert service.action_snapshot(action) == before["actions"][0]["acquisition_items"]
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_publications_use_one_catalog_lock(actor, catalog):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    first = import_rows(actor, catalog, [row()])
+    second = import_rows(actor, catalog, [row(group="02")])
+    ready = Barrier(2)
+
+    def publish_one(version):
+        close_old_connections()
+        try:
+            ready.wait(timeout=10)
+            try:
+                service.publish(actor, version)
+                return "published"
+            except ValidationError:
+                return "blocked"
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(publish_one, [first, second]))
+    assert sorted(results) == ["blocked", "published"]
+    assert catalog.versions.filter(compatibility_running=True).count() == 1
+
+
+def test_bad_profile_payload_fails_clearly(actor):
+    mapping = service.builtin_profiles()["Generic CSV"]
+    for key, value in [
+        ("encoding", []),
+        ("nature_values", []),
+        ("status_values", {"x": "true"}),
+        ("delimiter", ";;"),
+    ]:
+        with pytest.raises(ValidationError):
+            service.validate_profile({**mapping, key: value})
+
+
+def test_corrected_profile_can_reimport_same_file(actor, catalog):
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    profile.mapping["levels"] = profile.mapping["levels"][:1]
+    profile.mapping["description"] = "missing_column"
+    first = service.upload(actor, catalog, csv_file([row()]), profile)
+    service.import_version(first.pk)
+    first.refresh_from_db()
+    assert first.state == "INVALID"
+    profile.mapping["description"] = "description"
+    second = service.upload(actor, catalog, csv_file([row()]), profile)
+    assert first.pk != second.pk and first.source_hash == second.source_hash
+    service.import_version(second.pk)
+    second.refresh_from_db()
+    assert second.state == "READY"
+    first.refresh_from_db()
+    assert first.profile_snapshot["description"] == "missing_column"
+
+
+def test_preview_counts_automatic_manual_and_hierarchy_changes(actor, catalog, contract):
+    first = publish_rows(actor, catalog, [row(), row("002", "Old")])
+    acquire(actor, contract, first)
+    acquire(actor, contract, first, code="002")
+    candidate = import_rows(actor, catalog, [row(group="02"), row("002", "Changed"), row("003", "New")])
+    impact = service.preview(actor, candidate)
+    assert impact == {
+        "new": 1,
+        "removed": 0,
+        "changed": 1,
+        "inactivated": 0,
+        "reclassified": 1,
+        "affected": 2,
+        "automatic": 1,
+        "pending": 1,
+    }
+
+
+def test_reconcile_resumes_and_revisits_older_pending_items(actor, catalog, contract, monkeypatch):
+    first = publish_rows(actor, catalog, [row(), row("002", "Second")])
+    acquire(actor, contract, first)
+    acquire(actor, contract, first, code="002")
+    candidate = import_rows(actor, catalog, [row("003", "Replacement")])
+    service.publish(actor, candidate)
+    monkeypatch.setattr(service, "BATCH_SIZE", 1)
+    original = service._compatibility
+    calls = 0
+
+    def interrupted(item, version):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("worker stopped")
+        return original(item, version)
+
+    with patch.object(service, "_compatibility", side_effect=interrupted), pytest.raises(OSError):
+        service.reconcile(candidate.pk)
+    assert AcquisitionCompatibility.objects.filter(version=candidate).count() == 1
+    service.reconcile(candidate.pk)
+    assert AcquisitionCompatibility.objects.filter(version=candidate, result="PENDING").count() == 2
+    latest = publish_rows(actor, catalog, [row(group="02"), row("002", "Second", group="02")])
+    assert AcquisitionCompatibility.objects.filter(version=latest, result="AUTOMATIC").count() == 2
+
+
+def test_execute_permission_must_cover_the_acquisition_unit(
+    actor, catalog, contract, user_factory, other_unit
+):
+    version = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, version)
+    user = user_factory(role=None)
+    read = AccessRole.objects.create(code="ACQ_READ_CONTRACT_WRITE", name="Global contract editor")
+    read.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                "management.acquisition-catalogs.read",
+                "contracts.records.read",
+                "contracts.records.update",
+            ]
+        )
+    )
+    RoleAssignment.objects.create(user=user, role=read)
+    execute = AccessRole.objects.create(code="ACQ_SCOPED_EXECUTE", name="Scoped compatibility")
+    execute.capabilities.set(
+        Capability.objects.filter(
+            code__in=["management.acquisition-catalogs.read", "management.acquisition-catalogs.execute"]
+        )
+    )
+    RoleAssignment.objects.create(user=user, role=execute, unit=other_unit)
+    assert service.scoped_items(user).filter(pk=item.pk).exists()
+    with pytest.raises(PermissionDenied):
+        service.resolve(user, version, [item.pk], None, "Wrong scope")
+
+
+@pytest.mark.external
+@pytest.mark.parametrize(
+    "name,nature,count,inactive", [("CATMAT", "GOODS", 343352, 0), ("CATSER", "SERVICES", 3095, 82)]
+)
+def test_full_local_source_files(actor, name, nature, count, inactive, record_property):
+    import time
+    from pathlib import Path
+
+    from django.core.files import File
+
+    path = Path("refs") / (name.lower() + ".csv")
+    if not path.exists():
+        pytest.skip("The optional local reference CSV is unavailable.")
+    catalog = service.save_catalog(
+        actor, AcquisitionCatalog(), {"identifier": name.lower(), "name": name, "nature": nature}
+    )
+    started = time.monotonic()
+    with path.open("rb") as source:
+        version = service.upload(
+            actor, catalog, File(source, name=path.name), AcquisitionImportProfile.objects.get(name=name)
+        )
+    service.import_version(version.pk)
+    version.refresh_from_db()
+    assert version.state == "READY", version.report
+    assert AcquisitionCatalogItem.objects.filter(version=version).count() == count
+    assert AcquisitionCatalogItem.objects.filter(version=version, selectable=False).count() == inactive
+    if name == "CATSER":
+        assert AcquisitionCatalogItem.objects.filter(version=version, classification__depth=1).count() == 704
+    record_property("import_seconds", round(time.monotonic() - started, 2))
+
+
+def test_historical_api_retrieval_and_invalid_filter(actor, catalog, client):
+    first = publish_rows(actor, catalog, [row()])
+    item = AcquisitionCatalogItem.objects.get(version=first)
+    publish_rows(actor, catalog, [row(group="02")])
+    client.force_login(actor)
+    assert client.get(f"/api/v1/management/acquisition-catalog-items/{item.pk}/").status_code == 200
+    assert (
+        client.get(f"/api/v1/management/acquisition-classifications/{item.classification_id}/").status_code
+        == 200
+    )
+    assert client.get("/api/v1/management/acquisition-catalog-items/?version=invalid").status_code == 400
+    assert client.get("/manage/acquisition-items/?contract=invalid").status_code == 400
+
+
+def test_reopened_old_acquisition_gets_current_classification(actor, catalog, contract):
+    first = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="COMPLETED")
+    contract.active = False
+    contract.status = "CLOSED"
+    contract.save()
+    second = publish_rows(actor, catalog, [row(group="02")])
+    assert not item.compatibilities.filter(version=second).exists()
+    service.save_item(actor, item, {"state": "ACTIVE"})
+    assert item.compatibilities.get(version=second).result == "AUTOMATIC"
+
+
+def test_upload_audit_failure_removes_uncommitted_source(actor, catalog, settings):
+    from pathlib import Path
+
+    profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
+    with (
+        patch.object(service, "record_transition", side_effect=RuntimeError("audit failed")),
+        pytest.raises(RuntimeError),
+    ):
+        service.upload(actor, catalog, csv_file([row()]), profile)
+    assert not catalog.versions.exists()
+    assert not list(Path(settings.MEDIA_ROOT).rglob("*.csv"))

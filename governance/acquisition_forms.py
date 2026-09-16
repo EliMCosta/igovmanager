@@ -1,0 +1,234 @@
+import uuid
+
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from governance.acquisition_models import (
+    BOUND_FIELDS,
+    AcquisitionCatalog,
+    AcquisitionConsumption,
+    AcquisitionContractCeiling,
+    AcquisitionImportProfile,
+    AcquisitionItem,
+    AcquisitionOperation,
+    AcquisitionSupplyTerms,
+)
+from governance.forms import StyledModelForm
+from governance.services import acquisitions as service
+
+
+class AcquisitionModelForm(StyledModelForm):
+    field_labels = {
+        "history_years": _("History (years)"),
+        "minimum_state": _("Minimum quantity status"),
+        "minimum_quantity": _("Minimum quantity"),
+        "maximum_state": _("Maximum quantity status"),
+        "maximum_quantity": _("Maximum quantity"),
+        "amount_state": _("Amount status"),
+        "maximum_amount": _("Maximum amount"),
+        "reference_date": _("Reference date"),
+        "quantity": _("Quantity"),
+        "evidence": _("Evidence"),
+        "effective_on": _("Effective date"),
+    }
+
+
+class CatalogForm(AcquisitionModelForm):
+    class Meta:
+        model = AcquisitionCatalog
+        fields = ["identifier", "name", "source", "nature", "history_years"]
+
+
+class CatalogCommandForm(forms.Form):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style_fields()
+
+    def style_fields(self):
+        for field in self.fields.values():
+            field.widget.attrs.setdefault(
+                "class",
+                "ui-choice"
+                if isinstance(field.widget, forms.CheckboxInput)
+                else "ui-select"
+                if isinstance(field.widget, forms.Select)
+                else "ui-input",
+            )
+
+
+class UploadForm(CatalogCommandForm):
+    profile = forms.ModelChoiceField(
+        AcquisitionImportProfile.objects.order_by("name"), label=_("Import profile")
+    )
+    file = forms.FileField(label=_("CSV file"))
+
+
+class ProfileForm(CatalogCommandForm):
+    name = forms.CharField(label=_("Profile name"), max_length=150)
+    encoding = forms.ChoiceField(
+        label=_("Encoding"),
+        choices=[
+            ("utf-8-sig", "UTF-8"),
+            ("utf-16", "UTF-16"),
+            ("cp1252", "Windows-1252"),
+            ("iso-8859-1", "ISO-8859-1"),
+        ],
+    )
+    delimiter = forms.CharField(label=_("Delimiter"), max_length=1, initial=";", strip=False)
+    code = forms.CharField(label=_("Item code column"))
+    description = forms.CharField(label=_("Item description column"))
+    nature = forms.CharField(label=_("Nature column"), required=False)
+    nature_default = forms.ChoiceField(
+        label=_("Default nature"), choices=[("GOODS", _("Goods")), ("SERVICES", _("Services"))]
+    )
+    goods_value = forms.CharField(label=_("Source value for goods"), initial="GOODS", required=False)
+    services_value = forms.CharField(label=_("Source value for services"), initial="SERVICES", required=False)
+    status = forms.CharField(label=_("Status column"), required=False)
+    active_values = forms.CharField(
+        label=_("Selectable source values (one per line)"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    inactive_values = forms.CharField(
+        label=_("Inactive source values (one per line)"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    selectable_default = forms.BooleanField(
+        label=_("Selectable when the source has no status column"), required=False, initial=True
+    )
+    metadata_columns = forms.CharField(
+        label=_("Additional metadata columns (one per line)"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def __init__(self, *args, profile=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for n in range(1, 11):
+            for key, label in [("label", _("Label")), ("code", _("Code column")), ("name", _("Name column"))]:
+                self.fields[f"level_{n}_{key}"] = forms.CharField(
+                    label=f"{_('Level')} {n} — {label}", required=False
+                )
+            self.fields[f"level_{n}_strip_decimal_zero"] = forms.BooleanField(
+                label=f"{_('Level')} {n} — {_('Remove a trailing .0 from codes')}", required=False
+            )
+        self.style_fields()
+        if profile:
+            mapping = profile.mapping
+            self.initial.update({key: value for key, value in mapping.items() if key in self.fields})
+            self.initial["name"] = profile.name
+            self.initial["metadata_columns"] = "\n".join(mapping.get("metadata", []))
+            self.initial["active_values"] = "\n".join(
+                k for k, v in mapping.get("status_values", {}).items() if v
+            )
+            self.initial["inactive_values"] = "\n".join(
+                k for k, v in mapping.get("status_values", {}).items() if not v
+            )
+            for key, value in mapping.get("nature_values", {}).items():
+                self.initial["goods_value" if value == "GOODS" else "services_value"] = key
+            for n, level in enumerate(mapping["levels"], 1):
+                self.initial.update({f"level_{n}_{k}": v for k, v in level.items()})
+
+    def clean(self):
+        data = super().clean()
+        if self.errors:
+            return data
+        mapping = {
+            key: data[key]
+            for key in (
+                "encoding",
+                "delimiter",
+                "code",
+                "description",
+                "nature",
+                "nature_default",
+                "status",
+                "selectable_default",
+            )
+        }
+        active, inactive = data["active_values"].splitlines(), data["inactive_values"].splitlines()
+        if set(active) & set(inactive):
+            raise forms.ValidationError(_("A source status cannot be both selectable and inactive."))
+        mapping["status_values"] = {**dict.fromkeys(active, True), **dict.fromkeys(inactive, False)}
+        mapping["nature_values"] = {data["goods_value"]: "GOODS", data["services_value"]: "SERVICES"}
+        mapping["metadata"] = data["metadata_columns"].splitlines()
+        mapping["levels"] = []
+        for n in range(1, 11):
+            level = {key: data[f"level_{n}_{key}"] for key in ("label", "code", "name", "strip_decimal_zero")}
+            if any(level.values()):
+                mapping["levels"].append(level)
+        data["mapping"] = service.validate_profile(mapping)
+        return data
+
+
+class ItemForm(AcquisitionModelForm):
+    class Meta:
+        model = AcquisitionItem
+        fields = ["description", "reference_date", *BOUND_FIELDS]
+        widgets = {"reference_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+
+class ExecutionForm(AcquisitionModelForm):
+    request_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.initial["request_key"] = uuid.uuid4()
+        self.fields["effective_on"].widget = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+        if "instrument" in self.fields:
+            contract_id = (
+                self.instance.item.contract_id
+                if hasattr(self.instance, "item")
+                else self.instance.contract_id
+            )
+            self.fields["instrument"].queryset = self.fields["instrument"].queryset.filter(
+                contract_id=contract_id
+            )
+
+    def clean(self):
+        values = super().clean()
+        if not values.get("request_key"):
+            raise forms.ValidationError(_("Reload the form to obtain a valid confirmation key."))
+        return values
+
+
+class SupplyTermsForm(ExecutionForm):
+    class Meta:
+        model = AcquisitionSupplyTerms
+        fields = [*BOUND_FIELDS, "instrument", "effective_on", "reason", "request_key"]
+
+
+class ContractCeilingForm(ExecutionForm):
+    class Meta:
+        model = AcquisitionContractCeiling
+        fields = [
+            "amount_state",
+            "maximum_amount",
+            "currency",
+            "instrument",
+            "effective_on",
+            "reason",
+            "request_key",
+        ]
+
+
+class OperationForm(ExecutionForm):
+    class Meta:
+        model = AcquisitionOperation
+        fields = ["status", "effective_on", "reason", "request_key"]
+
+
+class ConsumptionForm(ExecutionForm):
+    class Meta:
+        model = AcquisitionConsumption
+        fields = ["quantity", "amount", "currency", "evidence", "effective_on", "reason", "request_key"]
+
+
+class ReversalForm(CatalogCommandForm):
+    request_key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
+    effective_on = forms.DateField(
+        label=_("Effective date"), widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+    )
+    reason = forms.CharField(label=_("Reason"), widget=forms.Textarea)

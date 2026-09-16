@@ -246,6 +246,12 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
+        "AcquisitionLimitStateEnum": "governance.acquisition_models.LimitState.choices",
+        "AcquisitionOperationStatusEnum": "governance.acquisition_models.ACQUISITION_OPERATION_STATUSES",
+        "AcquisitionNatureEnum": "governance.acquisition_models.AcquisitionNature.choices",
+        "AcquisitionItemStateEnum": "governance.acquisition_models.AcquisitionItemState.choices",
+        "AcquisitionVersionStateEnum": "governance.acquisition_models.AcquisitionVersionState.choices",
+        "AcquisitionCompatibilityResultEnum": "governance.acquisition_models.ACQUISITION_COMPATIBILITY_RESULTS",
         "SchedulingModeEnum": "work.models.SchedulingMode.choices",
         "ProjectStatusEnum": "work.models.ProjectStatus.choices",
         "ManagementReferenceKindEnum": [("project", "project"), ("program", "program")],
@@ -346,3 +352,7 @@ MAX_IMPORT_ROWS = int(os.getenv("MAX_IMPORT_ROWS", "1000"))
 IMPORT_MAX_SECONDS = float(os.getenv("IMPORT_MAX_SECONDS", "10"))
 if MAX_IMPORT_ROWS < 1 or IMPORT_MAX_SECONDS <= 0:
     raise ImproperlyConfigured("Import limits must be positive")
+
+ACQUISITION_UPLOAD_MAX_BYTES = int(os.getenv("ACQUISITION_UPLOAD_MAX_BYTES", str(256 * 1024 * 1024)))
+if ACQUISITION_UPLOAD_MAX_BYTES < 1:
+    raise ValueError("ACQUISITION_UPLOAD_MAX_BYTES must be positive")

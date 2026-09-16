@@ -1,0 +1,453 @@
+"""Explicit supply conditions and an immutable receipt/acceptance ledger."""
+
+from datetime import date
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Q, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import BackgroundJob
+from core.permissions import has_action_capability
+from governance.acquisition_models import (
+    AcquisitionConsumption,
+    AcquisitionContractCeiling,
+    AcquisitionItem,
+    AcquisitionOperation,
+    AcquisitionSupplyTerms,
+)
+from governance.models import Contract
+from governance.services import acquisitions as catalog
+from governance.services.review_support import record_transition
+
+CAPABILITIES = {
+    "terms": "management.acquisition-conditions.update",
+    "consume": "management.acquisition-consumption.create",
+    "reverse": "management.acquisition-reversals.create",
+    "operate": "management.acquisition-operations.update",
+}
+
+
+def authorize(actor, item, operation):
+    item = catalog.scoped_items(actor).get(pk=item.pk)
+    if item.contract_id:
+        parent = catalog.parent_for(actor, "contract", item.contract_id, write=True)
+        unit_id = str(parent.unit_id)
+    elif item.action_id:
+        cycle = item.action.plan_revision.plan.cycle
+        catalog.ensure_cycle_manager(actor, cycle)
+        unit_id = str(item.action.execution_unit_id or "")
+    else:
+        from governance.services.planning import ensure_need_contributor
+
+        try:
+            catalog.ensure_cycle_manager(actor, item.need.campaign.foundation.cycle)
+        except PermissionDenied:
+            ensure_need_contributor(actor, item.need.campaign, item.need.unit)
+            if item.need.requester_id != actor.pk:
+                raise PermissionDenied from None
+        unit_id = str(item.need.unit_id)
+    if not has_action_capability(
+        actor, CAPABILITIES[operation], CAPABILITIES[operation].rsplit(".", 1)[1], unit_id=unit_id
+    ):
+        raise PermissionDenied
+    return item
+
+
+def at(queryset, day):
+    return queryset.filter(effective_on__lte=day).order_by("-effective_on", "-created_at", "-pk").first()
+
+
+def state_at(item, day, recorded_at=None):
+    events = item.operations.all()
+    if recorded_at:
+        events = events.filter(Q(effective_on__lt=day) | Q(effective_on=day, created_at__lte=recorded_at))
+    event = at(events, day)
+    return event.status if event else "OPEN"
+
+
+def net_receipts(contract):
+    return AcquisitionConsumption.objects.filter(
+        item__contract=contract, reversal_of__isnull=True, reversal__isnull=True
+    ).select_related("item")
+
+
+def validate_ledger(contract):
+    """Replay the entire effective-date ledger, including future limit boundaries.
+
+    Contract locking by every writer serializes both shared and individual limits.
+    Reversals correct the original fact rather than inventing a negative delivery.
+    """
+    receipts = list(net_receipts(contract).order_by("effective_on", "created_at", "pk"))
+    items = {item.pk: item for item in AcquisitionItem.objects.filter(contract=contract)}
+    terms = {pk: list(item.supply_terms.all()) for pk, item in items.items()}
+    ceilings = list(contract.acquisition_ceilings.all())
+
+    def latest(records, day):
+        candidates = [record for record in records if record.effective_on <= day]
+        return (
+            max(candidates, key=lambda r: (r.effective_on, r.created_at, str(r.pk))) if candidates else None
+        )
+
+    days = sorted(
+        {r.effective_on for r in receipts}
+        | {t.effective_on for ts in terms.values() for t in ts}
+        | {c.effective_on for c in ceilings}
+    )
+    for day in days:
+        current = [r for r in receipts if r.effective_on <= day]
+        if not current:
+            continue
+        ceiling = latest(ceilings, day)
+        if not ceiling or ceiling.amount_state == "UNKNOWN":
+            raise ValidationError(_("Declare the contract ceiling, including when no ceiling is stipulated."))
+        for pk in items:
+            rows = [r for r in current if r.item_id == pk]
+            if not rows:
+                continue
+            term = latest(terms[pk], day)
+            if not term or "UNKNOWN" in (term.minimum_state, term.maximum_state, term.amount_state):
+                raise ValidationError(_("Complete all supply conditions before confirming consumption."))
+            used_terms = [latest(terms[pk], r.effective_on) for r in rows]
+            if any(t is None or t.unit != term.unit for t in used_terms) or any(
+                r.unit != term.unit for r in rows
+            ):
+                raise ValidationError(_("The unit cannot change after consumption."))
+            quantity = sum((r.quantity for r in rows), Decimal(0))
+            if term.maximum_state == "DEFINED" and quantity > term.maximum_quantity:
+                raise ValidationError(_("Consumption exceeds the maximum quantity."))
+            if term.amount_state == "DEFINED":
+                if any(r.amount is None or r.currency != term.currency for r in rows):
+                    raise ValidationError(_("Consumption requires an amount in the limit currency."))
+                if sum((r.amount for r in rows), Decimal(0)) > term.maximum_amount:
+                    raise ValidationError(_("Consumption exceeds the item amount ceiling."))
+        if ceiling.amount_state == "DEFINED":
+            if any(r.amount is None or r.currency != ceiling.currency for r in current):
+                raise ValidationError(_("Consumption requires an amount in the contract ceiling currency."))
+            if sum((r.amount for r in current), Decimal(0)) > ceiling.maximum_amount:
+                raise ValidationError(_("Consumption exceeds the shared contract ceiling."))
+    for row in receipts:
+        term = latest(terms[row.item_id], row.effective_on)
+        snapshot = term.instrument_snapshot if term else {}
+        signed = date.fromisoformat(snapshot["signed_at"]) if snapshot.get("signed_at") else None
+        starts = date.fromisoformat(snapshot["start_date"]) if snapshot.get("start_date") else None
+        ends = date.fromisoformat(snapshot["end_date"]) if snapshot.get("end_date") else None
+        if not term or not signed or signed > row.effective_on:
+            raise ValidationError(
+                _("Consumption requires a signed supply instrument effective on the receipt date.")
+            )
+        if (starts and row.effective_on < starts) or (ends and row.effective_on > ends):
+            raise ValidationError(_("The receipt date is outside the instrument's validity."))
+        if state_at(row.item, row.effective_on, row.created_at) != "OPEN":
+            raise ValidationError(
+                _("Consumption occurred while the item was suspended, cancelled or closed.")
+            )
+
+
+def _idempotent(model, values, actor):
+    previous = model.objects.filter(request_key=values["request_key"]).first()
+    if previous:
+        for key, value in values.items():
+            existing = getattr(previous, key)
+            if existing != value:
+                raise ValidationError(_("This request key was already used with different data."))
+        if previous.created_by_id != actor.pk:
+            raise PermissionDenied
+    return previous
+
+
+def save_record(record):
+    try:
+        with transaction.atomic():
+            record.save()
+    except IntegrityError as exc:
+        if type(record).objects.filter(request_key=record.request_key).exists():
+            raise ValidationError(
+                _("The confirmation key has already been used; reload the record.")
+            ) from exc
+        raise
+
+
+@transaction.atomic
+def supply_terms(actor, item, values):
+    item = authorize(actor, item, "terms")
+    if not item.contract_id:
+        raise ValidationError(_("Supply conditions require a contract."))
+    Contract.objects.select_for_update().get(pk=item.contract_id)
+    values = {**values, "item": item}
+    previous = _idempotent(AcquisitionSupplyTerms, values, actor)
+    if previous:
+        return previous
+    term = AcquisitionSupplyTerms(**values, created_by=actor)
+    if not term.instrument.signed_at or term.instrument.signed_at > term.effective_on:
+        raise ValidationError(_("Formalization requires a signed instrument."))
+    term.instrument_snapshot = {
+        key: str(getattr(term.instrument, key)) if getattr(term.instrument, key) is not None else None
+        for key in ("signed_at", "start_date", "end_date", "identifier", "instrument_type", "sequence")
+    }
+    save_record(term)
+    validate_ledger(item.contract)
+    record_transition(term, actor, "ACQUISITION_SUPPLY_TERMS")
+    return term
+
+
+@transaction.atomic
+def contract_ceiling(actor, item, values):
+    item = authorize(actor, item, "terms")
+    if not item.contract_id:
+        raise ValidationError(_("A contract is required."))
+    contract = Contract.objects.select_for_update().get(pk=item.contract_id)
+    values = {**values, "contract": contract}
+    previous = _idempotent(AcquisitionContractCeiling, values, actor)
+    if previous:
+        return previous
+    ceiling = AcquisitionContractCeiling(**values, created_by=actor)
+    if not ceiling.instrument.signed_at or ceiling.instrument.signed_at > ceiling.effective_on:
+        raise ValidationError(_("A ceiling declaration requires a signed instrument."))
+    save_record(ceiling)
+    validate_ledger(contract)
+    record_transition(ceiling, actor, "ACQUISITION_CONTRACT_CEILING")
+    return ceiling
+
+
+@transaction.atomic
+def consume(actor, item, values):
+    item = authorize(actor, item, "consume")
+    if not item.contract_id:
+        raise ValidationError(_("Consumption requires a contractual item."))
+    contract = Contract.objects.select_for_update().get(pk=item.contract_id)
+    values = {**values, "item": item}
+    previous = _idempotent(AcquisitionConsumption, values, actor)
+    if previous:
+        return previous
+    if values["effective_on"] > timezone.localdate():
+        raise ValidationError(_("A receipt or acceptance cannot be in the future."))
+    if values["effective_on"] >= timezone.localdate() and (
+        not contract.active or contract.status in ("SUSPENDED", "CLOSED")
+    ):
+        raise ValidationError(_("The contract is not open for consumption."))
+    term = at(item.supply_terms, values["effective_on"])
+    if not term:
+        raise ValidationError(_("Formalize the supply conditions before recording consumption."))
+    receipt = AcquisitionConsumption(**values, unit=term.unit, created_by=actor)
+    save_record(receipt)
+    validate_ledger(contract)
+    record_transition(receipt, actor, "ACQUISITION_RECEIPT")
+    return receipt
+
+
+@transaction.atomic
+def reverse(actor, item, original, values):
+    item = authorize(actor, item, "reverse")
+    if original.item_id != item.pk or original.reversal_of_id:
+        raise ValidationError(_("Invalid consumption reference."))
+    Contract.objects.select_for_update().get(pk=item.contract_id)
+    values = {
+        **values,
+        "item": item,
+        "reversal_of": original,
+        "quantity": original.quantity,
+        "unit": original.unit,
+        "amount": original.amount,
+        "currency": original.currency,
+        "evidence": original.evidence,
+    }
+    previous = _idempotent(AcquisitionConsumption, values, actor)
+    if previous:
+        return previous
+    if values["effective_on"] < original.effective_on or values["effective_on"] > timezone.localdate():
+        raise ValidationError(_("Invalid reversal date."))
+    reversal = AcquisitionConsumption(**values, created_by=actor)
+    save_record(reversal)
+    record_transition(reversal, actor, "ACQUISITION_REVERSAL")
+    return reversal
+
+
+@transaction.atomic
+def operate(actor, item, values):
+    item = authorize(actor, item, "operate")
+    if item.contract_id:
+        Contract.objects.select_for_update().get(pk=item.contract_id)
+    AcquisitionItem.objects.select_for_update().get(pk=item.pk)
+    values = {**values, "item": item}
+    previous = _idempotent(AcquisitionOperation, values, actor)
+    if previous:
+        return previous
+    event = AcquisitionOperation(**values, created_by=actor)
+    save_record(event)
+    if item.contract_id:
+        validate_ledger(item.contract)
+    if event.status in ("OPEN", "SUSPENDED"):
+        BackgroundJob.enqueue(
+            "acquisition.item_compatibility",
+            {"item_id": str(item.pk)},
+            unique_key=f"acquisition.operation:{event.pk}",
+        )
+    record_transition(event, actor, "ACQUISITION_OPERATION")
+    return event
+
+
+def portfolio(queryset, view="", history=False, *, scope=None):
+    scope = queryset if scope is None else scope
+    today = timezone.localdate()
+    latest = AcquisitionOperation.objects.filter(item_id=OuterRef("pk"), effective_on__lte=today).order_by(
+        "-effective_on", "-created_at", "-pk"
+    )
+    formal = AcquisitionSupplyTerms.objects.filter(item_id=OuterRef("pk"), effective_on__lte=today)
+    coverage = AcquisitionSupplyTerms.objects.filter(
+        Q(item__planned_item_id=OuterRef("pk")) | Q(item__planned_item__source_item_id=OuterRef("pk")),
+        effective_on__lte=today,
+        item__in=scope,
+    )
+    approved = AcquisitionItem.objects.filter(
+        pk__in=scope, source_item_id=OuterRef("pk"), action__plan_revision__state="APPROVED"
+    )
+    receipts = AcquisitionConsumption.objects.filter(
+        item_id=OuterRef("pk"), reversal_of__isnull=True, reversal__isnull=True
+    )
+    queryset = queryset.annotate(
+        operational_status=Coalesce(Subquery(latest.values("status")[:1]), Value("OPEN")),
+        formalized=Exists(formal),
+        covered=Exists(coverage),
+        included_in_approved_plan=Exists(approved),
+        consumed=Exists(receipts),
+    )
+    if not history:
+        queryset = queryset.exclude(action__plan_revision__state="SUPERSEDED")
+    filters = {
+        "planning": (
+            Q(need__isnull=False) | Q(action__isnull=False) & ~Q(action__plan_revision__state="APPROVED")
+        )
+        & Q(covered=False, included_in_approved_plan=False),
+        "planned": Q(action__plan_revision__state="APPROVED"),
+        "contracted": Q(formalized=True),
+        "consumed": Q(consumed=True),
+        "suspended": Q(operational_status="SUSPENDED") | Q(contract__status="SUSPENDED"),
+        "cancelled": Q(operational_status="CANCELLED"),
+        "closed": Q(operational_status="CLOSED") | Q(contract__status="CLOSED"),
+    }
+    if view and view not in filters:
+        raise ValidationError(_("Unknown portfolio view."))
+    return queryset.filter(filters[view]) if view else queryset
+
+
+def summary(item):
+    day = timezone.localdate()
+    term = at(item.supply_terms.select_related("instrument"), day) if item.contract_id else None
+    rows = item.consumptions.filter(reversal_of__isnull=True, reversal__isnull=True)
+    quantity = rows.aggregate(total=Sum("quantity"))["total"] or Decimal(0)
+    amounts = {
+        row["currency"]: row["total"]
+        for row in rows.filter(amount__isnull=False).values("currency").annotate(total=Sum("amount"))
+    }
+    bounds = term or item
+    ceiling = at(item.contract.acquisition_ceilings, day) if item.contract_id else None
+    shared_used = (
+        net_receipts(item.contract).filter(currency=ceiling.currency).aggregate(total=Sum("amount"))["total"]
+        or Decimal(0)
+        if ceiling and ceiling.maximum_amount is not None
+        else Decimal(0)
+    )
+    return {
+        "status": state_at(item, day),
+        "status_label": str(AcquisitionOperation.Status(state_at(item, day)).label),
+        "formalized": bool(term),
+        "unit": bounds.unit,
+        "quantity": str(quantity),
+        "amounts": {k: f"{v:.4f}" for k, v in amounts.items()},
+        "available_quantity": str(bounds.maximum_quantity - quantity)
+        if term and bounds.maximum_quantity is not None
+        else None,
+        "available_amount": f"{term.maximum_amount - amounts.get(term.currency, Decimal(0)):.4f}"
+        if term and term.maximum_amount is not None
+        else None,
+        "currency": bounds.currency,
+        "shared_available_amount": f"{ceiling.maximum_amount - shared_used:.4f}"
+        if ceiling and ceiling.maximum_amount is not None
+        else None,
+        "shared_currency": ceiling.currency if ceiling else "",
+        "minimum_unmet": bool(
+            term and term.minimum_quantity is not None and quantity < term.minimum_quantity
+        ),
+    }
+
+
+def totals(queryset):
+    """Separate stages and units/currencies; never sum a procurement chain."""
+    from django.db.models import Count, Sum
+
+    result = []
+    plans = queryset.filter(contract__isnull=True).exclude(action__plan_revision__state="SUPERSEDED")
+    # Once a need has been copied, its estimates are represented by its action.
+    plans = plans.exclude(need__isnull=False, derived_items__in=queryset.filter(action__isnull=False))
+    for stage, rows in (
+        (_("In planning"), plans.exclude(action__plan_revision__state="APPROVED")),
+        (_("Planned"), plans.filter(action__plan_revision__state="APPROVED")),
+    ):
+        for group in (
+            rows.values("unit", "currency")
+            .annotate(
+                count=Count("pk", distinct=True),
+                maximum=Sum("maximum_quantity"),
+                amount=Sum("maximum_amount"),
+            )
+            .order_by("unit", "currency")
+        ):
+            result.append({"stage": stage, **group})
+    current = AcquisitionSupplyTerms.objects.filter(
+        item_id=OuterRef("item_id"), effective_on__lte=timezone.localdate()
+    ).order_by("-effective_on", "-created_at", "-pk")
+    terms = AcquisitionSupplyTerms.objects.filter(item__in=queryset, pk=Subquery(current.values("pk")[:1]))
+    for group in (
+        terms.values("unit", "currency")
+        .annotate(count=Count("pk"), maximum=Sum("maximum_quantity"), amount=Sum("maximum_amount"))
+        .order_by("unit", "currency")
+    ):
+        result.append({"stage": _("Contracted"), **group})
+    receipts = AcquisitionConsumption.objects.filter(
+        item__in=queryset, reversal_of__isnull=True, reversal__isnull=True
+    )
+    for group in (
+        receipts.values("unit", "currency")
+        .annotate(count=Count("pk"), maximum=Sum("quantity"), amount=Sum("amount"))
+        .order_by("unit", "currency")
+    ):
+        result.append({"stage": _("Consumed"), **group})
+    return [
+        {key: str(value) if isinstance(value, Decimal) else value for key, value in group.items()}
+        for group in result
+    ]
+
+
+def coverage(actor, item):
+    if item.contract_id:
+        return None
+    lineage = {item.pk}
+    current = item
+    while current.predecessor_id and current.predecessor_id not in lineage:
+        lineage.add(current.predecessor_id)
+        current = current.predecessor
+    source_filter = (
+        Q(planned_item__source_item_id__in=lineage) if item.need_id else Q(planned_item_id__in=lineage)
+    )
+    children = catalog.scoped_items(actor).filter(source_filter)
+    latest = AcquisitionSupplyTerms.objects.filter(
+        item_id=OuterRef("item_id"), effective_on__lte=timezone.localdate()
+    ).order_by("-effective_on", "-created_at", "-pk")
+    terms = AcquisitionSupplyTerms.objects.filter(item__in=children, pk=Subquery(latest.values("pk")[:1]))
+    known = terms.filter(unit=item.unit, maximum_state="DEFINED").aggregate(quantity=Sum("maximum_quantity"))[
+        "quantity"
+    ]
+    incomplete = terms.exclude(unit=item.unit, maximum_state="DEFINED").exists()
+    return {
+        "count": terms.count(),
+        "maximum": str(known) if known is not None else None,
+        "unit": item.unit,
+        "partial": bool(
+            known is not None and item.maximum_quantity is not None and known < item.maximum_quantity
+        ),
+        "not_comparable": incomplete,
+    }

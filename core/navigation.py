@@ -193,6 +193,10 @@ ITEMS = {
     "suppliers": NavigationItem(
         "suppliers", gettext_lazy("Suppliers"), "management:supplier-list", "portfolio", icon="suppliers"
     ),
+    "acquisition-items": NavigationItem("acquisition-items", gettext_lazy("Acquisition items"), "management:acquisition-items", "portfolio", icon="contracts"),
+    "acquisition-catalogs": NavigationItem(
+        "acquisition-catalogs", gettext_lazy("Acquisition catalogs"), "management:acquisition-catalog-list", "portfolio", icon="contracts"
+    ),
     "contracts": NavigationItem(
         "contracts", gettext_lazy("Contracts"), "management:contract-list", "portfolio", icon="contracts"
     ),
@@ -334,6 +338,7 @@ ROUTES: dict[tuple[str, str], RouteOwner] = {}
 # The information architecture test compares this registry with the HTML routes.
 NAVIGABLE_LIST_DESTINATIONS = frozenset(
     {
+        "management:acquisition-catalog-list",
         "compliance:assessment-list",
         "compliance:campaign-list",
         "compliance:catalog-list",
@@ -2090,3 +2095,13 @@ for _release_route in (
     "release-project-create",
 ):
     _route("management", _release_route, "releases", current_label=gettext_lazy("Releases"))
+
+for _acquisition_route in ("catalog-list", "catalog-create", "catalog-edit", "catalog-detail", "profile-create", "profile-edit", "upload", "version", "download", "template", "items", "item-edit", "resolve"):
+    _route("management", f"acquisition-{_acquisition_route}", "acquisition-catalogs")
+
+_route("management", "acquisition-item-detail", "acquisition-items")
+_route("management", "acquisition-execution-command", "acquisition-items")
+
+_route("management", "acquisition-items", "acquisition-items")
+
+_route("management", "acquisition-item-edit", "acquisition-items")

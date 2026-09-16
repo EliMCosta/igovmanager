@@ -38,6 +38,8 @@ LEGACY_ACTIONS = {
 }
 
 LEGACY_CAPABILITY_ACTIONS = {
+    CapabilityCode.ACQUISITION_CATALOG_PUBLISH: ("read", "publish"),
+    CapabilityCode.ACQUISITION_CATALOG_RECONCILE: ("read", "execute"),
     CapabilityCode.GOVERNANCE_MANAGE: (
         *CRUD_ACTIONS,
         "execute",
@@ -119,6 +121,14 @@ PROTECTED_ROLE_DEFINITIONS = {
         gettext_lazy("Governance manager"),
         gettext_lazy("Coordinate strategy, governance and the first line of compliance."),
         {
+            CapabilityCode.ACQUISITION_CONDITIONS,
+            CapabilityCode.ACQUISITION_CONSUMPTION,
+            CapabilityCode.ACQUISITION_REVERSALS,
+            CapabilityCode.ACQUISITION_OPERATIONS,
+            CapabilityCode.ACQUISITION_CATALOG_READ,
+            CapabilityCode.ACQUISITION_CATALOG_IMPORT,
+            CapabilityCode.ACQUISITION_CATALOG_PUBLISH,
+            CapabilityCode.ACQUISITION_CATALOG_RECONCILE,
             CapabilityCode.GOVERNANCE_MANAGE,
             CapabilityCode.PROCESSES_MANAGE,
             CapabilityCode.PROCESSES_REVIEW,

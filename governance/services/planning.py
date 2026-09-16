@@ -11,7 +11,7 @@ from babel.numbers import get_currency_precision
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -198,6 +198,10 @@ def _diagnosis_hash(foundation: PlanningFoundationRevision) -> str:
     payload = deepcopy(diagnosis_payload(foundation))
     for need in payload["needs"]:
         need.pop("id", None)
+        for acquisition in need.get("acquisition_items", []):
+            acquisition.pop("id", None)
+        if need.get("acquisition_items"):
+            need["acquisition_items"].sort(key=lambda item: json.dumps(item, sort_keys=True))
     return _hash(payload)
 
 
@@ -216,8 +220,19 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
         document.pop("semver", None)
     for need in payload.get("foundation", {}).get("diagnosis", {}).get("needs", []):
         need.pop("id", None)
+        for acquisition in need.get("acquisition_items", []):
+            acquisition.pop("id", None)
+        if need.get("acquisition_items"):
+            need["acquisition_items"].sort(key=lambda item: json.dumps(item, sort_keys=True))
     for action in payload.get("actions", []):
         action.pop("id", None)
+        acquisition_items = action.get("acquisition_items", [])
+        if not acquisition_items:
+            action.pop("acquisition_items", None)
+        else:
+            for acquisition in acquisition_items:
+                acquisition.pop("id", None)
+            acquisition_items.sort(key=lambda item: json.dumps(item, sort_keys=True))
     # Database precision is wider now, but a BRL plan must retain the same
     # approval hash for 10.00 and 10.0000. Only normalize the copied money
     # values; stored snapshots and nonmonetary indicator precision stay intact.
@@ -1054,6 +1069,8 @@ def diagnosis_payload(
         public=public,
         restricted=restricted,
     )
+    from governance.services.acquisitions import action_snapshot
+
     needs = PlanningNeed.objects.none()
     if campaign:
         needs = (
@@ -1135,6 +1152,7 @@ def diagnosis_payload(
                 "alignment_rationale": item.alignment_rationale,
                 "inventory_id": str(item.inventory_item_id or ""),
                 "solution": item.solution_snapshot,
+                **({"acquisition_items": action_snapshot(item)} if item.acquisition_items.exists() else {}),
                 "institutional_alignments": _need_alignments_payload(
                     item,
                     public=public,
@@ -1252,6 +1270,9 @@ def plan_payload(
     public: bool = False,
     restricted: bool = True,
 ) -> dict:
+    from governance.acquisition_models import AcquisitionItem
+    from governance.services.acquisitions import action_snapshot
+
     if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW} and revision.snapshot:
         if _hash(revision.snapshot) != revision.snapshot_sha256:
             raise ValidationError(gettext("The submitted contents of the plan failed to check integrity."))
@@ -1305,7 +1326,11 @@ def plan_payload(
         PlanningAction.objects.filter(plan_revision=revision)
         .select_related("goal", "owner", "annex")
         .prefetch_related(
-            "needs", "services", "processes", "contracts", "governance_risks", "linked_indicators"
+            "needs", "services", "processes", "contracts", "governance_risks", "linked_indicators",
+            Prefetch(
+                "acquisition_items",
+                queryset=AcquisitionItem.objects.select_related("original_item__version__catalog").order_by("pk"),
+            ),
         ),
         public=public,
         restricted=restricted,
@@ -1550,6 +1575,7 @@ def plan_payload(
                 "owner": _user_name(item.owner),
                 "planned_start": item.planned_start,
                 "planned_end": item.planned_end,
+                "acquisition_items": action_snapshot(item),
                 "baseline_status": item.baseline_status,
                 "baseline_progress_percent": item.baseline_progress_percent,
                 "estimated_cost": item.estimated_cost,
@@ -4037,6 +4063,8 @@ def _clone_foundation(
     campaign_starts_on,
     campaign_ends_on,
 ) -> PlanningFoundationRevision:
+    from governance.services.acquisitions import clone_need_items
+
     foundation = PlanningFoundationRevision.objects.create(
         cycle=source.cycle,
         revision=source.revision + 1,
@@ -4104,6 +4132,7 @@ def _clone_foundation(
                 merged_into_id=None,
                 state=PlanningNeedState.DRAFT,
             )
+            clone_need_items(need, cloned_need)
             cloned_need.services.set(need.services.all())
             cloned_need.products.set(need.products.all())
             cloned_need.applications.set(need.applications.all())
@@ -4138,6 +4167,8 @@ def _clone_plan_contents(
     *,
     need_by_key: dict[tuple[str, str], PlanningNeed],
 ) -> None:
+    from governance.services.acquisitions import clone_action_items
+
     for disposition in PlanningNeedDisposition.objects.filter(plan_revision=source).select_related("need"):
         need = need_by_key.get((str(disposition.need.unit_id), disposition.need.code))
         if need:
@@ -4229,6 +4260,7 @@ def _clone_plan_contents(
         action.contracts.set(item.contracts.all())
         action.governance_risks.set(item.governance_risks.all())
         action.linked_indicators.set(item.linked_indicators.all())
+        clone_action_items(item, action)
         action_map[item.pk] = action
 
     for item in pdca.m.PlanningManagementCommitment.objects.filter(plan_revision=source):

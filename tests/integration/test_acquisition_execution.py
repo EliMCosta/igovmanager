@@ -1,0 +1,501 @@
+from datetime import date
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+
+from governance.acquisition_models import AcquisitionConsumption, AcquisitionItem
+from governance.models import ContractInstrument
+from governance.services import acquisition_execution as service
+from governance.services import acquisitions as catalog_service
+from tests.integration.test_acquisitions import actor as actor_fixture
+from tests.integration.test_acquisitions import catalog as catalog_fixture
+from tests.integration.test_acquisitions import private_media as private_media_fixture
+from tests.integration.test_acquisitions import publish_rows, row
+
+actor = actor_fixture
+catalog = catalog_fixture
+private_media = private_media_fixture
+pytest_plugins = ["tests.support.contracts"]
+pytestmark = pytest.mark.django_db
+DAY = date(2026, 1, 10)
+
+
+@pytest.fixture
+def item(actor, catalog, contract):
+    version = publish_rows(actor, catalog, [row()])
+    return catalog_service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "contract": contract,
+            "original_item": version.acquisitioncatalogitem_set.get(),
+            "reference_date": DAY,
+        },
+    )
+
+
+@pytest.fixture
+def instrument(contract):
+    return ContractInstrument.objects.create(
+        contract=contract,
+        instrument_type="ORIGINAL",
+        sequence=0,
+        signed_at=date(2026, 1, 1),
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+    )
+
+
+def command(**values):
+    return {"request_key": uuid4(), "effective_on": DAY, "reason": "Documented decision", **values}
+
+
+def formalize(actor, item, instrument, **overrides):
+    service.contract_ceiling(actor, item, command(instrument=instrument, amount_state="NONE"))
+    return service.supply_terms(
+        actor,
+        item,
+        command(
+            instrument=instrument,
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="DEFINED",
+            maximum_quantity=Decimal("10"),
+            amount_state="NONE",
+            **overrides,
+        ),
+    )
+
+
+def receipt(actor, item, **values):
+    return service.consume(actor, item, command(quantity=Decimal("2"), evidence="Acceptance 123", **values))
+
+
+def test_unknown_bounds_and_no_inferred_consumption(actor, item, instrument):
+    assert not AcquisitionConsumption.objects.exists()
+    with pytest.raises(ValidationError):
+        receipt(actor, item)
+    formalize(actor, item, instrument)
+    assert not AcquisitionConsumption.objects.exists()
+    entry = receipt(actor, item)
+    assert entry.quantity == 2
+    assert service.summary(item)["available_quantity"] == "8.000000"
+    assert not item.contract.financial_entries.exists()
+
+
+def test_minimum_total_not_required_per_receipt(actor, item, instrument):
+    service.contract_ceiling(actor, item, command(instrument=instrument, amount_state="NONE"))
+    service.supply_terms(
+        actor,
+        item,
+        command(
+            instrument=instrument,
+            unit="unit",
+            minimum_state="DEFINED",
+            minimum_quantity=Decimal(8),
+            maximum_state="DEFINED",
+            maximum_quantity=Decimal(10),
+            amount_state="NONE",
+        ),
+    )
+    receipt(actor, item)
+    assert service.summary(item)["minimum_unmet"]
+    service.operate(actor, item, command(status="CLOSED", effective_on=date(2026, 1, 11)))
+    assert service.state_at(item, date(2026, 1, 11)) == "CLOSED"
+
+
+def test_quantity_caps_idempotency_and_reversal(actor, item, instrument):
+    formalize(actor, item, instrument)
+    values = command(quantity=Decimal(9), evidence="Acceptance")
+    entry = service.consume(actor, item, values)
+    assert service.consume(actor, item, values).pk == entry.pk
+    with pytest.raises(ValidationError):
+        service.consume(actor, item, {**values, "quantity": Decimal(1)})
+    with pytest.raises(ValidationError):
+        receipt(actor, item)
+    reversal_values = command(effective_on=date(2026, 1, 12))
+    rev = service.reverse(actor, item, entry, reversal_values)
+    assert service.reverse(actor, item, entry, reversal_values).pk == rev.pk
+    receipt(actor, item)
+    assert item.consumptions.count() == 3
+    with pytest.raises(ValidationError):
+        entry.save()
+    with pytest.raises(ValidationError):
+        item.consumptions.update(quantity=0)
+
+
+def test_shared_ceiling_and_retroactive_limits(actor, item, instrument):
+    formalize(actor, item, instrument)
+    other = AcquisitionItem.objects.create(
+        contract=item.contract, original_item=item.original_item, reference_date=DAY
+    )
+    service.supply_terms(
+        actor,
+        other,
+        command(
+            instrument=instrument,
+            unit="hour",
+            minimum_state="NONE",
+            maximum_state="NONE",
+            amount_state="NONE",
+        ),
+    )
+    service.contract_ceiling(
+        actor,
+        item,
+        command(instrument=instrument, amount_state="DEFINED", maximum_amount=Decimal(100), currency="BRL"),
+    )
+    receipt(actor, item, amount=Decimal(70), currency="BRL")
+    with pytest.raises(ValidationError):
+        receipt(actor, other, amount=Decimal(40), currency="BRL")
+    receipt(actor, other, amount=Decimal(30), currency="BRL")
+    with pytest.raises(ValidationError):
+        service.contract_ceiling(
+            actor,
+            item,
+            command(
+                instrument=instrument,
+                amount_state="DEFINED",
+                maximum_amount=Decimal(99),
+                currency="BRL",
+                effective_on=date(2026, 1, 11),
+            ),
+        )
+    with pytest.raises(ValidationError):
+        service.supply_terms(
+            actor,
+            item,
+            command(
+                instrument=instrument,
+                unit="unit",
+                minimum_state="NONE",
+                maximum_state="DEFINED",
+                maximum_quantity=Decimal(1),
+                amount_state="NONE",
+            ),
+        )
+
+
+def test_historical_operational_dates(actor, item, instrument):
+    formalize(actor, item, instrument)
+    service.operate(actor, item, command(status="SUSPENDED", effective_on=date(2026, 1, 11)))
+    receipt(actor, item)
+    with pytest.raises(ValidationError):
+        receipt(actor, item, effective_on=date(2026, 1, 12))
+    service.operate(actor, item, command(status="OPEN", effective_on=date(2026, 1, 13)))
+    receipt(actor, item, effective_on=date(2026, 1, 13))
+    receipt(actor, item, effective_on=date(2026, 1, 14))
+    with pytest.raises(ValidationError):
+        service.operate(actor, item, command(status="CANCELLED", effective_on=date(2026, 1, 13)))
+    assert service.portfolio(catalog_service.scoped_items(actor), "consumed").filter(pk=item.pk).exists()
+    assert service.portfolio(catalog_service.scoped_items(actor), "contracted").filter(pk=item.pk).exists()
+
+
+def test_bounds_validation(item):
+    item.minimum_state, item.minimum_quantity = "DEFINED", Decimal(2)
+    item.maximum_state, item.maximum_quantity = "DEFINED", Decimal(1)
+    item.unit = "unit"
+    with pytest.raises(ValidationError):
+        item.full_clean()
+    item.minimum_quantity = Decimal(0)
+    item.full_clean()
+    item.minimum_state = "NONE"
+    with pytest.raises(ValidationError):
+        item.full_clean()
+
+
+def test_execution_api_and_pages(actor, item, instrument, client):
+    client.force_login(actor)
+    for url in (
+        reverse("management:acquisition-items"),
+        reverse("management:acquisition-item-detail", args=[item.pk]),
+        reverse("management:acquisition-execution-command", args=[item.pk, "supply-terms"]),
+    ):
+        assert client.get(url).status_code == 200
+    base = f"/api/v1/management/acquisition-items/{item.pk}/"
+    formalize(actor, item, instrument)
+    result = client.post(
+        base + "consumptions/",
+        {**command(quantity="2", evidence="Receipt"), "effective_on": str(DAY)},
+        content_type="application/json",
+    )
+    assert result.status_code == 201, result.content
+    result = client.get(base + "execution-history/")
+    assert result.status_code == 200 and result.json()["count"] == 1
+    assert client.get(reverse("management:acquisition-item-detail", args=[item.pk])).status_code == 200
+
+
+def test_consultation_does_not_authorize_consumption(actor, item, instrument):
+    from core.models import AccessRole, Capability
+
+    formalize(actor, item, instrument)
+    AccessRole.objects.get(code="ACQUISITION_TEST").capabilities.remove(
+        Capability.objects.get(code="management.acquisition-consumption.create")
+    )
+    with pytest.raises(PermissionDenied):
+        receipt(actor, item)
+
+
+def test_need_action_copy_approval_and_external_events(
+    actor, catalog, unit, user_factory, contract, instrument, client
+):
+    from governance.models import ICTPlanKind, ICTPlanRevision, PlanningMode
+    from governance.services.planning import _clone_plan_contents, plan_payload
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=actor, approver=approver)
+    foundation, need = _approved_foundation(cycle, actor, approver, unit)
+    revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, actor)
+    objective, indicator = _strategic_content(revision, actor)
+    action, _, _ = _tactical_content(revision, objective, indicator, need, actor)
+    version = publish_rows(actor, catalog, [row()])
+    source = AcquisitionItem.objects.create(
+        need=need,
+        original_item=version.acquisitioncatalogitem_set.get(),
+        reference_date=DAY,
+        unit="unit",
+        minimum_state="NONE",
+        maximum_state="DEFINED",
+        maximum_quantity=Decimal("12.123456"),
+    )
+    planned = catalog_service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "action": action,
+            "source_item": source,
+            "original_item": source.original_item,
+            "reference_date": DAY,
+        },
+    )
+    assert planned.maximum_quantity == source.maximum_quantity
+    qs = catalog_service.scoped_items(actor)
+    assert service.portfolio(qs, "planning").filter(pk=planned.pk).exists()
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    assert not service.portfolio(qs, "planning").filter(pk=source.pk).exists()
+    snapshot = plan_payload(revision)
+    service.operate(actor, planned, command(status="CANCELLED"))
+    assert plan_payload(revision) == snapshot
+    assert service.portfolio(qs, "planned").filter(pk=planned.pk).exists()
+    assert service.portfolio(qs, "cancelled").filter(pk=planned.pk).exists()
+    next_revision = _revision(revision.plan, foundation, actor, predecessor=revision)
+    _clone_plan_contents(revision, next_revision, need_by_key={(str(need.unit_id), need.code): need})
+    copy = AcquisitionItem.objects.get(action__plan_revision=next_revision)
+    assert copy.predecessor_id == planned.pk and copy.source_item_id == source.pk
+    assert copy.maximum_quantity == planned.maximum_quantity
+    assert not copy.operations.exists()
+    from governance.services.planning import _clone_foundation
+
+    cloned_foundation = _clone_foundation(
+        foundation, actor, campaign_starts_on=DAY, campaign_ends_on=date(2027, 1, 1)
+    )
+    cloned_source = AcquisitionItem.objects.get(need__campaign__foundation=cloned_foundation)
+    assert cloned_source.predecessor_id == source.pk
+    assert cloned_source.maximum_quantity == source.maximum_quantity
+    assert service.portfolio(qs, "planned").filter(pk=planned.pk).exists()
+    assert service.portfolio(qs, "planning").filter(pk=copy.pk).exists()
+    outsider = user_factory(role=None)
+    with pytest.raises(PermissionDenied):
+        catalog_service.parent_for(outsider, "need", need.pk)
+
+    contractual = catalog_service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "contract": contract,
+            "planned_item": planned,
+            "original_item": source.original_item,
+            "reference_date": DAY,
+        },
+    )
+    formalize(actor, contractual, instrument)
+    for origin in (source, planned, copy, cloned_source):
+        coverage = service.coverage(actor, origin)
+        assert coverage["count"] == 1
+        assert Decimal(coverage["maximum"]) == 10
+        assert coverage["partial"]
+
+    updated = publish_rows(actor, catalog, [row(name="Updated desk")])
+    target = updated.acquisitioncatalogitem_set.get()
+    from core.models import AccessRole, RoleAssignment
+
+    # Catalog permissions alone must not confer membership in the planning team.
+    RoleAssignment.objects.create(user=outsider, role=AccessRole.objects.get(code="ACQUISITION_TEST"))
+    with pytest.raises(PermissionDenied):
+        catalog_service.resolve(
+            actor=outsider,
+            version=updated,
+            acquisition_ids=[source.pk],
+            target=target,
+            reason="Unauthorized decision",
+        )
+    before = catalog_service.action_snapshot(need)
+    client.force_login(actor)
+    result = client.post(
+        f"/api/v1/management/acquisition-versions/{updated.pk}/resolve/",
+        {
+            "acquisitions": [str(source.pk), str(planned.pk)],
+            "target": str(target.pk),
+            "reason": "Confirmed replacement",
+        },
+        content_type="application/json",
+    )
+    assert result.status_code == 200, result.content
+    assert len(result.json()) == 2
+    assert source.compatibilities.get(version=updated).target_id == target.pk
+    assert catalog_service.action_snapshot(need) == before
+    assert plan_payload(revision) == snapshot
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_receipts_cannot_exceed_shared_ceiling(actor, item, instrument):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    formalize(actor, item, instrument)
+    service.contract_ceiling(
+        actor,
+        item,
+        command(instrument=instrument, amount_state="DEFINED", maximum_amount=Decimal(60), currency="BRL"),
+    )
+    other = AcquisitionItem.objects.create(
+        contract=item.contract, original_item=item.original_item, reference_date=DAY
+    )
+    service.supply_terms(
+        actor,
+        other,
+        command(
+            instrument=instrument,
+            unit="hour",
+            minimum_state="NONE",
+            maximum_state="NONE",
+            amount_state="NONE",
+        ),
+    )
+    barrier = Barrier(2)
+
+    def attempt(target):
+        close_old_connections()
+        barrier.wait(timeout=15)
+        try:
+            receipt(actor, target, amount=Decimal(40), currency="BRL")
+            return "ok"
+        except ValidationError:
+            return "blocked"
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt, [item, other]))
+    assert sorted(results) == ["blocked", "ok"]
+    assert AcquisitionConsumption.objects.filter(item__contract=item.contract).count() == 1
+
+
+def test_future_limit_and_units_remain_valid(actor, item, instrument):
+    formalize(actor, item, instrument)
+    service.supply_terms(
+        actor,
+        item,
+        command(
+            instrument=instrument,
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="DEFINED",
+            maximum_quantity=Decimal(1),
+            amount_state="NONE",
+            effective_on=date(2027, 1, 1),
+        ),
+    )
+    with pytest.raises(ValidationError):
+        receipt(actor, item)
+    assert not item.consumptions.exists()
+
+
+def test_currency_precision_and_preserved_instrument_snapshot(actor, item, instrument):
+    service.contract_ceiling(actor, item, command(instrument=instrument, amount_state="NONE"))
+    term = service.supply_terms(
+        actor,
+        item,
+        command(
+            instrument=instrument,
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="NONE",
+            amount_state="DEFINED",
+            maximum_amount=Decimal("10.123"),
+            currency="KWD",
+        ),
+    )
+    receipt(actor, item, amount=Decimal("1.123"), currency="KWD")
+    instrument.end_date = date(2026, 1, 2)
+    instrument.save()
+    receipt(actor, item, amount=Decimal("1.123"), currency="KWD")
+    term.refresh_from_db()
+    assert term.instrument_snapshot["end_date"] == "2027-12-31"
+    with pytest.raises(ValidationError):
+        receipt(actor, item, amount=Decimal("1.01"), currency="JPY")
+    assert service.summary(item)["available_amount"] == "7.8770"
+    assert service.summary(item)["amounts"] == {"KWD": "2.2460"}
+
+
+@pytest.mark.parametrize("operation", ["supply-terms", "contract-ceiling"])
+@pytest.mark.parametrize("instrument_value", ["", "invalid", str(uuid4())])
+def test_invalid_instrument_stays_on_execution_form(actor, item, client, operation, instrument_value):
+    client.force_login(actor)
+    result = client.post(
+        reverse("management:acquisition-execution-command", args=[item.pk, operation]),
+        command(
+            instrument=instrument_value,
+            unit="unit",
+            minimum_state="NONE",
+            maximum_state="NONE",
+            amount_state="NONE",
+        ),
+    )
+    assert result.status_code == 200
+    assert "instrument" in result.context["form"].errors
+    assert not item.supply_terms.exists()
+    assert not item.contract.acquisition_ceilings.exists()
+
+
+def test_closing_after_receipt_on_same_day_and_reversing(actor, item, instrument):
+    formalize(actor, item, instrument)
+    original = receipt(actor, item)
+    service.operate(actor, item, command(status="CLOSED"))
+    with pytest.raises(ValidationError):
+        receipt(actor, item)
+    service.reverse(actor, item, original, command())
+    assert not service.portfolio(catalog_service.scoped_items(actor), "consumed").filter(pk=item.pk).exists()
+    assert service.portfolio(catalog_service.scoped_items(actor), "closed").filter(pk=item.pk).exists()
+
+
+def test_form_confirmation_key_is_initialized_and_missing_key_visible(actor, item, instrument):
+    from governance.acquisition_forms import ContractCeilingForm
+    from governance.acquisition_models import AcquisitionContractCeiling
+
+    form = ContractCeilingForm(instance=AcquisitionContractCeiling(contract=item.contract))
+    assert form["request_key"].value()
+    form = ContractCeilingForm(
+        data={
+            "instrument": instrument.pk,
+            "amount_state": "NONE",
+            "effective_on": DAY,
+            "reason": "No ceiling",
+        },
+        instance=AcquisitionContractCeiling(contract=item.contract),
+    )
+    assert not form.is_valid()
+    assert form.non_field_errors()

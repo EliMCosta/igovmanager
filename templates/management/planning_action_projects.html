@@ -3,6 +3,7 @@
 {% block title %}{% translate "Implementation of" %} {{ action.code }}{% endblock %}
 {% load release_links %}
 {% block content %}
+{% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}<section class="panel mb-4"><h2>{% translate "Acquisition items" %}</h2><a class="ui-button ui-button-secondary" href="{% url 'management:acquisition-items' %}?action={{ action.pk }}">{% translate "View classified goods and services" %}</a></section>{% endmodule_link %}{% endif %}
 <div class="content-heading"><div><h1>{{ action.code }} {% translate "— Projects and implementation" %}</h1><p>{{ action.title }} · {{ action.plan_revision.plan.code }} {% translate "· review" %} {{ action.plan_revision.revision }}</p></div>{% module_link cancel_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{{ cancel_url }}" title="{% translate "Back to plan" %}" aria-label="{% translate "Back to plan" %}">{% include "_action_icon.html" with name="back" label=_("Back to plan") %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

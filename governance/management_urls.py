@@ -1,6 +1,7 @@
 from django.urls import path
 
 from compliance import catalog_views as compliance_catalog_views
+from governance import acquisition_views as acquisitions
 from governance import (
     architecture_views,
     bpm_views,
@@ -1244,4 +1245,23 @@ urlpatterns += [
         {"kind": "configuration-item"},
         name="configuration-item-edit",
     ),
+]
+
+urlpatterns += [
+    path("acquisition-catalogs/", acquisitions.catalog_list, name="acquisition-catalog-list"),
+    path("acquisition-catalogs/new/", acquisitions.catalog_edit, name="acquisition-catalog-create"),
+    path("acquisition-catalogs/template/", acquisitions.template, name="acquisition-template"),
+    path("acquisition-catalogs/profiles/new/", acquisitions.profile_edit, name="acquisition-profile-create"),
+    path("acquisition-catalogs/profiles/<uuid:pk>/edit/", acquisitions.profile_edit, name="acquisition-profile-edit"),
+    path("acquisition-catalogs/<uuid:pk>/", acquisitions.catalog_detail, name="acquisition-catalog-detail"),
+    path("acquisition-catalogs/<uuid:pk>/edit/", acquisitions.catalog_edit, name="acquisition-catalog-edit"),
+    path("acquisition-catalogs/<uuid:pk>/upload/", acquisitions.upload, name="acquisition-upload"),
+    path("acquisition-catalogs/versions/<uuid:pk>/", acquisitions.version_detail, name="acquisition-version"),
+    path("acquisition-catalogs/versions/<uuid:pk>/download/", acquisitions.download, name="acquisition-download"),
+    path("acquisition-catalogs/versions/<uuid:pk>/resolve/", acquisitions.resolve, name="acquisition-resolve"),
+    path("acquisition-items/<uuid:pk>/", acquisitions.item_detail, name="acquisition-item-detail"),
+    path("acquisition-items/<uuid:pk>/<str:operation>/record/", acquisitions.execution_command, name="acquisition-execution-command"),
+    path("acquisition-items/", acquisitions.items, name="acquisition-items"),
+    path("acquisition-items/new/", acquisitions.item_edit, name="acquisition-item-edit"),
+    path("acquisition-items/<uuid:pk>/edit/", acquisitions.item_edit, name="acquisition-item-edit"),
 ]

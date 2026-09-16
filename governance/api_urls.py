@@ -1,6 +1,6 @@
 from rest_framework.routers import DefaultRouter
 
-from governance import architecture_api
+from governance import acquisition_api, architecture_api
 from governance.api import (
     AccessRoleViewSet,
     ApplicationViewSet,
@@ -297,5 +297,16 @@ router.register("management/version-projects", release_api.VersionProjectViewSet
 router.register(
     "management/release-deliveries", release_api.ReleaseDeliveryViewSet, basename="release-deliveries"
 )
+
+for resource, viewset, basename in (
+    ("acquisition-catalogs", acquisition_api.CatalogViewSet, "acquisition-catalog"),
+    ("acquisition-profiles", acquisition_api.ProfileViewSet, "acquisition-profile"),
+    ("acquisition-versions", acquisition_api.VersionViewSet, "acquisition-version"),
+    ("acquisition-classifications", acquisition_api.ClassificationViewSet, "acquisition-classification"),
+    ("acquisition-catalog-items", acquisition_api.CatalogItemViewSet, "acquisition-catalog-item"),
+    ("acquisition-items", acquisition_api.ItemViewSet, "acquisition-item"),
+    ("acquisition-compatibilities", acquisition_api.CompatibilityViewSet, "acquisition-compatibility"),
+):
+    router.register(f"management/{resource}", viewset, basename=basename)
 
 urlpatterns = router.urls

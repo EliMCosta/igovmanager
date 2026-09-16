@@ -7775,6 +7775,19 @@ from governance.pdca_models import (  # noqa: E402, F401
     PlanningManagementReview,
 )
 
+from .acquisition_models import (  # noqa: E402, F401
+    AcquisitionCatalog,
+    AcquisitionCatalogItem,
+    AcquisitionCatalogVersion,
+    AcquisitionClassification,
+    AcquisitionCompatibility,
+    AcquisitionConsumption,
+    AcquisitionContractCeiling,
+    AcquisitionImportProfile,
+    AcquisitionItem,
+    AcquisitionOperation,
+    AcquisitionSupplyTerms,
+)
 from .architecture_models import (  # noqa: E402, F401
     ArchitectureElement,
     ArchitectureRelation,

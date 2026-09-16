@@ -1,0 +1,96 @@
+const fs = require('node:fs');
+const { test, expect } = require('@playwright/test');
+const AxeBuilder = require('@axe-core/playwright').default;
+const { acquisitionScenario } = require('./acquisition-catalogs.browser.cjs');
+
+test('need, planning, explicit supply, receipts and reversal', async ({ page }, testInfo) => {
+  test.skip(!process.env.ACQUISITION_EXECUTION_FIXTURE, 'Requires isolated execution seed and worker.');
+  test.setTimeout(180000);
+  const fixture = JSON.parse(fs.readFileSync(process.env.ACQUISITION_FIXTURE, 'utf8'));
+  await page.context().addCookies([{name:'sessionid',value:fixture.session,url:process.env.ACCEPTANCE_BASE_URL}]);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const scenario = await acquisitionScenario(page, {contractId: fixture.contract});
+  await page.setViewportSize({width:1440,height:1000});
+  async function create(kind, parent, description, source) {
+    await page.goto(`/manage/acquisition-items/new/?${kind}=${parent}&q=${encodeURIComponent(scenario.classificationDescription)}${source ? '&planned='+source : ''}`);
+    await page.getByRole('link', {name:'Select 001',exact:true}).click();
+    await page.locator('#id_description').fill(description);
+    await page.locator('#id_reference_date').fill('2026-01-10');
+    if (kind === 'need') {
+      await page.locator('#id_unit').fill('unit');
+      await page.locator('#id_minimum_state').selectOption('NONE');
+      await page.locator('#id_maximum_state').selectOption('DEFINED');
+      await page.locator('#id_maximum_quantity').fill('12');
+      await page.locator('#id_amount_state').selectOption('NONE');
+    }
+    if (kind === 'action') await expect(page.locator('#id_maximum_quantity')).toHaveValue('12.000000');
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    const row=page.getByRole('row').filter({hasText:description});
+    const href=await row.getByRole('link',{name:'Details and history'}).getAttribute('href');
+    return href.split('/').filter(Boolean).at(-1);
+  }
+  const needItem=await create('need',fixture.need,'Execution need');
+  const planned=await create('action',fixture.action,'Execution plan',needItem);
+  const supplied=await create('contract',fixture.contract,'Execution supply',planned);
+  const detail=`/manage/acquisition-items/${supplied}/`;
+  async function common(reason) {
+    await page.locator('#id_effective_on').fill('2026-01-10');
+    await page.locator('#id_reason').fill(reason);
+  }
+  await page.goto(detail);
+  await page.getByRole('link',{name:'Declare / revise shared contract ceiling'}).click();
+  await page.locator('#id_amount_state').selectOption('NONE');
+  await page.locator('#id_instrument').selectOption(fixture.instrument);
+  await common('No shared ceiling stipulated');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('link',{name:'Formalize / revise supply conditions'}).click();
+  await page.locator('#id_unit').fill('unit');
+  await page.locator('#id_minimum_state').selectOption('NONE');
+  await page.locator('#id_maximum_state').selectOption('DEFINED');
+  await page.locator('#id_maximum_quantity').fill('10');
+  await page.locator('#id_amount_state').selectOption('DEFINED');
+  await page.locator('#id_maximum_amount').fill('100');
+  await page.locator('#id_currency').fill('BRL');
+  await page.locator('#id_instrument').selectOption(fixture.instrument);
+  await common('Signed maximum-only supply');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('link',{name:'Record receipt or acceptance'}).click();
+  await page.locator('#id_quantity').fill('11');
+  await page.locator('#id_amount').fill('90');
+  await page.locator('#id_currency').fill('BRL');
+  await page.locator('#id_evidence').fill('Acceptance document 001');
+  await common('Confirmed receipt');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Consumption exceeds the maximum quantity.',{exact:true})).toBeVisible();
+  await page.locator('#id_quantity').fill('9');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('link',{name:'Reverse',exact:true})).toBeVisible();
+  for (const width of [1440,768,390]) {
+    await page.setViewportSize({width,height:1000});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+    for (const theme of ['light','dark']) {
+      await page.evaluate(value=>{document.documentElement.dataset.theme=value;},theme);
+      const result=await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+      expect(result.violations).toEqual([]);
+      await page.screenshot({path:testInfo.outputPath(`execution-${width}-${theme}.png`),fullPage:true});
+    }
+    if (width===768) {
+      await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+      await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+    }
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(()=>document.activeElement.tagName)).not.toBe('BODY');
+  }
+  await page.getByRole('link',{name:'Reverse',exact:true}).click();
+  await common('Correct the recorded receipt');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Reversed',{exact:false}).first()).toBeVisible();
+  await page.goto('/manage/acquisition-items/?view=consumed');
+  await expect(page.locator(`a[href="${detail}"]`)).toHaveCount(0);
+  await page.goto('/manage/acquisition-items/?view=contracted');
+  await expect(page.locator(`a[href="${detail}"]`)).toBeVisible();
+  expect(errors).toEqual([]);
+});

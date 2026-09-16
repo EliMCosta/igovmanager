@@ -1,4 +1,4 @@
-client_max_body_size 20m;
+client_max_body_size 257m;
 server_tokens off;
 
 gzip on;

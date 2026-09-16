@@ -1,0 +1,921 @@
+"""Source-neutral catalog import, publication and scoped acquisition commands."""
+
+import calendar
+import codecs
+import csv
+import hashlib
+import io
+import json
+import unicodedata
+from copy import deepcopy
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryFile
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files import File
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import BackgroundJob, CapabilityCode
+from core.module_access import current_availability
+from core.permissions import has_action_capability, scope_queryset
+from governance.acquisition_models import (
+    BOUND_FIELDS,
+    AcquisitionCatalog,
+    AcquisitionCatalogItem,
+    AcquisitionCatalogVersion,
+    AcquisitionClassification,
+    AcquisitionCompatibility,
+    AcquisitionItem,
+    AcquisitionOperation,
+)
+from governance.models import Contract, ICTPlanRevision, PlanningAction, PlanningNeed
+from governance.services.planning import (
+    _has_cycle_capability,
+    can_view_cycle,
+    ensure_cycle_manager,
+    scoped_planning_cycles,
+)
+from governance.services.review_support import record_transition
+
+CAPABILITY = "management.acquisition-catalogs.read"
+BATCH_SIZE = 1000
+
+
+def normalize(value):
+    return unicodedata.normalize("NFC", value).strip()
+
+
+def builtin_profiles():
+    base = {
+        "encoding": "utf-8-sig",
+        "delimiter": ";",
+        "metadata": [],
+        "levels": [],
+        "selectable_default": True,
+    }
+    generic = {
+        **base,
+        "code": "code",
+        "description": "description",
+        "nature": "nature",
+        "status": "active",
+        "status_values": {"true": True, "false": False},
+        "levels": [
+            {"label": f"Level {n}", "code": f"level_{n}_code", "name": f"level_{n}_name"}
+            for n in range(1, 11)
+        ],
+    }
+    group = {"label": "Group", "code": "codigoGrupo", "name": "nomeGrupo"}
+    classification = {"label": "Class", "code": "codigoClasse", "name": "nomeClasse"}
+    return {
+        "Generic CSV": generic,
+        "CATMAT": {
+            **base,
+            "code": "codigoItem",
+            "description": "descricaoItem",
+            "nature_default": "GOODS",
+            "levels": [group, classification, {"label": "PDM", "code": "codigoPdm", "name": "nomePdm"}],
+            "metadata": ["codigoNcm", "aplicaMargemPreferencia", "dataHoraAtualizacao"],
+        },
+        "CATSER": {
+            **base,
+            "code": "codigoServico",
+            "description": "nomeServico",
+            "nature_default": "SERVICES",
+            "status": "statusServico",
+            "status_values": {"True": True, "False": False},
+            "levels": [group, {**classification, "strip_decimal_zero": True}],
+        },
+    }
+
+
+def require(actor, action="read", *, shared=False):
+    if not current_availability().allows(("acquisition-catalogs",)):
+        raise PermissionDenied(_("Acquisition catalogs are disabled."))
+    if not has_action_capability(actor, CAPABILITY, action, unit_id="" if shared else None):
+        raise PermissionDenied(_("You do not have permission for this catalog operation."))
+
+
+def validate_profile(mapping):
+    if not isinstance(mapping, dict):
+        raise ValidationError(_("The import profile must be an object."))
+    result = deepcopy(mapping)
+    for key in ("encoding", "delimiter", "code", "description", "nature", "nature_default", "status"):
+        if key in result and not isinstance(result[key], str):
+            raise ValidationError(_("Column names and format settings must be text."))
+    if not isinstance(result.get("nature_values", {}), dict) or any(
+        v not in ("GOODS", "SERVICES") for v in result.get("nature_values", {}).values()
+    ):
+        raise ValidationError(_("Nature mappings must resolve to goods or services."))
+    try:
+        codecs.lookup(result.get("encoding", "utf-8-sig"))
+    except LookupError as exc:
+        raise ValidationError(_("Unknown file encoding.")) from exc
+    if len(result.get("delimiter", ";")) != 1 or result.get("delimiter", ";") in '\r\n"':
+        raise ValidationError(_("Choose a single valid delimiter."))
+    for field in ("code", "description"):
+        if not isinstance(result.get(field), str) or not result[field]:
+            raise ValidationError(_("Map both code and description columns."))
+    levels = result.get("levels", [])
+    if not isinstance(levels, list) or not 1 <= len(levels) <= 10:
+        raise ValidationError(_("Map between one and ten classification levels."))
+    for level in levels:
+        if not isinstance(level, dict) or any(
+            not isinstance(level.get(k), str) or not level[k] for k in ("label", "code", "name")
+        ):
+            raise ValidationError(_("Each level needs a label, code column and name column."))
+        if type(level.get("strip_decimal_zero", False)) is not bool:
+            raise ValidationError(_("Code transformations must be explicitly enabled or disabled."))
+        if len(level["label"]) > 150:
+            raise ValidationError(_("Level labels must not exceed 150 characters."))
+    if not result.get("nature") and result.get("nature_default") not in ("GOODS", "SERVICES"):
+        raise ValidationError(_("Map a nature column or choose goods/services as default."))
+    statuses = result.get("status_values", {})
+    if not isinstance(statuses, dict) or any(type(v) is not bool for v in statuses.values()):
+        raise ValidationError(_("Status mappings must contain boolean values."))
+    if result.get("status") and not statuses:
+        raise ValidationError(_("Map the source status values."))
+    if type(result.get("selectable_default", True)) is not bool:
+        raise ValidationError(_("The default selection status must be boolean."))
+    if not isinstance(result.get("metadata", []), list) or any(
+        not isinstance(x, str) for x in result.get("metadata", [])
+    ):
+        raise ValidationError(_("Metadata must be a list of column names."))
+    return result
+
+
+def save_profile(actor, profile, values):
+    require(actor, "import", shared=True)
+    profile.name = values["name"]
+    profile.mapping = validate_profile(values["mapping"])
+    profile.full_clean()
+    profile.save()
+    return profile
+
+
+def save_catalog(actor, catalog, values):
+    require(actor, "import", shared=True)
+    if not catalog._state.adding:
+        if (
+            values.get("identifier", catalog.identifier) != catalog.identifier
+            or values.get("nature", catalog.nature) != catalog.nature
+        ):
+            raise ValidationError(_("Catalog identity and nature cannot change."))
+    for key in ("identifier", "name", "source", "nature", "history_years"):
+        if key in values:
+            setattr(catalog, key, values[key])
+    catalog.full_clean()
+    catalog.save()
+    return catalog
+
+
+def upload(actor, catalog, uploaded, profile):
+    require(actor, "import", shared=True)
+    mapping = validate_profile(profile.mapping)
+    digest = hashlib.sha256()
+    size = 0
+    with TemporaryFile() as temporary:
+        for chunk in uploaded.chunks():
+            size += len(chunk)
+            if size > settings.ACQUISITION_UPLOAD_MAX_BYTES:
+                raise ValidationError(_("The catalog exceeds the configured upload limit."))
+            digest.update(chunk)
+            temporary.write(chunk)
+        if not size:
+            raise ValidationError(_("The catalog file is empty."))
+        with transaction.atomic():
+            catalog = AcquisitionCatalog.objects.select_for_update().get(pk=catalog.pk)
+            existing = catalog.versions.filter(
+                source_hash=digest.hexdigest(),
+                profile_hash=hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest(),
+            ).first()
+            if existing:
+                return existing
+            temporary.seek(0)
+            version = AcquisitionCatalogVersion(
+                catalog=catalog,
+                source_hash=digest.hexdigest(),
+                source_name=Path(uploaded.name).name[:255],
+                profile_snapshot=mapping,
+                created_by=actor,
+            )
+            version.source_file.save(f"{version.pk}.csv", File(temporary), save=False)
+            try:
+                version.save()
+                BackgroundJob.enqueue(
+                    "acquisition.import",
+                    {"version_id": str(version.pk)},
+                    unique_key=f"acquisition.import:{version.pk}",
+                )
+                record_transition(version, actor, "ACQUISITION_UPLOAD")
+            except Exception:
+                version.source_file.delete(save=False)
+                raise
+    return version
+
+
+def _columns(profile):
+    return set(
+        [
+            profile["code"],
+            profile["description"],
+            *profile.get("metadata", []),
+            *[profile[k] for k in ("status", "nature") if profile.get(k)],
+            *[level[key] for level in profile["levels"] for key in ("code", "name")],
+        ]
+    )
+
+
+def _parse_row(row, profile, version, nodes, pending_nodes):
+    if None in row or any(value is None for value in row.values()):
+        raise ValidationError(_("Row has an incorrect number of columns."))
+    code, description = row[profile["code"]], row[profile["description"]]
+    if not normalize(code) or not normalize(description):
+        raise ValidationError(_("Code and description are required."))
+    if len(normalize(code)) > 255:
+        raise ValidationError(_("Item codes must not exceed 255 characters."))
+    nature = row[profile["nature"]] if profile.get("nature") else profile["nature_default"]
+    nature = profile.get("nature_values", {}).get(nature, nature)
+    if nature not in ("GOODS", "SERVICES") or version.catalog.nature not in ("MIXED", nature):
+        raise ValidationError(_("Item nature is incompatible with the catalog."))
+    selectable = profile.get("selectable_default", True)
+    if profile.get("status"):
+        status = row[profile["status"]]
+        if status not in profile["status_values"]:
+            raise ValidationError(_("Unknown source status: %(status)s") % {"status": status})
+        selectable = profile["status_values"][status]
+    parent, path = None, []
+    for level in profile["levels"]:
+        raw_code, name = row[level["code"]], row[level["name"]]
+        if not normalize(raw_code) and not normalize(name):
+            continue
+        if not normalize(raw_code) or not normalize(name):
+            raise ValidationError(_("Classification code and name must occur together."))
+        node_code = normalize(raw_code)
+        if level.get("strip_decimal_zero") and node_code.endswith(".0"):
+            node_code = node_code[:-2]
+        path = [*path, node_code]
+        path_hash = hashlib.sha256(json.dumps(path, ensure_ascii=False).encode()).hexdigest()
+        node = nodes.get(path_hash)
+        if node:
+            if (
+                normalize(node.name) != normalize(name)
+                or node.code != raw_code
+                or node.label != level["label"]
+            ):
+                raise ValidationError(_("Conflicting classification names or normalized codes."))
+        else:
+            node = AcquisitionClassification(
+                version=version,
+                parent=parent,
+                code=raw_code,
+                name=name,
+                label=level["label"],
+                depth=len(path),
+                path=path,
+                path_hash=path_hash,
+            )
+            nodes[path_hash] = node
+            pending_nodes.append(node)
+        parent = node
+    if parent is None:
+        raise ValidationError(_("At least one classification is required."))
+    return AcquisitionCatalogItem(
+        version=version,
+        classification=parent,
+        code=code,
+        description=description,
+        normalized_code=normalize(code),
+        normalized_description=normalize(description),
+        nature=nature,
+        selectable=selectable,
+        metadata={key: row[key] for key in profile.get("metadata", [])},
+    )
+
+
+def import_version(version_id):
+    version = AcquisitionCatalogVersion.objects.select_related("catalog").get(pk=version_id)
+    if version.state in ("READY", "PUBLISHED", "INVALID"):
+        return {"state": version.state}
+    profile = validate_profile(version.profile_snapshot)
+    nodes = {node.path_hash: node for node in AcquisitionClassification.objects.filter(version=version)}
+    # Checkpoints and their rows are committed together; a retried job skips completed rows.
+    report = version.report or {"errors": [], "error_count": 0}
+    try:
+        with version.source_file.open("rb") as source:
+            with io.TextIOWrapper(
+                source, encoding=profile.get("encoding", "utf-8-sig"), newline=""
+            ) as stream:
+                reader = csv.DictReader(stream, delimiter=profile.get("delimiter", ";"), strict=True)
+                headers = reader.fieldnames or []
+                if len(set(headers)) != len(headers) or not _columns(profile).issubset(headers):
+                    raise ValidationError(_("Missing or duplicate mapped columns."))
+                batch, pending_nodes, batch_codes = [], [], set()
+                checkpoint = version.processed_rows
+                for number, row in enumerate(reader, 1):
+                    if number <= checkpoint:
+                        continue
+                    try:
+                        item = _parse_row(row, profile, version, nodes, pending_nodes)
+                        if item.normalized_code in batch_codes:
+                            raise ValidationError(_("Duplicate item code."))
+                        batch_codes.add(item.normalized_code)
+                        batch.append(item)
+                    except ValidationError as exc:
+                        report["error_count"] += 1
+                        if len(report["errors"]) < 200:
+                            report["errors"].append(
+                                {"line": reader.line_num, "field": "row", "message": "; ".join(exc.messages)}
+                            )
+                    if number % BATCH_SIZE == 0:
+                        _save_import_batch(version, checkpoint, number, batch, pending_nodes, report)
+                        checkpoint = number
+                        batch, pending_nodes, batch_codes = [], [], set()
+                number = locals().get("number", checkpoint)
+                if number > checkpoint:
+                    _save_import_batch(version, checkpoint, number, batch, pending_nodes, report)
+        with transaction.atomic():
+            current = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
+            if current.state in ("READY", "PUBLISHED", "INVALID"):
+                return {"state": current.state}
+            current.state = "INVALID" if report["error_count"] or not current.processed_rows else "READY"
+            current.report = {
+                **report,
+                "items": AcquisitionCatalogItem.objects.filter(version=current).count(),
+            }
+            current.save(update_fields=["state", "report", "updated_at"])
+        return {"state": current.state, "rows": number}
+    except (UnicodeError, csv.Error, ValidationError) as exc:
+        # Validation failures are terminal; I/O/database failures are retried by the worker.
+        AcquisitionCatalogVersion.objects.filter(pk=version.pk).update(
+            state="INVALID", report={**report, "fatal": str(exc)}
+        )
+        return {"state": "INVALID"}
+
+
+def _save_import_batch(version, expected, number, batch, nodes, report):
+    with transaction.atomic():
+        current = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
+        if current.processed_rows != expected or current.state not in ("QUEUED", "PROCESSING"):
+            raise RuntimeError("Another worker advanced this import; retry from the checkpoint.")
+        duplicates = set(
+            AcquisitionCatalogItem.objects.filter(
+                version=version, normalized_code__in=[i.normalized_code for i in batch]
+            ).values_list("normalized_code", flat=True)
+        )
+        if duplicates:
+            report["error_count"] += len(duplicates)
+            if len(report["errors"]) < 200:
+                report["errors"].append(
+                    {
+                        "line": number + 1,
+                        "field": "code",
+                        "message": _("Duplicate codes in earlier rows."),
+                        "codes": sorted(duplicates)[:10],
+                    }
+                )
+        for depth in range(1, 11):
+            AcquisitionClassification.objects.bulk_create(
+                [node for node in nodes if node.depth == depth], batch_size=BATCH_SIZE
+            )
+        AcquisitionCatalogItem.objects.bulk_create(
+            [item for item in batch if item.normalized_code not in duplicates], batch_size=BATCH_SIZE
+        )
+        record_transition(
+            current,
+            None,
+            "ACQUISITION_IMPORT_BATCH",
+            metadata={
+                "from_row": expected + 1,
+                "to_row": number,
+                "items": len(batch) - len(duplicates),
+                "source_hash": current.source_hash,
+            },
+        )
+        current.processed_rows = number
+        current.state = "PROCESSING"
+        current.report = report
+        current.save(update_fields=["processed_rows", "state", "report", "updated_at"])
+
+
+def compatibility_scope(version):
+    operation = AcquisitionOperation.objects.filter(
+        item_id=OuterRef("pk"), effective_on__lte=timezone.localdate()
+    ).order_by("-effective_on", "-created_at", "-pk")
+    return (
+        AcquisitionItem.objects.filter(original_item__version__catalog=version.catalog)
+        .annotate(current_operation=Subquery(operation.values("status")[:1]))
+        .filter(
+            Q(reference_date__gte=version.cutoff_date)
+            | Q(current_operation__in=["OPEN", "SUSPENDED"])
+            | Q(current_operation__isnull=True, state__in=["", "PLANNED", "ACTIVE"])
+            | Q(contract__active=True) & ~Q(contract__status="CLOSED")
+        )
+    )
+
+
+def preview(actor, version):
+    require(actor, "publish", shared=True)
+    if version.state != "READY":
+        raise ValidationError(_("Only validated unpublished versions have a publication preview."))
+    candidates = compatibility_scope(_with_cutoff(version)).exclude(original_item__version=version)
+    latest = AcquisitionCompatibility.objects.filter(
+        acquisition_id=OuterRef("pk"), target__isnull=False
+    ).order_by("-version__published_at")
+    candidates = candidates.annotate(
+        source_code=Coalesce(
+            Subquery(latest.values("target__normalized_code")[:1]), "original_item__normalized_code"
+        ),
+        source_description=Coalesce(
+            Subquery(latest.values("target__normalized_description")[:1]),
+            "original_item__normalized_description",
+        ),
+    )
+    exact_matches = AcquisitionCatalogItem.objects.filter(
+        version=version,
+        normalized_code=OuterRef("source_code"),
+        normalized_description=OuterRef("source_description"),
+    )
+    automatic = candidates.annotate(matched=Exists(exact_matches)).filter(matched=True).count()
+    affected = candidates.count()
+    previous = AcquisitionCatalogItem.objects.filter(version=version.catalog.current_version)
+    incoming = AcquisitionCatalogItem.objects.filter(version=version)
+    same_code = incoming.filter(normalized_code=OuterRef("normalized_code"))
+    exact = same_code.filter(normalized_description=OuterRef("normalized_description"))
+    return {
+        "new": incoming.annotate(found=Exists(previous.filter(normalized_code=OuterRef("normalized_code"))))
+        .filter(found=False)
+        .count(),
+        "removed": previous.annotate(found=Exists(same_code)).filter(found=False).count(),
+        "changed": previous.annotate(found=Exists(same_code), exact=Exists(exact))
+        .filter(found=True, exact=False)
+        .count(),
+        "inactivated": previous.filter(selectable=True)
+        .annotate(found=Exists(same_code.filter(selectable=False)))
+        .filter(found=True)
+        .count(),
+        "reclassified": previous.annotate(
+            found=Exists(same_code.exclude(classification__path=OuterRef("classification__path")))
+        )
+        .filter(found=True)
+        .count(),
+        "affected": affected,
+        "automatic": automatic,
+        "pending": affected - automatic,
+    }
+
+
+def _with_cutoff(version):
+    today = timezone.localdate()
+    year = today.year - version.catalog.history_years
+    version.cutoff_date = date(year, today.month, min(today.day, calendar.monthrange(year, today.month)[1]))
+    return version
+
+
+@transaction.atomic
+def publish(actor, version):
+    require(actor, "publish", shared=True)
+    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=version.catalog_id)
+    version = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
+    if version.state != "READY":
+        raise ValidationError(_("Only validated versions can be published."))
+    if catalog.versions.filter(compatibility_running=True).exists():
+        raise ValidationError(_("Wait for the current automatic compatibility job to finish."))
+    version.catalog = catalog
+    _with_cutoff(version)
+    version.state, version.published_at, version.compatibility_running = "PUBLISHED", timezone.now(), True
+    version.save()
+    catalog.current_version = version
+    catalog.save(update_fields=["current_version", "updated_at"])
+    # The queue row is transactional and becomes visible to workers only after commit.
+    BackgroundJob.enqueue(
+        "acquisition.compatibility",
+        {"version_id": str(version.pk)},
+        unique_key=f"acquisition.compatibility:{version.pk}",
+    )
+    record_transition(version, actor, "ACQUISITION_PUBLISH", metadata={"cutoff": str(version.cutoff_date)})
+    return version
+
+
+def last_reference(acquisition):
+    resolved = (
+        acquisition.compatibilities.filter(target__isnull=False)
+        .select_related("target")
+        .order_by("-version__published_at")
+        .first()
+    )
+    return resolved.target if resolved else acquisition.original_item
+
+
+def _compatibility(acquisition, version):
+    source = last_reference(acquisition)
+    target = AcquisitionCatalogItem.objects.filter(
+        version=version,
+        normalized_code=source.normalized_code,
+        normalized_description=source.normalized_description,
+    ).first()
+    return AcquisitionCompatibility(
+        acquisition=acquisition,
+        version=version,
+        source=source,
+        target=target,
+        result="AUTOMATIC" if target else "PENDING",
+        reason="Exact code and description." if target else "No exact code and description match.",
+    )
+
+
+def reconcile(version_id):
+    while True:
+        with transaction.atomic():
+            initial = AcquisitionCatalogVersion.objects.get(pk=version_id)
+            catalog = AcquisitionCatalog.objects.select_for_update().get(pk=initial.catalog_id)
+            version = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version_id)
+            if not version.compatibility_running:
+                return {"processed": version.compatibility_count}
+            if catalog.current_version_id != version.pk:
+                raise ValidationError(_("The target catalog version is no longer current."))
+            records = compatibility_scope(version).exclude(original_item__version=version).order_by("pk")
+            if version.compatibility_cursor:
+                records = records.filter(pk__gt=version.compatibility_cursor)
+            batch = list(records.select_related("original_item")[:BATCH_SIZE])
+            for acquisition in batch:
+                if not acquisition.compatibilities.filter(version=version).exists():
+                    _compatibility(acquisition, version).save()
+            if batch:
+                version.compatibility_cursor = batch[-1].pk
+                version.compatibility_count += len(batch)
+                record_transition(
+                    version,
+                    None,
+                    "ACQUISITION_COMPATIBILITY_BATCH",
+                    metadata={"count": len(batch), "cursor": str(batch[-1].pk)},
+                )
+            else:
+                version.compatibility_running = False
+            version.save(
+                update_fields=[
+                    "compatibility_running",
+                    "compatibility_count",
+                    "compatibility_cursor",
+                    "updated_at",
+                ]
+            )
+
+
+def scoped_actions(actor):
+    cycles = scoped_planning_cycles(actor)
+    restricted_ids = {cycle.pk for cycle in cycles if can_view_cycle(actor, cycle, restricted=True)}
+    return PlanningAction.objects.filter(plan_revision__plan__cycle__in=cycles).filter(
+        ~Q(visibility="RESTRICTED") | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+    )
+
+
+def scoped_needs(actor):
+    cycles = scoped_planning_cycles(actor)
+    restricted_ids = {cycle.pk for cycle in cycles if can_view_cycle(actor, cycle, restricted=True)}
+    return PlanningNeed.objects.filter(campaign__foundation__cycle__in=cycles).filter(
+        ~Q(visibility="RESTRICTED") | Q(campaign__foundation__cycle_id__in=restricted_ids)
+    )
+
+
+def scoped_items(actor):
+    require(actor)
+    if not current_availability().allows(("acquisition-items",)):
+        return AcquisitionItem.objects.none()
+    contracts = scope_queryset(Contract.objects.all(), actor, capability=CapabilityCode.CONTRACTS_MANAGE)
+    actions = scoped_actions(actor)
+    needs = scoped_needs(actor)
+    available = current_availability()
+    if not available.allows(("contracts-register",)):
+        contracts = contracts.none()
+    if not available.allows(("planning-cycles",)):
+        actions = actions.none()
+        needs = needs.none()
+    return AcquisitionItem.objects.filter(
+        Q(contract__in=contracts) | Q(action__in=actions) | Q(need__in=needs)
+    ).select_related(
+        "original_item__version__catalog__current_version",
+        "contract",
+        "action__plan_revision__plan__cycle",
+        "need__campaign__foundation__cycle",
+    )
+
+
+def parent_for(actor, kind, pk, *, write=False):
+    require(actor)
+    if not current_availability().allows(("acquisition-items",)):
+        raise PermissionDenied
+    if kind == "contract":
+        if not current_availability().allows(("contracts-register",)):
+            raise PermissionDenied
+        parent = scope_queryset(
+            Contract.objects.all(), actor, capability=CapabilityCode.CONTRACTS_MANAGE
+        ).get(pk=pk)
+        if write:
+            parent = Contract.objects.select_for_update().get(pk=parent.pk)
+        if write and not has_action_capability(
+            actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(parent.unit_id)
+        ):
+            raise PermissionDenied
+        return parent
+    if kind == "need":
+        from governance.services.planning import ensure_need_campaign_collecting, ensure_need_contributor
+
+        if not current_availability().allows(("planning-cycles",)):
+            raise PermissionDenied
+        parent = scoped_needs(actor).select_related("campaign__foundation__cycle", "unit").get(pk=pk)
+        if write:
+            parent = PlanningNeed.objects.select_for_update().get(pk=parent.pk)
+            ensure_need_contributor(actor, parent.campaign, parent.unit)
+            ensure_need_campaign_collecting(parent.campaign, need=parent)
+            if parent.requester_id != actor.pk or parent.state not in ("DRAFT", "RETURNED"):
+                raise PermissionDenied
+        return parent
+    if kind != "action" or not current_availability().allows(("planning-cycles",)):
+        raise PermissionDenied
+    parent = (
+        scoped_actions(actor)
+        .select_related("plan_revision__plan__cycle")
+        .get(pk=pk, plan_revision__plan__cycle__in=scoped_planning_cycles(actor))
+    )
+    if write:
+        revision = ICTPlanRevision.objects.select_for_update().get(pk=parent.plan_revision_id)
+        ensure_cycle_manager(actor, parent.plan_revision.plan.cycle)
+        if revision.state not in ("DRAFT", "RETURNED"):
+            raise ValidationError(_("The contents of this plan cannot be changed in this state."))
+    return parent
+
+
+@transaction.atomic
+def save_item(actor, item, values):
+    require(actor)
+    new = item._state.adding
+    original = values.get("original_item") if new else item.original_item
+    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
+    kind = (
+        "contract"
+        if values.get("contract", item.contract_id)
+        else "need"
+        if values.get("need", item.need_id)
+        else "action"
+    )
+    parent = values.get(kind) or getattr(item, kind)
+    parent_for(actor, kind, parent.pk, write=True)
+    if new and (original.version_id != catalog.current_version_id or not original.selectable):
+        raise ValidationError(_("Select an eligible item from the current catalog version."))
+    if not new:
+        item = scoped_items(actor).select_for_update(of=("self",)).get(pk=item.pk)
+    planned = values.get("planned_item", item.planned_item)
+    if planned and not scoped_items(actor).filter(pk=planned.pk, action__isnull=False).exists():
+        raise PermissionDenied(_("The planned source item is not accessible."))
+    source = values.get("source_item", item.source_item)
+    if source and not scoped_items(actor).filter(pk=source.pk, need__isnull=False).exists():
+        raise PermissionDenied
+    if new and source and (kind != "action" or not parent.needs.filter(pk=source.need_id).exists()):
+        raise ValidationError(_("The source need must be linked to this action."))
+    if new and source:
+        attach_current([source])
+        if not source.current_item or source.current_item.pk != original.pk:
+            raise ValidationError(_("Select the current classification of the source need item."))
+        values = {
+            **{field: getattr(source, field) for field in BOUND_FIELDS},
+            **values,
+            "original_item": source.original_item,
+        }
+    if kind == "contract" and any(values.get(k) not in (None, "", "UNKNOWN") for k in BOUND_FIELDS):
+        raise ValidationError(_("Record contractual limits through supply conditions."))
+    for name in (
+        *BOUND_FIELDS,
+        "need",
+        "source_item",
+        "original_item",
+        "contract",
+        "action",
+        "planned_item",
+        "description",
+        "reference_date",
+        "state",
+    ):
+        if name in values:
+            setattr(item, name, values[name])
+    item.full_clean()
+    item.save()
+    if new and source:
+        AcquisitionCompatibility.objects.bulk_create(
+            [
+                AcquisitionCompatibility(
+                    acquisition=item,
+                    version=link.version,
+                    source=link.source,
+                    target=link.target,
+                    result=link.result,
+                    reason=link.reason,
+                    decided_by=link.decided_by,
+                )
+                for link in source.compatibilities.all()
+            ]
+        )
+    _ensure_current_reference(item, catalog)
+    record_transition(item, actor, "ACQUISITION_SAVE")
+    return item
+
+
+@transaction.atomic
+def resolve(actor, version, acquisition_ids, target, reason):
+    require(actor, "execute")
+    reason = reason.strip()
+    if not reason or not acquisition_ids or len(acquisition_ids) > 1000:
+        raise ValidationError(_("Provide a reason and between one and 1000 acquisition items."))
+    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=version.catalog_id)
+    if catalog.current_version_id != version.pk:
+        raise ValidationError(_("The catalog changed. Refresh before deciding."))
+    if target and (target.version_id != version.pk or not target.selectable):
+        raise ValidationError(_("Select an eligible replacement in the current version."))
+    records = list(scoped_items(actor).filter(pk__in=set(acquisition_ids)).select_for_update(of=("self",)))
+    if len(records) != len(set(acquisition_ids)):
+        raise PermissionDenied(_("Some acquisition items are not accessible."))
+    results = []
+    for item in records:
+        if item.original_item.version.catalog_id != catalog.pk:
+            raise ValidationError(_("The acquisition belongs to another catalog."))
+        # This external annotation must not rewrite approved plan content.
+        if item.contract_id:
+            if not has_action_capability(actor, CAPABILITY, "execute", unit_id=str(item.contract.unit_id)):
+                raise PermissionDenied
+            parent_for(actor, "contract", item.contract_id, write=True)
+        else:
+            cycle = (
+                item.action.plan_revision.plan.cycle
+                if item.action_id
+                else item.need.campaign.foundation.cycle
+            )
+            if not _has_cycle_capability(actor, cycle, CAPABILITY, action="execute"):
+                raise PermissionDenied
+            ensure_cycle_manager(actor, cycle)
+        previous = item.compatibilities.filter(version=version).first()
+        source = previous.source if previous else last_reference(item)
+        result, _created = AcquisitionCompatibility.objects.update_or_create(
+            acquisition=item,
+            version=version,
+            defaults={
+                "source": source,
+                "target": target,
+                "result": "MANUAL" if target else "NO_EQUIVALENT",
+                "reason": reason,
+                "decided_by": actor,
+            },
+        )
+        record_transition(
+            result,
+            actor,
+            "ACQUISITION_RESOLVE",
+            metadata={
+                "previous_target": str(previous.target_id) if previous else "",
+                "target": str(target.pk) if target else "",
+                "reason": reason,
+            },
+        )
+        results.append(result)
+    return results
+
+
+def attach_current(records):
+    records = list(records)
+    decisions = {
+        (row.acquisition_id, row.version_id): row
+        for row in AcquisitionCompatibility.objects.filter(acquisition__in=records).select_related("target")
+    }
+    for item in records:
+        version = item.original_item.version.catalog.current_version_id
+        decision = decisions.get((item.pk, version))
+        item.current_item = (
+            item.original_item
+            if version == item.original_item.version_id
+            else decision.target
+            if decision
+            else None
+        )
+        item.compatibility_label = (
+            _("Original version is current")
+            if version == item.original_item.version_id
+            else decision.get_result_display()
+            if decision
+            else _("Awaiting compatibility")
+        )
+        current = item.original_item.version.catalog.current_version
+        if (
+            current
+            and not decision
+            and version != item.original_item.version_id
+            and current.cutoff_date
+            and item.reference_date < current.cutoff_date
+            and item.state in ("COMPLETED", "CANCELLED")
+            and (not item.contract_id or not item.contract.active or item.contract.status == "CLOSED")
+        ):
+            item.compatibility_label = _("Outside the automatic history window")
+    return records
+
+
+def clone_action_items(source, target):
+    _clone_items(source, target, "action")
+
+
+def clone_need_items(source, target):
+    _clone_items(source, target, "need")
+
+
+def _clone_items(source, target, kind):
+    for item in source.acquisition_items.all():
+        clone = AcquisitionItem.objects.create(
+            **{kind: target},
+            original_item=item.original_item,
+            predecessor=item,
+            description=item.description,
+            reference_date=item.reference_date,
+            state=item.state,
+            source_item=item.source_item,
+            **{field: getattr(item, field) for field in BOUND_FIELDS},
+        )
+        BackgroundJob.enqueue(
+            "acquisition.item_compatibility",
+            {"item_id": str(clone.pk)},
+            unique_key=f"acquisition.item_compatibility:{clone.pk}",
+        )
+        AcquisitionCompatibility.objects.bulk_create(
+            [
+                AcquisitionCompatibility(
+                    acquisition=clone,
+                    version=link.version,
+                    source=link.source,
+                    target=link.target,
+                    result=link.result,
+                    reason=link.reason,
+                    decided_by=link.decided_by,
+                )
+                for link in item.compatibilities.all()
+            ]
+        )
+
+
+def action_snapshot(parent):
+    """Approved content for an action or need, excluding operational events."""
+    return [
+        {
+            "id": str(item.pk),
+            "catalog": item.original_item.version.catalog.identifier,
+            "version": str(item.original_item.version_id),
+            "code": item.original_item.code,
+            "official_description": item.original_item.description,
+            "description": item.description,
+            "reference_date": str(item.reference_date),
+            "state": item.state,
+            **(
+                {
+                    "estimates": {
+                        field: str(getattr(item, field)) if getattr(item, field) is not None else None
+                        for field in BOUND_FIELDS
+                    }
+                }
+                if item.unit
+                or any(
+                    getattr(item, field) != "UNKNOWN"
+                    for field in ("minimum_state", "maximum_state", "amount_state")
+                )
+                else {}
+            ),
+        }
+        for item in parent.acquisition_items.all()
+    ]
+
+
+def in_classification(queryset, node):
+    return queryset.filter(
+        version_id=node.version_id,
+        **{f"classification__path__{index}": value for index, value in enumerate(node.path)},
+    )
+
+
+def _ensure_current_reference(item, catalog):
+    version = catalog.current_version
+    if (
+        version
+        and item.original_item.version_id != version.pk
+        and compatibility_scope(version).filter(pk=item.pk).exists()
+        and not item.compatibilities.filter(version=version).exists()
+    ):
+        _compatibility(item, version).save()
+
+
+@transaction.atomic
+def reconcile_item(item_id):
+    item = AcquisitionItem.objects.select_related("original_item__version").get(pk=item_id)
+    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=item.original_item.version.catalog_id)
+    item = AcquisitionItem.objects.select_for_update().get(pk=item_id)
+    _ensure_current_reference(item, catalog)
+    return {"item_id": str(item.pk), "version_id": str(catalog.current_version_id)}
