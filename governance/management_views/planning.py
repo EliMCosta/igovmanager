@@ -390,14 +390,16 @@ def planning_foundation_edit(request: HttpRequest, cycle_pk, pk=None) -> HttpRes
         raise PermissionDenied(gettext("The cycle already has a basis in elaboration."))
     diagnosis = request.GET.get("phase") == "diagnosis"
     destination = "needs" if diagnosis else "preparation"
-    form = PlanningFoundationForm(request.POST or None, instance=foundation)
+    form = PlanningFoundationForm(
+        request.POST or None, instance=foundation or PlanningFoundationRevision(cycle=cycle)
+    )
     fields = (
         PlanningFoundationRevision.DIAGNOSIS_FIELDS
         if diagnosis
         else PlanningFoundationRevision.PREPARATION_FIELDS
     )
     for name in list(form.fields):
-        if name not in fields:
+        if name not in fields and name != "semver":
             form.fields.pop(name)
     if foundation:
         allowed = (

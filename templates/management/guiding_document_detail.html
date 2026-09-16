@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n semantic_versions %}
 {% load govtic %}
 {% block title %}{{ item.code }}{% endblock %}
 {% block content %}
@@ -23,9 +23,9 @@
 
 <section class="panel">
   <div class="panel-heading"><h2>{% if selected_revision %}{% translate "Content of the selected revision" %}{% else %}{% translate "Document reviews" %}{% endif %}</h2>{% if selected_revision %}{% module_link "management:guiding-document-detail" %}<a href="{% url 'management:guiding-document-detail' item.pk %}">{% translate "View current revision and full history" %}</a>{% endmodule_link %}{% endif %}</div>
-  {% for revision in revisions %}
+  {% for revision in revisions|semver_order %}
     <details class="version-row" id="revision-{{ revision.pk }}"{% if selected_revision or revision.pk == item.current_revision_id or revision.state != 'SUPERSEDED' and revision.state != 'REVOKED' %} open{% endif %}>
-      <summary><strong>{% translate "Review" %} {{ revision.revision }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
+      <summary><strong>{% translate "Review" %} {{ revision.semver }} · {{ revision.title }}</strong> · {{ revision.get_state_display }}</summary>
       <div class="flex justify-between gap-4 flex-wrap">
         <div><span class="block">{{ revision.get_state_display }}{% if revision.effective_status == 'EXPIRED' %} {% translate "· Expired" %}{% endif %}{% if revision.catalog_release %} {% translate "· catalogue" %} {{ revision.catalog_release }}{% endif %}</span>{% if revision.workflow.is_in_review and revision.reviewer %}<small class="workflow-assignee inline-block mt-2">{% translate "Waiting" %} {{ revision.reviewer.get_full_name|default:revision.reviewer.username }}</small>{% endif %}</div>
         <div class="flex gap-2 flex-wrap items-start">

@@ -35,6 +35,8 @@ from compliance.models import (
     SCFReferenceSource,
     TestExecution,
 )
+from core.semver import validate as validate_semver
+from core.semver_api import SemVerSerializerMixin
 from governance.models import GuidingDocumentKind, GuidingDocumentRevision
 from governance.portfolio_serializers import PortfolioReferencesMixin
 
@@ -152,10 +154,11 @@ class ProgramSerializer(serializers.ModelSerializer):
         ]
 
 
-class BaselineSerializer(serializers.ModelSerializer):
+class BaselineSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = BaselineRevision
         fields = [
+            "semver",
             "id",
             "program",
             "release",
@@ -629,10 +632,11 @@ class ExternalAuditDiligenceArtifactSerializer(serializers.ModelSerializer):
         ]
 
 
-class ExternalAuditDiligenceResponseSerializer(serializers.ModelSerializer):
+class ExternalAuditDiligenceResponseSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ExternalAuditDiligenceResponse
         fields = [
+            "semver",
             "id",
             "diligence",
             "revision",
@@ -717,10 +721,11 @@ class FindingActionSerializer(serializers.ModelSerializer):
         ]
 
 
-class FindingResponseSerializer(serializers.ModelSerializer):
+class FindingResponseSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = FindingResponse
         fields = [
+            "semver",
             "id",
             "finding",
             "revision",
@@ -851,6 +856,7 @@ class ReviewSerializer(serializers.Serializer):
 
 
 class FindingResponseInputSerializer(serializers.Serializer):
+    semver = serializers.CharField(max_length=80, trim_whitespace=False, validators=[validate_semver])
     response_text = serializers.CharField()
 
 

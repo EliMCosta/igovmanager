@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
+from core.semver import REGEX, lock_scope, parse, validate, validator
 
 TARGET_FIELDS = (
     "product",
@@ -141,7 +142,8 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         editable=False,
         related_name="created_item_versions",
     )
-    label = models.CharField(gettext_lazy("Version"), max_length=80)
+    label = models.CharField(gettext_lazy("Version"), max_length=80, validators=[validator])
+    legacy_label = models.CharField(max_length=80, blank=True, editable=False)
     unit = models.ForeignKey(
         "core.OrganizationUnit",
         on_delete=models.PROTECT,
@@ -199,6 +201,9 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         ordering = ["-created_at"]
         constraints = [
             models.CheckConstraint(condition=one_target(), name="version_one_target"),
+            models.CheckConstraint(
+                condition=Q(label__regex=REGEX) & ~Q(label__contains="\n"), name="itemversion_semver_format"
+            ),
             *[
                 models.UniqueConstraint(
                     fields=[name, "label"],
@@ -212,10 +217,38 @@ class ItemVersion(VersionTarget, ValidatedRecord):
     def __str__(self):
         return f"{self.target} · {self.label}"
 
+    def save(self, *args, **kwargs):
+        from django.db import router
+
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with lock_scope(type(self), self.target_values(), using):
+            if (
+                type(self)
+                .objects.using(using)
+                .filter(**self.target_values(), label=self.label)
+                .exclude(pk=self.pk)
+                .exists()
+            ):
+                raise ValidationError({"label": gettext("This version already exists for this item.")})
+            return super().save(*args, **kwargs)
+
+    def get_semver_phase_display(self):
+        phase = self.label.partition("-")[2].partition(".")[0]
+        return {
+            "": gettext("Stable"),
+            "alpha": gettext("Alpha"),
+            "beta": gettext("Beta"),
+            "rc": gettext("Release candidate"),
+        }[phase]
+
     def clean(self):
         from governance.services.releases import validate_version_content
 
-        self.label = self.label.strip()
+        validate(self.label)
+        if self.origin_id and parse(self.label) <= parse(self.origin.label):
+            raise ValidationError({"label": gettext("The new version must follow its origin.")})
+        if self.guiding_revision_id and self.label != self.guiding_revision.semver:
+            raise ValidationError({"label": gettext("Use the semantic version of the document revision.")})
         if self.url:
             if self.file:
                 raise ValidationError(gettext("Select file or link to the artifact."))
@@ -233,7 +266,11 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         if old:
             if old.created_by_id != self.created_by_id:
                 raise ValidationError("Version creator is immutable.")
-            if old.target_key != self.target_key or old.label != self.label:
+            if (
+                old.target_key != self.target_key
+                or old.label != self.label
+                or old.legacy_label != self.legacy_label
+            ):
                 raise ValidationError(gettext("Version item and identifier are immutable."))
             if old.state != self.State.DRAFT:
                 frozen = (

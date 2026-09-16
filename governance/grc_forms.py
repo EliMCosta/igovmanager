@@ -93,6 +93,7 @@ class GRCReportForm(StyledModelForm):
     class Meta:
         model = GRCReport
         fields = [
+            "semver",
             "kind",
             "unit",
             "cadence",

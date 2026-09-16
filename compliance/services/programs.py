@@ -658,6 +658,7 @@ def create_next_baseline(
     *,
     parent_revision: BaselineRevision | None = None,
     notes: str = "",
+    semver: str | None = None,
 ) -> tuple[BaselineRevision, list[str]]:
     program = ComplianceProgram.objects.select_for_update(of=("self",)).get(pk=program.pk)
     if not can_manage_program(actor, program, action="create"):
@@ -676,6 +677,7 @@ def create_next_baseline(
     source = program.current_baseline
     baseline = BaselineRevision.objects.create(
         program=program,
+        semver=semver or "",
         release=release,
         parent_revision=parent_revision,
         revision=(program.baselines.order_by("-revision").values_list("revision", flat=True).first() or 0)

@@ -17,6 +17,7 @@ from core.models import (
     SegregationRule,
 )
 from core.permissions import missing_read_capabilities, scope_queryset
+from core.semver_api import SemVerSerializerMixin
 from core.sod import conflicting_pairs
 from governance.models import (
     Application,
@@ -99,7 +100,7 @@ from governance.services.planning import can_view_cycle
 from governance.services.topology import process_services, set_process_services
 
 
-class ValidatedModelSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
+class ValidatedModelSerializer(SemVerSerializerMixin, PortfolioReferencesMixin, serializers.ModelSerializer):
     def validate(self, attrs):
         instance = self.instance or self.Meta.model()
         for key, value in attrs.items():
@@ -115,7 +116,7 @@ class ValidatedModelSerializer(PortfolioReferencesMixin, serializers.ModelSerial
         return attrs
 
 
-class ImmutableParentSerializerMixin(PortfolioReferencesMixin):
+class ImmutableParentSerializerMixin(SemVerSerializerMixin, PortfolioReferencesMixin):
     immutable_parent_fields: tuple[str, ...] = ()
 
     def validate(self, attrs):
@@ -444,6 +445,8 @@ class PlanningStrategicThemeSerializer(PlanningContentSerializer):
 
 
 class ICTStrategicObjectiveVersionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+    semver = serializers.CharField(source="plan_revision.semver", read_only=True)
+
     immutable_parent_fields = ("plan_revision", "objective")
     objective = serializers.PrimaryKeyRelatedField(
         queryset=ICTStrategicObjective.objects.all(),
@@ -481,6 +484,7 @@ class ICTStrategicObjectiveVersionSerializer(ImmutableParentSerializerMixin, ser
     class Meta:
         model = ICTStrategicObjectiveVersion
         fields = [
+            "semver",
             "id",
             "objective",
             "code",
@@ -808,7 +812,7 @@ class SnapshotSerializer(serializers.ModelSerializer):
         read_only_fields = [field.name for field in PublishedSnapshot._meta.fields]
 
 
-class PublicationSerializer(serializers.ModelSerializer):
+class PublicationSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     snapshots = SnapshotSerializer(many=True, read_only=True)
 
     class Meta:
@@ -1307,6 +1311,8 @@ class InstitutionalObjectiveSerializer(serializers.ModelSerializer):
 
 
 class InstitutionalObjectiveVersionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
+    semver = serializers.CharField(source="document_revision.semver", read_only=True)
+
     immutable_parent_fields = ("document_revision", "objective")
     objective = serializers.PrimaryKeyRelatedField(
         queryset=InstitutionalObjective.objects.all(), required=False
@@ -1352,6 +1358,7 @@ class InstitutionalObjectiveVersionSerializer(ImmutableParentSerializerMixin, se
     class Meta:
         model = InstitutionalObjectiveVersion
         fields = [
+            "semver",
             "id",
             "objective",
             "code",
@@ -1408,6 +1415,7 @@ class RiskPolicySerializer(ValidatedModelSerializer):
     class Meta:
         model = RiskPolicy
         fields = [
+            "semver",
             "id",
             "version",
             "state",

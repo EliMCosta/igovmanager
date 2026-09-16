@@ -13,7 +13,7 @@ CONTENT = ("name", "objective", "procedure", "expected_result")
 
 
 @transaction.atomic
-def draft_revision(test, actor, **changes):
+def draft_revision(test, actor, *, semver=None, **changes):
     test = (
         ControlTest.objects.select_for_update()
         .select_related("program_control__baseline__program")
@@ -35,6 +35,8 @@ def draft_revision(test, actor, **changes):
     if any(not isinstance(value, str) or not value.strip() for value in values.values()):
         raise ValidationError(gettext("Fill out name, purpose, procedure and expected result."))
     if draft:
+        if semver is not None and semver != draft.semver:
+            raise ValidationError({"semver": gettext("Version item and identifier are immutable.")})
         if draft.author_id != actor.pk:
             raise PermissionDenied(gettext("Only the drafter can change this draft."))
         for f, value in values.items():
@@ -42,7 +44,9 @@ def draft_revision(test, actor, **changes):
         draft.save()
         return draft
     version = (test.revisions.order_by("-version").values_list("version", flat=True).first() or 0) + 1
-    return ControlTestRevision.objects.create(test=test, version=version, author=actor, **values)
+    return ControlTestRevision.objects.create(
+        test=test, version=version, semver=semver or "", author=actor, **values
+    )
 
 
 @transaction.atomic
@@ -141,5 +145,6 @@ def test_snapshot(test):
         **{f: getattr(revision, f) for f in CONTENT},
         "revision_id": str(revision.pk),
         "version": revision.version,
+        "semver": revision.semver,
         "default_executor": str(test.default_executor_id or ""),
     }

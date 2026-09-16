@@ -7,13 +7,14 @@ from rest_framework.permissions import IsAuthenticated
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.semver_api import SemVerSerializerMixin
 from governance import grc_views
 from governance.models import GRCReport, GRCReportProfile, RiskManagementProgram, RiskTreatmentReferral
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
 
 
-class StrictSerializer(serializers.ModelSerializer):
+class StrictSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     def to_internal_value(self, data):
         unknown = set(data) - {k for k, f in self.fields.items() if not f.read_only}
         if unknown:
@@ -126,6 +127,8 @@ class GRCReportSerializer(StrictSerializer):
     class Meta:
         model = GRCReport
         fields = [
+            "semver",
+            "version_series",
             "id",
             "program",
             "unit",
@@ -151,6 +154,7 @@ class GRCReportSerializer(StrictSerializer):
             "content_hash",
         ]
         read_only_fields = [
+            "version_series",
             "id",
             "state",
             "created_by",
@@ -254,7 +258,9 @@ class GRCReportViewSet(viewsets.ModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="new-version")
     def new_version(self, request, pk=None):
         try:
-            item = reports.revise_report(self.get_object(), request.user)
+            from core.semver_api import require_semver
+
+            item = reports.revise_report(self.get_object(), request.user, semver=require_semver(request.data))
         except DjangoValidationError as exc:
             raise ValidationError(exc.messages) from exc
         return response.Response(self.get_serializer(item).data, status=201)

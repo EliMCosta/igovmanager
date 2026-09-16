@@ -14,6 +14,9 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
+from core.semver import validator as semver_validator
 
 
 class PublicationState(models.TextChoices):
@@ -36,6 +39,12 @@ class PublicationResource(models.TextChoices):
 
 
 class Publication(TimeStampedUUIDModel):
+    draft_semver = models.CharField(
+        gettext_lazy("Semantic version"),
+        max_length=80,
+        default="0.1.0-alpha.1",
+        validators=[semver_validator],
+    )
     resource_type = models.CharField(
         max_length=24, choices=PublicationResource.choices, verbose_name=gettext_lazy("Resource type")
     )
@@ -127,7 +136,10 @@ class Publication(TimeStampedUUIDModel):
         return self.title
 
 
-class PublishedSnapshot(ImmutableIdentityModel):
+class PublishedSnapshot(BusinessVersionMixin, ImmutableIdentityModel):
+    semver = version_field()
+    semver_scope = ("publication_id",)
+
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
     )
@@ -160,7 +172,7 @@ class PublishedSnapshot(ImmutableIdentityModel):
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(fields=["publication", "revision"], name="uniq_publication_revision")
-        ]
+        ] + semver_constraints("publication", ["publication"])
         indexes = [
             models.Index(fields=["publication", "withdrawn_at"], name="snapshot_current_idx"),
             models.Index(fields=["slug", "withdrawn_at"], name="snapshot_slug_current_idx"),

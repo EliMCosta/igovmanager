@@ -25,6 +25,7 @@ from core.models import (
     UserIdentity,
 )
 from core.permissions import missing_read_capabilities
+from core.semver_forms import SemVerField
 from governance.models import (
     Application,
     ChangeAssessment,
@@ -728,6 +729,9 @@ class StyledModelForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from core.semver_forms import configure_version_form
+
+        configure_version_form(self)
         labels = FIELD_LABELS | self.field_labels
         descriptions = FIELD_DESCRIPTIONS | self.field_descriptions
         for field in self.fields.values():
@@ -1645,6 +1649,7 @@ class GuidingDocumentForm(StyledModelForm):
 
 class GuidingDocumentRevisionForm(StyledModelForm):
     layout_sections = (
+        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Identification"),
             "fields": ("reference", "title", "summary", "issuer", "jurisdiction"),
@@ -1667,6 +1672,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
     class Meta:
         model = GuidingDocumentRevision
         fields = [
+            "semver",
             "title",
             "summary",
             "mission",
@@ -2142,9 +2148,10 @@ class GovernanceRiskForm(StyledModelForm):
 
 class RiskPolicyForm(StyledModelForm):
     layout_sections = (
+        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Risk classification"),
-            "fields": ("version", "medium_threshold", "high_threshold", "critical_threshold"),
+            "fields": ("medium_threshold", "high_threshold", "critical_threshold"),
         },
         {
             "title": gettext_lazy("Governance limits"),
@@ -2154,7 +2161,6 @@ class RiskPolicyForm(StyledModelForm):
     )
 
     field_descriptions = {
-        "version": gettext_lazy("Inform the sequential number of the policy version."),
         "medium_threshold": gettext_lazy("Score from which the risk is classified as average."),
         "high_threshold": gettext_lazy("Score from which the risk is classified as high."),
         "critical_threshold": gettext_lazy("Score from which the risk is classified as critical."),
@@ -2168,6 +2174,7 @@ class RiskPolicyForm(StyledModelForm):
     class Meta:
         model = RiskPolicy
         fields = [
+            "semver",
             "version",
             "medium_threshold",
             "high_threshold",
@@ -2184,6 +2191,22 @@ class RiskPolicyForm(StyledModelForm):
             "next_review": forms.DateInput(attrs={"type": "date"}),
             "notes": forms.Textarea(attrs={"rows": 4}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["version"].widget = forms.HiddenInput()
+        self.fields["version"].disabled = True
+        self.initial["version"] = (
+            self.instance.version
+            or (RiskPolicy.objects.order_by("-version").values_list("version", flat=True).first() or 0) + 1
+        )
+        self.instance._automatic_policy_number = self.instance._state.adding
+
+    def _get_validation_exclusions(self):
+        excluded = super()._get_validation_exclusions()
+        if self.instance._state.adding:
+            excluded.add("version")
+        return excluded
 
 
 class PerformanceIndicatorForm(StyledModelForm):
@@ -2524,9 +2547,11 @@ class TopologyNodeScopeForm(StyledModelForm):
 
 
 class PublicationDraftForm(StyledModelForm):
+    draft_semver = SemVerField()
+
     class Meta:
         model = Publication
-        fields = ["title"]
+        fields = ["draft_semver", "title"]
 
 
 class ImportUploadForm(forms.Form):
@@ -2752,6 +2777,7 @@ class PlanningTeamMemberForm(StyledModelForm):
 
 class PlanningFoundationForm(StyledModelForm):
     layout_sections = (
+        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Preparation"),
             "fields": (
@@ -2777,6 +2803,7 @@ class PlanningFoundationForm(StyledModelForm):
     class Meta:
         model = PlanningFoundationRevision
         fields = [
+            "semver",
             "methodology",
             "organizational_strategies",
             "work_plan",
@@ -2868,6 +2895,7 @@ class PlanningNeedForm(StyledModelForm):
 
 class ICTPlanRevisionForm(StyledModelForm):
     layout_sections = (
+        {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
             "title": gettext_lazy("Plan and period"),
             "fields": ("strategic_plan_revision", "start_date", "end_date", "next_review"),
@@ -2891,6 +2919,7 @@ class ICTPlanRevisionForm(StyledModelForm):
     class Meta:
         model = ICTPlanRevision
         fields = [
+            "semver",
             "strategic_plan_revision",
             "start_date",
             "end_date",

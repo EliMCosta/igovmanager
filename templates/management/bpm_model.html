@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n static %}
-{% block title %}{{ revision.title }}{% endblock %}
+{% block title %}{{ revision.title }} · {{ revision.semver }}{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
 <div class="content-heading"><div><span class="eyebrow">{{ revision.get_purpose_display }} · {{ revision.get_state_display }}</span><h1>{{ revision.title }}</h1></div><a class="ui-button ui-button-secondary" href="{% url 'management:bpm-cycle' cycle.pk %}">{% translate "Back to cycle" %}</a></div>

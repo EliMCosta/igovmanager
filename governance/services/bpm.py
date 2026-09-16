@@ -333,7 +333,7 @@ def start(
 
 
 @transaction.atomic
-def create_revision(actor, cycle, purpose, parent=None):
+def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     cycle = locked(actor, cycle)
     if cycle.state not in {"ANALYZE", "DESIGN"} or purpose not in {"AS_IS", "TO_BE"}:
         raise ValidationError(_("Models can be prepared during analysis and design."))
@@ -346,6 +346,7 @@ def create_revision(actor, cycle, purpose, parent=None):
         raise ValidationError(_("Select a source revision from this cycle or its baseline."))
     xml = parent.xml if parent else starter(cycle.process)
     revision = ProcessModelRevision.objects.create(
+        semver=semver or "",
         cycle=cycle,
         parent=parent,
         purpose=purpose,

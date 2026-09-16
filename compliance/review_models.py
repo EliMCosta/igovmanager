@@ -4,9 +4,14 @@ from django.db import models
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
 
 
-class ControlTestRevision(TimeStampedUUIDModel):
+class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("test_id",)
+
     test = models.ForeignKey(
         "compliance.ControlTest",
         on_delete=models.PROTECT,
@@ -53,7 +58,7 @@ class ControlTestRevision(TimeStampedUUIDModel):
         ordering = ["-version"]
         constraints = [
             models.UniqueConstraint(fields=["test", "version"], name="unique_control_test_revision")
-        ]
+        ] + semver_constraints("controltest", ["test"])
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

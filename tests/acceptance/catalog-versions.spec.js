@@ -25,12 +25,12 @@ test('catalog items own their version navigation and the global index is read-on
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({width, height: 900});
     await page.goto(product.url + '?tab=versions');
-    await expect(page.getByRole('link', {name: '2.0', exact: true})).toBeVisible();
+    await expect(page.getByRole('link', {name: '2.0.0', exact: true})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({path: testInfo.outputPath(`catalog-versions-${width}.png`), fullPage: true});
   }
-  await page.getByRole('link', {name: '2.0', exact: true}).focus();
-  await expect(page.getByRole('link', {name: '2.0', exact: true})).toBeFocused();
+  await page.getByRole('link', {name: '2.0.0', exact: true}).focus();
+  await expect(page.getByRole('link', {name: '2.0.0', exact: true})).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/records/versions/${fixture.version}/`));
   await expect(page.locator('[data-context-tabs] [aria-current="page"]')).toHaveText('Versões');

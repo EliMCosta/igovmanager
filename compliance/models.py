@@ -16,6 +16,8 @@ from django.utils.translation import gettext, gettext_lazy
 from core.identity import ImmutableIdentityModel
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import has_action_capability
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
 from governance.models import (
     Contract,
     GovernanceRisk,
@@ -467,7 +469,10 @@ class BaselineState(models.TextChoices):
     SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
 
 
-class BaselineRevision(TimeStampedUUIDModel):
+class BaselineRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("program_id",)
+
     legacy_unplanned = models.BooleanField(
         default=False, editable=False, verbose_name=gettext_lazy("Legacy unplanned")
     )
@@ -522,7 +527,7 @@ class BaselineRevision(TimeStampedUUIDModel):
         ordering = ["program", "-revision"]
         constraints = [
             models.UniqueConstraint(fields=["program", "revision"], name="uniq_program_baseline_revision")
-        ]
+        ] + semver_constraints("baseline", ["program"])
 
     def clean(self) -> None:
         if self.program.parent_id:
@@ -549,7 +554,7 @@ class BaselineRevision(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1} · SCF {value2}").format(
-            value0=f"{self.program.code}", value1=f"{self.revision}", value2=f"{self.release.version}"
+            value0=f"{self.program.code}", value1=f"{self.semver}", value2=f"{self.release.version}"
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -1856,7 +1861,10 @@ class DiligenceResponseStatus(models.TextChoices):
     SENT = "SENT", gettext_lazy("Sent")
 
 
-class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
+class ExternalAuditDiligenceResponse(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("diligence_id",)
+
     diligence = models.ForeignKey(
         ExternalAuditDiligence,
         on_delete=models.PROTECT,
@@ -1906,7 +1914,7 @@ class ExternalAuditDiligenceResponse(TimeStampedUUIDModel):
                 fields=["diligence", "revision"],
                 name="uniq_audit_diligence_response_revision",
             )
-        ]
+        ] + semver_constraints("diligence", ["diligence"])
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
@@ -2414,7 +2422,10 @@ class FindingResponseStatus(models.TextChoices):
     SENT = "SENT", gettext_lazy("Sent")
 
 
-class FindingResponse(TimeStampedUUIDModel):
+class FindingResponse(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("finding_id",)
+
     finding = models.ForeignKey(
         ComplianceFinding,
         on_delete=models.PROTECT,
@@ -2461,7 +2472,7 @@ class FindingResponse(TimeStampedUUIDModel):
         ordering = ["-revision"]
         constraints = [
             models.UniqueConstraint(fields=["finding", "revision"], name="uniq_finding_response_revision")
-        ]
+        ] + semver_constraints("finding", ["finding"])
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:

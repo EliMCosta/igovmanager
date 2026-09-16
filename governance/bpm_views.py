@@ -618,6 +618,15 @@ def model(request, pk):
     cycle = revision.cycle
     bpm.require(request.user, cycle, "read")
     form = decision_form(request.POST or None, revision=revision)
+    from core.semver import suggest
+    from core.semver_forms import SemVerField
+
+    if request.method != "POST" or request.POST.get("operation") == "derive":
+        form.fields["semver"] = SemVerField()
+        form.initial["semver"] = suggest(
+            revision.semver, change="phase" if "-" in revision.semver else "patch"
+        )
+        form.fields["semver"].widget.attrs["data-origin"] = revision.semver
     if revision.purpose == "TO_BE" and revision.state == "DRAFT":
         form.fields["solution"] = forms.ModelChoiceField(
             label=_("Planning alternative (optional)"),
@@ -635,7 +644,9 @@ def model(request, pk):
                 bpm.unlink_element(request.user, revision, reference.pk, form.cleaned_data["version"])
                 return redirect("management:bpm-model", pk=pk)
             if operation == "derive":
-                new = bpm.create_revision(request.user, cycle, revision.purpose, parent=revision)
+                new = bpm.create_revision(
+                    request.user, cycle, revision.purpose, parent=revision, semver=form.cleaned_data["semver"]
+                )
                 return redirect("management:bpm-model", pk=new.pk)
             bpm.model_decision(request.user, revision, operation, **form.cleaned_data)
         except ValidationError as exc:
@@ -691,6 +702,7 @@ def model(request, pk):
             "editor_config": {
                 "xml": revision.xml,
                 "version": revision.version,
+                "semver": revision.semver,
                 "editable": editable,
                 "url": reverse("management:bpm-model-data", args=[pk]),
                 "baseline": comparison.xml if comparison else None,
@@ -763,4 +775,4 @@ def model_data(request, pk):
         return JsonResponse({"error": _("Invalid model request.")}, status=400)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=409)
-    return JsonResponse({"version": revision.version, "digest": revision.digest})
+    return JsonResponse({"version": revision.version, "semver": revision.semver, "digest": revision.digest})

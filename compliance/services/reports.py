@@ -195,6 +195,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
         "baseline": {
             "id": str(baseline.pk) if baseline else "",
             "revision": baseline.revision if baseline else None,
+            "semver": baseline.semver if baseline else None,
             "snapshot_hash": baseline.snapshot_hash if baseline else "",
         },
         "campaign": (

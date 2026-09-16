@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
+from core.semver_forms import SuccessorVersionForm
 from governance.grc_forms import (
     CorrespondenceForm,
     GRCReportForm,
@@ -261,7 +262,7 @@ def report_edit(request, pk=None):
 
 
 @login_required
-def report_detail(request, pk):
+def report_detail(request, pk, *, successor_form=None):
     item = _report(request.user, pk)
     reviewers = [
         u
@@ -284,6 +285,14 @@ def report_detail(request, pk):
         "grc/report_detail.html",
         {
             "report": item,
+            "successor_form": successor_form
+            if successor_form is not None
+            else SuccessorVersionForm(
+                origin=item.semver,
+                existing=item.__class__.objects.filter(version_series=item.version_series).values_list(
+                    "semver", flat=True
+                ),
+            ),
             "preview": preview,
             "reviewers": reviewers,
             "correspondence_form": CorrespondenceForm(actor=request.user),
@@ -304,7 +313,14 @@ def report_action(request, pk, action):
                 item, request.user, approve=action == "approve", notes=request.POST.get("notes", "")
             )
         elif action == "revise":
-            new = reports.revise_report(item, request.user)
+            successor = SuccessorVersionForm(request.POST, origin=item.semver)
+            if not successor.is_valid():
+                return report_detail(request, pk, successor_form=successor)
+            try:
+                new = reports.revise_report(item, request.user, semver=successor.cleaned_data["semver"])
+            except ValidationError as exc:
+                successor.add_error("semver", exc.messages)
+                return report_detail(request, pk, successor_form=successor)
             return redirect("management:grc-report-edit", pk=new.pk)
         elif action == "correspondence":
             form = CorrespondenceForm(request.POST, request.FILES, actor=request.user)

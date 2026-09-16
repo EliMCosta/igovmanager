@@ -60,23 +60,23 @@ service = Service.objects.create(
     unit=unit,
     owner=actor,
 )
-old = create_version(actor=actor, target=product, label="1.0")
+old = create_version(actor=actor, target=product, label="1.0.0")
 old = approve_version(actor=reviewer, version=old)
-new = create_version(actor=actor, target=product, label="2.0", origin=old)
+new = create_version(actor=actor, target=product, label="2.0.0", origin=old)
 new.content["description"] = "Platform with new digital services"
 new.save()
 new = approve_version(actor=reviewer, version=new)
 manual = TechnicalDocument.objects.create(
     code=f"MAN-{suffix}", title="Online Services Manual", unit=unit, owner=actor
 )
-manual_version = create_version(actor=actor, target=manual, label="edition 2")
+manual_version = create_version(actor=actor, target=manual, label="2.0.0")
 manual_version = upload_artifact(
     actor=actor,
     version=manual_version,
     upload=SimpleUploadedFile("manual.txt", b"Online Services Manual"),
 )
 manual_version = approve_version(actor=reviewer, version=manual_version)
-sv = create_version(actor=actor, target=service, label="2.0")
+sv = create_version(actor=actor, target=service, label="2.0.0")
 VersionDependency.objects.create(source=sv, accepted_version=new)
 VersionDependency.objects.create(source=sv, accepted_version=manual_version, relation="DOCUMENTED_BY")
 sv = approve_version(actor=reviewer, version=sv)

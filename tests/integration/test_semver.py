@@ -1,0 +1,156 @@
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from core.semver import INITIAL_VERSION, automatic, parse, suggest, validate
+from governance.models import RiskPolicy
+
+
+@pytest.mark.parametrize("value", ["0.0.0", "1.2.3", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-rc.10"])
+def test_valid_versions(value):
+    validate(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "1",
+        "1.0",
+        "v1.0.0",
+        "01.0.0",
+        "1.0.0-alpha",
+        "1.0.0-alpha.0",
+        "1.0.0-alpha.01",
+        "1.0.0-preview.1",
+        "1.0.0+build",
+        "1.0.0\n",
+        " 1.0.0",
+    ],
+)
+def test_invalid_versions(value):
+    with pytest.raises(ValidationError):
+        validate(value)
+
+
+def test_suggestions_and_precedence():
+    assert automatic([]) == INITIAL_VERSION
+    assert suggest("1.2.3", change="major") == "2.0.0"
+    assert suggest("1.2.3", change="minor") == "1.3.0"
+    assert suggest("1.2.3") == "1.2.4"
+    assert suggest("1.0.0-alpha.2", change="phase", existing=["1.0.0-alpha.10"]) == "1.0.0-alpha.11"
+    assert suggest("1.0.0-rc.1", change="phase", phase="") == "1.0.0"
+    assert (
+        parse("1.0.0-alpha.2")
+        < parse("1.0.0-alpha.10")
+        < parse("1.0.0-beta.1")
+        < parse("1.0.0-rc.1")
+        < parse("1.0.0")
+    )
+    assert suggest("1.2.3", existing=["2.0.0"]) == "1.2.4"
+
+
+@pytest.mark.django_db
+def test_policy_identity_and_database_guards():
+    row = RiskPolicy.objects.first()
+    assert row.semver == "0.0.1"
+    with pytest.raises(ValidationError):
+        row.semver = "1.0.0"
+        row.save()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RiskPolicy.objects.filter(pk=row.pk).update(semver="1.0.0")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RiskPolicy.objects.filter(pk=row.pk).update(semver="invalid")
+
+
+@pytest.mark.django_db
+def test_all_business_tables_have_format_and_scope_constraints():
+    from django.db import connection
+
+    from core.semver_migration import SPECS
+
+    with connection.cursor() as cursor:
+        for table, scope, *_ in SPECS:
+            constraints = connection.introspection.get_constraints(cursor, table)
+            assert any(
+                name.endswith("semver_format") and data["check"] for name, data in constraints.items()
+            ), table
+            assert any(
+                name.endswith("semver_unique")
+                and data["unique"]
+                and set(data["columns"]) == {*scope, "semver"}
+                for name, data in constraints.items()
+            ), table
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_automatic_and_explicit_policy_versions():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    template = RiskPolicy.objects.first() or RiskPolicy()
+    values = {
+        f.attname: getattr(template, f.attname)
+        for f in template._meta.concrete_fields
+        if not f.primary_key and f.name not in {"created_at", "updated_at", "version", "semver", "state"}
+    }
+
+    def attempt(number, version, barrier):
+        close_old_connections()
+        try:
+            barrier.wait(timeout=10)
+            policy = RiskPolicy(**values, version=number, semver=version, state="DRAFT")
+            policy.save()
+            return policy.semver
+        except ValidationError:
+            return "conflict"
+        finally:
+            close_old_connections()
+
+    barrier = Barrier(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(
+            pool.map(lambda args: attempt(*args), [(100, "1.0.0", barrier), (101, "1.0.0", barrier)])
+        )
+    assert sorted(results) == ["1.0.0", "conflict"]
+    barrier = Barrier(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda args: attempt(*args), [(102, "", barrier), (103, "", barrier)]))
+    assert sorted(results, key=parse) == ["1.0.1", "1.0.2"]
+
+
+@pytest.mark.django_db
+def test_policy_form_only_requires_semantic_identifier():
+    from governance.forms import RiskPolicyForm
+
+    defaults = RiskPolicy()
+    fields = [
+        "medium_threshold",
+        "high_threshold",
+        "critical_threshold",
+        "appetite_limit",
+        "tolerance_limit",
+        "escalation_threshold",
+        "effective_from",
+        "next_review",
+    ]
+    form = RiskPolicyForm(
+        data={**{name: getattr(defaults, name) for name in fields}, "semver": "1.0.0", "version": 9999}
+    )
+    assert form.is_valid(), form.errors
+    assert form.fields["version"].widget.is_hidden
+    policy = form.save()
+    assert policy.semver == "1.0.0"
+    assert policy.version != 9999
+
+
+@pytest.mark.django_db
+def test_explicit_choice_replaces_an_unreserved_automatic_suggestion():
+    policy = RiskPolicy(version=300)
+    policy.full_clean()
+    policy.semver = "3.0.0"
+    policy.save()
+    assert RiskPolicy.objects.get(pk=policy.pk).semver == "3.0.0"

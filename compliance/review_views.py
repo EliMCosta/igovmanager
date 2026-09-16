@@ -21,9 +21,15 @@ from compliance.services import dispositions, procedures
 
 
 class RevisionForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from core.semver_forms import configure_version_form
+
+        configure_version_form(self)
+
     class Meta:
         model = ControlTestRevision
-        fields = list(procedures.CONTENT)
+        fields = ["semver", *list(procedures.CONTENT)]
         labels = {
             "name": gettext_lazy("Name"),
             "objective": gettext_lazy("Objective"),
@@ -45,6 +51,7 @@ def test_revisions(request, pk):
     draft = test.revisions.filter(state__in=["DRAFT", "RETURNED"]).first()
     form = RevisionForm(
         request.POST if request.POST.get("action") == "draft" else None,
+        instance=draft or ControlTestRevision(test=test),
         initial={f: getattr(draft or test, f) for f in procedures.CONTENT},
     )
     if request.method == "POST":

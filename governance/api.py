@@ -3922,7 +3922,9 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             snapshot = approve(self.get_object(), request.user)
         except DjangoValidationError as exc:
             return response.Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
-        return response.Response({"snapshot_id": snapshot.pk, "revision": snapshot.revision})
+        return response.Response(
+            {"snapshot_id": snapshot.pk, "revision": snapshot.revision, "semver": snapshot.semver}
+        )
 
     @decorators.action(detail=True, methods=["post"])
     def withdraw(self, request, pk=None):

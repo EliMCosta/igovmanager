@@ -17,6 +17,14 @@ from core.permissions import has_action_capability, scope_queryset
 
 
 class CapabilityAdminMixin:
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        from core.semver import validator
+        from core.semver_forms import SemVerWidget
+
+        if validator in db_field.validators:
+            kwargs["widget"] = SemVerWidget
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     """Apply the same action permissions to Django admin as to APIs."""
 
     configuration_capability = None

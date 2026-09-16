@@ -580,6 +580,9 @@ def prepare_draft(
         ):
             raise PermissionDenied(gettext("Only the current editor can replace this draft."))
         # Keep existing record slugs, including those generated before English became canonical.
+        from core.semver import automatic
+
+        publication.draft_semver = automatic(publication.snapshots.values_list("semver", flat=True))
         publication.title = str(resource)
         publication.draft_payload = payload
         publication.state = PublicationState.DRAFT
@@ -774,6 +777,7 @@ def approve(publication: Publication, publisher) -> PublishedSnapshot:
         current.save(update_fields={"withdrawn_at"})
     snapshot = PublishedSnapshot.objects.create(
         publication=publication,
+        semver=publication.draft_semver,
         revision=revision,
         slug=publication.slug,
         title=publication.title,

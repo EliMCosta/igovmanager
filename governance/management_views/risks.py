@@ -228,13 +228,15 @@ def risk_policy_list(request: HttpRequest) -> HttpResponse:
     state = request.GET.get("state", "").strip()
     policies = RiskPolicy.objects.select_related("created_by", "approved_by").order_by("-version")
     if query:
-        condition = Q(notes__icontains=query)
+        condition = Q(notes__icontains=query) | Q(semver__icontains=query)
         if query.isdigit():
             condition |= Q(version=int(query))
         policies = policies.filter(condition)
     if state:
         policies = policies.filter(state=state)
-    page = _page(request, policies)
+    from core.semver import parse
+
+    page = _page(request, sorted(policies, key=lambda policy: parse(policy.semver), reverse=True))
     filters = list_filter_context(
         clear_url=reverse("management:risk-policy-list"),
         total=page.paginator.count,

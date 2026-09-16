@@ -152,6 +152,7 @@ from compliance.services.workflow import (
 )
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
+from core.semver_api import require_semver
 
 
 def _translate_validation(exc):
@@ -278,7 +279,12 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             )
         try:
             baseline, warnings = create_next_baseline(
-                program, release, request.user, parent_revision=parent, notes=request.data.get("notes", "")
+                program,
+                release,
+                request.user,
+                parent_revision=parent,
+                notes=request.data.get("notes", ""),
+                semver=require_semver(request.data),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
@@ -933,6 +939,7 @@ class ExternalAuditDiligenceViewSet(
                 self.get_object(),
                 request.user,
                 response_text=serializer.validated_data["response_text"],
+                semver=require_semver(request.data),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
@@ -1275,6 +1282,7 @@ class FindingViewSet(
                 self.get_object(),
                 request.user,
                 response_text=serializer.validated_data["response_text"],
+                semver=require_semver(request.data),
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)

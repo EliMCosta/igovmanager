@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% translate "Copy SCF catalog controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.revision }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:planning-pdca' revision.pk %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
+<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:planning-pdca' revision.pk %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">

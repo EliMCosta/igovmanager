@@ -1,0 +1,25 @@
+{% load i18n %}
+<div data-semver-control>
+  {% include "django/forms/widgets/input.html" %}
+  {% if not widget.attrs.disabled %}
+  <details class="mt-2">
+    <summary>{% translate "Suggest a version" %}</summary>
+    <div class="grid gap-2 mt-2">
+      <label>{% translate "Origin version" %}<input class="ui-input" type="text" data-semver-origin value="{{ widget.origin }}" placeholder="0.1.0-alpha.1" maxlength="80"></label>
+      <label>{% translate "Change type" %}<select class="ui-select" data-semver-change>
+        <option value="patch">{% translate "Correction — preserves existing behavior" %}</option>
+        <option value="minor">{% translate "Compatible improvement — adds capabilities" %}</option>
+        <option value="major">{% translate "Incompatible change — requires adaptation" %}</option>
+        <option value="phase">{% translate "New iteration or release phase" %}</option>
+      </select></label>
+      <label>{% translate "Release phase" %}<select class="ui-select" data-semver-phase>
+        <option value="alpha">{% translate "Alpha" %}</option><option value="beta">{% translate "Beta" %}</option>
+        <option value="rc">{% translate "Release candidate" %}</option><option value="">{% translate "Stable" %}</option>
+      </select></label>
+      <button type="button" class="ui-button" data-semver-suggest>{% translate "Use suggestion" %}</button>
+      <span role="status" data-semver-message data-invalid="{% translate 'Enter a valid origin version.' %}"></span>
+    </div>
+  </details>
+  <small>{% translate "The version does not replace approval or publication. You can enter the version directly." %}</small>
+  {% endif %}
+</div>

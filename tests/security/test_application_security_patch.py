@@ -203,7 +203,7 @@ def test_artifact_snapshot_is_verified_and_independent(tmp_path, user_factory, u
 
     actor = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     document = TechnicalDocument.objects.create(code="secure-doc", title="Test", unit=unit, owner=actor)
-    version = create_version(actor=actor, target=document, label="1")
+    version = create_version(actor=actor, target=document, label="1.0.0")
     version.file.save("content.bin", ContentFile(b"verified"), save=False)
     version.sha256 = hashlib.sha256(b"verified").hexdigest()
     version.size = 8

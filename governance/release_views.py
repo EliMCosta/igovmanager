@@ -18,6 +18,8 @@ from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.localization import localized_date
+from core.semver import automatic, suggest
+from core.semver_forms import SemVerField
 from governance import release_api as api
 from governance.catalog_versions import (
     TARGETS,
@@ -330,7 +332,7 @@ def version_edit(request, pk=None):
 
     class VersionForm(forms.Form):
         target = forms.ChoiceField(label=gettext("Catalog item"), choices=choices)
-        label = forms.CharField(label=gettext("Version identifier"), max_length=80)
+        label = SemVerField()
         notes = forms.CharField(
             label=gettext("Amendment notes"), required=False, widget=forms.Textarea(attrs={"rows": 3})
         )
@@ -338,8 +340,32 @@ def version_edit(request, pk=None):
         file = forms.FileField(label=gettext("Artifact file"), required=False)
 
     target = targets.get(selection)
-    initial = {"target": selection}
+    initial = {
+        "target": selection,
+        "label": suggest(origin.label, change="phase" if "-" in origin.label else "patch")
+        if origin
+        else "0.1.0-alpha.1",
+    }
     form = VersionForm(request.POST or None, request.FILES or None, initial=initial)
+    if target and not version:
+        import json
+
+        labels = list(
+            services.visible_versions(request.user)
+            .filter(**{selection.split(":")[0]: target})
+            .values_list("label", flat=True)
+        )
+        form.fields["label"].widget.attrs["data-existing"] = json.dumps(labels)
+        form.initial["label"] = (
+            suggest(origin.label, change="phase" if "-" in origin.label else "patch", existing=labels)
+            if origin
+            else automatic(labels)
+        )
+    if origin:
+        form.fields["label"].widget.attrs["data-origin"] = origin.label
+    if version:
+        form.initial["label"] = version.label
+        form.fields["label"].disabled = True
     if target:
         form.fields["target"].disabled = True
     if target:
@@ -413,7 +439,11 @@ def version_edit(request, pk=None):
                     api.upload_artifact(actor=request.user, version=version, upload=values["file"])
             return redirect(detail_url("versions", version))
         except ValidationError as exc:
-            form.add_error(None, str(exc))
+            if hasattr(exc, "message_dict"):
+                for field, errors in exc.message_dict.items():
+                    form.add_error(field if field in form.fields else None, errors)
+            else:
+                form.add_error(None, exc)
     if not target:
         return render(request, "management/release_select_target.html", {"choices": choices})
     return render(
@@ -799,7 +829,11 @@ def project_create(request, pk):
                 link_version(actor=request.user, version=version, project=project)
             return redirect("management:project-detail", pk=project.pk)
         except ValidationError as exc:
-            form.add_error(None, str(exc))
+            if hasattr(exc, "message_dict"):
+                for field, errors in exc.message_dict.items():
+                    form.add_error(field if field in form.fields else None, errors)
+            else:
+                form.add_error(None, exc)
     return render(
         request,
         "management/form.html",

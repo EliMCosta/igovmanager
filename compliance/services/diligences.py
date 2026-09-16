@@ -268,6 +268,7 @@ def submit_diligence_response(
     actor,
     *,
     response_text: str,
+    semver: str | None = None,
 ) -> ExternalAuditDiligenceResponse:
     diligence = (
         ExternalAuditDiligence.objects.select_for_update(of=("self",))
@@ -291,6 +292,7 @@ def submit_diligence_response(
         raise ValidationError(gettext("There is already a response under review or approved."))
     revision = (diligence.responses.aggregate(value=Max("revision"))["value"] or 0) + 1
     response = ExternalAuditDiligenceResponse.objects.create(
+        semver=semver or "",
         diligence=diligence,
         revision=revision,
         response_text=response_text.strip(),

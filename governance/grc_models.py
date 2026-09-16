@@ -10,6 +10,8 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
 
 
 def grc_upload(instance, filename):
@@ -214,7 +216,12 @@ class GRCReportProfile(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Grc report profiles")
 
 
-class GRCReport(TimeStampedUUIDModel):
+class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("version_series",)
+    semver_origin = "predecessor"
+    version_series = models.UUIDField(default=uuid.uuid4, editable=False)
+
     program = models.ForeignKey(
         RiskManagementProgram,
         on_delete=models.PROTECT,
@@ -319,7 +326,7 @@ class GRCReport(TimeStampedUUIDModel):
             models.UniqueConstraint(
                 fields=["profile", "period_start", "version"], name="unique_scheduled_grc_report"
             )
-        ]
+        ] + semver_constraints("grcreport", ["version_series"])
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
@@ -364,6 +371,11 @@ class GRCReport(TimeStampedUUIDModel):
 
     def delete(self, *args, **kwargs):
         raise ValidationError(gettext("Preserve report history."))
+
+    def prepare_semver(self, using=None, *, allocate=False):
+        if self.predecessor_id:
+            self.version_series = self.predecessor.version_series
+        return super().prepare_semver(using, allocate=allocate)
 
 
 class GRCReportCorrespondence(TimeStampedUUIDModel):

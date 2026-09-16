@@ -57,11 +57,11 @@ def release_setup(release_actor, release_reviewer, unit, settings):
     service = Service.objects.create(
         name="Serviços Online", description="Atendimento digital", unit=unit, service_type="BUSINESS"
     )
-    old = create_version(actor=release_actor, target=product, label="1.0")
+    old = create_version(actor=release_actor, target=product, label="1.0.0")
     approve_version(actor=release_reviewer, version=old)
-    new = create_version(actor=release_actor, target=product, label="2.0", origin=old)
+    new = create_version(actor=release_actor, target=product, label="2.0.0", origin=old)
     approve_version(actor=release_reviewer, version=new)
-    sv = create_version(actor=release_actor, target=service, label="2")
+    sv = create_version(actor=release_actor, target=service, label="2.0.0")
     VersionDependency.objects.create(source=sv, accepted_version=new)
     approve_version(actor=release_reviewer, version=sv)
     target = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Geral")

@@ -84,7 +84,7 @@ def test_versions_are_immutable_and_unique(release_setup):
     with pytest.raises(ValidationError, match="imutável"):
         v.save()
     with pytest.raises(ValidationError):
-        create_version(actor=release_setup["actor"], target=v.target, label="2.0")
+        create_version(actor=release_setup["actor"], target=v.target, label="2.0.0")
     with pytest.raises(ValidationError, match="imutáveis"):
         VersionDependency.objects.create(source=v, accepted_version=release_setup["service"])
 
@@ -103,8 +103,8 @@ def test_dependency_cycle_is_rejected_between_development_versions(release_setup
     right = Service.objects.create(
         name="Direita", description="Serviço técnico", unit=s["target"].unit, service_type="TECHNICAL"
     )
-    lv = create_version(actor=s["actor"], target=left, label="create")
-    rv = create_version(actor=s["actor"], target=right, label="create")
+    lv = create_version(actor=s["actor"], target=left, label="0.1.0-alpha.1")
+    rv = create_version(actor=s["actor"], target=right, label="0.1.0-alpha.1")
     VersionDependency.objects.create(source=lv, accepted_version=rv)
     with pytest.raises(ValidationError, match="ciclo"):
         VersionDependency.objects.create(source=rv, accepted_version=lv)
@@ -264,7 +264,7 @@ def test_rollback_cannot_overwrite_a_later_release(release_setup, same_versions)
         versions = [
             approve_version(
                 actor=s["reviewer"],
-                version=create_version(actor=s["actor"], target=version.target, label="3.0"),
+                version=create_version(actor=s["actor"], target=version.target, label="3.0.0"),
             )
             for version in versions
         ]
@@ -379,7 +379,9 @@ def test_native_document_revocation_blocks_availability(release_setup, client):
         assert response.status_code == 409 and b"wrong" not in response.content
     with revision.file.open("wb") as stored:
         stored.write(b"Norma")
-    version = create_version(actor=s["actor"], target=document, label="primeira", guiding_revision=revision)
+    version = create_version(
+        actor=s["actor"], target=document, label=revision.semver, guiding_revision=revision
+    )
     with pytest.raises(ValidationError, match="aprovad"):
         approve_version(actor=s["reviewer"], version=version)
     # Native review/segregation is covered in test_grc_governance; reuse its approved state here.
@@ -579,7 +581,7 @@ def test_release_forms_report_invalid_relationships(release_setup, client, kind,
     from work.services import create_project
 
     s = release_setup
-    draft = create_version(actor=s["actor"], target=s["service"].target, label="draft")
+    draft = create_version(actor=s["actor"], target=s["service"].target, label="3.0.0-alpha.1")
     item = s["release"].items.get(version=s["new"])
     data = {
         "items": {"release": s["release"].pk, "version": draft.pk},
@@ -662,7 +664,9 @@ def test_api_rejects_cross_scope_references(release_setup, other_unit, client):
     )
     client.force_login(s["actor"])
     response = client.post(
-        "/api/v1/management/versions/", {"product": str(hidden.pk), "label": "1"}, content_type="application/json"
+        "/api/v1/management/versions/",
+        {"product": str(hidden.pk), "label": "1.0.0"},
+        content_type="application/json",
     )
     assert response.status_code == 400
     assert not ItemVersion.objects.filter(product=hidden).exists()
@@ -733,7 +737,9 @@ def test_two_production_audiences_keep_independent_versions(release_setup, clien
     response = client.get("/api/v1/management/deployment-states/", HTTP_ACCEPT_LANGUAGE=language)
     assert response.status_code == 200
     assert [row["available"] for row in response.json()["results"]] == [str(s["old"].pk)]
-    response = client.get("/api/v1/management/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language)
+    response = client.get(
+        "/api/v1/management/deployment-states/?audience=Piloto", HTTP_ACCEPT_LANGUAGE=language
+    )
     assert [row["available"] for row in response.json()["results"]] == [str(s["new"].pk)]
 
 
@@ -844,7 +850,7 @@ def test_technical_document_file_and_executor_download(release_setup, client, tm
     document = TechnicalDocument.objects.create(
         code="MANUAL", title="Manual do serviço", unit=s["target"].unit, owner=s["actor"]
     )
-    version = create_version(actor=s["actor"], target=document, label="2")
+    version = create_version(actor=s["actor"], target=document, label="2.0.0")
     version = upload_artifact(
         actor=s["actor"], version=version, upload=SimpleUploadedFile("manual.txt", b"Manual da versao 2")
     )
@@ -998,7 +1004,7 @@ def test_postgresql_freezes_version_content(release_setup):
 
 def test_creator_and_current_owner_cannot_approve_after_reassignment(release_setup, user_factory):
     s = release_setup
-    version = create_version(actor=s["actor"], target=s["new"].product, label="independent")
+    version = create_version(actor=s["actor"], target=s["new"].product, label="3.0.0")
     version.owner = s["reviewer"]
     version.save()
     for disqualified in (s["actor"], s["reviewer"]):
@@ -1009,7 +1015,7 @@ def test_creator_and_current_owner_cannot_approve_after_reassignment(release_set
     assert approve_version(actor=independent, version=version).state == "READY"
     unattributed = ItemVersion.objects.create(
         product=s["new"].product,
-        label="legacy-unknown",
+        label="0.0.1",
         owner=s["actor"],
         unit=s["target"].unit,
         content=s["new"].content,
@@ -1026,7 +1032,7 @@ def test_corrupt_artifact_blocks_approval_and_preserves_security_audit(release_a
     document = TechnicalDocument.objects.create(
         code="INTEGRITY", title="Integrity", unit=unit, owner=release_actor
     )
-    version = create_version(actor=release_actor, target=document, label="1")
+    version = create_version(actor=release_actor, target=document, label="1.0.0")
     version.file.save("integrity.txt", ContentFile(b"original"), save=False)
     version.sha256 = hashlib.sha256(b"original").hexdigest()
     version.size = 8
@@ -1047,7 +1053,7 @@ def test_url_only_version_is_reference_only(release_actor, release_reviewer, uni
     document = TechnicalDocument.objects.create(
         code="REFERENCE", title="Reference", unit=unit, owner=release_actor
     )
-    version = create_version(actor=release_actor, target=document, label="1")
+    version = create_version(actor=release_actor, target=document, label="1.0.0")
     version.url = "https://example.org/manual"
     version.save()
     assert version.sha256 == ""

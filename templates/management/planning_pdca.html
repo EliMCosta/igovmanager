@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% translate "PDCA —" %} {{ revision.plan.code }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>{% translate "PDCA —" %} {{ revision.plan.code }}</h1><p>{% translate "Review" %} {{ revision.revision }} · {{ revision.get_state_display }} · {{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</p></div>{% module_link "management:planning-cycle-detail" hide %}<a href="{% url 'management:planning-cycle-detail' revision.plan.cycle_id %}?revision={{ revision.pk }}">{% translate "Open Planning" %}</a>{% endmodule_link %}</div>
+<div class="content-heading"><div><h1>{% translate "PDCA —" %} {{ revision.plan.code }}</h1><p>{% translate "Review" %} {{ revision.semver }} · {{ revision.get_state_display }} · {{ revision.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ revision.end_date|date:"SHORT_DATE_FORMAT" }}</p></div>{% module_link "management:planning-cycle-detail" hide %}<a href="{% url 'management:planning-cycle-detail' revision.plan.cycle_id %}?revision={{ revision.pk }}">{% translate "Open Planning" %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <p>{% translate "Plan → Run → Check → Act. During the lifetime, execution, evaluation and improvement happen continuously." %}</p>

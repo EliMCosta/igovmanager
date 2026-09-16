@@ -13,7 +13,7 @@ test("versions, projects, and releases pass through testing, pilot, and producti
   await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   await expect(page.getByRole('heading', {name:/Product X.*2.0/})).toBeVisible();
   await expect(page.getByRole('heading', {name:'Projetos contribuintes'})).toBeVisible();
-  await page.locator('#compare-version').selectOption({label:'1.0'});
+  await page.locator('#compare-version').selectOption({label:'1.0.0'});
   await page.getByRole('button', {name:'Comparar', exact:true}).click();
   await expect(page.getByRole('cell', {name:'Platform with new digital services', exact:true})).toBeVisible();
   const releaseURL = `/manage/management/releases/${fixture.release}/`;

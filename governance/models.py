@@ -22,6 +22,8 @@ from core.identity import ImmutableIdentityModel
 from core.localization import default_time_zone, format_date
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import has_action_capability
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
 
 
 def default_alert_days() -> list[int]:
@@ -1802,7 +1804,11 @@ class PlanningFoundationState(models.TextChoices):
     READY = "READY", gettext_lazy("Approved basis")
 
 
-class PlanningFoundationRevision(TimeStampedUUIDModel):
+class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("cycle_id",)
+    semver_origin = "predecessor"
+
     PREPARATION_FIELDS = (
         "methodology",
         "organizational_strategies",
@@ -1928,7 +1934,7 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
                 ),
                 name="uniq_open_planning_foundation",
             ),
-        ]
+        ] + semver_constraints("foundation", ["cycle"])
 
     def clean(self) -> None:
         if self.work_end and self.work_start and self.work_end < self.work_start:
@@ -1976,7 +1982,7 @@ class PlanningFoundationRevision(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f"{self.cycle.code} · base {self.revision}"
+        return f"{self.cycle.code} · base {self.semver}"
 
 
 class FoundationItemPhase(models.TextChoices):
@@ -2753,7 +2759,11 @@ def _add_months(value: date, months: int) -> date:
     return date(year, month, min(value.day, monthrange(year, month)[1]))
 
 
-class ICTPlanRevision(TimeStampedUUIDModel):
+class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("plan_id",)
+    semver_origin = "predecessor"
+
     DOCUMENT_FIELDS = (
         "plan_id",
         "foundation_id",
@@ -2904,7 +2914,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
                 condition=models.Q(state=ICTPlanRevisionState.APPROVED),
                 name="uniq_approved_ict_plan_revision",
             ),
-        ]
+        ] + semver_constraints("ictplan", ["plan"])
 
     def clean(self) -> None:
         if self.end_date and self.start_date and self.end_date < self.start_date:
@@ -3002,7 +3012,7 @@ class ICTPlanRevision(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1}").format(
-            value0=f"{self.plan.code}", value1=f"{self.revision}"
+            value0=f"{self.plan.code}", value1=f"{self.semver}"
         )
 
     @property
@@ -4950,7 +4960,10 @@ def guiding_document_upload_path(instance: GuidingDocumentRevision, filename: st
     return f"governance/guiding-documents/{instance.document_id}/{uuid.uuid4()}{suffix}"
 
 
-class GuidingDocumentRevision(TimeStampedUUIDModel):
+class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ("document_id",)
+
     _FROZEN_AFTER_SUBMISSION = (
         "document_id",
         "revision",
@@ -5134,7 +5147,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
                 condition=models.Q(state=GuidingDocumentRevisionState.APPROVED),
                 name="uniq_guiding_document_approved_revision",
             ),
-        ]
+        ] + semver_constraints("guiding", ["document"])
         indexes = [
             models.Index(fields=["state", "next_review"], name="guiding_doc_review_idx"),
             models.Index(fields=["state", "effective_to"], name="guiding_doc_expiry_idx"),
@@ -5254,7 +5267,7 @@ class GuidingDocumentRevision(TimeStampedUUIDModel):
 
     def __str__(self) -> str:
         return gettext("{value0} · revision {value1} — {value2}").format(
-            value0=f"{self.document.code}", value1=f"{self.revision}", value2=f"{self.title}"
+            value0=f"{self.document.code}", value1=f"{self.semver}", value2=f"{self.title}"
         )
 
 
@@ -5598,7 +5611,10 @@ def default_risk_policy_review_date() -> date:
     return timezone.localdate() + timedelta(days=365)
 
 
-class RiskPolicy(TimeStampedUUIDModel):
+class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
+    semver = version_field()
+    semver_scope = ()
+
     """The institution-wide risk scale and decision boundaries."""
 
     version = models.PositiveIntegerField(unique=True, verbose_name=gettext_lazy("GLPI Version"))
@@ -5664,6 +5680,7 @@ class RiskPolicy(TimeStampedUUIDModel):
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
 
     class Meta:
+        constraints = semver_constraints("riskpolicy", [])
         verbose_name = gettext_lazy("Risk policy")
         verbose_name_plural = gettext_lazy("Risk policies")
         ordering = ["-version"]
@@ -5685,32 +5702,47 @@ class RiskPolicy(TimeStampedUUIDModel):
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        if self.pk:
-            previous = type(self).objects.filter(pk=self.pk).first()
-            if previous and previous.state in {
-                RiskPolicyState.APPROVED,
-                RiskPolicyState.SUPERSEDED,
-            }:
-                tracked_fields = (
-                    "version",
-                    "state",
-                    "medium_threshold",
-                    "high_threshold",
-                    "critical_threshold",
-                    "appetite_limit",
-                    "tolerance_limit",
-                    "escalation_threshold",
-                    "effective_from",
-                    "next_review",
-                    "notes",
-                    "created_by_id",
-                    "approved_by_id",
-                    "approved_at",
-                )
-                if any(getattr(previous, field) != getattr(self, field) for field in tracked_fields):
-                    raise ValidationError(gettext("Approved or replaced policies are immutable."))
-        self.full_clean()
-        super().save(*args, **kwargs)
+        from django.db import router
+
+        from core.semver import lock_scope
+
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with lock_scope(type(self), {}, using):
+            if self._state.adding and getattr(self, "_automatic_policy_number", False):
+                self.version = (
+                    type(self)
+                    .objects.using(using)
+                    .order_by("-version")
+                    .values_list("version", flat=True)
+                    .first()
+                    or 0
+                ) + 1
+            if self.pk:
+                previous = type(self).objects.filter(pk=self.pk).first()
+                if previous and previous.state in {
+                    RiskPolicyState.APPROVED,
+                    RiskPolicyState.SUPERSEDED,
+                }:
+                    tracked_fields = (
+                        "version",
+                        "state",
+                        "medium_threshold",
+                        "high_threshold",
+                        "critical_threshold",
+                        "appetite_limit",
+                        "tolerance_limit",
+                        "escalation_threshold",
+                        "effective_from",
+                        "next_review",
+                        "notes",
+                        "created_by_id",
+                        "approved_by_id",
+                        "approved_at",
+                    )
+                    if any(getattr(previous, field) != getattr(self, field) for field in tracked_fields):
+                        raise ValidationError(gettext("Approved or replaced policies are immutable."))
+            self.full_clean()
+            super().save(*args, **kwargs)
 
     @classmethod
     def current(cls):

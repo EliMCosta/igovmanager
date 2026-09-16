@@ -189,6 +189,8 @@ def _redacted_item(*, sort_order: int | None = None) -> dict:
 def _preparation_hash(foundation: PlanningFoundationRevision) -> str:
     payload = deepcopy(preparation_payload(foundation))
     payload.pop("foundation_revision", None)
+    for document in payload.get("guiding_documents", []):
+        document.pop("semver", None)
     return _hash(payload)
 
 
@@ -203,12 +205,15 @@ def _plan_content_hash(revision: ICTPlanRevision) -> str:
     payload = deepcopy(plan_payload(revision))
     payload["plan"].pop("revision_id", None)
     payload["plan"].pop("revision", None)
+    payload["plan"].pop("semver", None)
     payload["plan"].pop("next_review", None)
     strategic = payload["plan"].get("strategic_plan")
     if strategic:
         strategic.pop("revision", None)
     preparation = payload.get("foundation", {}).get("preparation", {})
     preparation.pop("foundation_revision", None)
+    for document in preparation.get("guiding_documents", []):
+        document.pop("semver", None)
     for need in payload.get("foundation", {}).get("diagnosis", {}).get("needs", []):
         need.pop("id", None)
     for action in payload.get("actions", []):
@@ -851,6 +856,7 @@ def guiding_documents_payload(
                 "kind": document.kind,
                 "title": revision.title,
                 "revision": revision.revision,
+                "semver": revision.semver,
                 "reference": revision.reference,
                 "effective_from": revision.effective_from,
                 "effective_to": revision.effective_to,
@@ -1381,6 +1387,7 @@ def plan_payload(
             "title": revision.plan.title,
             "kind": revision.plan.kind,
             "revision": revision.revision,
+            "semver": revision.semver,
             "origin": revision.origin,
             "start_date": revision.start_date,
             "end_date": revision.end_date,
@@ -4554,6 +4561,7 @@ def register_legacy_plan(
             "title": plan.title,
             "kind": plan.kind,
             "revision": revision.revision,
+            "semver": revision.semver,
             "origin": ICTPlanOrigin.LEGACY,
             "start_date": start_date,
             "end_date": end_date,

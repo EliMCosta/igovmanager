@@ -289,7 +289,9 @@ def transition_finding_action(
 
 
 @transaction.atomic
-def submit_finding_response(finding: ComplianceFinding, actor, *, response_text: str) -> FindingResponse:
+def submit_finding_response(
+    finding: ComplianceFinding, actor, *, response_text: str, semver: str | None = None
+) -> FindingResponse:
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",))
         .select_related("program", "owner", "external_report")
@@ -309,6 +311,7 @@ def submit_finding_response(finding: ComplianceFinding, actor, *, response_text:
         raise ValidationError(gettext("The formal response has already been sent to this finding."))
     revision = (finding.responses.aggregate(value=Max("revision"))["value"] or 0) + 1
     return FindingResponse.objects.create(
+        semver=semver or "",
         finding=finding,
         revision=revision,
         response_text=response_text.strip(),

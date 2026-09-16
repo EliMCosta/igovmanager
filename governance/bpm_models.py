@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from core.semver import BusinessVersionMixin, version_field
+from core.semver import constraints as semver_constraints
 from governance.release_models import ValidatedRecord
 
 
@@ -153,7 +155,17 @@ class ProcessCycle(ValidatedRecord):
             )
 
 
-class ProcessModelRevision(ValidatedRecord):
+class ProcessModelRevision(BusinessVersionMixin, ValidatedRecord):
+    semver = version_field()
+    semver_scope = ("version_process_id",)
+    semver_origin = "parent"
+    version_process = models.ForeignKey(
+        "governance.ITProcess",
+        on_delete=models.PROTECT,
+        editable=False,
+        related_name="semantic_model_revisions",
+    )
+
     cycle = models.ForeignKey(ProcessCycle, on_delete=models.PROTECT, related_name="revisions")
     parent = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="successors"
@@ -196,6 +208,7 @@ class ProcessModelRevision(ValidatedRecord):
     )
 
     class Meta:
+        constraints = semver_constraints("bpm", ["version_process"])
         ordering = ["-created_at", "pk"]
 
     def __str__(self):
@@ -208,6 +221,11 @@ class ProcessModelRevision(ValidatedRecord):
                 raise ValidationError(_("Approved models are immutable. Create a new revision."))
         if self.parent_id and self.parent.cycle.process_id != self.cycle.process_id:
             raise ValidationError(_("The source model belongs to another process."))
+
+    def prepare_semver(self, using=None, *, allocate=False):
+        if self.cycle_id:
+            self.version_process_id = self.cycle.process_id
+        return super().prepare_semver(using, allocate=allocate)
 
 
 # Explicit foreign keys preserve domain ownership and referential integrity.

@@ -50,7 +50,7 @@ connection = GLPIConnection.objects.create(
 document = TechnicalDocument.objects.create(
     code="SEC-MANUAL", title="Security manual", unit=unit, owner=people["operator"]
 )
-version = create_version(actor=people["operator"], target=document, label="1")
+version = create_version(actor=people["operator"], target=document, label="1.0.0")
 upload_artifact(
     actor=people["operator"],
     version=version,

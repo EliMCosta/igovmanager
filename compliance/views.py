@@ -798,6 +798,7 @@ def baseline_create(request: HttpRequest, program_pk) -> HttpResponse:
                 request.user,
                 parent_revision=form.cleaned_data.get("parent_revision"),
                 notes=form.cleaned_data["notes"],
+                semver=form.cleaned_data["semver"],
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2153,7 +2154,7 @@ def external_audit_diligence_create(request: HttpRequest, engagement_pk) -> Http
 
 
 @compliance_access
-def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
+def external_audit_diligence_detail(request: HttpRequest, pk, *, response_form=None) -> HttpResponse:
     diligence = _external_audit_diligence_for_user(request, pk)
     can_manage = can_manage_external_audit(request.user, diligence.engagement.program)
     return render(
@@ -2166,7 +2167,9 @@ def external_audit_diligence_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_manage": can_manage,
             "can_review": can_review_program(request.user, diligence.engagement.program),
             "artifact_form": ExternalAuditDiligenceArtifactForm(can_manage=can_manage),
-            "response_form": FindingResponseForm(),
+            "response_form": response_form
+            if response_form is not None
+            else FindingResponseForm(existing=diligence.responses.values_list("semver", flat=True)),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "next_action": diligence_next_action(diligence),
@@ -2260,11 +2263,19 @@ def external_audit_diligence_response_submit(request: HttpRequest, pk) -> HttpRe
                 diligence,
                 request.user,
                 response_text=form.cleaned_data["response_text"],
+                semver=form.cleaned_data["semver"],
             )
         except ValidationError as exc:
-            messages.error(request, _error_message(exc))
+            form.add_error(
+                "semver" if hasattr(exc, "message_dict") and "semver" in exc.message_dict else None,
+                exc.message_dict["semver"]
+                if hasattr(exc, "message_dict") and "semver" in exc.message_dict
+                else _error_message(exc),
+            )
         else:
             messages.success(request, gettext("Response submitted to revision of the 2nd line."))
+    if form.errors:
+        return external_audit_diligence_detail(request, diligence.pk, response_form=form)
     return redirect("compliance:external-audit-diligence-detail", pk=diligence.pk)
 
 
@@ -2726,7 +2737,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 
 
 @compliance_access
-def finding_detail(request: HttpRequest, pk) -> HttpResponse:
+def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     for action in finding.actions.all():
         action.user_can_handle = can_handle_finding_action(request.user, action)
@@ -2773,7 +2784,9 @@ def finding_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_review": can_review_program(request.user, finding.program),
             "has_sent_response": FindingResponseStatus.SENT in response_statuses,
             "risk_form": RiskLinkForm(program=finding.program, finding=finding, user=request.user),
-            "response_form": FindingResponseForm(),
+            "response_form": response_form
+            if response_form is not None
+            else FindingResponseForm(existing=finding.responses.values_list("semver", flat=True)),
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
@@ -2966,11 +2979,23 @@ def finding_response_submit(request: HttpRequest, pk) -> HttpResponse:
     form = FindingResponseForm(request.POST)
     if form.is_valid():
         try:
-            submit_finding_response(finding, request.user, response_text=form.cleaned_data["response_text"])
+            submit_finding_response(
+                finding,
+                request.user,
+                response_text=form.cleaned_data["response_text"],
+                semver=form.cleaned_data["semver"],
+            )
         except ValidationError as exc:
-            messages.error(request, _error_message(exc))
+            form.add_error(
+                "semver" if hasattr(exc, "message_dict") and "semver" in exc.message_dict else None,
+                exc.message_dict["semver"]
+                if hasattr(exc, "message_dict") and "semver" in exc.message_dict
+                else _error_message(exc),
+            )
         else:
             messages.success(request, gettext("New version of the response submitted to the 2nd line."))
+    if form.errors:
+        return finding_detail(request, finding.pk, response_form=form)
     return redirect("compliance:finding-detail", pk=finding.pk)
 
 

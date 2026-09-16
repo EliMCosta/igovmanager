@@ -27,8 +27,8 @@ role.capabilities.add(
     )
 )
 product = project.products.get(pk=fixture["product"])
-version = create_version(actor=actor, target=product, label="2.0")
-other_version = create_version(actor=actor, target=product, label="3.0")
+version = create_version(actor=actor, target=product, label="2.0.0")
+other_version = create_version(actor=actor, target=product, label="3.0.0")
 releases = []
 for index, selected_version in enumerate((version, version, other_version), 1):
     release = Release.objects.create(

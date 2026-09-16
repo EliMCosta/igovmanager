@@ -11,6 +11,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.module_access import availability_for_request, require_modules
 from core.permissions import has_action_capability
+from core.semver import parse
 from governance import release_api as api
 from governance.release_models import DeploymentState, ItemVersion
 from governance.services import releases as services
@@ -92,7 +93,9 @@ def item_context(request, field, item, *, version_screen=False):
                 raise Http404 from exc
             get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=project_id)
             versions = versions.filter(project_links__project_id=project_id)
-        context["version_page"] = Paginator(versions, 30).get_page(request.GET.get("page"))
+        context["version_page"] = Paginator(
+            sorted(versions, key=lambda version: parse(version.label), reverse=True), 30
+        ).get_page(request.GET.get("page"))
         query = request.GET.copy()
         query["tab"] = "versions"
         query.pop("page", None)

@@ -17,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.models import OrganizationUnit
+from core.semver_api import SemVerSerializerMixin
 from governance.release_models import (
     TARGET_FIELDS,
     DeploymentState,
@@ -130,7 +131,7 @@ def run(fn, **kwargs):
         raise ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages) from exc
 
 
-class ScopedSerializer(serializers.ModelSerializer):
+class ScopedSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
     def get_fields(self):
         fields = super().get_fields()
         request = self.context.get("request")
@@ -185,6 +186,7 @@ VersionSerializer = model_serializer(
         "id",
         *TARGET_FIELDS,
         "label",
+        "legacy_label",
         "unit",
         "owner",
         "origin",
@@ -201,7 +203,18 @@ VersionSerializer = model_serializer(
         "created_by",
         "created_at",
     ],
-    ["unit", "owner", "state", "original_name", "sha256", "size", "approved_by", "approved_at", "created_by"],
+    [
+        "legacy_label",
+        "unit",
+        "owner",
+        "state",
+        "original_name",
+        "sha256",
+        "size",
+        "approved_by",
+        "approved_at",
+        "created_by",
+    ],
 )
 DependencySerializer = model_serializer(
     "VersionDependencySerializer", VersionDependency, ["id", "source", "accepted_version", "relation"]

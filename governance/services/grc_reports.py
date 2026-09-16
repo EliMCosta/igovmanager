@@ -403,6 +403,7 @@ def build_snapshot(report):
                 "as_of": report.as_of,
                 "recipients": report.recipients,
                 "version": report.version,
+                "semver": report.semver,
                 "consolidated_at": timezone.now(),
                 "columns": report.columns,
                 "headers": [labels[c] for c in report.columns],
@@ -564,7 +565,7 @@ def generate_report(report):
 
 
 @transaction.atomic
-def revise_report(report, actor):
+def revise_report(report, actor, *, semver=None):
     ensure_report_access(actor, report)
     report = GRCReport.objects.select_for_update().get(pk=report.pk)
     if report.state != "VALIDATED":
@@ -590,6 +591,7 @@ def revise_report(report, actor):
     }
     return GRCReport.objects.create(
         **values,
+        semver=semver or "",
         created_by=actor,
         predecessor=report,
         version=report.version + 1,

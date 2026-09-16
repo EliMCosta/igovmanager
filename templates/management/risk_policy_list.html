@@ -25,7 +25,7 @@
     <tbody>
       {% for policy in policies %}
       <tr>
-        <td><strong>{{ policy.version }}</strong></td>
+        <td><strong>{{ policy.semver }}</strong></td>
         <td>{{ policy.get_state_display }}</td>
         <td class="ui-cell-numeric">{{ policy.medium_threshold }} / {{ policy.high_threshold }} / {{ policy.critical_threshold }}</td>
         <td class="ui-cell-numeric">{{ policy.appetite_limit }} / {{ policy.tolerance_limit }}</td>

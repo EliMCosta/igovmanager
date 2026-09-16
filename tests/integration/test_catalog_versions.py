@@ -51,7 +51,7 @@ def catalog_item(request, actor, unit):
     return field, models[field].objects.create(**values)
 
 
-def make_revision(actor, item):
+def make_revision(actor, item, semver="1.0.0"):
     from compliance.models import SCFCatalogRelease
 
     catalog, _ = SCFCatalogRelease.objects.get_or_create(
@@ -62,6 +62,7 @@ def make_revision(actor, item):
         catalog_release=catalog,
         document=item,
         revision=item.revisions.count() + 1,
+        semver=semver,
         title="Guidance",
         summary="Summary",
         issuer="Issuer",
@@ -79,10 +80,10 @@ def make_revision(actor, item):
     return revision
 
 
-def make_version(actor, item, label="1.0"):
+def make_version(actor, item, label="1.0.0"):
     if isinstance(item, GuidingDocument):
         return create_version(
-            actor=actor, target=item, label=label, guiding_revision=make_revision(actor, item)
+            actor=actor, target=item, label=label, guiding_revision=make_revision(actor, item, label)
         )
     return create_version(actor=actor, target=item, label=label)
 
@@ -126,9 +127,9 @@ def test_item_creation_edit_and_tampering(client, actor, catalog_item):
     client.force_login(actor)
     origin = make_version(actor, item)
     url = reverse("management:release-version-create") + f"?target={field}:{item.pk}"
-    data = {"label": "2.0", "notes": "Notes", "url": ""}
+    data = {"label": "2.0.0", "notes": "Notes", "url": ""}
     if field == "guiding_document":
-        data["guiding_revision"] = str(make_revision(actor, item).pk)
+        data["guiding_revision"] = str(make_revision(actor, item, "2.0.0").pk)
     else:
         data.update(
             {f"content_{key}": value if value is not None else "" for key, value in origin.content.items()}
@@ -137,7 +138,7 @@ def test_item_creation_edit_and_tampering(client, actor, catalog_item):
     assert response.status_code == 404
     response = client.post(url, data)
     assert response.status_code == 302, getattr(response, "context", None) and response.context["form"].errors
-    version = ItemVersion.objects.get(label="2.0", **{field: item})
+    version = ItemVersion.objects.get(label="2.0.0", **{field: item})
     assert response.url == reverse("management:release-record", args=["versions", version.pk])
     data["notes"] = "Edited notes"
     response = client.post(reverse("management:release-version-edit", args=[version.pk]), data)
@@ -151,10 +152,16 @@ def test_item_pagination_and_availability(client, actor, catalog_item, unit):
     client.force_login(actor)
     first = make_version(actor, item)
     for number in range(30):
-        make_version(actor, item, label=f"draft-{number:02}")
+        make_version(actor, item, label=f"0.1.0-alpha.{number + 1}")
     url = item_url(field, item)
     response = client.get(url, {"tab": "versions", "page": 2, "q": "retained"})
-    assert list(response.context["version_page"]) == [first]
+    assert [row.label for row in response.context["version_page"]] == ["0.1.0-alpha.1"]
+    first_page = client.get(url, {"tab": "versions"})
+    assert [row.label for row in first_page.context["version_page"]][:3] == [
+        "1.0.0",
+        "0.1.0-alpha.30",
+        "0.1.0-alpha.29",
+    ]
     assert "q=retained" in response.context["version_page_query"]
     for environment, audience in [("TEST", "Pilot"), ("PRODUCTION", "Public")]:
         destination = DeploymentTarget.objects.create(unit=unit, environment=environment, audience=audience)
@@ -272,3 +279,59 @@ def test_hidden_release_and_deployment_records_are_not_exposed(client, actor, ca
     overview = client.get(item_url(field, item))
     assert not list(overview.context["catalog_deployments"])
     assert "Hidden audience" not in overview.content.decode()
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["", "1", "1.0", "v1.0.0", "01.0.0", "1.0.0-alpha", "1.0.0-rc.0", "1.0.0+build", " 1.0.0", "1.0.0\n"],
+)
+def test_api_rejects_noncanonical_versions(client, actor, label, unit):
+    product = Product.objects.create(
+        name="Strict SemVer",
+        description="Description",
+        purpose="Purpose",
+        expected_results="Results",
+        owner=actor,
+        unit=unit,
+    )
+    client.force_login(actor)
+    response = client.post(
+        "/api/v1/management/versions/",
+        {"product": str(product.pk), "label": label},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    assert not ItemVersion.objects.filter(product=product).exists()
+
+
+def test_same_version_is_allowed_for_different_items_and_retired_stays_reserved(actor, unit):
+    from django.core.exceptions import ValidationError
+    from django.db import IntegrityError, transaction
+
+    left = Product.objects.create(
+        name="Left",
+        description="Description",
+        purpose="Purpose",
+        expected_results="Results",
+        owner=actor,
+        unit=unit,
+    )
+    right = Product.objects.create(
+        name="Right",
+        description="Description",
+        purpose="Purpose",
+        expected_results="Results",
+        owner=actor,
+        unit=unit,
+    )
+    first = create_version(actor=actor, target=left, label="1.0.0")
+    other = create_version(actor=actor, target=right, label="1.0.0")
+    assert other.pk != first.pk
+    first.state = ItemVersion.State.RETIRED
+    first.save()
+    with pytest.raises(ValidationError):
+        create_version(actor=actor, target=left, label="1.0.0")
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ItemVersion.objects.bulk_create([ItemVersion(product=right, unit=unit, label="1.0.0")])
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ItemVersion.objects.bulk_create([ItemVersion(product=right, unit=unit, label="1.0")])
