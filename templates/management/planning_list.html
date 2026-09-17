@@ -1,30 +1,30 @@
 {% extends "management/base.html" %}
-{% load i18n %}
-{% block title %}{% translate "IT planning" %}{% endblock %}
+{% load i18n govtic %}
+{% block title %}{{ workspace_title }}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Governance" %}</span><h1>{% translate "IT planning" %}</h1><p class="page-header-description">{% translate "Consolidated or separate strategic/tactic IT plan cycles from preparation to monitoring." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{{ workspace_group }}</span><h1>{{ workspace_title }}</h1><p class="page-header-description">{{ workspace_description }}</p></div>
   <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:planning-value-list' 'needs' %}">{% translate "Needs and value" %}</a>{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-
-{% include "management/_list_filters.html" %}
-{% if plan_mode %}
-<div data-scroll-region class="panel ui-table-scroll"><table class="ui-table ui-table-sticky align-middle"><thead><tr><th>{% translate "Plan" %}</th><th>{% translate "Cycle" %}</th><th>{% translate "Type" %}</th><th class="ui-cell-numeric">{% translate "Review approved" %}</th><th class="ui-cell-numeric">{% translate "Next revision" %}</th></tr></thead><tbody>{% for plan in plans %}<tr><td>{% module_link "management:planning-cycle-detail" %}<a href="{% url 'management:planning-cycle-detail' plan.cycle_id %}?revision={{ plan.current_revision_id }}">{{ plan.code }} — {{ plan.title }}</a>{% endmodule_link %}</td><td>{{ plan.cycle.code }}</td><td>{{ plan.get_kind_display }}</td><td class="ui-cell-numeric">{{ plan.current_revision.semver }}</td><td class="ui-cell-numeric">{{ plan.current_revision.next_review|date:"SHORT_DATE_FORMAT" }}</td></tr>{% empty %}<tr><td colspan="5">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No approved plan matches the filter.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No approved plan matches the filter.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}
+<form method="get" class="flex flex-wrap gap-2 items-end mb-4">
+  <div><label class="ui-label" for="planning-search">{% translate "Code or title" %}</label><input class="ui-input" id="planning-search" name="q" value="{{ query }}"></div>
+  <div><label class="ui-label" for="planning-cycle">{% translate "Strategy cycle" %}</label><select class="ui-select" id="planning-cycle" name="cycle"><option value="">{% translate "All cycles" %}</option>{% for cycle in strategy_cycles %}<option value="{{ cycle.pk }}"{% if selected_cycle == cycle.pk|stringformat:"s" %} selected{% endif %}>{{ cycle.code }}</option>{% endfor %}</select></div>
+  <div><label class="ui-label" for="planning-year">{% translate "Year" %}</label><input class="ui-input" id="planning-year" name="year" type="number" min="1" max="9999" value="{{ selected_year }}"></div>
+  <div><label class="ui-label" for="planning-status">{% translate "Status" %}</label><select class="ui-select" id="planning-status" name="state"><option value="">{% translate "All" %}</option>{% for key,label in state_choices %}<option value="{{ key }}"{% if selected_state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}<option value="UNAPPROVED"{% if selected_state == 'UNAPPROVED' %} selected{% endif %}>{% translate "No version approved." %}</option></select></div>
+  {% if focus %}<input type="hidden" name="focus" value="{{ focus }}">{% endif %}<button class="ui-button ui-button-primary">{% translate "Apply Filters" %}</button>{% if request.GET %}<a class="ui-button ui-button-quiet" href="{{ clear_filters_url }}">{% translate "Clear Filters" %}</a>{% endif %}
+</form>
 <div class="grid grid-cols-12 gap-4">
-  {% for cycle in cycles %}
-  <div class="col-span-12 lg:col-span-6">{% module_link "management:planning-cycle-detail" %}<a class="service-card h-full" href="{% url 'management:planning-cycle-detail' cycle.pk %}">
-    <span class="service-type">{{ cycle.get_scope_display }}</span>
-    <h2>{{ cycle.code }} — {{ cycle.title }}</h2>
-    <p>{{ cycle.template }} {% translate "· monitoring" %} {{ cycle.get_monitoring_cadence_display|lower }}.</p>
-    <p>{{ cycle.plan_count }} {% blocktranslate count count=cycle.plan_count %}plan{% plural %}plans{% endblocktranslate %} · {{ cycle.foundation_count }} {% blocktranslate count count=cycle.foundation_count %}revision{% plural %}revisions{% endblocktranslate %} {% translate "from the common base." %}</p>
-    <span class="card-link">{% translate "Open Panel →" %}</span>
-  </a>{% endmodule_link %}</div>
-  {% empty %}<div class="col-span-12">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle is available in its scope.") %}{% endif %}</div>{% endfor %}
+{% for plan in plans %}<section class="panel col-span-12 lg:col-span-6">
+  <span class="service-type">{{ plan.get_kind_display }}</span>
+  <h2><a href="{{ plan.workspace_url }}">{{ plan.code }} — {{ plan.title }}</a></h2>
+  <p>{{ plan.cycle.get_scope_display }} · {{ plan.cycle.code }}</p>
+  {% if plan.display_revision %}<p>{{ plan.display_revision.start_date|date:"SHORT_DATE_FORMAT" }} — {{ plan.display_revision.end_date|date:"SHORT_DATE_FORMAT" }} · {{ plan.display_revision.get_state_display }}</p>{% else %}<p>{% translate "No version approved." %}</p>{% endif %}
+  {% if plan.kind == 'CONSOLIDATED' %}<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
+  {% for related in plan.related_plans %}<p><a href="{{ related.workspace_url }}">{{ related.get_kind_display }} · {{ related.code }}</a> · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}</p>{% endfor %}
+  <a class="ui-button ui-button-secondary" href="{{ plan.workspace_url }}">{% translate "Open Panel →" %}</a>
+</section>{% empty %}<div class="col-span-12">{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}</div>{% endfor %}
 </div>
-{% endif %}
 {% include "management/_pagination.html" %}
 {% endblock %}
-
 {% block local_navigation %}{% endblock %}

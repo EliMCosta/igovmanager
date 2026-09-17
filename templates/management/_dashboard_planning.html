@@ -1,7 +1,7 @@
 {% load i18n %}
-{% load l10n %}
+{% load l10n govtic %}
 <section class="mb-4" aria-labelledby="planning-overview-title">
-  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span><h2 id="planning-overview-title">{% translate "ICT and PDCA Planning" %}</h2></div></div>
+  <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span><h2 id="planning-overview-title">{% if overview_section == "governance" %}{% translate "IT strategy" %}{% else %}{% translate "Tactical planning" %}{% endif %}</h2></div></div>
   <div class="grid grid-cols-12 gap-4 dashboard-metrics">
     {% for item in planning_overview %}
       <div class="col-span-12 sm:col-span-6 xl:col-span-4">
@@ -15,7 +15,6 @@
 </section>
 
 <h2 id="strategy-chart-title" class="sr-only">{% translate "Objectives and performance" %}</h2>
-<div class="dashboard-planning-charts mb-4" aria-labelledby="strategy-chart-title">
-  {% include "management/_dashboard_objectives_chart.html" %}
-  {% include "management/_dashboard_indicators_chart.html" %}
+<div class="mb-4" aria-labelledby="strategy-chart-title">
+  {% if overview_section == "governance" %}{% include "management/_dashboard_objectives_chart.html" %}{% else %}{% include "management/_dashboard_indicators_chart.html" %}{% endif %}
 </div>

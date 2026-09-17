@@ -33,7 +33,7 @@ class GovticUser(HttpUser):
             raise StopUser() from None
         self.client.cookies.update(self.account["cookies"])
         self.client.headers.update(
-            {"Referer": self.host + "/manage/overview/", "X-CSRFToken": self.account["cookies"]["csrftoken"]}
+            {"Referer": self.host + "/manage/governance/overview/", "X-CSRFToken": self.account["cookies"]["csrftoken"]}
         )
         self.public = HttpSession(self.host, self.environment.events.request, self)
         self.sequence = itertools.count()
@@ -59,7 +59,7 @@ class GovticUser(HttpUser):
         project = self.account["project"]
         path, name = self.random.choice(
             [
-                ("/manage/overview/", "read/dashboard"),
+                ("/manage/governance/overview/", "read/dashboard"),
                 ("/manage/tasks/", "read/tasks"),
                 ("/manage/portfolio/projects/", "read/projects"),
                 (f"/manage/portfolio/projects/{project}/views/gantt/", "read/gantt"),

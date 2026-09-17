@@ -114,7 +114,8 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     payload.update(
         stage="publication",
         publicationPlan=str(approved.plan_id),
-        historyUrl=reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=versions",
+        historyUrl=reverse("management:planning-cycle-detail", args=[cycle.pk])
+        + f"?tab=versions&revision={approved.pk}",
     )
     result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=90)
     assert result.returncode == 0, result.stdout + result.stderr

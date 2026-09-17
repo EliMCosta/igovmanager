@@ -29,7 +29,7 @@ def profile(output, username="perf001", selected_paths=None, include_writes=Fals
     client = Client(HTTP_HOST="localhost")
     client.force_login(user)
     paths = [
-        "/manage/overview/",
+        "/manage/governance/overview/",
         "/manage/tasks/",
         "/manage/portfolio/projects/",
         "/manage/portfolio/services/",

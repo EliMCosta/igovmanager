@@ -3,7 +3,6 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.db.models import (
     Q,
 )
@@ -15,7 +14,6 @@ from django.utils.cache import patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.views.decorators.http import require_GET, require_POST, require_safe
-from django.views.generic import RedirectView
 
 from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
@@ -24,16 +22,14 @@ from core.models import (
     Notification,
     NotificationSeverity,
 )
+from core.module_access import current_availability
+from core.navigation import SECTIONS
 from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY, available_management_units
 from governance.management_views.common import (
     _page,
 )
 from governance.services.dashboard import (
     build_management_dashboard,
-)
-
-index = login_required(
-    require_safe(RedirectView.as_view(pattern_name="management:dashboard", query_string=True))
 )
 
 
@@ -59,21 +55,34 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
     ):
-        target = reverse("management:dashboard")
+        target = reverse("management:index")
     return redirect(target)
 
 
 @login_required
-def dashboard(request: HttpRequest) -> HttpResponse:
-    tab = request.GET.get("tab", "summary")
-    if tab not in {"summary", "planning", "risks-contracts", "compliance"}:
-        raise Http404(gettext("Unknown flap."))
-    if tab == "compliance" and not can_access_compliance(request.user):
-        raise PermissionDenied
+@require_safe
+def index(request: HttpRequest) -> HttpResponse:
+    return redirect("management:task-list")
+
+
+@login_required
+@require_GET
+def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     selected = getattr(request, "management_unit_scope", None)
-    context = build_management_dashboard(request.user, str(selected.pk) if selected else "")
-    context["tab"] = tab
-    if tab == "compliance":
+    context = build_management_dashboard(request.user, str(selected.pk) if selected else "", section=section)
+    context["overview_section"] = section
+    context["overview_label"] = SECTIONS[section]
+    context["overview_description"] = {
+        "governance": gettext("Strategic objectives, decisions and governance priorities."),
+        "management": gettext("Tactical planning, risks, compliance and management priorities."),
+        "portfolio": gettext("Projects, services, processes and contracts in your scope."),
+        "operation": gettext("Publications and processing activity in your authorized scope."),
+    }[section]
+    if (
+        section == "management"
+        and can_access_compliance(request.user)
+        and current_availability().route_enabled("compliance:program-list")
+    ):
         context["compliance_dashboard"] = build_compliance_dashboard(request.user)
     return render(request, "management/dashboard.html", context)
 

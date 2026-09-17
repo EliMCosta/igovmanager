@@ -1458,6 +1458,8 @@ class EvidenceArtifact(TimeStampedUUIDModel):
     @property
     def access_url(self) -> str:
         """Current destination, separate from the original URL covered by sha256."""
+        from core.navigation import current_management_link
+
         if self.kind != EvidenceKind.LINK:
             return ""
         collected = next(iter(self.collectedexecutionevidence_set.all()), None)
@@ -1466,7 +1468,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 "management:release-record",
                 kwargs={"kind": "stages", "pk": collected.execution.stage_id},
             )
-        return self.url
+        return current_management_link(self.url)
 
     def clean(self) -> None:
         if self.kind == EvidenceKind.FILE and not self.file:

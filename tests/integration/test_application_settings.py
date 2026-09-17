@@ -358,12 +358,12 @@ def test_ldap_map_accepts_active_custom_role_and_fails_without_partial_update(se
 def test_deactivated_ldap_user_loses_existing_session(client, user_factory):
     user = user_factory(role=Role.VIEWER)
     client.force_login(user, backend="core.auth.LDAPBackend")
-    assert client.get(reverse("management:dashboard")).status_code == 200
+    assert client.get(reverse("management:governance-overview")).status_code == 200
 
     user.is_active = False
     user.save(update_fields=["is_active"])
 
-    response = client.get(reverse("management:dashboard"))
+    response = client.get(reverse("management:governance-overview"))
 
     assert response.status_code == 302
     assert response.url.startswith(reverse("login"))

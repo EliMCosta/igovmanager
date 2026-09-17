@@ -288,7 +288,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     activate_baseline(baseline, manager)
     client.force_login(viewer)
 
-    dashboard_url = reverse("management:dashboard")
+    dashboard_url = reverse("management:management-overview")
     assert (
         next(
             item["value"]
@@ -365,7 +365,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     client.force_login(author)
     assert client.get(reverse("management:guiding-document-list")).status_code == 200
     assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code == 200
-    assert client.get(reverse("management:dashboard")).status_code == 200
+    assert client.get(reverse("management:governance-overview")).status_code == 200
     api_document = client.get(f"/api/v1/governance/guiding-documents/{document.pk}/")
     assert api_document.status_code == 200
     assert api_document.json()["current_status"] == GuidingDocumentRevisionState.APPROVED
@@ -580,7 +580,7 @@ def test_new_guiding_document_and_oetic_routes_replace_legacy_routes(
     assert client.get(reverse("management:objective-list")).status_code == 200
     assert client.get(reverse("public:guiding-documents")).status_code == 200
     assert client.get("/api/v1/governance/guiding-documents/").status_code == 200
-    assert client.get("/api/v1/governance/planning/ict-objectives/").status_code == 200
+    assert client.get("/api/v1/governance/strategy/ict-objectives/").status_code == 200
 
     for legacy_url in (
         "/manage/governance/normativos/",

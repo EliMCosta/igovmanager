@@ -1,8 +1,11 @@
 """Planning-team assessment forms and procurement authorization allocations."""
 
+from uuid import UUID
+
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -13,6 +16,7 @@ from governance.planning_value_views import CommandForm
 from governance.services import architecture as arch
 from governance.services import planning
 from governance.services import planning_assurance as service
+from governance.services.planning_workspace import cycle_url
 
 
 def assessment_form(actor, *args, **kwargs):
@@ -116,6 +120,9 @@ def workspace(request, pk):
             },
             "title": _("Integrated solution assessment"),
             "revision": revision,
+            "workspace_url": cycle_url(
+                revision.plan.cycle, "plan", revision=revision, section="approvals", filters=request.GET
+            ),
             "rows": rows,
             "issues": service.plan_issues(revision),
             "editable": revision.state in {"DRAFT", "RETURNED"},
@@ -262,6 +269,20 @@ def authority(request, pk):
         m.ICTPlan.objects.filter(cycle__in=planning.scoped_planning_cycles(request.user)), pk=pk
     )
     planning.ensure_cycle_manager(request.user, plan.cycle)
+    revision = None
+    if request.GET.get("revision"):
+        try:
+            revision_pk = UUID(request.GET["revision"])
+        except ValueError:
+            raise Http404 from None
+        revision = get_object_or_404(plan.revisions, pk=revision_pk)
+    return_url = cycle_url(
+        plan.cycle,
+        plan=plan,
+        revision=revision,
+        filters=request.GET,
+        perspective=request.GET.get("perspective") if plan.kind == "CONSOLIDATED" else None,
+    )
 
     class AuthorityForm(CommandForm):
         body = forms.ModelChoiceField(
@@ -275,14 +296,14 @@ def authority(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect("management:planning-cycle-detail", pk=plan.cycle_id)
+            return redirect(return_url)
     return render(
         request,
         "management/form.html",
         {
             "title": _("Plan approval authority"),
             "form": form,
-            "cancel_url": reverse("management:planning-cycle-detail", args=[plan.cycle_id]),
+            "cancel_url": return_url,
         },
     )
 
@@ -302,17 +323,17 @@ def tactical(request, pk):
     form = TacticalForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
-            service.create_tactical_plan(request.user, cycle, **form.cleaned_data)
+            plan = service.create_tactical_plan(request.user, cycle, **form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
-            return redirect("management:planning-cycle-detail", pk=cycle.pk)
+            return redirect(cycle_url(cycle, plan=plan, filters=request.GET))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
             "title": _("Additional tactical plan"),
-            "cancel_url": reverse("management:planning-cycle-detail", args=[cycle.pk]),
+            "cancel_url": reverse("management:planning-tactical-list"),
         },
     )

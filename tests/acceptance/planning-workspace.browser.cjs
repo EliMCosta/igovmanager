@@ -68,9 +68,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go(data.createCycleUrl);
     await save({code:data.code,title:'Planejamento pelo navegador',scope:'INSTITUTIONAL',template:data.template,owner:data.manager,preparation_body:data.body,inventory_body:data.body,appraisal_body:data.body,final_body:data.body,monitoring_cadence:'QUARTERLY'});
     const cycleUrl = page.url().split('?')[0];
-    if (data.mode === 'SEPARATE') {
+    if (data.mode === 'CONSOLIDATED') {
       await go(new URL(cycleUrl).pathname + 'edit/');
-      await save({plan_organization:'SEPARATE'});
+      await save({plan_organization:'CONSOLIDATED'});
     }
     await link('Iniciar preparação');
     await save({methodology:'Oficinas participativas',organizational_strategies:'Serviços disponíveis',work_plan:'Preparar, priorizar e executar',work_start:data.today,work_end:data.review});
@@ -101,14 +101,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.getByRole('button',{name:'Submeter inventário',exact:true}).click();
     await decide();
     async function newRevision(kind) {
+      if (kind === 'PDTI') await page.locator('main a[href*="/management/planning/plans/"]').first().click();
       await area('Visão geral');
       const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'PETI' ? data.code+'-PETI' : kind === 'PDTI' ? data.code+'-PDTI' : data.code+'-PETI-PDTI',exact:true})});
-      await card.getByRole('link',{name:'Nova revisão',exact:true}).click();
+      await card.getByRole('link',{name:'Revisar este plano',exact:true}).click();
       if (kind === 'PDTI') await page.locator('[name="strategic_plan_revision"]').selectOption({index:1});
       await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Plano orientado a resultados',introduction:'Estratégia e execução integradas',narrative_visibility:'PUBLIC',no_personnel_reason:kind==='PETI'?'':'Equipe existente suficiente',no_budget_reason:kind==='PETI'?'':'Recursos existentes suficientes'});
       const returnUrl = page.url();
-      await page.locator('a[href$="/assurance/"]').click();
-      await page.locator('a[href$="/authority/"]').click();
+      await page.locator('a[href*="/assurance/"]').click();
+      await page.locator('a[href*="/authority/"]').click();
       await save({body:data.body});
       await go(returnUrl);
     }
@@ -144,7 +145,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     if(data.mode === 'SEPARATE') await page.locator('[name="strategic_action"]').selectOption({index:1});
     await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Implantar redundância',description:'Avaliar a redundância existente e acompanhar sua suficiência antes de investir.',owner:data.manager,planned_start:data.today,planned_end:data.end,estimated_person_days:'2',monitoring_method:'Responsável avalia disponibilidade trimestralmente com medições aprovadas.',handover_requirements:'Aceite do responsável, suporte e documentação de operação.',visibility:'PUBLIC'});
     const actionUrl = page.url();
-    await page.locator('a[href$="/assurance/"]').click();
+    await page.locator('a[href*="/assurance/"]').click();
     const assuranceUrl = page.url();
     const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
     await go('/manage/governance/planning/content/resource-envelope/'+revisionId+'/create/');
@@ -152,7 +153,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await go(assuranceUrl);await page.locator('a[href$="/assessments/create/"]').click();
     const assessmentUrl = page.url();
     const demandId = await page.locator('[name="demand"] option').filter({hasText:'Disponibilidade dos serviços'}).first().getAttribute('value');
-    await go('/manage/governance/planning/value/options/create/?need='+demandId);
+    await go('/manage/management/planning/value/options/create/?need='+demandId);
     await save({title:'Manter solução atual sob avaliação',approach:'NO_CHANGE',description:'Acompanhar disponibilidade existente neste ciclo.',expected_benefit:'Disponibilidade sustentada',risks:'Acompanhar falhas e revisar a decisão se necessário.',person_days:'2',assumptions:'Recursos e direitos existentes confirmados.'});
     await go(assessmentUrl);
     await page.locator('[name="option"]').selectOption({label:'Manter solução atual sob avaliação'});

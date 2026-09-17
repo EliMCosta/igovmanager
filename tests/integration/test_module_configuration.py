@@ -36,7 +36,7 @@ def selection(*disabled):
 
 @pytest.mark.django_db
 def test_default_configuration_needs_no_row_and_loads_once_per_request(django_assert_num_queries):
-    request = RequestFactory().get("/manage/overview/")
+    request = RequestFactory().get("/manage/governance/overview/")
     with django_assert_num_queries(1):
         assert all(availability_for_request(request).enabled(key) for key in MODULES)
     assert not ModuleConfiguration.objects.exists()
@@ -68,7 +68,8 @@ def test_settings_save_reenable_and_audit(admin_client):
 @pytest.mark.django_db
 def test_saving_empty_selection_keeps_fixed_navigation_and_public_portal(admin_client):
     assert admin_client.post(reverse("management:module-settings"), {"enabled_keys": []}).status_code == 302
-    for name in ("dashboard", "help", "notification-list", "settings-overview", "module-settings"):
+    assert admin_client.get(reverse("management:index")).status_code == 302
+    for name in ("help", "notification-list", "settings-overview", "module-settings"):
         assert admin_client.get(reverse(f"management:{name}")).status_code == 200
     assert admin_client.get(reverse("management:service-list")).status_code == 403
     assert admin_client.get(reverse("public:home")).status_code == 200
@@ -195,13 +196,13 @@ def test_disabled_findings_block_external_creation_on_web_and_api(admin_client):
     ("template_name", "chart_key", "module", "route"),
     [
         ("_dashboard_compliance_chart.html", "", "compliance-programs", "compliance:program-list"),
-        ("_dashboard_risks_contracts.html", "renewals", "contracts-register", "management:contract-list"),
+        ("_dashboard_renewals.html", "renewals", "contracts-register", "management:contract-list"),
     ],
 )
 def test_dashboard_segments_remain_visible_when_destination_disabled(
     template_name, chart_key, module, route, disabled
 ):
-    request = RequestFactory().get("/manage/overview/")
+    request = RequestFactory().get("/manage/governance/overview/")
     request.module_availability = ModuleAvailability([module] if disabled else [])
     url = reverse(route)
     chart = {
@@ -223,7 +224,7 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
 
 @pytest.mark.parametrize("disabled", [False, True])
 def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disabled):
-    request = RequestFactory().get("/manage/overview/")
+    request = RequestFactory().get("/manage/governance/overview/")
     request.module_availability = ModuleAvailability(["planning-objectives"] if disabled else [])
     url = reverse("management:objective-list")
     chart = {
@@ -234,7 +235,7 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
         ],
     }
     body = render_to_string(
-        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}}
+        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}, "overview_section": "governance"}
     )
     html = SimpleTestCase()
     for segment in chart["segments"]:
@@ -303,7 +304,7 @@ def test_export_fallback_respects_compliance_permission():
 
 
 def test_reference_links_keep_labels_but_actions_disappear():
-    request = RequestFactory().get("/manage/overview/")
+    request = RequestFactory().get("/manage/governance/overview/")
     request.module_availability = ModuleAvailability(["services"])
     template = Template(
         "{% module_link 'management:service-list' %}<a href='/manage/portfolio/services/'>Serviço existente</a>{% endmodule_link %}"

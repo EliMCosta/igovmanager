@@ -23,7 +23,7 @@ def test_link_cutover_preserves_history_and_repairs_queued_email_and_tasks(clien
     notification_model = apps.get_model("core", "Notification")
     task_model = apps.get_model("work", "Task")
     cases = [
-        ("/management/", reverse("management:dashboard")),
+        ("/management/", reverse("management:index")),
         ("/management/compliance/assessments/", reverse("compliance:assessment-list")),
         (f"/management/compliance/assessments/{PK}/", reverse("compliance:assessment-detail", args=[PK])),
         (f"/management/compliance/tests/{PK}/revisions/", reverse("compliance:test-revisions", args=[PK])),
@@ -39,6 +39,9 @@ def test_link_cutover_preserves_history_and_repairs_queued_email_and_tasks(clien
         (f"/management/process-cycles/{PK}/", reverse("management:bpm-cycle", args=[PK])),
         (f"/management/publications/{PK}/", reverse("management:publication-detail", args=[PK])),
         ("/manage/tasks/", "/manage/tasks/"),
+        ("/manage/overview/", "/manage/"),
+        ("/manage/overview/?tab=compliance#details", "/manage/?tab=compliance#details"),
+        ("https://example.com/manage/overview/", "https://example.com/manage/overview/"),
         ("https://example.com/management/tasks/", "https://example.com/management/tasks/"),
         ("//example.com/management/tasks/", "//example.com/management/tasks/"),
         ("/management/unknown/", "/management/unknown/"),

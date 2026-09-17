@@ -22,7 +22,7 @@ export const options = {
 };
 
 export default function () {
-  const response = http.get(`${baseUrl}/manage/overview/`, {
+  const response = http.get(`${baseUrl}/manage/governance/overview/`, {
     headers: { Cookie: `sessionid=${sessionId}` },
   });
   check(response, { "status 200": (value) => value.status === 200 });

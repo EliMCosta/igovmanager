@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import timedelta
 from decimal import Decimal
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django.db.models import (
     Avg,
@@ -23,7 +23,7 @@ from django.db.models import (
     When,
 )
 from django.db.models.functions import Coalesce
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
@@ -37,8 +37,10 @@ from compliance.models import (
     FindingSeverity,
 )
 from compliance.services.dashboard import compliance_chart, compliance_posture
-from core.models import CapabilityCode
-from core.permissions import GOVERNANCE_READ_CAPABILITIES
+from core.models import BackgroundJob, CapabilityCode, JobStatus
+from core.module_access import current_availability
+from core.navigation import ITEMS, OVERVIEW_SECTIONS, ROUTES, SECTIONS
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
@@ -209,7 +211,11 @@ def _critical_contracts_requiring_action(queryset, *, services):
     )
 
 
-def build_management_dashboard(user, raw_unit: str = "") -> dict:
+def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
+    if section not in OVERVIEW_SECTIONS:
+        raise ValueError(f"Unknown overview section: {section}")
+    if section == "operation":
+        return _operation_overview(user, raw_unit)
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
@@ -760,29 +766,37 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
     )
     visible_cycles = list(planning_cycles)
     pdca_attention = governance_attention(user, cycles=visible_cycles, today=today)
+    plan_kinds = {"governance": ("PETI", "CONSOLIDATED"), "management": ("PDTI", "CONSOLIDATED")}
+    if section in plan_kinds:
+        pdca_attention = [row for row in pdca_attention if row["revision"].plan.kind in plan_kinds[section]]
+    planning_route = (
+        "management:planning-tactical-list" if section == "management" else "management:planning-list"
+    )
     planning_overview = [
         {
             "label": gettext("Accessible cycles"),
             "value": len(visible_cycles),
-            "url": reverse("management:planning-list"),
+            "url": reverse(planning_route),
         },
         {
             "label": gettext("Approved plans"),
             "value": ICTPlan.objects.filter(
-                cycle_id__in=[cycle.pk for cycle in visible_cycles], current_revision__isnull=False
+                cycle_id__in=[cycle.pk for cycle in visible_cycles],
+                current_revision__isnull=False,
+                **({"kind__in": plan_kinds[section]} if section in plan_kinds else {}),
             ).count(),
-            "url": _filtered_url("management:planning-list", focus="approved-plans"),
+            "url": _filtered_url(planning_route, focus="approved-plans"),
         },
         {
             "label": gettext("Attention Cycles"),
             "value": planning_cycles_in_attention(planning_cycles, today=today).count(),
-            "url": _filtered_url("management:planning-list", focus="attention-cycles"),
+            "url": _filtered_url(planning_route, focus="attention-cycles"),
         },
         *[
             {
                 "label": label,
                 "value": sum(row[key] for row in pdca_attention),
-                "url": _filtered_url("management:dashboard", tab="summary") + "#scope-priorities-title",
+                "url": reverse(f"management:{section}-overview") + "#scope-priorities-title",
             }
             for key, label in [
                 ("pending", gettext("Commitments pending")),
@@ -1125,7 +1139,7 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
             "tone": "attention"
             if compliance_results["PARCIAL"] or compliance_results["NAO_CONFORME"]
             else "default",
-            "url": _filtered_url("management:dashboard", tab="compliance"),
+            "url": reverse("compliance:program-list"),
             "value_url": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
             "detail_url": _filtered_url("compliance:effective-control-list", result="attention"),
             "format": "percent",
@@ -1311,6 +1325,31 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         },
     ]
 
+    if section:
+        availability = current_availability()
+
+        def belongs(item):
+            match = resolve(urlsplit(str(item["url"])).path)
+            owner = ROUTES[(match.namespace, match.url_name)]
+            item_section = ITEMS[owner.item].section
+            if item.get("domain_key") == "pdca":
+                item_section = section if section in plan_kinds else "management"
+            return item_section == section and availability.url_enabled(item["url"])
+
+        kpis = [item for item in kpis if belongs(item)]
+        priorities = [item for item in priorities if belongs(item)]
+        domain_items = [item for domain in domain_overview for item in domain["items"] if belongs(item)]
+        domain_overview = [
+            {
+                "title": SECTIONS[section],
+                "icon": {"governance": "governance", "management": "briefcase", "portfolio": "chart"}[
+                    section
+                ],
+                "url": reverse(f"management:{section}-overview"),
+                "items": domain_items,
+            }
+        ]
+
     return {
         "filters": {
             "units": units,
@@ -1350,5 +1389,98 @@ def build_management_dashboard(user, raw_unit: str = "") -> dict:
         "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
         "planning_overview": planning_overview,
+        "generated_at": timezone.localtime(),
+    }
+
+
+def _operation_overview(user, raw_unit):
+    from governance.models import PublicationState
+    from governance.services.publication import scoped_publications
+
+    units, selected = _resolve_unit(
+        raw_unit.strip(), set(available_management_units(user).values_list("pk", flat=True)), user
+    )
+    availability = current_availability()
+    summaries = []
+    priorities = []
+    if availability.route_enabled("management:publication-list"):
+        publications = scoped_publications(user)
+        counts = dict(publications.values_list("state").annotate(total=Count("pk")))
+        summaries.append(
+            {
+                "title": gettext("Publications"),
+                "icon": "publication",
+                "url": reverse("management:publication-list"),
+                "items": [
+                    {
+                        "label": label,
+                        "value": counts.get(state, 0),
+                        "url": _filtered_url("management:publication-list", state=state),
+                    }
+                    for state, label in PublicationState.choices
+                ],
+            }
+        )
+        for publication in publications.filter(
+            state__in=[PublicationState.REVIEW, PublicationState.RETURNED]
+        ).order_by("updated_at", "pk")[:SCOPE_PRIORITY_LIMIT]:
+            priorities.append(
+                {
+                    "domain": gettext("Publications"),
+                    "title": publication.title,
+                    "state": publication.get_state_display(),
+                    "url": reverse("management:publication-detail", args=[publication.pk]),
+                    "unit": "—",
+                    "due_date": None,
+                    "tone": "warning",
+                    "urgency": 1,
+                }
+            )
+    if availability.route_enabled("management:job-list") and has_action_capability(
+        user, CapabilityCode.JOBS_VIEW, "read", unit_id=""
+    ):
+        counts = dict(BackgroundJob.objects.values_list("status").annotate(total=Count("pk")))
+        if counts.get(JobStatus.DEAD):
+            priorities.insert(
+                0,
+                {
+                    "domain": gettext("Processing queue · all units"),
+                    "title": gettext("Definitive error"),
+                    "state": str(counts[JobStatus.DEAD]),
+                    "url": _filtered_url("management:job-list", status=JobStatus.DEAD),
+                    "unit": "—",
+                    "due_date": None,
+                    "tone": "danger",
+                    "urgency": 0,
+                },
+            )
+        summaries.append(
+            {
+                "title": gettext("Processing queue · all units"),
+                "icon": "queue",
+                "url": reverse("management:job-list"),
+                "items": [
+                    {
+                        "label": label,
+                        "value": counts.get(status, 0),
+                        "url": _filtered_url("management:job-list", status=status),
+                    }
+                    for status, label in JobStatus.choices
+                ],
+            }
+        )
+    return {
+        "filters": {
+            "units": units,
+            "selected_unit": selected,
+            "scope_label": gettext("{value0} and subordinated units").format(value0=selected.code)
+            if selected
+            else gettext("All units in my scope"),
+        },
+        "kpis": [],
+        "charts": {},
+        "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
+        "domain_overview": summaries,
+        "planning_overview": [],
         "generated_at": timezone.localtime(),
     }

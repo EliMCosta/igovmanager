@@ -562,7 +562,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert objective.objective.progress_percent == 70
     assert objective.objective.last_monitoring_period == later_period
 
-    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
     cloned_revision = cloned_revisions[0]
     cloned_action = PlanningAction.objects.get(plan_revision=cloned_revision, code=action.code)
     cloned_objective = ICTStrategicObjectiveVersion.objects.get(
@@ -745,7 +745,7 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
     client.force_login(manager)
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "plan", "section": "strategy"},
+        {"tab": "plan", "section": "strategy", "revision": str(pdti_v2.pk)},
     )
     assert strategy_page.status_code == 200
     assert (
@@ -854,7 +854,7 @@ def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
     submit_plan_revision(pdti_revision, manager, approver)
     _approve_plan(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
 
-    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
     cloned_pdti = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI)
     cloned_pdti_commitment = PlanningIndicatorCommitment.objects.get(
         plan_revision=cloned_pdti,
@@ -1074,7 +1074,7 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
         submit_plan_revision(stale_revision, manager, approver)
     stale_revision.delete()
 
-    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager)
+    cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
     cloned_source = PlanningGuidingDocument.objects.get(foundation=cloned_foundation)
     cloned_objective = ICTStrategicObjectiveVersion.objects.get(plan_revision=cloned_revisions[0])
     assert cloned_source.document_revision == current_revision
@@ -1312,7 +1312,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    versions_url = "/api/v1/governance/planning/ict-objective-versions/"
+    versions_url = "/api/v1/governance/strategy/ict-objective-versions/"
     # Existing identities must be in the catalog with a previously approved
     # definition before they can be reused in a new plan revision.
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
@@ -1388,7 +1388,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     assert immutable.status_code == 400
     assert (
         client.post(
-            "/api/v1/governance/planning/ict-objectives/",
+            "/api/v1/governance/strategy/ict-objectives/",
             {},
         ).status_code
         == 405
@@ -2153,7 +2153,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         )
     approve_contract_review(contract_review, approver)
     client.force_login(contract_reviewer)
-    assert client.get(f"/api/v1/portfolio/contract-performance-reviews/{contract_review.pk}/").status_code == 404
+    assert (
+        client.get(f"/api/v1/portfolio/contract-performance-reviews/{contract_review.pk}/").status_code == 404
+    )
     contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}

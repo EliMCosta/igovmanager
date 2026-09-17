@@ -131,19 +131,52 @@ GROUPS = {
 }
 
 
-def cycle_url(cycle, tab="overview", *, revision=None, section=None, foundation=None):
-    params = {"tab": tab}
+def cycle_url(
+    cycle,
+    tab="overview",
+    *,
+    revision=None,
+    section=None,
+    foundation=None,
+    plan=None,
+    perspective=None,
+    filters=None,
+):
+    params = {
+        key: value
+        for key, value in (filters or {}).items()
+        if key in {"q", "cycle", "year", "state", "focus"} and value
+    }
+    params["tab"] = tab
     if revision:
         params["revision"] = str(getattr(revision, "pk", revision))
+        if plan is None:
+            selected = (
+                revision
+                if isinstance(revision, m.ICTPlanRevision)
+                else m.ICTPlanRevision.objects.select_related("plan").filter(pk=revision).first()
+            )
+            plan = selected.plan if selected else None
     if foundation:
         params["foundation"] = str(getattr(foundation, "pk", foundation))
     if section:
         params["section"] = section
-    return (
-        reverse("management:planning-cycle-detail", args=[getattr(cycle, "pk", cycle)])
-        + "?"
-        + urlencode(params)
-    )
+    if plan:
+        perspective = perspective or (
+            "tactical"
+            if plan.kind == "PDTI"
+            or (plan.kind == "CONSOLIDATED" and (section in {"actions", "resources"} or tab == "execution"))
+            else "strategy"
+        )
+        route = (
+            "management:planning-tactical-detail"
+            if perspective == "tactical"
+            else "management:planning-strategy-detail"
+        )
+        target = reverse(route, args=[plan.pk])
+    else:
+        target = reverse("management:planning-cycle-detail", args=[getattr(cycle, "pk", cycle)])
+    return target + "?" + urlencode(params)
 
 
 def visible(queryset, user, cycle):
@@ -345,11 +378,38 @@ def workspace(request, cycle):
         from django.http import Http404
 
         raise Http404(gettext("Nonexistent review in this cycle."))
-    if revision is None:
-        revision = next(
-            (r for r in revisions if r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}), None
+    focused_plan = getattr(request, "planning_plan", None)
+    if revision and focused_plan and revision.plan_id != focused_plan.pk:
+        from django.http import Http404
+
+        raise Http404(gettext("The revision does not belong to this plan."))
+    if focused_plan is None:
+        focused_plan = (
+            revision.plan
+            if revision
+            else next((p for p in plans if p.kind in {"PETI", "CONSOLIDATED"}), None)
         )
-        revision = revision or next((p.current_revision for p in plans if p.current_revision_id), None)
+    perspective = getattr(request, "planning_perspective", None) or (
+        "tactical" if focused_plan and focused_plan.kind == "PDTI" else "strategy"
+    )
+    request.planning_perspective = perspective
+    related_plans = [p for p in plans if not focused_plan or p.pk != focused_plan.pk]
+    for related in related_plans:
+        related.workspace_url = cycle_url(cycle, plan=related, filters=request.GET)
+    if revision is None and focused_plan:
+        revision = (
+            next(
+                (
+                    r
+                    for r in revisions
+                    if r.plan_id == focused_plan.pk
+                    and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+                ),
+                None,
+            )
+            or focused_plan.current_revision
+        )
+    revisions = [r for r in revisions if focused_plan and r.plan_id == focused_plan.pk]
     if revision:
         revision.plan.visible_portfolio = portfolios.get(revision.plan_id)
     foundations = list(cycle.foundation_revisions.all())
@@ -390,13 +450,20 @@ def workspace(request, cycle):
     tab = request.GET.get("tab", current_phase)
     if tab not in dict(TABS):
         tab = "overview"
-    section = request.GET.get("section", "strategy")
+    section = request.GET.get("section", "actions" if perspective == "tactical" else "strategy")
     if section not in dict(SECTIONS):
         section = "strategy"
 
     def url(t=tab, sec=None):
         return cycle_url(
-            cycle, t, revision=revision, section=sec, foundation=foundation if not revision else None
+            cycle,
+            t,
+            revision=revision,
+            section=sec,
+            foundation=foundation if not revision else None,
+            plan=focused_plan,
+            perspective=perspective,
+            filters=request.GET,
         )
 
     editable = bool(can_manage and revision and revision.state in {"DRAFT", "RETURNED"})
@@ -653,7 +720,49 @@ def workspace(request, cycle):
         "foundations": foundations,
         "revision": revision,
         "revisions": revisions,
-        "plans": plans,
+        "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
+        "focused_plan": focused_plan,
+        "related_plans": related_plans,
+        "perspective": perspective,
+        "planning_list_url": reverse(
+            "management:planning-tactical-list" if perspective == "tactical" else "management:planning-list"
+        )
+        + "?"
+        + urlencode(
+            {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
+        ),
+        "list_filters": [
+            (k, v) for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v
+        ],
+        "planning_context_query": urlencode(
+            {
+                **{
+                    k: v
+                    for k, v in request.GET.items()
+                    if k in {"q", "cycle", "year", "state", "focus"} and v
+                },
+                **({"plan": str(focused_plan.pk)} if focused_plan else {}),
+                **({"revision": str(revision.pk)} if revision else {}),
+                "perspective": perspective,
+            }
+        ),
+        "workspace_title": gettext("Tactical planning")
+        if perspective == "tactical"
+        else gettext("IT strategy"),
+        "other_workspace_url": cycle_url(
+            cycle,
+            revision=revision,
+            plan=focused_plan,
+            perspective="strategy" if perspective == "tactical" else "tactical",
+            filters=request.GET,
+        )
+        if focused_plan and focused_plan.kind == "CONSOLIDATED"
+        else None,
+        "linked_strategy_url": cycle_url(
+            cycle, revision=revision.strategic_plan_revision, filters=request.GET
+        )
+        if revision and revision.strategic_plan_revision_id
+        else None,
         "tab": tab,
         "current_phase": current_phase,
         "section": section,

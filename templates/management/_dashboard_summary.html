@@ -1,8 +1,9 @@
 {% load i18n %}
 {% load govtic %}
+{% if kpis %}
 <section aria-labelledby="executive-pulse-title" class="mb-4">
   <h2 class="sr-only" id="executive-pulse-title">{% translate "Executive pulse" %}</h2>
-  <div class="executive-metrics dashboard-metrics">
+  <div class="dashboard-domains dashboard-metrics">
     {% for kpi in kpis %}
       <div class="metric-summary">
         <article data-visual-domain="{{ kpi.icon }}" data-metric-state="{{ kpi.state|default:'ready' }}" class="metric-card compact dashboard-kpi h-full{% if kpi.tone == 'attention' %} metric-attention{% elif kpi.tone == 'danger' %} dashboard-kpi-danger{% endif %}">
@@ -20,7 +21,8 @@
   </div>
 </section>
 
-<div class="dashboard-decision-grid mb-6">
+{% endif %}
+<div class="{% if overview_section == 'management' %}dashboard-decision-grid {% endif %}mb-6">
   <div>
     <section class="panel dashboard-priority-panel h-full" aria-labelledby="scope-priorities-title">
       <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }} {% translate "up to 12" %}</span></div>
@@ -40,12 +42,7 @@
       {% endif %}
     </section>
   </div>
-  {% include "management/_dashboard_risk_chart.html" %}
-</div>
-
-<div class="dashboard-summary-charts mb-6">
-  {% include "management/_dashboard_objectives_chart.html" %}
-  {% include "management/_dashboard_indicators_chart.html" %}
+  {% if overview_section == "management" %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
 </div>
 
 <section class="mb-4" aria-labelledby="domain-overview-title">
@@ -68,7 +65,6 @@
               </div>
             {% endfor %}
           </dl>
-          {% module_link domain.url %}<a class="dashboard-domain-link" href="{{ domain.url }}">{% translate "Explore domain" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}
         </article>
       </div>
     {% endfor %}

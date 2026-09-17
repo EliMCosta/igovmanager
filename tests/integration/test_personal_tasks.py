@@ -80,7 +80,7 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(clien
     assert "Tarefas" in body
 
     _select_unit(client, unit)
-    dashboard = client.get(reverse("management:dashboard"))
+    dashboard = client.get(reverse("management:governance-overview"))
     assert 'href="/manage/tasks/' in dashboard.content.decode()
 
 

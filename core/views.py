@@ -49,7 +49,7 @@ class LoginView(auth_views.LoginView):
     template_name = "registration/login.html"
 
     def get_success_url(self):
-        return resolve_url("management:dashboard")
+        return resolve_url("management:index")
 
 
 def _totp_enrollment_success_url(request: HttpRequest) -> str:

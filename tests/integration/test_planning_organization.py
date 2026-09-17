@@ -37,7 +37,7 @@ def _payload(cycle):
     return values
 
 
-def test_creation_uses_integrated_document_without_modality(client, organization_case):
+def test_creation_uses_separate_documents_without_modality(client, organization_case):
     manager, _, cycle = organization_case
     client.force_login(manager)
     url = reverse("management:planning-cycle-create")
@@ -48,8 +48,8 @@ def test_creation_uses_integrated_document_without_modality(client, organization
     result = client.post(url, payload)
     assert result.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-CYCLE")
-    assert created.mode == "CONSOLIDATED"
-    assert list(created.plans.values_list("kind", flat=True)) == ["CONSOLIDATED"]
+    assert created.mode == "SEPARATE"
+    assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
 
 
 def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(client, organization_case):
@@ -134,7 +134,7 @@ def test_api_configuration_is_atomic_and_preserves_existing_contract(organizatio
     assert set(cycle.plans.values_list("pk", flat=True)) == plan_ids
 
 
-def test_api_creation_defaults_to_integrated_document(organization_case):
+def test_api_creation_defaults_to_separate_documents(organization_case):
     manager, _, cycle = organization_case
     api = APIClient()
     api.force_authenticate(manager)
@@ -142,8 +142,8 @@ def test_api_creation_defaults_to_integrated_document(organization_case):
     result = api.post(reverse("planningcycle-list"), payload, format="json")
     assert result.status_code == 201, result.data
     created = PlanningCycle.objects.get(code="API-NEW")
-    assert created.mode == "CONSOLIDATED"
-    assert list(created.plans.values_list("kind", flat=True)) == ["CONSOLIDATED"]
+    assert created.mode == "SEPARATE"
+    assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
 
 
 @pytest.mark.parametrize("language", ["pt-br", "en", "es"])

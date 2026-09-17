@@ -32,8 +32,8 @@ from tests.support.paths import REPO_ROOT as REPO_ROOT
 @override("pt-br")
 def test_frontend_interactions_in_all_browsers(tmp_path):
     root = REPO_ROOT
-    request = RequestFactory().get("/manage/overview/")
-    request.resolver_match = resolve("/manage/overview/")
+    request = RequestFactory().get("/manage/")
+    request.resolver_match = resolve("/manage/")
     request.user = AnonymousUser()
     from core.context_processors import localization_context
 
@@ -319,7 +319,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "report-form",
             "grc/report_form.html",
-            "/manage/overview/",
+            "/manage/",
             {
                 "form": GRCReportForm(),
                 "risk_columns": list(RISK_COLUMNS.items()),
@@ -331,11 +331,17 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "compliance-form",
             "compliance/form.html",
-            "/manage/overview/",
+            "/manage/",
             {"form": review_form(), "title": "Avaliação de controles", "cancel_url": "/public.html"},
         ),
-        ("dashboard", "management/dashboard.html", "/manage/overview/", {"tab": "summary"}),
-        ("dashboard-planning", "management/dashboard.html", "/manage/overview/", {"tab": "planning"}),
+        ("dashboard", "management/dashboard.html", "/manage/management/overview/", {
+            "overview_section": "management", "overview_label": "Gestão",
+            "kpis": context["kpis"][1:5], "domain_overview": [context["domain_overview"][2]],
+        }),
+        ("dashboard-planning", "management/dashboard.html", "/manage/governance/overview/", {
+            "overview_section": "governance", "overview_label": "Governança e Estratégia",
+            "kpis": context["kpis"][:1], "domain_overview": [context["domain_overview"][0]],
+        }),
         ("help", "management/help.html", "/manage/help/", {}),
         (
             "settings",
@@ -358,7 +364,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "tasks",
             "management/task_list.html",
-            "/manage/overview/",
+            "/manage/",
             {
                 "page": Paginator([], 10).page(1),
                 "selected_tab": "following",
@@ -369,7 +375,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "project-workspace",
             "management/project_workspace.html",
-            "/manage/overview/",
+            "/manage/",
             {
                 "project": SimpleNamespace(
                     pk="00000000-0000-0000-0000-000000000014",
@@ -389,17 +395,17 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         (
             "topology-matrix",
             "management/topology_matrix.html",
-            "/manage/overview/",
+            "/manage/",
             {"dependency_kinds": [("CONTRACT", "Contrato")]},
         ),
         (
             "effective-controls",
             "compliance/effective_control_list.html",
-            "/manage/overview/",
+            "/manage/",
             {"page": Paginator([], 10).page(1), "total": 0},
         ),
-        ("reports", "grc/report_list.html", "/manage/overview/", {"states": [("DRAFT", "Rascunho")]}),
-        ("contract-reviews", "management/contract_review_list.html", "/manage/overview/", {"mine": True}),
+        ("reports", "grc/report_list.html", "/manage/", {"states": [("DRAFT", "Rascunho")]}),
+        ("contract-reviews", "management/contract_review_list.html", "/manage/", {"mine": True}),
         (
             "services",
             "management/service_list.html",

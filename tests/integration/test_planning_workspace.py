@@ -42,6 +42,41 @@ planning_case = _fixture_planning_case
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("perspective,section", [("strategy", "strategy"), ("tactical", "actions")])
+@pytest.mark.parametrize("state", ["DRAFT", "APPROVED"])
+def test_open_revision_from_overview_displays_plan(client, planning_case, perspective, section, state):
+    from tests.support.frontend import Elements
+
+    manager, _, _, _, _, revision, _ = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state=state)
+    client.force_login(manager)
+    url = reverse(f"management:planning-{perspective}-detail", args=[revision.plan_id])
+    overview = client.get(url, {"tab": "overview", "revision": str(revision.pk), "q": "retained"})
+    assert overview.status_code == 200
+    # Submit the rendered revision selector, including its hidden navigation fields.
+    html = overview.content.decode()
+    selector_start = html.index('id="planning-revision"')
+    form_start = html.rfind("<form", 0, selector_start)
+    form_end = html.index("</form>", selector_start)
+    elements = Elements(html[form_start:form_end]).elements
+    params = {
+        attrs["name"]: attrs.get("value", "")
+        for tag, attrs in elements
+        if tag == "input" and attrs.get("type") == "hidden"
+    }
+    params["revision"] = next(
+        attrs["value"] for tag, attrs in elements if tag == "option" and "selected" in attrs
+    )
+    opened = client.get(url, params)
+    assert opened.status_code == 200
+    assert opened.context["revision"].pk == revision.pk
+    assert opened.context["tab"] == "plan"
+    assert opened.context["section"] == section
+    assert ("q", "retained") in opened.context["list_filters"]
+    assert "management/_planning_plan.html" in [template.name for template in opened.templates]
+
+
+@pytest.mark.django_db
 def test_collection_closes_with_drafts_and_triage_continues(planning_case):
     manager, _, _, foundation, need, _, _ = planning_case
     # Reconstruct a collecting campaign for this transition test without replaying unrelated gates.
@@ -462,7 +497,7 @@ def test_annual_revision_carries_deferred_needs_and_explicit_project_reuse(plann
     _approve_plan(revision, approver, **_decision("ANUAL"))
     revision.refresh_from_db()
     frozen_hash = revision.content_hash
-    _, revisions = clone_annual_cycle(cycle, manager)
+    _, revisions = clone_annual_cycle(cycle, manager, coordinated=True)
     successor = revisions[0]
     decision = PlanningNeedDisposition.objects.get(plan_revision=successor, need__code="NEXT")
     assert decision.state == "DEFERRED"
@@ -878,6 +913,37 @@ def test_portfolio_binds_pdti_not_peti_and_validates_scope(client, planning_case
     assert (
         client.get(reverse("management:ppm-create", args=["portfolio"]) + "?plan=invalid").status_code == 404
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mode", ["SEPARATE", "CONSOLIDATED"])
+def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
+    from tests.support.frontend import Elements
+    from work.ppm_services import save_group
+
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    _grant_planning_portfolio(manager)
+    if mode == "SEPARATE":
+        cycle = _cycle(mode=mode, manager=manager, approver=approver, suffix="PORTFOLIO-LINK")
+    plan = cycle.plans.get(kind="PDTI" if mode == "SEPARATE" else "CONSOLIDATED")
+    portfolio = save_group(
+        actor=manager,
+        kind="portfolio",
+        values=dict(
+            title="Portfolio navigation", description="Execution", objective="Deliver",
+            manager=manager, planned_start=revision.start_date, planned_end=revision.end_date,
+        ),
+        planning_plan=plan,
+    )
+    client.force_login(manager)
+    response = client.get(reverse("management:ppm-detail", args=["portfolio", portfolio.pk]))
+    assert response.status_code == 200
+    html = response.content.decode().split("Plano tático de TI associado</h2>", 1)[1]
+    href = next(attrs["href"] for tag, attrs in Elements(html).elements if tag == "a")
+    opened = client.get(href, follow=True)
+    assert opened.status_code == 200
+    assert opened.context["focused_plan"].pk == plan.pk
+    assert opened.wsgi_request.planning_perspective == "tactical"
 
 
 @pytest.mark.django_db

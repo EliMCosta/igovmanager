@@ -14,7 +14,7 @@ function day(offset = 0) {
 async function session(page, user) {
   await resetSession(page);
   await login(page, user);
-  await expect(page).toHaveURL(/\/manage\/overview\/$/);
+  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
 }
 async function list(page, resource) {
   const items = [];

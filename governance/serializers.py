@@ -218,6 +218,10 @@ class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.Mode
 
     state_label = serializers.CharField(source="get_state_display", read_only=True)
 
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+    next_review = serializers.DateField(required=False)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")

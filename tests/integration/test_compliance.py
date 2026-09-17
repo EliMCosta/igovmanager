@@ -1996,11 +1996,11 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     program = ComplianceProgram.objects.create(code="API-EXT", name="Achados externos pela API")
 
     client.force_login(audit_user)
-    management_response = client.get(reverse("management:dashboard"))
+    management_response = client.get(reverse("management:management-overview"))
     assert management_response.status_code == 200
     # Independent auditors hold the assurance-read capability: read-only access.
-    assert 'href="?tab=compliance"' in management_response.content.decode()
-    assert client.get(reverse("management:dashboard") + "?tab=compliance").status_code == 200
+    assert "compliance_dashboard" in management_response.context
+    assert client.get(reverse("management:management-overview")).status_code == 200
     assert client.get("/api/v1/management/compliance/audit-reports/").status_code == 200
     engagement_attempt = client.post(
         "/api/v1/management/compliance/external-audits/",
@@ -2661,7 +2661,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(tmp_path, catalog_factor
 def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, user_factory):
     viewer = user_factory(role=Role.VIEWER)
     client.force_login(viewer)
-    response = client.get(reverse("management:dashboard") + "?tab=compliance")
+    response = client.get(reverse("management:management-overview"))
     assert response.status_code == 200
     body = response.content.decode()
     assert body.index("Conformidade") < body.index("Riscos")
@@ -2780,7 +2780,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         Capability.objects.get(pk="management.tasks.read")
     )
     client.force_login(owner)
-    dashboard_response = client.get(reverse("management:dashboard") + "?tab=compliance")
+    dashboard_response = client.get(reverse("management:management-overview"))
     assert dashboard_response.status_code == 200
     assert dashboard_response.context["compliance_dashboard"]["overdue_count"] == 0
     assert dashboard_response.context["compliance_dashboard"]["pending_findings"] == 2

@@ -1,10 +1,4 @@
-{% load i18n %}
-{% load l10n %}
-<div class="grid grid-cols-12 gap-4">
-  <div class="col-span-12 xl:col-span-6">
-    {% include "management/_dashboard_risk_chart.html" %}
-  </div>
-  <div class="col-span-12 xl:col-span-6">
+{% load i18n l10n govtic %}
     <section class="panel dashboard-visual-panel h-full" aria-labelledby="renewal-chart-title">
       <div class="panel-heading">
         <div><span class="eyebrow text-primary">{% translate "Contract portfolio" %}</span><h2 id="renewal-chart-title">{% translate "Situation of renewals" %}</h2></div>
@@ -23,5 +17,3 @@
         <div class="empty-state dashboard-chart-empty">{% module_link charts.renewals.url %}<a href="{{ charts.renewals.url }}">{% translate "No active contract in this scope." %}</a>{% endmodule_link %}</div>
       {% endif %}
     </section>
-  </div>
-</div>

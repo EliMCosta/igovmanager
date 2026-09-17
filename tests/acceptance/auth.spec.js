@@ -92,7 +92,7 @@ const directoryPersonas = [
   ["ana.admin", "/manage/settings/users/", "Usuários"],
   [
     "bruno.governanca",
-    "/manage/governance/planning/ict-objectives/",
+    "/manage/governance/strategy/ict-objectives/",
     "Objetivos Estratégicos de TIC (objetivos estratégicos de TI)",
   ],
   [

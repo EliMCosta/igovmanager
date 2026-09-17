@@ -237,6 +237,8 @@ from governance.services.planning import (
     close_need_campaign,
     configure_plan_organization,
     consolidate_need_campaign,
+    create_next_tactical_plan,
+    create_plan_revision,
     decide_inventory,
     decide_monitoring_period,
     decide_plan_revision,
@@ -498,7 +500,16 @@ class PlanningLegacyInputSerializer(serializers.Serializer):
         return attrs
 
 
+class PlanningNextTacticalInputSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=60)
+    title = serializers.CharField(max_length=255)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+    next_review = serializers.DateField(required=False)
+
+
 class PlanningAnnualCloneInputSerializer(serializers.Serializer):
+    coordinated = serializers.BooleanField(default=False)
     campaign_starts_on = serializers.DateField(required=False)
     campaign_ends_on = serializers.DateField(required=False)
 
@@ -960,6 +971,18 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Planning cycles preserve history and cannot be excluded."))
 
+    @extend_schema(
+        request=PlanningAnnualCloneInputSerializer,
+        responses={
+            201: inline_serializer(
+                name="PlanningAnnualReviewResult",
+                fields={
+                    "foundation": serializers.UUIDField(),
+                    "plan_revisions": serializers.ListField(child=serializers.UUIDField()),
+                },
+            )
+        },
+    )
     @decorators.action(detail=True, methods=["post"], url_path="clone-annual-revision")
     def clone_annual(self, request, pk=None):
         input_serializer = PlanningAnnualCloneInputSerializer(data=request.data)
@@ -1224,6 +1247,37 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(cycle__in=scoped_planning_cycles(self.request.user))
 
+    @extend_schema(request=ICTPlanRevisionSerializer, responses={201: ICTPlanRevisionSerializer})
+    @decorators.action(detail=True, methods=["post"], url_path="revise")
+    def revise(self, request, pk=None):
+        plan = self.get_object()
+        data = request.data.copy()
+        data["plan"] = str(plan.pk)
+        command = ICTPlanRevisionSerializer(data=data, context={"request": request}, partial=True)
+        command.is_valid(raise_exception=True)
+        values = dict(command.validated_data)
+        values.pop("plan")
+        try:
+            revision = create_plan_revision(plan, request.user, **values)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(
+            ICTPlanRevisionSerializer(revision, context={"request": request}).data, status=201
+        )
+
+    @extend_schema(request=PlanningNextTacticalInputSerializer, responses={201: ICTPlanRevisionSerializer})
+    @decorators.action(detail=True, methods=["post"], url_path="next-tactical-plan")
+    def next_tactical_plan(self, request, pk=None):
+        command = PlanningNextTacticalInputSerializer(data=request.data)
+        command.is_valid(raise_exception=True)
+        try:
+            revision = create_next_tactical_plan(self.get_object(), request.user, **command.validated_data)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(
+            ICTPlanRevisionSerializer(revision, context={"request": request}).data, status=201
+        )
+
     @decorators.action(detail=True, methods=["post"], url_path="authority")
     def configure_authority(self, request, pk=None):
         from governance.planning_value_api import run
@@ -1289,15 +1343,10 @@ class ICTPlanRevisionViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         plan = serializer.validated_data["plan"]
         ensure_cycle_manager(self.request.user, plan.cycle, action="create")
-        predecessor = plan.current_revision
-        revision = (plan.revisions.aggregate(value=Max("revision"))["value"] or 0) + 1
         try:
-            serializer.save(
-                foundation=serializer.validated_data.get("foundation") or plan.cycle.current_foundation,
-                predecessor=predecessor,
-                revision=revision,
-                created_by=self.request.user,
-            )
+            values = dict(serializer.validated_data)
+            values.pop("plan")
+            serializer.instance = create_plan_revision(plan, self.request.user, **values)
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
 

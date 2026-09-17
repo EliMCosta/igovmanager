@@ -36,7 +36,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   await expect(page.locator('a[href="/manage/"]')).toBeVisible();
   await login(page, "operator.local");
   await page.goto("/manage/?tab=planning");
-  await expect(page).toHaveURL(/\/manage\/overview\/\?tab=planning$/);
+  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
 
   for (const path of [
     "/manage/tasks/",
@@ -45,7 +45,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
     "/manage/portfolio/projects/",
     "/manage/operation/publications/",
     "/manage/settings/",
-    "/manage/overview/",
+    "/manage/governance/overview/",
   ]) {
     const link = page.locator(`#managementSidebar a[href="${path}"]:not(.sidebar-brand)`);
     const group = link.locator("xpath=ancestor::details");
@@ -55,7 +55,7 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
     await link.click();
     await expect(page).toHaveURL(new URL(path, page.url()).href);
     await expect(link).toHaveAttribute("aria-current", "page");
-    if (path !== "/manage/overview/") {
+    if (path !== "/manage/governance/overview/") {
       await expect(page.locator(".management-breadcrumbs")).toBeVisible();
     }
     const links = await page.locator('a[href], form[action]').evaluateAll(elements =>
@@ -106,7 +106,7 @@ for (const language of ["en", "pt-br", "es"]) {
       await page.locator("[name=username]").fill("admin.local");
       await page.locator("[name=password]").fill(PASSWORD);
       await page.locator(".login-card button[type=submit]").click();
-      await expect(page).toHaveURL(/\/manage\/overview\/$/);
+      await expect(page).toHaveURL(/\/manage\/tasks\/$/);
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await expect(page.locator('a[href="/manage/settings/"]').first()).toBeAttached();
       expect(await page.locator('a[href^="/gestao/"], form[action^="/conta/"]').count()).toBe(0);

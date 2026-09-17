@@ -16,7 +16,7 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('[name=username]').fill('bruno.governanca');
       await page.locator('[name=password]').fill(PASSWORD);
       await page.locator('.login-card button[type=submit]').click();
-      await expect(page).toHaveURL(/\/manage\/overview\/$/);
+      await expect(page).toHaveURL(/\/manage\/tasks\/$/);
       originalLanguage = await page.locator('#language-select').inputValue();
       // Capture the original selection before changing the authenticated preference.
       const languageMenu = page.locator('details').filter({ has: page.locator('#language-select') });

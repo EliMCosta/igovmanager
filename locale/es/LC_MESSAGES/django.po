@@ -41141,3 +41141,128 @@ msgstr "No tiene permiso para esta operación del catálogo."
 
 msgid "formalized items"
 msgstr "artículos formalizados"
+
+
+msgid "Governance & Strategy"
+msgstr "Gobernanza y Estrategia"
+
+
+msgid "IT strategy"
+msgstr "Estrategia de TI"
+
+
+msgid "Tactical planning"
+msgstr "Planificación táctica"
+
+
+msgid "Revise this plan"
+msgstr "Revisar este plan"
+
+
+msgid "Create next tactical plan"
+msgstr "Crear siguiente plan táctico"
+
+
+msgid "Strategy cycle"
+msgstr "Ciclo estratégico"
+
+
+msgid "Aligned strategy"
+msgstr "Estrategia vinculada"
+
+
+msgid "Consolidated plan: strategy and tactics share this document and its period."
+msgstr "Plan consolidado: estrategia y táctica comparten este documento y su vigencia."
+
+
+msgid "Plan annual delivery, resources and results in alignment with IT strategy."
+msgstr "Planifique entregas anuales, recursos y resultados alineados con la estrategia de TI."
+
+
+msgid "Set strategic direction and oversee the tactical plans that deliver it."
+msgstr "Defina la dirección estratégica y supervise los planes tácticos que la ejecutan."
+
+
+msgid "Review strategy and tactical plans together"
+msgstr "Revisar estrategia y planes tácticos conjuntamente"
+
+
+msgid "This plan already has a revision in progress."
+msgstr "Este plan ya tiene una revisión en curso."
+
+
+msgid "Unsupported revision fields."
+msgstr "Campos de revisión no admitidos."
+
+
+msgid "Select an approved tactical plan to create the next period."
+msgstr "Seleccione un plan táctico aprobado para crear el siguiente período."
+
+
+msgid "The next tactical period must start after this plan ends."
+msgstr "El siguiente período táctico debe comenzar después del final de este plan."
+
+
+msgid "Select a valid year."
+msgstr "Seleccione un año válido."
+
+
+msgid "Select a valid strategy cycle."
+msgstr "Seleccione un ciclo estratégico válido."
+
+
+msgid "The revision does not belong to this plan."
+msgstr "La revisión no pertenece a este plan."
+
+
+msgid "Review the proposed dates against the approved strategy. Select the needs and actions for the new period after creating the draft."
+msgstr "Revise las fechas propuestas con la estrategia aprobada. Seleccione las necesidades y acciones del nuevo período después de crear el borrador."
+
+
+msgid "Approving this strategy revision reassesses these tactical plans: {plans}"
+msgstr "La aprobación de esta revisión estratégica reevalúa estos planes tácticos: {plans}"
+
+
+msgid "Governance & Strategy → IT strategy"
+msgstr "Gobernanza y Estrategia → Estrategia de TI"
+
+
+msgid "Governance & Strategy → Organization"
+msgstr "Gobernanza y Estrategia → Organización"
+
+
+msgid "Governance & Strategy → Steering documents"
+msgstr "Gobernanza y Estrategia → Documentos rectores"
+
+
+msgid "Governance & Strategy → Decisions and supervision"
+msgstr "Gobernanza y Estrategia → Decisiones y supervisión"
+
+
+msgid ", create the shared cycle and strategic plan. New cycles use separate strategic and tactical documents."
+msgstr ", cree el ciclo compartido y el plan estratégico. Los nuevos ciclos utilizan documentos estratégicos y tácticos separados."
+
+
+msgid "Strategy defaults to five years with annual reviews. In Management → Tactical planning, prepare annual plans linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period."
+msgstr "La estrategia tiene una vigencia sugerida de cinco años, con revisiones anuales. En Gestión → Planificación táctica, prepare planes anuales vinculados a la estrategia aprobada. Revise cualquier plan bajo demanda; use Crear siguiente plan táctico para un nuevo período."
+
+msgid "The review cannot take place before the plan starts."
+msgstr "La revisión no puede realizarse antes del inicio del plan."
+
+msgid "Revision based on"
+msgstr "Revisión basada en"
+
+msgid "Strategic objectives, decisions and governance priorities."
+msgstr "Objetivos estratégicos, decisiones y prioridades de gobernanza."
+
+msgid "Tactical planning, risks, compliance and management priorities."
+msgstr "Planificación táctica, riesgos, cumplimiento y prioridades de gestión."
+
+msgid "Projects, services, processes and contracts in your scope."
+msgstr "Proyectos, servicios, procesos y contratos en su ámbito."
+
+msgid "Publications and processing activity in your authorized scope."
+msgstr "Publicaciones y procesamiento en su ámbito autorizado."
+
+msgid "Processing queue · all units"
+msgstr "Cola de procesamiento · todas las unidades"

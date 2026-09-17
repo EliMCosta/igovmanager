@@ -120,10 +120,10 @@ def test_language_account_cookie_header_and_reset(client, user_factory):
     user = user_factory(role=Role.ADMIN)
     UserIdentity.objects.filter(user=user).update(preferred_language="en")
     client.force_login(user)
-    assert client.get(reverse("management:dashboard")).headers["Content-Language"] == "en"
+    assert client.get(reverse("management:index")).headers["Content-Language"] == "en"
     client.post(reverse("set-language"), {"language": "default"})
     assert (
-        client.get(reverse("management:dashboard"), HTTP_ACCEPT_LANGUAGE="es").headers["Content-Language"]
+        client.get(reverse("management:index"), HTTP_ACCEPT_LANGUAGE="es").headers["Content-Language"]
         == "en"
     )
     assert translation.get_language() == "en"
@@ -479,7 +479,7 @@ def test_mfa_enrollment_and_language_switch_preserve_security(client, user_facto
     response = client.post(reverse("set-language"), {"language": "es", "next": reverse("totp-setup")})
     assert response.status_code == 302
     assert UserIdentity.objects.get(user=admin).preferred_language == "es"
-    assert client.get(reverse("management:dashboard")).url == reverse("totp-setup")
+    assert client.get(reverse("management:index")).url == reverse("totp-setup")
 
 
 def test_ldap_refresh_preserves_account_language(client, settings):

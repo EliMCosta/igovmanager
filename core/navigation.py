@@ -1,12 +1,38 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from urllib.parse import urlsplit, urlunsplit
 
 from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
+
+
+def current_management_link(link: str) -> str:
+    """Resolve immutable planning references without rewriting their signed source."""
+    parts = urlsplit(link)
+    prefix = "/manage/governance/planning/"
+    if parts.scheme or parts.netloc or not parts.path.startswith(prefix):
+        return link
+    suffix = parts.path.removeprefix(prefix)
+    segments = suffix.strip("/").split("/")
+    if not suffix or segments[0] in {"ict-objectives", "objective-alignments"}:
+        base = reverse("management:planning-list")
+    elif segments[0] in {
+        "actions",
+        "assessments",
+        "procurements",
+        "value",
+        "demands",
+        "referrals",
+        "benefits",
+    } or (len(segments) == 3 and segments[0] == "cycles" and segments[2] == "tactical"):
+        base = reverse("management:planning-tactical-list")
+    else:
+        return link
+    return urlunsplit(("", "", base + suffix, parts.query, parts.fragment))
 
 
 @dataclass(frozen=True)
@@ -44,7 +70,7 @@ class RouteOwner:
 
 
 SECTIONS = {
-    "governance": gettext_lazy("Governance"),
+    "governance": gettext_lazy("Governance & Strategy"),
     "management": gettext_lazy("Management"),
     "portfolio": gettext_lazy("Portfolio"),
     "operation": gettext_lazy("Operation"),
@@ -69,7 +95,27 @@ BRANCHES = {
     "compliance-results": gettext_lazy("Results"),
 }
 
+OVERVIEW_SECTIONS = ("governance", "management", "portfolio", "operation")
+
+
 ITEMS = {
+    **{
+        f"{section}-overview": NavigationItem(
+            f"{section}-overview",
+            gettext_lazy("Overview"),
+            f"management:{section}-overview",
+            section,
+            icon="dashboard",
+        )
+        for section in OVERVIEW_SECTIONS
+    },
+    "tactical-planning": NavigationItem(
+        "tactical-planning",
+        gettext_lazy("Tactical planning"),
+        "management:planning-tactical-list",
+        "management",
+        icon="target",
+    ),
     "architecture": NavigationItem(
         "architecture",
         gettext_lazy("Enterprise architecture"),
@@ -91,9 +137,7 @@ ITEMS = {
         "management",
         icon="change",
     ),
-    "dashboard": NavigationItem(
-        "dashboard", gettext_lazy("Overview"), "management:dashboard", icon="dashboard"
-    ),
+    "index": NavigationItem("index", gettext_lazy("Management area"), "management:index"),
     "guiding_documents": NavigationItem(
         "guiding_documents",
         gettext_lazy("Guiding documents"),
@@ -102,7 +146,7 @@ ITEMS = {
         icon="normative",
     ),
     "planning": NavigationItem(
-        "planning", gettext_lazy("IT planning"), "management:planning-list", "governance", icon="target"
+        "planning", gettext_lazy("IT strategy"), "management:planning-list", "governance", icon="target"
     ),
     "decisions": NavigationItem(
         "decisions",
@@ -193,9 +237,19 @@ ITEMS = {
     "suppliers": NavigationItem(
         "suppliers", gettext_lazy("Suppliers"), "management:supplier-list", "portfolio", icon="suppliers"
     ),
-    "acquisition-items": NavigationItem("acquisition-items", gettext_lazy("Acquisition items"), "management:acquisition-items", "portfolio", icon="contracts"),
+    "acquisition-items": NavigationItem(
+        "acquisition-items",
+        gettext_lazy("Acquisition items"),
+        "management:acquisition-items",
+        "portfolio",
+        icon="contracts",
+    ),
     "acquisition-catalogs": NavigationItem(
-        "acquisition-catalogs", gettext_lazy("Acquisition catalogs"), "management:acquisition-catalog-list", "portfolio", icon="contracts"
+        "acquisition-catalogs",
+        gettext_lazy("Acquisition catalogs"),
+        "management:acquisition-catalog-list",
+        "portfolio",
+        icon="contracts",
     ),
     "contracts": NavigationItem(
         "contracts", gettext_lazy("Contracts"), "management:contract-list", "portfolio", icon="contracts"
@@ -370,6 +424,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:objective-list",
         "management:page-list",
         "management:planning-list",
+        "management:planning-tactical-list",
         "management:planning-value-list",
         "management:pool-policy-list",
         "management:process-list",
@@ -429,8 +484,9 @@ def _routes(
         _route(namespace, route_name, item, local_item=local_item)
 
 
-_route("management", "index", "dashboard")
-_route("management", "dashboard", "dashboard")
+_route("management", "index", "index")
+for _section in OVERVIEW_SECTIONS:
+    _route("management", f"{_section}-overview", f"{_section}-overview")
 for _service_route in (
     "service-management",
     "service-management-list",
@@ -445,7 +501,7 @@ for _service_route in (
         "service-management",
         None if _service_route == "service-management" else gettext_lazy("Service management"),
     )
-_route("management", "unit-scope-select", "dashboard")
+_route("management", "unit-scope-select", "index")
 _route("management", "task-list", "tasks")
 _route("management", "task-create", "tasks", gettext_lazy("New Task"))
 _route("management", "task-detail", "tasks", gettext_lazy("Task"), label_source="task.title")
@@ -1800,9 +1856,7 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
 
 def command_palette_destinations(sections, *, show_settings: bool, pinned=()) -> list[dict[str, str]]:
     """Flatten the permitted sidebar navigation into quick-navigation entries."""
-    destinations = [
-        {"label": str(ITEMS["dashboard"].label), "url": reverse("management:dashboard"), "section": ""},
-    ]
+    destinations = []
     for item in pinned:
         destinations.append({"label": str(item["label"]), "url": item["url"], "section": ""})
     for section in sections:
@@ -1963,6 +2017,8 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         return _empty_state()
 
     item = ITEMS[owner.item]
+    if owner.item == "planning" and getattr(request, "planning_perspective", "") == "tactical":
+        item = ITEMS["tactical-planning"]
     nav_section = "" if item.pinned else (item.section or "")
     state = {
         "section": item.section or "",
@@ -1973,14 +2029,23 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         "local_navigation": {},
         "breadcrumbs": [],
     }
-    if item.key == "dashboard":
+    if item.key == "index":
         return state
 
     breadcrumbs: list[dict[str, str | bool]] = [
-        {"label": gettext("Management area"), "url": reverse("management:dashboard")}
+        {"label": gettext("Management area"), "url": reverse("management:index")}
     ]
     if nav_section:
-        breadcrumbs.append({"label": SECTIONS[nav_section]})
+        breadcrumbs.append(
+            {
+                "label": SECTIONS[nav_section],
+                **(
+                    {"url": reverse(f"management:{nav_section}-overview")}
+                    if nav_section in OVERVIEW_SECTIONS and item.key != f"{nav_section}-overview"
+                    else {}
+                ),
+            }
+        )
 
     if item.area:
         area_label, area_url_name = AREAS[item.area]
@@ -2096,7 +2161,21 @@ for _release_route in (
 ):
     _route("management", _release_route, "releases", current_label=gettext_lazy("Releases"))
 
-for _acquisition_route in ("catalog-list", "catalog-create", "catalog-edit", "catalog-detail", "profile-create", "profile-edit", "upload", "version", "download", "template", "items", "item-edit", "resolve"):
+for _acquisition_route in (
+    "catalog-list",
+    "catalog-create",
+    "catalog-edit",
+    "catalog-detail",
+    "profile-create",
+    "profile-edit",
+    "upload",
+    "version",
+    "download",
+    "template",
+    "items",
+    "item-edit",
+    "resolve",
+):
     _route("management", f"acquisition-{_acquisition_route}", "acquisition-catalogs")
 
 _route("management", "acquisition-item-detail", "acquisition-items")
@@ -2105,3 +2184,37 @@ _route("management", "acquisition-execution-command", "acquisition-items")
 _route("management", "acquisition-items", "acquisition-items")
 
 _route("management", "acquisition-item-edit", "acquisition-items")
+
+_route("management", "planning-tactical-list", "tactical-planning")
+_route("management", "planning-tactical-detail", "tactical-planning", label_source="cycle.code")
+_route("management", "planning-strategy-detail", "planning", label_source="cycle.code")
+_route(
+    "management",
+    "planning-next-tactical",
+    "tactical-planning",
+    current_label=gettext_lazy("Create next tactical plan"),
+)
+
+for _tactical_route in (
+    "planning-tactical-list",
+    "planning-tactical-detail",
+    "planning-next-tactical",
+    "planning-tactical-create",
+    "planning-handover",
+    "planning-assessment-consolidate",
+    "planning-allocation-create",
+    "planning-allocation-edit",
+    "planning-value-list",
+    "planning-value-create",
+    "planning-value-detail",
+    "planning-value-edit",
+    "planning-value-command",
+    "planning-value-refer",
+    "planning-benefit-review",
+    "planning-action-projects",
+    "planning-action-project-create",
+):
+    if ("management", _tactical_route) in ROUTES:
+        ROUTES[("management", _tactical_route)] = replace(
+            ROUTES[("management", _tactical_route)], item="tactical-planning", local_item=""
+        )

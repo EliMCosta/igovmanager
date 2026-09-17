@@ -141,6 +141,8 @@ def html_requirements(namespace, name):
     if key not in MODULES:
         raise ImproperlyConfigured(gettext("Unknown module: {value0}").format(value0=f"{key}"))
     requirements = (key,)
+    if key == "tactical-planning":
+        requirements += ("planning-cycles",)
     if namespace == "compliance":
         requirements += ("compliance",)
     return requirements + HTML_EXTRA_REQUIREMENTS.get((namespace, name), ())

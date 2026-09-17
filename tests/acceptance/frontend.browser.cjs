@@ -273,9 +273,9 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.getByRole('heading', { name: 'Trabalho em andamento' })).toHaveCount(0);
         await expect(page.getByText('Minhas tarefas vencidas', { exact: true })).toHaveCount(0);
         await expect(page.getByText('Filas disponíveis', { exact: true })).toHaveCount(0);
-        await expect(page.locator('.dashboard-kpi')).toHaveCount(6);
+        await expect(page.locator('.dashboard-kpi')).toHaveCount(4);
         await page.goto('http://frontend.test/dashboard-planning.html');
-        await expect(page.getByRole('heading', { name: 'Planejamento de TIC e PDCA', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Estratégia de TI', exact: true })).toBeVisible();
         const planning = page.locator('[aria-labelledby="planning-overview-title"]');
         await expect(planning.locator('.metric-card')).toHaveCount(6);
         const prioritiesLink = planning.getByRole('link', { name: 'Autorizações pendentes', exact: true });
@@ -291,7 +291,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.keyboard.press('Enter');
         await expect(governance).toHaveAttribute('open', '');
         await expect(governance.getByRole('link')).toHaveText([
-          'Documentos direcionadores', 'Planejamento de TI', 'Decisões e supervisão', 'Organização',
+          'Visão geral', 'Documentos direcionadores', 'Estratégia de TI', 'Decisões e supervisão', 'Organização',
         ]);
         await expect(navigation.getByRole('link', { name: 'Visão da governança', exact: true })).toHaveCount(0);
         await page.keyboard.press('Tab');

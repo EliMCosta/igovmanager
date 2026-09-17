@@ -22,13 +22,13 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("health", {}, "/account/health/"),
         ("totp-setup", {}, "/account/mfa/setup/"),
         ("management:index", {}, "/manage/"),
-        ("management:dashboard", {}, "/manage/overview/"),
+        ("management:governance-overview", {}, "/manage/governance/overview/"),
         ("management:task-list", {}, "/manage/tasks/"),
         ("management:help", {}, "/manage/help/"),
         ("management:notification-list", {}, "/manage/notifications/"),
         ("management:unit-scope-select", {}, "/manage/scope/unit/"),
         ("management:guiding-document-list", {}, "/manage/governance/guiding-documents/"),
-        ("management:planning-list", {}, "/manage/governance/planning/"),
+        ("management:planning-list", {}, "/manage/governance/strategy/"),
         ("management:decision-list", {}, "/manage/governance/decisions/"),
         ("management:organization", {}, "/manage/governance/organization/"),
         ("management:architecture", {}, "/manage/management/architecture/"),
@@ -58,7 +58,7 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         (
             "management:planning-benefit-review",
             {"pk": PK},
-            f"/manage/governance/planning/benefits/{PK}/review/",
+            f"/manage/management/planning/benefits/{PK}/review/",
         ),
         ("management:planning-portfolio", {"pk": PK}, f"/manage/governance/planning/plans/{PK}/portfolio/"),
         ("management:export-create", {"format": "CSV"}, "/manage/operation/exports/create/CSV/"),
@@ -80,7 +80,7 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("task-pool-policy-list", {}, "/api/v1/tasks/pool-policies/"),
         ("project-list", {}, "/api/v1/portfolio/projects/"),
         ("architecture-elements-list", {}, "/api/v1/management/architecture/elements/"),
-        ("planning-solution-assessments-list", {}, "/api/v1/governance/planning/solution-assessments/"),
+        ("planning-solution-assessments-list", {}, "/api/v1/management/planning/solution-assessments/"),
         ("versions-list", {}, "/api/v1/management/versions/"),
         ("api-root", {}, "/api/v1/"),
         ("integrations:glpiconnection-list", {}, "/api/v1/settings/integrations/connections/"),
@@ -136,11 +136,11 @@ def test_obsolete_fixed_routes_are_not_registered(path):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("method", ["get", "head"])
-def test_manage_entry_redirect_preserves_query(client, user_factory, method):
+def test_manage_entry_redirects_to_tasks(client, user_factory, method):
     client.force_login(user_factory())
     response = getattr(client, method)("/manage/?tab=planning&filter=a%2Bb&filter=c")
     assert response.status_code == 302
-    assert response.url == "/manage/overview/?tab=planning&filter=a%2Bb&filter=c"
+    assert response.url == "/manage/tasks/"
 
 
 @pytest.mark.django_db
@@ -154,7 +154,7 @@ def test_manage_entry_requires_login_and_rejects_writes(client, user_factory):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/manage", "/manage/overview", "/manage/tasks"])
+@pytest.mark.parametrize("path", ["/manage", "/manage/governance/overview", "/manage/tasks"])
 def test_manage_canonical_slashes(client, path):
     response = client.get(path)
     assert response.status_code == 301

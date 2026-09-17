@@ -4,5 +4,5 @@
 {% block content %}
 <h1>{% translate "Module disabled" %}</h1>
 <p>{{ message }}</p>
-<a class="ui-button ui-button-primary" href="{% url 'management:dashboard' %}">{% translate "Back to overview" %}</a>
+<a class="ui-button ui-button-primary" href="{% url 'management:index' %}">{% translate "Return to the management area" %}</a>
 {% endblock %}

@@ -114,11 +114,11 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
     ]:
         select(client, scope_tree[selected] if selected else None)
         with CaptureQueriesContext(connection) as queries:
-            dashboard = client.get(reverse("management:dashboard"))
+            dashboard = client.get(reverse("management:portfolio-overview"))
         assert dashboard.status_code == 200
         assert next(
             item["value"]
-            for item in dashboard.context["domain_overview"][1]["items"]
+            for item in dashboard.context["domain_overview"][0]["items"]
             if item["label"] == "Serviços ativos"
         ) == len(expected)
         tree_reads = [
@@ -167,7 +167,7 @@ def test_compliance_uses_authorized_descendants_and_institutional_records(client
     assert not can_view_program(user, programs["institutional"])
     client.force_login(user)
     select(client, scope_tree["root"])
-    response = client.get(reverse("management:dashboard"))
+    response = client.get(reverse("management:management-overview"))
     assert response.context["charts"]["compliance"]["state"] == "empty"
 
     admin = user_factory(superuser=True)
@@ -307,8 +307,8 @@ def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_t
         (None, set(projects)),
     ]:
         select(client, scope_tree[selected] if selected else None)
-        dashboard = client.get(reverse("management:dashboard"))
-        portfolio = {item["label"]: item for item in dashboard.context["domain_overview"][1]["items"]}
+        dashboard = client.get(reverse("management:portfolio-overview"))
+        portfolio = {item["label"]: item for item in dashboard.context["domain_overview"][0]["items"]}
         assert portfolio["Projetos ativos"]["value"] == len(expected)
         assert portfolio["Projetos em atenção"]["value"] == len(expected)
         assert "work_summary" not in dashboard.context

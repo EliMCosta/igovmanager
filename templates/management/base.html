@@ -22,7 +22,7 @@
   <div class="management-shell">
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
-        <a class="sidebar-brand" href="{% url 'management:dashboard' %}">
+        <a class="sidebar-brand" href="{% url 'management:index' %}">
           <span class="brand-mark" aria-hidden="true">G</span>
           <span><strong>GovTIC</strong><small>{% translate "Management area" %}</small></span>
         </a>
@@ -32,10 +32,6 @@
       </div>
 
       <nav aria-label="{% translate "Management sections" %}">
-        <a {% management_nav_attrs 'dashboard' %} href="{% url 'management:dashboard' %}">
-          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#dashboard"></use></svg>
-          <span>{% translate "Overview" %}</span>
-        </a>
         {% for item in management_pinned %}
         <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>

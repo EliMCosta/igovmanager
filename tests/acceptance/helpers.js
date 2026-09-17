@@ -34,9 +34,9 @@ async function login(page, username, { totp = "" } = {}) {
 }
 
 async function expectManagementHome(page) {
-  await expect(page).toHaveURL(/\/manage\/overview\/$/);
+  await expect(page).toHaveURL(/\/manage\/tasks\/$/);
   await expect(
-    page.getByRole("heading", { name: "Visão geral", exact: true }),
+    page.getByRole("heading", { name: "Tarefas", exact: true }),
   ).toBeVisible();
 }
 

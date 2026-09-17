@@ -2,13 +2,13 @@
 {% load i18n %}
 {% load l10n static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
-{% block title %}{% translate "Overview" %}{% endblock %}
+{% block title %}{{ overview_label }} · {% translate "Overview" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{% translate "Management area" %}</span>
+    <span class="page-header-eyebrow">{{ overview_label }}</span>
     <h1>{% translate "Overview" %}</h1>
-    <p class="page-header-description">{% translate "Integrated health of ICT governance, management, portfolio and operation in its scope." %}</p>
+    <p class="page-header-description">{{ overview_description }}</p>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -19,21 +19,27 @@
   <span>{% translate "Updated" %} {{ generated_at|date:"SHORT_DATETIME_FORMAT" }}</span>
 </div>
 
-<nav data-context-tabs class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate "Overview tabs" %}">
-  <a class="ui-tab{% if tab == 'summary' %} active{% endif %}"{% if tab == 'summary' %} aria-current="page"{% endif %} href="?tab=summary">{% translate "Executive summary" %}</a>
-  <a class="ui-tab{% if tab == 'planning' %} active{% endif %}"{% if tab == 'planning' %} aria-current="page"{% endif %} href="?tab=planning">{% translate "Planning" %}</a>
-  <a class="ui-tab{% if tab == 'risks-contracts' %} active{% endif %}"{% if tab == 'risks-contracts' %} aria-current="page"{% endif %} href="?tab=risks-contracts">{% translate "Risks and contracts" %}</a>
-  {% if show_compliance_navigation %}<a class="ui-tab{% if tab == 'compliance' %} active{% endif %}"{% if tab == 'compliance' %} aria-current="page"{% endif %} href="?tab=compliance">{% translate "Compliance" %}</a>{% endif %}
-</nav>
-{% if tab == 'summary' %}
-  {% include "management/_dashboard_summary.html" %}
-{% elif tab == 'planning' %}
+{% include "management/_dashboard_summary.html" %}
+{% if overview_section == 'governance' or overview_section == 'management' %}
   {% include "management/_dashboard_planning.html" %}
-{% elif tab == 'risks-contracts' %}
-  {% include "management/_dashboard_risks_contracts.html" %}
-{% elif tab == 'compliance' %}
-  {% include "management/_dashboard_compliance.html" %}
 {% endif %}
+{% if overview_section == 'portfolio' %}{% include "management/_dashboard_renewals.html" %}{% endif %}
+{% if overview_section == 'management' and compliance_dashboard %}
+  <details class="panel mb-4">
+    <summary>{% translate "Compliance" %}</summary>
+    <div class="mt-4">{% include "management/_dashboard_compliance.html" %}</div>
+  </details>
+{% endif %}
+<section class="panel mb-4" aria-labelledby="group-work-title">
+  <div class="panel-heading"><h2 id="group-work-title">{{ overview_label }}</h2></div>
+  <ul class="grid grid-cols-12 gap-4">
+  {% for group in management_sidebar %}{% if group.key == overview_section %}
+    {% for item in group.items %}{% if not item.active %}
+      <li class="col-span-12 sm:col-span-6"><a href="{{ item.url }}">{{ item.label }}</a></li>
+    {% endif %}{% endfor %}
+  {% endif %}{% endfor %}
+  </ul>
+</section>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

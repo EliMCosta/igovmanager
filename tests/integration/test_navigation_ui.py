@@ -75,7 +75,7 @@ def _sidebar(body):
 @pytest.mark.parametrize(
     ("route_name", "current"),
     [
-        ("management:dashboard", None),
+        ("management:index", None),
         ("management:settings-overview", "page"),
         ("management:user-list", "location"),
         ("management:integration-list", "location"),
@@ -108,7 +108,7 @@ def test_settings_gear_links_to_overview_and_marks_current_section(route_name, c
 def test_settings_gear_hidden_without_permission():
     sidebar = _sidebar(
         _render_management_base(
-            "management:dashboard",
+            "management:index",
             extra={"show_settings_navigation": False},
         )
     )
@@ -238,11 +238,11 @@ def test_shared_layouts_declare_the_favicon():
     favicon = '<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">'
 
     assert favicon in render_to_string("base.html", {"request": _request_for("public:home")})
-    assert favicon in _render_management_base("management:dashboard")
+    assert favicon in _render_management_base("management:index")
 
 
 def test_management_scope_selection_submits_without_a_redundant_action_button():
-    body = _render_management_base("management:dashboard")
+    body = _render_management_base("management:index")
     start = body.index('<form class="management-scope-form"')
     form = body[start : body.index("</form>", start)]
 
@@ -285,11 +285,10 @@ def test_management_sidebar_keeps_parent_current_across_child_pages(route_name, 
 
 
 def test_management_sections_are_collapsible_and_keep_the_existing_order():
-    sidebar = _sidebar(_render_management_base("management:dashboard"))
+    sidebar = _sidebar(_render_management_base("management:index"))
     labels = (
-        ">Visão geral<",
         ">Tarefas<",
-        '<span class="sidebar-label">Governança</span>',
+        '<span class="sidebar-label">Governança e Estratégia</span>',
         '<span class="sidebar-label">Gestão</span>',
         '<span class="sidebar-label">Portfólio</span>',
         '<span class="sidebar-label">Operação</span>',
@@ -316,9 +315,9 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
         show_settings=False,
         pinned=pinned,
     )
-    assert [entry["label"] for entry in destinations[:2]] == ["Visão geral", "Tarefas"]
-    assert destinations[1]["section"] == ""
-    assert destinations[1]["url"] == reverse("management:task-list")
+    assert [entry["label"] for entry in destinations[:2]] == ["Tarefas", "Visão geral"]
+    assert destinations[0]["section"] == ""
+    assert destinations[0]["url"] == reverse("management:task-list")
 
 
 def test_task_pages_keep_tasks_pinned_and_leave_management_collapsed():
@@ -357,7 +356,7 @@ def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name
     assert "Objetivos estratégicos de TI" not in sidebar
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     breadcrumbs = _breadcrumbs(body)
-    assert "Planejamento de TI" in breadcrumbs
+    assert "Estratégia de TI" in breadcrumbs
     if route_name.startswith("management:objective"):
         assert "Objetivos estratégicos de TI" in breadcrumbs
 
@@ -419,7 +418,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
     )
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r'<summary>.*?<span class="sidebar-label">Governança</span></summary>',
+        r'<summary>.*?<span class="sidebar-label">Governança e Estratégia</span></summary>',
         sidebar,
     )
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
@@ -545,7 +544,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     )
 
     breadcrumbs = _breadcrumbs(body)
-    assert "<span>Operação</span>" in breadcrumbs
+    assert f'href="{reverse("management:operation-overview")}">Operação</a>' in breadcrumbs
     assert "Exportações e relatórios" in breadcrumbs
     assert "<span>Gestão</span>" not in breadcrumbs
     assert "Resultados" not in breadcrumbs
@@ -657,8 +656,8 @@ def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():
     )
     breadcrumbs = _breadcrumbs(body)
 
-    assert f'href="{reverse("management:dashboard")}">Área de gestão</a>' in breadcrumbs
-    assert "<span>Portfólio</span>" in breadcrumbs
+    assert f'href="{reverse("management:index")}">Área de gestão</a>' in breadcrumbs
+    assert f'href="{reverse("management:portfolio-overview")}">Portfólio</a>' in breadcrumbs
     assert f'href="{reverse("management:service-list")}">Serviços</a>' in breadcrumbs
     assert '<li aria-current="page">\n        <span>Rede corporativa</span>' in breadcrumbs
 
@@ -1034,13 +1033,14 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
 )
 def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
     sidebar = _sidebar(_render_management_base(route))
-    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split("</details>", 1)[
-        0
-    ]
+    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança e Estratégia</span>') :].split(
+        "</details>", 1
+    )[0]
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
+        "Visão geral",
         "Documentos direcionadores",
-        "Planejamento de TI",
+        "Estratégia de TI",
         "Decisões e supervisão",
         "Organização",
     ]

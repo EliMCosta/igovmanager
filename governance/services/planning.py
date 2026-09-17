@@ -87,6 +87,7 @@ from governance.models import (
     PlanningTeamRole,
     PlanningVisibility,
     _add_months,
+    planning_period_end,
 )
 from governance.services import pdca
 from governance.services.files import inspect_safe_pdf
@@ -1326,10 +1327,17 @@ def plan_payload(
         PlanningAction.objects.filter(plan_revision=revision)
         .select_related("goal", "owner", "annex")
         .prefetch_related(
-            "needs", "services", "processes", "contracts", "governance_risks", "linked_indicators",
+            "needs",
+            "services",
+            "processes",
+            "contracts",
+            "governance_risks",
+            "linked_indicators",
             Prefetch(
                 "acquisition_items",
-                queryset=AcquisitionItem.objects.select_related("original_item__version__catalog").order_by("pk"),
+                queryset=AcquisitionItem.objects.select_related("original_item__version__catalog").order_by(
+                    "pk"
+                ),
             ),
         ),
         public=public,
@@ -2985,7 +2993,7 @@ def _retarget_dependent_pdti(
                         "A new review of the IT strategic plan has been approved. Review the strategic alignment and re-submit the draft of the IT tactical plan."
                     )
                 ),
-                link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
+                link=_planning_cycle_link(revision.plan.cycle_id, "actions", revision=pdti_revision),
                 severity=NotificationSeverity.WARNING,
             )
             record_transition(
@@ -3145,7 +3153,7 @@ def _retarget_dependent_pdti(
                     "The approval of a new revision of the IT strategic plan has invalidated the alignment of the current IT tactical plan."
                 )
             ),
-            link=_planning_cycle_link(revision.plan.cycle_id, "strategy", revision=revision),
+            link=reverse("management:planning-tactical-detail", args=[pdti.pk]),
             severity=NotificationSeverity.WARNING,
         )
 
@@ -4213,6 +4221,28 @@ def _clone_plan_contents(
                 )
         objective_map[item.pk] = cloned
     indicator_map = {}
+    strategic_action_map = {}
+    if (
+        source.strategic_plan_revision_id != target.strategic_plan_revision_id
+        and target.strategic_plan_revision_id
+    ):
+        # A tactical revision can resume after its authorizing strategy was superseded.
+        for model, identity, mapping in (
+            (ICTStrategicObjectiveVersion, "objective_id", objective_map),
+            (PlanningIndicatorCommitment, "indicator_id", indicator_map),
+        ):
+            replacements = {
+                getattr(item, identity): item
+                for item in model.objects.filter(plan_revision=target.strategic_plan_revision)
+            }
+            for item in model.objects.filter(plan_revision=source.strategic_plan_revision):
+                if replacement := replacements.get(getattr(item, identity)):
+                    mapping[item.pk] = replacement
+        for action in PlanningAction.objects.filter(plan_revision=target.strategic_plan_revision):
+            predecessor = action.predecessor_action
+            while predecessor:
+                strategic_action_map[predecessor.pk] = action.pk
+                predecessor = predecessor.predecessor_action
     for item in PlanningIndicatorCommitment.objects.filter(plan_revision=source):
         cloned_objective = objective_map.get(item.objective_id)
         indicator_map[item.pk] = _clone_row(
@@ -4245,6 +4275,7 @@ def _clone_plan_contents(
             plan_revision_id=target.pk,
             goal_id=goal_map[item.goal_id].pk,
             predecessor_action_id=item.pk,
+            strategic_action_id=strategic_action_map.get(item.strategic_action_id, item.strategic_action_id),
             annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
         )
         action.needs.set(
@@ -4348,6 +4379,166 @@ def _clone_plan_contents(
         )
 
 
+def plan_revision_source(plan):
+    if plan.current_revision_id:
+        return plan.current_revision
+    if plan.kind == ICTPlanKind.PDTI:
+        return plan.revisions.filter(state=ICTPlanRevisionState.SUPERSEDED).order_by("-revision").first()
+    return None
+
+
+def plan_revision_defaults(plan, *, start_date=None):
+    """Editable creation defaults shared by forms, API commands and domain writes."""
+    source = plan_revision_source(plan)
+    interval = min(12, plan.cycle.template.maximum_review_interval_months)
+    if source:
+        values = {
+            name: getattr(source, name)
+            for name in (
+                "start_date",
+                "end_date",
+                "presentation",
+                "introduction",
+                "terms_and_abbreviations",
+                "narrative_visibility",
+                "no_personnel_reason",
+                "no_budget_reason",
+                "strategic_plan_revision",
+            )
+        }
+        values["next_review"] = source.next_review
+        if plan.kind == ICTPlanKind.PDTI and not plan.current_revision_id:
+            values["strategic_plan_revision"] = ICTPlanRevision.objects.filter(
+                plan__cycle=plan.cycle, plan__kind=ICTPlanKind.PETI, state=ICTPlanRevisionState.APPROVED
+            ).first()
+        return values
+    strategic = (
+        ICTPlanRevision.objects.filter(
+            plan__cycle=plan.cycle,
+            plan__kind=ICTPlanKind.PETI,
+            state=ICTPlanRevisionState.APPROVED,
+        ).first()
+        if plan.kind == ICTPlanKind.PDTI
+        else None
+    )
+    start = start_date or (
+        max(timezone.localdate(), strategic.start_date) if strategic else timezone.localdate()
+    )
+    end = planning_period_end(start, 12 if plan.kind == ICTPlanKind.PDTI else 60)
+    values = {"start_date": start, "end_date": end, "next_review": min(_add_months(start, interval), end)}
+    if strategic:
+        values["strategic_plan_revision"] = strategic
+    return values
+
+
+@transaction.atomic
+def create_plan_revision(plan, actor, **values):
+    from governance.services import architecture
+
+    architecture.lock()
+    # Advisory lock precedes cycle and plan locks, including nested content copies.
+    cycle = PlanningCycle.objects.select_for_update().get(pk=plan.cycle_id)
+    ensure_cycle_manager(actor, cycle, action="create")
+    plan = (
+        ICTPlan.objects.select_for_update(of=("self",))
+        .select_related("current_revision", "cycle__template")
+        .get(pk=plan.pk)
+    )
+    if plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).exists():
+        raise ValidationError(gettext("This plan already has a revision in progress."))
+    allowed = {
+        "semver",
+        "foundation",
+        "start_date",
+        "end_date",
+        "next_review",
+        "strategic_plan_revision",
+        "presentation",
+        "introduction",
+        "terms_and_abbreviations",
+        "narrative_visibility",
+        "no_personnel_reason",
+        "no_budget_reason",
+    }
+    if set(values) - allowed:
+        raise ValidationError(gettext("Unsupported revision fields."))
+    defaults = plan_revision_defaults(plan, start_date=values.get("start_date"))
+    defaults.update(values)
+    if "end_date" in values and "next_review" not in values:
+        defaults["next_review"] = min(defaults["next_review"], values["end_date"])
+    defaults["foundation"] = defaults.get("foundation") or cycle.current_foundation
+    source = plan_revision_source(plan)
+    revision = ICTPlanRevision(
+        plan=plan,
+        predecessor=source,
+        revision=(plan.revisions.order_by("-revision").values_list("revision", flat=True).first() or 0) + 1,
+        created_by=actor,
+        **defaults,
+    )
+    revision.save()
+    if source and source.origin == ICTPlanOrigin.NATIVE:
+        needs = PlanningNeed.objects.filter(campaign__foundation=revision.foundation)
+        _clone_plan_contents(source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs})
+    record_transition(revision, actor, "PLANNING_PLAN_REVISE")
+    return revision
+
+
+def next_tactical_defaults(plan):
+    if (
+        plan.kind != ICTPlanKind.PDTI
+        or not plan.current_revision_id
+        or plan.current_revision.state != ICTPlanRevisionState.APPROVED
+    ):
+        raise ValidationError(gettext("Select an approved tactical plan to create the next period."))
+    start = plan.current_revision.end_date + timedelta(days=1)
+    end = planning_period_end(start, 12)
+    return {
+        "code": f"{plan.cycle.code}-PDTI-{start.year}",
+        "title": f"{plan.cycle.title} — {start.year}",
+        "start_date": start,
+        "end_date": end,
+        "next_review": min(
+            _add_months(start, min(12, plan.cycle.template.maximum_review_interval_months)), end
+        ),
+    }
+
+
+@transaction.atomic
+def create_next_tactical_plan(plan, actor, *, code, title, start_date=None, end_date=None, next_review=None):
+    from governance.services import architecture
+    from governance.services.planning_assurance import create_tactical_plan
+
+    architecture.lock()
+    cycle = PlanningCycle.objects.select_for_update().get(pk=plan.cycle_id)
+    ensure_cycle_manager(actor, cycle, action="create")
+    plan = (
+        ICTPlan.objects.select_for_update(of=("self",))
+        .select_related("current_revision", "cycle")
+        .get(pk=plan.pk)
+    )
+    defaults = next_tactical_defaults(plan)
+    source = plan.current_revision
+    start = start_date or defaults["start_date"]
+    end = end_date or planning_period_end(start, 12)
+    if start <= source.end_date:
+        raise ValidationError(
+            {"start_date": gettext("The next tactical period must start after this plan ends.")}
+        )
+    target = create_tactical_plan(actor, cycle, code, title, plan.approval_body or cycle.final_body)
+    revision = create_plan_revision(
+        target,
+        actor,
+        start_date=start,
+        end_date=end,
+        next_review=next_review
+        or min(_add_months(start, min(12, cycle.template.maximum_review_interval_months)), end),
+        presentation=source.presentation,
+        introduction=source.introduction,
+    )
+    record_transition(target, actor, "PLANNING_NEXT_TACTICAL", metadata={"source_plan_id": str(plan.pk)})
+    return revision
+
+
 @transaction.atomic
 def clone_annual_cycle(
     cycle: PlanningCycle,
@@ -4355,7 +4546,11 @@ def clone_annual_cycle(
     *,
     campaign_starts_on=None,
     campaign_ends_on=None,
+    coordinated=False,
 ) -> tuple[PlanningFoundationRevision, list[ICTPlanRevision]]:
+    from governance.services import architecture
+
+    architecture.lock()
     cycle = (
         PlanningCycle.objects.select_for_update(of=("self",))
         .select_related(
@@ -4401,7 +4596,11 @@ def clone_annual_cycle(
     }
     revisions = []
     plans = list(cycle.plans.select_related("current_revision").order_by("kind"))
+    if not coordinated:
+        plans = [p for p in plans if p.kind in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}]
     for plan in plans:
+        if plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).exists():
+            raise ValidationError(gettext("This plan already has a revision in progress."))
         predecessor = plan.current_revision
         if predecessor is None or predecessor.origin == ICTPlanOrigin.LEGACY:
             continue
@@ -4409,7 +4608,7 @@ def clone_annual_cycle(
             predecessor.end_date,
             _add_months(
                 predecessor.next_review,
-                cycle.template.maximum_review_interval_months,
+                min(12, cycle.template.maximum_review_interval_months),
             ),
         )
         revision = ICTPlanRevision.objects.create(

@@ -444,7 +444,12 @@ def profile(request, pk):
     form_class = forms.modelform_factory(
         m.PlanningTemplate,
         form=StyledModelForm,
-        fields=["require_solution_appraisal", "require_resource_envelopes"],
+        fields=[
+            "require_solution_appraisal",
+            "require_resource_envelopes",
+            "minimum_pdti_months",
+            "maximum_review_interval_months",
+        ],
     )
     form = form_class(request.POST or None, instance=template)
     form.fields["require_solution_appraisal"].help_text = _(

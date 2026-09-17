@@ -118,17 +118,17 @@ for architecture_route, architecture_view, architecture_basename in (
         "architecture-transitions",
     ),
     (
-        "governance/planning/solution-assessments",
+        "management/planning/solution-assessments",
         architecture_api.PlanningSolutionAssessmentViewSet,
         "planning-solution-assessments",
     ),
     (
-        "governance/planning/procurement-allocations",
+        "management/planning/procurement-allocations",
         architecture_api.PlanningProcurementAllocationViewSet,
         "planning-procurement-allocations",
     ),
     (
-        "governance/planning/operational-handovers",
+        "management/planning/operational-handovers",
         architecture_api.PlanningOperationalHandoverViewSet,
         "planning-operational-handovers",
     ),
@@ -136,7 +136,7 @@ for architecture_route, architecture_view, architecture_basename in (
     router.register(architecture_route, architecture_view, basename=architecture_basename)
 
 for resource, viewset in VALUE_VIEWSETS.items():
-    router.register(f"governance/planning/value/{resource}", viewset, basename=f"planning-value-{resource}")
+    router.register(f"management/planning/value/{resource}", viewset, basename=f"planning-value-{resource}")
 
 
 for resource, viewset in VIEWSETS.items():
@@ -218,15 +218,15 @@ router.register(
     ICTPlanRevisionViewSet,
 )
 router.register("governance/planning/needs", PlanningNeedViewSet)
-router.register("governance/planning/ict-objectives", ICTStrategicObjectiveViewSet)
+router.register("governance/strategy/ict-objectives", ICTStrategicObjectiveViewSet)
 router.register("governance/planning/actions", PlanningActionViewSet)
-router.register("governance/planning/themes", PlanningStrategicThemeViewSet)
+router.register("governance/strategy/themes", PlanningStrategicThemeViewSet)
 router.register(
-    "governance/planning/ict-objective-versions",
+    "governance/strategy/ict-objective-versions",
     ICTStrategicObjectiveVersionViewSet,
 )
 router.register(
-    "governance/planning/objective-alignments",
+    "governance/strategy/objective-alignments",
     ICTObjectiveAlignmentViewSet,
 )
 router.register(

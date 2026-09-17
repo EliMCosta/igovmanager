@@ -37,6 +37,22 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path("management/planning/", planning.planning_tactical_list, name="planning-tactical-list"),
+    path(
+        "governance/strategy/plans/<uuid:plan_pk>/",
+        planning.planning_strategy_detail,
+        name="planning-strategy-detail",
+    ),
+    path(
+        "management/planning/plans/<uuid:plan_pk>/",
+        planning.planning_tactical_detail,
+        name="planning-tactical-detail",
+    ),
+    path(
+        "management/planning/plans/<uuid:plan_pk>/next/",
+        planning.planning_next_tactical,
+        name="planning-next-tactical",
+    ),
     path("", overview.index, name="index"),
     path("portfolio/process-cycles/start/", bpm_views.launch, name="bpm-launch"),
     path("portfolio/process-models/<uuid:pk>/context/", bpm_views.element_link, name="bpm-element-link"),
@@ -48,12 +64,12 @@ urlpatterns = [
     path("portfolio/process-models/<uuid:pk>/", bpm_views.model, name="bpm-model"),
     path("portfolio/process-models/<uuid:pk>/data/", bpm_views.model_data, name="bpm-model-data"),
     path(
-        "governance/planning/cycles/<uuid:pk>/tactical/",
+        "management/planning/cycles/<uuid:pk>/tactical/",
         planning_assurance_views.tactical,
         name="planning-tactical-create",
     ),
     path(
-        "governance/planning/actions/<uuid:pk>/handover/",
+        "management/planning/actions/<uuid:pk>/handover/",
         planning_assurance_views.handover,
         name="planning-handover",
     ),
@@ -73,7 +89,7 @@ urlpatterns = [
         name="planning-assessment-edit",
     ),
     path(
-        "governance/planning/assessments/<uuid:pk>/consolidate/",
+        "management/planning/assessments/<uuid:pk>/consolidate/",
         planning_assurance_views.consolidate,
         name="planning-assessment-consolidate",
     ),
@@ -83,12 +99,12 @@ urlpatterns = [
         name="planning-authority",
     ),
     path(
-        "governance/planning/procurements/<uuid:procurement_pk>/allocations/create/",
+        "management/planning/procurements/<uuid:procurement_pk>/allocations/create/",
         planning_assurance_views.allocation,
         name="planning-allocation-create",
     ),
     path(
-        "governance/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/",
+        "management/planning/procurements/<uuid:procurement_pk>/allocations/<uuid:pk>/",
         planning_assurance_views.allocation,
         name="planning-allocation-edit",
     ),
@@ -118,34 +134,34 @@ urlpatterns = [
         architecture_views.command,
         name="architecture-command",
     ),
-    path("governance/planning/value/<str:kind>/", planning_value_views.workspace, name="planning-value-list"),
+    path("management/planning/value/<str:kind>/", planning_value_views.workspace, name="planning-value-list"),
     path(
-        "governance/planning/value/<str:kind>/create/",
+        "management/planning/value/<str:kind>/create/",
         planning_value_views.edit,
         name="planning-value-create",
     ),
     path(
-        "governance/planning/value/<str:kind>/<uuid:pk>/",
+        "management/planning/value/<str:kind>/<uuid:pk>/",
         planning_value_views.detail,
         name="planning-value-detail",
     ),
     path(
-        "governance/planning/value/<str:kind>/<uuid:pk>/edit/",
+        "management/planning/value/<str:kind>/<uuid:pk>/edit/",
         planning_value_views.edit,
         name="planning-value-edit",
     ),
     path(
-        "governance/planning/demands/<uuid:pk>/<str:operation>/",
+        "management/planning/demands/<uuid:pk>/<str:operation>/",
         planning_value_views.command,
         name="planning-value-command",
     ),
     path(
-        "governance/planning/referrals/<str:kind>/<uuid:pk>/",
+        "management/planning/referrals/<str:kind>/<uuid:pk>/",
         planning_value_views.refer,
         name="planning-value-refer",
     ),
     path(
-        "governance/planning/benefits/<uuid:pk>/review/",
+        "management/planning/benefits/<uuid:pk>/review/",
         planning_value_views.benefit_review,
         name="planning-benefit-review",
     ),
@@ -352,16 +368,20 @@ urlpatterns = [
         name="planning-need-disposition",
     ),
     path(
-        "governance/planning/actions/<uuid:pk>/projects/",
+        "management/planning/actions/<uuid:pk>/projects/",
         work_views.planning_action_projects,
         name="planning-action-projects",
     ),
     path(
-        "governance/planning/actions/<uuid:pk>/projects/create/",
+        "management/planning/actions/<uuid:pk>/projects/create/",
         work_views.planning_action_project_create,
         name="planning-action-project-create",
     ),
-    path("overview/", overview.dashboard, name="dashboard"),
+    path("governance/overview/", overview.group_overview, {"section": "governance"}, name="governance-overview"),
+    path("management/overview/", overview.group_overview, {"section": "management"}, name="management-overview"),
+    path("portfolio/overview/", overview.group_overview, {"section": "portfolio"}, name="portfolio-overview"),
+    path("operation/overview/", overview.group_overview, {"section": "operation"}, name="operation-overview"),
+
     path("help/", overview.help_center, name="help"),
     path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select"),
     path("tasks/", work_views.task_list, name="task-list"),
@@ -538,7 +558,7 @@ urlpatterns = [
         contracts.contract_review_reassign,
         name="contract-review-reassign",
     ),
-    path("governance/planning/", planning.planning_list, name="planning-list"),
+    path("governance/strategy/", planning.planning_list, name="planning-list"),
     path(
         "governance/planning/create/",
         planning.planning_cycle_edit,
@@ -600,17 +620,17 @@ urlpatterns = [
         name="planning-indicator-commitment-sync",
     ),
     path(
-        "governance/planning/ict-objectives/<uuid:objective_pk>/alignments/create/",
+        "governance/strategy/ict-objectives/<uuid:objective_pk>/alignments/create/",
         planning.planning_ict_alignment_edit,
         name="planning-ict-alignment-create",
     ),
     path(
-        "governance/planning/ict-objectives/<uuid:objective_pk>/alignments/<uuid:pk>/edit/",
+        "governance/strategy/ict-objectives/<uuid:objective_pk>/alignments/<uuid:pk>/edit/",
         planning.planning_ict_alignment_edit,
         name="planning-ict-alignment-edit",
     ),
     path(
-        "governance/planning/objective-alignments/<uuid:pk>/delete/",
+        "governance/strategy/objective-alignments/<uuid:pk>/delete/",
         planning.planning_ict_alignment_delete,
         name="planning-ict-alignment-delete",
     ),
@@ -730,12 +750,12 @@ urlpatterns = [
         name="planning-monitoring-decide",
     ),
     path(
-        "governance/planning/ict-objectives/",
+        "governance/strategy/ict-objectives/",
         strategy.objective_list,
         name="objective-list",
     ),
     path(
-        "governance/planning/ict-objectives/<uuid:pk>/",
+        "governance/strategy/ict-objectives/<uuid:pk>/",
         strategy.objective_detail,
         name="objective-detail",
     ),
@@ -1252,15 +1272,29 @@ urlpatterns += [
     path("acquisition-catalogs/new/", acquisitions.catalog_edit, name="acquisition-catalog-create"),
     path("acquisition-catalogs/template/", acquisitions.template, name="acquisition-template"),
     path("acquisition-catalogs/profiles/new/", acquisitions.profile_edit, name="acquisition-profile-create"),
-    path("acquisition-catalogs/profiles/<uuid:pk>/edit/", acquisitions.profile_edit, name="acquisition-profile-edit"),
+    path(
+        "acquisition-catalogs/profiles/<uuid:pk>/edit/",
+        acquisitions.profile_edit,
+        name="acquisition-profile-edit",
+    ),
     path("acquisition-catalogs/<uuid:pk>/", acquisitions.catalog_detail, name="acquisition-catalog-detail"),
     path("acquisition-catalogs/<uuid:pk>/edit/", acquisitions.catalog_edit, name="acquisition-catalog-edit"),
     path("acquisition-catalogs/<uuid:pk>/upload/", acquisitions.upload, name="acquisition-upload"),
     path("acquisition-catalogs/versions/<uuid:pk>/", acquisitions.version_detail, name="acquisition-version"),
-    path("acquisition-catalogs/versions/<uuid:pk>/download/", acquisitions.download, name="acquisition-download"),
-    path("acquisition-catalogs/versions/<uuid:pk>/resolve/", acquisitions.resolve, name="acquisition-resolve"),
+    path(
+        "acquisition-catalogs/versions/<uuid:pk>/download/",
+        acquisitions.download,
+        name="acquisition-download",
+    ),
+    path(
+        "acquisition-catalogs/versions/<uuid:pk>/resolve/", acquisitions.resolve, name="acquisition-resolve"
+    ),
     path("acquisition-items/<uuid:pk>/", acquisitions.item_detail, name="acquisition-item-detail"),
-    path("acquisition-items/<uuid:pk>/<str:operation>/record/", acquisitions.execution_command, name="acquisition-execution-command"),
+    path(
+        "acquisition-items/<uuid:pk>/<str:operation>/record/",
+        acquisitions.execution_command,
+        name="acquisition-execution-command",
+    ),
     path("acquisition-items/", acquisitions.items, name="acquisition-items"),
     path("acquisition-items/new/", acquisitions.item_edit, name="acquisition-item-edit"),
     path("acquisition-items/<uuid:pk>/edit/", acquisitions.item_edit, name="acquisition-item-edit"),

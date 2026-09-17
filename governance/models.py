@@ -1499,7 +1499,7 @@ class PlanningTemplate(TimeStampedUUIDModel):
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     is_default = models.BooleanField(default=False, verbose_name=gettext_lazy("Is default"))
     minimum_pdti_months = models.PositiveSmallIntegerField(
-        default=24, verbose_name=gettext_lazy("Minimum pdti months")
+        null=True, blank=True, default=None, verbose_name=gettext_lazy("Minimum pdti months")
     )
     maximum_review_interval_months = models.PositiveSmallIntegerField(
         default=12, verbose_name=gettext_lazy("Maximum review interval months")
@@ -1519,7 +1519,7 @@ class PlanningTemplate(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
-        if not self.minimum_pdti_months:
+        if self.minimum_pdti_months is not None and not self.minimum_pdti_months:
             raise ValidationError({"minimum_pdti_months": gettext("The minimum duration shall be positive.")})
         if not self.maximum_review_interval_months:
             raise ValidationError(
@@ -1607,7 +1607,7 @@ class PlanningCycle(TimeStampedUUIDModel):
     mode = models.CharField(
         max_length=16,
         choices=PlanningMode.choices,
-        default=PlanningMode.CONSOLIDATED,
+        default=PlanningMode.SEPARATE,
         verbose_name=gettext_lazy("Modality"),
     )
     scope = models.CharField(
@@ -2759,6 +2759,12 @@ def _add_months(value: date, months: int) -> date:
     return date(year, month, min(value.day, monthrange(year, month)[1]))
 
 
+def planning_period_end(start, months):
+    anniversary = _add_months(start, months)
+    # A missing anniversary (e.g. 29 February) includes the last day of that month.
+    return anniversary if anniversary.day < start.day else anniversary - timedelta(days=1)
+
+
 class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     semver = version_field()
     semver_scope = ("plan_id",)
@@ -2922,6 +2928,10 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 {"end_date": gettext("The end of the term of validity shall not precede the beginning.")}
             )
         if self.next_review and self.start_date:
+            if self.next_review < self.start_date:
+                raise ValidationError(
+                    {"next_review": gettext("The review cannot take place before the plan starts.")}
+                )
             review_base = self.predecessor.next_review if self.predecessor_id else self.start_date
             maximum_review = _add_months(review_base, self.plan.cycle.template.maximum_review_interval_months)
             if self.next_review > maximum_review:
@@ -2932,11 +2942,12 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                         )
                     }
                 )
-            if self.next_review > self.end_date:
+            if self.end_date and self.next_review > self.end_date:
                 raise ValidationError({"next_review": gettext("The review cannot take place after expiry.")})
         if self.plan.kind == ICTPlanKind.PDTI and self.start_date and self.end_date:
-            minimum_end = _add_months(self.start_date, self.plan.cycle.template.minimum_pdti_months)
-            if self.end_date < minimum_end:
+            minimum = self.plan.cycle.template.minimum_pdti_months
+            minimum_end = planning_period_end(self.start_date, minimum) if minimum else None
+            if minimum_end and self.end_date < minimum_end:
                 raise ValidationError(
                     {
                         "end_date": gettext(
@@ -2962,7 +2973,11 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 raise ValidationError(
                     {"strategic_plan_revision": gettext("The linked IT strategic plan shall be approved.")}
                 )
-            if self.start_date < strategic.start_date or self.end_date > strategic.end_date:
+            if (
+                self.start_date
+                and self.end_date
+                and (self.start_date < strategic.start_date or self.end_date > strategic.end_date)
+            ):
                 raise ValidationError(
                     {
                         "end_date": gettext(

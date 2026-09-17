@@ -634,7 +634,7 @@ def test_release_relations_respect_module_availability(disabled, object_type):
 
     from core.module_access import ModuleAvailability
 
-    request = RequestFactory().get("/manage/overview/")
+    request = RequestFactory().get("/manage/governance/overview/")
     request.user = object()
     request.module_availability = ModuleAvailability(["releases"] if disabled else [])
     obj = SimpleNamespace(pk="record-id", _meta=SimpleNamespace(label_lower=object_type))
@@ -1060,3 +1060,26 @@ def test_url_only_version_is_reference_only(release_actor, release_reviewer, uni
     assert approve_version(actor=release_reviewer, version=version).state == "READY"
     with pytest.raises(ValidationError, match="uploaded, verified"):
         check_artifact(version, actor=release_actor, automatic=True)
+
+
+def test_version_comparison_keeps_selected_version(release_setup, client):
+    from django.urls import reverse
+
+    from tests.support.frontend import Elements
+
+    setup = release_setup
+    version = create_version(
+        actor=setup["actor"], target=setup["new"].target, label="3.0.0", origin=setup["new"]
+    )
+    client.force_login(setup["actor"])
+    url = reverse("management:release-record", args=["versions", version.pk])
+    initial = client.get(url)
+    assert initial.status_code == 200
+    # Choose a non-default option; a reload must not silently reset it to the first.
+    other = list(initial.context["comparison_choices"])[-1]
+    response = client.get(url, {"other": str(other.pk)})
+    assert response.status_code == 200
+    assert response.context["compared"].pk == other.pk
+    html = response.content.decode().split('id="compare-version"', 1)[1].split("</select>", 1)[0]
+    selected = [attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs]
+    assert selected == [str(other.pk)]

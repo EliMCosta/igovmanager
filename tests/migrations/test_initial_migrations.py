@@ -64,7 +64,7 @@ def test_clean_install_seeds_catalogs_and_can_be_reapplied():
 
         template = PlanningTemplate.objects.get()
         assert template.code == "SISP" and template.active and template.is_default
-        assert template.minimum_pdti_months == 24
+        assert template.minimum_pdti_months is None
         assert template.maximum_review_interval_months == 12
         policy = RiskPolicy.objects.get()
         assert policy.version == 1 and policy.state == "APPROVED"

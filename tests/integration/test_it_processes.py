@@ -357,7 +357,10 @@ def test_process_api_enforces_cross_unit_write_scope_and_preserves_hidden_edges(
         "services": [str(service.pk)],
     }
     client.force_login(architect)
-    assert client.post("/api/v1/portfolio/processes/", payload, content_type="application/json").status_code == 403
+    assert (
+        client.post("/api/v1/portfolio/processes/", payload, content_type="application/json").status_code
+        == 403
+    )
 
     other_assignment = RoleAssignment.objects.create(
         user=architect,
@@ -424,12 +427,13 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     expected_navigation_order = (
         ">Visão geral<",
         ">Tarefas<",
-        '<span class="sidebar-label">Governança</span>',
+        '<span class="sidebar-label">Governança e Estratégia</span>',
         ">Documentos direcionadores<",
-        ">Planejamento de TI<",
+        ">Estratégia de TI<",
         ">Decisões e supervisão<",
         ">Organização<",
         '<span class="sidebar-label">Gestão</span>',
+        ">Planejamento tático<",
         ">Riscos<",
         ">Indicadores e IMR<",
         ">Mudanças<",
@@ -770,7 +774,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert "Processo reservado TIC" not in objective_content
     assert "Processo reservado TIC" not in risk_content
 
-    objective_api = client.get(f"/api/v1/governance/planning/ict-objectives/{objective.pk}/")
+    objective_api = client.get(f"/api/v1/governance/strategy/ict-objectives/{objective.pk}/")
     removed_objective_api = client.get(f"/api/v1/governance/objectives/{objective.pk}/")
     risk_api = client.get(f"/api/v1/management/risks/{risk.pk}/")
     assert objective_api.status_code == 200

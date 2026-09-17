@@ -1,0 +1,564 @@
+from datetime import date
+from importlib import import_module
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from governance.models import ICTPlanRevision, PlanningCycle, PlanningTemplate
+from governance.services.planning import (
+    create_next_tactical_plan,
+    create_plan_revision,
+    plan_revision_defaults,
+)
+from governance.services.planning_workspace import cycle_url
+from tests.support.planning import _approved_foundation, _cycle
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def separate_case(user_factory, unit):
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    manager.set_unusable_password()
+    manager.save(update_fields=["password"])
+    cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver)
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    cycle.refresh_from_db()
+    return manager, cycle, foundation
+
+
+def strategy_for(case):
+    manager, cycle, foundation = case
+    plan = cycle.plans.get(kind="PETI")
+    revision = create_plan_revision(
+        plan, manager, start_date=date(2026, 1, 1), presentation="Strategy", introduction="Direction"
+    )
+    # Focus these tests on lifecycle/date behavior; approval gates have their own integration suite.
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    plan.current_revision = revision
+    plan.save()
+    revision.refresh_from_db()
+    return revision
+
+
+def test_defaults_use_calendar_years_and_optional_policy(separate_case):
+    manager, cycle, _ = separate_case
+    assert PlanningCycle().mode == "SEPARATE"
+    assert PlanningTemplate().minimum_pdti_months is None
+    plan = cycle.plans.get(kind="PETI")
+    defaults = plan_revision_defaults(plan, start_date=date(2024, 2, 29))
+    assert defaults["end_date"] == date(2029, 2, 28)
+    assert defaults["next_review"] == date(2025, 2, 28)
+    strategy = strategy_for(separate_case)
+    assert strategy.end_date == date(2030, 12, 31)
+    tactical = cycle.plans.get(kind="PDTI")
+    defaults = plan_revision_defaults(tactical, start_date=date(2028, 1, 1))
+    assert defaults["end_date"] == date(2028, 12, 31)
+    assert defaults["strategic_plan_revision"] == strategy
+
+
+def test_api_and_web_share_creation_defaults(client, separate_case):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    client.force_login(manager)
+    form = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).context["form"]
+    api = APIClient()
+    api.force_authenticate(manager)
+    result = api.post(
+        reverse("ictplanrevision-list"),
+        {
+            "plan": str(plan.pk),
+            "semver": "0.1.0-alpha.1",
+            "presentation": "Annual delivery",
+            "introduction": "Actions",
+        },
+        format="json",
+    )
+    assert result.status_code == 201, result.data
+    assert result.data["start_date"] == form.initial["start_date"].isoformat()
+    assert result.data["end_date"] == form.initial["end_date"].isoformat()
+    duplicate = api.post(
+        reverse("ictplanrevision-list"),
+        {
+            "plan": str(plan.pk),
+            "semver": "0.1.0-alpha.1",
+            "presentation": "Duplicate",
+            "introduction": "Actions",
+        },
+        format="json",
+    )
+    assert duplicate.status_code == 400
+
+
+def test_next_period_keeps_previous_identity_and_requires_strategy_horizon(separate_case):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    first = create_plan_revision(
+        plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
+    )
+    ICTPlanRevision.objects.filter(pk=first.pk).update(state="APPROVED")
+    plan.current_revision = first
+    plan.save()
+    second = create_next_tactical_plan(plan, manager, code="PDTI-2027", title="Delivery 2027")
+    assert second.plan_id != first.plan_id
+    assert second.start_date == date(2027, 1, 1)
+    assert second.end_date == date(2027, 12, 31)
+    plan.refresh_from_db()
+    assert plan.current_revision_id == first.pk
+    count = cycle.plans.count()
+    with pytest.raises(ValidationError):
+        create_next_tactical_plan(
+            plan, manager, code="PDTI-2031", title="Outside strategy", start_date=date(2031, 1, 1)
+        )
+    assert cycle.plans.count() == count
+    with pytest.raises(ValidationError):
+        create_next_tactical_plan(plan, manager, code="PDTI-2027", title="Duplicate")
+
+
+def test_custom_minimum_and_on_demand_revision(separate_case):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    cycle.template.minimum_pdti_months = 24
+    cycle.template.save()
+    with pytest.raises(ValidationError):
+        create_plan_revision(
+            plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
+        )
+    first = create_plan_revision(
+        plan,
+        manager,
+        start_date=date(2026, 1, 1),
+        end_date=date(2027, 12, 31),
+        presentation="Annual",
+        introduction="Delivery",
+    )
+    ICTPlanRevision.objects.filter(pk=first.pk).update(state="APPROVED")
+    plan.current_revision = first
+    plan.save()
+    changed = create_plan_revision(plan, manager)
+    assert (changed.start_date, changed.end_date) == (first.start_date, first.end_date)
+    assert changed.next_review == first.next_review
+    assert changed.predecessor_id == first.pk
+    assert changed.plan_id == first.plan_id
+
+
+def test_focus_does_not_select_another_plans_revision(client, separate_case, user_factory):
+    manager, cycle, _ = separate_case
+    strategy = strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    client.force_login(manager)
+    response = client.get(cycle_url(cycle, plan=strategy.plan))
+    assert response.status_code == 200
+    assert response.context["revision"].pk == strategy.pk
+    assert (
+        client.get(
+            reverse("management:planning-strategy-detail", args=[strategy.plan_id])
+            + f"?revision={tactical.pk}"
+        ).status_code
+        == 404
+    )
+    assert client.get(reverse("management:planning-tactical-list") + "?cycle=broken").status_code == 404
+    assert client.get(reverse("management:planning-tactical-list") + "?year=broken").status_code == 404
+    assert client.get(reverse("management:planning-tactical-list")).status_code == 200
+    outsider = user_factory(role=None)
+    with pytest.raises(PermissionDenied):
+        create_plan_revision(plan, outsider)
+    client.force_login(outsider)
+    assert client.get(cycle_url(cycle, plan=plan)).status_code in {403, 404}
+
+
+def test_frozen_navigation_mapping_preserves_context():
+    migrate = import_module("governance.migrations.0051_planning_navigation_links")
+    source = "/manage/governance/planning/value/needs/?cycle=abc#results"
+    assert migrate.current_link(source) == "/manage/management/planning/value/needs/?cycle=abc#results"
+    assert (
+        migrate.current_link("/manage/governance/planning/cycles/abc/")
+        == "/manage/governance/planning/cycles/abc/"
+    )
+    assert migrate.current_link("https://example.org" + source) == "https://example.org" + source
+
+
+def test_hashed_planning_evidence_uses_current_access_link(django_assert_num_queries):
+    import hashlib
+
+    from compliance.models import EvidenceArtifact, EvidenceKind
+
+    source = "/manage/governance/planning/value/needs/?cycle=abc#results"
+    artifact = EvidenceArtifact(
+        kind=EvidenceKind.LINK, url=source, sha256=hashlib.sha256(source.encode()).hexdigest()
+    )
+    artifact._prefetched_objects_cache = {"collectedexecutionevidence_set": []}
+    original = artifact.url, artifact.sha256
+    with django_assert_num_queries(0):
+        assert artifact.access_url == "/manage/management/planning/value/needs/?cycle=abc#results"
+    assert (artifact.url, artifact.sha256) == original
+    artifact.url = "https://external.example" + source
+    assert artifact.access_url == artifact.url
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_revision_creation_has_one_winner(separate_case):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    manager, cycle, _ = separate_case
+    plan = cycle.plans.get(kind="PETI")
+    barrier = Barrier(2)
+
+    def create():
+        close_old_connections()
+        try:
+            barrier.wait(timeout=10)
+            create_plan_revision(plan, manager, presentation="Strategy", introduction="Direction")
+            return "created"
+        except ValidationError:
+            return "rejected"
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: create(), range(2)))
+    assert sorted(results) == ["created", "rejected"]
+    assert plan.revisions.count() == 1
+
+
+@pytest.mark.parametrize("coordinated", [False, True])
+def test_annual_strategy_review_only_clones_tactics_when_requested(separate_case, coordinated):
+    from governance.services.planning import clone_annual_cycle
+
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    cycle.template.maximum_review_interval_months = 24
+    cycle.template.save()
+    plan = cycle.plans.get(kind="PDTI")
+    tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+    plan.current_revision = tactical
+    plan.save()
+    _, revisions = clone_annual_cycle(cycle, manager, coordinated=coordinated)
+    assert {r.plan.kind for r in revisions} == ({"PETI", "PDTI"} if coordinated else {"PETI"})
+    assert next(r for r in revisions if r.plan.kind == "PETI").next_review == date(2028, 1, 1)
+    plan.refresh_from_db()
+    assert plan.current_revision_id == tactical.pk
+
+
+def test_new_routes_retire_moved_paths(client, separate_case):
+    manager, _, _ = separate_case
+    client.force_login(manager)
+    assert client.get("/manage/governance/planning/").status_code == 404
+    assert client.get("/manage/governance/planning/value/needs/").status_code == 404
+    assert client.get("/manage/governance/strategy/").status_code == 200
+    assert client.get("/manage/management/planning/value/needs/").status_code == 200
+
+
+def test_tactical_workspace_respects_existing_planning_module_switch(client, separate_case):
+    from core.models import ModuleConfiguration
+
+    manager, cycle, _ = separate_case
+    plan = cycle.plans.get(kind="PDTI")
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning-cycles"]})
+    client.force_login(manager)
+    for route, args in (
+        ("planning-tactical-list", []),
+        ("planning-tactical-detail", [plan.pk]),
+        ("planning-next-tactical", [plan.pk]),
+        ("planning-value-list", ["needs"]),
+    ):
+        assert client.get(reverse("management:" + route, args=args)).status_code == 403
+
+
+def test_web_revision_suggests_next_version_and_preserves_period(client, separate_case):
+    from urllib.parse import parse_qs, urlsplit
+
+    manager, cycle, _ = separate_case
+    first = strategy_for(separate_case)
+    client.force_login(manager)
+    url = (
+        reverse("management:planning-plan-revision-create", args=[first.plan_id])
+        + f"?q=Delivery&year=2026&revision={first.pk}"
+    )
+    form = client.get(url).context["form"]
+    assert form["semver"].value() != first.semver
+    values = {name: field.value() for name, field in ((name, form[name]) for name in form.fields)}
+    values = {name: value for name, value in values.items() if value is not None}
+    result = client.post(url, values)
+    assert result.status_code == 302
+    query = parse_qs(urlsplit(result.url).query)
+    assert query["q"] == ["Delivery"] and query["year"] == ["2026"]
+    second = first.plan.revisions.get(state="DRAFT")
+    assert second.predecessor_id == first.pk
+    assert query["revision"] == [str(second.pk)]
+    assert (second.start_date, second.end_date) == (first.start_date, first.end_date)
+
+
+def test_tactical_signed_artifact_form_returns_to_selected_revision(client, separate_case):
+    from urllib.parse import parse_qs, urlsplit
+
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    revision = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    client.force_login(manager)
+    response = client.get(
+        reverse("management:planning-artifact-upload", args=[revision.pk]), {"q": "Annual", "year": "2026"}
+    )
+    assert response.status_code == 200
+    destination = urlsplit(response.context["cancel_url"])
+    assert destination.path == reverse("management:planning-tactical-detail", args=[plan.pk])
+    assert parse_qs(destination.query) == {
+        "tab": ["versions"],
+        "revision": [str(revision.pk)],
+        "q": ["Annual"],
+        "year": ["2026"],
+    }
+    assert client.get(response.context["cancel_url"]).context["revision"].pk == revision.pk
+    authority = client.get(
+        reverse("management:planning-authority", args=[plan.pk]),
+        {"revision": str(revision.pk), "q": "Annual"},
+    )
+    assert authority.status_code == 200
+    assert urlsplit(authority.context["cancel_url"]).path == destination.path
+    assert parse_qs(urlsplit(authority.context["cancel_url"]).query)["revision"] == [str(revision.pk)]
+
+
+def test_plan_api_commands_keep_the_cycle_and_return_revision(separate_case):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    first = create_plan_revision(
+        plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
+    )
+    ICTPlanRevision.objects.filter(pk=first.pk).update(state="APPROVED")
+    plan.current_revision = first
+    plan.save()
+    api = APIClient()
+    api.force_authenticate(manager)
+    result = api.post(
+        reverse("ictplan-next-tactical-plan", args=[plan.pk]),
+        {"code": "NEXT-API", "title": "Next annual plan"},
+        format="json",
+    )
+    assert result.status_code == 201, result.data
+    created = ICTPlanRevision.objects.get(pk=result.data["id"])
+    assert created.plan.cycle_id == cycle.pk
+    assert created.plan_id != plan.pk
+    result = api.post(reverse("ictplan-revise", args=[plan.pk]), {"semver": "0.1.0-alpha.2"}, format="json")
+    assert result.status_code == 201, result.data
+    assert str(result.data["predecessor"]) == str(first.pk)
+
+
+def test_data_migrations_preserve_custom_policy_and_source_history(separate_case):
+    from types import SimpleNamespace
+
+    from django.apps import apps
+    from django.db import connection
+
+    from core.models import Notification
+    from work.models import Task
+
+    manager, cycle, _ = separate_case
+    template = cycle.template
+    template.minimum_pdti_months = 24
+    template.save()
+    custom = PlanningTemplate.objects.create(code="CUSTOM", name="Custom policy", minimum_pdti_months=24)
+    source = "/manage/governance/planning/value/needs/?cycle=abc#results"
+    notice = Notification.objects.create(
+        recipient=manager,
+        title="Planning",
+        message="Review",
+        link=source,
+        dedup_key="planning-migration-test",
+    )
+    task = Task.objects.create(
+        title="Review planning",
+        created_by=manager,
+        assignee=manager,
+        source_url=source,
+        source_key="planning-migration-test",
+        source_snapshot={"url": source},
+    )
+    editor = SimpleNamespace(connection=connection)
+    import_module("governance.migrations.0050_planning_horizons").standard_template_defaults(apps, editor)
+    migrate = import_module("governance.migrations.0051_planning_navigation_links").migrate_links
+    migrate(apps, editor)
+    migrate(apps, editor)
+    template.refresh_from_db()
+    custom.refresh_from_db()
+    task.refresh_from_db()
+    notice.refresh_from_db()
+    cycle.refresh_from_db()
+    assert template.minimum_pdti_months is None
+    assert custom.minimum_pdti_months == 24
+    assert cycle.mode == "SEPARATE"
+    assert task.source_url == notice.link == "/manage/management/planning/value/needs/?cycle=abc#results"
+    assert task.source_snapshot == {"url": source}
+
+
+@pytest.mark.parametrize("route", ["planning-list", "planning-tactical-list"])
+def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separate_case, route):
+    manager, cycle, _ = separate_case
+    strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    revision = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    plan.current_revision = revision
+    plan.save()
+    client.force_login(manager)
+    result = client.get(reverse(f"management:{route}"), {"focus": "approved-plans"})
+    assert {p.kind for p in result.context["plans"]} == {"PETI", "PDTI"}
+    for item in result.context["plans"]:
+        assert client.get(item.workspace_url).status_code == 200
+
+
+def test_invalid_review_date_and_incomplete_web_dates_fail_clearly(client, separate_case):
+    manager, cycle, _ = separate_case
+    strategy = strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    with pytest.raises(ValidationError):
+        create_plan_revision(
+            plan,
+            manager,
+            start_date=date(2026, 1, 1),
+            next_review=date(2025, 12, 31),
+            presentation="Annual",
+            introduction="Delivery",
+        )
+    client.force_login(manager)
+    result = client.post(
+        reverse("management:planning-plan-revision-create", args=[plan.pk]),
+        {
+            "semver": "0.1.0-alpha.1",
+            "strategic_plan_revision": str(strategy.pk),
+            "start_date": "2026-01-01",
+            "next_review": "2026-12-31",
+            "presentation": "Annual",
+            "introduction": "Delivery",
+        },
+    )
+    assert result.status_code == 200
+    assert "end_date" in result.context["form"].errors
+    assert not plan.revisions.exists()
+
+
+@pytest.mark.parametrize("encoding", ["json", "multipart", "form"])
+def test_revise_api_accepts_supported_encodings(separate_case, encoding):
+    from urllib.parse import urlencode
+
+    manager, _, _ = separate_case
+    source = strategy_for(separate_case)
+    api = APIClient()
+    api.force_authenticate(manager)
+    values = {
+        "plan": "ignored-client-plan",
+        "semver": "0.1.0-alpha.2",
+        "start_date": source.start_date.isoformat(),
+        "presentation": "Revised strategy",
+    }
+    options = {"format": encoding}
+    if encoding == "form":
+        values = urlencode(values)
+        options = {"content_type": "application/x-www-form-urlencoded"}
+    result = api.post(reverse("ictplan-revise", args=[source.plan_id]), values, **options)
+    assert result.status_code == 201, result.data
+    revision = ICTPlanRevision.objects.get(pk=result.data["id"])
+    assert revision.plan_id == source.plan_id
+    assert revision.predecessor_id == source.pk
+    assert revision.presentation == "Revised strategy"
+    assert revision.start_date == source.start_date
+
+
+@pytest.mark.parametrize("missing_macro", [False, True])
+def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
+    client, separate_case, missing_macro
+):
+    from governance.models import PlanningAction
+    from governance.services.planning import _retarget_dependent_pdti
+    from tests.support.planning import _strategic_content, _tactical_content
+
+    manager, cycle, foundation = separate_case
+    strategic_plan = cycle.plans.get(kind="PETI")
+    tactical_plan = cycle.plans.get(kind="PDTI")
+    strategy = create_plan_revision(
+        strategic_plan,
+        manager,
+        start_date=date(2026, 1, 1),
+        presentation="Strategy",
+        introduction="Direction",
+    )
+    objective, indicator = _strategic_content(strategy, manager)
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="APPROVED")
+    strategy.refresh_from_db()
+    strategic_plan.current_revision = strategy
+    strategic_plan.save()
+    source = create_plan_revision(
+        tactical_plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
+    )
+    need = foundation.need_campaign.needs.get()
+    action, *_ = _tactical_content(source, objective, indicator, need, manager)
+    ICTPlanRevision.objects.filter(pk=source.pk).update(state="APPROVED")
+    tactical_plan.current_revision = source
+    tactical_plan.save()
+    replacement = create_plan_revision(strategic_plan, manager)
+    if missing_macro:
+        PlanningAction.objects.filter(plan_revision=replacement).update(predecessor_action=None)
+    ICTPlanRevision.objects.filter(pk=strategy.pk).update(state="SUPERSEDED")
+    ICTPlanRevision.objects.filter(pk=replacement.pk).update(state="APPROVED")
+    replacement.refresh_from_db()
+    strategic_plan.current_revision = replacement
+    strategic_plan.save()
+    _retarget_dependent_pdti(replacement, manager)
+    tactical_plan.refresh_from_db()
+    assert tactical_plan.current_revision_id is None
+
+    client.force_login(manager)
+    form = client.get(reverse("management:planning-plan-revision-create", args=[tactical_plan.pk])).context[
+        "form"
+    ]
+    assert form.instance.predecessor_id == source.pk
+    assert form.initial["start_date"] == source.start_date
+    assert form.initial["end_date"] == source.end_date
+    assert form.initial["strategic_plan_revision"] == replacement
+    api = APIClient()
+    api.force_authenticate(manager)
+    result = api.post(
+        reverse("ictplan-revise", args=[tactical_plan.pk]), {"semver": "0.1.0-alpha.2"}, format="json"
+    )
+    if missing_macro:
+        assert result.status_code == 400, result.data
+        assert "strategic_action" in result.data["error"]["detail"]
+        assert not tactical_plan.revisions.filter(state="DRAFT").exists()
+        assert tactical_plan.revisions.count() == 1
+        return
+    assert result.status_code == 201, result.data
+    revised = ICTPlanRevision.objects.get(pk=result.data["id"])
+    assert revised.predecessor_id == source.pk
+    assert revised.strategic_plan_revision_id == replacement.pk
+    assert (revised.start_date, revised.end_date, revised.next_review) == (
+        source.start_date,
+        source.end_date,
+        source.next_review,
+    )
+    assert (revised.presentation, revised.introduction) == (source.presentation, source.introduction)
+    cloned_action = revised.planningactions.get()
+    assert cloned_action.predecessor_action_id == action.pk
+    assert cloned_action.strategic_action.plan_revision_id == replacement.pk
+    assert cloned_action.goal.strategic_objective.plan_revision_id == replacement.pk
+    assert list(cloned_action.goal.indicator_commitments.values_list("plan_revision_id", flat=True)) == [
+        replacement.pk
+    ]
+    assert list(cloned_action.needs.all()) == [need]
+    source.refresh_from_db()
+    assert source.state == "SUPERSEDED"
+    assert source.strategic_plan_revision_id == strategy.pk
+    action.refresh_from_db()
+    assert action.strategic_action.plan_revision_id == strategy.pk
