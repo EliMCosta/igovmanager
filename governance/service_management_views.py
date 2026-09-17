@@ -39,8 +39,6 @@ def navigation(actor, service=""):
 @login_required
 def workspace(request, kind="improvements"):
     model, title = definition(kind)
-    if not services.can_read(request.user, model):
-        raise PermissionDenied
     rows = services.visible(request.user, model)
     query = request.GET.get("q", "").strip()
     if query:

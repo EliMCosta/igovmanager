@@ -96,8 +96,6 @@ def workspace(request, kind="releases"):
     model, _, title = RESOURCES[kind]
     from core.permissions import has_action_capability
 
-    if not has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "read"):
-        raise PermissionDenied
     queryset = api.scoped(request.user, model)
     query = request.GET.get("q", "").strip()
     if request.GET.get("project") and kind in {"releases", "versions"}:

@@ -133,7 +133,7 @@ def record_form(model, actor, *args, **kwargs):
 
 @login_required
 def workspace(request, kind="elements"):
-    check_read(request.user)
+    service.require_module()
     model, title = resource(kind)
     rows = service.visible(request.user, model)
     query = request.GET.get("q", "").strip()
