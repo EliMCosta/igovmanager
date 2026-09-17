@@ -28,10 +28,10 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("management:notification-list", {}, "/manage/notifications/"),
         ("management:unit-scope-select", {}, "/manage/scope/unit/"),
         ("management:guiding-document-list", {}, "/manage/governance/guiding-documents/"),
-        ("management:planning-list", {}, "/manage/governance/strategy/"),
+        ("management:planning-list", {}, "/manage/management/strategy/"),
         ("management:decision-list", {}, "/manage/governance/decisions/"),
         ("management:organization", {}, "/manage/governance/organization/"),
-        ("management:architecture", {}, "/manage/management/architecture/"),
+        ("management:architecture", {}, "/manage/governance/architecture/"),
         ("management:service-management", {}, "/manage/management/service-management/"),
         ("management:risk-list", {}, "/manage/management/risks/"),
         ("management:indicator-list", {}, "/manage/management/indicators/"),
@@ -60,7 +60,7 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
             {"pk": PK},
             f"/manage/management/planning/benefits/{PK}/review/",
         ),
-        ("management:planning-portfolio", {"pk": PK}, f"/manage/governance/planning/plans/{PK}/portfolio/"),
+        ("management:planning-portfolio", {"pk": PK}, f"/manage/management/planning/plans/{PK}/portfolio/"),
         ("management:export-create", {"format": "CSV"}, "/manage/operation/exports/create/CSV/"),
         ("management:bpm-cycle", {"pk": PK}, f"/manage/portfolio/process-cycles/{PK}/"),
         ("management:bpm-model", {"pk": PK}, f"/manage/portfolio/process-models/{PK}/"),
@@ -79,7 +79,7 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
         ("task-list", {}, "/api/v1/tasks/"),
         ("task-pool-policy-list", {}, "/api/v1/tasks/pool-policies/"),
         ("project-list", {}, "/api/v1/portfolio/projects/"),
-        ("architecture-elements-list", {}, "/api/v1/management/architecture/elements/"),
+        ("architecture-elements-list", {}, "/api/v1/governance/architecture/elements/"),
         ("planning-solution-assessments-list", {}, "/api/v1/management/planning/solution-assessments/"),
         ("versions-list", {}, "/api/v1/management/versions/"),
         ("api-root", {}, "/api/v1/"),
@@ -108,6 +108,12 @@ def test_canonical_paths_in_every_language(language, name, kwargs, expected):
         "/manage/operation/",
         "/manage/compliance/programs/",
         "/manage/governance/risks/",
+        "/manage/governance/strategy/",
+        f"/manage/governance/strategy/plans/{PK}/",
+        f"/manage/governance/planning/cycles/{PK}/",
+        "/api/v1/governance/planning/",
+        "/api/v1/governance/planning/plans/",
+        "/api/v1/governance/strategy/ict-objectives/",
         "/gestao/",
         "/conta/entrar/",
         "/conta/sair/",
@@ -312,3 +318,33 @@ def test_release_audience_identifier_default_is_always_english(language):
         filters = DestinationFilterSerializer(data={})
         assert filters.is_valid(), filters.errors
         assert filters.validated_data["audience"] == "General"
+
+
+@pytest.mark.parametrize(
+    ("name", "entry"),
+    [(name, entry) for name, entry in html_routes() if name.startswith("management:architecture")],
+)
+def test_all_architecture_pages_belong_to_governance(name, entry):
+    kwargs = {
+        parameter: PK if isinstance(converter, UUIDConverter) else "elements"
+        for parameter, converter in entry.pattern.converters.items()
+    }
+    path = reverse(name, kwargs=kwargs)
+    assert path.startswith("/manage/governance/architecture/")
+    with pytest.raises(Resolver404):
+        resolve(path.replace("/manage/governance/", "/manage/management/", 1))
+
+
+@pytest.mark.parametrize(
+    ("name", "entry"),
+    [(name, entry) for name, entry in api_routes() if name.startswith("architecture-")],
+)
+def test_all_architecture_api_actions_belong_to_governance(name, entry):
+    kwargs = {
+        parameter: "json" if parameter == "format" else str(PK)
+        for parameter in entry.pattern.regex.groupindex
+    }
+    path = reverse(name, kwargs=kwargs)
+    assert path.startswith("/api/v1/governance/architecture/")
+    with pytest.raises(Resolver404):
+        resolve(path.replace("/api/v1/governance/", "/api/v1/management/", 1))

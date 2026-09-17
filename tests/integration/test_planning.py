@@ -341,7 +341,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert revision.snapshot["public"]["indicators"] == []
     assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
-    api_revision = client.get(f"/api/v1/governance/planning/plan-revisions/{revision.pk}/")
+    api_revision = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
     assert api_revision.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(api_revision.json()["snapshot"])
     client.logout()
@@ -443,7 +443,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     manager.save(update_fields=["password"])
     client.force_login(manager)
     objective_update_api = client.post(
-        f"/api/v1/governance/planning/periods/{period.pk}/update-objective/",
+        f"/api/v1/management/planning/periods/{period.pk}/update-objective/",
         {
             "objective_version": str(objective.pk),
             "status": "ACTIVE",
@@ -474,7 +474,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(period.snapshot["restricted"])
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(period.snapshot["internal"])
     client.force_login(editor)
-    monitoring_api = client.get(f"/api/v1/governance/planning/periods/{period.pk}/")
+    monitoring_api = client.get(f"/api/v1/management/planning/periods/{period.pk}/")
     assert monitoring_api.status_code == 200
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(monitoring_api.json()["snapshot"])
     monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
@@ -1312,7 +1312,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    versions_url = "/api/v1/governance/strategy/ict-objective-versions/"
+    versions_url = "/api/v1/management/strategy/ict-objective-versions/"
     # Existing identities must be in the catalog with a previously approved
     # definition before they can be reused in a new plan revision.
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
@@ -1388,7 +1388,7 @@ def test_objective_version_api_creates_identity_atomically_and_removes_draft(cli
     assert immutable.status_code == 400
     assert (
         client.post(
-            "/api/v1/governance/strategy/ict-objectives/",
+            "/api/v1/management/strategy/ict-objectives/",
             {},
         ).status_code
         == 405
@@ -1458,7 +1458,7 @@ def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
 
     assert not scoped_planning_cycles(roleless).filter(pk=cycle.pk).exists()
     client.force_login(roleless)
-    api_response = client.get("/api/v1/governance/planning/")
+    api_response = client.get("/api/v1/management/planning/")
     assert api_response.status_code == 200
     assert str(cycle.pk) not in {item["id"] for item in api_response.json()["results"]}
     html_response = client.get(reverse("management:planning-list"))
@@ -1666,7 +1666,7 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     assert own_service.pk in service_ids
     assert outside_service.pk not in service_ids
     cross_scope_need = client.post(
-        "/api/v1/governance/planning/needs/",
+        "/api/v1/management/planning/needs/",
         {
             "campaign": str(campaign.pk),
             "code": "CROSS-SCOPE",
@@ -1706,13 +1706,13 @@ def test_selected_unit_contribution_requires_capability_team_and_unit(client, un
     with pytest.raises(PermissionDenied):
         submit_need(need, outsider)
     client.force_login(reader)
-    listed_cycles = client.get("/api/v1/governance/planning/")
+    listed_cycles = client.get("/api/v1/management/planning/")
     assert listed_cycles.status_code == 200
     assert str(cycle.pk) in {item["id"] for item in listed_cycles.json()["results"]}
-    restricted_references = client.get("/api/v1/governance/planning/references/")
+    restricted_references = client.get("/api/v1/management/planning/references/")
     assert restricted_references.status_code == 200
     assert not restricted_references.json()["results"]
-    delete_need = client.delete(f"/api/v1/governance/planning/needs/{need.pk}/")
+    delete_need = client.delete(f"/api/v1/management/planning/needs/{need.pk}/")
     assert delete_need.status_code == 403
     assert PlanningNeed.objects.filter(pk=need.pk).exists()
     with pytest.raises(ValidationError, match="histórico de decisão"):
@@ -1750,7 +1750,7 @@ def test_team_membership_cannot_be_moved_between_cycles(client, user_factory):
 
     client.force_login(manager)
     result = client.patch(
-        f"/api/v1/governance/planning/team/{membership.pk}/",
+        f"/api/v1/management/planning/team/{membership.pk}/",
         {"cycle": str(target_cycle.pk)},
         content_type="application/json",
     )

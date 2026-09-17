@@ -127,7 +127,7 @@ test("planning provides local navigation and six workspace areas", async ({
   page,
 }) => {
   await login(page, "bruno.governanca");
-  await page.goto("/manage/governance/strategy/");
+  await page.goto("/manage/management/strategy/");
   const localNavigation = page.locator(".module-navigation-desktop");
   await expect(localNavigation.getByRole("link", { name: "Ciclos e planos" })).toBeVisible();
   await expect(
@@ -141,7 +141,7 @@ test("planning provides local navigation and six workspace areas", async ({
   await phases.getByRole("link", { name: "Plano", exact: true }).click();
   await expect(phases.locator('[aria-current="page"]')).toHaveText("Plano");
   await expect(
-    page.locator('a[href*="/manage/governance/strategy/ict-objectives/"]').first(),
+    page.locator('a[href*="/manage/management/strategy/ict-objectives/"]').first(),
   ).toBeVisible();
 });
 
@@ -209,7 +209,7 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
   page,
 }) => {
   await login(page, "operator.local");
-  await page.goto("/manage/governance/strategy/");
+  await page.goto("/manage/management/strategy/");
   const cycleUrl = await page
     .getByRole("link", { name: /ACE-PETIPDTI-2026/ })
     .first()

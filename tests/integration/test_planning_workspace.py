@@ -423,14 +423,14 @@ def test_api_disposition_validation_and_project_links(planning_case):
     api = APIClient()
     api.force_authenticate(manager)
     disposition = PlanningNeedDisposition.objects.get(plan_revision=revision, need=need)
-    endpoint = f"/api/v1/governance/planning/dispositions/{disposition.pk}/"
+    endpoint = f"/api/v1/management/planning/dispositions/{disposition.pk}/"
     assert api.patch(endpoint, {"state": "DEFERRED", "reason": ""}, format="json").status_code == 400
     assert (
         api.patch(endpoint, {"state": "DEFERRED", "reason": "Aguardar capacidade"}, format="json").status_code
         == 200
     )
     creation = api.post(
-        f"/api/v1/governance/planning/actions/{action.pk}/create-project/",
+        f"/api/v1/management/planning/actions/{action.pk}/create-project/",
         {
             "code": "API-EXEC",
             "title": action.title,
@@ -442,7 +442,7 @@ def test_api_disposition_validation_and_project_links(planning_case):
         format="json",
     )
     assert creation.status_code == 201, creation.data
-    links = f"/api/v1/governance/planning/actions/{action.pk}/projects/"
+    links = f"/api/v1/management/planning/actions/{action.pk}/projects/"
     assert len(api.get(links).data) == 1
     assert api.post(links, {"project": creation.data["id"]}, format="json").status_code == 200
     assert PlanningActionProjectLink.objects.filter(action=action).count() == 1

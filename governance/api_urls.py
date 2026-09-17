@@ -93,27 +93,27 @@ router = DefaultRouter()
 router.include_root_view = False
 for architecture_route, architecture_view, architecture_basename in (
     (
-        "management/architecture/elements",
+        "governance/architecture/elements",
         architecture_api.ArchitectureElementViewSet,
         "architecture-elements",
     ),
     (
-        "management/architecture/relations",
+        "governance/architecture/relations",
         architecture_api.ArchitectureRelationViewSet,
         "architecture-relations",
     ),
     (
-        "management/architecture/snapshots",
+        "governance/architecture/snapshots",
         architecture_api.ArchitectureSnapshotViewSet,
         "architecture-snapshots",
     ),
     (
-        "management/architecture/scenarios",
+        "governance/architecture/scenarios",
         architecture_api.ArchitectureScenarioViewSet,
         "architecture-scenarios",
     ),
     (
-        "management/architecture/transitions",
+        "governance/architecture/transitions",
         architecture_api.ArchitectureTransitionViewSet,
         "architecture-transitions",
     ),
@@ -147,13 +147,13 @@ router.register("management/risk-programs", RiskProgramViewSet, basename="risk-p
 router.register("management/risk-referrals", RiskReferralViewSet, basename="risk-referral")
 router.register("management/grc-reports", GRCReportViewSet, basename="grc-report")
 router.register("management/grc-report-profiles", GRCReportProfileViewSet, basename="grc-report-profile")
-router.register("governance/planning/annexes", PlanningAnnexViewSet)
-router.register("governance/planning/improvement-proposals", PlanningProposalViewSet)
-router.register("governance/planning/management-commitments", PlanningCommitmentViewSet)
-router.register("governance/planning/authorizations", PlanningAuthorizationViewSet)
-router.register("governance/planning/pdca-reviews", PlanningReviewViewSet)
-router.register("governance/planning/improvements", PlanningImprovementViewSet)
-router.register("governance/planning/pdca", PlanningPDCAViewSet, basename="planning-pdca")
+router.register("management/planning/annexes", PlanningAnnexViewSet)
+router.register("management/planning/improvement-proposals", PlanningProposalViewSet)
+router.register("management/planning/management-commitments", PlanningCommitmentViewSet)
+router.register("management/planning/authorizations", PlanningAuthorizationViewSet)
+router.register("management/planning/pdca-reviews", PlanningReviewViewSet)
+router.register("management/planning/improvements", PlanningImprovementViewSet)
+router.register("management/planning/pdca", PlanningPDCAViewSet, basename="planning-pdca")
 router.register("portfolio/services", ServiceViewSet)
 router.register("portfolio/products", ProductViewSet)
 router.register("portfolio/applications", ApplicationViewSet)
@@ -198,61 +198,61 @@ router.register("management/continuity/plans", ContinuityPlanViewSet)
 router.register("management/continuity/exercises", ContinuityExerciseViewSet)
 router.register("management/supplier-evaluations", SupplierEvaluationViewSet)
 router.register(
-    "governance/planning/foundation-revisions",
+    "management/planning/foundation-revisions",
     PlanningFoundationRevisionViewSet,
 )
-router.register("governance/planning/campaigns", PlanningNeedCampaignViewSet)
-router.register("governance/planning/team", PlanningTeamMemberViewSet)
-router.register("governance/planning/references", PlanningReferenceDocumentViewSet)
+router.register("management/planning/campaigns", PlanningNeedCampaignViewSet)
+router.register("management/planning/team", PlanningTeamMemberViewSet)
+router.register("management/planning/references", PlanningReferenceDocumentViewSet)
 router.register(
-    "governance/planning/guiding-documents",
+    "management/planning/guiding-documents",
     PlanningGuidingDocumentViewSet,
 )
-router.register("governance/planning/principles", PlanningPrincipleViewSet)
-router.register("governance/planning/swot", PlanningSWOTItemViewSet)
-router.register("governance/planning/foundation-sections", PlanningFoundationSectionViewSet)
-router.register("governance/planning/criteria", PlanningPriorityCriterionViewSet)
-router.register("governance/planning/plans", ICTPlanViewSet)
+router.register("management/planning/principles", PlanningPrincipleViewSet)
+router.register("management/planning/swot", PlanningSWOTItemViewSet)
+router.register("management/planning/foundation-sections", PlanningFoundationSectionViewSet)
+router.register("management/planning/criteria", PlanningPriorityCriterionViewSet)
+router.register("management/planning/plans", ICTPlanViewSet)
 router.register(
-    "governance/planning/plan-revisions",
+    "management/planning/plan-revisions",
     ICTPlanRevisionViewSet,
 )
-router.register("governance/planning/needs", PlanningNeedViewSet)
-router.register("governance/strategy/ict-objectives", ICTStrategicObjectiveViewSet)
-router.register("governance/planning/actions", PlanningActionViewSet)
-router.register("governance/strategy/themes", PlanningStrategicThemeViewSet)
+router.register("management/planning/needs", PlanningNeedViewSet)
+router.register("management/strategy/ict-objectives", ICTStrategicObjectiveViewSet)
+router.register("management/planning/actions", PlanningActionViewSet)
+router.register("management/strategy/themes", PlanningStrategicThemeViewSet)
 router.register(
-    "governance/strategy/ict-objective-versions",
+    "management/strategy/ict-objective-versions",
     ICTStrategicObjectiveVersionViewSet,
 )
 router.register(
-    "governance/strategy/objective-alignments",
+    "management/strategy/objective-alignments",
     ICTObjectiveAlignmentViewSet,
 )
 router.register(
-    "governance/planning/need-objective-alignments",
+    "management/planning/need-objective-alignments",
     PlanningNeedAlignmentViewSet,
 )
 router.register(
-    "governance/planning/indicator-commitments",
+    "management/planning/indicator-commitments",
     PlanningIndicatorCommitmentViewSet,
 )
-router.register("governance/planning/goals", PlanningGoalViewSet)
-router.register("governance/planning/milestones", PlanningMilestoneViewSet)
-router.register("governance/planning/personnel", PlanningPersonnelActionViewSet)
-router.register("governance/planning/budget", PlanningBudgetItemViewSet)
+router.register("management/planning/goals", PlanningGoalViewSet)
+router.register("management/planning/milestones", PlanningMilestoneViewSet)
+router.register("management/planning/personnel", PlanningPersonnelActionViewSet)
+router.register("management/planning/budget", PlanningBudgetItemViewSet)
 router.register(
-    "governance/planning/critical-factors",
+    "management/planning/critical-factors",
     PlanningCriticalSuccessFactorViewSet,
 )
-router.register("governance/planning/risks", PlanningRiskViewSet)
-router.register("governance/planning/plan-sections", PlanningPlanSectionViewSet)
+router.register("management/planning/risks", PlanningRiskViewSet)
+router.register("management/planning/plan-sections", PlanningPlanSectionViewSet)
 router.register(
-    "governance/planning/periods",
+    "management/planning/periods",
     PlanningMonitoringPeriodViewSet,
 )
-router.register("governance/planning/dispositions", PlanningNeedDispositionViewSet)
-router.register("governance/planning", PlanningCycleViewSet)
+router.register("management/planning/dispositions", PlanningNeedDispositionViewSet)
+router.register("management/planning", PlanningCycleViewSet)
 router.register("settings/capabilities", CapabilityViewSet)
 router.register("settings/roles", AccessRoleViewSet)
 router.register("settings/assignments", RoleAssignmentViewSet)

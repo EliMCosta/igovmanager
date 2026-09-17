@@ -50,8 +50,8 @@ test("dataset exposes valid states across all core workflows", async ({
     ["/manage/portfolio/services/", "Citizen Service Portal"],
     ["/manage/portfolio/processes/", "ACE-OPS"],
     ["/manage/portfolio/contracts/", "ACE-001"],
-    ["/manage/governance/strategy/ict-objectives/", "Improve digital service reliability"],
-    ["/manage/governance/strategy/", "ACE-PETIPDTI-2026"],
+    ["/manage/management/strategy/ict-objectives/", "Improve digital service reliability"],
+    ["/manage/management/strategy/", "ACE-PETIPDTI-2026"],
     ["/manage/management/risks/", "ACE-RISK-01"],
     ["/manage/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
     ["/manage/management/changes/", "CHG-ACE-001"],
@@ -122,11 +122,14 @@ test("publication supports submission, return, and approval with segregation", a
   const row = page.getByRole("row").filter({ hasText: title });
   await row.getByRole("button", { name: "Preparar publicação" }).click();
   const publicationUrl = page.url();
-  const reviewer = page.locator('select[name="reviewer"]').first();
+  const submission = page.locator(".workflow-action").filter({
+    has: page.locator('form[action$="/send/"]'),
+  });
+  const reviewer = submission.locator('select[name="reviewer"]');
   await expect(reviewer).not.toContainText("Gina Editorial");
-  await page.getByText("Enviar para revisão", { exact: true }).click();
+  await submission.locator("summary").click();
   await reviewer.selectOption({ label: "Joao Multifuncao" });
-  await page.getByRole("button", { name: "Confirmar envio" }).click();
+  await submission.locator("form").getByRole("button").click();
   await expect(
     page.getByText("Em revisão", { exact: false }).first(),
   ).toBeVisible();
@@ -146,12 +149,9 @@ test("publication supports submission, return, and approval with segregation", a
   await resetSession(page);
   await login(page, "gina.editorial");
   await page.goto(publicationUrl);
-  await page.getByText("Enviar para revisão", { exact: true }).click();
-  await page
-    .locator('select[name="reviewer"]')
-    .first()
-    .selectOption({ label: "Joao Multifuncao" });
-  await page.getByRole("button", { name: "Confirmar envio" }).click();
+  await submission.locator("summary").click();
+  await reviewer.selectOption({ label: "Joao Multifuncao" });
+  await submission.locator("form").getByRole("button").click();
 
   await resetSession(page);
   await login(page, "joao.multifuncao");
@@ -167,20 +167,23 @@ test("approved planning passes editorial publication in the browser", async ({ p
   test.setTimeout(120000);
   page.on("dialog", dialog => dialog.accept());
   await login(page, "operator.local");
-  const cycles = await apiList(page, "/api/v1/governance/planning/");
+  const cycles = await apiList(page, "/api/v1/management/planning/");
   const cycle = cycles.find(item => item.code === "ACE-PETIPDTI-2026");
-  const plans = await apiList(page, "/api/v1/governance/planning/plans/");
+  const plans = await apiList(page, "/api/v1/management/planning/plans/");
   const plan = plans.find(item => item.cycle === cycle.id);
   expect(plan.current_revision).toBeTruthy();
   const users = await apiList(page, "/api/v1/settings/users/");
   const publisher = users.find(item => item.username === "joao.multifuncao");
-  const response = await page.goto(`/manage/governance/planning/cycles/${cycle.id}/?tab=versions`);
+  const response = await page.goto(`/manage/management/planning/cycles/${cycle.id}/?tab=versions`);
   expect(response.status()).toBe(200);
   await page.locator(`form[action*="/PLAN/${plan.id}/"] button`).click();
   await expect(page.getByRole("heading", { name: "Prévia pública", exact: true })).toBeVisible();
-  await page.getByText("Enviar para revisão", { exact: true }).click();
-  await page.locator('[name="reviewer"]').selectOption(String(publisher.id));
-  await page.getByRole("button", { name: "Confirmar envio", exact: true }).click();
+  const submission = page.locator(".workflow-action").filter({
+    has: page.locator('form[action$="/send/"]'),
+  });
+  await submission.locator("summary").click();
+  await submission.locator('select[name="reviewer"]').selectOption(String(publisher.id));
+  await submission.locator("form").getByRole("button").click();
   const reviewUrl = page.url();
   await resetSession(page);
   await login(page, "joao.multifuncao");

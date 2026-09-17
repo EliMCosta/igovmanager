@@ -40956,10 +40956,6 @@ msgid "formalized items"
 msgstr "itens formalizados"
 
 
-msgid "Governance & Strategy"
-msgstr "Governança e Estratégia"
-
-
 msgid "IT strategy"
 msgstr "Estratégia de TI"
 
@@ -41036,20 +41032,8 @@ msgid "Approving this strategy revision reassesses these tactical plans: {plans}
 msgstr "A aprovação desta revisão estratégica reavalia estes planos táticos: {plans}"
 
 
-msgid "Governance & Strategy → IT strategy"
-msgstr "Governança e Estratégia → Estratégia de TI"
-
-
-msgid "Governance & Strategy → Organization"
-msgstr "Governança e Estratégia → Organização"
-
-
-msgid "Governance & Strategy → Steering documents"
-msgstr "Governança e Estratégia → Documentos orientadores"
-
-
-msgid "Governance & Strategy → Decisions and supervision"
-msgstr "Governança e Estratégia → Decisões e supervisão"
+msgid "Management → IT strategy"
+msgstr "Gestão → Estratégia de TI"
 
 
 msgid ", create the shared cycle and strategic plan. New cycles use separate strategic and tactical documents."
@@ -41065,11 +41049,11 @@ msgstr "A revisão não pode ocorrer antes do início do plano."
 msgid "Revision based on"
 msgstr "Revisão baseada em"
 
-msgid "Strategic objectives, decisions and governance priorities."
-msgstr "Objetivos estratégicos, decisões e prioridades de governança."
+msgid "Guiding documents, architecture, decisions and governance priorities."
+msgstr "Documentos direcionadores, arquitetura, decisões e prioridades de governança."
 
-msgid "Tactical planning, risks, compliance and management priorities."
-msgstr "Planejamento tático, riscos, conformidade e prioridades de gestão."
+msgid "IT strategy, tactical planning, risks, compliance and management priorities."
+msgstr "Estratégia de TI, planejamento tático, riscos, conformidade e prioridades de gestão."
 
 msgid "Projects, services, processes and contracts in your scope."
 msgstr "Projetos, serviços, processos e contratos no seu escopo."
@@ -41763,3 +41747,713 @@ msgstr "Nenhum responsável elegível para registrar a decisão. A coordenação
 
 msgid "Select an eligible decision recorder; internal decisions require a recorder other than the submitter."
 msgstr "Selecione um responsável elegível para registrar a decisão; nas decisões internas, quem registra deve ser diferente de quem submete."
+
+
+msgid "IT strategy and tactical planning"
+msgstr "Estratégia de TI e planejamento tático"
+
+#: static/js/action-ui.js:46
+#, python-format
+msgid "Unregistered Action Icon: %(value0)s"
+msgstr "Ícone de ação não registrado: %(value0)s"
+
+#: static/js/app.js:286
+#, python-format
+msgid "· Initial owner/executor: %(value0)s"
+msgstr " · Dono / executor inicial: %(value0)s"
+
+#: static/js/app.js:320 static/js/app.js:338
+msgid "Searching for controls..."
+msgstr "Buscando controles…"
+
+#: static/js/app.js:357
+msgid "Could not fetch controls. Try again."
+msgstr "Não foi possível buscar os controles. Tente novamente."
+
+#: static/js/app.js:358
+msgid "Search complete."
+msgstr "Busca concluída."
+
+#: static/js/gantt-dependencies.js:76 static/js/gantt-editor.js:442
+#, python-format
+msgid "%(value0)s → %(value1)s · %(value2)s · %(value3)s working days"
+msgstr "%(value0)s → %(value1)s · %(value2)s · %(value3)s dias úteis"
+
+#: static/js/gantt-editor.js:103
+msgid "Select a task to edit."
+msgstr "Selecione uma tarefa para editar."
+
+#: static/js/gantt-editor.js:114 static/js/gantt-editor.js:719
+msgid "Discard and exit"
+msgstr "Descartar e sair"
+
+#: static/js/gantt-editor.js:114
+msgid "Exit editing"
+msgstr "Sair da edição"
+
+#: static/js/gantt-editor.js:120
+msgid "The draft has reached the limit of changes. Apply or undo changes before continuing."
+msgstr "O rascunho atingiu o limite de alterações. Aplique ou desfaça alterações antes de continuar."
+
+# | msgid "%(value0)s pending changes."
+#: static/js/gantt-editor.js:122 static/js/gantt-editor.js:681
+#, python-format
+msgid "%(value0)s pending change."
+msgid_plural "%(value0)s pending changes."
+msgstr[0] "%(value0)s alteração pendente. Revise para aplicar."
+msgstr[1] "%(value0)s alterações pendentes. Revise para aplicar."
+
+#: static/js/gantt-editor.js:140
+#, python-format
+msgid "%(value0)s selected · Ctrl + click to select"
+msgstr "%(value0)s selecionada(s) · Ctrl + clique para selecionar"
+
+#: static/js/gantt-editor.js:140 static/js/gantt-editor.js:446
+msgid "No start date"
+msgstr "Sem data inicial"
+
+#: static/js/gantt-editor.js:140 static/js/gantt-editor.js:446
+msgid "No end date"
+msgstr "Sem data de fim"
+
+#: static/js/gantt-editor.js:143
+msgid "Dates calculated by the children."
+msgstr "Datas calculadas pelos filhos."
+
+#: static/js/gantt-editor.js:143 static/js/gantt-editor.js:654
+msgid "This task does not allow rescheduling."
+msgstr "Esta tarefa não permite reagendamento."
+
+#: static/js/gantt-editor.js:145 static/js/gantt-editor.js:156
+msgid "0 selected · Ctrl + click to select"
+msgstr "0 selecionadas · Ctrl + clique para selecionar"
+
+#: static/js/gantt-editor.js:194
+msgid "No item programmed in this selection. Use New task or select an item without programming."
+msgstr "Nenhum item programado nesta seleção. Use Nova tarefa ou selecione um item sem programação."
+
+#: static/js/gantt-editor.js:214
+#, python-format
+msgid "%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to %(value5)s. Enter to edit."
+msgstr "%(value0)s, %(value1)s, %(value2)s, %(value3)s% concluído, %(value4)s a %(value5)s. Enter para editar."
+
+#: static/js/gantt-editor.js:236
+#, python-format
+msgid "%(point)s of %(task)s"
+msgstr "%(point)s de %(task)s"
+
+#: static/js/gantt-editor.js:282
+msgid "You are not allowed to create tasks in this project."
+msgstr "Você não tem permissão para criar tarefas neste projeto."
+
+#: static/js/gantt-editor.js:289
+msgid "Or program existing task"
+msgstr "Ou programar tarefa existente"
+
+#: static/js/gantt-editor.js:289
+msgid "Create New"
+msgstr "Criar nova"
+
+#: static/js/gantt-editor.js:298
+msgid "Justification (when required)"
+msgstr "Justificativa (quando exigida)"
+
+#: static/js/gantt-editor.js:304
+msgid "Parent item"
+msgstr "Agrupador"
+
+#: static/js/gantt-editor.js:306
+msgid "For simple steps of a task, prefer the checklist. Subtasks remain available."
+msgstr "Para passos simples de uma tarefa, prefira o checklist. Subtarefas continuam disponíveis."
+
+#: static/js/gantt-editor.js:314
+msgid "Required role (to-do line)"
+msgstr "Papel requerido (fila de tarefas)"
+
+#: static/js/gantt-editor.js:314 static/js/gantt-editor.js:315
+msgid "None"
+msgstr "Nenhum"
+
+#: static/js/gantt-editor.js:315
+msgid "Permission requested (to-do list)"
+msgstr "Permissão requerida (fila de tarefas)"
+
+#: static/js/gantt-editor.js:324
+msgid "Keep status"
+msgstr "Manter situação"
+
+#: static/js/gantt-editor.js:326
+msgid "Dates unavailable for this task."
+msgstr "Datas indisponíveis para esta tarefa."
+
+#: static/js/gantt-editor.js:329 static/js/gantt-editor.js:379
+msgid "Add to draft"
+msgstr "Adicionar ao rascunho"
+
+#: static/js/gantt-editor.js:349
+msgid "Please state the justification for the action."
+msgstr "Informe a justificativa da ação."
+
+#: static/js/gantt-editor.js:358
+msgid "Edit Dependency"
+msgstr "Editar dependência"
+
+#: static/js/gantt-editor.js:362
+msgid "External Predecessor"
+msgstr "Predecessora externa"
+
+#: static/js/gantt-editor.js:366
+msgid "FS · Finish → Start"
+msgstr "FS · Término → início"
+
+#: static/js/gantt-editor.js:366
+msgid "SS · Start → Start"
+msgstr "SS · Início → início"
+
+#: static/js/gantt-editor.js:366
+msgid "FF · Finish → Finish"
+msgstr "FF · Término → término"
+
+#: static/js/gantt-editor.js:366
+msgid "SF · Start → Finish"
+msgstr "SF · Início → término"
+
+#: static/js/gantt-editor.js:368
+msgid "Justification of the change/removal"
+msgstr "Justificativa da alteração / remoção"
+
+#: static/js/gantt-editor.js:372
+msgid "Please state the justification."
+msgstr "Informe a justificativa."
+
+#: static/js/gantt-editor.js:373
+msgid "Select two different tasks."
+msgstr "Selecione duas tarefas diferentes."
+
+#: static/js/gantt-editor.js:379
+msgid "Maintain and edit connection"
+msgstr "Manter e editar ligação"
+
+#: static/js/gantt-editor.js:381
+msgid "Remove link from draft"
+msgstr "Remover ligação do rascunho"
+
+#: static/js/gantt-editor.js:384
+msgid "Existing links"
+msgstr "Ligações existentes"
+
+#: static/js/gantt-editor.js:386
+#, python-format
+msgid "%(value0)s → %(value1)s (%(value2)s · %(value3)s working days)"
+msgstr "%(value0)s → %(value1)s (%(value2)s · %(value3)s dias úteis)"
+
+#: static/js/gantt-editor.js:399
+msgid "Unable to complete the request. Try again."
+msgstr "Não foi possível concluir a solicitação. Tente novamente."
+
+#: static/js/gantt-editor.js:402
+msgid "Invalid response from the server. Check your session before trying again."
+msgstr "Resposta inválida do servidor. Verifique sua sessão antes de tentar novamente."
+
+#: static/js/gantt-editor.js:426
+msgid "Reviewing changes and dependencies..."
+msgstr "Revisando alterações e dependências…"
+
+#: static/js/gantt-editor.js:431
+msgid "Review Gantt changes"
+msgstr "Revisar alterações do Gantt"
+
+#: static/js/gantt-editor.js:435
+#, python-format
+msgid "%(value0)s affected items. Includes indirect changes and items outside the current filters."
+msgstr "%(value0)s itens afetados. Inclui alterações indiretas e itens fora dos filtros atuais."
+
+#: static/js/gantt-editor.js:441
+msgid "Does not exist"
+msgstr "Não existe"
+
+#: static/js/gantt-editor.js:446
+#, python-format
+msgid "Parent: %(parent)s"
+msgstr "Pai: %(parent)s"
+
+#: static/js/gantt-editor.js:446
+#, python-format
+msgid "Acceptance: %(criteria)s"
+msgstr "Aceitação: %(criteria)s"
+
+#: static/js/gantt-editor.js:450
+msgid "Dependency"
+msgstr "Dependência"
+
+#: static/js/gantt-editor.js:450
+msgid " (indirect impact)"
+msgstr " (impacto indireto)"
+
+#: static/js/gantt-editor.js:454
+msgid "Apply all changes"
+msgstr "Aplicar todas as alterações"
+
+#: static/js/gantt-editor.js:456
+msgid "Applying changes..."
+msgstr "Aplicando alterações…"
+
+#: static/js/gantt-editor.js:461
+msgid "Unable to confirm application. Draft has been preserved; review again."
+msgstr "Não foi possível confirmar a aplicação. O rascunho foi preservado; revise novamente."
+
+#: static/js/gantt-editor.js:466 static/js/gantt-editor.js:486
+msgid "Back to draft"
+msgstr "Voltar ao rascunho"
+
+#: static/js/gantt-editor.js:467
+msgid "Correct the conflicts to apply."
+msgstr "Corrija os conflitos para aplicar."
+
+#: static/js/gantt-editor.js:467
+msgid "Review ready. Check the impacts before applying."
+msgstr "Revisão pronta. Confira os impactos antes de aplicar."
+
+#: static/js/gantt-editor.js:470
+msgid "Unable to review"
+msgstr "Não foi possível revisar"
+
+#: static/js/gantt-editor.js:472
+msgid "Update base and review again"
+msgstr "Atualizar base e revisar novamente"
+
+#: static/js/gantt-editor.js:482
+msgid "Updated base. Review again to compare your draft with current data."
+msgstr "Base atualizada. Revise novamente para comparar seu rascunho com os dados atuais."
+
+#: static/js/gantt-editor.js:506
+msgid "The period should be in the project and the end cannot precede the beginning."
+msgstr "O período deve caber no projeto e o término não pode anteceder o início."
+
+#: static/js/gantt-editor.js:526
+#, python-format
+msgid ""
+"Click destinations; release Ctrl to add; Escape cancels · %(value0)s relationships · %(value1)s ignored "
+"(self-links or duplicates)."
+msgstr ""
+"Clique nos destinos; solte Ctrl para adicionar; Escape cancela · %(value0)s relações · %(value1)s ignoradas"
+" (autorrelações ou duplicatas)."
+
+#: static/js/gantt-editor.js:530
+#, python-format
+msgid "Uncheck the groups: %(value0)s."
+msgstr "Desmarque os agrupadores: %(value0)s."
+
+#: static/js/gantt-editor.js:531
+msgid "One of the origins does not allow links or does not have full dates."
+msgstr "Uma das origens não permite ligações ou não possui datas completas."
+
+#: static/js/gantt-editor.js:539
+msgid "Destination refused: Select a project task with permission, full dates and no external origin."
+msgstr "Destino recusado: selecione uma tarefa do projeto com permissão, datas completas e sem origem externa."
+
+#: static/js/gantt-editor.js:546
+#, python-format
+msgid "Destination refused: %(value0)s would cause a cycle. Previous destinations were maintained."
+msgstr "Destino recusado: %(value0)s provocaria um ciclo. Os destinos anteriores foram mantidos."
+
+#: static/js/gantt-editor.js:547
+msgid "Destination refused: the set exceeds the limit of 200 draft changes."
+msgstr "Destino recusado: o conjunto excede o limite de 200 alterações do rascunho."
+
+#: static/js/gantt-editor.js:557
+#, python-format
+msgid "%(value0)s relations added to the draft; %(value1)s ignored. Ctrl + click to select."
+msgstr "%(value0)s relações adicionadas ao rascunho; %(value1)s ignoradas. Ctrl + clique para selecionar."
+
+#: static/js/gantt-editor.js:557
+msgid "Connections cancelled. Selection preserved."
+msgstr "Ligações canceladas. Seleção preservada."
+
+#: static/js/gantt-editor.js:562 static/js/gantt-editor.js:652
+msgid "Interaction cancelled."
+msgstr "Interação cancelada."
+
+#: static/js/gantt-editor.js:576
+msgid "Select the Ctrl+click bar before choosing the source node."
+msgstr "Selecione a barra com Ctrl + clique antes de escolher o nó de origem."
+
+#: static/js/gantt-editor.js:583
+msgid "This task does not allow editing dependencies."
+msgstr "Esta tarefa não permite editar dependências."
+
+#: static/js/gantt-editor.js:586
+msgid "Drag to the start or end node of the successor. Escape cancels."
+msgstr "Arraste até o nó de início ou término da sucessora. Escape cancela."
+
+#: static/js/gantt-editor.js:617
+msgid "Link cancelled. Release on a successor node."
+msgstr "Ligação cancelada. Solte sobre um nó da sucessora."
+
+#: static/js/gantt-editor.js:632
+msgid "Selected link. Enter to edit; Delete to remove with justification."
+msgstr "Ligação selecionada. Enter para editar; Delete para remover com justificativa."
+
+#: static/js/gantt-editor.js:674
+msgid "Select the successor with ↑ / ↓ and press Enter. Escape cancels."
+msgstr "Selecione a sucessora com ↑ / ↓ e pressione Enter. Escape cancela."
+
+#: static/js/gantt-editor.js:695
+msgid "Graphical schedule editor"
+msgstr "Editor gráfico do cronograma"
+
+#: static/js/gantt-editor.js:708
+msgid "Active editing · Ctrl + click: multiple selection."
+msgstr "Edição ativa · Ctrl + clique: seleção múltipla."
+
+#: static/js/gantt-editor.js:718
+msgid "Discard pending changes?"
+msgstr "Descartar alterações pendentes?"
+
+#: static/js/gantt-editor.js:719
+msgid "Changes to this draft will be lost and Gantt will return to display mode."
+msgstr "As alterações deste rascunho serão perdidas e o Gantt voltará ao modo de visualização."
+
+#: static/js/gantt-editor.js:719
+msgid "Continue editing"
+msgstr "Continuar editando"
+
+#: static/js/gantt-editor.js:722
+msgid "Gantt Shortcuts"
+msgstr "Atalhos do Gantt"
+
+#: static/js/gantt-editor.js:723
+msgid ""
+"Ctrl + click: multiselection · Ctrl + node: link selection; click on destinations and drop Ctrl · ↑ / ↓: "
+"select task · Alt + ← / →: move a business day · Alt + Shift + ← / →: adjust termination · Enter: edit "
+"selection · N: new task · L: connect to successor · Delete: remove link · Ctrl/Cmd + Z: undo · Ctrl/Cmd + "
+"Shift + Z: redo · Ctrl/Cmd + Enter: review · Escape: cancel interaction."
+msgstr ""
+"Ctrl + clique: multiseleção · Ctrl + nó: ligar seleção; clique nos destinos e solte Ctrl · ↑ / ↓: "
+"selecionar tarefa · Alt + ← / →: mover um dia útil · Alt + Shift + ← / →: ajustar término · Enter: editar "
+"seleção · N: nova tarefa · L: ligar à sucessora · Delete: remover ligação · Ctrl/Cmd + Z: desfazer · "
+"Ctrl/Cmd + Shift + Z: refazer · Ctrl/Cmd + Enter: revisar · Escape: cancelar interação."
+
+#: static/js/ppm-gantt.js:36
+#, python-format
+msgid "Expand or collapse %(value0)s"
+msgstr "Expandir ou recolher %(value0)s"
+
+#: static/js/ppm-gantt.js:42
+msgid "No Dates"
+msgstr "Sem datas"
+
+#: static/js/ppm-gantt.js:50
+msgid "· Outside the selected period"
+msgstr " · Fora do período selecionado"
+
+#: static/js/ppm-gantt.js:50
+msgid "· No dates"
+msgstr " · Sem datas"
+
+#: static/js/ppm-gantt.js:73
+#, python-format
+msgid ""
+"%(value0)s items with dates; %(value1)s without dates or out of period. Operational dependencies and "
+"visible relations are drawn in the schedule."
+msgstr ""
+"%(value0)s itens com datas; %(value1)s sem datas ou fora do período. As dependências operacionais e "
+"relações visíveis são desenhadas no cronograma."
+
+#: static/js/ppm-usability.js:14
+msgid "Dates filled in. Review and save to confirm the change."
+msgstr "Datas preenchidas. Revise e salve para confirmar a alteração."
+
+#: static/js/ppm-usability.js:33
+#, python-format
+msgid "Set %(value1)s to %(value0)s?"
+msgstr "Confirmar a situação %(value0)s para %(value1)s?"
+
+#: static/js/project-task-dialog.js:9
+msgid "Discard unsaved changes from this form?"
+msgstr "Descartar as alterações não salvas deste formulário?"
+
+#: static/js/project-task-dialog.js:33
+msgid "There are pending changes in Gantt. Apply or discard the draft before saving changes to the details."
+msgstr "Há alterações pendentes no Gantt. Aplique ou descarte o rascunho antes de gravar alterações nos detalhes. "
+
+#: static/js/project-task-dialog.js:36 static/js/project-task-dialog.js:91
+msgid "Back to schedule"
+msgstr "Voltar ao cronograma"
+
+#: static/js/project-task-dialog.js:53 static/js/project-task-dialog.js:111
+msgid "Apply or discard Gantt's draft before editing the details."
+msgstr "Aplique ou descarte o rascunho do Gantt antes de editar os detalhes."
+
+#: static/js/project-task-dialog.js:60
+msgid "You're not allowed to take this action."
+msgstr "Você não tem permissão para esta ação."
+
+#: static/js/project-task-dialog.js:60
+msgid "Unable to load or save task. Try again."
+msgstr "Não foi possível carregar ou salvar a tarefa. Tente novamente."
+
+#: static/js/project-task-dialog.js:63
+msgid "Unexpected response. Check your session before you try again."
+msgstr "Resposta inesperada. Verifique sua sessão antes de tentar novamente."
+
+#: static/js/project-task-dialog.js:73
+msgid "Correct the fields indicated to save."
+msgstr "Corrija os campos indicados para salvar."
+
+#: static/js/project-task-dialog.js:75
+msgid "Connection failure. Check if the operation was saved before attempting again."
+msgstr "Falha de conexão. Confira se a operação foi gravada antes de tentar novamente."
+
+#: static/js/project-task-dialog.js:91
+msgid "Back to the board"
+msgstr "Voltar ao quadro"
+
+#: static/js/project-task-dialog.js:55
+msgid "Loading…"
+msgstr "Carregando…"
+
+#: static/js/project-task-dialog.js:87
+msgid "Task details"
+msgstr "Detalhes da tarefa"
+
+#: static/js/project-task-dialog.js:118
+msgid "This action is not available in the task details."
+msgstr "Esta ação não está disponível nos detalhes da tarefa."
+
+#: static/js/project-workspace.js:76
+msgid "The browser does not allow saving the preview in this session. It will not be restored after reloading."
+msgstr "O navegador não permite guardar a visualização nesta sessão. Ela não será restaurada após recarregar."
+
+#: static/js/project-workspace.js:236
+#, python-format
+msgid "%(value0)s · Priority %(value1)s · %(value2)s% completed"
+msgstr "%(value0)s · Prioridade %(value1)s · %(value2)s% concluído"
+
+#: static/js/project-workspace.js:241
+msgid "Start dependency pending"
+msgstr "Dependência pendente de início"
+
+#: static/js/project-workspace.js:241
+msgid "Finish dependency pending"
+msgstr "Dependência pendente de conclusão"
+
+#: static/js/project-workspace.js:266
+#, python-format
+msgid "%(value0)s, %(value1)s, %(value2)s to %(value3)s. See details"
+msgstr "%(value0)s, %(value1)s, %(value2)s a %(value3)s. Ver detalhes"
+
+#: static/js/project-workspace.js:349
+msgid "Reason for blocking"
+msgstr "Motivo do bloqueio"
+
+#: static/js/project-workspace.js:350
+msgid "Reason for cancellation"
+msgstr "Motivo do cancelamento"
+
+#: static/js/project-workspace.js:351
+msgid "Reason for reopening"
+msgstr "Motivo da reabertura"
+
+#: static/js/project-workspace.js:358
+#, python-format
+msgid "%(value0)s (required)"
+msgstr "%(value0)s (obrigatório)"
+
+#: static/js/project-workspace.js:360
+msgid "Explain why"
+msgstr "Explique o motivo"
+
+#: static/js/project-workspace.js:368
+msgid "Choose an action to change the task status."
+msgstr "Escolha uma ação para alterar a situação da tarefa."
+
+#: static/js/project-workspace.js:370
+msgid "The task will be marked as cancelled. The card will continue in the project history."
+msgstr "A tarefa será marcada como cancelada. O cartão continuará no histórico do projeto."
+
+#: static/js/project-workspace.js:371
+msgid "Change the task status and move the card to the corresponding column."
+msgstr "Altera a situação da tarefa e move o cartão para a coluna correspondente."
+
+#: static/js/project-workspace.js:372
+msgid "Move the card to the end of the current column without changing its status."
+msgstr "Move o cartão para o final da coluna atual, sem alterar a situação."
+
+#: static/js/project-workspace.js:402
+msgid "Move cancelled."
+msgstr "Movimentação cancelada."
+
+#: static/js/project-workspace.js:415
+msgid "Applying move..."
+msgstr "Aplicando movimentação…"
+
+#: static/js/project-workspace.js:423
+msgid "Unable to confirm the move. Refresh the board and check your session before trying again."
+msgstr ""
+"Não foi possível confirmar a movimentação. Atualize o quadro e verifique sua sessão antes de tentar "
+"novamente."
+
+#: static/js/project-workspace.js:426
+msgid "Could not apply move."
+msgstr "Não foi possível aplicar a movimentação."
+
+#: static/js/project-workspace.js:427
+msgid "Invalid response. Refresh the board to check the move."
+msgstr "Resposta inválida. Atualize o quadro para conferir a movimentação."
+
+#: static/js/project-workspace.js:431
+msgid "Connection failure. Unable to confirm the move. Refresh the board before trying again."
+msgstr "Falha de conexão. Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar novamente."
+
+#: static/js/project-workspace.js:456
+#, python-format
+msgid "Moving %(value0)s, drop it in a column."
+msgstr "Movendo %(value0)s. Solte em uma coluna."
+
+#: static/js/project-workspace.js:498
+msgid ""
+"The task needs to be in progress before waiting. To register an impediment before starting, use Locked and "
+"inform the reason."
+msgstr ""
+"A tarefa precisa estar em andamento antes de ficar aguardando. Para registrar um impedimento antes do "
+"início, use Bloqueada e informe o motivo."
+
+#: static/js/project-workspace.js:499
+msgid ""
+"Unavailable move to your profile or the current status of the task. Please refer to the options in Task "
+"Actions."
+msgstr ""
+"Movimentação indisponível para seu perfil ou para o estado atual da tarefa. Consulte as opções em Ações da "
+"tarefa."
+
+#: static/js/topology.js:32
+msgid "The graph was limited to 500 nodes. Reduce the depth to see details."
+msgstr "O subgrafo foi limitado a 500 nós. Reduza a profundidade para ver os detalhes."
+
+#: static/js/topology.js:33
+#, python-format
+msgid "%(value0)s nodes and %(value1)s relationships loaded."
+msgstr "%(value0)s nós e %(value1)s relações carregados."
+
+#: static/js/topology.js:37
+msgid "Could not load graph."
+msgstr "Não foi possível carregar o grafo."
+
+#: static/js/topology.js:40
+msgid "Loading visual representation failed. Use the textual representation below."
+msgstr "Falha ao carregar a representação visual. Use a representação textual abaixo."
+
+#: static/js/work-boards.js:22 static/js/work-boards.js:25
+msgid "Unable to update the board. Reload the page."
+msgstr "Não foi possível atualizar o quadro. Recarregue a página."
+
+#: static/js/work-boards.js:39
+msgid "Saving drive..."
+msgstr "Salvando movimentação…"
+
+#: static/js/work-boards.js:45
+msgid "Unable to confirm drive. Update frame before trying again."
+msgstr "Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar novamente."
+
+#: static/js/work-boards.js:53
+msgid "Could not move card."
+msgstr "Não foi possível mover o cartão."
+
+#: static/js/work-boards.js:55
+msgid "Connection failure. Update the frame before trying again."
+msgstr "Falha de conexão. Atualize o quadro antes de tentar novamente."
+
+#: static/js/work-boards.js:107
+msgid "Frame updated."
+msgstr "Quadro atualizado."
+
+#: static/js/work-boards.js:145
+msgid "Movement unavailable for this situation."
+msgstr "Movimentação indisponível para esta situação."
+
+#: static/js/work-boards.js:157
+msgid "Reopen the delivery before transferring it to another sprint."
+msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+#: static/js/project-workspace.js
+msgid "Collapse"
+msgstr "Contrair"
+
+#: static/js/app.js
+msgid "Expand menu"
+msgstr "Expandir menu"
+
+#: static/js/command-palette.js
+msgid "Recent"
+msgstr "Recentes"
+
+#: static/js/command-palette.js
+msgid "No pages found."
+msgstr "Nenhuma página encontrada."
+
+#: static/js/app.js
+msgid "Details"
+msgstr "Detalhes"
+
+#: static/js/command-palette.js
+#, python-format
+msgid "%(count)s page found"
+msgid_plural "%(count)s pages found"
+msgstr[0] "%(count)s página encontrada"
+msgstr[1] "%(count)s páginas encontradas"
+
+#: static/js/gantt-columns.js
+msgid "Reset columns"
+msgstr "Restaurar colunas"
+
+#: static/js/gantt-columns.js
+msgid "Planned start date"
+msgstr "Data de início planejada"
+
+#: static/js/gantt-columns.js
+msgid "Planned end date"
+msgstr "Data de término planejada"
+
+#: static/js/gantt-columns.js
+msgid "Responsible person"
+msgstr "Responsável"
+
+#: static/js/gantt-columns.js
+msgid "Schedule item"
+msgstr "Item do cronograma"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom out"
+msgstr "Diminuir zoom"
+
+msgid "Reset zoom"
+msgstr "Redefinir zoom"
+
+msgid "Zoom in"
+msgstr "Aumentar zoom"
+
+#, javascript-format, python-format
+msgid "%s filter selected"
+msgid_plural "%s filters selected"
+msgstr[0] "%s filtro selecionado"
+msgstr[1] "%s filtros selecionados"
+
+msgid "Reopen the task in To do before moving it to another status. A reason for reopening is required."
+msgstr "Reabra a tarefa em A fazer antes de movê-la para outro estado. É necessário informar o motivo da reabertura."
+
+msgid "Only completed or cancelled tasks can return to To do. To pause this task, use Waiting or Blocked."
+msgstr ""
+"Somente tarefas concluídas ou canceladas podem voltar para A fazer. Para pausar esta tarefa, use Aguardando"
+" ou Bloqueada."
+
+msgid "Resume the task in In progress before moving it to Waiting."
+msgstr "Retome a tarefa em Em andamento antes de movê-la para Aguardando."
+
+msgid "You do not have permission for this move. Check the options in Task actions."
+msgstr "Você não tem permissão para esta movimentação. Consulte as opções em Ações da tarefa."
+
+msgid "Required permission (to-do list)"
+msgstr "Permissão requerida (fila de tarefas)"

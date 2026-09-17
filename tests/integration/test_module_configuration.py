@@ -224,7 +224,7 @@ def test_dashboard_segments_remain_visible_when_destination_disabled(
 
 @pytest.mark.parametrize("disabled", [False, True])
 def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disabled):
-    request = RequestFactory().get("/manage/governance/overview/")
+    request = RequestFactory().get("/manage/management/overview/")
     request.module_availability = ModuleAvailability(["planning-objectives"] if disabled else [])
     url = reverse("management:objective-list")
     chart = {
@@ -235,7 +235,7 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
         ],
     }
     body = render_to_string(
-        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}, "overview_section": "governance"}
+        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}, "overview_section": "management"}
     )
     html = SimpleTestCase()
     for segment in chart["segments"]:

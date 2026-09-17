@@ -257,7 +257,7 @@ def test_new_routes_retire_moved_paths(client, separate_case):
     client.force_login(manager)
     assert client.get("/manage/governance/planning/").status_code == 404
     assert client.get("/manage/governance/planning/value/needs/").status_code == 404
-    assert client.get("/manage/governance/strategy/").status_code == 200
+    assert client.get("/manage/management/strategy/").status_code == 200
     assert client.get("/manage/management/planning/value/needs/").status_code == 200
 
 
@@ -562,3 +562,83 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     assert source.strategic_plan_revision_id == strategy.pk
     action.refresh_from_db()
     assert action.strategic_action.plan_revision_id == strategy.pk
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("/manage/governance/strategy/?tab=plan#details", "/manage/management/strategy/?tab=plan#details"),
+        ("/manage/governance/planning/", "/manage/management/strategy/"),
+        ("/manage/governance/planning/cycles/abc/", "/manage/management/planning/cycles/abc/"),
+        ("/manage/governance/planning/ict-objectives/abc/", "/manage/management/strategy/ict-objectives/abc/"),
+        ("https://example.org/manage/governance/strategy/", "https://example.org/manage/governance/strategy/"),
+        ("//example.org/manage/governance/strategy/", "//example.org/manage/governance/strategy/"),
+    ],
+)
+def test_strategy_cutover_preserves_immutable_evidence_and_link_context(source, target):
+    import hashlib
+
+    from compliance.models import EvidenceArtifact, EvidenceKind
+
+    migration = import_module("governance.migrations.0054_strategy_management_links")
+    assert migration.current_link(source) == target
+    assert migration.current_link(target) == target
+    digest = hashlib.sha256(source.encode()).hexdigest()
+    artifact = EvidenceArtifact(kind=EvidenceKind.LINK, url=source, sha256=digest)
+    artifact._prefetched_objects_cache = {"collectedexecutionevidence_set": []}
+    assert artifact.access_url == target
+    assert (artifact.url, artifact.sha256) == (source, digest)
+
+
+@pytest.mark.parametrize("disable_governance", [False, True])
+def test_management_overview_includes_both_planning_horizons(
+    client, separate_case, monkeypatch, disable_governance
+):
+    from core.models import ModuleConfiguration
+    from governance.services import dashboard
+
+    manager, cycle, _ = separate_case
+    strategy = strategy_for(separate_case)
+    plan = cycle.plans.get(kind="PDTI")
+    tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
+    ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
+    plan.current_revision = tactical
+    plan.save()
+    # Exercise section aggregation independently of the PDCA workflow's own tests.
+    monkeypatch.setattr(
+        dashboard,
+        "governance_attention",
+        lambda *args, **kwargs: [
+            {"revision": revision, "pending": 1, "expired": 0, "improvements": 0, "due_date": None}
+            for revision in (strategy, tactical)
+        ],
+    )
+    if disable_governance:
+        ModuleConfiguration.objects.create(disabled_keys=["section-governance"])
+    client.force_login(manager)
+    response = client.get(reverse("management:management-overview"))
+    assert response.status_code == 200
+    metrics = {item["label"]: item for item in response.context["planning_overview"]}
+    assert metrics["Planos aprovados"]["value"] == 2
+    assert metrics["Autorizações pendentes"]["value"] == 2
+    expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}
+    assert {item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"} == expected_links
+    body = response.content.decode()
+    assert 'id="planning-overview-title"' in body
+    assert 'id="objectives-chart-title"' in body
+    assert 'id="indicators-chart-title"' in body
+    assert "Estratégia de TI e planejamento tático" in body
+    assert all(link in body for link in expected_links)
+    listing = client.get(metrics["Planos aprovados"]["url"])
+    assert {p.kind for p in listing.context["plans"]} == {"PETI", "PDTI"}
+    for item in listing.context["plans"]:
+        assert client.get(item.workspace_url).status_code == 200
+    governance = client.get(reverse("management:governance-overview"))
+    if disable_governance:
+        assert governance.status_code == 403
+    else:
+        assert governance.status_code == 200
+        assert governance.context["planning_overview"] == []
+        assert not any(item["domain_key"] == "pdca" for item in governance.context["priorities"])
+        assert 'id="planning-overview-title"' not in governance.content.decode()
+        assert 'id="objectives-chart-title"' not in governance.content.decode()

@@ -72,8 +72,8 @@ for (const code of ['en', 'pt-br', 'es']) {
 test('monitoring keeps strategic context through its filter and back link', async ({ page }) => {
   await login(page, 'bruno.governanca');
   await language(page, 'en');
-  await page.goto('/manage/governance/strategy/');
-  await page.locator('main h2 a[href*="/governance/strategy/plans/"]').first().click();
+  await page.goto('/manage/management/strategy/');
+  await page.locator('main h2 a[href*="/management/strategy/plans/"]').first().click();
   const period = page.locator('main a[href*="/planning/monitoring/"]').first();
   await period.click();
   await expect(page).toHaveURL(/perspective=strategy/);

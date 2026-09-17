@@ -135,7 +135,7 @@ def test_planning_project_api_rejects_malformed_operation(client, planning_case)
     )
     client.force_login(admin)
     action = planning_case[6]
-    route = f"/api/v1/governance/planning/actions/{action.pk}/projects/"
+    route = f"/api/v1/management/planning/actions/{action.pk}/projects/"
     assert (
         client.post(
             route,

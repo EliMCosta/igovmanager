@@ -29,6 +29,10 @@ def test_link_cutover_preserves_history_and_repairs_queued_email_and_tasks(clien
         (f"/management/compliance/tests/{PK}/revisions/", reverse("compliance:test-revisions", args=[PK])),
         ("/management/planning/", reverse("management:planning-list")),
         ("/management/governance/planning/", reverse("management:planning-list")),
+        ("/manage/governance/strategy/?view=all#plans", reverse("management:planning-list") + "?view=all#plans"),
+        (f"/manage/governance/planning/cycles/{PK}/", reverse("management:planning-cycle-detail", args=[PK])),
+        ("/manage/governance/planning/", reverse("management:planning-list")),
+        ("https://example.com/manage/governance/strategy/", "https://example.com/manage/governance/strategy/"),
         (f"/management/governance/risks/{PK}/", reverse("management:risk-detail", args=[PK])),
         (f"/management/projects/{PK}/", reverse("management:project-detail", args=[PK])),
         ("/management/service-management/", reverse("management:service-management")),
@@ -45,6 +49,16 @@ def test_link_cutover_preserves_history_and_repairs_queued_email_and_tasks(clien
         ("https://example.com/management/tasks/", "https://example.com/management/tasks/"),
         ("//example.com/management/tasks/", "//example.com/management/tasks/"),
         ("/management/unknown/", "/management/unknown/"),
+        ("/management/architecture/", reverse("management:architecture")),
+        ("/manage/management/architecture/", reverse("management:architecture")),
+        (
+            f"/manage/management/architecture/elements/{PK}/?tab=history#evidence",
+            reverse("management:architecture-detail", args=["elements", PK]) + "?tab=history#evidence",
+        ),
+        (
+            "https://example.com/manage/management/architecture/",
+            "https://example.com/manage/management/architecture/",
+        ),
         ("", ""),
     ]
     read_at = timezone.now()
@@ -125,13 +139,19 @@ def test_link_cutover_preserves_history_and_repairs_queued_email_and_tasks(clien
         client.force_login(get_user_model().objects.get(pk=user.pk))
         response = client.post(reverse("management:notification-read", args=[rows[1][0].pk]))
         assert response.status_code == 302
-        assert response.url == reverse("compliance:assessment-list")
+        assert response.url == reverse("management:notification-list")
 
         # Running the data operation again leaves corrected links and read history intact.
         migration = import_module("core.migrations.0026_notification_management_links")
         with connection.schema_editor() as editor:
             migration.migrate_notification_links(executor.loader.project_state(latest).apps, editor)
             import_module("work.migrations.0022_task_source_management_links").migrate_task_source_links(
+                executor.loader.project_state(latest).apps, editor
+            )
+            import_module("governance.migrations.0053_architecture_navigation_links").migrate_links(
+                executor.loader.project_state(latest).apps, editor
+            )
+            import_module("governance.migrations.0054_strategy_management_links").migrate_links(
                 executor.loader.project_state(latest).apps, editor
             )
         assert Notification.objects.get(pk=rows[1][0].pk).link == reverse("compliance:assessment-list")

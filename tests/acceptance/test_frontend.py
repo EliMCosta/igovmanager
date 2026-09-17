@@ -12,11 +12,11 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.urls import resolve
 from django.utils.translation import override
-from django.views.i18n import JavaScriptCatalog
 
 from core.forms import TotpAuthenticationForm
 from core.list_filters import status_tabs_context
 from core.navigation import management_navigation_state, pinned_navigation, sidebar_navigation
+from core.translation_catalog import JavaScriptCatalog
 from governance.grc_forms import GRCReportForm
 from governance.models import Lifecycle
 from governance.services.grc_reports import DEFAULT_COLUMNS, PERFORMANCE_COLUMNS, RISK_COLUMNS
@@ -338,9 +338,9 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "overview_section": "management", "overview_label": "Gestão",
             "kpis": context["kpis"][1:5], "domain_overview": [context["domain_overview"][2]],
         }),
-        ("dashboard-planning", "management/dashboard.html", "/manage/governance/overview/", {
-            "overview_section": "governance", "overview_label": "Governança e Estratégia",
-            "kpis": context["kpis"][:1], "domain_overview": [context["domain_overview"][0]],
+        ("dashboard-planning", "management/dashboard.html", "/manage/management/overview/", {
+            "overview_section": "management", "overview_label": "Gestão",
+            "kpis": context["kpis"][:1], "domain_overview": [context["domain_overview"][2]],
         }),
         ("help", "management/help.html", "/manage/help/", {}),
         (

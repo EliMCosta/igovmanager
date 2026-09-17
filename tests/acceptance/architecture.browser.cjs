@@ -20,6 +20,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   try {
+    expect(data.list).toBe('/manage/governance/architecture/');
+    await go(data.list);
+    const architectureLink = page.locator('[data-navigation-section="governance"] a').filter({hasText: /arquitet|architecture/i});
+    await expect(architectureLink).toHaveAttribute('href', data.list);
+    await expect(page.locator('[data-navigation-section="management"] a[href="' + data.list + '"]')).toHaveCount(0);
+    await architectureLink.click();
+    await expect(page).toHaveURL(new URL(data.list, data.base).href);
     await go(data.verify);
     await page.locator('[name=evidence]').fill('   ');
     await page.locator('.form-actions-sticky button[type=submit]').click();

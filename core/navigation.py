@@ -13,25 +13,21 @@ from core.models import CapabilityCode
 def current_management_link(link: str) -> str:
     """Resolve immutable planning references without rewriting their signed source."""
     parts = urlsplit(link)
+    if parts.scheme or parts.netloc:
+        return link
+    strategy_prefix = "/manage/governance/strategy/"
+    if parts.path.startswith(strategy_prefix):
+        path = reverse("management:planning-list") + parts.path.removeprefix(strategy_prefix)
+        return urlunsplit(("", "", path, parts.query, parts.fragment))
     prefix = "/manage/governance/planning/"
-    if parts.scheme or parts.netloc or not parts.path.startswith(prefix):
+    if not parts.path.startswith(prefix):
         return link
     suffix = parts.path.removeprefix(prefix)
     segments = suffix.strip("/").split("/")
     if not suffix or segments[0] in {"ict-objectives", "objective-alignments"}:
         base = reverse("management:planning-list")
-    elif segments[0] in {
-        "actions",
-        "assessments",
-        "procurements",
-        "value",
-        "demands",
-        "referrals",
-        "benefits",
-    } or (len(segments) == 3 and segments[0] == "cycles" and segments[2] == "tactical"):
-        base = reverse("management:planning-tactical-list")
     else:
-        return link
+        base = reverse("management:planning-tactical-list")
     return urlunsplit(("", "", base + suffix, parts.query, parts.fragment))
 
 
@@ -70,7 +66,7 @@ class RouteOwner:
 
 
 SECTIONS = {
-    "governance": gettext_lazy("Governance & Strategy"),
+    "governance": gettext_lazy("Governance"),
     "management": gettext_lazy("Management"),
     "portfolio": gettext_lazy("Portfolio"),
     "operation": gettext_lazy("Operation"),
@@ -109,19 +105,15 @@ ITEMS = {
         )
         for section in OVERVIEW_SECTIONS
     },
+    "planning": NavigationItem(
+        "planning", gettext_lazy("IT strategy"), "management:planning-list", "management", icon="target"
+    ),
     "tactical-planning": NavigationItem(
         "tactical-planning",
         gettext_lazy("Tactical planning"),
         "management:planning-tactical-list",
         "management",
         icon="target",
-    ),
-    "architecture": NavigationItem(
-        "architecture",
-        gettext_lazy("Enterprise architecture"),
-        "management:architecture",
-        "management",
-        icon="topology",
     ),
     "service-management": NavigationItem(
         "service-management",
@@ -145,8 +137,12 @@ ITEMS = {
         "governance",
         icon="normative",
     ),
-    "planning": NavigationItem(
-        "planning", gettext_lazy("IT strategy"), "management:planning-list", "governance", icon="target"
+    "architecture": NavigationItem(
+        "architecture",
+        gettext_lazy("Enterprise architecture"),
+        "management:architecture",
+        "governance",
+        icon="topology",
     ),
     "decisions": NavigationItem(
         "decisions",

@@ -7,9 +7,9 @@ for (const width of [1440, 390]) {
     await login(page, "bruno.governanca");
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto("/manage/governance/strategy/");
+    await page.goto("/manage/management/strategy/");
     await expect(page.getByRole("heading", { name: "Estratégia de TI", exact: true })).toBeVisible();
-    const plan = page.locator('main h2 a[href*="/governance/strategy/plans/"]').first();
+    const plan = page.locator('main h2 a[href*="/management/strategy/plans/"]').first();
     await expect(plan).toBeVisible();
     await plan.click();
     await expect(page.getByText("Plano consolidado: estratégia e tática compartilham este documento e sua vigência.", { exact: false })).toBeVisible();
@@ -36,7 +36,7 @@ for (const width of [1440, 390]) {
 
 test("planning navigation uses the English group and workspace labels", async ({ page }) => {
   await login(page, "bruno.governanca");
-  await page.goto("/manage/governance/strategy/");
+  await page.goto("/manage/management/strategy/");
   async function language(code) {
     await page.locator("[data-preferences] summary").click();
     await page.locator("#language-select").selectOption(code);
@@ -46,7 +46,7 @@ test("planning navigation uses the English group and workspace labels", async ({
   try {
     await language("en");
     await expect(page.getByRole("heading", {name: "IT strategy", exact: true})).toBeVisible();
-    await expect(page.locator(".sidebar-label", {hasText: "Governance & Strategy"})).toBeVisible();
+    await expect(page.locator(".sidebar-label", {hasText: "Governance"})).toBeVisible();
     await page.goto("/manage/management/planning/");
     await expect(page.getByRole("heading", {name: "Tactical planning", exact: true})).toBeVisible();
     await page.screenshot({path: "artifacts/tests/acceptance/planning-tactical-en.png", fullPage: true});

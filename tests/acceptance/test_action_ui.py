@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 from django.test import RequestFactory
-from django.views.i18n import JavaScriptCatalog
 
+from core.translation_catalog import JavaScriptCatalog
 from tests.support.action_ui import action_pages as _fixture_action_pages
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 

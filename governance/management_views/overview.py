@@ -73,8 +73,8 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     context["overview_section"] = section
     context["overview_label"] = SECTIONS[section]
     context["overview_description"] = {
-        "governance": gettext("Strategic objectives, decisions and governance priorities."),
-        "management": gettext("Tactical planning, risks, compliance and management priorities."),
+        "governance": gettext("Guiding documents, architecture, decisions and governance priorities."),
+        "management": gettext("IT strategy, tactical planning, risks, compliance and management priorities."),
         "portfolio": gettext("Projects, services, processes and contracts in your scope."),
         "operation": gettext("Publications and processing activity in your authorized scope."),
     }[section]

@@ -766,12 +766,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     visible_cycles = list(planning_cycles)
     pdca_attention = governance_attention(user, cycles=visible_cycles, today=today)
-    plan_kinds = {"governance": ("PETI", "CONSOLIDATED"), "management": ("PDTI", "CONSOLIDATED")}
-    if section in plan_kinds:
-        pdca_attention = [row for row in pdca_attention if row["revision"].plan.kind in plan_kinds[section]]
-    planning_route = (
-        "management:planning-tactical-list" if section == "management" else "management:planning-list"
-    )
+    planning_route = "management:planning-list"
     planning_overview = [
         {
             "label": gettext("Accessible planning cycles"),
@@ -783,7 +778,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value": ICTPlan.objects.filter(
                 cycle_id__in=[cycle.pk for cycle in visible_cycles],
                 current_revision__isnull=False,
-                **({"kind__in": plan_kinds[section]} if section in plan_kinds else {}),
             ).count(),
             "url": _filtered_url(planning_route, focus="approved-plans"),
         },
@@ -1352,8 +1346,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             match = resolve(urlsplit(str(item["url"])).path)
             owner = ROUTES[(match.namespace, match.url_name)]
             item_section = ITEMS[owner.item].section
-            if item.get("domain_key") == "pdca":
-                item_section = section if section in plan_kinds else "management"
             return item_section == section and availability.url_enabled(item["url"])
 
         kpis = [item for item in kpis if belongs(item)]
@@ -1408,7 +1400,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         },
         "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
-        "planning_overview": planning_overview,
+        "planning_overview": planning_overview if section == "management" else [],
         "generated_at": timezone.localtime(),
     }
 

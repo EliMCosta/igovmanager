@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}{% load govtic %}{% block title %}{% translate "Guiding documents" %}{% endblock %}{% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Governance & Strategy" %}</span><h1>{% translate "Guiding documents" %}</h1><p class="page-header-description">{% translate "Organizational plans, policies, standards, procedures and other sources that guide governance." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Governance" %}</span><h1>{% translate "Guiding documents" %}</h1><p class="page-header-description">{% translate "Organizational plans, policies, standards, procedures and other sources that guide governance." %}</p></div>
   <div class="page-header-actions">{% if 'governance.guiding_documents.create' in capabilities %}{% module_link "management:guiding-document-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:guiding-document-create' %}">{% translate "New document" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

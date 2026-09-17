@@ -7,6 +7,8 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy
 
+from core.languages import discover_languages
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -154,8 +156,8 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 LANGUAGE_CODE = "en"
-LANGUAGES = [("en", "English"), ("es", "Español"), ("pt-br", "Português (Brasil)")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
+LANGUAGES = discover_languages(LOCALE_PATHS[0])
 TIME_ZONE = os.getenv("TZ", "America/Sao_Paulo")
 USE_I18N = True
 USE_TZ = True

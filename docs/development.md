@@ -134,11 +134,12 @@ Guard PostgreSQL-specific migration operations with `schema_editor.connection.ve
 
 English is canonical for source strings, identifiers, maintained documentation, and fixed URL paths. Keep user-facing strings in gettext/`gettext_lazy`, template translation tags, or JavaScript gettext. Portuguese and Spanish remain translated interfaces; language preferences do not change routes.
 
-After editing source messages, update and compile both catalogs:
+Each language has one mapping file, `locale/<Django locale>/LC_MESSAGES/django.po`, shared by server and JavaScript messages. Adding this file registers the language automatically after the normal build and restart; no settings change or per-language migration is needed. Use Django locale directory names such as `fr` or `zh_Hant`. English remains the source and fallback. The language name is derived from Babel.
+
+After editing source messages, update and compile the catalogs:
 
 ```bash
 DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
-DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -d djangojs -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
 DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py compilemessages
 ```
 

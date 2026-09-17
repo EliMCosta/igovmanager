@@ -55,9 +55,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await go(data.historyUrl);
       await page.locator(`form[action*="/PLAN/${data.publicationPlan}/"] button`).click();
       await expect(page.getByRole('heading',{name:'Prévia pública',exact:true})).toBeVisible();
-      await page.getByText('Enviar para revisão',{exact:true}).click();
-      await page.locator('[name="reviewer"]').selectOption(data.approver);
-      await page.getByRole('button',{name:'Confirmar envio',exact:true}).click();
+      const submission = page.locator('.workflow-action').filter({
+        has: page.locator('form[action$="/send/"]'),
+      });
+      await submission.locator('summary').click();
+      await submission.locator('select[name="reviewer"]').selectOption(data.approver);
+      await submission.locator('form').getByRole('button').click();
       const publicationUrl = page.url();
       await identity('approver'); await go(publicationUrl);
       await page.getByRole('button',{name:'Aprovar e publicar',exact:true}).click();
@@ -148,7 +151,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.locator('a[href*="/assurance/"]').click();
     const assuranceUrl = page.url();
     const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
-    await go('/manage/governance/planning/content/resource-envelope/'+revisionId+'/create/');
+    await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');
     await save({unit:data.unit,fiscal_year:data.today.slice(0,4),available_budget:'100000',available_person_days:'100',operating_person_days:'20',assumptions:'Capacidade confirmada, com reserva para operação.',visibility:'PUBLIC'});
     await go(assuranceUrl);await page.locator('a[href$="/assessments/create/"]').click();
     const assessmentUrl = page.url();

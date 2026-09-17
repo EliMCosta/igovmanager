@@ -1071,13 +1071,13 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
         )
     client.force_login(owner)
 
-    response = client.get(reverse("management:governance-overview"))
+    response = client.get(reverse("management:management-overview"))
 
     assert {item["title"] for item in response.context["priorities"]} >= {
         "MINE · Objetivo MINE",
         "OTHER · Objetivo OTHER",
     }
-    planning = client.get(reverse("management:governance-overview"), {"tab": "planning"})
+    planning = client.get(reverse("management:management-overview"), {"tab": "planning"})
     assert "--segment-size: 100.0%" in planning.content.decode()
 
 
@@ -1411,7 +1411,7 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     monkeypatch.setattr(ICTStrategicObjective, "from_db", classmethod(tracking_from_db))
     client.force_login(viewer)
 
-    response = client.get(reverse("management:governance-overview"))
+    response = client.get(reverse("management:management-overview"))
 
     assert response.status_code == 200
     assert _kpi(response, "Objetivos que requerem atenção")["value"] == SCOPE_PRIORITY_LIMIT * 3

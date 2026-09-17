@@ -322,7 +322,7 @@ def test_need_api_rejects_invalid_scores_without_changing_priority(planning_case
     scores = list(m.PlanningNeedScore.objects.filter(need=need).select_related("criterion"))
     original = {score.criterion.code: score.value for score in scores}
     client.force_login(manager)
-    url = f"/api/v1/governance/planning/needs/{need.pk}/score/"
+    url = f"/api/v1/management/planning/needs/{need.pk}/score/"
     for value in ("invalid", None, 1.5, {}, []):
         payload = {"scores": {code: {"value": value, "rationale": "Apuração"} for code in original}}
         assert client.post(url, payload, content_type="application/json").status_code == 400

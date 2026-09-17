@@ -1,0 +1,42 @@
+from pathlib import Path
+
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+
+from core.languages import discover_languages
+from core.translation_catalog import javascript_messages
+
+
+def test_languages_are_discovered_from_source_and_compiled_catalogs(tmp_path):
+    for locale, extension in [("es", "po"), ("pt_BR", "mo"), ("zh_Hant", "po")]:
+        messages = tmp_path / locale / "LC_MESSAGES"
+        messages.mkdir(parents=True)
+        (messages / f"django.{extension}").touch()
+    (tmp_path / "unrelated").mkdir()
+    languages = dict(discover_languages(tmp_path))
+    assert languages == {"en": "English", "es": "Español", "pt-br": "Português (Brasil)", "zh-hant": "中文 (繁體)"}
+
+
+@pytest.mark.parametrize("locale", ["unknown", "pt-br", "pt_br"])
+def test_invalid_locale_directory_fails_clearly(tmp_path, locale):
+    messages = tmp_path / locale / "LC_MESSAGES"
+    messages.mkdir(parents=True)
+    (messages / "django.po").touch()
+    with pytest.raises(ImproperlyConfigured):
+        discover_languages(tmp_path)
+
+
+def test_javascript_extraction_preserves_plural_and_context(tmp_path):
+    source = tmp_path / "static" / "js"
+    source.mkdir(parents=True)
+    (source / "sample.js").write_text(
+        'gettext("Browser message");\n'
+        'ngettext("One item", "Many items", count);\n'
+        'pgettext("action", "Open");\n'
+        'const label = `${gettext("Nested message")}`;\n'
+    )
+    messages = javascript_messages(source)
+    assert messages.get("Browser message").locations == [(str(Path("static/js/sample.js")), 1)]
+    assert messages.get("One item").id == ("One item", "Many items")
+    assert messages.get("Open", context="action") is not None
+    assert messages.get("Nested message") is not None

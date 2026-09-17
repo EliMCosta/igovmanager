@@ -3,9 +3,9 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.utils.functional import lazy
 from django.views.generic import RedirectView
-from django.views.i18n import JavaScriptCatalog
 
 from core.forms import TotpAdminAuthenticationForm
+from core.translation_catalog import JavaScriptCatalog
 from integrations.release_transport import release_artifact, release_callback
 
 handler403 = "core.views.error_403"

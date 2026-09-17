@@ -62,7 +62,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
     await form.locator('button[type="submit"]').click();
   }
   await login(page, "operator.local");
-  const actionsResponse = await page.request.get("/api/v1/governance/planning/actions/");
+  const actionsResponse = await page.request.get("/api/v1/management/planning/actions/");
   expect(actionsResponse.status()).toBe(200);
   const action = paginatedResults(await actionsResponse.json()).find(item => item.code === "ACE-ACAO-01");
   expect(action).toBeTruthy();
@@ -83,7 +83,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
   await resetSession(page);
   await login(page, "bruno.governanca");
-  const linkResponse = await page.goto(`/manage/governance/planning/actions/${action.id}/projects/`);
+  const linkResponse = await page.goto(`/manage/management/planning/actions/${action.id}/projects/`);
   expect(linkResponse.status()).toBe(200);
   await page.locator('select[name="project"]').selectOption(projectId);
   await page.getByRole("button", { name: "Vincular projeto", exact: true }).click();

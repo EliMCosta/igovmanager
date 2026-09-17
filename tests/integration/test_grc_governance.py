@@ -580,14 +580,14 @@ def test_new_guiding_document_and_oetic_routes_replace_legacy_routes(
     assert client.get(reverse("management:objective-list")).status_code == 200
     assert client.get(reverse("public:guiding-documents")).status_code == 200
     assert client.get("/api/v1/governance/guiding-documents/").status_code == 200
-    assert client.get("/api/v1/governance/strategy/ict-objectives/").status_code == 200
+    assert client.get("/api/v1/management/strategy/ict-objectives/").status_code == 200
 
     for legacy_url in (
         "/manage/governance/normativos/",
         "/normativos/",
         "/api/v1/governance/normativos/",
         "/api/v1/governance/normativos-revisoes/",
-        "/manage/governance/planning/objectives/",
+        "/manage/management/planning/objectives/",
     ):
         assert client.get(legacy_url).status_code == 404, legacy_url
 

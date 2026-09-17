@@ -60,7 +60,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     )
     assert response.status_code == 200
     assert (
-        f"/{'governance/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
+        f"/{'management/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
         in response.context["back_url"]
     )
     assert "Required updates are still pending" in response.content.decode()
@@ -72,7 +72,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     assert pdca.context["perspective"] == perspective
     assert f"perspective={perspective}" in pdca.context["monitoring_query"]
     assert (
-        f"/{'governance/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
+        f"/{'management/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
         in pdca.context["back_url"]
     )
 

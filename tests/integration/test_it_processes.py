@@ -425,14 +425,14 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     content = response.content.decode()
     assert response.status_code == 200
     expected_navigation_order = (
-        ">Visão geral<",
         ">Tarefas<",
-        '<span class="sidebar-label">Governança e Estratégia</span>',
+        '<span class="sidebar-label">Governança</span>',
+        ">Visão geral<",
         ">Documentos direcionadores<",
-        ">Estratégia de TI<",
         ">Decisões e supervisão<",
         ">Organização<",
         '<span class="sidebar-label">Gestão</span>',
+        ">Estratégia de TI<",
         ">Planejamento tático<",
         ">Riscos<",
         ">Indicadores e IMR<",
@@ -774,7 +774,7 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     assert "Processo reservado TIC" not in objective_content
     assert "Processo reservado TIC" not in risk_content
 
-    objective_api = client.get(f"/api/v1/governance/strategy/ict-objectives/{objective.pk}/")
+    objective_api = client.get(f"/api/v1/management/strategy/ict-objectives/{objective.pk}/")
     removed_objective_api = client.get(f"/api/v1/governance/objectives/{objective.pk}/")
     risk_api = client.get(f"/api/v1/management/risks/{risk.pk}/")
     assert objective_api.status_code == 200

@@ -17,6 +17,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from .encryption import EncryptedTextField
 from .identity import ImmutableIdentityModel
+from .languages import preferred_language_choices
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -887,8 +888,8 @@ class UserIdentity(TimeStampedUUIDModel):
         null=True, blank=True, verbose_name=gettext_lazy("Last directory sync at")
     )
     preferred_language = models.CharField(
-        max_length=7,
-        choices=[("default", gettext_lazy("Organization default")), *settings.LANGUAGES],
+        max_length=35,
+        choices=preferred_language_choices,
         blank=True,
         verbose_name=gettext_lazy("Preferred language"),
     )

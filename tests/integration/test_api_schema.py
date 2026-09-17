@@ -9,6 +9,12 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     call_command("spectacular", format="openapi-json", validate=True, fail_on_warn=True, stdout=output)
     schema = json.loads(output.getvalue())
     components = schema["components"]["schemas"]
+    assert "/api/v1/management/strategy/ict-objectives/" in schema["paths"]
+    assert "/api/v1/management/planning/" in schema["paths"]
+    assert not any(path.startswith(("/api/v1/governance/strategy/", "/api/v1/governance/planning/")) for path in schema["paths"])
+    for resource in ("elements", "relations", "snapshots", "scenarios", "transitions"):
+        assert f"/api/v1/governance/architecture/{resource}/" in schema["paths"]
+    assert not any(path.startswith("/api/v1/management/architecture/") for path in schema["paths"])
 
     assert set(components["RiskProgram"]["properties"]) == {"id", "code", "name"}
     assert "current_baseline" in components["Program"]["properties"]

@@ -501,7 +501,7 @@ def test_planning_api_crud_permissions_are_independent(client, grant, user_facto
     RoleAssignment.objects.filter(user=actor).delete()
     role = grant(actor, ["governance.planning.read", "governance.planning.update"], unit)
     client.force_login(actor)
-    url = "/api/v1/governance/planning/principles/"
+    url = "/api/v1/management/planning/principles/"
     data = {"foundation": str(foundation.pk), "code": "NEW", "title": "New", "description": "Principle"}
     assert client.post(url, data).status_code == 403
     assert not PlanningPrinciple.objects.filter(foundation=foundation).exists()

@@ -119,9 +119,13 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
           expect(editBox.height).toBeGreaterThanOrEqual(40);
           await edit.focus();
           await expect(edit).toBeFocused();
-          await page.getByText('Enviar para revisão', { exact: true }).click();
-          await page.getByLabel('Revisor responsável').selectOption('1');
-          const confirm = page.getByRole('button', { name: 'Confirmar envio', exact: true });
+          const submission = page.locator('.workflow-action').filter({
+            has: page.locator('form[action="/submit/"]'),
+          });
+          await submission.locator('summary').click();
+          await expect(submission).toHaveAttribute('open', '');
+          await submission.locator('select[name="reviewer"]').selectOption('1');
+          const confirm = submission.locator('form').getByRole('button');
           await confirm.click({ trial: true, timeout: 3000 });
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
             `${name}: ${fixture} overflow at ${width}`).toBe(true);
@@ -275,7 +279,10 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await expect(page.getByText('Filas disponíveis', { exact: true })).toHaveCount(0);
         await expect(page.locator('.dashboard-kpi')).toHaveCount(4);
         await page.goto('http://frontend.test/dashboard-planning.html');
-        await expect(page.getByRole('heading', { name: 'Estratégia de TI', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Estratégia de TI e planejamento tático', exact: true })).toBeVisible();
+        await expect(page.locator('#objectives-chart-title')).toBeVisible();
+        await expect(page.locator('#indicators-chart-title')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         const planning = page.locator('[aria-labelledby="planning-overview-title"]');
         await expect(planning.locator('.metric-card')).toHaveCount(6);
         const prioritiesLink = planning.getByRole('link', { name: 'Autorizações pendentes', exact: true });
@@ -291,7 +298,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
         await page.keyboard.press('Enter');
         await expect(governance).toHaveAttribute('open', '');
         await expect(governance.getByRole('link')).toHaveText([
-          'Visão geral', 'Documentos direcionadores', 'Estratégia de TI', 'Decisões e supervisão', 'Organização',
+          'Visão geral', 'Documentos direcionadores', 'Arquitetura Empresarial', 'Decisões e supervisão', 'Organização',
         ]);
         await expect(navigation.getByRole('link', { name: 'Visão da governança', exact: true })).toHaveCount(0);
         await page.keyboard.press('Tab');

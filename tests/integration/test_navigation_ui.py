@@ -288,7 +288,7 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     sidebar = _sidebar(_render_management_base("management:index"))
     labels = (
         ">Tarefas<",
-        '<span class="sidebar-label">Governança e Estratégia</span>',
+        '<span class="sidebar-label">Governança</span>',
         '<span class="sidebar-label">Gestão</span>',
         '<span class="sidebar-label">Portfólio</span>',
         '<span class="sidebar-label">Operação</span>',
@@ -418,7 +418,7 @@ def test_catalog_navigation_is_owned_by_normatives(route_name, kwargs):
     )
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r'<summary>.*?<span class="sidebar-label">Governança e Estratégia</span></summary>',
+        r'<summary>.*?<span class="sidebar-label">Governança</span></summary>',
         sidebar,
     )
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
@@ -1026,21 +1026,20 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
     "route",
     [
         "management:guiding-document-list",
-        "management:planning-list",
         "management:decision-list",
         "management:organization",
     ],
 )
 def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
     sidebar = _sidebar(_render_management_base(route))
-    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança e Estratégia</span>') :].split(
+    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split(
         "</details>", 1
     )[0]
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
         "Visão geral",
         "Documentos direcionadores",
-        "Estratégia de TI",
+        "Arquitetura Empresarial",
         "Decisões e supervisão",
         "Organização",
     ]
@@ -1085,3 +1084,20 @@ def test_programs_and_portfolios_use_the_existing_projects_menu(route_name, kwar
     assert [item["key"] for item in items if item["active"]] == ["projects"]
     projects = next(item for item in items if item["key"] == "projects")
     assert projects["url"] == reverse("management:project-list")
+
+
+def test_architecture_navigation_and_module_parent_are_governance():
+    from core.module_access import MODULES
+
+    request = _request_for("management:architecture")
+    state = management_navigation_state(request, compliance_access=True)
+    assert state["section"] == "governance"
+    assert state["item"] == "architecture"
+    assert MODULES["architecture"].parent == "section-governance"
+    body = _render_management_base("management:architecture")
+    sidebar = _sidebar(body)
+    sections = dict(re.findall(r'data-navigation-section="([^"]+)"[^>]*>(.*?)</div>', sidebar, re.S))
+    url = reverse("management:architecture")
+    assert url in sections["governance"]
+    assert url not in sections["management"]
+    assert reverse("management:governance-overview") in _breadcrumbs(body)

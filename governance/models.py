@@ -19,6 +19,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.identity import ImmutableIdentityModel
+from core.languages import language_choices
 from core.localization import default_time_zone, format_date
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import has_action_capability
@@ -1047,7 +1048,7 @@ class GovernanceSettings(ImmutableIdentityModel):
         blank=True, verbose_name=gettext_lazy("Institutional description")
     )
     default_language = models.CharField(
-        max_length=5, choices=settings.LANGUAGES, default="en", verbose_name=gettext_lazy("Default language")
+        max_length=35, choices=language_choices, default="en", verbose_name=gettext_lazy("Default language")
     )
     time_zone = models.CharField(
         max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
