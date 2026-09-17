@@ -17,7 +17,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext_lazy
 from weasyprint import HTML
 
 from core.localization import localized_choice_label, localized_date, organization_settings, validate_money
@@ -611,9 +611,9 @@ def ensure_monitor_contributor(
         raise PermissionDenied(gettext("Only the person responsible or the formal team can update the item."))
 
 
-def can_update_monitoring_item(user, cycle: PlanningCycle, *, owner_id=None) -> bool:
+def can_update_monitoring_item(user, cycle: PlanningCycle, *, owner_id=None, action="update") -> bool:
     try:
-        ensure_monitor_contributor(user, cycle, owner_id=owner_id)
+        ensure_monitor_contributor(user, cycle, owner_id=owner_id, action=action)
     except PermissionDenied:
         return False
     return True
@@ -709,19 +709,19 @@ def _validate_cycle_scope(cycle: PlanningCycle) -> None:
 
 def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> None:
     if recorder is None or not recorder.is_active:
-        raise ValidationError(gettext("Select an active logger for deliberation."))
+        raise ValidationError(gettext("Select an active decision recorder."))
     if cycle.external_decisions:
         if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_MANAGE):
             raise ValidationError(
-                gettext("The external registrar should have planning management permission in this scope.")
+                gettext("The external decision recorder must have planning management permission in this scope.")
             )
         return
     if recorder.pk == actor.pk:
-        raise ValidationError(gettext("The decision logger shall be different from the subject."))
+        raise ValidationError(gettext("The decision recorder must differ from the submitter."))
     if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_APPROVE):
-        raise ValidationError(gettext("The registrar does not have approval permission in this scope."))
+        raise ValidationError(gettext("The decision recorder lacks approval permission in this scope."))
     if recorder.pk != body.chair_id and not body.members.filter(pk=recorder.pk).exists():
-        raise ValidationError(gettext("The registrar must integrate the selected governance instance."))
+        raise ValidationError(gettext("The decision recorder must belong to the selected governance body."))
 
 
 @transaction.atomic
@@ -2064,7 +2064,7 @@ def decide_work_plan(
     if foundation.state != PlanningFoundationState.PREPARATION_REVIEW:
         raise ValidationError(gettext("The work plan is not in deliberation."))
     if actor.pk != foundation.decision_recorder_id:
-        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
+        raise ValidationError(gettext("Only the assigned decision recorder may record the deliberation."))
     _validate_decision_recorder(
         actor, foundation.submitted_by, foundation.cycle, foundation.cycle.preparation_body
     )
@@ -2519,7 +2519,7 @@ def decide_inventory(
     if foundation.state != PlanningFoundationState.INVENTORY_REVIEW:
         raise ValidationError(gettext("The inventory is not in deliberation."))
     if actor.pk != foundation.decision_recorder_id:
-        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
+        raise ValidationError(gettext("Only the assigned decision recorder may record the deliberation."))
     _validate_decision_recorder(
         actor, foundation.submitted_by, foundation.cycle, foundation.cycle.inventory_body
     )
@@ -3339,7 +3339,7 @@ def decide_plan_revision(
     appraisal = revision.state == ICTPlanRevisionState.APPRAISAL
     body = revision.plan.cycle.appraisal_body if appraisal else revision.plan.approval_body
     if actor.pk != revision.decision_recorder_id:
-        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
+        raise ValidationError(gettext("Only the assigned decision recorder may record the deliberation."))
     _validate_decision_recorder(actor, revision.submitted_by, revision.plan.cycle, body)
     pdca.lock_management_definitions(revision)
     from governance.services.planning_value import lock_plan_demands
@@ -3910,7 +3910,7 @@ def reassign_monitoring_recorder(period, actor, recorder):
     notify(
         recorder,
         key=f"planning-monitoring-reassigned:{period.pk}:{period.updated_at.isoformat()}",
-        title=gettext_lazy("Accompanying report assigned for deliberation"),
+        title=gettext_lazy("Following report assigned for deliberation"),
         message=period.plan_revision.plan.code,
         link=reverse("management:planning-monitoring-detail", args=[period.pk]),
     )
@@ -3946,7 +3946,7 @@ def decide_monitoring_period(
     if period.state != PlanningMonitoringState.REVIEW:
         raise ValidationError(gettext("The report is not in deliberation."))
     if actor.pk != period.decision_recorder_id:
-        raise ValidationError(gettext("Only the designated registrar may record the deliberation."))
+        raise ValidationError(gettext("Only the assigned decision recorder may record the deliberation."))
     cycle = period.plan_revision.plan.cycle
     _validate_decision_recorder(actor, period.submitted_by, cycle, cycle.final_body)
     current_hash = _hash(monitoring_payload(period))
@@ -4653,7 +4653,7 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             campaign.foundation.cycle.owner,
             key=f"planning-campaign-due:{campaign.pk}:{campaign.ends_on}",
-            title=format_lazy(gettext_lazy("Need collection closes at {value0} days(s)"), value0=f"{days}"),
+            title=format_lazy(ngettext_lazy("Need collection closes in {days} day", "Need collection closes in {days} days", days), days=days),
             message=campaign.title,
             link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
             severity=NotificationSeverity.WARNING,

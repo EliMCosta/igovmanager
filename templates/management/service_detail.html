@@ -20,7 +20,7 @@
     <p class="detail-prose">{{ service.description }}</p>
   </section>
   <section class="detail-section" aria-labelledby="service-classification-title">
-    <h2 id="service-classification-title">{% translate "Liability and classification" %}</h2>
+    <h2 id="service-classification-title">{% translate "Ownership and classification" %}</h2>
     <dl class="detail-grid">
       <div><dt>{% translate "Owner" %}</dt><dd>{% if service.owner %}{{ service.owner.get_full_name|default:service.owner.username }}{% else %}—{% endif %}</dd></div>
       <div><dt>{% translate "Category" %}</dt><dd>{{ service.category.display_label|default:"—" }}</dd></div>

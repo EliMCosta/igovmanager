@@ -1,6 +1,6 @@
 import csv
 import io
-from functools import wraps
+from functools import partial, wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.models import BackgroundJob
+from core.permissions import has_action_capability
 from governance.acquisition_forms import CatalogForm, ItemForm, ProfileForm, UploadForm
 from governance.acquisition_models import (
     AcquisitionCatalog,
@@ -29,11 +30,15 @@ from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
 
-def catalog_view(fn):
+def catalog_view(fn=None, *, listing=False):
+    if fn is None:
+        return partial(catalog_view, listing=listing)
+
     @login_required
     @wraps(fn)
     def wrapped(request, *args, **kwargs):
-        service.require(request.user)
+        if not listing:
+            service.require(request.user)
         try:
             return fn(request, *args, **kwargs)
         except ObjectDoesNotExist as exc:
@@ -49,8 +54,6 @@ def _form(request, form, title, cancel):
 
 
 def _permissions(request):
-    from core.permissions import has_action_capability
-
     return {
         f"can_{action}": has_action_capability(
             request.user, service.CAPABILITY, action, unit_id="" if action in ("import", "publish") else None
@@ -59,10 +62,15 @@ def _permissions(request):
     }
 
 
-@catalog_view
+@catalog_view(listing=True)
 def catalog_list(request):
     query = request.GET.get("q", "")
+    can_read = has_action_capability(request.user, service.CAPABILITY, "read")
     catalogs = AcquisitionCatalog.objects.filter(name__icontains=query)
+    profiles = AcquisitionImportProfile.objects.order_by("name")
+    if not can_read:
+        catalogs = catalogs.none()
+        profiles = profiles.none()
     if request.GET.get("nature"):
         catalogs = catalogs.filter(nature=request.GET["nature"])
     return render(
@@ -70,7 +78,8 @@ def catalog_list(request):
         "management/acquisition_catalogs.html",
         {
             "page": Paginator(catalogs, 50).get_page(request.GET.get("page")),
-            "profiles": AcquisitionImportProfile.objects.order_by("name"),
+            "profiles": profiles,
+            "can_read": can_read,
             "q": query,
             **_permissions(request),
         },
@@ -248,12 +257,17 @@ def _can_edit_parent(actor, kind, parent):
         return False
 
 
-@catalog_view
+@catalog_view(listing=True)
 def items(request):
     kind, parent = (
         _parent(request) if any(request.GET.get(k) for k in ("contract", "action", "need")) else ("", None)
     )
-    queryset = service.scoped_items(request.user)
+    scope = (
+        service.scoped_items(request.user)
+        if has_action_capability(request.user, service.CAPABILITY, "read")
+        else AcquisitionItem.objects.none()
+    )
+    queryset = scope
     if parent:
         queryset = queryset.filter(**{kind: parent})
     query = request.GET.get("q", "")
@@ -267,7 +281,7 @@ def items(request):
         queryset,
         request.GET.get("view", ""),
         request.GET.get("history") == "1",
-        scope=service.scoped_items(request.user),
+        scope=scope,
     )
     page = Paginator(queryset, 50).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)

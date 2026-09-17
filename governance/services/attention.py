@@ -84,7 +84,7 @@ PERSONAL_TASK_DOMAIN_LABELS = {
 PERSONAL_TASK_GROUPS = (
     ("execute", gettext_lazy("Execute/correct")),
     ("review", gettext_lazy("Review/approve")),
-    ("follow", gettext_lazy("Accompanying")),
+    ("follow", gettext_lazy("Following")),
 )
 
 

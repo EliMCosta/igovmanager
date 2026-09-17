@@ -345,7 +345,7 @@
         if (parent.selectedOptions[0]?.disabled) parent.value = "";
       });
       role = field(form, gettext("Required role (to-do line)"), "required_role", "", [{ id: "", label: gettext("None") }, ...base.roles]);
-      capability = field(form, gettext("Permission requested (to-do list)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
+      capability = field(form, gettext("Required permission (to-do list)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
       criteria = field(form, gettext("Acceptance criteria"), "acceptance_criteria");
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
@@ -369,8 +369,8 @@
         if (start.value > end.value) { error.textContent = gettext("Report ordered dates on business days."); return; }
       }
       if (!task) {
-        if (base.approach !== "SCRUM" && !assignee.value && !role.value && !capability.value) { error.textContent = gettext("Inform a responsible person or a required function."); return; }
-        if (role.value && capability.value) { error.textContent = gettext("Select a role or permission, never both."); return; }
+        if (base.approach !== "SCRUM" && !assignee.value && !role.value && !capability.value) { error.textContent = gettext("Select an assignee or an assignment requirement."); return; }
+        if (role.value && capability.value) { error.textContent = gettext("Select either a required role or a required permission."); return; }
         selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
         batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,

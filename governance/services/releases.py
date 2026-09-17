@@ -473,7 +473,7 @@ def version_readiness(versions, *, on_date, actor=None):
                 or (revision.effective_from and revision.effective_from > on_date)
                 or (revision.effective_to and revision.effective_to < on_date)
             ):
-                errors.append(gettext("Directing document without applicable approval or duration."))
+                errors.append(gettext("Guiding document without applicable approval or duration."))
     return errors
 
 
@@ -1149,7 +1149,7 @@ def close_release(*, actor, release, notes):
     if actor.pk != release.owner_id or release.state != "RUNNING" or not notes.strip():
         raise ValidationError(
             gettext(
-                "The responsible person shall record the acceptance of the results of the running launch."
+                "The responsible person shall record the acceptance of the results of the release in progress."
             )
         )
     if (

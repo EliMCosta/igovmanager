@@ -1669,7 +1669,7 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
 class ExternalAuditDiligenceStatus(models.TextChoices):
     RECEIVED = "RECEIVED", gettext_lazy("Received")
     IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In attendance")
-    UNDER_REVIEW = "UNDER_REVIEW", gettext_lazy("In revision by the 2nd line")
+    UNDER_REVIEW = "UNDER_REVIEW", gettext_lazy("In review by the 2nd line")
     RESPONDED = "RESPONDED", gettext_lazy("Answered")
     CLOSED = "CLOSED", gettext_lazy("Closed")
 

@@ -21,7 +21,7 @@ from core.semver import validator as semver_validator
 
 class PublicationState(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In revision")
+    REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     PUBLISHED = "PUBLISHED", gettext_lazy("Published")
     WITHDRAWN = "WITHDRAWN", gettext_lazy("Withdrawn")

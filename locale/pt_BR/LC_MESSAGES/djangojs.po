@@ -1044,3 +1044,12 @@ msgstr "Justificativa (obrigatória)"
 
 msgid "Unassigned"
 msgstr "Não designado"
+
+msgid "Required permission (to-do list)"
+msgstr "Permissão requerida (fila de tarefas)"
+
+msgid "Select an assignee or an assignment requirement."
+msgstr "Informe um responsável ou uma função requerida."
+
+msgid "Select either a required role or a required permission."
+msgstr "Selecione um papel ou uma permissão, nunca ambos."

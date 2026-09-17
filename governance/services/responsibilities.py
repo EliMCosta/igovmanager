@@ -337,7 +337,7 @@ def _personal_task_candidates(
                 domain="documentos-direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
-                state=gettext("Duration expired")
+                state=gettext("Validity expired")
                 if revision.effective_status == "EXPIRED"
                 else gettext("Review overdue"),
                 url=reverse("management:guiding-document-detail", args=[item.pk]),

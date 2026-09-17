@@ -131,7 +131,7 @@ class VersionTarget(models.Model):
 class ItemVersion(VersionTarget, ValidatedRecord):
     class State(models.TextChoices):
         DRAFT = "DRAFT", gettext_lazy("Developing")
-        READY = "READY", gettext_lazy("Ready for launch")
+        READY = "READY", gettext_lazy("Ready for release")
         LEGACY = "LEGACY", gettext_lazy("Legacy — Confirmation")
         RETIRED = "RETIRED", gettext_lazy("Withdrawn")
 
@@ -258,7 +258,7 @@ class ItemVersion(VersionTarget, ValidatedRecord):
         if self.origin_id and (self.origin_id == self.pk or self.origin.target_key != self.target_key):
             raise ValidationError(gettext("The origin must be another version of the same item."))
         if bool(self.guiding_document_id) != bool(self.guiding_revision_id):
-            raise ValidationError(gettext("Directing document requires the original revision."))
+            raise ValidationError(gettext("Guiding document requires the original revision."))
         if self.guiding_revision_id and self.guiding_revision.document_id != self.guiding_document_id:
             raise ValidationError(gettext("The revision belongs to another document."))
         validate_version_content(self)
@@ -589,7 +589,7 @@ class ReleaseStage(ValidatedRecord):
             return
         if self.target.unit_id != self.release.unit_id or self.executor.unit_id != self.release.unit_id:
             raise ValidationError(
-                gettext("Destination, executioner and release must belong to the same unit.")
+                gettext("Destination, executor and release must belong to the same unit.")
             )
         if self.change_id and self.change.unit_id != self.release.unit_id:
             raise ValidationError(gettext("The change must belong to the release unit."))
@@ -727,18 +727,18 @@ class ReleaseEvent(ValidatedRecord):
     @property
     def action_label(self):
         return {
-            "APPROVED": gettext("Launch approved"),
+            "APPROVED": gettext("Release approved"),
             "DEPLOY": gettext("Deployment requested"),
             "DEPLOYED": gettext("Deployment confirmed"),
             "ACCEPTED": gettext("Accept and make available"),
-            "COMPLETED": gettext("Launch complete"),
-            "REPLANNED": gettext("Replanned launch"),
+            "COMPLETED": gettext("Release completed"),
+            "REPLANNED": gettext("Release replanned"),
             "ROLLBACK": gettext("Reversion requested"),
             "ROLLED_BACK": gettext("Reversion confirmed."),
             "FAILED": gettext("Failed confirmed"),
             "BLOCKED": gettext("Step blocked"),
             "VERIFYING": gettext("Awaiting confirmation"),
-            "CANCELLED": gettext("Launch cancelled"),
+            "CANCELLED": gettext("Release cancelled"),
         }.get(self.action, self.action)
 
     def save(self, *args, **kwargs):

@@ -25,7 +25,7 @@ HEADERS = [
     gettext_lazy("Unit"),
     gettext_lazy("Status"),
     gettext_lazy("Phase"),
-    gettext_lazy("Final duration"),
+    gettext_lazy("End date"),
     gettext_lazy("Current value"),
     gettext_lazy("Renewal"),
     gettext_lazy("Managers"),

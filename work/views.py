@@ -549,6 +549,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
     status = request.GET.get("status", "").strip()
     priority = request.GET.get("priority", "").strip()
     project_id = request.GET.get("project", "").strip()
+    from work.source_adapters import domain_label
+
     domain = request.GET.get("domain", "").strip()
     kind = request.GET.get("kind", "").strip()
     due = request.GET.get("due", "").strip()
@@ -612,7 +614,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "projects": apply_active_unit_scope(
             project_queryset_for_user(request.user, detail=True), request.user
         ),
-        "domains": accessible.exclude(domain="").values_list("domain", flat=True).distinct(),
+        "domains": [(code, domain_label(code)) for code in accessible.exclude(domain="").values_list("domain", flat=True).distinct()],
         "kinds": TaskKind.choices,
         "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
         "counters": {
@@ -675,7 +677,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, gettext("Job created."))
+            messages.success(request, gettext("Task created."))
             return redirect("management:task-detail", pk=task.pk)
     cancel_url = (
         reverse("management:project-detail", args=[project.pk])
@@ -911,7 +913,7 @@ def task_claim(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
     else:
-        messages.success(request, gettext("Job taken."))
+        messages.success(request, gettext("Task claimed."))
     return redirect("management:task-detail", pk=task.pk)
 
 
@@ -947,7 +949,7 @@ def task_return(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, gettext("Job returned to the queue."))
+            messages.success(request, gettext("Task returned to the queue."))
     else:
         messages.error(request, gettext("Please state the justification for the return."))
     return redirect("management:task-detail", pk=task.pk)
@@ -959,7 +961,7 @@ def task_follow(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     enabled = request.POST.get("enabled", "1") == "1"
     follow_task(actor=request.user, task=task, enabled=enabled)
-    messages.success(request, gettext("Follow-up updated."))
+    messages.success(request, gettext("Monitoring updated."))
     return redirect("management:task-detail", pk=task.pk)
 
 

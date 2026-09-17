@@ -26,7 +26,7 @@ from django.db.models.functions import Coalesce
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from compliance.models import (
     AssessmentState,
@@ -774,7 +774,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     planning_overview = [
         {
-            "label": gettext("Accessible cycles"),
+            "label": gettext("Accessible planning cycles"),
             "value": len(visible_cycles),
             "url": reverse(planning_route),
         },
@@ -788,7 +788,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "url": _filtered_url(planning_route, focus="approved-plans"),
         },
         {
-            "label": gettext("Attention Cycles"),
+            "label": gettext("Cycles needing attention"),
             "value": planning_cycles_in_attention(planning_cycles, today=today).count(),
             "url": _filtered_url(planning_route, focus="attention-cycles"),
         },
@@ -799,8 +799,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 "url": reverse(f"management:{section}-overview") + "#scope-priorities-title",
             }
             for key, label in [
-                ("pending", gettext("Commitments pending")),
-                ("expired", gettext("Overcome Regulations")),
+                ("pending", gettext("Pending authorizations")),
+                ("expired", gettext("Overdue planning regularizations")),
                 ("improvements", gettext("Open improvements")),
             ]
         ],
@@ -999,7 +999,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 domain="documentos-direcionadores",
                 title=f"{item.code} · {revision.title}",
                 unit=item.unit,
-                state=gettext("Duration expired")
+                state=gettext("Validity expired")
                 if revision.effective_status == "EXPIRED"
                 else gettext("Review overdue"),
                 url=reverse("management:guiding-document-detail", args=[item.pk]),
@@ -1089,9 +1089,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     kpis = [
         {
-            "label": gettext("Objectives in attention"),
+            "label": gettext("Objectives needing attention"),
             "value": attention_objective_count,
-            "detail": gettext("of {value0} open target(s)").format(value0=f"{open_objective_count}"),
+            "detail": ngettext(
+                "of {value0} open objective", "of {value0} open objectives", open_objective_count
+            ).format(value0=f"{open_objective_count}"),
             "icon": "target",
             "tone": "attention" if attention_objective_count else "default",
             "url": reverse("management:objective-list"),
@@ -1102,7 +1104,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         {
             "label": gettext("High or critical risks"),
             "value": high_risk_count,
-            "detail": gettext("of {value0} open risk(s)").format(value0=f"{open_risk_count}"),
+            "detail": ngettext("of {value0} open risk", "of {value0} open risks", open_risk_count).format(
+                value0=f"{open_risk_count}"
+            ),
             "icon": "risk",
             "tone": "danger" if high_risk_count else "default",
             "url": reverse("management:risk-list"),
@@ -1111,7 +1115,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "format": "number",
         },
         {
-            "label": gettext("Indicators at attention"),
+            "label": gettext("Indicators needing attention"),
             "value": indicators_attention,
             "detail": gettext("{value0} without approved measurement").format(
                 value0=f"{indicators_without_data}"
@@ -1124,12 +1128,14 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "format": "number",
         },
         {
-            "label": gettext("Conformity coverage"),
+            "label": gettext("Compliance coverage"),
             "value": posture["coverage"] if compliance_state != "restricted" else None,
             "detail": (
-                gettext("{value0} result(s) in attention").format(
-                    value0=f"{compliance_results['PARCIAL'] + compliance_results['NAO_CONFORME']}"
-                )
+                ngettext(
+                    "{value0} result needs attention",
+                    "{value0} results need attention",
+                    compliance_results["PARCIAL"] + compliance_results["NAO_CONFORME"],
+                ).format(value0=f"{compliance_results['PARCIAL'] + compliance_results['NAO_CONFORME']}")
                 if compliance_state == "ready"
                 else gettext("No effective controls")
                 if compliance_state == "empty"
@@ -1146,9 +1152,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "state": compliance_state,
         },
         {
-            "label": gettext("Continuity in attention"),
+            "label": gettext("Continuity plans needing attention"),
             "value": attention_plan_count,
-            "detail": gettext("of {value0} existing plan(s)").format(value0=f"{active_plan_count}"),
+            "detail": ngettext(
+                "of {value0} active plan", "of {value0} active plans", active_plan_count
+            ).format(value0=f"{active_plan_count}"),
             "icon": "continuity",
             "tone": "attention" if attention_plan_count else "default",
             "url": reverse("management:continuity-list"),
@@ -1159,12 +1167,24 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         {
             "label": gettext("Critical contracts requiring action"),
             "value": critical_action_total,
-            "detail": (
-                gettext("{value0} urgent(s) · {value1} expired · {value2} without date").format(
-                    value0=f"{critical_action_counts[RenewalState.URGENT]}",
-                    value1=f"{critical_action_counts[RenewalState.EXPIRED]}",
-                    value2=f"{critical_action_counts[RenewalState.NO_DATE]}",
-                )
+            "detail": " · ".join(
+                [
+                    ngettext(
+                        "{count} urgent contract",
+                        "{count} urgent contracts",
+                        critical_action_counts[RenewalState.URGENT],
+                    ).format(count=critical_action_counts[RenewalState.URGENT]),
+                    ngettext(
+                        "{count} expired contract",
+                        "{count} expired contracts",
+                        critical_action_counts[RenewalState.EXPIRED],
+                    ).format(count=critical_action_counts[RenewalState.EXPIRED]),
+                    ngettext(
+                        "{count} contract without an end date",
+                        "{count} contracts without an end date",
+                        critical_action_counts[RenewalState.NO_DATE],
+                    ).format(count=critical_action_counts[RenewalState.NO_DATE]),
+                ]
             ),
             "icon": "contracts",
             "tone": "danger" if critical_action_total else "default",
@@ -1202,7 +1222,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     ],
                 },
                 {
-                    "label": gettext("Directional documents in attention"),
+                    "label": gettext("Guiding documents in attention"),
                     "value": guiding_documents_attention,
                     "url": _filtered_url("management:guiding-document-list", focus="attention"),
                 },
@@ -1257,7 +1277,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                         },
                         {
                             "value": process_counts["overdue"],
-                            "label": gettext("revision(s) expired"),
+                            "label": gettext("overdue reviews"),
                             "url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
                         },
                     ],

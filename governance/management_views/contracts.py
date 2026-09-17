@@ -147,9 +147,9 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         "critical-action": gettext("critical contracts requiring action"),
     }
     horizon_labels = {
-        "90": gettext("duration within the next 90 days"),
-        "180": gettext("duration within the next 180 days"),
-        "365": gettext("duration within the next 365 days"),
+        "90": gettext("Expires within 90 days"),
+        "180": gettext("Expires within 180 days"),
+        "365": gettext("Expires within 365 days"),
     }
     filters = list_filter_context(
         clear_url=reverse("management:contract-list"),
@@ -189,7 +189,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
                     ("180", gettext("Next 180 days")),
                     ("365", gettext("Next 365 days")),
                 ],
-                empty_label=gettext("All durations"),
+                empty_label=gettext("All expiry dates"),
             ),
         ],
         active_labels=[
@@ -366,7 +366,7 @@ def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, FinancialEntryForm, gettext("Launch"), child_pk)
+    return _contract_child(request, pk, FinancialEntryForm, gettext("Financial entry"), child_pk)
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)

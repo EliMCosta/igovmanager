@@ -33,7 +33,7 @@
     <section class="panel task-actions">
       <div class="panel-heading"><h2>{% translate "Actions" %}</h2></div>
       <div class="task-action-list" data-action-menu-scope>
-        {% if can_claim %}{% module_link "management:task-claim" hide %}<form method="post" action="{% url 'management:task-claim' task.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Assume Task" %}</button></form>{% endmodule_link %}{% endif %}
+        {% if can_claim %}{% module_link "management:task-claim" hide %}<form method="post" action="{% url 'management:task-claim' task.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Claim task" %}</button></form>{% endmodule_link %}{% endif %}
         {% if task.project_id %}{% include "management/_task_transitions.html" %}{% endif %}
         {% if not task.project_id and can_execute and not task.is_terminal %}
           {% if task.status == 'TODO' or task.status == 'WAITING' or task.status == 'BLOCKED' %}{% module_link "management:task-transition" hide %}<form method="post" action="{% url 'management:task-transition' task.pk 'start' %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit">{% translate "Start/resume" %}</button></form>{% endmodule_link %}{% endif %}
@@ -51,7 +51,7 @@
       <div class="panel-heading"><h2>{% translate "Summary" %}</h2></div>
       <dl class="detail-grid">
         <div><dt>{% translate "Owner" %}</dt><dd>{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% else %}{{ task.unassigned_label }}{% endif %}</dd></div>
-        <div><dt>{% translate "Required function" %}</dt><dd>{% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct" %}{% endif %}</dd></div>
+        <div><dt>{% translate "Assignment requirement" %}</dt><dd>{% if task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{% translate "Direct assignment" %}{% endif %}</dd></div>
         <div><dt>{% translate "Time limit" %}</dt><dd>{{ task.due_date|date:"SHORT_DATE_FORMAT"|default:_("No date") }}</dd></div>
       </dl>
       {% module_link "management:task-follow" hide %}<form method="post" action="{% url 'management:task-follow' task.pk %}">{% csrf_token %}<input type="hidden" name="enabled" value="{% if is_following %}0{% else %}1{% endif %}"><button class="ui-button ui-button-secondary" type="submit" aria-pressed="{{ is_following|yesno:'true,false' }}" title="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Track" %}{% endif %}" aria-label="{% if is_following %}{% translate "Stop following" %}{% else %}{% translate "Track" %}{% endif %}: {{ task.title }}">{% if is_following %}{% include "_action_icon.html" with name="unfollow" label=_("Stop following") %}{% else %}{% include "_action_icon.html" with name="follow" label=_("Track") %}{% endif %}</button></form>{% endmodule_link %}
@@ -67,7 +67,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-heading"><h2>{% translate "Private Annexes" %}</h2></div>
+      <div class="panel-heading"><h2>{% translate "Private attachments" %}</h2></div>
       <ul class="ui-list ui-list-flush mb-4">{% for attachment in task_level_attachments %}{% if attachment.available %}<li class="ui-list-item flex justify-between items-center"><span>{{ attachment.original_name }} <small class="text-muted">({{ attachment.size|filesizeformat }})</small></span><span>{% module_link "management:task-attachment-download" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:task-attachment-download' task.pk attachment.pk %}" title="{% translate "Download" %}" aria-label="{% translate "Download" %}">{% include "_action_icon.html" with name="download" label=_("Download") %}</a>{% endmodule_link %}{% if attachment.can_remove %}{% module_link "management:task-attachment-remove" hide %}<form class="inline" method="post" action="{% url 'management:task-attachment-remove' task.pk attachment.pk %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Remove this attachment?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}{% endif %}</span></li>{% endif %}{% empty %}<li class="ui-list-item text-muted">{% translate "No attachments." %}</li>{% endfor %}</ul>
       {% if can_create_content %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% url 'management:task-attachment-add' task.pk %}" class="flex gap-2">{% csrf_token %}{{ attachment_form.file }}<button class="ui-button ui-button-secondary" type="submit">{% translate "Attach" %}</button></form>{% endmodule_link %}{% endif %}
     </section>

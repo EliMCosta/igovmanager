@@ -1,7 +1,7 @@
 {% load i18n l10n govtic %}
 <section class="panel dashboard-chart-panel" data-visual-domain="target" aria-labelledby="objectives-chart-title">
   <div class="panel-heading">
-    <div><h2 id="objectives-chart-title">{% translate "Situation of the objectives" %}</h2></div>
+    <div><h2 id="objectives-chart-title">{% translate "Objective status" %}</h2></div>
     <span class="metric-card-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#target"></use></svg></span>
   </div>
   {% if charts.objectives.total %}

@@ -25,12 +25,12 @@
       <h2 id="resumo-title">{% translate "Public portfolio" %}</h2>
       <p class="public-summary-note">{% translate "Consolidated and approved data for publication" %}</p>
       <dl class="public-summary-grid">
-        <div class="public-summary-value"><dt>{% translate "Existing value of contracts available for consultation." %}</dt><dd>{{ portfolio_value|money }}</dd></div>
+        <div class="public-summary-value"><dt>{% translate "Total value of published contracts" %}</dt><dd>{{ portfolio_value|money }}</dd></div>
         <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
-        <div><dt>{% translate "Published cases" %}</dt><dd>{{ counts.processes }}</dd></div>
+        <div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>
         <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
         <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
-        <div class="public-summary-attention"><dt>{% translate "Durations in attention" %}</dt><dd>{{ risk_count }}</dd></div>
+        <div class="public-summary-attention"><dt>{% translate "Contracts needing renewal attention" %}</dt><dd>{{ risk_count }}</dd></div>
       </dl>
     </section>
   </div>
@@ -40,7 +40,7 @@
   <div class="page-container section-space" aria-labelledby="services-title">
     <div class="section-heading">
       <div><h2 id="services-title">{% translate "Services for you" %}</h2></div>
-      <a href="{% url 'public:services' %}">{% translate "View all catalog" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
+      <a href="{% url 'public:services' %}">{% translate "View full catalog" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>
     </div>
     <div class="catalog-list catalog-cards">
       {% for snapshot in services %}
@@ -49,7 +49,7 @@
           <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
           <h3>{{ snapshot.payload.name }}</h3>
           <p>{{ snapshot.payload.description|truncatewords:24 }}</p>
-          <span class="card-link">{% translate "Know Service" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+          <span class="card-link">{% translate "View service" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
         </a>
       </div>
       {% empty %}

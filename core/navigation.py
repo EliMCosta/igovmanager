@@ -557,7 +557,7 @@ _routes(
     "projects",
     ("project-transition", "project-member-add", "project-member-remove"),
 )
-_routes("management", "notifications", ("notification-list", "notification-read"))
+_routes("management", "notifications", ("notification-list", "notification-read", "notification-read-all"))
 _route("management", "notification-list", "notifications")
 _route("management", "notification-read", "notifications", gettext_lazy("Notification"))
 _route("management", "help", "help")
@@ -763,8 +763,8 @@ _route(
 )
 for _route_name, _label in (
     ("planning-monitoring-update-create", gettext_lazy("New Update")),
-    ("planning-monitoring-update-edit", gettext_lazy("Edit Update")),
-    ("planning-monitoring-decide", gettext_lazy("Deliberation of follow-up")),
+    ("planning-monitoring-update-edit", gettext_lazy("Edit update")),
+    ("planning-monitoring-decide", gettext_lazy("Monitoring decision")),
 ):
     _route(
         "management",

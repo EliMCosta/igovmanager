@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-container py-6">
   <header class="page-header">
-    <div class="page-header-main"><h1>{% translate "Function segregation matrix" %}</h1><p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p></div>
+    <div class="page-header-main"><h1>{% translate "Separation of duties matrix" %}</h1><p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p></div>
     <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% url 'management:segregation-rule-create' %}">{% translate "New incompatibility" %}</a></div>
   </header>
   {% include "management/_list_filters.html" %}

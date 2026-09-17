@@ -171,7 +171,7 @@ FIELD_LABELS = {
     "email": "E-mail",
     "enabled": gettext_lazy("Active"),
     "end_date": gettext_lazy("End date"),
-    "entry_type": gettext_lazy("Launch type"),
+    "entry_type": gettext_lazy("Entry type"),
     "escalation_contact": gettext_lazy("Scheduling contact"),
     "evaluator": gettext_lazy("Evaluator"),
     "evidence_url": gettext_lazy("Evidence address"),
@@ -415,7 +415,7 @@ FIELD_DESCRIPTIONS = {
         "Describe the conditions that determine when the plan should be triggered."
     ),
     "actual_value": gettext_lazy("Please inform the result found for the indicator in the period."),
-    "amount": gettext_lazy("Report the monetary value of the launch."),
+    "amount": gettext_lazy("Enter the amount of this financial entry."),
     "api_version": gettext_lazy("Inform the API version used to communicate with GLPI."),
     "app_token": (
         gettext_lazy(
@@ -522,7 +522,6 @@ FIELD_DESCRIPTIONS = {
     "management_level": gettext_lazy("Rate the use of the indicator as strategic, tactical or operational."),
     "mandate": gettext_lazy("Describe the purpose, authority and duties of the governance body."),
     "members": gettext_lazy("Select the active members that make up the governance instance."),
-    "nature": gettext_lazy("Rate what the indicator measures in the public value chain."),
     "navigation_order": gettext_lazy("Enter the page position in the menu; smaller numbers appear first."),
     "number": gettext_lazy("Report the official contract number."),
     "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
@@ -544,7 +543,7 @@ FIELD_DESCRIPTIONS = {
     "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
     "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
     "process_reference": gettext_lazy(
-        "Inform the number of the administrative process related to the launch."
+        "Enter the administrative process number for this financial entry."
     ),
     "processes": gettext_lazy("Select the IT processes related to this record."),
     "procurement_process": gettext_lazy(
@@ -608,7 +607,6 @@ FIELD_DESCRIPTIONS = {
             "Select the organizational objective of the organizational plan to which the registration is linked."
         )
     ),
-    "source": gettext_lazy("Select the item that will be the origin of this topology relation."),
     "source_kind": gettext_lazy("Choose a single official source: PDF file or email address."),
     "source_reference": gettext_lazy("Please inform the source used to verify or calculate the measurement."),
     "strategy": gettext_lazy("Select the main continuity strategy adopted for the service."),
@@ -619,7 +617,6 @@ FIELD_DESCRIPTIONS = {
     "sync_interval_minutes": gettext_lazy(
         "Inform the interval between automatic synchronisations in minutes."
     ),
-    "target": gettext_lazy("Select the item that will be the destination of this topology relation."),
     "target_description": gettext_lazy(
         "Describe the measurable result that will prove the achievement of the objective."
     ),
@@ -2210,6 +2207,8 @@ class RiskPolicyForm(StyledModelForm):
 
 
 class PerformanceIndicatorForm(StyledModelForm):
+    field_descriptions = {"nature": gettext_lazy("Select what the indicator measures in the public value chain.")}
+
     layout_sections = (
         {
             "title": gettext_lazy("Identification and classification"),
@@ -2525,6 +2524,11 @@ class SupplierActionCompletionForm(forms.Form):
 
 
 class TopologyEdgeForm(StyledModelForm):
+    field_descriptions = {
+        "source": gettext_lazy("Select the starting item of this topology relation."),
+        "target": gettext_lazy("Select the destination item of this topology relation."),
+    }
+
     def _post_clean(self):
         super()._post_clean()
         if not self.errors:

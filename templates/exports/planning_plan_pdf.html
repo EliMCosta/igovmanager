@@ -44,7 +44,7 @@
   <table><thead><tr><th>{% translate "Member" %}</th><th>{% translate "Role" %}</th><th>{% translate "Unit" %}</th></tr></thead><tbody>
     {% for item in snapshot.foundation.preparation.team %}<tr><td>{{ item.name }}</td><td>{{ item.role }}</td><td>{{ item.unit|default:"—" }}</td></tr>{% empty %}<tr><td colspan="3" class="omitted">{% translate "No public members in this section." %}</td></tr>{% endfor %}
   </tbody></table>
-  <h3>{% translate "Directional documents and Institutional Strategic Goals (organizational objectives)" %}</h3>
+  <h3>{% translate "Guiding documents and Institutional Strategic Goals (organizational objectives)" %}</h3>
   {% for document in snapshot.foundation.preparation.guiding_documents %}
     {% if document.redacted %}<p class="omitted">{{ document.marker }}</p>{% else %}
       <p><strong>{{ document.code }} — {{ document.title }}</strong><br>{% translate "Review" %} {{ document.revision }} {% translate "· reference" %} {{ document.reference }} {% translate "· duration" %} {{ document.effective_from }} {% translate "to" %} {{ document.effective_to|default:"indeterminada" }}</p>

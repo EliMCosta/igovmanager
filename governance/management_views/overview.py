@@ -159,6 +159,14 @@ def notification_list(request: HttpRequest) -> HttpResponse:
 
 @login_required
 @require_POST
+def notification_read_all(request: HttpRequest) -> HttpResponse:
+    now = timezone.now()
+    Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=now, updated_at=now)
+    return redirect("management:notification-list")
+
+
+@login_required
+@require_POST
 def notification_read(request: HttpRequest, pk) -> HttpResponse:
     notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
     if not notification.read_at:
@@ -170,4 +178,4 @@ def notification_read(request: HttpRequest, pk) -> HttpResponse:
         )
         patch_vary_headers(response, ["HX-Request"])
         return response
-    return redirect(notification.link or "management:notification-list")
+    return redirect("management:notification-list")

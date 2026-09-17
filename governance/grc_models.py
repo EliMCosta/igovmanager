@@ -277,7 +277,7 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
         max_length=12,
         choices=[
             ("DRAFT", gettext_lazy("Draft")),
-            ("REVIEW", gettext_lazy("In revision")),
+            ("REVIEW", gettext_lazy("In review")),
             ("RETURNED", gettext_lazy("Returned")),
             ("VALIDATED", gettext_lazy("Validated")),
         ],

@@ -682,7 +682,7 @@ def create_task(
             task.due_date = date.fromisoformat(calculated[0]["end"])
     task.full_clean()
     task.save()
-    _task_activity(task, actor, "CREATED", gettext("Job created."))
+    _task_activity(task, actor, "CREATED", gettext("Task created."))
     if task.structure_type == "ACTIVITY" and assignee and assignee.pk != actor.pk:
         _notify(
             assignee,
@@ -870,7 +870,7 @@ def claim_task(*, actor, task: Task) -> Task:
     task.full_clean()
     task.save()
     apply_source_assignment(task=task, assignee=actor, actor=actor)
-    _task_activity(task, actor, "CLAIMED", gettext("Job taken from the queue."))
+    _task_activity(task, actor, "CLAIMED", gettext("Task claimed from the queue."))
     return task
 
 
@@ -884,7 +884,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError(gettext("Please state the justification for the return."))
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
-        raise ValidationError(gettext("Job done can't go back in line."))
+        raise ValidationError(gettext("Completed tasks cannot return to the queue."))
     if not (task.required_role_id or task.required_capability_id):
         raise ValidationError(gettext("This task has no registered task queue function."))
     if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
@@ -918,7 +918,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         task,
         actor,
         "RETURNED_TO_POOL",
-        gettext("Job returned to the queue."),
+        gettext("Task returned to the queue."),
         metadata={
             "from": getattr(previous, "pk", None),
             "justification": justification,

@@ -118,7 +118,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "reference": gettext_lazy("Reference"),
         "release": gettext_lazy("SCF catalogue version"),
         "result": gettext_lazy("Result"),
-        "reviewer": gettext_lazy("2nd row reviewer"),
+        "reviewer": gettext_lazy("Second-line reviewer"),
         "services": gettext_lazy("Related services"),
         "severity": gettext_lazy("Severity"),
         "shared_with_descendants": gettext_lazy("Share with descending units"),
@@ -434,7 +434,7 @@ class CampaignForm(ComplianceStyledForm):
     )
 
     reviewer = forms.ModelChoiceField(
-        label=gettext_lazy("2nd row reviewer"), queryset=get_user_model().objects.none(), required=False
+        label=gettext_lazy("Second-line reviewer"), queryset=get_user_model().objects.none(), required=False
     )
     domains = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Fields"), queryset=SCFDomain.objects.none(), required=False

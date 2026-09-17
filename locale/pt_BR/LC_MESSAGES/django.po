@@ -20896,7 +20896,7 @@ msgstr "Última sequência"
 
 #: integrations/release_models.py:92
 msgid "Release execution"
-msgstr "Execução da versão"
+msgstr "Execução de releases"
 
 #: integrations/release_models.py:93
 msgid "Release executions"
@@ -33631,7 +33631,7 @@ msgstr "Posição da placa"
 
 #: work/models.py:470
 msgid "Assignee"
-msgstr "Atribuído"
+msgstr "Responsável"
 
 #: work/models.py:486 work/models.py:696
 msgid "Required capability"
@@ -41079,3 +41079,687 @@ msgstr "Publicações e processamento no seu escopo autorizado."
 
 msgid "Processing queue · all units"
 msgstr "Fila de processamento · todas as unidades"
+
+msgid "A target that warns about lateness without restricting scheduled dates."
+msgstr "Uma meta que alerta sobre atrasos sem restringir as datas programadas."
+
+msgid "Access assignments"
+msgstr "Atribuições de acesso"
+
+msgid "Accessible planning cycles"
+msgstr "Ciclos acessíveis"
+
+msgid "Acquisition conditions"
+msgstr "Condições de aquisição"
+
+msgid "Acquisition consumption"
+msgstr "Consumo de aquisições"
+
+msgid "Acquisition operations"
+msgstr "Operações de aquisição"
+
+msgid "Acquisition reversals"
+msgstr "Estornos de aquisição"
+
+msgid "Applies only to newly created tasks. Existing task modes and dates remain unchanged."
+msgstr "Aplica-se apenas a novas tarefas. Os modos e as datas das tarefas existentes não mudam."
+
+msgid "Approved target finish. A later forecast shows a warning without changing this target."
+msgstr "Término-alvo aprovado. Uma previsão posterior gera um alerta sem alterar esta meta."
+
+msgid "Assigned to you"
+msgstr "Atribuído a você"
+
+msgid "Automatic dates follow calendars and dependencies. Manual dates remain fixed."
+msgstr "Datas automáticas seguem calendários e dependências. Datas manuais permanecem fixas."
+
+msgid "Available queues"
+msgstr "Filas disponíveis"
+
+msgid "Awaiting deliberation by"
+msgstr "Aguardando deliberação de"
+
+msgid "Business version"
+msgstr "Versão de negócio"
+
+msgid "Catalog versions"
+msgstr "Versões do catálogo"
+
+msgid "Choose whether the catalog classifies goods, services, or both."
+msgstr "Escolha se o catálogo classifica bens, serviços ou ambos."
+
+msgid "Clear filters"
+msgstr "Limpar filtros"
+
+msgid "Completed tasks cannot return to the queue."
+msgstr "Tarefa encerrada não pode voltar à fila."
+
+msgid "Compliance assurance"
+msgstr "Asseguração de conformidade"
+
+msgid "Compliance catalog"
+msgstr "Catálogo de conformidade"
+
+msgid "Compliance coverage"
+msgstr "Cobertura de conformidade"
+
+msgid "Configuration items"
+msgstr "Itens de configuração"
+
+msgid "Continuity plans needing attention"
+msgstr "Continuidade em atenção"
+
+msgid "Continuous improvement"
+msgstr "Melhoria contínua"
+
+msgid "Contract imports"
+msgstr "Importações de contratos"
+
+msgid "Contract inspection"
+msgstr "Fiscalização de contratos"
+
+msgid "Contracts needing renewal attention"
+msgstr "Contratos que requerem atenção à renovação"
+
+msgid "Cycle coordinator:"
+msgstr "Coordenador do ciclo:"
+
+msgid "Cycles needing attention"
+msgstr "Ciclos que requerem atenção"
+
+msgid "Draft or current revision"
+msgstr "Revisão em elaboração ou vigente"
+
+msgid "Duration (working days)"
+msgstr "Duração (dias úteis)"
+
+msgid "Edit update"
+msgstr "Editar atualização"
+
+msgid "Editing an automatic finish changes its working-day duration."
+msgstr "Alterar um término automático modifica sua duração em dias úteis."
+
+msgid "Editing an automatic start sets an earliest-start constraint."
+msgstr "Alterar um início automático define uma restrição de início mínimo."
+
+msgid "Execute"
+msgstr "Executar"
+
+msgid "Execute releases"
+msgstr "Executar lançamentos"
+
+msgid "Expired regulations"
+msgstr "Regularizações vencidas"
+
+msgid "Follow up"
+msgstr "Acompanhar"
+
+msgid "Following"
+msgstr "Acompanhando"
+
+msgid "Following report assigned for deliberation"
+msgstr "Relatório de acompanhamento atribuído para deliberação"
+
+msgid "Governance and strategy"
+msgstr "Governança e estratégia"
+
+msgid "Guiding document requires the original revision."
+msgstr "Documento direcionador exige a revisão original."
+
+msgid "Guiding document saved."
+msgstr "Documento direcionador salvo."
+
+msgid "Guiding document without applicable approval or duration."
+msgstr "Documento direcionador sem aprovação ou vigência aplicável."
+
+msgid "Guiding documents and Institutional Strategic Goals (organizational objectives)"
+msgstr "Documentos direcionadores e Objetivos Estratégicos Institucionais (objetivos organizacionais)"
+
+msgid "Guiding documents in attention"
+msgstr "Documentos direcionadores em atenção"
+
+msgid "Handle alert"
+msgstr "Tratar alerta"
+
+msgid "In review"
+msgstr "Em revisão"
+
+msgid "In review by the 2nd line"
+msgstr "Em revisão pela 2ª linha"
+
+msgid "Indicators needing attention"
+msgstr "Indicadores em atenção"
+
+msgid "Inherent risk"
+msgstr "Risco inerente"
+
+msgid "Leave empty to schedule as soon as possible. Editing automatic start dates sets this constraint."
+msgstr "Deixe vazio para programar o mais cedo possível. Alterar datas de início automático define esta restrição."
+
+msgid "Manage releases"
+msgstr "Gerenciar lançamentos"
+
+msgid "Managed by me"
+msgstr "Sob minha gestão"
+
+msgid "Mark all my notifications as read"
+msgstr "Marcar todas as minhas notificações como lidas"
+
+msgid "Monitoring decision"
+msgstr "Deliberação do acompanhamento"
+
+msgid "Monitoring decision recorded."
+msgstr "Deliberação do acompanhamento registrada."
+
+msgid "Monitoring measurement recorded."
+msgstr "Medição do acompanhamento registrada."
+
+msgid "Monitoring update"
+msgstr "Atualização de acompanhamento"
+
+msgid "Monitoring updated."
+msgstr "Acompanhamento atualizado."
+
+msgid "My pending updates"
+msgstr "Minhas atualizações pendentes"
+
+msgid "Name the organization or system that supplies this catalog."
+msgstr "Informe a organização ou o sistema que fornece este catálogo."
+
+msgid "No IT strategic objectives available."
+msgstr "Nenhum objetivo estratégico de TI disponível."
+
+msgid "No accepted needs."
+msgstr "Nenhuma necessidade aceita."
+
+msgid "No acquisition items match these filters."
+msgstr "Nenhum item de aquisição corresponde a estes filtros."
+
+msgid "No approved results."
+msgstr "Sem resultado aprovado."
+
+msgid "No linked record."
+msgstr "Nenhum registro vinculado."
+
+msgid "No published version yet. This draft will be the first public version."
+msgstr "Ainda não há versão publicada. Este rascunho será a primeira versão pública."
+
+msgid "Objective status"
+msgstr "Situação dos objetivos"
+
+msgid "Objectives needing attention"
+msgstr "Objetivos que requerem atenção"
+
+msgid "Only the assigned decision recorder may record the deliberation."
+msgstr "Somente o registrador designado pode registrar a deliberação."
+
+msgid "Only uninitiated leaf tasks can be rescheduled."
+msgstr "Somente tarefas sem subtarefas e ainda não iniciadas podem ser reprogramadas."
+
+msgid "Open tasks available to you"
+msgstr "Tarefas abertas disponíveis para você"
+
+msgid "Overview by domain"
+msgstr "Panorama por domínio"
+
+msgid "Pending commitments"
+msgstr "Autorizações pendentes"
+
+msgid "Pending items return to the backlog in their current order. No task is completed automatically."
+msgstr "Os itens pendentes retornam ao backlog na ordem atual. Nenhuma tarefa é concluída automaticamente."
+
+msgid "Permission catalog"
+msgstr "Catálogo de permissões"
+
+msgid "Plan and business version"
+msgstr "Plano e versão de negócio"
+
+msgid "Preview tokens apply to existing project edits."
+msgstr "Tokens de prévia se aplicam a edições de projetos existentes."
+
+msgid "Private attachments"
+msgstr "Anexos privados"
+
+msgid "Publish"
+msgstr "Publicar"
+
+msgid "Published processes"
+msgstr "Processos publicados"
+
+msgid "Reassess routing"
+msgstr "Reavaliar encaminhamento"
+
+msgid "Reference data"
+msgstr "Dados de referência"
+
+msgid "Register acquisition items from a need, a planning action, or a contract. Select the parent record to manage its items."
+msgstr "Cadastre itens de aquisição a partir de uma necessidade, ação de planejamento ou contrato. Selecione o registro de origem para gerenciar seus itens."
+
+msgid "Release reversals"
+msgstr "Reversões de releases"
+
+msgid "Required before submission"
+msgstr "Obrigatório antes da submissão"
+
+msgid "Required permission"
+msgstr "Permissão requerida"
+
+msgid "Required updates are still pending. Complete them before submitting the period."
+msgstr "Ainda há atualizações obrigatórias pendentes. Conclua-as antes de submeter o período."
+
+msgid "Returned for corrections. Review the decision below before resubmitting."
+msgstr "Devolvido para correções. Consulte a decisão abaixo antes de submeter novamente."
+
+msgid "Routing and delivery status are separate. Reassessing routing does not change approved planning commitments shown below."
+msgstr "O encaminhamento e a situação da entrega são independentes. Reavaliar o encaminhamento não altera os compromissos de planejamento aprovados mostrados abaixo."
+
+msgid "Scheduled dates conflict with a dependency."
+msgstr "As datas programadas conflitam com uma dependência."
+
+msgid "Scheduled finish"
+msgstr "Término programado"
+
+msgid "Scheduled finish exceeds the approved project target."
+msgstr "O término programado ultrapassa a meta aprovada do projeto."
+
+msgid "Scheduled finish exceeds the task deadline."
+msgstr "O término programado ultrapassa o prazo da tarefa."
+
+msgid "Scheduled start"
+msgstr "Início programado"
+
+msgid "Scheduled start cannot precede the project start."
+msgstr "O início programado não pode anteceder o início do projeto."
+
+msgid "Scheduled start precedes the earliest-start constraint."
+msgstr "O início programado antecede a restrição de início mínimo."
+
+msgid "Scheduling anchor for automatic tasks."
+msgstr "Data de referência para programar tarefas automáticas."
+
+msgid "Search permissions"
+msgstr "Pesquisar permissões"
+
+msgid "Secure ICT portfolio management"
+msgstr "Gestão segura do portfólio de TIC"
+
+msgid "Select a classification"
+msgstr "Selecione uma classificação"
+
+msgid "Select an active decision recorder."
+msgstr "Selecione um registrador ativo para a deliberação."
+
+msgid "Select an assignee or an assignment requirement."
+msgstr "Informe um responsável ou uma função requerida."
+
+msgid "Select either a required role or a required permission."
+msgstr "Selecione um papel ou uma permissão, nunca ambos."
+
+msgid "Select the destination item of this topology relation."
+msgstr "Selecione o item de destino desta relação de topologia."
+
+msgid "Select the starting item of this topology relation."
+msgstr "Selecione o item de origem desta relação de topologia."
+
+msgid "Select what the indicator measures in the public value chain."
+msgstr "Selecione o que o indicador mede na cadeia de valor público."
+
+msgid "Send for review"
+msgstr "Enviar para revisão"
+
+msgid "Separation of duties"
+msgstr "Segregação de funções"
+
+msgid "Sign in to management"
+msgstr "Entrar na gestão"
+
+msgid "Start no earlier than"
+msgstr "Não iniciar antes de"
+
+msgid "Synchronized data"
+msgstr "Dados sincronizados"
+
+msgid "Task claimed from the queue."
+msgstr "Tarefa assumida da fila."
+
+msgid "Task claimed."
+msgstr "Tarefa assumida."
+
+msgid "Task created."
+msgstr "Tarefa criada."
+
+msgid "Task deadline has passed."
+msgstr "O prazo da tarefa terminou."
+
+msgid "Task returned to the queue."
+msgstr "Tarefa devolvida à fila."
+
+msgid "Task type"
+msgstr "Tipo de tarefa"
+
+msgid "The authorized monitoring team submits the period after checking all required updates and evidence."
+msgstr "A equipe de monitoramento autorizada submete o período após verificar todas as atualizações e evidências obrigatórias."
+
+msgid "The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately."
+msgstr "A versão de negócio identifica esta revisão. Um sufixo como alpha ou beta descreve o estágio da versão; a situação de aprovação é registrada separadamente."
+
+msgid "The decision recorder lacks approval permission in this scope."
+msgstr "O registrador não possui a permissão de aprovação neste escopo."
+
+msgid "The decision recorder must belong to the selected governance body."
+msgstr "O registrador deve integrar a instância de governança selecionada."
+
+msgid "The decision recorder must differ from the submitter."
+msgstr "O registrador da deliberação deve ser diferente do submetente."
+
+msgid "The external decision recorder must have planning management permission in this scope."
+msgstr "O registrador externo deve ter permissão de gestão de planejamento neste escopo."
+
+msgid "The risk exposure requires deliberation of organizational governance."
+msgstr "A exposição exige deliberação da governança organizacional."
+
+msgid "The risk exposure requires escalation to organizational governance and cannot be accepted under the current policy. Register treatment or formally review the policy."
+msgstr "A exposição exige escalada à governança organizacional e não pode ser aceita sob a política vigente. Registre tratamento ou revise formalmente a política."
+
+msgid "This need has a planning commitment, but no separate triage decision was recorded."
+msgstr "Esta necessidade tem um compromisso de planejamento, mas nenhuma decisão de triagem foi registrada separadamente."
+
+msgid "This period is not open for updates."
+msgstr "Este período não está aberto para atualizações."
+
+msgid "This task belongs to another project."
+msgstr "Tarefa de outro projeto."
+
+msgid "Total value of published contracts"
+msgstr "Valor vigente dos contratos disponíveis para consulta."
+
+msgid "Triage not recorded"
+msgstr "Triagem não registrada"
+
+msgid "Upcoming validity"
+msgstr "Vigência futura"
+
+msgid "Updates are available to authorized item owners and cycle team members. Contact the responsible person below."
+msgstr "As atualizações estão disponíveis para responsáveis e membros da equipe do ciclo autorizados. Entre em contato com o responsável abaixo."
+
+msgid "Validity ended"
+msgstr "Vigência encerrada"
+
+msgid "View full catalog"
+msgstr "Ver todo o catálogo"
+
+msgid "View service"
+msgstr "Conhecer serviço"
+
+msgid "Whole working days; milestones have zero duration."
+msgstr "Dias úteis inteiros; marcos têm duração zero."
+
+msgid "Years of historical acquisition items considered when checking compatibility with a published catalog version."
+msgstr "Anos de histórico de itens de aquisição considerados na verificação de compatibilidade com uma versão publicada do catálogo."
+
+msgid "overdue reviews"
+msgstr "Revisões atrasadas"
+
+msgid "{value0} urgent · {value1} expired · {value2} without date"
+msgstr "{value0} urgentes · {value1} vencidos · {value2} sem data"
+
+msgid "· due"
+msgstr "· fechamento até"
+
+msgid "· target"
+msgstr "· meta contextual"
+
+msgid "· version"
+msgstr "· versão"
+
+msgid "of {value0} open risk"
+msgid_plural "of {value0} open risks"
+msgstr[0] "de {value0} risco aberto"
+msgstr[1] "de {value0} riscos abertos"
+
+msgid "%(count)s recorded finding"
+msgid_plural "%(count)s recorded findings"
+msgstr[0] "%(count)s achado registrado"
+msgstr[1] "%(count)s achados registrados"
+
+msgid "Need collection closes in {days} day"
+msgid_plural "Need collection closes in {days} days"
+msgstr[0] "A coleta de necessidades termina em {days} dia"
+msgstr[1] "A coleta de necessidades termina em {days} dias"
+
+msgid "%(count)s overdue project"
+msgid_plural "%(count)s overdue projects"
+msgstr[0] "%(count)s projeto atrasado"
+msgstr[1] "%(count)s projetos atrasados"
+
+msgid "of {value0} open objective"
+msgid_plural "of {value0} open objectives"
+msgstr[0] "de {value0} objetivo aberto"
+msgstr[1] "de {value0} objetivos abertos"
+
+msgid "%(count)s untested control"
+msgid_plural "%(count)s untested controls"
+msgstr[0] "%(count)s controle não testado"
+msgstr[1] "%(count)s controles não testados"
+
+msgid "%(count)s completed item"
+msgid_plural "%(count)s completed items"
+msgstr[0] "%(count)s item concluído"
+msgstr[1] "%(count)s itens concluídos"
+
+msgid "%(count)s pending item"
+msgid_plural "%(count)s pending items"
+msgstr[0] "%(count)s item pendente"
+msgstr[1] "%(count)s itens pendentes"
+
+msgid "%(count)s pending dependency"
+msgid_plural "%(count)s pending dependencies"
+msgstr[0] "%(count)s dependência pendente"
+msgstr[1] "%(count)s dependências pendentes"
+
+msgid "{value0} result needs attention"
+msgid_plural "{value0} results need attention"
+msgstr[0] "{value0} resultado requer atenção"
+msgstr[1] "{value0} resultados requerem atenção"
+
+msgid "%(count)s related control is no longer in the current baseline."
+msgid_plural "%(count)s related controls are no longer in the current baseline."
+msgstr[0] "%(count)s controle relacionado não integra mais a baseline vigente."
+msgstr[1] "%(count)s controles relacionados não integram mais a baseline vigente."
+
+msgid "of {value0} active plan"
+msgid_plural "of {value0} active plans"
+msgstr[0] "de {value0} plano ativo"
+msgstr[1] "de {value0} planos ativos"
+
+msgid "Achieved"
+msgstr "Alcançado"
+
+msgid "Approve release"
+msgstr "Aprovar lançamento"
+
+msgid "Assignee or requirement"
+msgstr "Responsável ou requisito"
+
+msgid "Assignment requirement"
+msgstr "Requisito de atribuição"
+
+msgid "Campaign initiated and executors notified."
+msgstr "Campanha iniciada e executores notificados."
+
+msgid "Cancel release"
+msgstr "Cancelar lançamento"
+
+msgid "Coordinate release: {value0}"
+msgstr "Coordenar lançamento: {value0}"
+
+msgid "Coordinated releases"
+msgstr "Lançamentos coordenados"
+
+msgid "Destination, executor and release must belong to the same unit."
+msgstr "Destino, executor e release devem pertencer à mesma unidade."
+
+msgid "Direct assignment"
+msgstr "Atribuição direta"
+
+msgid "Enter the administrative process number for this financial entry."
+msgstr "Informe o número do processo administrativo relacionado ao lançamento."
+
+msgid "Enter the amount of this financial entry."
+msgstr "Informe o valor monetário do lançamento."
+
+msgid "Entry type"
+msgstr "Tipo de lançamento"
+
+msgid "First-line executor"
+msgstr "Executor da 1ª linha"
+
+msgid "Only the designated executor can add evidence."
+msgstr "Somente o executor designado pode adicionar evidências."
+
+msgid "Only the designated executor can exclude the evidence."
+msgstr "Somente o executor designado pode excluir a evidência."
+
+msgid "Overdue audit requests"
+msgstr "Diligência vencida"
+
+msgid "Ownership and classification"
+msgstr "Responsabilidade e classificação"
+
+msgid "Project managers, teams and executors. Define the unit, the responsible and the deadlines; for planned execution, identify the origin action. The coordination or team of the cycle manages the link to the action; creating projects also requires the corresponding permission."
+msgstr "gestores de projeto, equipes e executores. Defina a unidade, o responsável e os prazos; para execução planejada, identifique a ação de origem. A coordenação ou equipe do ciclo gerencia o vínculo à ação; criar projetos exige também a permissão correspondente."
+
+msgid "Ready for release"
+msgstr "Pronta para lançamento"
+
+msgid "Release approved"
+msgstr "Lançamento aprovado"
+
+msgid "Release calendar"
+msgstr "Calendário de lançamentos"
+
+msgid "Release cancelled"
+msgstr "Lançamento cancelado"
+
+msgid "Release closed at its source."
+msgstr "Lançamento encerrado na origem."
+
+msgid "Release completed"
+msgstr "Lançamento concluído"
+
+msgid "Release replanned"
+msgstr "Lançamento replanejado"
+
+msgid "Replan the release before changing its assignee."
+msgstr "Replaneje o lançamento antes de alterar seu responsável."
+
+msgid "Result confirmed by the executor."
+msgstr "Resultado confirmado pelo executor."
+
+msgid "Second-line reviewer"
+msgstr "Revisor da 2ª linha"
+
+msgid "Separation of duties matrix"
+msgstr "Matriz de segregação de funções"
+
+msgid "The assignment violates the Separation of duties matrix."
+msgstr "A atribuição viola a Matriz de Segregação de Funções."
+
+msgid "The assignment violates the Separation of duties matrix: {value0}."
+msgstr "A atribuição viola a Matriz de Segregação de Funções: {value0}."
+
+msgid "The assignment violates the Separation of duties matrix: {value0}; incompatible roles cannot be attributed to the same person."
+msgstr "A atribuição viola a Matriz de Segregação de Funções: {value0}; papéis incompatíveis não podem ser atribuídos à mesma pessoa."
+
+msgid "The executed amount cannot exceed the committed amount."
+msgstr "O executado não pode superar o empenhado."
+
+msgid "The origin of the executor is not authorized by the operation."
+msgstr "A origem do executor não está autorizada pela operação."
+
+msgid "The responsible person shall record the acceptance of the results of the release in progress."
+msgstr "O responsável deve registrar o aceite dos resultados do lançamento em execução."
+
+msgid "The selected decision recorder is inactive."
+msgstr "O registrador informado não está ativo."
+
+msgid "The task finish cannot precede its start."
+msgstr "O fim do trabalho não pode anteceder o início."
+
+msgid "responsible for continuity, exercise executors and reviewers. Identify critical services, recovery goals and commitment in planning."
+msgstr "responsáveis pela continuidade, executores de exercícios e revisores. Identifique os serviços críticos, os objetivos de recuperação e o compromisso no planejamento."
+
+msgid "· Initial owner / executor:"
+msgstr "· Dono / executor inicial:"
+
+msgid ". Responsible for acknowledging and resolving internal findings."
+msgstr ". Responsável pela ciência e solução dos achados internos."
+
+msgid "All expiry dates"
+msgstr "Todas as vigências"
+
+msgid "Claim task"
+msgstr "Assumir tarefa"
+
+msgid "Document nearing expiry"
+msgstr "Vigência do documento próxima do fim"
+
+msgid "Expires within 180 days"
+msgstr "vigência nos próximos 180 dias"
+
+msgid "Expires within 365 days"
+msgstr "vigência nos próximos 365 dias"
+
+msgid "Expires within 90 days"
+msgstr "vigência nos próximos 90 dias"
+
+msgid "No eligible decision recorder. The coordination must verify the members and approval permissions of the responsible instance. The decision recorder must be different from the subject."
+msgstr "Nenhum registrador elegível. A coordenação deve verificar os integrantes e as permissões de aprovação da instância responsável. O registrador precisa ser diferente do submetente."
+
+msgid "Preparation and diagnosis · version"
+msgstr "Preparação e diagnóstico · versão"
+
+msgid "Setting up a responsible person eligible to register the decision; subject and decision recorder must be different people."
+msgstr "Configurar um responsável elegível para registrar a decisão; submetente e registrador devem ser pessoas diferentes."
+
+msgid "Solve the to-do list of the previous phase. The decision recorder needs to be eligible and different from who submitted it. In return, correct the indicated phase. In the annual review, changes in preparation or inventory may require further deliberations."
+msgstr "resolva a lista de pendências da fase anterior. O registrador precisa ser elegível e diferente de quem submeteu. Em devoluções, corrija a fase indicada. Na revisão anual, alterações na preparação ou no inventário podem exigir novas deliberações."
+
+msgid "Validity expired"
+msgstr "Vigência expirada"
+
+msgid "Overdue planning regularizations"
+msgstr "Regularizações de planejamento atrasadas"
+
+msgid "Pending authorizations"
+msgstr "Autorizações pendentes"
+
+msgid "{count} urgent contract"
+msgid_plural "{count} urgent contracts"
+msgstr[0] "{count} contrato urgente"
+msgstr[1] "{count} contratos urgentes"
+
+msgid "{count} expired contract"
+msgid_plural "{count} expired contracts"
+msgstr[0] "{count} contrato vencido"
+msgstr[1] "{count} contratos vencidos"
+
+msgid "{count} contract without an end date"
+msgid_plural "{count} contracts without an end date"
+msgstr[0] "{count} contrato sem data de término"
+msgstr[1] "{count} contratos sem data de término"
+
+msgid "Plan → Do → Check → Act. Execution, evaluation, and improvement continue throughout the plan period."
+msgstr "Planejar → Executar → Verificar → Agir. A execução, a avaliação e a melhoria continuam durante a vigência do plano."
+
+msgid "Deviation identified."
+msgstr "Desvio identificado."
+
+msgid "Action pending."
+msgstr "Ação pendente."
+
+msgid "No eligible decision recorder. The coordinator must check governance body membership and approval permissions. For internal decisions, the recorder must differ from the submitter."
+msgstr "Nenhum responsável elegível para registrar a decisão. A coordenação deve verificar a composição da instância de governança e as permissões de aprovação. Nas decisões internas, quem registra deve ser diferente de quem submete."
+
+msgid "Select an eligible decision recorder; internal decisions require a recorder other than the submitter."
+msgstr "Selecione um responsável elegível para registrar a decisão; nas decisões internas, quem registra deve ser diferente de quem submete."

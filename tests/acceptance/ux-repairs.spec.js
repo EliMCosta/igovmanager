@@ -1,0 +1,104 @@
+const { expect, test } = require('@playwright/test');
+const { login } = require('./helpers');
+
+async function language(page, code) {
+  await page.locator('[data-preferences] summary').click();
+  await page.locator('#language-select').selectOption(code);
+  await page.locator('.language-selector button[type=submit]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
+}
+
+test('Enter submits public search and login', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#home-service-search').fill('portal');
+  await page.locator('#home-service-search').press('Enter');
+  await expect(page).toHaveURL(/\/services\/\?q=portal/);
+  await page.goto('/account/login/');
+  await page.locator('[name=username]').fill('bruno.governanca');
+  await page.locator('[name=password]').fill(process.env.ACCEPTANCE_PASSWORD || 'GovTicDemo!2026');
+  await page.locator('[name=password]').press('Enter');
+  await expect(page).toHaveURL(/\/manage\/tasks\//);
+});
+
+for (const code of ['en', 'pt-br', 'es']) {
+  for (const width of [1440, 390]) {
+    test(`task assignment search and keyboard filters ${code} ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await login(page, 'bruno.governanca');
+      await language(page, code);
+      await page.goto('/manage/tasks/create/');
+      const requirement = page.locator('details.form-section').filter({ has: page.locator('select[name=required_capability]') });
+      await expect(requirement).not.toHaveAttribute('open', '');
+      await requirement.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(requirement).toHaveAttribute('open', '');
+      const select = requirement.locator('select[name=required_capability]');
+      const choices = await select.locator('option').count();
+      expect(choices).toBeGreaterThan(100);
+      const option = select.locator('option[value="governance.release_execution.approve"]');
+      const label = await option.textContent();
+      expect(label).not.toContain('governance.');
+      const query = requirement.locator('[data-permission-query]');
+      await query.fill(label);
+      expect(await select.locator('option').count()).toBeLessThan(choices);
+      await select.focus();
+      await select.selectOption('governance.release_execution.approve');
+      await query.fill('zz-no-matching-permission');
+      await expect(select).toHaveValue('governance.release_execution.approve');
+      await query.fill('');
+      expect(await select.locator('option').count()).toBe(choices);
+      const textarea = page.locator('textarea[name=description]');
+      await textarea.fill('First');
+      await textarea.press('End');
+      await textarea.press('Enter');
+      await textarea.pressSequentially('Second');
+      await expect(textarea).toHaveValue('First\nSecond');
+      await query.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: `artifacts/tests/acceptance/ux-task-${code}-${width}-${test.info().project.name}.png` });
+      const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
+      await page.goto('/manage/tasks/');
+      const search = page.locator('main input[name=q]');
+      await search.fill('ux-keyboard-check');
+      await search.press('Enter');
+      await expect(page).toHaveURL(/q=ux-keyboard-check/);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('monitoring keeps strategic context through its filter and back link', async ({ page }) => {
+  await login(page, 'bruno.governanca');
+  await language(page, 'en');
+  await page.goto('/manage/governance/strategy/');
+  await page.locator('main h2 a[href*="/governance/strategy/plans/"]').first().click();
+  const period = page.locator('main a[href*="/planning/monitoring/"]').first();
+  await period.click();
+  await expect(page).toHaveURL(/perspective=strategy/);
+  await expect(page.getByRole('heading', { name: 'Closure and deliberation' })).toBeVisible();
+  await expect(page.getByText('The authorized monitoring team submits the period', { exact: false })).toBeVisible();
+  await page.locator('input[name=mine]').check();
+  await page.locator('form.filter-toolbar button').click();
+  await expect(page).toHaveURL(/perspective=strategy/);
+  await page.getByRole('link', { name: 'Back to plan', exact: true }).click();
+  await expect(page).toHaveURL(/\/governance\/strategy\/plans\/.*tab=execution/);
+});
+
+test('catalog and notification guidance remains readable on desktop and mobile', async ({ page }) => {
+  await login(page, 'bruno.governanca');
+  await language(page, 'en');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/manage/acquisition-catalogs/new/');
+    await expect(page.getByText('Name the organization or system that supplies this catalog.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Choose whether the catalog classifies goods, services, or both.', { exact: true })).toBeVisible();
+    await page.screenshot({ path: `artifacts/tests/acceptance/ux-catalog-${width}.png`, fullPage: true });
+    await page.goto('/manage/notifications/');
+    await expect(page.getByRole('button', { name: 'Mark all my notifications as read', exact: true })).toBeVisible();
+    const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
+    await page.screenshot({ path: `artifacts/tests/acceptance/ux-notifications-${width}.png`, fullPage: true });
+  }
+});

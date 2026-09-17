@@ -692,3 +692,18 @@
     else showToast(detail.message, detail.tone);
   });
 })();
+
+// Filter a native permission select without changing its submitted value.
+document.querySelectorAll("select[data-permission-select]").forEach(select => {
+  const search = select.closest("[data-field-name]").querySelector("[data-permission-search]");
+  if (!search) return;
+  search.hidden = false;
+  const query = search.querySelector("input");
+  const options = Array.from(select.options);
+  query.addEventListener("input", () => {
+    const term = query.value.trim().toLocaleLowerCase();
+    const selected = select.value;
+    select.replaceChildren(...options.filter(option => !option.value || option.value === selected || option.textContent.toLocaleLowerCase().includes(term)));
+    select.value = selected;
+  });
+});

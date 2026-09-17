@@ -538,7 +538,7 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
         if revision.next_review and revision.next_review <= horizon:
             events.append(("review", revision.next_review, gettext("Review of the next document")))
         if revision.effective_to and revision.effective_to <= horizon:
-            events.append(("expiry", revision.effective_to, gettext("Duration of near-end document")))
+            events.append(("expiry", revision.effective_to, gettext("Document nearing expiry")))
         for event, due_date, title in events:
             for recipient in _notification_recipients(revision.document):
                 dedup_key = f"guiding-document-{event}:{revision.pk}:{due_date.isoformat()}:{recipient.pk}"

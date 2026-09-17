@@ -36,6 +36,13 @@ DOMAIN_CAPABILITIES = {
     "conformidade": (CapabilityCode.COMPLIANCE_VIEW,),
 }
 
+
+def domain_label(code):
+    from governance.services.attention import PERSONAL_TASK_DOMAIN_LABELS
+
+    return str(PERSONAL_TASK_DOMAIN_LABELS.get(code, code))
+
+
 ASSIGNABLE_FIELDS = {
     "governance.indicatormeasurement": {"measured_by", "reviewer"},
     "governance.contractperformancereview": {"prepared_by", "reviewer"},

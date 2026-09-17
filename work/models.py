@@ -77,10 +77,10 @@ class TaskOrigin(models.TextChoices):
 
 
 class TaskKind(models.TextChoices):
-    EXECUTE = "EXECUTE", gettext_lazy("Run")
+    EXECUTE = "EXECUTE", gettext_lazy("Execute")
     REVIEW = "REVIEW", gettext_lazy("Review")
-    FOLLOW_UP = "FOLLOW_UP", gettext_lazy("Track")
-    ALERT = "ALERT", gettext_lazy("Treat Alert")
+    FOLLOW_UP = "FOLLOW_UP", gettext_lazy("Follow up")
+    ALERT = "ALERT", gettext_lazy("Handle alert")
 
 
 TERMINAL_TASK_STATUSES = {TaskStatus.DONE, TaskStatus.CANCELLED}
@@ -689,7 +689,10 @@ class Task(TimeStampedUUIDModel):
 
     @property
     def domain_label(self) -> str:
-        return self.source_snapshot.get("domain_label", "") or self.domain
+        from .source_adapters import domain_label
+
+        label = domain_label(self.domain)
+        return label if label != self.domain else self.source_snapshot.get("domain_label", "") or self.domain
 
     def _assignee_meets_requirement(self) -> bool:
         if not self.assignee_id:
@@ -719,7 +722,7 @@ class Task(TimeStampedUUIDModel):
 
         validate_backlog_structure(self)
         if self.required_role_id and self.required_capability_id:
-            raise ValidationError(gettext("Select a role or permission, never both."))
+            raise ValidationError(gettext("Select either a required role or a required permission."))
         if self.required_role_id and not self.required_role.active:
             raise ValidationError({"required_role": gettext("The required role must be active.")})
         if (
@@ -727,7 +730,7 @@ class Task(TimeStampedUUIDModel):
             and not (self.required_role_id or self.required_capability_id)
             and not (self.project_id and self.project.is_agile)
         ):
-            raise ValidationError(gettext("Inform a responsible person or a required function."))
+            raise ValidationError(gettext("Select an assignee or an assignment requirement."))
         if self.assignee_id and not self.assignee.is_active:
             raise ValidationError({"assignee": gettext("The person responsible must be active.")})
         if not self._assignee_meets_requirement():
@@ -783,7 +786,7 @@ class Task(TimeStampedUUIDModel):
         if not (self.assignee_id or self.required_role_id or self.required_capability_id) and not (
             self.project_id and self.project.is_agile
         ):
-            raise ValidationError(gettext("Inform a responsible person or a required function."))
+            raise ValidationError(gettext("Select an assignee or an assignment requirement."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):

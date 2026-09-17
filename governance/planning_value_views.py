@@ -233,6 +233,8 @@ def detail(request, kind, pk):
             value = _("Restricted")
         elif field.choices:
             value = getattr(record, "get_" + field.name + "_display")()
+        if kind == "needs" and field.name == "triage" and record.triage == "PENDING" and record.state == "PLANNED":
+            value = _("Triage not recorded")
         if value is not None and value != "":
             fields.append(
                 (FIELD_LABELS.get(field.name, field.verbose_name), value, isinstance(field, models.URLField))
@@ -252,6 +254,7 @@ def detail(request, kind, pk):
             trace=services.traceability(request.user, record),
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,
+            can_triage=editable and record.state not in {"SATISFIED", "WITHDRAWN"},
             can_select=has_action_capability(
                 request.user, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(record.unit_id)
             )

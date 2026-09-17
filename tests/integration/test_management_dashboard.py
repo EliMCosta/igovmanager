@@ -761,7 +761,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     kpi = _kpi(dashboard, "Contratos críticos exigindo ação")
 
     assert kpi["value"] == 4
-    assert kpi["detail"] == "1 urgente(s) · 1 vencido(s) · 1 sem data"
+    assert kpi["detail"] == "1 contrato urgente · 1 contrato vencido · 1 contrato sem data de término"
     assert kpi["tone"] == "danger"
     assert kpi["format"] == "number"
     assert kpi["url"] == kpi["value_url"] == kpi["detail_url"]
@@ -1242,7 +1242,7 @@ def test_dashboard_does_not_prioritize_retired_processes(client, unit, user_fact
         for item in response.context["domain_overview"][0]["items"]
         if item["label"] == "Processos ativos"
     )
-    overdue = next(item for item in process_item["details"] if item["label"] == "revisão(ões) vencida(s)")
+    overdue = next(item for item in process_item["details"] if item["label"] == "Revisões atrasadas")
     assert "lifecycle=" in overdue["url"]
 
 
@@ -1287,7 +1287,7 @@ def test_dashboard_excludes_draft_continuity_plans_from_in_force_metrics(client,
 
     continuity_kpi = _kpi(response, "Continuidade em atenção")
     assert continuity_kpi["value"] == 1
-    assert continuity_kpi["detail"] == "de 1 plano(s) vigente(s)"
+    assert continuity_kpi["detail"] == "de 1 plano ativo"
     continuity_titles = {
         item["title"] for item in response.context["priorities"] if item["domain"] == "Continuidade"
     }
@@ -1414,7 +1414,7 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     response = client.get(reverse("management:governance-overview"))
 
     assert response.status_code == 200
-    assert _kpi(response, "Objetivos em atenção")["value"] == SCOPE_PRIORITY_LIMIT * 3
+    assert _kpi(response, "Objetivos que requerem atenção")["value"] == SCOPE_PRIORITY_LIMIT * 3
     assert loaded_records <= SCOPE_PRIORITY_LIMIT
     assert len(response.context["priorities"]) == SCOPE_PRIORITY_LIMIT
 

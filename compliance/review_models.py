@@ -28,7 +28,7 @@ class ControlTestRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         choices=[
             ("LEGACY", gettext_lazy("Prior to revision flow")),
             ("DRAFT", gettext_lazy("Draft")),
-            ("REVIEW", gettext_lazy("In revision")),
+            ("REVIEW", gettext_lazy("In review")),
             ("RETURNED", gettext_lazy("Returned")),
             ("APPROVED", gettext_lazy("Approved")),
         ],

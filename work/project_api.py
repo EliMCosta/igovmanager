@@ -114,7 +114,7 @@ class ProjectWorkspaceMixin:
         payload = MoveCardSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if payload.validated_data["task"].project_id != project.pk:
-            raise PermissionDenied(gettext("Job of another project."))
+            raise PermissionDenied(gettext("This task belongs to another project."))
         task = run(move_card, actor=request.user, **payload.validated_data)
         return Response(
             {**workspace_data(project, request.user), "warnings": getattr(task, "transition_warnings", [])}

@@ -63,7 +63,7 @@ class ReleaseTaskAdapter:
         release = Release.objects.get(pk=task.source_object_id)
         require(actor, RELEASE_CAP, "reassign", release.unit_id)
         if release.state != "DRAFT" or not assignee:
-            raise PermissionDenied(gettext("Replan the launch before changing your handler."))
+            raise PermissionDenied(gettext("Replan the release before changing its assignee."))
         require(assignee, RELEASE_CAP, "read", release.unit_id)
         release.owner = assignee
         release.save()
@@ -87,7 +87,7 @@ def reconcile_release_tasks():
                 source_type="release",
                 source_object_id=str(release.pk),
                 responsibility_key="coordinate",
-                title=format_lazy(gettext_lazy("Coordinate launch: {value0}"), value0=f"{release.code}"),
+                title=format_lazy(gettext_lazy("Coordinate release: {value0}"), value0=f"{release.code}"),
                 unit_id=str(release.unit_id),
                 assignee_id=release.owner_id,
                 description=next_stage.blocker or str(next_stage) if next_stage else release.title,
@@ -103,5 +103,5 @@ def reconcile_release_tasks():
             task.status, task.closed_at = "DONE", timezone.now()
             task.save()
             TaskActivity.objects.create(
-                task=task, event_type="SOURCE_CLOSED", description=gettext("Launch terminated at source.")
+                task=task, event_type="SOURCE_CLOSED", description=gettext("Release closed at its source.")
             )

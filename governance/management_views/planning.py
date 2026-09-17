@@ -189,11 +189,25 @@ def _planning_has_scope(
 
 
 def _planning_perspective(request, plan, section=None):
-    tactical = plan.kind == "PDTI" or (
-        plan.kind == "CONSOLIDATED"
-        and (request.GET.get("perspective") == "tactical" or section in {"actions", "resources", "execution"})
+    if plan.kind == "CONSOLIDATED" and request.GET.get("perspective") in {"strategy", "tactical"}:
+        request.planning_perspective = request.GET["perspective"]
+    else:
+        tactical = plan.kind == "PDTI" or (
+            plan.kind == "CONSOLIDATED" and section in {"actions", "resources", "execution"}
+        )
+        request.planning_perspective = "tactical" if tactical else "strategy"
+
+
+def _monitoring_return_url(request, period):
+    from urllib.parse import urlencode
+
+    from governance.services.planning_workspace import monitoring_context
+
+    _planning_perspective(request, period.plan_revision.plan, "execution")
+    context = monitoring_context(
+        period, perspective=request.planning_perspective, mine=request.GET.get("mine") == "1"
     )
-    request.planning_perspective = "tactical" if tactical else "strategy"
+    return reverse("management:planning-monitoring-detail", args=[period.pk]) + "?" + urlencode(context)
 
 
 def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundation=None, plan=None) -> str:
@@ -1808,7 +1822,12 @@ def planning_monitoring_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/planning_monitoring_detail.html",
-        monitoring_workspace(period, request.user, mine=request.GET.get("mine") == "1"),
+        monitoring_workspace(
+            period,
+            request.user,
+            mine=request.GET.get("mine") == "1",
+            perspective=request.planning_perspective,
+        ),
     )
 
 
@@ -1834,7 +1853,7 @@ _MONITORING_FORMS = {
     CapabilityCode.PLANNING_CONTRIBUTE,
 )
 def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=None) -> HttpResponse:
-    from governance.services.planning_workspace import monitoring_targets
+    from governance.services.planning_workspace import monitoring_owner, monitoring_targets
 
     if kind not in _MONITORING_FORMS:
         raise Http404
@@ -1854,21 +1873,17 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
     model, form_class, target_field = _MONITORING_FORMS[kind]
     item = get_object_or_404(model, pk=pk, period=period) if pk else None
-    return_url = reverse("management:planning-monitoring-detail", args=[period.pk])
-    if request.GET.get("mine") == "1":
-        return_url += "?mine=1"
+    return_url = _monitoring_return_url(request, period)
     revision = period.plan_revision
+    if period.state not in {"OPEN", "RETURNED"}:
+        raise PermissionDenied(gettext("This period is not open for updates."))
     if item is not None:
         target = getattr(item, target_field)
         if target.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(
             request.user, revision.plan.cycle, restricted=True
         ):
             raise PermissionDenied(gettext("The follow-up item is restricted."))
-        owner_id = getattr(target, "owner_id", None)
-        if target_field == "budget_item" and target.action_id:
-            owner_id = target.action.owner_id
-        if target_field == "commitment":
-            owner_id = target.indicator.owner_id
+        owner_id = monitoring_owner(target, kind)
         ensure_monitor_contributor(
             request.user,
             revision.plan.cycle,
@@ -1876,9 +1891,9 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             action="update",
         )
     if kind == "indicator":
-        commitments = monitoring_targets(period, kind, request.user, editable_only=True).select_related(
-            "indicator", "indicator__unit_of_measure"
-        )
+        commitments = monitoring_targets(
+            period, kind, request.user, editable_only=True, action=permission_action
+        ).select_related("indicator", "indicator__unit_of_measure")
         if not can_view_cycle(request.user, revision.plan.cycle, restricted=True):
             commitments = commitments.exclude(visibility=PlanningVisibility.RESTRICTED)
         initial = {"commitment": request.GET.get("target")} if request.GET.get("target") else None
@@ -1899,7 +1914,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                         "notes": item.measurement.notes,
                     }
                 )
-        form = form_class(request.POST or None, initial=initial)
+        form = form_class(request.POST if request.method == "POST" else None, initial=initial)
         form.fields["commitment"].queryset = commitments
         if item is not None:
             form.fields["commitment"].disabled = True
@@ -1941,7 +1956,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                     _error_message(exc) if isinstance(exc, ValidationError) else str(exc),
                 )
             else:
-                messages.success(request, gettext("Measurement of recorded follow-up."))
+                messages.success(request, gettext("Monitoring measurement recorded."))
                 return redirect(return_url)
         return render(
             request,
@@ -1956,7 +1971,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             },
         )
     form = form_class(
-        request.POST or None,
+        request.POST if request.method == "POST" else None,
         instance=item,
         initial={target_field: request.GET.get("target")} if request.GET.get("target") else None,
     )
@@ -1965,7 +1980,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         from governance.services.planning_value import execution_evidence
 
         target = (
-            monitoring_targets(period, kind, request.user, editable_only=True)
+            monitoring_targets(period, kind, request.user, editable_only=True, action=permission_action)
             .filter(pk=request.GET["target"])
             .first()
         )
@@ -1982,7 +1997,9 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 )
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
-    form.fields[target_field].queryset = monitoring_targets(period, kind, request.user, editable_only=True)
+    form.fields[target_field].queryset = monitoring_targets(
+        period, kind, request.user, editable_only=True, action=permission_action
+    )
     if item is not None:
         form.fields[target_field].disabled = True
     if request.method == "POST" and form.is_valid():
@@ -1990,9 +2007,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         saved.period = period
         saved.updated_by = request.user
         target = form.cleaned_data[target_field]
-        owner_id = getattr(target, "owner_id", None)
-        if target_field == "budget_item" and target.action_id:
-            owner_id = target.action.owner_id
+        owner_id = monitoring_owner(target, kind)
         try:
             ensure_monitor_contributor(
                 request.user,
@@ -2011,7 +2026,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Follow-up update"),
+            "title": gettext_lazy("Monitoring update"),
             "cancel_url": return_url,
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
@@ -2037,7 +2052,7 @@ def planning_monitoring_submit(request: HttpRequest, pk) -> HttpResponse:
         messages.success(request, gettext("Consolidated report sent to the committee."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
-    return redirect("management:planning-monitoring-detail", pk=period.pk)
+    return redirect(_monitoring_return_url(request, period))
 
 
 @login_required
@@ -2045,8 +2060,13 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
     period = get_object_or_404(
         PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"), pk=pk
     )
+    _planning_perspective(request, period.plan_revision.plan, "execution")
     if not _planning_has_scope(
-        request.user, period.plan_revision.plan.cycle, CapabilityCode.PLANNING_APPROVE
+        request.user,
+        period.plan_revision.plan.cycle,
+        CapabilityCode.PLANNING_MANAGE
+        if period.plan_revision.plan.cycle.external_decisions
+        else CapabilityCode.PLANNING_APPROVE,
     ):
         raise PermissionDenied
     form = PlanningDecisionForm(request.POST or None, request.FILES or None)
@@ -2066,15 +2086,15 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Deliberation of registered follow-up."))
-            return redirect("management:planning-monitoring-detail", pk=period.pk)
+            messages.success(request, gettext("Monitoring decision recorded."))
+            return redirect(_monitoring_return_url(request, period))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Deliberation of follow-up"),
-            "cancel_url": reverse("management:planning-monitoring-detail", args=[period.pk]),
+            "title": gettext_lazy("Monitoring decision"),
+            "cancel_url": _monitoring_return_url(request, period),
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
             "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",

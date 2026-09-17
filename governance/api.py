@@ -517,7 +517,7 @@ class PlanningAnnualCloneInputSerializer(serializers.Serializer):
 def _planning_recorder(value):
     recorder = get_user_model().objects.filter(pk=value, is_active=True).first()
     if recorder is None:
-        raise serializers.ValidationError({"recorder": gettext("The reported registrar is not active.")})
+        raise serializers.ValidationError({"recorder": gettext("The selected decision recorder is inactive.")})
     return recorder
 
 
@@ -3540,7 +3540,7 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
         if not pairs:
             return None
         return {
-            "role": gettext("The assignment violates the Function Segregation Matrix."),
+            "role": gettext("The assignment violates the Separation of duties matrix."),
             "users": [user.username],
             "pairs": [{"role_a": item.role_a_id, "role_b": item.role_b_id} for item in pairs],
         }

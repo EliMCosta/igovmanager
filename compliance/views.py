@@ -617,7 +617,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
             "deadline_choices": [
                 ("response-overdue", gettext("Achieved finding response")),
                 ("remediation-overdue", gettext("Action of an unsuccessful finding")),
-                ("diligence-overdue", gettext("Diligence Overcome")),
+                ("diligence-overdue", gettext("Overdue audit requests")),
             ],
             "applied_filters": applied_filters,
         },
@@ -1323,7 +1323,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Campaign initiated and executioners notified."))
+            messages.success(request, gettext("Campaign initiated and executors notified."))
             return redirect("compliance:campaign-detail", pk=campaign.pk)
     return render(
         request,

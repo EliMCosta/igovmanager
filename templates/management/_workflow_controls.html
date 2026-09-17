@@ -9,7 +9,7 @@
     {% endif %}
     {% if workflow.can_submit and submit_url %}
       <details class="workflow-action">
-        <summary class="ui-button ui-button-small ui-button-primary">{% translate "Send to revision" %}</summary>
+        <summary class="ui-button ui-button-small ui-button-primary">{% translate "Send for review" %}</summary>
         <form method="post" action="{{ submit_url }}" class="workflow-popover">
           {% csrf_token %}
           {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
@@ -21,7 +21,7 @@
               {% endfor %}
             </select>
           </label>
-          <button class="ui-button ui-button-small ui-button-primary">{% translate "Confirm Upload" %}</button>
+          <button class="ui-button ui-button-small ui-button-primary">{% translate "Send for review" %}</button>
         </form>
       </details>
     {% endif %}

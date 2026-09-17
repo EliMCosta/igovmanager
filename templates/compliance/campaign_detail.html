@@ -30,7 +30,7 @@
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table">
-    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "1st row executioner" %}</th><th>{% translate "2nd row reviewer" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "First-line executor" %}</th><th>{% translate "Second-line reviewer" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>{% for item in assessments %}<tr><td data-label="{% translate "Control" %}">{% module_link "compliance:assessment-detail" %}<a href="{% url 'compliance:assessment-detail' item.pk %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="{% translate "Executor" %}">{{ item.executor }}</td><td data-label="{% translate "Reviewer" %}">{{ item.reviewer|default:_("Not allocated") }}</td><td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td><td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No reviews in this campaign." %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>

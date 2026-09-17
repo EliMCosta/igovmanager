@@ -45,12 +45,12 @@ from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from work.release_models import ReleaseDelivery, VersionProject
 
 RESOURCES = {
-    "releases": (Release, api.ReleaseSerializer, gettext_lazy("Launches")),
+    "releases": (Release, api.ReleaseSerializer, gettext_lazy("Releases")),
     "versions": (ItemVersion, api.VersionSerializer, gettext_lazy("All versions")),
     "documents": (TechnicalDocument, api.DocumentSerializer, gettext_lazy("Technical documents")),
     "targets": (DeploymentTarget, api.TargetSerializer, gettext_lazy("Environment and public")),
     "executors": (ReleaseExecutor, api.ExecutorSerializer, gettext_lazy("Executors")),
-    "items": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Launch Items")),
+    "items": (ReleaseItem, api.ReleaseItemSerializer, gettext_lazy("Release items")),
     "stages": (ReleaseStage, api.StageSerializer, gettext_lazy("Steps")),
     "stage-items": (StageItem, api.StageItemSerializer, gettext_lazy("Step Items")),
     "dependencies": (VersionDependency, api.DependencySerializer, gettext_lazy("Dependencies Accepted")),
@@ -166,9 +166,9 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
     form = form_class(data, files, instance=instance, initial=initial)
     for name, field in form.fields.items():
         field.label = {
-            "release": gettext("Launch"),
+            "release": gettext("Release"),
             "stage": gettext("Step"),
-            "item": gettext("Launch Item"),
+            "item": gettext("Release item"),
             "source": gettext("Source version"),
             "accepted_version": gettext("Accepted version"),
             "version": gettext("Version"),
@@ -514,9 +514,9 @@ def record_detail(request, kind="releases", pk=None):
                 )
         context["events"] = obj.events.select_related("actor", "stage")[:100]
         if obj.state in {"DRAFT", "APPROVED"} and not obj.stages.filter(actual_start__isnull=False).exists():
-            actions.append(("cancel", gettext("Cancel Launch"), True))
+            actions.append(("cancel", gettext("Cancel release"), True))
         if obj.state == "DRAFT":
-            actions.append(("approve-release", gettext("Approving Launch"), False))
+            actions.append(("approve-release", gettext("Approve release"), False))
         elif obj.state in {"APPROVED", "RUNNING"}:
             actions.append(("replan", gettext("Replan"), True))
         if (
@@ -598,7 +598,7 @@ def record_detail(request, kind="releases", pk=None):
             )
         groups.append(
             {
-                "title": gettext_lazy("Launches"),
+                "title": gettext_lazy("Releases"),
                 "rows": [
                     row_data("releases", row)
                     for row in api.scoped(request.user, Release).filter(items__version=obj)
@@ -676,7 +676,7 @@ def record_detail(request, kind="releases", pk=None):
         "unit": gettext("Unit"),
         "owner": gettext("Owner"),
         "target": gettext("Environment and public"),
-        "release": gettext("Launch"),
+        "release": gettext("Release"),
         "version": gettext("Version"),
         "source": gettext("Source version"),
         "accepted_version": gettext("Accepted version"),

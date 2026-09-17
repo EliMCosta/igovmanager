@@ -231,7 +231,7 @@ def create_evidence(
     supersedes=None,
 ):
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executioner can add evidence."))
+        raise ValidationError(gettext("Only the designated executor can add evidence."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
         kind = EvidenceKind.FILE
@@ -251,7 +251,7 @@ def create_evidence(
         .get(pk=assessment.pk)
     )
     if assessment.executor_id != actor.pk:
-        raise ValidationError(gettext("Only the designated executioner can add evidence."))
+        raise ValidationError(gettext("Only the designated executor can add evidence."))
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if not can_execute_assessment(actor, assessment):
@@ -348,7 +348,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             .get(pk=evidence.assessment_id)
         )
         if assessment.executor_id != actor.pk:
-            raise ValidationError(gettext("Only the designated executioner can exclude the evidence."))
+            raise ValidationError(gettext("Only the designated executor can exclude the evidence."))
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError(gettext("End of campaign evidence cannot be excluded."))
         if not can_execute_assessment(actor, assessment):

@@ -460,6 +460,7 @@ urlpatterns = [
         name="project-member-remove",
     ),
     path("notifications/", overview.notification_list, name="notification-list"),
+    path("notifications/read-all/", overview.notification_read_all, name="notification-read-all"),
     path("notifications/<uuid:pk>/read/", overview.notification_read, name="notification-read"),
     path("operation/queue/", operations.job_list, name="job-list"),
     path("operation/queue/<uuid:pk>/", operations.job_detail, name="job-detail"),

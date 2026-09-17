@@ -97,7 +97,7 @@ def validate_assignment_roles(user_id: int, role_ids: Iterable[str]) -> None:
         for pair in pairs
     )
     raise ValueError(
-        gettext("The assignment violates the Function Segregation Matrix: {value0}.").format(
+        gettext("The assignment violates the Separation of duties matrix: {value0}.").format(
             value0=f"{labels}"
         )
     )

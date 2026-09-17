@@ -144,7 +144,13 @@ def form_response(request, form, title, revision):
 
 @login_required
 def workspace(request, pk):
+    from urllib.parse import urlencode
+
+    from governance.management_views.planning import _planning_perspective
+    from governance.services.planning_workspace import cycle_url, monitoring_context
+
     revision = revision_for_user(request.user, pk)
+    _planning_perspective(request, revision.plan, "execution")
     actions = list(visible_actions(revision, request.user))
     for action_item in actions:
         action_item.planning_coverage = pdca.action_coverage(action_item)
@@ -195,6 +201,17 @@ def workspace(request, pk):
             "commitments": commitments,
             "periods": periods,
             "period": period,
+            "perspective": request.planning_perspective,
+            "back_url": cycle_url(
+                revision.plan.cycle, "execution", revision=revision, perspective=request.planning_perspective
+            ),
+            "monitoring_query": urlencode(
+                monitoring_context(
+                    period, perspective=request.planning_perspective, mine=request.GET.get("mine") == "1"
+                )
+            )
+            if period
+            else "",
             "reviews": reviews,
             "evidence": (
                 period.snapshot.get("restricted" if restricted else "internal", {}).get(

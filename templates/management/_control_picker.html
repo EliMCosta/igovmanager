@@ -3,7 +3,7 @@
   <legend class="ui-label">{{ field.label }}{% if field.field.required %} <span aria-label="{% translate "mandatory" %}">*</span>{% endif %}</legend>
   <div id="{{ field.auto_id }}_selected" class="control-picker-selected" data-control-selected aria-live="polite">
     {% for item in form.control_picker.selected_items %}
-      <div class="control-chip" data-control-chip="{{ item.id }}"><input type="hidden" name="{{ field.html_name }}" value="{{ item.id }}"><span><strong>{{ item.code }}</strong> — {{ item.title }}<small>{{ item.domain }}{% if item.owner %} {% translate "· Initial owner / executioner:" %} {{ item.owner }}{% endif %}</small></span><button type="button" aria-label="{% blocktranslate with value0=item.code %}Remove {{ value0 }}{% endblocktranslate %}" data-control-remove>{% translate "×" %}</button></div>
+      <div class="control-chip" data-control-chip="{{ item.id }}"><input type="hidden" name="{{ field.html_name }}" value="{{ item.id }}"><span><strong>{{ item.code }}</strong> — {{ item.title }}<small>{{ item.domain }}{% if item.owner %} {% translate "· Initial owner / executor:" %} {{ item.owner }}{% endif %}</small></span><button type="button" aria-label="{% blocktranslate with value0=item.code %}Remove {{ value0 }}{% endblocktranslate %}" data-control-remove>{% translate "×" %}</button></div>
     {% empty %}<p class="control-picker-empty" data-control-empty>{% translate "No controls selected." %}</p>{% endfor %}
   </div>
   <label class="ui-label mt-4" for="{{ field.auto_id }}">{% translate "Search in catalog" %}</label>

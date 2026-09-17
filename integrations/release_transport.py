@@ -87,7 +87,7 @@ def validate_endpoint(endpoint, *, resolve=True):
     allowed = {normalized_origin(value) for value in settings.RELEASE_ALLOWED_ORIGINS}
     private = {normalized_origin(value) for value in settings.RELEASE_ALLOWED_PRIVATE_ORIGINS}
     if origin not in allowed | private:
-        raise ValidationError(gettext("The origin of the executioner is not authorized by the operation."))
+        raise ValidationError(gettext("The origin of the executor is not authorized by the operation."))
     if resolve:
         return resolve_destination(endpoint, allowed=allowed, private=private)
 
@@ -332,7 +332,7 @@ def apply_callback(*, execution_id, data, digest):
         and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
     ):
         project_catalog(restored_versions)
-    event(stage.release, None, stage.state, gettext("Result confirmed by the executioner."), stage)
+    event(stage.release, None, stage.state, gettext("Result confirmed by the executor."), stage)
     from governance.services.service_management import queue_execution_evidence
 
     queue_execution_evidence(operation)

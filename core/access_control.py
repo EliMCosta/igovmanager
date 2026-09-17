@@ -62,6 +62,77 @@ def granular_codes_for_capability(code: str) -> tuple[str, ...]:
     return tuple(f"{resource}.{action}" for action in actions)
 
 
+RESOURCE_LABELS = {
+    "compliance": gettext_lazy("Compliance"),
+    "compliance.assurance": gettext_lazy("Compliance assurance"),
+    "compliance.catalog": gettext_lazy("Compliance catalog"),
+    "compliance.external-audits": gettext_lazy("External audits"),
+    "compliance.findings": gettext_lazy("Compliance findings"),
+    "compliance.programs": gettext_lazy("Compliance programs"),
+    "contracts.inspection": gettext_lazy("Contract inspection"),
+    "contracts.records": gettext_lazy("Contracts"),
+    "contracts.suppliers": gettext_lazy("Suppliers"),
+    "governance.architecture": gettext_lazy("Enterprise architecture"),
+    "governance.changes": gettext_lazy("Changes"),
+    "governance.continuity": gettext_lazy("Continuity"),
+    "governance.guiding_documents": gettext_lazy("Guiding documents"),
+    "governance.indicators": gettext_lazy("Indicators"),
+    "governance.planning": gettext_lazy("IT planning"),
+    "governance.release_execution": gettext_lazy("Release execution"),
+    "governance.release_reversals": gettext_lazy("Release reversals"),
+    "governance.releases": gettext_lazy("Releases"),
+    "governance.strategy": gettext_lazy("Governance and strategy"),
+    "governance.supplier-evaluations": gettext_lazy("Supplier evaluations"),
+    "management.acquisition-catalogs": gettext_lazy("Acquisition catalogs"),
+    "management.acquisition-conditions": gettext_lazy("Acquisition conditions"),
+    "management.acquisition-consumption": gettext_lazy("Acquisition consumption"),
+    "management.acquisition-operations": gettext_lazy("Acquisition operations"),
+    "management.acquisition-reversals": gettext_lazy("Acquisition reversals"),
+    "management.tasks": gettext_lazy("Tasks"),
+    "operation.audit": gettext_lazy("Audit trail"),
+    "operation.contract-imports": gettext_lazy("Contract imports"),
+    "operation.jobs": gettext_lazy("Processing queue"),
+    "operation.release_executors": gettext_lazy("Release executors"),
+    "operation.synced-data": gettext_lazy("Synchronized data"),
+    "portfolio.applications": gettext_lazy("Applications"),
+    "portfolio.configuration_items": gettext_lazy("Configuration items"),
+    "portfolio.management_portfolios": gettext_lazy("Management portfolios"),
+    "portfolio.processes": gettext_lazy("Processes"),
+    "portfolio.products": gettext_lazy("Products"),
+    "portfolio.programs": gettext_lazy("Programs"),
+    "portfolio.projects": gettext_lazy("Projects"),
+    "portfolio.services": gettext_lazy("Services"),
+    "portfolio.technical_documents": gettext_lazy("Technical documents"),
+    "portfolio.topology": gettext_lazy("Topology"),
+    "portfolio.versions": gettext_lazy("Catalog versions"),
+    "publication.content": gettext_lazy("Publications"),
+    "publication.pages": gettext_lazy("Organizational pages"),
+    "settings.access-assignments": gettext_lazy("Access assignments"),
+    "settings.access-catalog": gettext_lazy("Permission catalog"),
+    "settings.access-roles": gettext_lazy("Access roles"),
+    "settings.integrations": gettext_lazy("Integrations"),
+    "settings.reference-data": gettext_lazy("Reference data"),
+    "settings.sod": gettext_lazy("Separation of duties"),
+    "settings.units": gettext_lazy("Organizational units"),
+    "settings.users": gettext_lazy("Users"),
+}
+
+ACTION_LABELS = {
+    "read": gettext_lazy("Read"),
+    "create": gettext_lazy("Create"),
+    "update": gettext_lazy("Update"),
+    "delete": gettext_lazy("Delete"),
+    "execute": gettext_lazy("Execute"),
+    "approve": gettext_lazy("Approve"),
+    "publish": gettext_lazy("Publish"),
+    "import": gettext_lazy("Import"),
+    "export": gettext_lazy("Export"),
+    "assign": gettext_lazy("Assign"),
+    "reassign": gettext_lazy("Reassign"),
+    "review": gettext_lazy("Review"),
+}
+
+
 def granular_capability_definitions() -> dict[str, tuple[str, str, str]]:
     """Build the stable action catalog from the application's resource catalog."""
     definitions: dict[str, tuple[str, str, str]] = {}
@@ -74,16 +145,13 @@ def granular_capability_definitions() -> dict[str, tuple[str, str, str]]:
         actions = (*CRUD_ACTIONS, *EXTRA_ACTIONS)
         for action in actions:
             granular_code = f"{resource}.{action}"
-            metadata = CAPABILITY_METADATA.get(granular_code)
             definitions.setdefault(
                 granular_code,
                 (
                     category,
-                    metadata[1]
-                    if metadata
-                    else f"{CapabilityCode(code).label if code in CapabilityCode.values else resource} — {action}",
+                    f"{RESOURCE_LABELS[resource]} — {ACTION_LABELS[action]}",
                     gettext("Explicit permission from {value0} to {value1}.").format(
-                        value0=f"{action}", value1=f"{resource}"
+                        value0=ACTION_LABELS[action], value1=RESOURCE_LABELS[resource]
                     ),
                 ),
             )

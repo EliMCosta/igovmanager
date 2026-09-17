@@ -34,6 +34,21 @@ class AcquisitionModelForm(StyledModelForm):
 
 
 class CatalogForm(AcquisitionModelForm):
+    field_descriptions = {
+        "source": _("Name the organization or system that supplies this catalog."),
+        "nature": _("Choose whether the catalog classifies goods, services, or both."),
+        "history_years": _(
+            "Years of historical acquisition items considered when checking compatibility with a published catalog version."
+        ),
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["nature"]
+        field.choices = [
+            (value, label if value else _("Select a classification")) for value, label in field.choices
+        ]
+
     class Meta:
         model = AcquisitionCatalog
         fields = ["identifier", "name", "source", "nature", "history_years"]

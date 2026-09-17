@@ -941,7 +941,7 @@ class RoleAssignmentSerializer(ValidatedModelSerializer):
                     {
                         "role": (
                             gettext(
-                                "The assignment violates the Function Segregation Matrix: {value0}; incompatible roles cannot be attributed to the same person."
+                                "The assignment violates the Separation of duties matrix: {value0}; incompatible roles cannot be attributed to the same person."
                             ).format(value0=f"{labels}")
                         ),
                         "users": [user.username],

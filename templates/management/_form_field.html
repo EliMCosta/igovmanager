@@ -15,6 +15,7 @@
     {{ field|render_field }} <label class="ui-choice-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {% else %}
     <label class="ui-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span>{% endif %}</label>
+    {% if field.name == 'required_capability' %}<div data-permission-search hidden><label class="ui-label" for="{{ field.auto_id }}_search">{% translate "Search permissions" %}</label><input type="search" class="ui-input" id="{{ field.auto_id }}_search" data-permission-query aria-controls="{{ field.auto_id }}" autocomplete="off"></div>{% endif %}
     {{ field|render_field }}
   {% endif %}
   {% if presentation.description %}

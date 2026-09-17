@@ -3,7 +3,11 @@ import json
 from django import forms
 from django.utils.translation import gettext_lazy
 
-from core.semver import INITIAL_VERSION, MESSAGE, PATTERN, automatic, validate
+from core.semver import INITIAL_VERSION, PATTERN, automatic, validate
+
+VERSION_HELP = gettext_lazy(
+    "The business version identifies this revision. A suffix such as alpha or beta describes its version stage; approval status is recorded separately."
+)
 
 
 class SemVerWidget(forms.TextInput):
@@ -33,13 +37,13 @@ class SemVerWidget(forms.TextInput):
 class SemVerField(forms.CharField):
     def __init__(self, **kwargs):
         super().__init__(
-            label=gettext_lazy("Semantic version"),
+            label=gettext_lazy("Business version"),
             max_length=80,
             strip=False,
             initial=INITIAL_VERSION,
             validators=[validate],
             widget=SemVerWidget,
-            help_text=MESSAGE,
+            help_text=VERSION_HELP,
             **kwargs,
         )
 
@@ -67,7 +71,8 @@ def configure_version_form(form):
             field.initial = INITIAL_VERSION
     if instance and instance._state.adding:
         form.initial["semver"] = field.initial or INITIAL_VERSION
-    field.help_text = MESSAGE
+    field.label = gettext_lazy("Business version")
+    field.help_text = VERSION_HELP
     field.validators.append(validate)
     field.required = True
     field.strip = False

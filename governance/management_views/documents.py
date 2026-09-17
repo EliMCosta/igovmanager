@@ -291,7 +291,7 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
         document = form.save(commit=False)
         document.full_clean()
         document.save()
-        messages.success(request, gettext("Directing document saved."))
+        messages.success(request, gettext("Guiding document saved."))
         if item is None:
             target = reverse("management:guiding-document-revision-create", args=[document.pk])
             if source_id:

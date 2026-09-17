@@ -570,3 +570,48 @@ def test_upload_audit_failure_removes_uncommitted_source(actor, catalog, setting
         service.upload(actor, catalog, csv_file([row()]), profile)
     assert not catalog.versions.exists()
     assert not list(Path(settings.MEDIA_ROOT).rglob("*.csv"))
+
+
+@pytest.mark.parametrize("account", ["superuser", "administrator", "unassigned"])
+def test_acquisition_lists_without_business_permission_are_empty(
+    account, actor, catalog, contract, client, user_factory, monkeypatch
+):
+    from core.models import Role
+
+    # MFA has separate coverage; exercise an already authenticated account.
+    monkeypatch.setattr("core.middleware.requires_totp", lambda user: False)
+    version = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, version)
+    user = user_factory(
+        role=Role.ADMIN if account == "administrator" else None,
+        superuser=account == "superuser",
+    )
+    client.force_login(user)
+    for route in ("acquisition-catalog-list", "acquisition-items"):
+        response = client.get(reverse("management:" + route))
+        assert response.status_code == 200
+        assert response.context["page"].paginator.count == 0
+        assert str(item.pk) not in response.content.decode()
+        if route == "acquisition-catalog-list":
+            assert not list(response.context["profiles"])
+            assert not response.context["can_import"]
+            assert not response.context["can_publish"]
+            assert reverse("management:acquisition-template") not in response.content.decode()
+        else:
+            assert not response.context["can_edit"]
+            assert not list(response.context["totals"])
+    for route, args in (
+        ("acquisition-catalog-detail", [catalog.pk]),
+        ("acquisition-item-detail", [item.pk]),
+        ("acquisition-catalog-create", []),
+        ("acquisition-template", []),
+    ):
+        assert client.get(reverse("management:" + route, args=args)).status_code == 403
+    assert client.post(reverse("management:acquisition-catalog-create"), {}).status_code == 403
+
+
+@pytest.mark.parametrize("route", ["acquisition-catalog-list", "acquisition-items"])
+def test_acquisition_lists_require_login(client, route):
+    response = client.get(reverse("management:" + route))
+    assert response.status_code == 302
+    assert "/login/" in response.url

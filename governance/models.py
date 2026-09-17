@@ -1014,7 +1014,7 @@ class FinancialEntry(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Contract"),
     )
     entry_type = models.CharField(
-        max_length=12, choices=FinancialEntryType.choices, verbose_name=gettext_lazy("Launch type")
+        max_length=12, choices=FinancialEntryType.choices, verbose_name=gettext_lazy("Entry type")
     )
     reference = models.CharField(max_length=100, verbose_name=gettext_lazy("Reference"))
     occurred_on = models.DateField(verbose_name=gettext_lazy("Date of occurrence"))
@@ -1204,9 +1204,9 @@ def _validate_reference(value: ReferenceValue | None, kind: str, field: str) -> 
 
 class ObjectiveStatus(models.TextChoices):
     PLANNED = "PLANNED", gettext_lazy("Planned")
-    ACTIVE = "ACTIVE", gettext_lazy("Running")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
     AT_RISK = "AT_RISK", gettext_lazy("At risk")
-    ACHIEVED = "ACHIEVED", gettext_lazy("Reached")
+    ACHIEVED = "ACHIEVED", gettext_lazy("Achieved")
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
@@ -1938,7 +1938,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if self.work_end and self.work_start and self.work_end < self.work_start:
-            raise ValidationError({"work_end": gettext("The end of the job cannot precede the beginning.")})
+            raise ValidationError({"work_end": gettext("The task finish cannot precede its start.")})
         if self.predecessor_id:
             if self.predecessor.cycle_id != self.cycle_id:
                 raise ValidationError(
@@ -3632,7 +3632,7 @@ class PlanningGoal(ICTPlanRevisionContent):
 
 class PlanningActionStatus(models.TextChoices):
     PLANNED = "PLANNED", gettext_lazy("Planned")
-    ACTIVE = "ACTIVE", gettext_lazy("Running")
+    ACTIVE = "ACTIVE", gettext_lazy("Active")
     AT_RISK = "AT_RISK", gettext_lazy("At risk")
     COMPLETED = "COMPLETED", gettext_lazy("Completed")
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
@@ -4722,7 +4722,7 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
                 {"budget_item": gettext("The budget doesn't belong to the monitored plan.")}
             )
         if self.executed_amount > self.committed_amount:
-            raise ValidationError({"executed_amount": gettext("The executed cannot overcome the committed.")})
+            raise ValidationError({"executed_amount": gettext("The executed amount cannot exceed the committed amount.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
@@ -4852,7 +4852,7 @@ class GuidingDocumentVisibility(models.TextChoices):
 
 class GuidingDocumentRevisionState(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In revision")
+    REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     SUPERSEDED = "SUPERSEDED", gettext_lazy("Replaced")
@@ -6092,7 +6092,7 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
             if score > self.policy.tolerance_limit or score >= self.policy.escalation_threshold:
                 raise ValidationError(
                     gettext(
-                        "The exhibition requires escalation to organizational governance and cannot be accepted under the current policy. Register treatment or formally review the policy."
+                        "The risk exposure requires escalation to organizational governance and cannot be accepted under the current policy. Register treatment or formally review the policy."
                     )
                 )
             if self.next_review > self.accepted_until:
@@ -6629,7 +6629,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
 
 class MeasurementState(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In revision")
+    REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
@@ -7181,7 +7181,7 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
 class ContinuityPlanStatus(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In revision")
+    REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
     REVIEW_REQUIRED = "REVIEW_REQUIRED", gettext_lazy("Review required")
@@ -7573,7 +7573,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
 
 class EvaluationState(models.TextChoices):
     DRAFT = "DRAFT", gettext_lazy("Draft")
-    REVIEW = "REVIEW", gettext_lazy("In revision")
+    REVIEW = "REVIEW", gettext_lazy("In review")
     RETURNED = "RETURNED", gettext_lazy("Returned")
     APPROVED = "APPROVED", gettext_lazy("Approved")
 

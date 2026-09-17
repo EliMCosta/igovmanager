@@ -649,7 +649,7 @@ def workspace(request, cycle):
         overview_pending.append(
             {
                 "message": gettext_lazy(
-                    "Setting up a responsible person eligible to register the decision; subject and registrar must be different people."
+                    "Select an eligible decision recorder; internal decisions require a recorder other than the submitter."
                 ),
                 "owner": gettext("Administration of accesses and colleges"),
                 "url": url(
@@ -811,7 +811,7 @@ def workspace(request, cycle):
     }
 
 
-def monitoring_targets(period, kind, user, *, editable_only=False):
+def monitoring_targets(period, kind, user, *, editable_only=False, action="update"):
     revision = period.plan_revision
     cycle = revision.plan.cycle
     models = {
@@ -830,7 +830,9 @@ def monitoring_targets(period, kind, user, *, editable_only=False):
         ids = [
             item.pk
             for item in queryset
-            if domain.can_update_monitoring_item(user, cycle, owner_id=monitoring_owner(item, kind))
+            if domain.can_update_monitoring_item(
+                user, cycle, owner_id=monitoring_owner(item, kind), action=action
+            )
         ]
         queryset = queryset.filter(pk__in=ids)
     return queryset
@@ -844,12 +846,24 @@ def monitoring_owner(item, kind):
     return item.owner_id
 
 
-def monitoring_workspace(period, user, *, mine=False):
+def monitoring_context(period, *, perspective=None, mine=False):
+    plan = period.plan_revision.plan
+    if plan.kind != "CONSOLIDATED" or perspective not in {"strategy", "tactical"}:
+        perspective = "strategy" if plan.kind == "PETI" else "tactical"
+    params = {"perspective": perspective, "revision": str(period.plan_revision_id), "plan": str(plan.pk)}
+    if mine:
+        params["mine"] = "1"
+    return params
+
+
+def monitoring_workspace(period, user, *, mine=False, perspective=None):
     from governance.services.planning_value import execution_evidence
     from work.planning import project_references
 
     cycle = period.plan_revision.plan.cycle
+    context = monitoring_context(period, perspective=perspective, mine=mine)
     groups = []
+    pending = False
     for kind, label, relation, field in (
         ("objective", gettext("Objectives"), "objective_updates", "objective_version"),
         ("action", gettext("Actions"), "action_updates", "action"),
@@ -871,9 +885,11 @@ def monitoring_workspace(period, user, *, mine=False):
         rows = []
         for item in monitoring_targets(period, kind, user):
             update = updates.get(item.pk)
+            if kind in {"objective", "action", "indicator"} and not update:
+                pending = True
             owner_id = monitoring_owner(item, kind)
             editable = period.state in {"OPEN", "RETURNED"} and domain.can_update_monitoring_item(
-                user, cycle, owner_id=owner_id
+                user, cycle, owner_id=owner_id, action="update" if update else "create"
             )
             if mine and (owner_id != user.pk or update):
                 continue
@@ -884,8 +900,7 @@ def monitoring_workspace(period, user, *, mine=False):
                 + "?target="
                 + str(item.pk)
             )
-            if mine:
-                url += ("&" if "?" in url else "?") + "mine=1"
+            url += ("&" if "?" in url else "?") + urlencode(context)
             rows.append(
                 {
                     "item": item,
@@ -915,7 +930,7 @@ def monitoring_workspace(period, user, *, mine=False):
         )
     can_monitor = False
     try:
-        domain.ensure_cycle_monitor(user, cycle)
+        domain.ensure_cycle_monitor(user, cycle, action="publish")
         can_monitor = True
     except PermissionDenied:
         pass
@@ -932,7 +947,12 @@ def monitoring_workspace(period, user, *, mine=False):
         ),
         "recorders": recorders(user, cycle, cycle.final_body) if can_monitor else [],
         "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
-        "back_url": cycle_url(cycle, "execution", revision=period.plan_revision),
+        "back_url": cycle_url(
+            cycle, "execution", revision=period.plan_revision, perspective=context["perspective"]
+        ),
+        "monitoring_context": context,
+        "monitoring_query": urlencode(context),
+        "monitoring_pending": pending,
     }
 
 

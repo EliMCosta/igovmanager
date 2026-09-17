@@ -260,8 +260,6 @@ class TaskForm(StyledModelForm):
             "title": gettext_lazy("Assignment and schedule"),
             "fields": (
                 "assignee",
-                "required_role",
-                "required_capability",
                 "priority",
                 "start_date",
                 "due_date",
@@ -271,6 +269,7 @@ class TaskForm(StyledModelForm):
                 "deadline",
             ),
         },
+        {"title": gettext_lazy("Assignment requirements"), "fields": ("required_role", "required_capability"), "secondary": True},
         {"title": gettext_lazy("Acceptance"), "fields": ("acceptance_criteria",)},
     )
     field_presentation = {
@@ -308,12 +307,12 @@ class TaskForm(StyledModelForm):
             "title": gettext_lazy("Title"),
             "description": gettext_lazy("Description"),
             "priority": gettext_lazy("Priority"),
-            "kind": gettext_lazy("Type of liability"),
+            "kind": gettext_lazy("Task type"),
             "start_date": gettext_lazy("Scheduled start"),
             "due_date": gettext_lazy("Scheduled finish"),
-            "assignee": gettext_lazy("Owner"),
+            "assignee": gettext_lazy("Assignee"),
             "required_role": gettext_lazy("Required role"),
-            "required_capability": gettext_lazy("Permission requested"),
+            "required_capability": gettext_lazy("Required permission"),
         }
         help_texts = {
             "scheduling_mode": gettext_lazy(
@@ -410,6 +409,7 @@ class TaskForm(StyledModelForm):
         )
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["required_capability"].queryset = Capability.objects.all()
+        self.fields["required_capability"].widget.attrs["data-permission-select"] = "true"
         if project:
             self.fields["project"].initial = project
             self.fields["project"].disabled = True
@@ -499,9 +499,9 @@ class TaskForm(StyledModelForm):
         role = cleaned.get("required_role")
         capability = cleaned.get("required_capability")
         if role and capability:
-            raise forms.ValidationError(gettext("Select a role or permission, never both."))
+            raise forms.ValidationError(gettext("Select either a required role or a required permission."))
         if not assignee and not (role or capability) and not (project and project.is_agile):
-            raise forms.ValidationError(gettext("Inform a responsible person or a required function."))
+            raise forms.ValidationError(gettext("Select an assignee or an assignment requirement."))
         if project and project.is_agile:
             for name, default in (("kind", "EXECUTE"), ("structure_type", "ACTIVITY"), ("position", 0)):
                 if cleaned.get(name) in (None, ""):

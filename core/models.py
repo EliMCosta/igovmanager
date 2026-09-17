@@ -487,8 +487,8 @@ CAPABILITY_METADATA.update(
             CapabilityCategory.PORTFOLIO,
             gettext_lazy("Manage technical documents"),
         ),
-        "governance.releases.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Manage launches")),
-        "governance.release_execution.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Run Launches")),
+        "governance.releases.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Manage releases")),
+        "governance.release_execution.manage": (CapabilityCategory.GOVERNANCE, gettext_lazy("Execute releases")),
         "governance.release_reversals.manage": (
             CapabilityCategory.GOVERNANCE,
             gettext_lazy("Revert Releases"),
@@ -858,7 +858,7 @@ class RoleAssignment(TimeStampedUUIDModel):
                     for item in conflicts
                 )
                 message = gettext(
-                    "The assignment violates the Function Segregation Matrix: {value0}; incompatible roles cannot be attributed to the same person."
+                    "The assignment violates the Separation of duties matrix: {value0}; incompatible roles cannot be attributed to the same person."
                 ).format(value0=f"{labels}")
                 raise ValidationError({"role": message})
 
