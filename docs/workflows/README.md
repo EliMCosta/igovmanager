@@ -2,6 +2,8 @@
 
 [Documentation index](../README.md) · [User stories](../architecture/user-stories.md) · [Data flow](../architecture/data-flow.md)
 
+The in-platform [process reference catalog](/manage/portfolio/processes/reference/) provides BPMN diagrams and adoptable process documentation. See the [coverage and maintenance guide](process-catalog.md) for its implementation references.
+
 Read governance before planning/work, then assurance and platform workflows relevant to your change. Existing numbered headings remain stable for cross-references.
 
 | Guide | Workflows |

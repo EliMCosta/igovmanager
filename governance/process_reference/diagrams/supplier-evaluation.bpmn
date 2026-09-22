@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_supplier-evaluation" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_supplier-evaluation">
+    <bpmn:participant id="Pool" name="Assess supplier performance" processRef="Process_supplier-evaluation" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_supplier-evaluation" isExecutable="false">
+    <bpmn:documentation>Evaluate supplier performance across the implemented dimensions and follow improvement commitments.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Supplier assessor">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Designated reviewer">
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Supplier assessment scheduled">
+      <bpmn:documentation>Supplier assessment scheduled</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_prepare" name="Record assessment scores">
+      <bpmn:documentation>Evaluate the four dimensions and document the assessment and any improvement commitments.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_submit" name="Submit supplier evaluation">
+      <bpmn:documentation>Select an independent reviewer and submit the complete assessment.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_review" name="Review scores and evidence">
+      <bpmn:documentation>Review the assessment and approve or return with reasons.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_decision" name="Approve or return?">
+      <bpmn:documentation>Approve or return?</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_freeze" name="Preserve result and follow actions">
+      <bpmn:documentation>Retain the approved evaluation; improvement-plan completion remains an explicit subsequent action.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_end" name="Approved supplier evaluation">
+      <bpmn:documentation>Approved supplier evaluation</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_review" targetRef="Gateway_decision" />
+    <bpmn:sequenceFlow id="Flow_5" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_freeze" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_supplier-evaluation">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1475" height="840" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="1445" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1445" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1445" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="136" y="195" width="59" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare">
+        <dc:Bounds x="279" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit">
+        <dc:Bounds x="464" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
+        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision" isMarkerVisible="true">
+        <dc:Bounds x="880" y="425" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="917" y="499" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze">
+        <dc:Bounds x="1019" y="688" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1257" y="712" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1231" y="755" width="89" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="183" y="170" />
+        <di:waypoint x="279" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="421" y="170" />
+        <di:waypoint x="464" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="606" y="170" />
+        <di:waypoint x="630" y="170" />
+        <di:waypoint x="630" y="450" />
+        <di:waypoint x="649" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="791" y="450" />
+        <di:waypoint x="880" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="905" y="475" />
+        <di:waypoint x="905" y="550" />
+        <di:waypoint x="350" y="550" />
+        <di:waypoint x="350" y="212" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="564.5" y="526" width="126" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="905" y="475" />
+        <di:waypoint x="905" y="730" />
+        <di:waypoint x="1019" y="730" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="922" y="706" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1161" y="730" />
+        <di:waypoint x="1257" y="730" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

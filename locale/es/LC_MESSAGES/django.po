@@ -42670,3 +42670,176 @@ msgstr "Línea base de la arquitectura"
 
 msgid "Architecture element"
 msgstr "Elemento arquitectónico"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "A different reference version is available. This adopted copy is preserved."
+msgstr "Hay otra versión de referencia disponible. Esta copia adoptada se conserva."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Activities and tasks"
+msgstr "Actividades y tareas"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Adopt into my unit"
+msgstr "Adoptar en mi unidad"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Adopt process"
+msgstr "Adoptar proceso"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "All categories"
+msgstr "Todas las categorías"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "An adopted ancestor has a different hierarchy. Restore its classification before adopting this process."
+msgstr "Un elemento superior adoptado tiene otra jerarquía. Restaure su clasificación antes de adoptar este proceso."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "BPMN 2.0 diagram"
+msgstr "Diagrama BPMN 2.0"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Category → Process group → Process → Activity → Task"
+msgstr "Categoría → Grupo de procesos → Proceso → Actividad → Tarea"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Choose a future process review date."
+msgstr "Elija una fecha futura para revisar el proceso."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Configure indicators and targets for your unit, record evidence, and submit measurements for independent review."
+msgstr "Configure indicadores y metas de su unidad, registre evidencias y envíe las mediciones para revisión independiente."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Create a managed copy of this process and its activities and tasks. Existing reference ancestors in the unit are reused. Institutional approval and measurement targets are recorded in the managed process."
+msgstr "Cree una copia gestionada de este proceso con sus actividades y tareas. Se reutilizan los elementos superiores de referencia ya adoptados en la unidad. La aprobación institucional y las metas se registran en el proceso gestionado."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Decisions and exceptions"
+msgstr "Decisiones y excepciones"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Describes platform behavior; institutional approval is recorded separately."
+msgstr "Describe el funcionamiento de la plataforma; la aprobación institucional se registra por separado."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Download BPMN"
+msgstr "Descargar BPMN"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Explore the processes implemented by GovTIC, then adopt them into your unit to assign responsibility and monitor performance."
+msgstr "Explore los procesos implementados por GovTIC y adóptelos en su unidad para asignar responsabilidades y supervisar el desempeño."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Frequency and responsibility"
+msgstr "Frecuencia y responsabilidad"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "GovTIC reference"
+msgstr "Referencia de GovTIC"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Hierarchy to adopt"
+msgstr "Jerarquía que se adoptará"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Managed copies in your scope"
+msgstr "Copias gestionadas en su ámbito"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Managed processes"
+msgstr "Procesos gestionados"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Measurement guidance"
+msgstr "Orientaciones de medición"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Measurement limits"
+msgstr "Limitaciones de medición"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "No workflows match these filters."
+msgstr "Ningún flujo de trabajo coincide con estos filtros."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Outcome"
+msgstr "Resultado"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Platform workflows"
+msgstr "Flujos de trabajo de la plataforma"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Process adopted."
+msgstr "Proceso adoptado."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Process catalogs"
+msgstr "Catálogos de procesos"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+#, python-format
+msgid "Process code %(code)s already exists in this unit. Change the conflicting local code before adoption."
+msgstr "El código de proceso %(code)s ya existe en esta unidad. Cambie el código local en conflicto antes de la adopción."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Read the steps"
+msgstr "Leer los pasos"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Related processes"
+msgstr "Procesos relacionados"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Responsibilities and controls"
+msgstr "Responsabilidades y controles"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Responsibility and review"
+msgstr "Responsabilidad y revisión"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Search workflows"
+msgstr "Buscar flujos de trabajo"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Select a process to adopt."
+msgstr "Seleccione un proceso para adoptar."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Select an active process owner."
+msgstr "Seleccione un responsable activo para el proceso."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "The BPMN download and textual workflow remain available without JavaScript."
+msgstr "El archivo BPMN y la descripción textual del flujo de trabajo están disponibles sin JavaScript."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "The operational process category is unavailable."
+msgstr "La categoría operativa del proceso no está disponible."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "This process is already adopted in this unit."
+msgstr "Este proceso ya fue adoptado en esta unidad."
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Trigger"
+msgstr "Evento inicial"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "View current platform reference"
+msgstr "Ver la referencia actual de la plataforma"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Work in the platform"
+msgstr "Trabajar en la plataforma"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "Workflow documentation"
+msgstr "Documentación del flujo de trabajo"
+
+#: governance/process_reference_views.py templates/management/_process_reference_document.html
+msgid "The adopted process reference is immutable."
+msgstr "La referencia adoptada del proceso es inmutable."

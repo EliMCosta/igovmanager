@@ -344,7 +344,7 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     parent = parent or (cycle.baseline if purpose == "TO_BE" else None)
     if parent and (parent.cycle_id != cycle.pk and parent.pk != cycle.baseline_id):
         raise ValidationError(_("Select a source revision from this cycle or its baseline."))
-    xml = parent.xml if parent else starter(cycle.process)
+    xml = parent.xml if parent else (cycle.process.reference_snapshot.get("xml") or starter(cycle.process))
     revision = ProcessModelRevision.objects.create(
         semver=semver or "",
         cycle=cycle,

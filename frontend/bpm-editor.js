@@ -95,6 +95,15 @@ if (root) {
   saveButton?.addEventListener('click', save);
   root.querySelector('[data-bpm-tools]')?.addEventListener('click', () => modeler.get('palette').toggle());
   root.querySelector('[data-bpm-fit]').addEventListener('click', () => fit());
+  root.querySelectorAll('[data-bpm-zoom]').forEach(button => button.addEventListener('click', () => {
+    if (!loaded) return;
+    const canvas = modeler.get('canvas');
+    canvas.zoom(Math.min(4, Math.max(0.1, canvas.zoom() * Number(button.dataset.bpmZoom))), 'auto');
+  }));
+  modeler.on('element.click', event => {
+    const step = document.getElementById(`step-${event.element.id}`);
+    if (step) { step.scrollIntoView({ block: 'center' }); step.focus({ preventScroll: true }); }
+  });
   root.querySelector('[data-bpm-download]')?.addEventListener('click', async () => {
     try { const { xml } = await modeler.saveXML({ format: true }); download(xml, 'application/xml', 'process-working-copy.bpmn'); }
     catch { download(config.xml, 'application/xml', 'process-saved.bpmn'); }

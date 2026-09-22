@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_release-delivery" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_release-delivery">
+    <bpmn:participant id="Pool" name="Approve and accept release delivery" processRef="Process_release-delivery" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_release-delivery" isExecutable="false">
+    <bpmn:documentation>Version delivery items, approve release scope and record stage execution and acceptance.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Release manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_versions</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_plan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_close</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Authorized approver">
+        <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Release operator">
+        <bpmn:flowNodeRef>Activity_execute</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_result</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_rollback</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Authorized accepting actor">
+        <bpmn:flowNodeRef>Activity_accept</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Release proposal assembled">
+      <bpmn:documentation>Release proposal assembled</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_versions" name="Prepare approved item versions">
+      <bpmn:documentation>Register content versions and dependencies; obtain applicable version approval.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_plan" name="Plan release and stages">
+      <bpmn:documentation>Select version scope, targets, stages and linked delivery tasks.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_approve" name="Approve release readiness">
+      <bpmn:documentation>Resolve readiness blockers and approve the release scope and delivery fingerprint.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_execute" name="Start stage execution">
+      <bpmn:documentation>Confirm baseline conditions and start the stage through the authorized execution path.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_result" name="Execution outcome?">
+      <bpmn:documentation>Execution outcome?</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_rollback" name="Handle failure or rollback">
+      <bpmn:documentation>Validate rollback against available state and record the actual failed or rollback outcome.</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_accept" name="Accept delivery evidence">
+      <bpmn:documentation>Review stage execution and item evidence before accepting the stage.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_close" name="Close release">
+      <bpmn:documentation>Close the release after its required stages and deliveries have been handled.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Event_end" name="Release closed with accepted delivery">
+      <bpmn:documentation>Release closed with accepted delivery</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_versions" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_versions" targetRef="Activity_plan" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_plan" targetRef="Activity_approve" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_approve" targetRef="Activity_execute" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_execute" targetRef="Gateway_result" />
+    <bpmn:sequenceFlow id="Flow_6" name="Failure" sourceRef="Gateway_result" targetRef="Activity_rollback" />
+    <bpmn:sequenceFlow id="Flow_7" name="Replan if required" sourceRef="Activity_rollback" targetRef="Activity_plan" />
+    <bpmn:sequenceFlow id="Flow_8" name="Ready for acceptance" sourceRef="Gateway_result" targetRef="Activity_accept" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_accept" targetRef="Activity_close" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_close" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_release-delivery">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="2030" height="1120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="880" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+        <dc:Bounds x="70" y="600" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="122" y="195" width="86" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_versions_di" bpmnElement="Activity_versions">
+        <dc:Bounds x="279" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_plan_di" bpmnElement="Activity_plan">
+        <dc:Bounds x="464" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_approve_di" bpmnElement="Activity_approve">
+        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_execute_di" bpmnElement="Activity_execute">
+        <dc:Bounds x="834" y="688" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_result_di" bpmnElement="Gateway_result" isMarkerVisible="true">
+        <dc:Bounds x="1065" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1102" y="779" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_rollback_di" bpmnElement="Activity_rollback">
+        <dc:Bounds x="1204" y="688" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_accept_di" bpmnElement="Activity_accept">
+        <dc:Bounds x="1389" y="968" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_close_di" bpmnElement="Activity_close">
+        <dc:Bounds x="1574" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1812" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1792" y="195" width="76" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="183" y="170" />
+        <di:waypoint x="279" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="421" y="170" />
+        <di:waypoint x="464" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="606" y="170" />
+        <di:waypoint x="630" y="170" />
+        <di:waypoint x="630" y="450" />
+        <di:waypoint x="649" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="791" y="450" />
+        <di:waypoint x="810" y="450" />
+        <di:waypoint x="810" y="730" />
+        <di:waypoint x="834" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="976" y="730" />
+        <di:waypoint x="1065" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1115" y="730" />
+        <di:waypoint x="1204" y="730" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1119.5" y="706" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1275" y="772" />
+        <di:waypoint x="1275" y="830" />
+        <di:waypoint x="535" y="830" />
+        <di:waypoint x="535" y="212" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="842" y="806" width="126" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1090" y="705" />
+        <di:waypoint x="1090" y="626" />
+        <di:waypoint x="1460" y="626" />
+        <di:waypoint x="1460" y="968" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1205" y="602" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1531" y="1010" />
+        <di:waypoint x="1550" y="1010" />
+        <di:waypoint x="1550" y="170" />
+        <di:waypoint x="1574" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1716" y="170" />
+        <di:waypoint x="1812" y="170" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

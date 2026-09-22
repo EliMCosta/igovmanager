@@ -1069,6 +1069,9 @@ _route("management", "edge-create", "topology", gettext_lazy("New Relationship")
 _route("management", "edge-edit", "topology", gettext_lazy("Edit Relationship"), label_source="title")
 _route("management", "edge-delete", "topology", gettext_lazy("Remove relation"), label_source="title")
 
+for _reference_route in ("list", "detail", "adopt", "diagram", "snapshot"):
+    _route("management", f"process-reference-{_reference_route}", "processes", gettext_lazy("Platform workflows"))
+
 for _item, _route_prefix, _singular, _source in (
     ("services", "service", gettext_lazy("Service"), "service.name"),
     ("products", "product", gettext_lazy("Product"), "record.name"),

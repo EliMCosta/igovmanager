@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_identity-access" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_identity-access">
+    <bpmn:participant id="Pool" name="Administer units, roles and access" processRef="Process_identity-access" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_identity-access" isExecutable="false">
+    <bpmn:documentation>Assign scoped capabilities through organizational responsibilities and enforce authentication and segregation controls.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Access administrator">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_structure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_authenticate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Joiner, mover or access review request">
+      <bpmn:documentation>Joiner, mover or access review request</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_structure" name="Maintain units and roles">
+      <bpmn:documentation>Maintain organizational units and approved roles with their capability sets.</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_assign" name="Assign scoped responsibility">
+      <bpmn:documentation>Create or revise role assignments with the intended unit scope and duration where supported.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_validate" name="Validate access and segregation">
+      <bpmn:documentation>Apply capability, organizational scope and configured segregation checks to assignments and requests.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Activity_authenticate" name="Maintain authentication controls">
+      <bpmn:documentation>Manage supported identity, MFA enrollment and authentication recovery controls.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_review" name="Review effective access">
+      <bpmn:documentation>Inspect effective permissions and remove obsolete assignments through authorized administration.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Event_end" name="Validated access assignment">
+      <bpmn:documentation>Validated access assignment</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_structure" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_structure" targetRef="Activity_assign" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_assign" targetRef="Activity_validate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_validate" targetRef="Activity_authenticate" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_authenticate" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_review" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_identity-access">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="1475" height="560" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="1445" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="1445" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="126" y="195" width="79" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_structure_di" bpmnElement="Activity_structure">
+        <dc:Bounds x="279" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_assign_di" bpmnElement="Activity_assign">
+        <dc:Bounds x="464" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate">
+        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_authenticate_di" bpmnElement="Activity_authenticate">
+        <dc:Bounds x="834" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
+        <dc:Bounds x="1019" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1257" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1234" y="195" width="83" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="183" y="170" />
+        <di:waypoint x="279" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="421" y="170" />
+        <di:waypoint x="464" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="606" y="170" />
+        <di:waypoint x="630" y="170" />
+        <di:waypoint x="630" y="450" />
+        <di:waypoint x="649" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="791" y="450" />
+        <di:waypoint x="810" y="450" />
+        <di:waypoint x="810" y="170" />
+        <di:waypoint x="834" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="976" y="170" />
+        <di:waypoint x="1019" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1161" y="170" />
+        <di:waypoint x="1257" y="170" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

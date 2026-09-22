@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_imports-exports" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_imports-exports">
+    <bpmn:participant id="Pool" name="Validate imports and request exports" processRef="Process_imports-exports" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_imports-exports" isExecutable="false">
+    <bpmn:documentation>Validate bulk data before applying it and produce scoped exports with controlled access.</bpmn:documentation>
+    <bpmn:laneSet id="LaneSet">
+      <bpmn:lane id="Lane_0" name="Authorized manager">
+        <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_kind</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_upload</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_correct</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_apply</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_export</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_1" name="Worker">
+        <bpmn:flowNodeRef>Activity_validate</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_render</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Event_start" name="Authorized bulk data request">
+      <bpmn:documentation>Authorized bulk data request</bpmn:documentation>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_kind" name="Import or export?">
+      <bpmn:documentation>Import or export?</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_upload" name="Upload and validate source">
+      <bpmn:documentation>Upload the source file; check supported extension, size and recorded hash.</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_validate" name="Validate staged import">
+      <bpmn:documentation>Parse the file and produce validation results without committing the domain import.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_valid" name="Validation accepted?">
+      <bpmn:documentation>Validation accepted?</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_correct" name="Correct source errors">
+      <bpmn:documentation>Resolve errors and upload a corrected source when validation cannot be confirmed.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_apply" name="Confirm atomic application">
+      <bpmn:documentation>Confirm the validated import; the worker applies the batch transactionally.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_export" name="Request scoped export">
+      <bpmn:documentation>Select authorized data scope and CSV, XLSX or PDF format.</bpmn:documentation>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Activity_render" name="Generate and access export">
+      <bpmn:documentation>Generate the requested artifact; downloads are authorized and recorded with the configured expiry.</bpmn:documentation>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Event_end" name="Applied import or downloadable export">
+      <bpmn:documentation>Applied import or downloadable export</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Gateway_kind" />
+    <bpmn:sequenceFlow id="Flow_2" name="Import" sourceRef="Gateway_kind" targetRef="Activity_upload" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_upload" targetRef="Activity_validate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_validate" targetRef="Gateway_valid" />
+    <bpmn:sequenceFlow id="Flow_5" name="No" sourceRef="Gateway_valid" targetRef="Activity_correct" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_correct" targetRef="Activity_upload" />
+    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_valid" targetRef="Activity_apply" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_apply" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_9" name="Export" sourceRef="Gateway_kind" targetRef="Activity_export" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_export" targetRef="Activity_render" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activity_render" targetRef="Event_end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_imports-exports">
+      <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="2030" height="560" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+        <dc:Bounds x="70" y="320" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="2000" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
+        <dc:Bounds x="147" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="127" y="195" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_kind_di" bpmnElement="Gateway_kind" isMarkerVisible="true">
+        <dc:Bounds x="325" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="362" y="219" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_upload_di" bpmnElement="Activity_upload">
+        <dc:Bounds x="464" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_validate_di" bpmnElement="Activity_validate">
+        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_valid_di" bpmnElement="Gateway_valid" isMarkerVisible="true">
+        <dc:Bounds x="880" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="917" y="219" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_correct_di" bpmnElement="Activity_correct">
+        <dc:Bounds x="1019" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_apply_di" bpmnElement="Activity_apply">
+        <dc:Bounds x="1204" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_export_di" bpmnElement="Activity_export">
+        <dc:Bounds x="1389" y="128" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_render_di" bpmnElement="Activity_render">
+        <dc:Bounds x="1574" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
+        <dc:Bounds x="1812" y="432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1788" y="475" width="84" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="183" y="170" />
+        <di:waypoint x="325" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="375" y="170" />
+        <di:waypoint x="464" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="379.5" y="146" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="606" y="170" />
+        <di:waypoint x="630" y="170" />
+        <di:waypoint x="630" y="450" />
+        <di:waypoint x="649" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="791" y="450" />
+        <di:waypoint x="905" y="450" />
+        <di:waypoint x="905" y="195" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="930" y="170" />
+        <di:waypoint x="1019" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="934.5" y="146" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1090" y="212" />
+        <di:waypoint x="1090" y="270" />
+        <di:waypoint x="535" y="270" />
+        <di:waypoint x="535" y="212" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="905" y="145" />
+        <di:waypoint x="905" y="66" />
+        <di:waypoint x="1275" y="66" />
+        <di:waypoint x="1275" y="128" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1050" y="42" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1275" y="128" />
+        <di:waypoint x="1275" y="92" />
+        <di:waypoint x="1830" y="92" />
+        <di:waypoint x="1830" y="432" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="350" y="145" />
+        <di:waypoint x="350" y="118" />
+        <di:waypoint x="1460" y="118" />
+        <di:waypoint x="1460" y="128" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="865" y="94" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1531" y="170" />
+        <di:waypoint x="1550" y="170" />
+        <di:waypoint x="1550" y="450" />
+        <di:waypoint x="1574" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1716" y="450" />
+        <di:waypoint x="1812" y="450" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -9,6 +9,7 @@ from governance import (
     pdca_views,
     planning_assurance_views,
     planning_value_views,
+    process_reference_views,
     release_views,
     service_management_views,
 )
@@ -377,11 +378,14 @@ urlpatterns = [
         work_views.planning_action_project_create,
         name="planning-action-project-create",
     ),
-    path("governance/overview/", overview.group_overview, {"section": "governance"}, name="governance-overview"),
-    path("management/overview/", overview.group_overview, {"section": "management"}, name="management-overview"),
+    path(
+        "governance/overview/", overview.group_overview, {"section": "governance"}, name="governance-overview"
+    ),
+    path(
+        "management/overview/", overview.group_overview, {"section": "management"}, name="management-overview"
+    ),
     path("portfolio/overview/", overview.group_overview, {"section": "portfolio"}, name="portfolio-overview"),
     path("operation/overview/", overview.group_overview, {"section": "operation"}, name="operation-overview"),
-
     path("help/", overview.help_center, name="help"),
     path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select"),
     path("tasks/", work_views.task_list, name="task-list"),
@@ -470,6 +474,27 @@ urlpatterns = [
     path("portfolio/services/<uuid:pk>/", catalog.service_detail, name="service-detail"),
     path("portfolio/services/<uuid:pk>/edit/", catalog.service_edit, name="service-edit"),
     path("portfolio/processes/", catalog.process_list, name="process-list"),
+    path("portfolio/processes/reference/", process_reference_views.catalog, name="process-reference-list"),
+    path(
+        "portfolio/processes/<uuid:pk>/reference/diagram/",
+        process_reference_views.snapshot_download,
+        name="process-reference-snapshot",
+    ),
+    path(
+        "portfolio/processes/reference/<slug:key>/",
+        process_reference_views.detail,
+        name="process-reference-detail",
+    ),
+    path(
+        "portfolio/processes/reference/<slug:key>/adopt/",
+        process_reference_views.adopt,
+        name="process-reference-adopt",
+    ),
+    path(
+        "portfolio/processes/reference/<slug:key>/diagram/",
+        process_reference_views.download,
+        name="process-reference-diagram",
+    ),
     path("portfolio/processes/create/", catalog.process_create, name="process-create"),
     path("portfolio/processes/<uuid:pk>/", catalog.process_detail, name="process-detail"),
     path("portfolio/processes/<uuid:pk>/edit/", catalog.process_edit, name="process-edit"),

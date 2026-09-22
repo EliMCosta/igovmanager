@@ -372,6 +372,10 @@ class Product(TimeStampedUUIDModel):
 
 
 class ITProcess(TimeStampedUUIDModel):
+    reference_key = models.CharField(max_length=100, blank=True, default="", editable=False)
+    reference_version = models.CharField(max_length=40, blank=True, default="", editable=False)
+    reference_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+
     class ClassificationLevel(models.TextChoices):
         CATEGORY = "CATEGORY", gettext_lazy("Category")
         PROCESS_GROUP = "PROCESS_GROUP", gettext_lazy("Process group")
@@ -481,6 +485,22 @@ class ITProcess(TimeStampedUUIDModel):
                 name="process_apqc_mapping_complete",
             ),
             models.UniqueConstraint(fields=["unit", "code"], name="uniq_it_process_unit_code"),
+            models.UniqueConstraint(
+                fields=["unit", "reference_key"],
+                condition=~models.Q(reference_key=""),
+                name="uniq_process_unit_reference",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(reference_key="", reference_version="", reference_snapshot={})
+                    | (
+                        ~models.Q(reference_key="")
+                        & ~models.Q(reference_version="")
+                        & ~models.Q(reference_snapshot={})
+                    )
+                ),
+                name="process_reference_complete",
+            ),
             models.CheckConstraint(
                 condition=models.Q(parent__isnull=True) | ~models.Q(parent=models.F("id")),
                 name="it_process_not_own_parent",
@@ -587,6 +607,11 @@ class ITProcess(TimeStampedUUIDModel):
             raise ValidationError(errors)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            fields = ("reference_key", "reference_version", "reference_snapshot")
+            previous = type(self).objects.filter(pk=self.pk).values(*fields).first()
+            if previous and any(previous[field] != getattr(self, field) for field in fields):
+                raise ValidationError(gettext("The adopted process reference is immutable."))
         self.code = self.code.strip().upper()
         if not self.slug:
             base = slugify(f"{self.code}-{self.name}")[:200] or "process"

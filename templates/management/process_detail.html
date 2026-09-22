@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% load govtic %}
 {% block title %}{{ process.name }}{% endblock %}
 {% block content %}
@@ -13,7 +13,7 @@
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'PROCESS' process.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
-<nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}"><a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a><a href="#monitoring">{% translate "Monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a></nav>
+<nav class="flex flex-wrap gap-4 mb-4" aria-label="{% translate "Process sections" %}"><a href="#overview">{% translate "Overview" %}</a><a href="#hierarchy">{% translate "Hierarchy" %}</a><a href="#alignment">{% translate "Alignment" %}</a>{% if reference_document %}<a href="#reference-documentation">{% translate "Workflow documentation" %}</a>{% endif %}<a href="#monitoring">{% translate "Monitoring" %}</a><a href="#improvement">{% translate "Improvement" %}</a><a href="#relationships">{% translate "Relationships" %}</a></nav>
 {% if not can_edit %}<p class="text-muted mb-4">{% translate "Read-only access. Process changes require permission in the responsible unit; ownership alone does not grant access." %}</p>{% endif %}
 
 <section id="overview" class="panel mb-4">
@@ -48,6 +48,7 @@
   {% for item in process.subprocesses.all %}<div class="person-row"><a href="{% url 'management:process-detail' item.pk %}">{{ item.code }} · {{ item.name }}</a><span>{{ item.get_classification_level_display|default:_("Unclassified") }} · {{ item.get_lifecycle_display }}</span></div>{% empty %}<p>{% translate "No child items yet." %}</p>{% endfor %}
 </section>
 {% include "management/_process_alignment.html" %}
+{% if reference_document %}{% include "management/_process_reference_document.html" %}{% endif %}
 {% include "management/_process_monitoring.html" %}
 <section id="improvement" class="panel mb-4">
   <div class="panel-heading"><h2>{% translate "Improvement" %}</h2>{% if can_create %}{% module_link "management:bpm-start" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:bpm-start' process.pk %}">{% translate "Start improvement" %}</a>{% endmodule_link %}{% endif %}</div>
@@ -72,3 +73,4 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+{% block scripts %}{% if reference_document.xml %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}

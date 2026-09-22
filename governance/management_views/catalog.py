@@ -434,6 +434,8 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         and any(item.pk == process.pk for item in objective.display_definition.processes.all())
     ]
     visible_services = scope_queryset(Service.objects.all(), request.user)
+    from governance import process_reference
+    from governance.process_reference_views import document_context
     from governance.services import bpm, process_monitoring
 
     ancestors = []
@@ -458,6 +460,10 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/process_detail.html",
         {
             **process_monitoring.workspace(request.user, process),
+            **(document_context(process.reference_snapshot, request.user) if process.reference_key else {}),
+            "reference_newer": bool(
+                process.reference_key and process.reference_version != process_reference.catalog()["version"]
+            ),
             "process": process,
             "services": process_services(process, visible_services),
             "ancestors": ancestors,

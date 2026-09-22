@@ -701,7 +701,16 @@ class ITProcessSerializer(ValidatedModelSerializer):
     class Meta:
         model = ITProcess
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "slug", "review_overdue"]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "slug",
+            "review_overdue",
+            "reference_key",
+            "reference_version",
+            "reference_snapshot",
+        ]
 
 
 class SupplierSerializer(ValidatedModelSerializer):

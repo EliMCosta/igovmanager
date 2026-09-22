@@ -441,15 +441,19 @@ def import_upload(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
-def import_list(request: HttpRequest) -> HttpResponse:
-    can_view_contract_imports = any(
-        has_action_capability(request.user, capability, "read", unit_id="")
+def _can_view_contract_imports(user) -> bool:
+    return any(
+        has_action_capability(user, capability, "read", unit_id="")
         for capability in (
             CapabilityCode.CONTRACT_IMPORT_VIEW,
             CapabilityCode.CONTRACT_IMPORT_MANAGE,
         )
     )
+
+
+@login_required
+def import_list(request: HttpRequest) -> HttpResponse:
+    can_view_contract_imports = _can_view_contract_imports(request.user)
     can_view_scf_imports = can_import_catalog(request.user)
     if not can_view_contract_imports and not can_view_scf_imports:
         raise PermissionDenied
