@@ -332,7 +332,8 @@ def export_list(request: HttpRequest) -> HttpResponse:
     if not _can_export_contracts(request.user):
         raise PermissionDenied
     queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
-    if not has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None):
+    # Other users' exports may span any unit, so only a global audit grant covers them.
+    if not has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
         queryset = queryset.filter(requested_by=request.user)
     query = request.GET.get("q", "").strip()
     selected_status = request.GET.get("status", "").strip()
@@ -368,7 +369,7 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
     if export.requested_by_id != request.user.pk and not has_action_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None
+        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
     ):
         raise PermissionDenied
     return render(request, "management/export_detail.html", {"export": export})
@@ -380,7 +381,7 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
     if export.requested_by_id != request.user.pk and not has_action_capability(
-        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=None
+        request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
     ):
         raise PermissionDenied
     if export.status != ExportStatus.READY or not export.content:

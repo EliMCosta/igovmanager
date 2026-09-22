@@ -725,6 +725,71 @@ def test_dead_job_becomes_an_authorized_operation_task_visible_only_in_operation
     assert task not in response.context["page"].object_list
 
 
+@pytest.mark.django_db
+def test_dead_integration_job_task_follows_job_detail_access_and_redacts_error(user_factory):
+    from work.permissions import can_view_task, task_queryset_for_user
+
+    reader = user_factory(role=None)
+    queue_role = AccessRole.objects.create(code="JOB_QUEUE_ONLY", name="Queue reader")
+    queue_role.capabilities.add(Capability.objects.get(pk="operation.jobs.read"))
+    reader.role_assignments.create(role=queue_role)
+    grant_work_management(reader)
+    job = BackgroundJob.objects.create(
+        job_type="glpi.sync_connection",
+        status=JobStatus.DEAD,
+        payload={"connection_id": "00000000-0000-0000-0000-000000000001"},
+        last_error="GLPI refused Bearer SYNTHETIC_TOKEN",
+    )
+    reconcile_operational_tasks()
+    task = Task.objects.get(source_type="operation", source_object_id=str(job.pk))
+    assert "SYNTHETIC_TOKEN" not in task.description
+    assert not can_view_task(reader, task)
+    assert not task_queryset_for_user(reader).filter(pk=task.pk).exists()
+
+
+@pytest.mark.django_db
+def test_task_reassignment_delegates_to_publication_reassignment(unit, user_factory):
+    from core.models import AuditEvent
+    from governance.models import Contract, Supplier
+    from governance.services.publication import prepare_draft, submit_for_review
+    from work.reconciliation import reconcile_responsibilities
+    from work.services import assign_task
+
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    reviewer = user_factory(role=Role.PUBLISHER, unit=unit)
+    replacement = user_factory(role=Role.PUBLISHER, unit=unit)
+    outsider = user_factory(role=None)
+    actor = user_factory(role=None)
+    reader_role = AccessRole.objects.create(code="TASK_PUBLICATION_READER", name="Publication reader")
+    reader_role.capabilities.add(Capability.objects.get(pk="publication.content.read"))
+    actor.role_assignments.create(role=reader_role, unit=unit)
+    grant_work_management(actor)
+    supplier = Supplier.objects.create(legal_name="Task reassignment supplier")
+    contract = Contract.objects.create(
+        number="TASK-PUB", year=2026, object="Object", supplier=supplier, unit=unit
+    )
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, reviewer)
+    assert reconcile_responsibilities({reviewer.pk})["failures"] == 0
+    task = Task.objects.get(source_type="governance", source_object_id=str(publication.pk))
+    with pytest.raises(ValidationError):
+        assign_task(actor=actor, task=task, assignee=outsider)
+    publication.refresh_from_db()
+    assert publication.reviewer == reviewer
+
+    admin_role = AccessRole.objects.create(code="TASK_PUBLICATION_ADMIN", name="Publication administrator")
+    admin_role.capabilities.add(
+        *Capability.objects.filter(code__in={"publication.content.read", "publication.content.reassign"})
+    )
+    actor.role_assignments.create(role=admin_role, unit=unit)
+    with pytest.raises(ValidationError):
+        assign_task(actor=actor, task=task, assignee=outsider)
+    assign_task(actor=actor, task=task, assignee=replacement)
+    publication.refresh_from_db()
+    assert publication.reviewer == replacement
+    assert AuditEvent.objects.filter(action="WORKFLOW_REASSIGN", object_id=str(publication.pk)).exists()
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_postgresql_pool_claim_has_exactly_one_winner(unit, user_factory):
@@ -814,6 +879,8 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
     assert task.source_key == source_key
     assert task.source_snapshot["model_label"] == "governance.changeassessment"
     assert task.source_snapshot["assignment_field"] == "owner"
-    assign_task(actor=admin, task=task, assignee=replacement)
+    # Owners have no source reassignment service; the central list must not bypass the module.
+    with pytest.raises(ValidationError):
+        assign_task(actor=admin, task=task, assignee=replacement)
     change.refresh_from_db()
-    assert change.owner == replacement
+    assert change.owner == owner

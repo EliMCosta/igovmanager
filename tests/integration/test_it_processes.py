@@ -428,9 +428,6 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Tarefas<",
         '<span class="sidebar-label">Governança</span>',
         ">Visão geral<",
-        ">Documentos direcionadores<",
-        ">Decisões e supervisão<",
-        ">Organização<",
         '<span class="sidebar-label">Gestão</span>',
         ">Estratégia de TI<",
         ">Planejamento tático<",
@@ -450,6 +447,9 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
+    # Governance destinations the architect cannot read stay out of the sidebar.
+    for hidden in (">Documentos direcionadores<", ">Decisões e supervisão<", ">Organização<"):
+        assert hidden not in content
     management_start = content.index('<span class="sidebar-label">Gestão</span>')
     portfolio_start = content.index('<span class="sidebar-label">Portfólio</span>')
     assert ">Topologia e impacto<" in content[management_start:portfolio_start]

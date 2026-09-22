@@ -174,6 +174,44 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
 
 
 @pytest.mark.django_db
+def test_proxy_submission_keeps_draft_editor_out_of_review(contract, unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    reviewer_role = AccessRole.objects.create(code="PROXY_EDITOR_REVIEWER", name="Proxy editor reviewer")
+    reviewer_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "publication.content.read",
+                "publication.content.review",
+                "publication.content.approve",
+                "publication.content.publish",
+            }
+        )
+    )
+    RoleAssignment.objects.create(user=editor, role=reviewer_role, unit=unit)
+    submitter = user_factory(role=None)
+    submitter_role = AccessRole.objects.create(code="PROXY_SUBMITTER", name="Proxy submitter")
+    submitter_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={
+                "publication.content.read",
+                "publication.content.update",
+                "publication.content.reassign",
+            }
+        )
+    )
+    RoleAssignment.objects.create(user=submitter, role=submitter_role, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    with pytest.raises(ValidationError):
+        submit_for_review(publication, submitter, editor)
+    submit_for_review(publication, submitter, publisher)
+    Publication.objects.filter(pk=publication.pk).update(reviewer=editor)
+    with pytest.raises(ValidationError):
+        approve(publication, editor)
+    assert not publication.snapshots.exists()
+
+
+@pytest.mark.django_db
 def test_old_snapshot_remains_public_and_can_be_withdrawn_during_a_new_draft(
     client, contract, unit, user_factory
 ):

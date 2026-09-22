@@ -106,6 +106,7 @@ def start_activation(*, actor, stage, action, notes):
     operation.save()
     stage.state = "RUNNING"
     stage.save()
+    releases.reopen_release(stage.release)
     BackgroundJob.enqueue(
         "release.dispatch",
         {"execution_id": str(operation.pk)},
@@ -147,8 +148,10 @@ def finish_activation(operation, data):
         releases.project_catalog(releases.stage_versions(stage))
     if stage.change_id:
         consolidate_change(stage.change)
-    if not stage.release.stages.filter(required=True).exclude(state="ACCEPTED").exists():
-        release = stage.release
+    release = stage.release
+    if not release.stages.filter(required=True).exclude(state="ACCEPTED").exists():
         release.state, release.completed_at = Release.State.COMPLETED, timezone.now()
         release.save()
+    elif release.state == Release.State.COMPLETED:
+        releases.reopen_release(release)
     return {"accepted": True}

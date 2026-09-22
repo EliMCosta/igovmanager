@@ -299,6 +299,29 @@ def test_content_need_choices_hide_restricted_needs(planning_case, user_factory,
 
 
 @pytest.mark.django_db
+def test_restricted_need_task_requires_restricted_planning_access(planning_case, user_factory, unit):
+    from work.models import Task
+    from work.permissions import can_view_task, task_queryset_for_user
+    from work.reconciliation import reconcile_responsibilities
+
+    manager, _, _, _, need, _, _ = planning_case
+    PlanningNeed.objects.filter(pk=need.pk).update(state="RETURNED", visibility="RESTRICTED")
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="TASK_PLANNING_READER", name="Task planning reader")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={"management.tasks.read", "management.tasks.update", "governance.planning.read"}
+        )
+    )
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    assert reconcile_responsibilities({manager.pk})["failures"] == 0
+    task = Task.objects.get(source_type="governance", source_object_id=str(need.pk))
+    assert not can_view_task(reader, task)
+    assert not task_queryset_for_user(reader).filter(pk=task.pk).exists()
+    assert can_view_task(manager, task)
+
+
+@pytest.mark.django_db
 def test_default_legacy_workspace_preserves_approved_foundation(client, planning_case):
     manager, _, cycle, foundation, _, revision, _ = planning_case
     type(revision).objects.filter(pk=revision.pk).update(origin="LEGACY", state="APPROVED", foundation=None)

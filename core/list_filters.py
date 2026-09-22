@@ -42,7 +42,7 @@ def choice_filter(
     value: str,
     choices: Iterable[tuple[object, object]],
     *,
-    empty_label: str = gettext("All"),
+    empty_label: str | None = None,
     wide: bool = False,
 ) -> dict:
     return {
@@ -52,7 +52,7 @@ def choice_filter(
         "label": label,
         "value": value,
         "choices": [(str(option_value), str(option_label)) for option_value, option_label in choices],
-        "empty_label": empty_label,
+        "empty_label": gettext("All") if empty_label is None else empty_label,
         "wide": wide,
     }
 

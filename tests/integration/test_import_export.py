@@ -291,6 +291,52 @@ def test_unit_auditor_cannot_access_another_users_export(client, unit, user_fact
     assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
 
 
+def _grant(user, code, capabilities, unit):
+    role = AccessRole.objects.create(code=code, name=code)
+    role.capabilities.set(Capability.objects.filter(code__in=capabilities))
+    RoleAssignment.objects.create(user=user, role=role, unit=unit)
+
+
+@pytest.mark.django_db
+def test_export_only_includes_units_with_export_grant(unit, other_unit, user_factory):
+    from django.core.exceptions import PermissionDenied
+
+    from governance.models import Supplier
+    from governance.services.exports import request_export
+
+    actor = user_factory(role=None)
+    _grant(actor, "EXPORT_A", ["contracts.records.read", "contracts.records.export"], unit)
+    _grant(actor, "READ_B", ["contracts.records.read"], other_unit)
+    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    for scope, number in [(unit, "UNIT_A"), (other_unit, "UNIT_B")]:
+        Contract.objects.create(number=number, year=2026, object=number, supplier=supplier, unit=scope)
+
+    export, _ = request_export(actor=actor, format=ExportFormat.CSV)
+    content = bytes(generate_export(export).content).decode("utf-8-sig")
+    assert "UNIT_A/2026" in content
+    assert "UNIT_B/2026" not in content
+    with pytest.raises(PermissionDenied):
+        request_export(actor=actor, format=ExportFormat.CSV, unit_id=str(other_unit.pk))
+
+
+@pytest.mark.django_db
+def test_unit_scoped_audit_export_grant_cannot_open_other_users_exports(client, unit, other_unit, user_factory):
+    owner = user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit)
+    auditor = user_factory(role=None)
+    _grant(
+        auditor,
+        "UNIT_AUDITOR",
+        ["contracts.records.read", "contracts.records.export", "operation.audit.read", "operation.audit.export"],
+        unit,
+    )
+    export = generate_export(ExportRequest.objects.create(requested_by=owner, format=ExportFormat.CSV))
+    client.force_login(auditor)
+
+    assert export.pk not in {item.pk for item in client.get(reverse("management:export-list")).context["page"]}
+    assert client.get(reverse("management:export-detail", args=[export.pk])).status_code == 403
+    assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
+
+
 @pytest.mark.django_db
 def test_operation_import_list_centralizes_contract_and_scf_batches(client, user_factory):
     admin = user_factory(role=Role.CONTRACT_MANAGER)

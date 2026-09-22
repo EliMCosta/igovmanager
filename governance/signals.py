@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save, pre_save
 from django.dispatch import receiver
@@ -138,10 +139,25 @@ def shrink_reachability(sender, **kwargs) -> None:
     rebuild_closure()
 
 
+@receiver(pre_save, sender=ContractInstrument)
+def remember_instrument_contract(sender, instance: ContractInstrument, **kwargs) -> None:
+    instance._previous_contract_id = (
+        None
+        if instance._state.adding
+        else sender.objects.filter(pk=instance.pk).values_list("contract_id", flat=True).first()
+    )
+
+
 @receiver([post_save, post_delete], sender=ContractInstrument)
 def refresh_contract_values(sender, instance: ContractInstrument, **kwargs) -> None:
-    if Contract.objects.filter(pk=instance.contract_id).exists():
-        instance.contract.recalculate()
+    previous_id = getattr(instance, "_previous_contract_id", None)
+    with transaction.atomic():
+        if Contract.objects.filter(pk=instance.contract_id).exists():
+            instance.contract.recalculate()
+        # A moved instrument must also stop counting towards its previous contract.
+        if previous_id and previous_id != instance.contract_id:
+            for contract in Contract.objects.filter(pk=previous_id):
+                contract.recalculate()
 
 
 @receiver(m2m_changed, sender=ChangeAssessment.target_nodes.through)

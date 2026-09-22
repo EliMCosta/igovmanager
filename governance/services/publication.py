@@ -154,15 +154,17 @@ def is_publication_administrator(user, publication: Publication) -> bool:
 
 
 def _validate_publication_reviewer(reviewer, publication: Publication, *, excluded_id) -> None:
+    # A proxy submission must not let the draft's actual editor review it.
+    excluded_ids = {excluded_id, publication.updated_by_id} - {None}
     if publication.resource_type != PublicationResource.PLAN:
         validate_reviewer(
             reviewer,
             roles=PUBLICATION_REVIEW_ROLES,
             unit_id=publication_unit_id(publication),
-            exclude_user_ids={excluded_id},
+            exclude_user_ids=excluded_ids,
         )
         return
-    if reviewer is None or not reviewer.is_active or reviewer.pk == excluded_id:
+    if reviewer is None or not reviewer.is_active or reviewer.pk in excluded_ids:
         raise ValidationError(gettext("Select an active and different publisher from the editor."))
     if not has_publication_capability(reviewer, CapabilityCode.PUBLICATIONS_REVIEW, publication):
         raise ValidationError(gettext("The publisher does not cover the full scope of the plan."))
@@ -175,7 +177,7 @@ def _require_publication_reviewer(publication: Publication, user) -> None:
             user,
             roles=PUBLICATION_REVIEW_ROLES,
             unit_id=publication_unit_id(publication),
-            exclude_user_ids={publication.submitted_by_id},
+            exclude_user_ids={publication.submitted_by_id, publication.updated_by_id} - {None},
         )
         return
     if publication.reviewer_id != user.pk:

@@ -424,6 +424,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:planning-value-list",
         "management:pool-policy-list",
         "management:process-list",
+        "management:process-reference-list",
         "management:project-list",
         "management:publication-list",
         "management:publication-source-list",

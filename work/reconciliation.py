@@ -216,6 +216,8 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
 
 
 def _operation_specs() -> list[SourceTaskSpec]:
+    from governance.management_views.operations import _sanitize_job_error
+
     specs: list[SourceTaskSpec] = []
     for job in BackgroundJob.objects.filter(status=JobStatus.DEAD):
         specs.append(
@@ -226,7 +228,7 @@ def _operation_specs() -> list[SourceTaskSpec]:
                 title=format_lazy(
                     gettext_lazy("Work with definitive error: {value0}"), value0=f"{job.job_type}"
                 ),
-                description=job.last_error[:2000],
+                description=_sanitize_job_error(job)[:2000],
                 unit_id=None,
                 required_capability_id="operation.jobs.execute",
                 priority=WorkPriority.URGENT,

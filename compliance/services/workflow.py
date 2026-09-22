@@ -3,7 +3,6 @@ from __future__ import annotations
 import calendar
 from datetime import date
 
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
@@ -48,7 +47,8 @@ from core.models import (
     Notification,
     NotificationSeverity,
 )
-from core.permissions import action_capability_candidates, has_action_capability
+from core.permissions import has_action_capability
+from governance.services.review_support import reviewer_queryset
 
 
 def _notify(recipient, *, key: str, title: str, message: str, link: str, severity=NotificationSeverity.INFO):
@@ -74,21 +74,7 @@ def _notify(recipient, *, key: str, title: str, message: str, link: str, severit
 
 
 def _program_reviewers(program):
-    scope = Q(role_assignments__unit__isnull=True)
-    if program.unit_id:
-        scope |= Q(role_assignments__unit_id=program.unit_id)
-    return (
-        get_user_model()
-        .objects.filter(is_active=True)
-        .filter(
-            role_assignments__role__active=True,
-            role_assignments__role__capabilities__code__in=action_capability_candidates(
-                CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"
-            ),
-        )
-        .filter(scope)
-        .distinct()
-    )
+    return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
 def _without_effective_exceptions(queryset, on_date: date):

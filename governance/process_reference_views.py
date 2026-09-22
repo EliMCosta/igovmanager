@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_http_methods
 
 from core.models import CapabilityCode, OrganizationUnit
@@ -202,9 +203,9 @@ def download(request, key):
 
 class AdoptionForm(CommandForm):
     layout_navigation = False
-    unit = forms.ModelChoiceField(label=_("Unit"), queryset=OrganizationUnit.objects.all())
-    owner = forms.ModelChoiceField(label=_("Owner"), queryset=get_user_model().objects.filter(is_active=True))
-    next_review = forms.DateField(label=_("Next revision"), widget=forms.DateInput(attrs={"type": "date"}))
+    unit = forms.ModelChoiceField(label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all())
+    owner = forms.ModelChoiceField(label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True))
+    next_review = forms.DateField(label=gettext_lazy("Next revision"), widget=forms.DateInput(attrs={"type": "date"}))
 
 
 @login_required

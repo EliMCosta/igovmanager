@@ -71,6 +71,7 @@ Web/authentication consumes these settings; workers may also initialize the same
 | `SMTP_USE_TLS` | `true` | SMTP StartTLS. |
 | `SMTP_TIMEOUT` | `10` seconds | Bounded delivery; production permits 1–60 seconds. |
 | `DEFAULT_FROM_EMAIL` | `govtic@localhost` | Sender address. |
+| `GOVTIC_PUBLIC_URL` | Empty keeps relative paths | Canonical public HTTPS origin prefixed to notification e-mail links; also used by the host monitor. |
 | `JOB_POLL_SECONDS` | `1` | Worker poll interval, seconds. |
 | `JOB_LOCK_TIMEOUT_SECONDS` | `900` | Job lease/stale recovery and active worker health allowance, seconds. |
 | `JOB_MAX_ATTEMPTS` | `8` | Maximum durable-job attempts before dead state. |
@@ -147,7 +148,7 @@ Exporter timeouts/queues and privacy filtering are implementation-controlled. Do
 | `RESTIC_PASSWORD_FILE` | Required readable mode-0600 file | **Secret:** repository password; excluded from configuration backups, independent recovery custody required. |
 | `RESTIC_CACERT` | Unset | Custom CA for host-side Restic container; no verification bypass. |
 | `BACKUP_CONFIG_PATHS` | Required for production recovery | Colon-separated extra configuration/certificate/secret paths; symlinks rejected. |
-| `GOVTIC_PUBLIC_URL` | Required by host monitor | Public HTTPS endpoint for checks. |
+| `GOVTIC_PUBLIC_URL` | Required by host monitor | Public HTTPS endpoint for checks; the application also uses it for e-mail links. |
 | `GOVTIC_DRILL_ENV_FILE` | Required for drill | Separate isolated destination's protected configuration. |
 | `CONFIRM_RESTORE` | Unset; must equal target project | Explicit restore/rollback authorization; supply per invocation. |
 

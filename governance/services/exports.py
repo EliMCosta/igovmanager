@@ -12,7 +12,7 @@ from weasyprint import HTML
 
 from core.localization import format_date, format_money
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
@@ -37,9 +37,14 @@ HEADERS = [
 
 
 def _contract_rows(user, *, unit_id=""):
+    # Rows need both contract read and the exact export action in their unit.
     queryset = scope_queryset(
-        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"),
+        scope_queryset(
+            Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"),
+            user,
+        ),
         user,
+        roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "export"),
     )
     if unit_id:
         from core.models import OrganizationUnit
@@ -110,7 +115,7 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
         export.requested_by,
         CapabilityCode.CONTRACTS_MANAGE,
         "export",
-        unit_id=None,
+        unit_id=export.parameters.get("unit_id") or None,
     ):
         raise PermissionError(gettext("The user does not have permission to export contracts."))
     export.status = ExportStatus.PROCESSING
@@ -153,7 +158,7 @@ def request_export(*, actor, format, unit_id=""):
     from core.admission import AdmissionLimited
     from core.models import BackgroundJob
 
-    if not has_action_capability(actor, CapabilityCode.CONTRACTS_MANAGE, "export"):
+    if not has_action_capability(actor, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=unit_id or None):
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise ValidationError("Unsupported export format.")

@@ -6,11 +6,13 @@ from governance import models as m
 from governance.services import planning
 from governance.services import planning_assurance as assurance
 from governance.services import planning_value as value
+from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.planning import _decision as _decision
 from tests.support.planning_value import option as option
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case
+catalog_factory = _catalog_factory
 
 pytestmark = pytest.mark.django_db
 
@@ -495,3 +497,28 @@ def test_tactical_plans_share_the_strategic_annual_authorization(unit, user_fact
         _approve_plan(second, approver, **_decision("SECOND"))
     second.refresh_from_db()
     assert second.state == "APPRAISAL"
+
+
+@pytest.mark.parametrize("compliance_read", [True, False])
+def test_assessment_controls_follow_scoped_compliance_programs(
+    planning_case, user_factory, unit, other_unit, catalog_factory, compliance_read
+):
+    from compliance.models import ComplianceProgram
+    from core.models import AccessRole, Capability, RoleAssignment
+    from governance.planning_assurance_views import assessment_form
+    from tests.support.compliance import configured_baseline
+
+    manager, revision = planning_case[0], planning_case[5]
+    controls = []
+    for code, program_unit in (("IN", unit), ("OUT", other_unit)):
+        release, control, _ = catalog_factory(code)
+        program = ComplianceProgram.objects.create(code=code, name=code, unit=program_unit)
+        controls.append(configured_baseline(program, release, control, manager)[1])
+    actor = user_factory(role=None)
+    role = AccessRole.objects.create(code="SCOPED_ASSESSMENT", name="Scoped assessment")
+    codes = ["governance.planning.read", *(["compliance.read"] if compliance_read else [])]
+    role.capabilities.set(Capability.objects.filter(code__in=codes))
+    RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+    form = assessment_form(actor, instance=m.PlanningSolutionAssessment(plan_revision=revision))
+    assert list(form.fields["controls"].queryset) == (controls[:1] if compliance_read else [])
+    list(assurance.visible_assessments(actor))

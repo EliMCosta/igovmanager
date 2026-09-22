@@ -312,8 +312,6 @@ def send_governance_update(update_id):
         ):
             raise GLPIError("Invalid operational reference.")
         can_send = item.state == "QUEUED"
-        item.state = "VERIFYING"
-        item.save()
     client = LegacyGLPIClient(item.record.connection)
     marker = f"[GovTIC:{item.event_key}]"
     try:
@@ -331,8 +329,12 @@ def send_governance_update(update_id):
                 break
         else:
             raise GLPIError("Follow-up reconciliation exceeded its page limit.")
-        if not can_send:
+        # Only a write attempt makes the outcome ambiguous; claim it atomically right before sending.
+        if not can_send or not OperationalUpdate.objects.filter(pk=item.pk, state="QUEUED").update(
+            state="VERIFYING", updated_at=timezone.now()
+        ):
             raise GLPIError("The remote result remains unconfirmed; inspect GLPI before another submission.")
+        item.state = "VERIFYING"
         result = client.create(
             "ITILFollowup",
             {
@@ -349,7 +351,7 @@ def send_governance_update(update_id):
         return {"state": "SENT"}
     except Exception as exc:
         item.error = str(exc)[:8000]
-        item.save()
+        item.save(update_fields=["error", "updated_at"])
         raise
     finally:
         close_client(client)

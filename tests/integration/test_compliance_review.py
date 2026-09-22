@@ -406,3 +406,24 @@ def test_exception_form_handles_a_control_that_does_not_accept_exceptions(
     assert "Somente controle organizacional herdado aceita exceção" in response.content.decode()
     assert response.context["form"]["justification"].value() == "Justificativa preservada"
     assert not item.exceptions.exists()
+
+
+@pytest.mark.django_db
+def test_reviewer_recipients_require_review_role_in_the_program_unit(unit, other_unit, user_factory):
+    from compliance.permissions import can_review_program
+    from compliance.services.diligences import _reviewers
+    from compliance.services.workflow import _program_reviewers
+    from core.models import AccessRole, Capability, RoleAssignment
+
+    actor = user_factory(role=None)
+    for code, capabilities, role_unit in (
+        ("REVIEWER_B", ["compliance.programs.read", "compliance.programs.review"], other_unit),
+        ("ORDINARY_A", ["portfolio.services.read"], unit),
+    ):
+        role = AccessRole.objects.create(code=code, name=code)
+        role.capabilities.set(Capability.objects.filter(code__in=capabilities))
+        RoleAssignment.objects.create(user=actor, role=role, unit=role_unit)
+    program = ComplianceProgram.objects.create(code="UNIT-A", name="Unit A", unit=unit)
+    assert not can_review_program(actor, program)
+    assert not _program_reviewers(program).filter(pk=actor.pk).exists()
+    assert not _reviewers(program).filter(pk=actor.pk).exists()

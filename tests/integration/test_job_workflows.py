@@ -183,6 +183,23 @@ def test_email_without_confirmed_delivery_is_failed_and_can_be_retried(user_fact
     assert send.call_count == 2
 
 
+def test_email_links_resolve_against_public_url(user_factory, mailoutbox, settings):
+    from core.models import Notification
+    from governance import jobs
+
+    settings.GOVTIC_PUBLIC_URL = "https://govtic.example"
+    recipient = user_factory()
+    recipient.email = "recipient@example.org"
+    recipient.save(update_fields=["email"])
+    for key, link in [("relative", "/manage/operation/queue/"), ("absolute", "https://other.example/x")]:
+        notification = Notification.objects.create(
+            recipient=recipient, dedup_key=f"email-link-{key}", title="Aviso", message="Mensagem", link=link
+        )
+        jobs.send_notification_email({"notification_id": str(notification.pk)})
+    assert mailoutbox[0].body.endswith("\n\nhttps://govtic.example/manage/operation/queue/")
+    assert mailoutbox[1].body.endswith("\n\nhttps://other.example/x")
+
+
 def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypatch):
     from core.models import EmailState, Notification
     from governance import jobs

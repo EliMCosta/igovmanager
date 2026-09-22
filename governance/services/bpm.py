@@ -389,10 +389,6 @@ def save_revision(actor, revision, *, xml, version, title=None):
 
 
 def related(actor, model):
-    if model._meta.label_lower == "compliance.programcontrol":
-        from compliance.permissions import scoped_programs
-
-        return model.objects.filter(program__in=scoped_programs(actor))
     if model is m.ITProcess:
         return processes(actor)
     if model is m.ArchitectureTransition:
@@ -409,7 +405,7 @@ def validate_target(actor, cycle, target):
         raise PermissionDenied(_("This destination is outside your access."))
     unit = getattr(target, "unit_id", None)
     if target._meta.label_lower == "compliance.programcontrol":
-        unit = target.program.unit_id
+        unit = target.baseline.program.unit_id
     elif isinstance(target, m.ReleaseStage):
         unit = target.release.unit_id
     elif isinstance(target, m.IndicatorMeasurement):

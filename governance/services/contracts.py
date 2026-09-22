@@ -17,6 +17,7 @@ from governance.models import (
     RenewalState,
     Supplier,
 )
+from governance.services.attention import _with_contract_renewal_state
 
 
 def suppliers_for_units(unit_ids, scope):
@@ -93,9 +94,10 @@ def schedule_renewal_alerts() -> dict:
     today = timezone.localdate()
     settings = GovernanceSettings.load()
     created = 0
-    for contract in Contract.objects.filter(active=True, current_end_date__isnull=False).prefetch_related(
-        "assignments__user"
-    ):
+    contracts = _with_contract_renewal_state(
+        Contract.objects.filter(active=True, current_end_date__isnull=False), today=today, settings=settings
+    ).exclude(_dashboard_renewal_state=RenewalState.NO_RENEWAL)
+    for contract in contracts.prefetch_related("assignments__user"):
         days = (contract.current_end_date - today).days
         crossed = sorted(value for value in settings.alert_days if 0 <= days <= value)
         milestone = crossed[0] if crossed else (0 if days < 0 else None)

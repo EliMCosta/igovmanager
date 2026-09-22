@@ -114,6 +114,40 @@ def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("status", [ContractStatus.CLOSED, ContractStatus.WILL_NOT_RENEW])
+def test_alerts_skip_contracts_without_renewal(contract, user_factory, status):
+    ContractAssignment.objects.create(
+        contract=contract,
+        role=ContractAssignmentRole.MANAGER,
+        name="Gestora",
+        user=user_factory(role=None),
+    )
+    contract.current_end_date = timezone.localdate() + timedelta(days=30)
+    contract.status = status
+    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+
+    assert schedule_renewal_alerts()["created"] == 0
+
+
+@pytest.mark.django_db
+def test_moving_instrument_recalculates_previous_contract(contract):
+    other = Contract.objects.create(
+        number="11", year=2026, object="Outro", supplier=contract.supplier, unit=contract.unit
+    )
+    end_date = timezone.localdate() + timedelta(days=30)
+    instrument = ContractInstrument.objects.create(
+        contract=contract, instrument_type=InstrumentType.ORIGINAL, value=Decimal("100.00"), end_date=end_date
+    )
+    instrument.contract = other
+    instrument.save()
+
+    contract.refresh_from_db()
+    other.refresh_from_db()
+    assert (contract.current_value, contract.current_end_date) == (None, None)
+    assert (other.current_value, other.current_end_date) == (Decimal("100.00"), end_date)
+
+
+@pytest.mark.django_db
 def test_empty_scoped_dashboard_does_not_fall_back_to_all_contracts(contract):
     empty = Contract.objects.none()
     assert dashboard_summary(empty)["count"] == 0

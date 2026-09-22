@@ -49,6 +49,7 @@ from governance.models import (
     GuidingDocumentRevision,
     GuidingDocumentRevisionState,
 )
+from governance.services.review_support import reviewer_queryset
 
 
 def _active_users_for_program(program):
@@ -57,12 +58,12 @@ def _active_users_for_program(program):
         get_user_model()
         .objects.filter(is_active=True)
         .filter(
+            Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=unit_id),
             role_assignments__role__active=True,
             role_assignments__role__capabilities__code__in=action_capability_candidates(
                 CapabilityCode.COMPLIANCE_VIEW, "read"
             ),
         )
-        .filter(Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=unit_id))
         .distinct()
         .order_by("first_name", "last_name", "username")
     )
@@ -457,22 +458,9 @@ class CampaignForm(ComplianceStyledForm):
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.program = program
-        reviewer_scope = Q(role_assignments__unit__isnull=True)
-        if program and program.unit_id:
-            reviewer_scope |= Q(role_assignments__unit_id=program.unit_id)
-        self.fields["reviewer"].queryset = (
-            get_user_model()
-            .objects.filter(is_active=True)
-            .filter(
-                role_assignments__role__active=True,
-                role_assignments__role__capabilities__code__in=action_capability_candidates(
-                    CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review"
-                ),
-            )
-            .filter(reviewer_scope)
-            .distinct()
-            .order_by("username")
-        )
+        self.fields["reviewer"].queryset = reviewer_queryset(
+            roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id if program else None
+        ).order_by("username")
         if program and program.current_baseline:
             release = program.current_baseline.release
             self.fields["domains"].queryset = release.domains.all()

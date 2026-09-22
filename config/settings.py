@@ -202,6 +202,8 @@ EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("SMTP_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "govtic@localhost")
+# Canonical public origin used to turn notification paths into e-mail links.
+GOVTIC_PUBLIC_URL = os.getenv("GOVTIC_PUBLIC_URL", "")
 
 LDAP_URI = os.getenv("LDAP_URI", "")
 LDAP_BIND_DN = os.getenv("LDAP_BIND_DN", "")

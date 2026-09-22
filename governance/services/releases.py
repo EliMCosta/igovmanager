@@ -936,11 +936,15 @@ def start_execution(*, actor, stage, action="DEPLOY", notes=""):
     stage.state = ReleaseStage.State.RUNNING
     stage.blocker = ""
     stage.save()
-    stage.release.state = Release.State.RUNNING
-    stage.release.completed_at = None
-    stage.release.save()
+    reopen_release(stage.release)
     event(stage.release, actor, action, notes, stage)
     return operation
+
+
+def reopen_release(release):
+    """A new operation on any stage means the release outcome is open again."""
+    release.state, release.completed_at = Release.State.RUNNING, None
+    release.save()
 
 
 def artifact_reference(version, operation_id=None):

@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
+from compliance.models import ComplianceProgram, ProgramControl
 from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance import models as m
 from governance.services import bpm
@@ -14,11 +15,15 @@ from tests.support.bpm import approve as approve
 from tests.support.bpm import designed as designed
 from tests.support.bpm import process as _fixture_process
 from tests.support.bpm import start as start
+from tests.support.compliance import catalog_factory as _catalog_factory
+from tests.support.compliance import configured_baseline
 from work import services as work
 
 actors = _fixture_actors
 
 process = _fixture_process
+
+catalog_factory = _catalog_factory
 
 pytestmark = pytest.mark.django_db
 
@@ -207,6 +212,19 @@ def test_workspace_forms_and_editor_json(actors, process, client):
         ).status_code
         == 409
     )
+
+
+def test_control_reference_can_be_opened_linked_and_displayed(actors, process, client, catalog_factory, unit):
+    author = actors[0]
+    release, control, _ = catalog_factory()
+    program = ComplianceProgram.objects.create(code="BPM-CTRL", name="Process controls", unit=unit)
+    _, item = configured_baseline(program, release, control, author)
+    cycle = start(author, process)
+    assert list(bpm.related(author, ProgramControl)) == [item]
+    assert bpm.refer(author, cycle, kind="control", reason="Traceable control", target=item).control == item
+    client.force_login(author)
+    for route, args in (("bpm-referral", [cycle.pk, "control"]), ("bpm-cycle", [cycle.pk])):
+        assert client.get(reverse("management:" + route, args=args)).status_code == 200
 
 
 @pytest.mark.parametrize(

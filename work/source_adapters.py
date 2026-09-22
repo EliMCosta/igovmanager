@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.utils.module_loading import import_string
 from django.utils.translation import gettext
 
 from core.models import CapabilityCode
@@ -43,29 +44,22 @@ def domain_label(code):
     return str(PERSONAL_TASK_DOMAIN_LABELS.get(code, code))
 
 
-ASSIGNABLE_FIELDS = {
-    "governance.indicatormeasurement": {"measured_by", "reviewer"},
-    "governance.contractperformancereview": {"prepared_by", "reviewer"},
-    "governance.guidingdocumentrevision": {"reviewer"},
-    "governance.changeassessment": {"owner", "decision_reviewer"},
-    "governance.continuityplan": {"owner", "reviewer"},
-    "governance.supplierevaluation": {"evaluator", "reviewer"},
-    "governance.planningfoundationrevision": {"decision_recorder"},
-    "governance.ictplanrevision": {"decision_recorder"},
-    "governance.planningmonitoringperiod": {"decision_recorder"},
-    "governance.planningneed": {"requester"},
-    "governance.publication": {"reviewer"},
-    "governance.ictstrategicobjective": {"owner"},
-    "governance.governancedecision": {"owner"},
-    "governance.governancerisk": {"owner"},
-    "governance.performanceindicator": {"owner"},
-    "governance.contractobligation": {"owner"},
-    "governance.itprocess": {"owner"},
-    "governance.guidingdocument": {"owner"},
-    "compliance.controlassessment": {"executor", "reviewer"},
-    "compliance.compliancefinding": {"owner"},
-    "compliance.findingaction": {"owner"},
-    "compliance.externalauditdiligence": {"owner"},
+# Source-owned responsibilities change only through the module's authorized
+# reassignment service; anything not listed here is rejected.
+REASSIGNMENT_SERVICES = {
+    ("governance.indicatormeasurement", "reviewer"): "governance.services.oversight.reassign_measurement",
+    ("governance.contractperformancereview", "reviewer"): (
+        "governance.services.oversight.reassign_contract_review"
+    ),
+    ("governance.guidingdocumentrevision", "reviewer"): (
+        "governance.services.guiding_documents.reassign_revision"
+    ),
+    ("governance.changeassessment", "decision_reviewer"): "governance.services.oversight.reassign_change",
+    ("governance.continuityplan", "reviewer"): "governance.services.oversight.reassign_continuity_plan",
+    ("governance.supplierevaluation", "reviewer"): (
+        "governance.services.oversight.reassign_supplier_evaluation"
+    ),
+    ("governance.publication", "reviewer"): "governance.services.publication.reassign_publication",
 }
 
 
@@ -76,32 +70,47 @@ class ResponsibilitySourceAdapter:
     def can_view(self, *, user, task) -> bool:
         unit_scope = str(task.unit_id) if task.unit_id else ""
         domain = task.source_snapshot.get("domain_key", "")
-        return any(
+        if not any(
             has_action_capability(user, capability, "read", unit_id=unit_scope)
             for capability in DOMAIN_CAPABILITIES.get(domain, ())
-        )
+        ):
+            return False
+        if task.source_snapshot.get("model_label", "").casefold() == "governance.planningneed":
+            from governance.models import PlanningNeed, PlanningVisibility
+            from governance.services.planning import can_view_cycle
+
+            need = (
+                PlanningNeed.objects.select_related("campaign__foundation__cycle")
+                .filter(pk=task.source_object_id)
+                .first()
+            )
+            return need is not None and (
+                need.visibility != PlanningVisibility.RESTRICTED
+                or need.requester_id == user.pk
+                or can_view_cycle(user, need.campaign.foundation.cycle, restricted=True)
+            )
+        return True
 
     def apply_assignment(self, *, task, assignee, actor) -> None:
         if task.source_snapshot.get("functional"):
             return
         model_label = task.source_snapshot.get("model_label", "").casefold()
         field = task.source_snapshot.get("assignment_field", "")
-        if field not in ASSIGNABLE_FIELDS.get(model_label, set()):
+        monitoring = (model_label, field) == ("governance.planningmonitoringperiod", "decision_recorder")
+        if not monitoring and (model_label, field) not in REASSIGNMENT_SERVICES:
             raise ValidationError(
                 gettext("This responsibility has no executable field or reassurance reviewer.")
             )
         if assignee is None:
             raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))
-        model = apps.get_model(model_label)
-        source = model.objects.select_for_update().get(pk=task.source_object_id)
-        if model_label == "governance.planningmonitoringperiod" and field == "decision_recorder":
+        source = apps.get_model(model_label).objects.get(pk=task.source_object_id)
+        if monitoring:
             from governance.services.planning import reassign_monitoring_recorder
 
             reassign_monitoring_recorder(source, actor, assignee)
             return
-        setattr(source, field, assignee)
-        source.full_clean()
-        source.save(update_fields=[field, "updated_at"])
+        service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
+        service(source, actor, assignee, reason=gettext("Task assigned"))
 
 
 class OperationSourceAdapter:
@@ -109,7 +118,7 @@ class OperationSourceAdapter:
 
     def can_view(self, *, user, task) -> bool:
         capability = task.source_snapshot.get("access_capability", "")
-        return bool(
+        if not (
             capability
             and has_action_capability(
                 user,
@@ -117,7 +126,16 @@ class OperationSourceAdapter:
                 "read",
                 unit_id=str(task.unit_id) if task.unit_id else "",
             )
-        )
+        ):
+            return False
+        if task.source_key.endswith(":dead-job"):
+            # The task copies the job error; it inherits the job detail restrictions.
+            from core.models import BackgroundJob
+            from governance.management_views.operations import _can_view_job
+
+            job = BackgroundJob.objects.filter(pk=task.source_object_id).first()
+            return job is not None and _can_view_job(user, job)
+        return True
 
     def apply_assignment(self, *, task, assignee, actor) -> None:
         # Operational records do not have an executor field of their own.

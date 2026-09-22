@@ -121,6 +121,10 @@ def scoped(actor, model):
         from compliance.permissions import scoped_evidence
 
         return scoped_evidence(actor)
+    if model._meta.label_lower == "compliance.programcontrol":
+        from compliance.permissions import scoped_programs
+
+        return model.objects.filter(baseline__program__in=scoped_programs(actor))
     return scope_queryset(model.objects.all(), actor)
 
 

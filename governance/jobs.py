@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from urllib.parse import urljoin
+
+from django.conf import settings
 from django.core.mail import send_mail
 from django.utils.translation import gettext
 
@@ -99,10 +102,12 @@ def send_notification_email(payload: dict) -> dict:
         )
         notification.save(update_fields=["email_state", "email_error", "updated_at"])
         return {"skipped": True}
+    # Stored links are app paths; mail clients need the public origin. urljoin keeps absolute links.
+    link = urljoin(settings.GOVTIC_PUBLIC_URL, notification.link) if notification.link else ""
     try:
         sent = send_mail(
             notification.title,
-            f"{notification.message}\n\n{notification.link}",
+            f"{notification.message}\n\n{link}",
             None,
             [notification.recipient.email],
             fail_silently=False,

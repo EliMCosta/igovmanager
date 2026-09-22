@@ -16,7 +16,7 @@ from governance.release_models import DeploymentState
 from governance.service_management_models import ChangePolicy, ServiceImprovement
 from governance.services import service_management as services
 from governance.services.oversight import assess_change, decide_change
-from governance.services.releases import accept_stage, approve_release, start_execution
+from governance.services.releases import accept_stage, approve_release, close_release, start_execution
 from integrations.models import GLPIConnection
 from integrations.operational_models import OperationalRecord
 from integrations.operations import import_record
@@ -237,6 +237,34 @@ def test_external_activation_does_not_publish_on_functional_acceptance(release_s
         DeploymentState.objects.filter(target_environment=s["target"], available__isnull=False).count() == 2
     )
     assert result(activation) == {"duplicate": True}
+
+
+def test_deactivating_completed_release_reopens_it_for_reactivation(release_setup):
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    s["stage"].activation_required, s["stage"].acceptance_owner = True, s["reviewer"]
+    s["stage"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+
+    def run(action="DEPLOY", status="SUCCEEDED"):
+        op = start_execution(actor=s["actor"], stage=s["stage"], action=action, notes=action)
+        dispatch(op)
+        result(op, status=status)
+        s["release"].refresh_from_db()
+        s["stage"].refresh_from_db()
+
+    run()
+    accept_stage(actor=s["reviewer"], stage=s["stage"], notes="Accepted")
+    run("ACTIVATE")
+    assert s["release"].state == "COMPLETED"
+    run("DEACTIVATE")
+    assert (s["release"].state, s["release"].completed_at, s["stage"].state) == ("RUNNING", None, "DEPLOYED")
+    run("ACTIVATE")
+    assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
+    run("DEACTIVATE", status="FAILED")
+    assert (s["release"].state, s["stage"].state) == ("RUNNING", "FAILED")
+    close_release(actor=s["actor"], release=s["release"], notes="Availability reviewed")
 
 
 def test_activation_rechecks_acceptance_authority_at_dispatch(release_setup):
@@ -473,6 +501,40 @@ def test_glpi_writeback_recovers_confirmation_without_second_submission(release_
         remote.list.return_value = [{"id": 71, "content": f"[GovTIC:{item.event_key}]"}]
         assert send_governance_update(item.pk) == {"state": "SENT"}
         assert remote.create.call_count == 1
+
+
+def test_glpi_writeback_retries_send_after_failed_preflight_read(release_setup, unit):
+    from unittest.mock import MagicMock, patch
+
+    from integrations.glpi import GLPIError
+    from integrations.operational_models import OperationalUpdate
+    from integrations.operations import refer_to_change, send_governance_update
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Writeback",
+        direction="BIDIRECTIONAL",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(connection, "Problem", {"id": 5, "name": "Problem", "status": 2})
+    refer_to_change(actor=s["actor"], record=record, change=make_change(s, unit))
+    item = OperationalUpdate.objects.get(record=record)
+    remote = MagicMock()
+    remote.list.side_effect = GLPIError("Temporary read failure")
+    remote.create.return_value = {"id": 72}
+    with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+        with pytest.raises(GLPIError):
+            send_governance_update(item.pk)
+        item.refresh_from_db()
+        assert item.state == "QUEUED"
+        remote.list.side_effect, remote.list.return_value = None, []
+        assert send_governance_update(item.pk) == {"state": "SENT"}
+    assert remote.create.call_count == 1
 
 
 @pytest.mark.postgres
