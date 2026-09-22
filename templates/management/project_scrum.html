@@ -11,7 +11,7 @@
 <div class="panel-heading"><h2>{% if tab == 'backlog' %}{% translate "Product Backlog" %}{% else %}{% translate "Sprints" %}{% endif %}</h2>
 {% if scrum_editable %}<a class="ui-button ui-button-primary" href="{% url 'management:project-scrum-create' project.pk tab %}">{% if tab == 'backlog' %}{% translate "Create Delivery" %}{% else %}{% translate "New Sprint" %}{% endif %}</a>{% if tab == 'backlog' %} <a class="ui-button ui-button-secondary" href="{% url 'management:project-scrum-create' project.pk tab %}?existing=1">{% translate "Add Existing Delivery" %}</a>{% endif %}{% endif %}</div>
 {% if tab == 'backlog' %}
-<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Backlog View" %}"><a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">{% translate "List" %}</a><a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">{% translate "Table" %}</a></nav>
+<nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate "Backlog View" %}"><a class="ui-tab{% if not board_view %} active{% endif %}" {% if not board_view %}aria-current="page"{% endif %} href="{% querystring view='list' %}">{% translate "List" %}</a><a class="ui-tab{% if board_view %} active{% endif %}" {% if board_view %}aria-current="page"{% endif %} href="{% querystring view='kanban' %}">{% translate "Kanban board" %}</a></nav>
 {% if board_view %}
 {% include "management/_scrum_board.html" %}
 {% else %}

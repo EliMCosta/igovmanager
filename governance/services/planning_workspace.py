@@ -1,10 +1,13 @@
 """Read models for the planning workspace; writes remain in domain services."""
 
 from urllib.parse import urlencode
+from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
@@ -177,6 +180,51 @@ def cycle_url(
     else:
         target = reverse("management:planning-cycle-detail", args=[getattr(cycle, "pk", cycle)])
     return target + "?" + urlencode(params)
+
+
+def planning_form_return_url(request, *, cycle=None, template=None):
+    """Validate form context before writes and retain the selected planning area."""
+    perspective = "tactical" if request.GET.get("perspective") == "tactical" else "strategy"
+    identifiers = {}
+    for key in ("plan", "revision"):
+        if request.GET.get(key):
+            try:
+                identifiers[key] = UUID(request.GET[key])
+            except ValueError:
+                raise Http404 from None
+    # A new cycle cannot own a plan or revision from an existing cycle.
+    if identifiers and cycle is None and template is None:
+        raise Http404
+    plan = revision = None
+    if identifiers:
+        cycles = domain.scoped_planning_cycles(request.user)
+        if cycle is not None:
+            cycles = cycles.filter(pk=cycle.pk)
+        if template is not None:
+            cycles = cycles.filter(template=template)
+        plans = m.ICTPlan.objects.filter(cycle__in=cycles).select_related("cycle")
+        if "plan" in identifiers:
+            plan = get_object_or_404(plans, pk=identifiers["plan"])
+        if "revision" in identifiers:
+            revisions = m.ICTPlanRevision.objects.filter(plan__in=plans).select_related("plan__cycle")
+            if plan is not None:
+                revisions = revisions.filter(plan=plan)
+            revision = get_object_or_404(revisions, pk=identifiers["revision"])
+            plan = revision.plan
+        if plan.kind != "CONSOLIDATED":
+            perspective = "tactical" if plan.kind == "PDTI" else "strategy"
+    request.planning_perspective = perspective
+    if plan is not None:
+        return cycle_url(
+            plan.cycle, plan=plan, revision=revision, perspective=perspective, filters=request.GET
+        )
+    target = reverse(
+        "management:planning-tactical-list" if perspective == "tactical" else "management:planning-list"
+    )
+    query = urlencode(
+        {k: v for k, v in request.GET.items() if k in {"q", "cycle", "year", "state", "focus"} and v}
+    )
+    return target + ("?" + query if query else "")
 
 
 def visible(queryset, user, cycle):

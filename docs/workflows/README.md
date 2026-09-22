@@ -1,0 +1,14 @@
+# Platform workflows
+
+[Documentation index](../README.md) · [User stories](../architecture/user-stories.md) · [Data flow](../architecture/data-flow.md)
+
+Read governance before planning/work, then assurance and platform workflows relevant to your change. Existing numbered headings remain stable for cross-references.
+
+| Guide | Workflows |
+| --- | --- |
+| [Governance](governance.md) | 1. Catalogs/topology; 2. Guiding documents; 3. Objectives, risks, decisions; 4. Indicators/contracts; 5. Changes; 6. Continuity/suppliers |
+| [Planning and work](planning-and-work.md) | 13. PETI/PDTI; 14. Projects/tasks; execution authorization and management review |
+| [Compliance](compliance.md) | 8. Programs/baselines; 9. Campaigns/assessments; 10. Audits, findings, exceptions, reports |
+| [Publication, jobs, and integrations](publication-jobs-integrations.md) | 7. Publication; 11. Imports/exports/jobs; 12. GLPI synchronization/webhooks |
+
+Diagrams summarize behavior; services and constraints enforce it. Read permissions, unit scope, actor segregation, and revision preconditions alongside transitions. Logical dependency arrows need not be database foreign keys. Concurrency and immutable-record guarantees require PostgreSQL verification.

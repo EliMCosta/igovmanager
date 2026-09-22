@@ -24,7 +24,6 @@ from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
     has_action_capability,
-    is_access_administrator,
     permitted_unit_ids,
     scope_queryset,
 )
@@ -97,6 +96,11 @@ def organization(request: HttpRequest) -> HttpResponse:
         GovernanceBody.objects.select_related("unit", "chair").prefetch_related("members"),
         request.user,
     )
+    bodies = list(bodies)
+    for body in bodies:
+        body.can_edit = has_action_capability(
+            request.user, CapabilityCode.GOVERNANCE_MANAGE, "update", unit_id=str(body.unit_id or "")
+        )
     baseline_ids = scoped_programs(request.user).exclude(current_baseline=None).values("current_baseline_id")
     controls = (
         ProgramControl.objects.filter(baseline_id__in=baseline_ids)
@@ -111,7 +115,12 @@ def organization(request: HttpRequest) -> HttpResponse:
             "units": ordered_units,
             "bodies": bodies,
             "controls": controls,
-            "can_admin": is_access_administrator(request.user),
+            "can_edit_profile": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
+            ),
+            "can_administer_units": has_action_capability(
+                request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, "read", unit_id=""
+            ),
         },
     )
 
@@ -341,7 +350,9 @@ def decision_list(request: HttpRequest) -> HttpResponse:
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
     page = _page(request, queryset)
-    labels = {"open": gettext("open decisions"), "overdue": gettext("Open decisions won")}
+    for item in page:
+        item.can_edit = _can_edit_decision(request.user, item)
+    labels = {"open": gettext("open decisions"), "overdue": gettext("Overdue open decisions")}
     filters = list_filter_context(
         clear_url=reverse("management:decision-list"),
         total=page.paginator.count,
@@ -357,7 +368,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
                 "focus",
                 gettext("Focus"),
                 focus,
-                [("open", gettext("Open")), ("overdue", gettext("Opens won"))],
+                [("open", gettext("Open")), ("overdue", gettext("Overdue open decisions"))],
                 empty_label=gettext("Full History"),
             ),
             choice_filter(
@@ -396,7 +407,23 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
-    return render(request, "management/decision_detail.html", {"decision": decision})
+    from governance.services.planning_value import can_refer_decision
+
+    return render(
+        request,
+        "management/decision_detail.html",
+        {
+            "decision": decision,
+            "can_edit": _can_edit_decision(request.user, decision),
+            "can_propose_need": can_refer_decision(request.user, decision),
+        },
+    )
+
+
+def _can_edit_decision(user, decision):
+    return decision.status != DecisionStatus.IMPLEMENTED and has_action_capability(
+        user, CapabilityCode.GOVERNANCE_MANAGE, "update", unit_id=str(decision.unit_id)
+    )
 
 
 @capabilities_required(*GOVERNANCE_WRITE_ROLES)

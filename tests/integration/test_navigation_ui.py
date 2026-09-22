@@ -446,6 +446,46 @@ def test_planning_local_navigation_connects_cycles_and_objectives():
 
 
 @pytest.mark.parametrize(
+    ("route_name", "kwargs", "perspective", "current"),
+    [
+        ("planning-tactical-list", {}, "", "tactical-planning"),
+        ("planning-tactical-detail", {"plan_pk": uuid4()}, "", "tactical-planning"),
+        ("planning-cycle-edit", {"pk": uuid4()}, "tactical", "tactical-planning"),
+        ("planning-value-list", {"kind": "needs"}, "", "planning-value"),
+        ("planning-value-list", {"kind": "streams"}, "", "planning-value"),
+        ("planning-value-detail", {"kind": "needs", "pk": uuid4()}, "", "planning-value"),
+        ("planning-value-create", {"kind": "needs"}, "", "planning-value"),
+    ],
+)
+def test_tactical_navigation_keeps_plans_and_needs_in_the_tactical_workspace(
+    route_name, kwargs, perspective, current
+):
+    from core.module_access import ModuleAvailability
+
+    request = _request_for(f"management:{route_name}", kwargs=kwargs)
+    request.planning_perspective = perspective
+    request.module_availability = ModuleAvailability()
+    navigation = management_navigation_state(request)["local_navigation"]
+    links = navigation["primary"]
+    assert [link["url"] for link in links] == [
+        reverse("management:planning-tactical-list"),
+        reverse("management:planning-value-list", args=["needs"]),
+    ]
+    assert [link["key"] for link in links if link["active"]] == [current]
+    assert [link["key"] for link in links if link["mobile_current"]] == [current]
+    body = render_to_string("management/_local_navigation.html", {"navigation": navigation})
+    assert "Necessidades e valores" in body
+    assert "Objetivos estratégicos de TI" not in body
+    assert body.count('aria-current="page"') == 2  # Desktop and mobile each identify one destination.
+
+    for disabled in ("tactical-planning", "planning-cycles"):
+        availability = ModuleAvailability([disabled])
+        assert all(not availability.url_enabled(link["url"]) for link in links)
+        request.module_availability = availability
+        assert not management_navigation_state(request)["local_navigation"]["primary"]
+
+
+@pytest.mark.parametrize(
     ("route_name", "expected_links"),
     [
         (
@@ -484,6 +524,41 @@ def test_compliance_programs_expose_the_persistent_local_navigation():
 
     local = body.split('aria-label="Navegação de Conformidade"', 1)[1].split("</nav>", 1)[0]
     assert "Visão geral" not in local
+
+
+@pytest.mark.parametrize("route", ["test-revisions", "finding-disposition"])
+def test_compliance_review_forms_keep_local_selection_and_parent_breadcrumbs(route):
+    program = SimpleNamespace(pk=uuid4(), code="PRG-NAV")
+    baseline = SimpleNamespace(pk=uuid4(), revision=3, program=program, program_id=program.pk)
+    finding = SimpleNamespace(pk=uuid4(), title="Falha do controle")
+    test = SimpleNamespace(program_control=SimpleNamespace(baseline=baseline, baseline_id=baseline.pk))
+    body = _render_management_base(
+        "compliance:" + route,
+        kwargs={"pk": uuid4()},
+        extra={"test": test, "finding": finding},
+    )
+    label, destination = (
+        ("Programas", "compliance:program-list")
+        if route == "test-revisions"
+        else ("Resultados", "compliance:finding-list")
+    )
+    desktop = body.index('<div class="module-navigation-desktop">')
+    mobile = body.index('<details class="module-navigation-mobile">', desktop)
+    for navigation in (body[desktop:mobile], body[mobile : body.index("</details>", mobile)]):
+        assert navigation.count('aria-current="page"') == 1
+        assert f'class="active" aria-current="page" href="{reverse(destination)}">{label}</a>' in navigation
+    breadcrumbs = _breadcrumbs(body)
+    if route == "test-revisions":
+        assert f'href="{reverse("compliance:program-detail", args=[program.pk])}">PRG-NAV</a>' in breadcrumbs
+        assert (
+            f'href="{reverse("compliance:baseline-detail", args=[baseline.pk])}">Linha de base r3</a>'
+            in breadcrumbs
+        )
+    else:
+        assert (
+            f'href="{reverse("compliance:finding-detail", args=[finding.pk])}">Falha do controle</a>'
+            in breadcrumbs
+        )
 
 
 @pytest.mark.parametrize(

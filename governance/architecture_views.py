@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core.models import OrganizationUnit
 from core.permissions import has_action_capability
 from governance import models as m
 from governance.forms import StyledModelForm
@@ -40,33 +41,74 @@ def check_read(actor):
         raise PermissionDenied
 
 
+def action_units(actor, action):
+    units = service.related(actor, OrganizationUnit)
+    return units.filter(
+        pk__in=[
+            unit.pk
+            for unit in units
+            if has_action_capability(actor, service.CAP, action, unit_id=str(unit.pk))
+        ]
+    )
+
+
+def field_label(field):
+    # Default Django field names are lowercase and are not lazy translations.
+    labels = {
+        "unit": _("Unit"),
+        "owner": _("Owner"),
+        "visibility": _("Visibility"),
+        "kind": _("Relationship")
+        if field.model is m.ArchitectureRelation
+        else _("Type")
+        if field.model is m.ArchitectureTransition
+        else _("Domain"),
+        "parent": _("Parent architecture element"),
+        "guiding_revision": _("Guiding document revision"),
+        "source": _("Origin"),
+        "target": _("Destination"),
+        "code": _("Code"),
+        "beneficiaries": _("Beneficiaries"),
+        "inputs": _("Inputs"),
+        "outputs": _("Outputs"),
+        "next_review": _("Next review"),
+        "capability": _("Institutional capability"),
+        "resource": _("Catalog resource"),
+        "value_stream": _("Value stream"),
+        "decision": _("Decision"),
+        "objectives": _("Objectives"),
+        "state": _("Status"),
+        "scenario": _("Target scenario"),
+        "baseline": _("Architecture baseline"),
+        "plan_revision": _("Plan revision"),
+        "element": _("Architecture element"),
+        "action": _("Planning action"),
+        "release_stage": _("Accepted release stage"),
+        "change": _("Implemented change"),
+    }
+    return labels.get(field.name, _(field.verbose_name))
+
+
 def record_form(model, actor, *args, **kwargs):
     model_fields = service.editable_fields(model)
     if model is m.ArchitectureTransition:
         model_fields = [name for name in model_fields if name != "target_attributes"]
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=model_fields)
     form = form_class(*args, **kwargs)
-    for field in form.fields.values():
-        field.label = _(field.label)
+    for name, field in form.fields.items():
+        field.label = field_label(model._meta.get_field(name))
         if hasattr(field, "queryset"):
             field.queryset = service.related(actor, field.queryset.model)
-    labels = {
-        "kind": _("Domain"),
-        "parent": _("Parent architecture element"),
-        "guiding_revision": _("Guiding document revision"),
-        "source": _("Origin"),
-        "target": _("Destination"),
-        "description": _("Purpose and scope"),
-    }
-    for name, label in labels.items():
+    if "unit" in form.fields:
+        form.fields["unit"].queryset = action_units(
+            actor, "create" if form.instance._state.adding else "update"
+        )
+    if "description" in form.fields:
+        form.fields["description"].label = _("Purpose and scope")
+    for name in ("kind", "parent", "visibility"):
         if name in form.fields:
-            form.fields[name].label = label
-            if name in {"kind", "parent"}:
-                form.fields[name].help_text = ""
-                form.fields[name].description = ""
-    if "visibility" in form.fields:
-        form.fields["visibility"].help_text = ""
-        form.fields["visibility"].description = ""
+            form.fields[name].help_text = ""
+            form.fields[name].description = ""
     if model is m.ArchitectureElement:
         form.layout_sections = [
             {
@@ -110,7 +152,7 @@ def record_form(model, actor, *args, **kwargs):
             "classification",
             "authoritative_source",
         ):
-            label = m.ArchitectureElement._meta.get_field(name).verbose_name
+            label = field_label(m.ArchitectureElement._meta.get_field(name))
             form.fields[f"change_{name}"] = forms.BooleanField(
                 label=_("Change: %(field)s") % {"field": label},
                 required=False,
@@ -155,7 +197,11 @@ def workspace(request, kind="elements"):
             "resources": service.RESOURCES,
             "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
             "domains": m.ArchitectureElement.Kind.choices,
-            "can_create": kind != "snapshots" and has_action_capability(request.user, service.CAP, "create"),
+            "can_create": kind != "snapshots" and action_units(request.user, "create").exists(),
+            "can_read": has_action_capability(request.user, service.CAP, "read"),
+            "can_capture": action_units(request.user, "review").exists(),
+            "can_import": action_units(request.user, "import").exists(),
+            "can_export": service.can_export(request.user),
         },
     )
 
@@ -187,7 +233,11 @@ def edit(request, kind, pk=None):
             form.add_error(None, exc)
         else:
             return redirect(url(kind, item.pk))
-    return render(request, "management/form.html", {"title": title, "form": form, "cancel_url": url(kind)})
+    return render(
+        request,
+        "management/form.html",
+        {"title": title, "form": form, "item": item, "kind": kind, "cancel_url": url(kind, pk)},
+    )
 
 
 @login_required
@@ -210,7 +260,7 @@ def detail(request, kind, pk):
             )
         else:
             value = getattr(item, f"get_{name}_display")() if field.choices else value
-        fields.append((field.verbose_name, value))
+        fields.append((field_label(field), value))
     return render(
         request,
         "management/architecture_detail.html",
@@ -270,9 +320,10 @@ def command(request, operation, kind="elements", pk=None):
                 required=False,
             )
     elif operation == "capture":
-        fields["unit"] = forms.ModelChoiceField(
-            label=_("Unit"), queryset=service.related(request.user, m.OrganizationUnit)
-        )
+        units = action_units(request.user, "review")
+        if not units.exists():
+            raise PermissionDenied
+        fields["unit"] = forms.ModelChoiceField(label=_("Unit"), queryset=units)
         fields["title"] = forms.CharField(label=_("Baseline title"))
     else:
         raise Http404
@@ -298,7 +349,13 @@ def command(request, operation, kind="elements", pk=None):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": _("Record architecture evidence"), "cancel_url": url(kind, pk)},
+        {
+            "form": form,
+            "title": _("Record architecture evidence"),
+            "item": item,
+            "kind": kind,
+            "cancel_url": url("snapshots" if operation == "capture" else kind, pk),
+        },
     )
 
 
@@ -306,12 +363,7 @@ def command(request, operation, kind="elements", pk=None):
 def export(request):
     check_read(request.user)
     rows = service.visible(request.user, m.ArchitectureElement)
-    if any(
-        not has_action_capability(request.user, service.CAP, "export", unit_id=str(row.unit_id))
-        for row in rows
-    ):
-        raise PermissionDenied
-    if not has_action_capability(request.user, service.CAP, "export"):
+    if not service.can_export(request.user):
         raise PermissionDenied
     if request.GET.get("format") == "csv":
         output = io.StringIO()
@@ -345,11 +397,12 @@ def export(request):
 @login_required
 def import_records(request):
     check_read(request.user)
+    units = action_units(request.user, "import")
+    if not units.exists():
+        raise PermissionDenied
 
     class ImportForm(CommandForm):
-        unit = forms.ModelChoiceField(
-            label=_("Unit"), queryset=service.related(request.user, m.OrganizationUnit)
-        )
+        unit = forms.ModelChoiceField(label=_("Unit"), queryset=units)
         content = forms.CharField(
             label=_("CSV content"), widget=forms.Textarea, help_text=", ".join(service.CSV_FIELDS)
         )

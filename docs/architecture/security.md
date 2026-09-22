@@ -1,0 +1,39 @@
+# Security model
+
+[Architecture](README.md) · [Configuration](../reference/configuration.md) · [Integration contracts](../reference/integrations.md)
+
+## Trust boundaries
+
+Clients enter through a controlled HTTPS ingress and GovTIC Nginx. Only public snapshots may be cached; authenticated pages, API responses, health checks, and private files must not be exposed through public caching. Web and worker use a restricted PostgreSQL runtime role; deployment/restore uses the owner role separately. LDAP, GLPI, SMTP, release executors, telemetry collection, and backup storage are distinct external trust boundaries.
+
+The upstream proxy must sanitize forwarding headers and restrict direct ingress. `AUTH_TRUSTED_PROXY_CIDRS` governs authentication throttling's use of `X-Real-IP`; it does not configure Nginx real-IP restoration or authenticate `X-Forwarded-Proto`. See [ingress configuration](../operations/deployment.md#production-ingress-and-proxy-trust).
+
+## Identity, sessions, and authorization
+
+- LDAP identities bind a stable provider ID and immutable directory subject. Group mappings grant named global/unit roles; invalid mappings and incompatible assignments fail synchronization.
+- Emergency local superusers require individually enrolled TOTP. Bootstrap authorizes enrollment; enrollment/reset and consumed codes are controlled by [MFA services](../../core/mfa.py) and [authentication forms](../../core/forms.py). This is not a requirement imposed on every LDAP or ordinary role-based account.
+- Browser and ordinary REST API authentication use Django sessions. Unsafe API requests require CSRF validation; no bearer-token/JWT authentication is configured.
+- Capabilities, unit scope, module availability, and workflow participation jointly authorize actions. Read scope must not expand write scope. The active unit selector filters context; it does not grant authority. Global administration of settings does not automatically grant business workflow capabilities.
+- Submitter/reviewer segregation is enforced by domain services. Publication requires distinct editor/publisher actors; planning and assurance impose their own membership and decision preconditions.
+
+Sources: [permissions](../../core/permissions.py), [unit scope](../../core/unit_scope.py), [module access](../../core/module_access.py), [authentication](../../core/auth.py), [middleware](../../core/middleware.py). Coverage includes [API permissions](../../tests/security/test_permissions_api.py) and [security suites](../../tests/security).
+
+## Data protection and integrity
+
+Recoverable integration/MFA credentials use versioned Fernet envelopes and an independent ordered key ring. The first key encrypts new values; older keys remain necessary for existing records and retained backups until deliberately retired. `DJANGO_SECRET_KEY` is separate from the credential keys. See [key rotation](../reference/commands.md#credential-key-rotation).
+
+Private evidence, reports, and artifacts are stored outside public static storage and served through authorization-aware application endpoints. Preserve file validation, scope checks, size limits, and artifact hash checks when adding upload/download paths. Neither a UUID nor a hidden navigation item authorizes access.
+
+Audit events form a SHA-256 chain. PostgreSQL triggers/permissions protect audit and other immutable records; approved revisions and public snapshots retain their own domain protections. `verify_audit` detects chain inconsistencies, and backup manifests retain audit checkpoints. SQLite does not reproduce these database guarantees. A hash chain is not protection against an unrestricted database administrator rewriting the entire database; restricted runtime credentials and independently retained recovery evidence remain important.
+
+Telemetry removes free-form payloads and sensitive fields; correlate request/trace/job identifiers rather than expanding production logs to include secrets or institutional documents. Backups contain database, private files, and recovery configuration, so access and key custody must match their sensitivity.
+
+## External input and failure handling
+
+GLPI and release destinations use configured origin allowlists, URL/DNS validation, and explicit private-network exceptions. TLS verification and readable custom CA files are required where configured. Incoming signed callbacks validate exact request bytes and freshness; their protocols differ. Queue handlers must tolerate retries, and authorization belongs in services as well as HTTP views.
+
+Production startup checks configuration, database privileges, pending migrations, storage access, and telemetry requirements. Failed restore/upgrade leaves maintenance active instead of reopening partially replaced state. See [recovery](../operations/backup-recovery.md) and [production checks](../../core/management/commands/production_check.py).
+
+## Responding to suspected compromise
+
+Restrict ingress and preserve audit, restricted logs, image identity, and recovery manifests. Record affected identities, integrations, data, and timeframe; use the organization's incident channel without putting secrets in repository issues. Rotate affected credentials using the corresponding runbook, invalidate compromised sessions, and validate integrity and recovery before reopening service. Dependency scans and static analysis are described in [testing](../development/testing.md); their results do not prove the absence of vulnerabilities.

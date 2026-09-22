@@ -26,11 +26,13 @@
       </details>
     {% endif %}
     {% if workflow.can_decide and approve_url %}
+      {% if workflow.can_approve != False %}
       <form method="post" action="{{ approve_url }}">
         {% csrf_token %}
         {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
         <button class="ui-button ui-button-small ui-button-primary" data-confirm="{% translate "Do you confirm the approval of this item?" %}">{{ approve_label|default:_("Approve") }}</button>
       </form>
+      {% endif %}
       {% if return_url %}
         <details class="workflow-action">
           <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Return" %}</summary>

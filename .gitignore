@@ -21,3 +21,4 @@ locale/**/*.mo
 /performance-results/
 
 /artifacts/tests/
+/artifacts/reviews/

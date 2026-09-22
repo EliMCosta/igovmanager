@@ -1,5 +1,9 @@
 # Architecture decision records
 
+[Documentation index](../README.md) · [Architecture](../architecture/README.md)
+
+Read 0001 for system shape, then 0002–0004 for queue, topology, and publication decisions.
+
 | ADR | Status | Decision |
 | --- | --- | --- |
 | [0001](0001-modular-django-postgresql-monolith.md) | Accepted | Modular Django monolith with PostgreSQL. |

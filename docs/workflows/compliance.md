@@ -1,0 +1,203 @@
+# Compliance workflows
+
+[Workflow index](README.md) · [Documentation index](../README.md)
+
+## 8. Compliance programs and baselines
+
+Unit programs inherit the institutional baseline, define RASCI, and activate through authorized program management. Source changes are detected on read.
+
+Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment.
+
+Staleness is calculated on read without a timer. Auditors do not operate compliance. A program permits only one DRAFT revision.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartB(("SCF catalog<br/>available"))
+  TaskB1["Create institutional<br/>or unit program"]:::user
+  TaskB2["Create draft<br/>baseline revision"]:::user
+  GwB{"Unit<br/>program?"}
+  TaskB3["Adopt ACTIVE institutional baseline<br/>from the same SCF version"]:::user
+  TaskB4["Include approved requirements<br/>and DSR controls"]:::user
+  TaskB5["Recalculate effective controls,<br/>origins, MCR, and inheritance"]:::svc
+  TaskB6["Mode, owner, RASCI,<br/>maturity, cadence, and links"]:::user
+  GwB2{"Prerequisites<br/>satisfied?"}
+  TaskB7["Report missing requirements<br/>and keep DRAFT"]:::svc
+  TaskB8["Activate, replace revision,<br/>and record hash"]:::user
+  EndB(("Program ACTIVE"))
+  StoreB[("GovTIC<br/>baseline and hash")]:::store
+
+  StartB --> TaskB1 --> TaskB2 --> GwB
+  GwB -->|"Yes"| TaskB3 --> TaskB4
+  GwB -->|"No"| TaskB4
+  TaskB4 --> TaskB5 --> TaskB6 --> GwB2
+  TaskB5 --- StoreB
+  GwB2 -->|"Yes"| TaskB8 --> EndB
+  GwB2 -->|"No"| TaskB7 -->|"Correct"| TaskB6
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+
+  StartB2(("Open unit<br/>program"))
+  GwOut{"Source baseline<br/>changed?"}
+  TaskOut["Flag pending<br/>adoption"]:::svc
+  EndOut(("New revision<br/>required"))
+  TaskSnapB["View scope and<br/>immutable snapshot"]:::user
+  EndSnap(("Data available"))
+
+  StartB2 --> GwOut
+  GwOut -->|"Yes"| TaskOut --> EndOut
+  GwOut -->|"No"| TaskSnapB --> EndSnap
+```
+
+
+## 9. Control campaigns and assessments
+
+Program managers select controls, the first line executes, and the second line returns or approves. Campaigns complete when all assessments are APPROVED.
+
+A designated reviewer is optional; otherwise any scoped second-line reviewer other than the executor can decide. CONFORME/PARCIAL require evidence; NÃO CONFORME can submit without evidence, while N/A requires justification. CONFORME requires all existing tests to pass at submission and approval.
+
+Campaign cancellation and daily recurrence through next_due are supported. Reviewer reassignment after campaign start is not supported. Stored status codes retain their historical spelling.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartA(("ACTIVE baseline<br/>and defined period"))
+  TaskA1["Start campaign, select<br/>controls and optional reviewer"]:::user
+  TaskA2["Filter exception/owner/LOCAL,<br/>snapshot, tests, and notify"]:::svc
+  TaskA3["Record result,<br/>maturity, and tests"]:::user
+  TaskA4["Attach file or<br/>link evidence"]:::user
+  GwA1{"Submission complete?"}
+  TaskA5["Submit and freeze<br/>tests and evidence"]:::user
+  GwA2{"Reviewer differs<br/>from executor?"}
+  TaskA6["Reject review;<br/>keep SUBMETIDA"]:::svc
+  EndBloq(("Another scoped<br/>reviewer required"))
+  GwA3{"Decision"}
+  TaskA7["Return with reason"]:::user
+  TaskA8["Approve assessment"]:::user
+  TaskA9["Freeze, set next date, and create<br/>finding if PARCIAL or NÃO CONFORME"]:::svc
+  GwA4{"All APPROVED?"}
+  EndCamp(("Campaign COMPLETED"))
+  EndAval(("Assessment completed;<br/>campaign continues"))
+  StoreA[("GovTIC<br/>control snapshot")]:::store
+
+  StartA --> TaskA1 --> TaskA2 --> TaskA3 --> TaskA4 --> GwA1
+  TaskA2 --- StoreA
+  GwA1 -->|"No"| TaskA3
+  GwA1 -->|"Yes"| TaskA5 --> GwA2
+  GwA2 -->|"No"| TaskA6 --> EndBloq
+  GwA2 -->|"Yes"| GwA3
+  GwA3 -->|"Return"| TaskA7 -->|"RETURNED"| TaskA3
+  GwA3 -->|"Approve"| TaskA8 --> TaskA9 --> GwA4
+  GwA4 -->|"Yes"| EndCamp
+  GwA4 -->|"No"| EndAval
+```
+
+
+## 10. External audits, diligences, findings, exceptions, and reports
+
+Diligences and external reports progress independently. Findings support coordination triage and formal responses separately from corrective actions. Actors include first-line owners, second-line reviewers, finding coordinators, local/global managers, and the worker.
+
+Compliance and risk management are distinct, integrated responsibilities; see the [SCF GRC fundamentals](https://securecontrolsframework.com/grc-fundamentals). Compliance identifies obligations, assesses controls, records findings, and verifies correction. Every finding creates or links at least one central risk. Findings preserve the source assessment and have no completion/closure lifecycle. Likelihood, impact, treatment, acceptance, and residual-risk monitoring belong to risk management.
+
+Risk creation/linking is transactional and scope-authorized. Linking notifies the risk owner without automatically changing the risk assessment. Control assessments complete within campaigns; later assessments record evolution without replacing historical findings. Risk acceptance neither makes a control compliant nor waives MCR. Finding actions document compliance correction; risk treatment plans remain in the risk register.
+
+External reports need not wait for diligence closure. Third-line auditors read audit/jobs but do not operate compliance. Engagements may close after diligences and formal responses are handled without closing findings. Old finding lifecycle records remain immutable history.
+
+Exceptions never suspend MCR: alternative implementations remain subject to assessment. Historical MCR exceptions must not remove controls from campaigns or dashboard results. Generated reports are asynchronous and immutable when ready.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  StartEng(("External audit<br/>started"))
+  TaskEng["Record company,<br/>scope, and schedule"]:::user
+  StartDil(("Diligence received"))
+  TaskDil["Link request, owner,<br/>deadline, and documents"]:::user
+  TaskDilR["Respond, attach evidence,<br/>or request extension"]:::user
+  TaskDilV["Review, send, and<br/>record protocol"]:::user
+  EndDil(("Diligence RESPONDED<br/>or CLOSED"))
+  StartRep(("External report<br/>received"))
+  TaskRep["Link to audit,<br/>hash, and individualize findings"]:::user
+  EndRep(("Findings recorded"))
+  TimerAud{{"Diligence or<br/>response deadline"}}:::timer
+  TaskEsc["Notify owner and escalate<br/>to second line if overdue"]:::svc
+  EndEsc(("Alert sent"))
+  StoreAud[("GovTIC")]:::store
+
+  StartEng --> TaskEng --> StartDil
+  StartDil --> TaskDil --> TaskDilR --> TaskDilV --> EndDil
+  StartRep --> TaskRep --> EndRep
+  TimerAud --> TaskEsc --> EndEsc
+  TaskEsc --- StoreAud
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  Assessment["Complete control assessment<br/>within the cycle or campaign"]:::user
+  Finding["Preserve finding and<br/>source assessment"]:::user
+  RiskLink["Create or link risks<br/>in the central register"]:::user
+  RiskFlow["Risk management: assess exposure,<br/>define response and treatment,<br/>monitor residual risk"]:::user
+  NextAssessment["Reassess the control<br/>in another cycle or campaign"]:::user
+  Response["Review and send response<br/>to the external auditor"]:::user
+  Assessment --> Finding --> RiskLink --> RiskFlow --> NextAssessment
+  NextAssessment -->|"New result; history preserved"| Assessment
+  Finding -->|"External finding"| Response
+
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  StartE(("Inherited DSR control<br/>requests exception"))
+  TaskE1["Justification, compensating<br/>controls, and validity"]:::user
+  GwE{"Decision-maker differs<br/>from requester?"}
+  TaskE2["Decide exception"]:::user
+  EndEbloq(("Denied; remains<br/>REQUESTED"))
+  GwE2{"Approved?"}
+  EndErej(("REJECTED"))
+  TaskE3["Exclude from campaigns<br/>until expiration"]:::svc
+  TimerE{{"Validity expired"}}:::timer
+  TaskE4["Mark EXPIRED and<br/>require assessment again"]:::svc
+  EndE(("Control reactivated"))
+
+  StartE --> TaskE1 --> GwE
+  GwE -->|"No"| EndEbloq
+  GwE -->|"Yes"| TaskE2 --> GwE2
+  GwE2 -->|"No"| EndErej
+  GwE2 -->|"Yes"| TaskE3 --> TimerE --> TaskE4 --> EndE
+```
+
+```mermaid
+flowchart TB
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef err fill:#ffebee,stroke:#c62828,stroke-width:3px
+
+  StartRel(("Report requested"))
+  TaskRel["Generate PDF/CSV<br/>asynchronously"]:::svc
+  GwRel{"Completed?"}
+  TaskRelOk["File, hash, READY"]:::svc
+  EndRel(("Immutable"))
+  EndRelF(("FAILED")):::err
+
+  StartRel --> TaskRel --> GwRel
+  GwRel -->|"Yes"| TaskRelOk --> EndRel
+  GwRel -->|"No"| EndRelF
+```

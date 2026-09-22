@@ -441,9 +441,12 @@ def refer(request, kind, pk):
 
 @login_required
 def profile(request, pk):
+    from governance.services.planning_workspace import planning_form_return_url
+
     if not request.user.is_superuser:
         raise PermissionDenied
     template = get_object_or_404(m.PlanningTemplate, pk=pk)
+    return_url = planning_form_return_url(request, template=template)
     form_class = forms.modelform_factory(
         m.PlanningTemplate,
         form=StyledModelForm,
@@ -463,13 +466,13 @@ def profile(request, pk):
 
         template = form.save()
         record_transition(template, request.user, "PLANNING_PROFILE_UPDATED")
-        return redirect("management:planning-list")
+        return redirect(return_url)
     return render(
         request,
         "management/form.html",
         {
             "title": _("Planning evidence requirements"),
             "form": form,
-            "cancel_url": reverse("management:planning-list"),
+            "cancel_url": return_url,
         },
     )

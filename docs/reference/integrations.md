@@ -1,0 +1,79 @@
+# Integration contracts
+
+[Reference index](README.md) · [Configuration](configuration.md) · [Platform workflows](../workflows/publication-jobs-integrations.md)
+
+## LDAP identity and roles
+
+Configure URI, bind credentials, user/group search bases and filters, a stable `LDAP_PROVIDER_ID`, and immutable `LDAP_SUBJECT_ATTRIBUTE` (`entryUUID` for OpenLDAP or `objectGUID` for Active Directory). Production requires verified LDAPS or StartTLS; StartTLS protects both service and user-password binds. See [authentication implementation](../../core/auth.py).
+
+`LDAP_GROUP_ROLE_MAP` maps normalized full group DNs to roles. A string grants a global role; an object adds an existing unit; lists grant multiple mappings:
+
+```json
+{
+  "cn=govtic-viewers,ou=groups,dc=example,dc=gov": "VIEWER",
+  "cn=govtic-architects,ou=groups,dc=example,dc=gov": {
+    "role": "SERVICE_ARCHITECT", "unit": "TIC"
+  }
+}
+```
+
+Use either inline JSON or `LDAP_GROUP_ROLE_MAP_FILE`, never both. File paths must exist inside the process/container; a host path is not automatically mounted. Unknown roles, duplicate normalized DNs, nonexistent units, and incompatible assignments fail synchronization. Provision referenced units before login. Validate with [disposable personas](../development/acceptance.md); emergency recovery uses [bootstrap_admin](commands.md#emergency-administrator).
+
+## GLPI outbound synchronization
+
+Connections store the GLPI endpoint/version and encrypted credentials in application records. Provision allowed HTTPS origins with `GLPI_ALLOWED_ORIGINS`; private destinations also need explicit private-origin authorization. These lists permit destinations, not user access. `GLPI_CA_BUNDLE` supplies a readable custom CA; the production mount is provided by `compose.glpi-ca.yml`.
+
+GLPI 10/11 adapters, mappings, subscription configuration, and reconciliation live in [clients](../../integrations/glpi.py), [synchronization](../../integrations/sync.py), and [models](../../integrations/models.py). Per-connection credentials and synchronization policy are managed through authorized integration settings. Limits bound response size, pages, items, and elapsed time. Compare local/remote baselines before resolving conflicts; successful dispatch does not guarantee a completed synchronization. Keep the worker active and inspect attempts/dead jobs.
+
+## GLPI incoming webhooks
+
+POST exact JSON bytes to either:
+
+- `/api/v1/integrations/glpi/<connection_id>/webhook`
+- `/api/v1/integrations/glpi/<connection_id>/webhooks/<subscription_id>`
+
+These routes have no trailing slash and do not provide a GET challenge. They authenticate with the enabled subscription secret, or the connection webhook secret for the connection route.
+
+| Header | Contract |
+| --- | --- |
+| `X-GLPI-Timestamp` | Unix seconds; absolute clock difference must be at most 300 seconds. |
+| `X-GLPI-Signature` | Hex HMAC-SHA256 of **exact body bytes followed by timestamp bytes**; optional `sha256=` prefix. |
+| `X-GLPI-Delivery` | Optional identifier limited to 255 characters; not the authoritative deduplication key. |
+
+```python
+import hashlib
+import hmac
+
+def glpi_signature(secret, body, timestamp):
+    return "sha256=" + hmac.new(
+        secret.encode(), body + timestamp.encode(), hashlib.sha256
+    ).hexdigest()
+```
+
+The payload must be a JSON object. Its signed `itemtype` must be supported, or an enabled subscription supplies the configured type; conflicts are rejected. Unsigned item-type overrides in query parameters/headers are rejected. Deduplication uses the connection, subscription context, and hash of signed content, so retrying with a new timestamp changes the deduplication identity.
+
+HTTP 202 returns `{"accepted": true, "duplicate": false}` (or `true` for duplicates). A new delivery and its durable job are created transactionally. Invalid shape/routing returns 400, invalid/expired signature 401, and unavailable connection/subscription 404. Keep clocks synchronized and verify processing after acceptance. Source: [webhook view](../../integrations/views.py), [webhook coverage](../../tests/integration/test_webhook_glpi.py).
+
+## Release executors and callbacks
+
+Release automation uses separately provisioned executor records/secrets and the `RELEASE_ALLOWED_ORIGINS`, `RELEASE_ALLOWED_PRIVATE_ORIGINS`, and `RELEASE_CALLBACK_BASE_URL` settings. These settings are not forwarded by the stock production Compose environment: an installation using this feature needs its own reviewed environment overlay. Do not assume that merely adding host variables configures a container.
+
+Dispatch sends a signed payload to the executor. Callbacks use `/integrations/releases/<execution_id>/callback/`; artifact GET uses `/integrations/releases/<execution_id>/artifacts/<version_id>/`. These routes have trailing slashes and are outside the ordinary session API.
+
+| Header | Contract |
+| --- | --- |
+| `X-GovTIC-Timestamp` | Unix seconds, 300-second tolerance. |
+| `X-GovTIC-Signature` | `sha256=` plus HMAC-SHA256 of **timestamp + `.` + exact body**. Artifact GET uses the URL path as body. |
+
+```python
+def release_signature(secret, body, timestamp):
+    return "sha256=" + hmac.new(
+        secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256
+    ).hexdigest()
+```
+
+Use the callback schema in [release transport](../../integrations/release_transport.py), including execution/state and item preconditions. Callback digest and state validation govern replay handling; do not transfer GLPI assumptions to this protocol. Artifact access requires an active execution, membership in its payload, a valid signature, authorized source, and verified artifact integrity. See [release coverage](../../tests/integration/test_releases.py).
+
+## Mail, telemetry, and backup services
+
+SMTP delivery uses configured TLS, credentials, and bounded timeout; the local console backend is not production delivery. OTLP requires verified HTTPS and privacy-filtered signals; configure collection and alerts using [observability](../operations/observability.md). Restic talks to external HTTPS RustFS using separate repository credentials; see [backup/recovery](../operations/backup-recovery.md). Use acceptance Mailpit/RustFS only for disposable fixtures.

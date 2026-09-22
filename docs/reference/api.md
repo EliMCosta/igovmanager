@@ -1,0 +1,82 @@
+# API usage
+
+[Reference index](README.md) · [Integration protocols](integrations.md)
+
+## Discovery and versioning
+
+The ordinary REST API is rooted at `/api/v1/`. After authentication, its collection index provides registered resource links; `/api/v1/schema/` provides OpenAPI and `/api/v1/docs/` provides Swagger. Follow discovery and schema rather than constructing URLs from translated navigation labels. UI and API hierarchies are not always identical.
+
+Routes are mounted from [API registration](../../config/api_urls.py), [governance resources](../../governance/api_urls.py), [work resources](../../work/api_urls.py), [compliance resources](../../compliance/api_urls.py), and [integrations](../../integrations/urls.py). Collections use trailing slashes; signed GLPI callbacks are separate routes. Fixed URLs remain English in all locales.
+
+Generate a schema without production configuration:
+
+```bash
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py spectacular \
+  --validate --file /tmp/govtic-openapi.yaml
+```
+
+Keep generated schema files outside versioned documentation. Treat changes to paths, fields, actions, and error semantics as API changes even when the `/v1/` prefix remains unchanged. Coordinate consumers through the [release procedure](../operations/releases.md).
+
+Current verification limitation (2026-09-22): the authenticated schema endpoint returned HTTP 500 for a freshly enrolled local administrator because an `InstitutionalObjective` queryset was filtered by nonexistent `unit_id`. Command-line generation above succeeded. Use the generated file for inspection until the application defect is repaired; loading the Swagger page alone does not prove that it can load its schema. See [troubleshooting](../operations/troubleshooting.md#test-infrastructure).
+
+## Authentication and CSRF
+
+REST uses `SessionAuthentication` with authenticated access by default. There is no configured API-key, bearer-token, or JWT login. Sign in through `/account/login/`; emergency local superusers must first complete individual MFA enrollment and thereafter submit their TOTP code. An authenticated session awaiting required MFA is not sufficient.
+
+For browser code on the same origin, use the session cookie and obtain a current CSRF token from `/account/csrf/`. Session cookies are HTTP-only. Refresh the CSRF token after login because authentication rotates it. Send `X-CSRFToken` for POST, PUT, PATCH, and DELETE, with same-origin credentials and the expected Origin/Referer under HTTPS. Do not disable CSRF or place session cookies in shared scripts.
+
+These examples run in the browser console after login, against records the current user may access:
+
+```javascript
+const response = await fetch('/api/v1/tasks/?page=1', {
+  credentials: 'same-origin',
+  headers: {Accept: 'application/json', 'Accept-Language': 'en'},
+});
+if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+const page = await response.json();
+console.log(page.count, page.results);
+```
+
+For a permitted update, copy a writable field/action from the generated schema and use a disposable record:
+
+```javascript
+async function updateRecord(resourceUrl, changes) {
+  const csrfResponse = await fetch('/account/csrf/', {credentials: 'same-origin'});
+  if (!csrfResponse.ok) throw new Error(`CSRF request failed: ${csrfResponse.status}`);
+  const {token} = await csrfResponse.json();
+  return fetch(resourceUrl, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': token},
+    body: JSON.stringify(changes),
+  });
+}
+```
+
+Domain transitions may require dedicated actions rather than PATCH. Inspect the response status and body; an HTTP response from `fetch` is not automatically a success. Use separate signed [integration contracts](integrations.md) for machine callbacks instead of inventing a session-authentication bypass.
+
+## Scope, pagination, and payloads
+
+Authenticated users see only records allowed by capabilities, organizational scope, module availability, and domain participation. A list may be empty without granting detail/write authority. Cross-record references are validated against the caller's scope. An administrator of settings is not necessarily a business-domain approver.
+
+Standard list endpoints use page-number pagination with a configured page size of 50:
+
+```json
+{"count": 0, "next": null, "previous": null, "results": []}
+```
+
+Follow `next` until null; individual custom actions can return different response types. Filtering, sorting, writable fields, enums, action bodies, file uploads, and optimistic state preconditions are endpoint-specific and defined by the schema and service. Do not assume a universal `page_size`, search, or ordering override. Download filenames come from response headers.
+
+## Errors and retries
+
+The common DRF exception handler wraps most API errors:
+
+```json
+{"error": {"status": 400, "detail": {"field": ["Validation message"]}, "request_id": "request identifier"}}
+```
+
+`detail` may be an object or list. Validation normally returns 400; authentication/CSRF/capability failures generally return 403 with session authentication; inaccessible or missing records can return 404; protected deletion returns 409. Module-disabled exceptions return a direct `{"detail": "..."}` response. Middleware responses, explicit custom responses, health endpoints, and signed callbacks do not necessarily use the wrapper. Localized messages are for display, not reliable machine error codes.
+
+Retry safe reads after transient transport failures with a bounded delay. Do not blindly replay mutations or invent an `Idempotency-Key` header: no universal REST idempotency contract exists. Check the action's state/idempotency rules or reconcile its outcome first. A queued request is accepted work, not completed processing; use the returned resource/status and relevant workflow.
+
+Sources: [REST settings](../../config/settings.py), [exception handler](../../core/api.py), [CSRF endpoint](../../core/views.py), [API hierarchy coverage](../../tests/integration/test_api_hierarchy.py), [schema coverage](../../tests/integration/test_api_schema.py).

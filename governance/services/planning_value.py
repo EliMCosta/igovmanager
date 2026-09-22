@@ -318,6 +318,20 @@ def adopt_demand(actor, demand, campaign, code):
     return need
 
 
+def can_refer_decision(actor, decision):
+    """Match the decision referral's source, existing-need and creation checks."""
+    if not related(actor, m.GovernanceDecision).filter(pk=decision.pk).exists():
+        return False
+    if visible_demands(actor).filter(source_decision=decision).exists():
+        return True
+    if m.PlanningDemand.objects.filter(source_decision=decision).exists():
+        return False
+    return any(
+        has_action_capability(actor, capability, "create", unit_id=str(decision.unit_id))
+        for capability in (CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE)
+    )
+
+
 @transaction.atomic
 def refer_source(actor, kind, pk):
     from compliance.models import ComplianceFinding

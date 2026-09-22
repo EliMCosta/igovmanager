@@ -81,6 +81,8 @@ def test_management_forms_keep_useful_guidance_without_repeating_labels() -> Non
     form_classes = [*StyledModelForm.__subclasses__(), ImportUploadForm]
 
     for form_class in form_classes:
+        if issubclass(form_class, forms.ModelForm) and form_class._meta.model is None:
+            continue  # Abstract form bases may be imported by other modules in the suite.
         form = form_class()
         layout = form_layout(form)
         fields = [field.name for section in layout["sections"] for field in section["fields"]]

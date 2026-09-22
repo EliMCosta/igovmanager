@@ -1,0 +1,102 @@
+# Planning and work workflows
+
+[Workflow index](README.md) · [Documentation index](../README.md)
+
+## 13. PETI/PDTI planning
+
+Planning uses a common versioned foundation, strategic alignment, consolidated or separate plans, three formal gates, snapshot publication, and periodic monitoring. Actors are planning managers, authorized unit contributors, governing-body recorders, monitoring owners, editors, and publishers.
+
+Return, rejection, merging, and manual ranking changes require audited justification. Decision recorders must hold governance.planning.approve, belong to the selected body, and differ from the submitter. Minutes PDF and URL are mutually exclusive alternatives.
+
+ICT objectives derive from selected institutional objective revisions and describe each contribution. Goals link to ICT objectives; actions link to goals and accepted needs with a shared institutional objective. Approval freezes institutional document → institutional objective → ICT objective → goal → action → need. Formal plan performance is monitored at ICT objective level.
+
+New institutional revisions preserve approved plans but flag updates and block new submissions based on superseded sources. Annual revision remaps stable objective identities to current sources. Public PDFs contain only PUBLIC items and visible omission markers.
+
+Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; PETI changes invalidate PETI and PDTI; PDTI-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef job fill:#fff,stroke:#222,stroke-width:3px
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartP(("Create consolidated<br/>or separate-plan cycle"))
+  TaskPrep["Select current institutional plans<br/>and objectives; prepare<br/>the work plan"]:::user
+  Gate1{"Gate 1"}
+  TaskNeeds["Collect needs, link objectives,<br/>triage, and score 0–5"]:::user
+  TaskRank["Consolidate inventory<br/>with weights totaling 100%"]:::svc
+  Gate2{"Gate 2"}
+  TaskPlan["Derive ICT objectives,<br/>goals, actions, and resources"]:::user
+  GatePETI{"Separate plans?"}
+  TaskPETI["Approve PETI"]:::user
+  TaskPDTI["Link goals, actions,<br/>and needs; approve PDTI"]:::user
+  TaskCon["Approve consolidated<br/>draft"]:::user
+  TaskFreeze["Freeze snapshots and<br/>SHA-256; replace previous revision"]:::svc
+  JobPDF[["Generate internal<br/>and public PDFs"]]:::job
+  EndP(("Plan approved"))
+  StoreP[("GovTIC<br/>immutable lineage and decisions")]:::store
+
+  StartP --> TaskPrep --> Gate1
+  Gate1 -->|"Return"| TaskPrep
+  Gate1 -->|"Approve"| TaskNeeds --> TaskRank --> Gate2
+  Gate2 -->|"Return"| TaskNeeds
+  Gate2 -->|"Approve"| TaskPlan --> GatePETI
+  GatePETI -->|"Yes"| TaskPETI --> TaskPDTI --> TaskFreeze
+  GatePETI -->|"No"| TaskCon --> TaskFreeze
+  TaskFreeze --> JobPDF --> EndP
+  TaskFreeze --- StoreP
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  StartPub(("Public PDF ready")) --> Edit["Editor prepares and submits<br/>without changing the plan"]:::user
+  Edit --> Pub["Different publisher approves"]:::user --> Portal(("Portal /planning/"))
+
+  Timer{{"Monthly to annual period"}}:::timer --> Update["Owners update<br/>actions, goals, budget, and risks"]:::user
+  Update --> Close["Coordination closes<br/>period snapshot"]:::user
+  Close --> Review{"Committee decides"}
+  Review -->|"Return"| Update
+  Review -->|"Approve"| Official["Official dashboard uses<br/>latest approved report"]:::svc
+```
+
+
+## 14. Projects and tasks
+
+Project managers, executors, eligible pool users, and source modules organize work. Task states are TODO, IN_PROGRESS, WAITING, BLOCKED, DONE, and CANCELLED; transitions depend on source, current state, and permissions.
+
+Project tasks respect dates, membership, and execution unit. Projects cannot close with open tasks. Comments, checklists, followers, attachments, and history support execution; formal decisions remain in the source domain. Derived assignments update only adapter-authorized fields, and source resolution determines task closure.
+
+PlanningActionProjectLink connects planning actions and projects without altering approved snapshots. Sources: [services](../../work/services.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py). Related stories are HU-06 and HU-07 in [user stories](../architecture/user-stories.md).
+
+```mermaid
+flowchart TB
+    Start[Work demand] --> Origin{Source}
+    Origin -->|Manual| Create[Create personal or project task]
+    Origin -->|Module or operation| Reconcile[Reconcile by source key]
+    Create --> Target{Assignment}
+    Reconcile --> Target
+    Target -->|Person| Assigned[Assigned owner]
+    Target -->|Role or capability| Pool[Task pool for eligible users]
+    Pool --> Claim[Claim task with scope validation]
+    Claim --> Assigned
+    Assigned --> Execute[Execute and record collaboration]
+    Execute --> Managed{Managed by source?}
+    Managed -->|No| Close[Complete or cancel according to rules]
+    Managed -->|Yes| Source[Resolve in source module]
+    Source --> Sync[Reconciliation updates task]
+    Close --> History[Preserve events and history]
+    Sync --> History
+```
+
+## Execution authorization and management review
+
+A new project task execution checks project activation and planning coverage through `require_project`. A linked planning action must be within its execution dates and covered by an approved/current plan or a valid explicit urgent authorization matching the action definition. `legacy_unplanned` is an explicit exception for historical projects; it is not the normal onboarding path. Personal tasks and already-started execution have separate conditions in the task service.
+
+Planning management commitments connect actions to assurance baselines and continuity plans. Management reviews record period evidence and improvements without modifying approved planning snapshots. Improvements and later proposals preserve links back to the review and originating revision. Services enforce role/scope, decision segregation, and record-state rules; generic task completion cannot substitute for a formal decision.
+
+Sources: [planning execution](../../governance/services/pdca.py), [task transitions](../../work/services.py), [PDCA coverage](../../tests/integration/test_pdca.py).

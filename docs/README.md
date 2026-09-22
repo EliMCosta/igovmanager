@@ -1,28 +1,38 @@
-# GovTIC documentation
+# GovTIC technical documentation
 
-GovTIC is a Django ICT governance application covering portfolios, contracts, institutional documents, planning, risks, compliance, projects, and tasks, with a public portal, authenticated API, and GLPI synchronization.
+GovTIC is a Django platform for ICT governance, planning, assurance, portfolios, and execution. These guides describe the current repository for developers, integrators, and operators. English is canonical; the application also provides translated interfaces.
 
-## Guides
+## Start here
 
-- [User stories](user-stories.md): actors, goals, acceptance criteria, and code/test references.
-- [Architecture](architecture.md): components, domains, interfaces, security, and current limits.
-- [Data model](data-model.md): entities, relationships, ER diagrams, and integrity rules.
-- [Data flow](data-flow.md): inputs, transformations, persistence, outputs, and asynchronous processing.
-- [Platform workflows](workflows.md): Mermaid diagrams of business lifecycles, including planning and work.
-- [Development and testing](development.md): environment setup, local execution, and quality checks.
-- [Operations](operations.md): deployment, configuration, authentication, monitoring, backup, and recovery.
-- [Architecture decisions](adr/README.md): accepted ADRs.
+| Task | Reading order |
+| --- | --- |
+| Run and change the application | [Local setup](development/setup.md) → [Architecture](architecture/README.md) → [Contributing](development/contributing.md) → [Testing](development/testing.md) |
+| Understand the domain | [Glossary](architecture/glossary.md) → [User stories](architecture/user-stories.md) → [Data model](architecture/data-model.md) → [Workflows](workflows/README.md) |
+| Integrate a system | [API usage](reference/api.md) → [Integration contracts](reference/integrations.md) → [Configuration](reference/configuration.md) |
+| Deploy and operate | [Operations](operations/README.md) → [Deployment](operations/deployment.md) → [Observability](operations/observability.md) → [Backup and recovery](operations/backup-recovery.md) |
 
-Start with stories, architecture, data model, and data flow; consult workflows for detailed transitions. Development and operations cover execution and maintenance.
+## Sections
 
-These guides describe the repository implementation. Referenced models, migrations, services, permissions, and tests provide supporting evidence. Detailed API documentation is generated from code at authenticated `/api/v1/schema/` and `/api/v1/docs/`.
+- [Architecture](architecture/README.md): components, data, security, terminology, and requirements traceability.
+- [Workflows](workflows/README.md): business lifecycles and asynchronous processing.
+- [Development](development/README.md): setup, acceptance fixtures, frontend, testing, and contribution conventions.
+- [Reference](reference/README.md): configuration, API, integration protocols, and administrative commands.
+- [Operations](operations/README.md): deployment, monitoring, recovery, releases, and troubleshooting.
+- [Architecture decisions](adr/README.md): numbered decisions and their consequences.
+- [Archive](archive/README.md): historical proposals, excluded from current implementation guidance.
 
-## Maintenance conventions
+## Keeping documentation accurate
 
-- Include automated coverage for behavior changes.
-- When changing a workflow, review its story, criteria, data relationships, and diagrams. Preserve stable story identifiers (`HU-xx`).
-- Diagrams are summaries: preserve model names and distinguish physical relations, logical references, and derived data. Do not describe future plans as implemented features.
-- Record new architectural decisions in new ADRs; do not conceal historical decisions by rewriting their substance.
-- Keep documented commands and variables aligned with `.env.example`, `compose.yml`, `pyproject.toml`, and `package.json`.
-- English is canonical; Portuguese and Spanish belong in translation catalogs and explicit localization examples. All fixed application routes remain English.
-- Do not version secrets, real data, institutional spreadsheets, or generated artifacts.
+Each subject has one authoritative page; other pages link to it instead of copying procedures. Shell examples run from the repository root unless stated otherwise. Replace placeholder domains, image digests, and fixture credentials as directed by the relevant guide.
+
+| Change | Documentation to review |
+| --- | --- |
+| Models, invariants, permissions, or lifecycle | Architecture, security, data model/flow, affected workflow and `HU-xx` story |
+| Routes, serializers, callbacks, or authentication | API/integration reference and generated OpenAPI |
+| Settings, commands, or container topology | Configuration, commands, setup, and affected operations procedure |
+| Templates, assets, or translations | Frontend conventions and relevant browser checks |
+| Architectural decision | New numbered ADR; preserve earlier decisions and link supersession |
+
+Use actual model names in diagrams and distinguish physical relationships from logical references. Preserve story identifiers. Link to source and focused tests without treating references as proof of complete coverage. Separate current behavior from proposals, historical migrations, and known limitations.
+
+Before submitting documentation changes, check local links, heading anchors, source paths, Markdown fences, and Mermaid rendering. Exercise changed commands in an isolated environment and report the checks actually performed. Build assets in a disposable checkout when verification would overwrite unrelated changes. Never commit secrets, institutional data, dumps, or generated validation artifacts.

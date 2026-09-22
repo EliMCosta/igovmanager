@@ -1,0 +1,179 @@
+# Publication, jobs, and integration workflows
+
+[Workflow index](README.md) · [Documentation index](../README.md)
+
+## 7. Editorial publication
+
+Editors prepare allowlisted public fields; designated publishers independently review, return, approve immutable snapshots, and withdraw published content. Valid guiding-document/plan sources are required.
+
+Resources include services, processes, suppliers, contracts, pages, guiding documents, and ICT plans; indicator publication remains disabled. Only the designated publisher decides; authorized administrators may reassign. Withdrawal has no separate request queue. Revoking a guiding document also withdraws its snapshot with the document manager recorded as actor.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartPub(("Resource ready<br/>for disclosure"))
+  TaskP1["Prepare draft with<br/>public fields"]:::user
+  TaskP2["Adjust title and<br/>submit for review"]:::user
+  TaskP3["Review draft"]:::user
+  GwP{"Decision"}
+  TaskP4["Return with reason"]:::user
+  TaskP5["Validate and publish"]:::user
+  GwP2{"Valid guiding document<br/>or plan?"}
+  TaskP7["New snapshot and checksum;<br/>withdraw previous snapshot"]:::svc
+  EndPub(("PUBLISHED"))
+  TaskP6["Keep REVIEW<br/>and report error"]:::svc
+  EndPerr(("Correction at source"))
+  StoreP[("GovTIC<br/>immutable public<br/>snapshot")]:::store
+
+  StartPub --> TaskP1 --> TaskP2 --> TaskP3 --> GwP
+  GwP -->|"Return"| TaskP4 -->|"RETURNED"| TaskP1
+  GwP -->|"Approve"| TaskP5 --> GwP2
+  GwP2 -->|"Yes"| TaskP7 --> EndPub
+  TaskP7 --- StoreP
+  GwP2 -->|"No"| TaskP6 --> EndPerr
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartRet(("Withdraw publication"))
+  TaskRetP["Withdraw current snapshot<br/>with reason"]:::user
+  EndRet(("WITHDRAWN"))
+  StartRet --> TaskRetP --> EndRet
+```
+
+
+## 11. Imports, exports, and durable jobs
+
+Validation and application run asynchronously. Failed application rolls a batch back to VALIDATED while its job retries or becomes DEAD. Actors are authorized managers/administrators, web, and worker.
+
+Contract imports move through received, processing, validated, processing, and completed/failed. SCF imports use received, validating, validated, importing, and completed/failed. File size/extension/hash checks precede confirmation and atomic application.
+
+Exports support CSV, XLSX, and PDF with a one-day TTL and recorded download. Jobs progress from pending/retry to running and SUCCEEDED. Failures back off from 30 seconds to one hour; exhausted attempts become DEAD.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef job fill:#fff,stroke:#222,stroke-width:3px
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartI(("CSV file<br/>selected"))
+  GwTipo{"Type"}
+  TaskUpC["Upload contract CSV<br/>UTF-8 up to 20 MiB"]:::user
+  TaskUpS["Upload SCF catalog"]:::user
+  TaskDedup["Validate extension/size<br/>and deduplicate by hash"]:::svc
+  TaskEnqV["Enqueue idempotent<br/>validation"]:::svc
+  CallVal[["Claim and validate"]]:::job
+  GwVal{"Valid file?"}
+  TaskFail["Mark FAILED<br/>and record error"]:::svc
+  TaskValOk["Persist rows or diff<br/>and mark VALIDATED"]:::svc
+  TaskConfI["Inspect result<br/>and confirm"]:::user
+  TaskEnqA["Enqueue atomic<br/>application"]:::svc
+  CallApp[["Apply import"]]:::job
+  EndI(("Contracts updated<br/>or immutable catalog"))
+  StoreO[("GovTIC<br/>original CSV and<br/>rows or diff")]:::store
+
+  StartI --> GwTipo
+  GwTipo -->|"Contracts"| TaskUpC --> TaskDedup
+  GwTipo -->|"SCF"| TaskUpS --> TaskDedup
+  TaskDedup --> TaskEnqV --> CallVal --> GwVal
+  GwVal -->|"No"| TaskFail
+  GwVal -->|"Yes"| TaskValOk --> TaskConfI --> TaskEnqA --> CallApp --> EndI
+  CallApp --- StoreO
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef job fill:#fff,stroke:#222,stroke-width:3px
+  classDef err fill:#ffebee,stroke:#c62828,stroke-width:3px
+
+  StartExp(("Export requested"))
+  TaskEq["Create CSV, XLSX,<br/>or PDF request and enqueue"]:::user
+  CallExp[["Generate export"]]:::job
+  GwExp{"Generation succeeded?"}
+  TaskReady["Make available for 1 day"]:::svc
+  TaskDl["Record download<br/>on file GET"]:::svc
+  EndExp(("File downloaded<br/>or expired 410"))
+  EndExpF(("FAILED")):::err
+
+  StartExp --> TaskEq --> CallExp --> GwExp
+  GwExp -->|"Yes"| TaskReady --> TaskDl --> EndExp
+  GwExp -->|"No"| EndExpF
+```
+
+
+## 12. GLPI synchronization and webhooks
+
+GLPI webhooks require valid HMAC and a timestamp within five minutes. Duplicate deliveries are acknowledged without reprocessing. Synchronization runs by connection interval or explicit request.
+
+Normalize configuration items, suppliers, contracts, and links. Existing conflicts remain until explicit reconciliation. CIs/Contract_Item links apply the external version; supplier/contract changes compare local and external baselines and record simultaneous-change conflicts. Authorized administrators choose the winning version and refresh baselines.
+
+Ticket/Change webhooks do not create local ticket/change objects. Bidirectional mode also pushes unmapped local objects through push_unmapped.
+
+```mermaid
+flowchart TB
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef job fill:#fff,stroke:#222,stroke-width:3px
+  classDef err fill:#ffebee,stroke:#c62828,stroke-width:3px
+
+  StartW(("Webhook received"))
+  TaskHmac["Validate five-minute timestamp<br/>and body HMAC"]:::svc
+  GwW1{"Valid signature?"}
+  EndWbad(("401 / 400 / 404")):::err
+  GwW2{"New delivery?"}
+  EndWdup(("202 duplicate"))
+  TaskEnq["Persist event and<br/>enqueue processing"]:::svc
+  CallW[["Synchronize received item"]]:::job
+  EndWok(("Event PROCESSED"))
+
+  StartW --> TaskHmac --> GwW1
+  GwW1 -->|"No"| EndWbad
+  GwW1 -->|"Yes"| GwW2
+  GwW2 -->|"No"| EndWdup
+  GwW2 -->|"Yes"| TaskEnq --> CallW --> EndWok
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  TimerS{{"Connection interval"}}:::timer
+  TaskAuth["Authenticate and fetch<br/>external data"]:::svc
+  TaskNorm["Normalize CI, supplier,<br/>contract, and links"]:::svc
+  GwConf{"Already in CONFLICT?"}
+  EndSkip(("Preserve conflict"))
+  GwLocal{"Has local_id?"}
+  TaskCreate["Link or create<br/>local object"]:::svc
+  GwKind{"Item type"}
+  TaskCI["CI / Contract_Item:<br/>apply external version"]:::svc
+  GwChg{"Where did it change?"}
+  TaskExt["Apply external version"]:::svc
+  TaskLoc["Send local version if<br/>bidirectional"]:::svc
+  TaskBoth["Record conflict and<br/>preserve baselines"]:::svc
+  TaskRec["Choose local or<br/>external version"]:::user
+  TaskRes["Apply choice and<br/>refresh baselines"]:::svc
+  EndSyn(("SYNCED"))
+  StoreG[("GovTIC<br/>local and external<br/>baselines")]:::store
+
+  TimerS --> TaskAuth --> TaskNorm --> GwConf
+  GwConf -->|"Yes"| EndSkip
+  GwConf -->|"No"| GwLocal
+  GwLocal -->|"No"| TaskCreate --> GwKind
+  GwLocal -->|"Yes"| GwKind
+  GwKind -->|"CI / link"| TaskCI --> EndSyn
+  GwKind -->|"Supplier / contract"| GwChg
+  GwChg -->|"External"| TaskExt --> EndSyn
+  GwChg -->|"Local"| TaskLoc --> EndSyn
+  GwChg -->|"Both"| TaskBoth --> TaskRec --> TaskRes --> EndSyn
+  TaskRes --- StoreG
+```

@@ -24,9 +24,11 @@ def definition(kind):
     return RESOURCES[kind]
 
 
-def navigation(actor, service=""):
+def navigation(actor, service="", *, current_kind=None):
     return [
         {
+            "key": key,
+            "active": key == current_kind,
             "label": title,
             "url": reverse("management:service-management-list", args=[key])
             + (f"?service={service}" if service else ""),
@@ -83,7 +85,7 @@ def workspace(request, kind="improvements"):
             "page": page,
             "query": query,
             "service_filter": service,
-            "resource_navigation": navigation(request.user, service),
+            "resource_navigation": navigation(request.user, service, current_kind=kind),
             "can_create": can_create,
             "coverage": coverage,
             "metrics": [(label, metrics[key]) for key, label in metric_labels.items()] if metrics else [],
@@ -338,6 +340,6 @@ def detail(request, kind, pk):
             "actions": allowed,
             "form": action_form,
             "can_edit": can_edit,
-            "resource_navigation": navigation(request.user),
+            "resource_navigation": navigation(request.user, current_kind=kind),
         },
     )

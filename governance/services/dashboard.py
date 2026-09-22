@@ -39,7 +39,7 @@ from compliance.models import (
 from compliance.services.dashboard import compliance_chart, compliance_posture
 from core.models import BackgroundJob, CapabilityCode, JobStatus
 from core.module_access import current_availability
-from core.navigation import ITEMS, OVERVIEW_SECTIONS, ROUTES, SECTIONS
+from core.navigation import ITEMS, OVERVIEW_SECTIONS, ROUTES, SECTIONS, governance_navigation_items
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
@@ -1341,12 +1341,17 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     if section:
         availability = current_availability()
+        governance_items = governance_navigation_items(user) if section == "governance" else None
 
         def belongs(item):
             match = resolve(urlsplit(str(item["url"])).path)
             owner = ROUTES[(match.namespace, match.url_name)]
             item_section = ITEMS[owner.item].section
-            return item_section == section and availability.url_enabled(item["url"])
+            return (
+                item_section == section
+                and availability.url_enabled(item["url"])
+                and (governance_items is None or governance_items.get(owner.item, False))
+            )
 
         kpis = [item for item in kpis if belongs(item)]
         priorities = [item for item in priorities if belongs(item)]

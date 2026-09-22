@@ -392,6 +392,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const multiple of [true, false]) {
         console.log(`${name}: picker multiple=${multiple}`);
         await page.goto(`http://frontend.test/form-${multiple ? 'True' : 'False'}.html`);
+        await page.locator('[data-error-summary] a[href="#id_control"]').click();
         const query = page.locator('[data-control-query]');
         const results = page.locator('[data-control-results]');
         const option1 = page.locator('[data-control-option][data-control-id="1"]');

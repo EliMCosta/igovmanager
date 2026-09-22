@@ -1817,15 +1817,38 @@ def pinned_navigation(state, *, global_capabilities, compliance_access, availabi
     return links
 
 
-def sidebar_navigation(state, *, global_capabilities, compliance_access, availability=None):
+def governance_navigation_items(user):
+    """Resolve Governance destinations across all of the user's assigned units."""
+    from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
+
+    governance_read = any(has_action_capability(user, code, "read") for code in GOVERNANCE_READ_CAPABILITIES)
+    organization_configuration = has_action_capability(
+        user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
+    ) or has_action_capability(user, CapabilityCode.SETTINGS_UNITS_MANAGE, "read", unit_id="")
+    return {
+        "guiding_documents": governance_read,
+        "architecture": has_action_capability(user, CapabilityCode.ARCHITECTURE_MANAGE, "read"),
+        "decisions": has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "read"),
+        "organization": governance_read or organization_configuration,
+    }
+
+
+def sidebar_navigation(state, *, global_capabilities, compliance_access, availability=None, user=None):
     from core.module_access import ModuleAvailability
 
     availability = availability or ModuleAvailability()
+    governance_items = governance_navigation_items(user) if user is not None else None
     sections = []
     for section, label in SECTIONS.items():
         links = []
         for item in ITEMS.values():
             if item.pinned or item.section != section:
+                continue
+            if (
+                governance_items is not None
+                and item.key in governance_items
+                and not governance_items[item.key]
+            ):
                 continue
             link = _sidebar_link(
                 item,
@@ -1836,6 +1859,12 @@ def sidebar_navigation(state, *, global_capabilities, compliance_access, availab
             )
             if link:
                 links.append(link)
+        if (
+            section == "governance"
+            and governance_items is not None
+            and not any(link["key"] != "governance-overview" for link in links)
+        ):
+            links = []
         if links:
             sections.append(
                 {
@@ -1897,6 +1926,9 @@ LOCAL_ITEMS = {
     "planning-objectives": NavigationItem(
         "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),
+    "planning-value": NavigationItem(
+        "planning-value", gettext_lazy("Needs and values"), "management:planning-value-list"
+    ),
     "contract-reviews": NavigationItem(
         "contract-reviews", gettext_lazy("Contract reviews"), "management:contract-review-list"
     ),
@@ -1913,13 +1945,14 @@ def _local_link(
     item_key: str | None = None,
     label: str | None = None,
     mobile_current: bool | None = None,
+    url_args: tuple = (),
 ) -> dict[str, object]:
     item_key = item_key or key
     item = ITEMS[item_key] if item_key in ITEMS else LOCAL_ITEMS[item_key]
     return {
         "key": key,
         "label": label or item.label,
-        "url": reverse(item.url_name),
+        "url": reverse(item.url_name, args=url_args),
         "active": active,
         "mobile_current": active if mobile_current is None else mobile_current,
     }
@@ -1947,7 +1980,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
                     "planning-cycles",
                     item_key="planning",
                     label=gettext("Cycles and plans"),
-                    active=local_item == "planning-cycles",
+                    active=local_item != "planning-objectives",
                 ),
                 _local_link("planning-objectives", active=local_item == "planning-objectives"),
             ],
@@ -1961,9 +1994,9 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
                 _local_link(
                     "tactical-planning",
                     label=gettext("Cycles and plans"),
-                    active=local_item == "tactical-planning",
+                    active=local_item != "planning-value",
                 ),
-                _local_link("planning-objectives", active=local_item == "planning-objectives"),
+                _local_link("planning-value", active=local_item == "planning-value", url_args=("needs",)),
             ],
             "secondary": [],
         }
@@ -2014,6 +2047,72 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
             "secondary": [],
         }
     return {}
+
+
+def _architecture_navigation(request, match, breadcrumbs):
+    from core.permissions import has_action_capability
+    from governance.services.architecture import RESOURCES
+
+    route = match.url_name
+    kind = match.kwargs.get("kind", "snapshots" if route == "architecture-capture" else "elements")
+    resource = RESOURCES.get(kind)
+    if resource is None:
+        return breadcrumbs, {}
+    can_read = has_action_capability(request.user, CapabilityCode.ARCHITECTURE_MANAGE, "read")
+    current = "matrices" if route == "architecture-matrices" else kind
+    links = [
+        {
+            "key": f"architecture-{key}",
+            "label": definition[1],
+            "url": reverse("management:architecture-list", args=[key]),
+            "active": current == key,
+            "mobile_current": current == key,
+        }
+        for key, definition in RESOURCES.items()
+    ]
+    links.append(
+        {
+            "key": "architecture-matrices",
+            "label": gettext("Coverage and dependencies"),
+            "url": reverse("management:architecture-matrices"),
+            "active": current == "matrices",
+            "mobile_current": current == "matrices",
+        }
+    )
+    navigation = {"label": ITEMS["architecture"].label, "primary": links if can_read else [], "secondary": []}
+    crumbs = breadcrumbs[:-1] + [
+        {"label": ITEMS["architecture"].label, "url": reverse("management:architecture")}
+    ]
+    if route == "architecture-matrices":
+        return crumbs + [{"label": gettext("Coverage and dependencies"), "current": True}], navigation
+    resource_crumb = {"label": resource[1]}
+    if route in {"architecture", "architecture-list"}:
+        resource_crumb["current"] = True
+        return crumbs + [resource_crumb], navigation
+    resource_crumb["url"] = reverse("management:architecture-list", args=[kind])
+    crumbs.append(resource_crumb)
+    if match.kwargs.get("pk"):
+        record = {"label": gettext("Record"), "label_source": "item.title"}
+        if route == "architecture-detail":
+            record["current"] = True
+            return crumbs + [record], navigation
+        record["url"] = reverse("management:architecture-detail", args=[kind, match.kwargs["pk"]])
+        crumbs.append(record)
+    labels = {
+        "architecture-create": gettext("New record"),
+        "architecture-edit": gettext("Edit"),
+        "architecture-import": gettext("Import architecture"),
+        "architecture-capture": gettext("Capture verified baseline"),
+    }
+    operations = {
+        "verify": gettext("Verify realized architecture"),
+        "retire": gettext("Retire"),
+        "realize": gettext("Confirm transition acceptance"),
+    }
+    label = labels.get(
+        route, operations.get(match.kwargs.get("operation"), gettext("Record architecture evidence"))
+    )
+    return crumbs + [{"label": label, "current": True}], navigation
 
 
 def management_navigation_state(request, *, compliance_access: bool = False) -> dict[str, object]:
@@ -2093,6 +2192,10 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         breadcrumbs = breadcrumbs[:-1] + request.catalog_breadcrumbs
     state["breadcrumbs"] = breadcrumbs
     state["local_navigation"] = _local_navigation(state, compliance_access=compliance_access)
+    if item.key == "architecture":
+        state["breadcrumbs"], state["local_navigation"] = _architecture_navigation(
+            request, resolver_match, breadcrumbs
+        )
     availability = getattr(request, "module_availability", None)
     if availability is not None:
         from core.module_access import MODULES
@@ -2147,9 +2250,33 @@ for _grc_route, _grc_label in (
 ):
     _route("management", _grc_route, "risks", current_label=_grc_label)
 
-_route("compliance", "test-revisions", "compliance", current_label=gettext_lazy("Review of the procedure"))
 _route(
-    "compliance", "finding-disposition", "compliance", current_label=gettext_lazy("Destination of the Find")
+    "compliance",
+    "test-revisions",
+    "compliance-programs",
+    current_label=gettext_lazy("Review of the procedure"),
+    context_parents=(
+        BreadcrumbSpec(
+            gettext_lazy("Program"),
+            "compliance:program-detail",
+            label_source="test.program_control.baseline.program.code",
+            url_arg_sources=("test.program_control.baseline.program_id",),
+        ),
+        BreadcrumbSpec(
+            gettext_lazy("Baseline"),
+            "compliance:baseline-detail",
+            label_source="test.program_control.baseline.revision",
+            label_prefix=gettext_lazy("Baseline r"),
+            url_arg_sources=("test.program_control.baseline_id",),
+        ),
+    ),
+)
+_route(
+    "compliance",
+    "finding-disposition",
+    "compliance-findings",
+    current_label=gettext_lazy("Destination of the Find"),
+    context_parents=(_finding_parent,),
 )
 _route("compliance", "assessment-rta", "compliance", current_label=gettext_lazy("Audit test report"))
 
@@ -2228,3 +2355,18 @@ for _tactical_route in (
         ROUTES[("management", _tactical_route)] = replace(
             ROUTES[("management", _tactical_route)], item="tactical-planning", local_item=""
         )
+
+for _value_route in (
+    "planning-value-list",
+    "planning-value-create",
+    "planning-value-detail",
+    "planning-value-edit",
+    "planning-value-command",
+    "planning-value-refer",
+    "planning-benefit-review",
+    "planning-allocation-create",
+    "planning-allocation-edit",
+):
+    ROUTES[("management", _value_route)] = replace(
+        ROUTES[("management", _value_route)], local_item="planning-value"
+    )

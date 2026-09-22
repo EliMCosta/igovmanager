@@ -208,3 +208,23 @@ def test_bulk_definitions_preserve_canonical_content_and_detect_source_changes(
     with django_assert_num_queries(0):
         assert not arch.is_current(loaded)
         assert arch.definition(loaded)["canonical"]["label"] == str(service)
+
+
+def test_unit_scoped_architect_sees_organizational_objectives(architect, unit, client, user_factory):
+    from core.models import AccessRole, Capability
+
+    def grant(user, scope, *actions):
+        role = AccessRole.objects.create(code=f"ARCH-GD-{user.pk}", name="Guiding documents")
+        codes = [f"governance.guiding_documents.{action}" for action in actions]
+        role.capabilities.set(Capability.objects.filter(code__in=codes))
+        RoleAssignment.objects.create(user=user, role=role, unit=scope)
+
+    grant(architect, unit, "read")
+    owner = user_factory(role=None)
+    grant(owner, None, "read", "create")
+    document = m.GuidingDocument.objects.create(code="PI", kind="INSTITUTIONAL_PLAN", owner=owner)
+    objective = m.InstitutionalObjective.objects.create(document=document, code="OBJ")
+    client.force_login(architect)
+    response = client.get(reverse("management:architecture-create", args=["elements"]))
+    assert response.status_code == 200
+    assert list(response.context["form"].fields["objectives"].queryset) == [objective]

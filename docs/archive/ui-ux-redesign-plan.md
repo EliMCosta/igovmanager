@@ -1,5 +1,7 @@
 # GovTIC — UX/UI Redesign Plan (benchmark: IBM OpenPages, Jira, ClickUp, MS Project, ServiceNow GRC)
 
+> Historical proposal. The observations below describe an earlier state and are not current implementation claims. Use [frontend conventions](../development/frontend.md) and [the archive index](README.md) for context.
+
 ## 1. Objective
 
 Elevate the GovTIC frontend to the visual and interaction quality of commercial GRC/work-management platforms, without changing the architecture: server-rendered Django templates, HTMX for partial updates, vendored JS only (no CDN per CSP), Tailwind v4 build (`frontend/*.css` → `static/css/govtic.css`), capability-driven UI gating, pt-BR/es i18n, WCAG 2.2 AA baseline.
@@ -72,7 +74,7 @@ Elevate the GovTIC frontend to the visual and interaction quality of commercial 
 Execution rule: work in small end-to-end slices; after each phase run `npm run build` (css), `.venv/bin/python -m pytest tests -q` for affected areas, and relevant Playwright specs. Keep capability gating, i18n (`{% trans %}`), and CSP self-hosting intact. No new JS framework; any new lib must be vendored via `frontend/build.mjs`.
 
 ### Phase 0 — Design tokens & foundations (`frontend/tokens.css`, `frontend/app.css`)
-1. Full color scales: `--gov-neutral-25…950`, `--gov-primary-50…900`, semantic scales (success/warning/danger/info/violet) with `-soft/-solid/-hover/-active` surface variants; re-derive dark theme from scales; verify every text/background pair ≥ 4.5:1 (use `/home/eli/.agents/skills/frontend-design/scripts/contrast-checker.py`).
+1. Full color scales: `--gov-neutral-25…950`, `--gov-primary-50…900`, semantic scales (success/warning/danger/info/violet) with `-soft/-solid/-hover/-active` surface variants; re-derive dark theme from scales; verify every text/background pair ≥ 4.5:1 (use a locally available contrast checker).
 2. Typography scale tokens: display/title-lg/title/body/body-sm/caption + weights and line-heights; apply to base layer in `components.css`.
 3. Spacing scale (`--gov-space-1…12`, 4px base) and elevation scale (`--gov-elevation-1…4`: card, sticky, popover, modal) + `--gov-z-*` scale (base/sticky/sidebar/overlay/popover/modal/toast).
 4. Motion tokens: durations (instant/fast/base/slow), easing set, keyframes (fade-in, slide-up, shimmer) honoring `prefers-reduced-motion`.
@@ -119,7 +121,7 @@ Execution rule: work in small end-to-end slices; after each phase run `npm run b
 2. Run/extend Playwright suites: `frontend.browser.cjs`, `ui-refresh.browser.cjs`, `action-ui.browser.cjs` (axe), `navigation.spec.js`, `project-workspace.spec.js`, `gantt-editor.spec.js`, `work-boards.spec.js` at 390/768/1440px × light/dark; add visual snapshots for the 6 redesigned screen types.
 3. Contrast audit of all new token pairs (light + dark) via the contrast-checker script; fix failures.
 4. Keyboard-only pass on: sidebar rail, command palette, dialogs/drawer, toasts, sortable tables, kanban.
-5. Update `docs/development.md` frontend section with the token scales and component conventions; fix hardcoded pt-BR strings found along the way.
+5. Update the current [frontend guide](../development/frontend.md) frontend section with the token scales and component conventions; fix hardcoded pt-BR strings found along the way.
 6. Update any acceptance specs whose selectors change.
 
 ## 5. Constraints / non-goals

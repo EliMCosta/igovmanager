@@ -1,0 +1,14 @@
+# Development
+
+[Documentation index](../README.md)
+
+Read these guides in order when joining the project:
+
+1. [Local setup](setup.md): Python/PostgreSQL development, administrator enrollment, worker, and optional SQLite demonstration.
+2. [Architecture](../architecture/README.md): application boundaries and persistence guarantees.
+3. [Contributing](contributing.md): source organization, changes, migrations, and checks.
+4. [Testing](testing.md): suite selection and required infrastructure.
+5. [Frontend and localization](frontend.md): assets, design system, templates, and translations.
+6. [Acceptance fixtures](acceptance.md): the complete disposable LDAP/GLPI/mail/storage environment.
+
+Use the project virtual environment and a dedicated database. Production configuration belongs in [Operations](../operations/README.md). See [Troubleshooting](../operations/troubleshooting.md) when startup or test infrastructure fails.

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -8,7 +9,8 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import RoleAssignment
+from core.access_control import granular_codes_for_capability
+from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
 from governance.models import ChangeAssessment, ReferenceValue, TopologyNode
 from governance.release_models import DeploymentState
 from governance.service_management_models import ChangePolicy, ServiceImprovement
@@ -31,6 +33,42 @@ release_reviewer = release_fixtures.release_reviewer
 release_setup = release_fixtures.release_setup
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.mark.locale("en")
+@pytest.mark.parametrize("entry", [True, False])
+@pytest.mark.parametrize("filtered", [True, False])
+@pytest.mark.parametrize("restricted", [True, False])
+def test_service_navigation_selects_resource_independently_of_url(
+    client, user_factory, unit, entry, filtered, restricted
+):
+    role = AccessRole.objects.create(code="SERVICE_NAV", name="Service navigation")
+    capabilities = Capability.objects.all()
+    if restricted:
+        capabilities = capabilities.filter(
+            code__in=granular_codes_for_capability(CapabilityCode.GOVERNANCE_MANAGE)
+        )
+    role.capabilities.set(capabilities)
+    actor = user_factory(role=role)
+    client.force_login(actor)
+    url = (
+        reverse("management:service-management")
+        if entry
+        else reverse("management:service-management-list", args=["improvements"])
+    )
+    query = {"service": str(unit.pk), "q": "missing", "page": "2"} if filtered else {}
+    response = client.get(url, query)
+    assert response.status_code == 200
+    links = response.context["resource_navigation"]
+    assert [link["key"] for link in links if link["active"]] == ["improvements"]
+    assert ("policies" in {link["key"] for link in links}) is not restricted
+    if filtered:
+        assert all(link["url"].endswith("?service=" + str(unit.pk)) for link in links)
+    menu = re.search(
+        r'<nav[^>]*aria-label="Service management"[^>]*>(.*?)</nav>', response.content.decode(), re.S
+    ).group(1)
+    assert menu.count('aria-current="page"') == 1
+    assert re.search(r'aria-current="page">Continual improvement</a>', menu)
 
 
 def make_change(s, unit, **values):

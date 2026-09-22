@@ -1,6 +1,8 @@
 # Data flow
 
-This guide describes where data enters, is validated, persisted, and consumed. It complements [workflows](workflows.md), the [data model](data-model.md), and [architecture](architecture.md).
+[Index](README.md) · [Documentation](../README.md)
+
+This guide describes where data enters, is validated, persisted, and consumed. It complements [workflows](../workflows/README.md), the [data model](data-model.md), and [architecture](README.md).
 
 ## Context and storage
 
@@ -21,7 +23,7 @@ flowchart LR
     N -->|CSS, JavaScript, and images| A[(Static files)]
 ```
 
-Production traffic, including authenticated requests and webhooks, enters through the proxy. The HTTPS entry point is a logical boundary: with corporate TLS termination it is the external proxy forwarding HTTP to GovTIC Nginx; with local termination it is GovTIC Nginx itself. Both paths forward HTTP to Django. See [deployment and network boundaries](architecture.md#deployment-and-network-boundaries).
+Production traffic, including authenticated requests and webhooks, enters through the proxy. The HTTPS entry point is a logical boundary: with corporate TLS termination it is the external proxy forwarding HTTP to GovTIC Nginx; with local termination it is GovTIC Nginx itself. Both paths forward HTTP to Django. See [deployment and network boundaries](README.md#deployment-and-network-boundaries).
 
 Web and worker share the database and private media but run separately. Scheduling is part of the worker. Static assets are public; evidence, attachments, and private reports are served only through authorized routes. Database and private media form one recovery set.
 
@@ -33,7 +35,7 @@ Web and worker share the database and private media but run separately. Scheduli
 4. Atomic operations use transactions and, where required, row locks. Domain data, events, and jobs are persisted according to the workflow.
 5. Responses return HTML pages/fragments, JSON, or errors. Asynchronous work has separate status: accepting a request does not mean processing has completed.
 
-Validation is distributed across layers; not every rule belongs to a serializer or Model.clean(). Sources: [URLs](../config/urls.py), [permissions](../core/permissions.py), [work services](../work/services.py), [compliance workflow](../compliance/services/workflow.py).
+Validation is distributed across layers; not every rule belongs to a serializer or Model.clean(). Sources: [URLs](../../config/urls.py), [permissions](../../core/permissions.py), [work services](../../work/services.py), [compliance workflow](../../compliance/services/workflow.py).
 
 ## Inputs, transformations, and outputs
 
@@ -71,7 +73,7 @@ sequenceDiagram
 
 Changing the source record does not change its snapshot. New disclosure requires approval; withdrawal preserves history while removing exposure. Planning publishes a projection with omission markers for internal/restricted content and requires a ready public artifact. Authenticated responses are private, no-store; public cache/ETags depend on route and session.
 
-Sources: [publication](../governance/services/publication.py), [public views](../governance/public_views.py), [snapshot ADR](adr/0004-immutable-publication-snapshots.md).
+Sources: [publication](../../governance/services/publication.py), [public views](../../governance/public_views.py), [snapshot ADR](../adr/0004-immutable-publication-snapshots.md).
 
 ## Queue and failures
 
@@ -88,15 +90,15 @@ flowchart LR
 
 Claiming uses transactional locks and PostgreSQL SKIP LOCKED. Expired locks are recovered; failures retry with increasing delay. Enqueueing idempotency is not exactly-once execution: handlers must consider repeated external effects and persistence. Exhausted failures remain visible for operational handling.
 
-The scheduler enqueues contract/document/planning/work alerts, compliance routines, task reconciliation, and GLPI synchronization. Daily/window keys prevent duplicate periodic enqueueing. Sources: [jobs](../core/jobs.py), [scheduler](../core/scheduler.py), [worker](../core/management/commands/runworker.py).
+The scheduler enqueues contract/document/planning/work alerts, compliance routines, task reconciliation, and GLPI synchronization. Daily/window keys prevent duplicate periodic enqueueing. Sources: [jobs](../../core/jobs.py), [scheduler](../../core/scheduler.py), [worker](../../core/management/commands/runworker.py).
 
 ## GLPI and derived tasks
 
-Webhook handling verifies connection, timestamp, and HMAC before persisting and enqueueing a delivery. Repeated delivery IDs do not schedule duplicate processing. The worker normalizes objects, reads ExternalMapping, and applies type-specific rules. Suppliers/contracts can require reconciliation when both sides change; configuration items and links have their own rules. GLPI retains transactional tickets.
+Webhook handling verifies connection, timestamp, and HMAC before persisting and enqueueing a delivery. The connection/subscription context and digest of exact body plus timestamp deduplicate repeated signed deliveries; a caller-supplied delivery ID is not the deduplication identity. The worker normalizes objects, reads ExternalMapping, and applies type-specific rules. Suppliers/contracts can require reconciliation when both sides change; configuration items and links have their own rules. GLPI retains transactional tickets.
 
 Work tasks are another projection: responsibilities and outstanding work are reconciled by source key. Save signals synchronize monitored sources, and periodic reconciliation rebuilds the view. Assignment actions can update permitted source fields through adapters. Managed task completion follows source status; comments and attachments do not replace formal domain evidence or decisions.
 
-Sources: [webhooks](../integrations/views.py), [synchronization](../integrations/sync.py), [reconciliation](../work/reconciliation.py), [signals](../work/signals.py), [adapters](../work/source_adapters.py).
+Sources: [webhooks](../../integrations/views.py), [synchronization](../../integrations/sync.py), [reconciliation](../../work/reconciliation.py), [signals](../../work/signals.py), [adapters](../../work/source_adapters.py).
 
 ## Protection, language, and traceability
 
@@ -104,4 +106,4 @@ Personal data, integration secrets, and evidence remain in authenticated/private
 
 English fixed paths and source messages are stable across locales. Language selection changes presentation and translated outputs, not identifiers, route structure, or user-authored content. Existing snapshots and audit records retain their original content.
 
-[User stories](user-stories.md) reference coverage by area; [development](development.md) explains execution. PostgreSQL concurrency and immutability guarantees require tests on PostgreSQL.
+[User stories](user-stories.md) reference coverage by area; [development](../development/README.md) explains execution. PostgreSQL concurrency and immutability guarantees require tests on PostgreSQL.

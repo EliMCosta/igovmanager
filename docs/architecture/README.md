@@ -1,5 +1,9 @@
 # Architecture
 
+[Documentation index](../README.md)
+
+Read this overview first, then [glossary](glossary.md), [user stories](user-stories.md), [data model](data-model.md), [data flow](data-flow.md), and [security](security.md). Continue with [workflows](../workflows/README.md) for transitions and [ADRs](../adr/README.md) for architectural decisions.
+
 ## Overview
 
 GovTIC is a modular Django monolith. The same image runs two independent processes: the web server and asynchronous worker. PostgreSQL is the production source of truth. Nginx runs as a separate Compose service, serves static assets, and caches only public portal responses. It receives HTTP from a corporate TLS terminator or terminates HTTPS itself with the optional TLS overlay. Its connection to Django/Gunicorn uses HTTP in both cases.
@@ -17,7 +21,7 @@ flowchart LR
     K --> M[SMTP]
 ```
 
-There is no external broker: jobs, attempts, locks, and results live in PostgreSQL. See [user stories](user-stories.md), [data model](data-model.md), [data flow](data-flow.md), and [workflows](workflows.md).
+There is no external broker: jobs, attempts, locks, and results live in PostgreSQL. See [user stories](user-stories.md), [data model](data-model.md), [data flow](data-flow.md), and [workflows](../workflows/README.md).
 
 ## Deployment and network boundaries
 
@@ -34,7 +38,7 @@ The corporate option fits installations that already centralize certificates and
 
 With corporate termination, restrict the GovTIC HTTP port to the corporate proxy through host/network controls. The base mapping does not restrict the listening host interface. This HTTP hop carries unencrypted application traffic and requires a controlled server network. The corporate proxy must preserve the public host and set trustworthy forwarding headers; Django still uses secure session/CSRF cookies because the original client connection is HTTPS.
 
-The supplied Nginx configuration preserves `X-Forwarded-Proto: https` but does not restore the original client IP behind an upstream proxy. Its request limits and forwarded `X-Real-IP` use the immediate peer address. Consequently, users behind a corporate proxy can share request and authentication-failure limits. Deployment-specific client-IP trust configuration is required for individual source limits. `AUTH_TRUSTED_PROXY_CIDRS` controls the application's use of `X-Real-IP` for authentication throttling; it does not authenticate `X-Forwarded-Proto` or configure Nginx. See [production ingress and proxy trust](operations.md#production-ingress-and-proxy-trust) for configuration and validation.
+The supplied Nginx configuration preserves `X-Forwarded-Proto: https` but does not restore the original client IP behind an upstream proxy. Its request limits and forwarded `X-Real-IP` use the immediate peer address. Consequently, users behind a corporate proxy can share request and authentication-failure limits. Deployment-specific client-IP trust configuration is required for individual source limits. `AUTH_TRUSTED_PROXY_CIDRS` controls the application's use of `X-Real-IP` for authentication throttling; it does not authenticate `X-Forwarded-Proto` or configure Nginx. See [production ingress and proxy trust](../operations/deployment.md#production-ingress-and-proxy-trust) for configuration and validation.
 
 ## Modules and interfaces
 
@@ -62,8 +66,7 @@ Governance retains its public model facade while topology, publication, and impo
 live in focused sibling modules. Compliance catalog/import views share presentation helpers with
 the remaining views. These boundaries preserve application labels, schema history, and URL names.
 
-Follow-up priorities are domain-based decomposition of governance API/forms, simplification of
-navigation assembly, and splitting the shared layout CSS while preserving build order and browser behavior.
+Implementation proposals belong in separately identified plans or ADRs. The historical [UI redesign proposal](../archive/ui-ux-redesign-plan.md) is not a current architecture specification.
 
 ## Domain and persistence
 

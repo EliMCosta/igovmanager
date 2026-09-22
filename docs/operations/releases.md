@@ -1,0 +1,53 @@
+# Upgrades and releases
+
+[Index](README.md) · [Documentation](../README.md)
+
+## Upgrades and rollback
+
+Complete an [isolated restore drill](backup-recovery.md#isolated-restore-drills) before accepting a release.
+
+```bash
+export GOVTIC_ENV_FILE=/etc/govtic/production.env
+./deploy/upgrade.sh REGISTRY/govtic@sha256:CANDIDATE_DIGEST
+CONFIRM_RESTORE=govtic ./deploy/rollback.sh
+```
+
+Upgrade validates the candidate, captures a remote backup with writers stopped, records previous/candidate images and snapshot, migrates once, recreates containers, and checks image IDs before reopening the proxy. Failures remain in maintenance. Rollback restores both the previous image and snapshot with explicit confirmation; it does not reverse migrations. The selected image is persisted to the environment file. Avoid stale shell `GOVTIC_IMAGE` overrides. Preserve the local `localhost/govtic-rollback-PROJECT:previous` tag and recoverable registry digest; do not prune images still required by retained backups.
+
+For PostgreSQL major upgrades, create another project and empty volume, then use `restore ID --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
+
+
+## Credential rotation and production release
+
+Rotate runtime passwords in maintenance: update protected configuration, run `python -m deploy.provision_database` through maintenance, recreate web/worker, and run preflight. Existing owner passwords must be changed in PostgreSQL as well as configuration; updating `POSTGRES_PASSWORD` alone does not alter an initialized cluster. Update recovery custody and create a fresh backup after rotation. Rotate OTLP/RustFS tokens through their providers, validate connectivity, and then revoke old tokens. Changing `DJANGO_SECRET_KEY` invalidates sessions and requires login/TOTP again. Do not expose credentials in logged commands.
+
+Before release, run `deploy/release_check.sh`, PostgreSQL tests, and a representative-volume restore drill. Verify HTTPS/hosts/CSRF, least privilege, recoverable snapshots, timers, backend telemetry, an external probe, and delivered alerts. Record RPO/RTO and upgrade/rollback evidence. Local test success alone does not approve production: real endpoints, certificates, alert recipients, and data require operator validation.
+
+## English URL and API cutover
+
+This section records the historical route cutover for upgrades from older installations. Use [current API discovery](../reference/api.md) and [URL registration](../../config/urls.py) for the current contract.
+
+English paths replace Portuguese routes directly. There are no redirects or compatibility aliases. Update bookmarks, API clients, webhook registrations, health probes, monitoring, scripts, and reverse-proxy rules in the same maintenance window as the application image. The API remains versioned at `/api/v1/`.
+
+| Previous path | Canonical path |
+| --- | --- |
+| `/gestao/`, `/management/` | `/manage/` (entry), `/manage/<group>/overview/` (group overview) |
+| `/conta/entrar/`, `/conta/sair/` | `/account/login/`, `/account/logout/` |
+| `/conta/vivo/`, `/conta/pronto/`, `/conta/saude/` | `/account/live/`, `/account/ready/`, `/account/health/` |
+| `/servicos/`, `/processos/`, `/fornecedores/`, `/contratos/` | `/services/`, `/processes/`, `/suppliers/`, `/contracts/` |
+| `/documentos-direcionadores/`, `/planejamento/`, `/governanca/<slug>/` | `/guiding-documents/`, `/planning/`, `/governance/<slug>/` |
+| `/contratos-publicados.csv` | `/published-contracts.csv` |
+| `/api/v1/conformidade/`, `/api/v1/compliance/` | `/api/v1/management/compliance/` |
+| `/api/v1/integrations/connections/` | `/api/v1/settings/integrations/connections/` |
+
+Nested resources and actions are also English: for example `projetos` → `projects`, `avaliacoes` → `assessments`, `novo/nova` → `create`, `editar` → `edit`, and `aprovar` → `approve`. Generated project resource paths use `calendar`, `cycles`, `objectives`, `key-results`, `contributions`, `charter`, `stakeholders`, `costs`, `risks`, and `changes`. Release workspaces use English resource keys. Check the candidate's authenticated OpenAPI schema for exact API paths and operation names; update full paths rather than just their prefixes.
+
+The restricted area uses `/manage/`, which redirects authenticated GET/HEAD requests to Tasks at `/manage/tasks/`. The former `/manage/overview/` address returns 404. Global tasks, notifications, help, and unit selection live directly under `/manage/`. Module resources use `/manage/governance/`, `/manage/management/`, `/manage/portfolio/`, `/manage/operation/`, and `/manage/settings/`. For example, Compliance programs are at `/manage/management/compliance/programs/`, guiding documents at `/manage/governance/guiding-documents/`, and projects at `/manage/portfolio/projects/`. Existing `/management/...` URLs return 404, including old write endpoints; update callers together with the application and worker images. HTML paths retain trailing slashes, and file endpoints retain their extensions. Public, account, admin, and integration transport paths are unchanged by this hierarchy cutover.
+
+The API follows the same five groups under `/api/v1/<group>/<resource>/`. Global tasks use `/api/v1/tasks/`, with queue policies at `/api/v1/tasks/pool-policies/`. Projects and catalog resources belong to `portfolio/`; risks, releases, service management, and Compliance belong to `management/`; publications and imports belong to `operation/`. Architecture resources use `governance/architecture/`, strategy resources use `management/strategy/`, and shared planning and assurance resources use `management/planning/`. Integration configuration uses `settings/integrations/`. API resource names and actions are otherwise retained, as are Django route names and JSON format suffixes. Previous collection paths are removed outright, including write endpoints. Update external API clients alongside the web and worker images. The authenticated `/api/v1/` index links to all registered collections, including namespaced integration configuration; schema and Swagger remain at `/api/v1/schema/` and `/api/v1/docs/`. Incoming GLPI webhooks retain `/api/v1/integrations/glpi/...`, and release transports retain `/integrations/releases/...`.
+
+The findings list now uses `internal_page` and `external_page` pagination parameters. Update consumers that previously supplied `internos` or `externos`. Generated report and export filenames also use English labels; clients should use response headers instead of constructing download filenames.
+
+Re-register GLPI subscription callback URLs through the existing integration configuration using the new English integration prefix. The separate `/integrations/releases/...` artifact and callback endpoints were already English.
+
+Account/organization language preferences, Portuguese and Spanish translations, record UUIDs, stored enum codes, and existing user slugs are preserved. Audit entries, snapshots, and user-authored URLs preserve history. Targeted data migrations update selected internal notification/task links for later navigation moves, preserving external URLs and query/fragment components. Do not assume every historical URL has been rewritten. New links use named English routes. Rebuild assets and compile catalogs before collecting static files. Verify authentication, scoped reads/writes, downloads, health probes, and callbacks before reopening traffic.

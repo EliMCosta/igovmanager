@@ -127,6 +127,7 @@ def html_requirements(namespace, name):
     key = owner.local_item or owner.item
     key = {
         "planning": "planning-cycles",
+        "planning-value": "tactical-planning",
         "contracts": "contracts-register",
         "publications": "publications-register",
         "exports": "exports-contracts",

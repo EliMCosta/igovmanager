@@ -5,7 +5,7 @@
     {% if can_create_indicator %}{% module_link "management:indicator-create" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:indicator-create' %}?process={{ process.pk }}">{% translate "Add indicator" %}</a>{% endmodule_link %}{% endif %}
   </div>
   <p>{% translate "Indicators with deviations" %}: <strong>{{ deviation_count }}</strong> · {% translate "Missing or outdated measurements" %}: <strong>{{ measurement_gap_count }}</strong></p>
-  {% if process.review_overdue %}<p class="text-danger">{% translate "Process review overdue" %}: {{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% if can_edit %} · <a href="{% url 'management:process-edit' process.pk %}">{% translate "Review process information" %}</a>{% endif %}</p>{% endif %}
+  {% if process.review_overdue %}<p class="text-danger">{% translate "Process review overdue" %}: {{ process.next_review|date:"SHORT_DATE_FORMAT" }}{% if can_edit %} · <a href="{% url 'management:process-edit' process.pk %}#id_last_review">{% translate "Review process information" %}</a>{% endif %}</p>{% endif %}
   <p class="text-muted">{% translate "Measurement freshness follows the indicator frequency from the last approved period end; on-demand indicators have no automatic deadline." %}</p>
   {% for row in monitoring_rows %}
   <section class="process-monitoring-item" aria-labelledby="indicator-{{ row.indicator.pk }}">

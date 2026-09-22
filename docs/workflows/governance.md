@@ -1,0 +1,319 @@
+# Governance workflows
+
+[Workflow index](README.md) · [Documentation index](../README.md)
+
+## 1. Catalogs and topology
+
+Canonical nodes are maintained by signals. Typed relationships must remain acyclic. Graph, matrix, and impact queries use the same topology. Actors are service architects, contract managers, GovTIC, and authenticated readers.
+
+Relationship types include depends on, composed of, supported by, hosted on, and supplied by. GLPI configuration items also become nodes; process/service relationships can originate in process editing. Edges require visible nodes and write authority over both endpoints, including cross-unit relationships.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartA(("Map process<br/>or service"))
+  TaskSvc["Create or update<br/>process or service"]:::user
+  StartB(("Map contract<br/>or supplier"))
+  TaskCtr["Create or update<br/>contract or supplier"]:::user
+  TaskNode["Create or update<br/>the canonical node"]:::svc
+  TaskRel["Define a typed relationship<br/>between visible nodes"]:::user
+  TaskVal["Validate types,<br/>self-relations, and<br/>absence of cycles"]:::svc
+  GwRel{"Valid relationship?"}
+  TaskOk["Save edge and<br/>update transitive<br/>closure"]:::svc
+  TaskNo["Report inconsistency<br/>and retain editing"]:::svc
+  EndRel(("Graph updated"))
+  StoreC[("GovTIC<br/>nodes, edges, and<br/>transitive closure")]:::store
+
+  StartA --> TaskSvc --> TaskNode
+  StartB --> TaskCtr --> TaskNode
+  TaskNode --> TaskRel --> TaskVal --> GwRel
+  GwRel -->|"Yes"| TaskOk --> EndRel
+  TaskOk --- StoreC
+  GwRel -->|"No"| TaskNo -->|"Correct"| TaskRel
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartQ(("Scoped query"))
+  TaskQ["View graph, matrix,<br/>or impact radius"]:::user
+  EndQ(("Impact visible<br/>within the unit"))
+  StartQ --> TaskQ --> EndQ
+```
+
+
+## 2. Guiding document lifecycle
+
+Institutional plans, policies, and other guiding sources share versioning, segregated review, integrity, alerts, and revocation. Institutional plans maintain institutional objectives; normative documents map SCF controls. Actors are document managers and designated reviewers.
+
+The reviewer must differ from the author/creator; only the designated reviewer decides. Authorized administrators may reassign review. RETURNED reopens editing. Official links are hashed without downloading content; PDFs are limited to 20 MiB and must contain no active content. Institutional plans require complete validity, an approving body, and at least one objective, and cannot use SCF catalogs/controls.
+
+New institutional revisions preserve objective identities, replace only the current version, and flag ICT cycles needing realignment. Revocation withdraws any related public snapshot.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartN(("New guiding<br/>document"))
+  TaskInst["Create document and<br/>draft revision"]:::user
+  TaskFonte["Validate safe PDF<br/>or record link and hash"]:::svc
+  GwTipo{"Institutional<br/>plan?"}
+  TaskOEI["Maintain institutional<br/>strategic objectives"]:::user
+  TaskMap["Map controls<br/>from the SCF catalog"]:::user
+  TaskSub["Submit, freeze, and<br/>assign a different reviewer"]:::user
+  TaskRev["Inspect revision<br/>in REVIEW"]:::user
+  GwN{"Decision"}
+  TaskDev["Return with reason"]:::user
+  TaskApr["Approve revision"]:::user
+  TaskAtv["Validate hash and content,<br/>mark APPROVED, and<br/>replace previous revision"]:::svc
+  EndN(("Revision APPROVED"))
+  StoreN[("GovTIC<br/>source, content_hash,<br/>objectives or SCF mapping")]:::store
+
+  StartN --> TaskInst --> TaskFonte --> GwTipo
+  GwTipo -->|"Yes"| TaskOEI --> TaskSub
+  GwTipo -->|"No"| TaskMap --> TaskSub
+  TaskSub --> TaskRev --> GwN
+  TaskFonte --- StoreN
+  GwN -->|"Return"| TaskDev -->|"RETURNED"| GwTipo
+  GwN -->|"Approve"| TaskApr --> TaskAtv --> EndN
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef timer fill:#f3e5f5,stroke:#6a1b9a
+
+  TimerN{{"Review or validity<br/>within 30 days"}}:::timer
+  TaskAlert["Deduplicated notification<br/>and email"]:::svc
+  EndAlert(("Owner and reviewers<br/>notified"))
+  TimerN --> TaskAlert --> EndAlert
+
+  StartRevog(("Revocation decision"))
+  TaskRevog["Revoke current<br/>APPROVED revision"]:::user
+  TaskRet["Withdraw snapshot<br/>if published"]:::svc
+  EndRevog(("REVOKED"))
+  StartRevog --> TaskRevog --> TaskRet --> EndRevog
+```
+
+
+## 3. ICT objectives, risks, and governance decisions
+
+Objectives and decisions organize planning. Risks retain institutional policy, immutable assessment/acceptance history, compliance-control links, and planning-action links. Governance managers maintain these records; authorized users read them.
+
+ICT objectives do not require evidence. ACHIEVED requires 100% progress, but 100% does not automatically change status. Formal monitoring updates stable objective identities; risks and decisions are optional.
+
+Risks have no direct foreign key to ICT objectives; links pass through planning actions. Acceptance requires future validity and review before expiration, within tolerance and below escalation thresholds. Otherwise treatment or formal institutional policy revision is required. Material planning risks must link to the central register; non-material omissions require justification. Monitoring may link risks that become material after plan approval.
+
+Decisions reference a governing body and require governance management authority; ICT objective linkage is optional. IMPLEMENTED closes UI editing. Daily scheduling alerts risk owners about reviews/invalid acceptance and escalates threshold breaches. Objective and decision pending items are calculated on read.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+
+  StartO(("Planning<br/>cycle"))
+  TaskO1["Record ICT objective,<br/>outcome, deadline,<br/>and owner"]:::user
+  TaskO2["Update progress<br/>and status"]:::user
+  GwO{"Mark achieved?"}
+  TaskO3["Require 100% progress<br/>for ACHIEVED"]:::svc
+  EndO1(("ACHIEVED"))
+  TaskO4["Keep PLANNED, ACTIVE,<br/>AT_RISK, or CANCELLED"]:::user
+
+  StartO --> TaskO1 --> TaskO2 --> GwO
+  GwO -->|"Yes"| TaskO3 --> EndO1
+  GwO -->|"No"| TaskO4 -->|"Reassess"| TaskO2
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartR(("Identify risk"))
+  TaskR1["Record likelihood,<br/>impact, and scope"]:::user
+  TaskR2["Response, residual plan,<br/>and next review<br/>in the same record"]:::user
+  EndR(("OPEN / TREATING /<br/>MONITORING / CLOSED"))
+  StartR --> TaskR1 --> TaskR2 --> EndR
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartD(("Record decision"))
+  TaskD1["Decision, rationale,<br/>governing body, owner, and deadline"]:::user
+  TaskD2["Monitor status and<br/>evidence URL"]:::user
+  EndD(("IMPLEMENTED<br/>or CANCELLED"))
+  StartD --> TaskD1 --> TaskD2 --> EndD
+```
+
+```mermaid
+flowchart LR
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+
+  StartP(("Open dashboard<br/>or pending items"))
+  TaskP["Calculate overdue items,<br/>levels, and warnings"]:::svc
+  EndP(("Consolidated view"))
+  StartP --> TaskP --> EndP
+```
+
+
+## 4. Indicators and contract performance reviews
+
+Measurement and monthly contract review use designated independent reviewers, return for correction, and immutable APPROVED records. Actors are measurement recorders, contract inspectors, and designated reviewers.
+
+Target results are calculated as MET, WARNING, or MISSED. Indicators may target services, processes, contracts, ICT objectives, or institutional objectives. Only the designated reviewer decides.
+
+Approved contract reviews use APPROVED measurements from the same contract. Empty measurement lists are allowed; inconsistent deductions keep the review pending.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartM(("Measurement to record"))
+  TaskM1["Record value, period,<br/>source, evidence, and deduction"]:::user
+  TaskM2["Submit and assign<br/>a different reviewer"]:::user
+  TaskM3["Review measurement"]:::user
+  GwM{"Decision"}
+  TaskM4["Return with reason"]:::user
+  TaskM5["Approve measurement"]:::user
+  TaskM6["Freeze measurement,<br/>target, direction, and frequency"]:::svc
+  EndM(("APPROVED"))
+  StoreM[("GovTIC")]:::store
+
+  StartM --> TaskM1 --> TaskM2 --> TaskM3 --> GwM
+  GwM -->|"Return"| TaskM4 -->|"RETURNED"| TaskM1
+  GwM -->|"Approve"| TaskM5 --> TaskM6 --> EndM
+  TaskM6 --- StoreM
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartF(("Monthly performance review"))
+  TaskF1["Consolidate measurements,<br/>gross value, and recommendation"]:::user
+  TaskF2["Submit and assign<br/>a different reviewer"]:::user
+  TaskF3["Review and validate<br/>scope, deductions, and acceptance"]:::user
+  GwF{"Decision"}
+  TaskF4["Return with reason"]:::user
+  TaskF5["Approve and generate<br/>immutable calculation record"]:::user
+  EndF(("APPROVED"))
+  StoreF[("GovTIC<br/>calculation record")]:::store
+
+  StartF --> TaskF1 --> TaskF2 --> TaskF3 --> GwF
+  GwF -->|"Return"| TaskF4 -->|"RETURNED"| TaskF1
+  GwF -->|"Approve"| TaskF5 --> EndF
+  TaskF5 --- StoreF
+```
+
+
+## 5. Change assessment and decisions
+
+Changes are registered in GovTIC with a GLPI reference, impact snapshot, designated reviewer, return path, and implemented/failed closure. Actors are change managers, the system, and independent decision-makers.
+
+GLPI Change webhooks do not create assessments. Scope is editable only in DRAFT or RETURNED. Requester, assessor, and owner cannot decide their own change.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+  classDef store fill:#ffcdd2,stroke:#b71c1c
+
+  StartMud(("Assessment recorded<br/>in the portal"))
+  TaskReg["GLPI reference, window,<br/>likelihood, and targets"]:::user
+  TaskSol["Request assessment and<br/>assign a different decision-maker"]:::user
+  TaskBlast["Calculate services,<br/>processes, contracts,<br/>and suppliers"]:::svc
+  TaskConf["Detect conflicting<br/>windows and risk"]:::svc
+  TaskSnap["Capture snapshot and<br/>mark ASSESSED"]:::svc
+  TaskDec["Decide with justification"]:::user
+  GwMud{"Decision"}
+  TaskRetM["Return with reason"]:::user
+  EndRej(("REJECTED"))
+  TaskExec["Record implemented<br/>or failed"]:::user
+  GwRes{"Outcome"}
+  EndImpl(("IMPLEMENTED"))
+  EndFail(("FAILED"))
+  StoreMud[("GovTIC<br/>impact snapshot")]:::store
+
+  StartMud --> TaskReg --> TaskSol --> TaskBlast --> TaskConf --> TaskSnap --> TaskDec --> GwMud
+  TaskSnap --- StoreMud
+  GwMud -->|"Return"| TaskRetM -->|"RETURNED"| TaskReg
+  GwMud -->|"Reject"| EndRej
+  GwMud -->|"Approve"| TaskExec --> GwRes
+  GwRes -->|"Implemented"| EndImpl
+  GwRes -->|"Failed"| EndFail
+```
+
+
+## 6. Continuity and supplier assessments
+
+Continuity plans and supplier assessments use designated independent reviewers and return for correction. Editing an APPROVED plan requires renewed review. Actors are plan owners, supplier assessors, reviewers, and the system.
+
+RETIRED ends a plan after planned exercises have been handled; authorized administrators can reassign reviewers. Exercise execution requires planning coverage and does not change plan status. RTO/RPO violations prevent SUCCESS; inconsistent historical results also require a PDCA deviation decision. CANCELLED cancels an exercise.
+
+Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval.
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+  classDef svc fill:#fff3e0,stroke:#ef6c00
+
+  StartC(("Continuity<br/>need"))
+  TaskC1["Create plan for a<br/>service or process"]:::user
+  TaskC2["Strategy, activation,<br/>recovery, and communication"]:::user
+  TaskC3["Submit and assign<br/>a different reviewer"]:::user
+  TaskC4["Review plan"]:::user
+  GwC{"Decision"}
+  TaskC5["Return with reason"]:::user
+  TaskC6["Approve plan"]:::user
+  EndC(("APPROVED"))
+
+  StartC --> TaskC1 --> TaskC2 --> TaskC3 --> TaskC4 --> GwC
+  GwC -->|"Return"| TaskC5 -->|"RETURNED"| TaskC1
+  GwC -->|"Approve"| TaskC6 --> EndC
+
+  StartAlt(("APPROVED plan<br/>changed"))
+  TaskC7["Mark REVIEW_REQUIRED<br/>and remove approval"]:::svc
+  EndAlt(("New submission"))
+  StartAlt --> TaskC7 --> EndAlt
+```
+
+```mermaid
+flowchart LR
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartEx(("Exercise to record"))
+  TaskEx1["Plan type, date,<br/>and facilitator"]:::user
+  TaskEx2["Record RTO/RPO,<br/>findings, and actions"]:::user
+  EndEx(("Exercise closed"))
+  StartEx --> TaskEx1 --> TaskEx2 --> EndEx
+```
+
+```mermaid
+flowchart TB
+  classDef user fill:#e8f0fe,stroke:#1565c0
+
+  StartFor(("Periodic assessment"))
+  TaskFor1["Score quality, timeliness,<br/>support, and compliance"]:::user
+  TaskFor2["Findings and optional<br/>action plan"]:::user
+  TaskFor3["Submit and assign<br/>a different reviewer"]:::user
+  TaskFor4["Review assessment"]:::user
+  GwFor{"Decision"}
+  TaskFor5["Return"]:::user
+  TaskFor6["Approve and make<br/>immutable"]:::user
+  EndFor(("APPROVED"))
+
+  StartFor --> TaskFor1 --> TaskFor2 --> TaskFor3 --> TaskFor4 --> GwFor
+  GwFor -->|"Return"| TaskFor5 -->|"RETURNED"| TaskFor1
+  GwFor -->|"Approve"| TaskFor6 --> EndFor
+```

@@ -126,6 +126,7 @@ def navigation_context(request):
         global_capabilities=global_capabilities,
         compliance_access=compliance_access,
         availability=availability,
+        user=request.user,
     )
     return {
         "current_roles": current_roles,

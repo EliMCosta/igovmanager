@@ -1,5 +1,7 @@
 # Data model
 
+[Index](README.md) · [Documentation](../README.md)
+
 Logical overview of the implemented Django models. Diagrams show selected relationships, omitting audit fields and supporting tables. Full physical types, nullability, indexes, and constraints remain defined by models and migrations.
 
 ## Conventions
@@ -26,7 +28,7 @@ erDiagram
 
 OrganizationUnit stores code, name, and parent. Hierarchy does not imply universal inheritance of every capability. RoleAssignment links user, role, optional unit, and assignment source; global and local assignments have separate uniqueness rules. Active AccessRole records group protected capabilities. UserIdentity records local/LDAP source and stable provider identity. TotpCredential and TotpEnrollmentAuthorization represent individual second-factor credentials and enrollment authorization. Language preferences are presentation settings and do not alter identity or paths.
 
-Sources: [core models](../core/models.py), [permissions](../core/permissions.py), [unit scope](../core/unit_scope.py).
+Sources: [core models](../../core/models.py), [permissions](../../core/permissions.py), [unit scope](../../core/unit_scope.py).
 
 ## Portfolio, contracts, and topology
 
@@ -56,7 +58,7 @@ TopologyNode may represent a local record or external component; local reference
 
 Instruments track contract amendments; ContractAssignment records responsible people. ContractPerformanceReview links measurements through a many-to-many relation and stores the review calculation record. SupplierEvaluation, ChangeAssessment, ContinuityPlan, and ContinuityExercise preserve oversight lifecycles. Continuity plans target services or processes subject to model validation.
 
-Sources: [governance models](../governance/models.py), [topology](../governance/services/topology.py), [contracts](../governance/services/contracts.py).
+Sources: [governance models](../../governance/models.py), [topology](../../governance/services/topology.py), [contracts](../../governance/services/contracts.py).
 
 ## Documents, strategy, and planning
 
@@ -98,7 +100,7 @@ These are structural cardinalities; submission rules impose additional minimums 
 
 Identity, revisions, and monitoring have separate lifecycles. Current-revision/foundation references do not remove history. Approval freezes snapshots/hashes. PlanningActionProjectLink connects execution to projects without modifying approved content.
 
-Sources: [governance models](../governance/models.py), [planning](../governance/services/planning.py), [documents](../governance/services/guiding_documents.py).
+Sources: [governance models](../../governance/models.py), [planning](../../governance/services/planning.py), [documents](../../governance/services/guiding_documents.py).
 
 ## Indicators, risks, and compliance
 
@@ -134,7 +136,7 @@ BaselineRequirementSnapshot preserves normative sources, including document revi
 
 EvidenceArtifact can link to an assessment, test execution, or finding action as validated. Metadata and private-file references live in the database; binaries do not. Findings have actions, responses, extensions, and many-to-many risk links. Diligences have separate artifacts, responses, and extensions. ComplianceReport tracks asynchronous generation.
 
-Sources: [compliance models](../compliance/models.py), [programs](../compliance/services/programs.py), [workflow](../compliance/services/workflow.py), [risks](../governance/services/risks.py).
+Sources: [compliance models](../../compliance/models.py), [programs](../../compliance/services/programs.py), [workflow](../../compliance/services/workflow.py), [risks](../../governance/services/risks.py).
 
 ## Projects and tasks
 
@@ -157,7 +159,7 @@ Project stores an optional lead unit, manager, period, priority, status, and opt
 
 Derived tasks use source_type, source_object_id, unique source_key, and source_snapshot. This is a logical reference rather than a database-enforced polymorphic foreign key. Adapters and reconciliation maintain source correspondence. Followers, activities, comments, checklists, and attachments support collaboration.
 
-Sources: [work models](../work/models.py), [reconciliation](../work/reconciliation.py), [planning links](../work/planning.py).
+Sources: [work models](../../work/models.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py).
 
 ## Publication, integration, and operations
 
@@ -184,4 +186,21 @@ erDiagram
 
 English route/source changes do not rewrite stored identifiers, enum codes, user slugs, historical snapshots, or audit data. Original-value lookup tables remain where historical records require them.
 
-Sources: [governance models](../governance/models.py), [integration models](../integrations/models.py), [core models](../core/models.py). See [data flow](data-flow.md) for read/write paths.
+Sources: [governance models](../../governance/models.py), [integration models](../../integrations/models.py), [core models](../../core/models.py). See [data flow](data-flow.md) for read/write paths.
+
+## Extended domain boundaries
+
+The diagrams above are deliberately selective. These additional model families have independent scope, revision, and transition rules; they are not interchangeable with topology or generic tasks.
+
+| Domain | Principal records and links | Implementation |
+| --- | --- | --- |
+| Enterprise architecture | Elements, relations, snapshots, scenarios, and transitions; planning solution assessments, procurement allocations, and operational handovers connect planning to realized architecture. | [Architecture models](../../governance/architecture_models.py), [services](../../governance/services/architecture.py) |
+| Process improvement | `ProcessCycle` belongs to an IT process/unit; `ProcessModelRevision` versions its BPMN model, and deliveries track implementation evidence. | [BPM models](../../governance/bpm_models.py) |
+| Planning execution and review | Annexes and management commitments belong to plan revisions; execution authorizations, management reviews, and improvements retain their own decisions/evidence. | [PDCA models](../../governance/pdca_models.py), [services](../../governance/services/pdca.py) |
+| Needs and value | Value streams, demands, solution options, result reviews, procurements, resource envelopes, and strategic references connect demand and delivery. | [Value models](../../governance/planning_value_models.py) |
+| Acquisitions | Catalogs/versioned items and import profiles are distinct from operational acquisition items, consumption, and contract ceilings. | [Acquisition models](../../governance/acquisition_models.py) |
+| Portfolio and Scrum | Programs, management portfolios, memberships/relations, and executive reports organize projects; backlog items, sprints, and sprint items structure iterative execution. | [PPM models](../../work/ppm_models.py), [Scrum models](../../work/scrum_models.py) |
+| Service management | Service workflow definitions and operational measurements integrate with external transactional systems and governed evidence. | [Service models](../../governance/service_management_models.py), [operational integration models](../../integrations/operational_models.py) |
+| Governed releases | Item versions/dependencies, releases/stages, and deployment states connect to executor/execution/callback records. Business release records are separate from application container upgrades. | [Release models](../../governance/release_models.py), [transport models](../../integrations/release_models.py) |
+
+Use the associated service and API serializer for exact required relations and writable fields. Database migration history remains the physical-schema authority; documentation does not duplicate every column or constraint.

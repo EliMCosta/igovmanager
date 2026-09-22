@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{{ workspace_group }}</span><h1>{{ workspace_title }}</h1><p class="page-header-description">{{ workspace_description }}</p></div>
-  <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% url 'management:planning-value-list' 'needs' %}">{% translate "Needs and value" %}</a>{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}{% if perspective == 'tactical' %}?perspective=tactical{% endif %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-actions">{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}{% if perspective == 'tactical' %}?perspective=tactical{% endif %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <form method="get" class="flex flex-wrap gap-2 items-end mb-4">

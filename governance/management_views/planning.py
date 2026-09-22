@@ -340,7 +340,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             else gettext("Tactical planning")
             if tactical
             else gettext("IT strategy"),
-            "workspace_group": gettext("Management") if tactical else gettext("Governance & Strategy"),
+            "workspace_group": gettext("Management"),
             "clear_filters_url": reverse(
                 "management:planning-tactical-list" if tactical else "management:planning-list"
             ),
@@ -391,8 +391,8 @@ def planning_tactical_detail(request, plan_pk):
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
-    if request.GET.get("perspective") in {"strategy", "tactical"}:
-        request.planning_perspective = request.GET["perspective"]
+    from governance.services.planning_workspace import cycle_url, planning_form_return_url
+
     cycle = get_object_or_404(PlanningCycle, pk=pk) if pk else None
     if cycle:
         ensure_cycle_manager(request.user, cycle, action="update")
@@ -402,6 +402,8 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "create",
     ):
         raise PermissionDenied
+    return_url = planning_form_return_url(request, cycle=cycle)
+    previous_mode = cycle.mode if cycle else None
     form = PlanningCycleForm(request.POST or None, instance=cycle)
     if request.method == "POST" and form.is_valid():
         try:
@@ -430,9 +432,15 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 if cycle is None:
                     initialize_cycle(item, request.user)
             messages.success(request, gettext("Planning cycle saved."))
-            if request.GET.get("plan"):
-                return redirect(_planning_cycle_tab_url(request, item.pk, "overview"))
-            return redirect("management:planning-cycle-detail", pk=item.pk)
+            if cycle is None or (
+                item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
+            ):
+                kind = "PDTI" if request.planning_perspective == "tactical" else "PETI"
+                plan = item.plans.get(kind=kind if item.mode == "SEPARATE" else "CONSOLIDATED")
+                return_url = cycle_url(
+                    item, plan=plan, perspective=request.planning_perspective, filters=request.GET
+                )
+            return redirect(return_url)
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
     return render(
@@ -441,11 +449,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
         {
             "form": form,
             "title": gettext("New planning cycle") if cycle is None else gettext("Cycle settings"),
-            "cancel_url": (
-                _planning_cycle_tab_url(request, cycle.pk, "overview")
-                if cycle
-                else reverse("management:planning-list")
-            ),
+            "cancel_url": return_url,
             "navigation_cycle": cycle,
         },
     )

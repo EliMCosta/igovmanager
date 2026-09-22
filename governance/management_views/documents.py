@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
@@ -21,8 +23,10 @@ from django.views.decorators.http import require_POST
 from compliance.models import (
     SCFCatalogRelease,
 )
+from compliance.permissions import can_access_compliance
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
+from core.module_access import availability_for_request
 from core.permissions import (
     apply_active_unit_scope,
     has_action_capability,
@@ -77,6 +81,21 @@ def _scoped_guiding_document_records(queryset, user):
     return apply_active_unit_scope(authorized, user)
 
 
+class _DocumentsWithCatalog:
+    """Paginate a catalog entry and documents without loading the whole queryset."""
+
+    def __init__(self, queryset):
+        self.queryset = queryset
+
+    def count(self):
+        return self.queryset.count() + 1
+
+    def __getitem__(self, bounds):
+        start, stop = bounds.start or 0, bounds.stop
+        catalog = [SimpleNamespace(is_scf_catalog=True)] if start == 0 else []
+        return catalog + list(self.queryset[max(start - 1, 0) : max(stop - 1, 0)])
+
+
 @login_required
 def guiding_document_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped_guiding_document_records(
@@ -94,16 +113,18 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         status_filter = ""
     if focus not in {"", "attention"}:
         focus = ""
+    revision_filters = Q()
     if query:
-        queryset = queryset.filter(
+        revision_filters &= (
             Q(code__icontains=query)
-            | Q(current_revision__title__icontains=query)
-            | Q(current_revision__reference__icontains=query)
+            | Q(revisions__title__icontains=query)
+            | Q(revisions__reference__icontains=query)
         )
     if kind:
         queryset = queryset.filter(kind=kind)
     if status_filter:
-        queryset = queryset.filter(revisions__state=status_filter).distinct()
+        revision_filters &= Q(revisions__state=status_filter)
+    queryset = queryset.filter(revision_filters).distinct()
     if focus == "attention":
         today = timezone.localdate()
         queryset = queryset.filter(
@@ -116,9 +137,12 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
                 current_revision__effective_to__lt=today,
             )
         )
-    page = _page(request, queryset)
     scf_catalog_is_eligible = (
-        page.number == 1 and not status_filter and not focus and kind in {"", GuidingDocumentKind.FRAMEWORK}
+        not status_filter
+        and not focus
+        and kind in {"", GuidingDocumentKind.FRAMEWORK}
+        and can_access_compliance(request.user)
+        and availability_for_request(request).route_enabled("compliance:catalog-list")
     )
     latest_scf_catalog = (
         SCFCatalogRelease.objects.select_related("imported_by").first() if scf_catalog_is_eligible else None
@@ -129,6 +153,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     show_scf_catalog = scf_catalog_is_eligible and (
         not query or query.casefold() in catalog_search_text.casefold()
     )
+    page = _page(request, _DocumentsWithCatalog(queryset) if show_scf_catalog else queryset)
     filters = list_filter_context(
         clear_url=reverse("management:guiding-document-list"),
         total=page.paginator.count,
@@ -358,6 +383,16 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "institutional_themes",
         )
     )
+    editable_states = {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
+    actions = {
+        action: has_action_capability(
+            request.user, CapabilityCode.GUIDING_DOCUMENTS_MANAGE, action, unit_id=str(item.unit_id or "")
+        )
+        for action in ("create", "update", "delete", "publish")
+    }
+    can_create_revision = actions["create"] and not any(
+        revision.state in {*editable_states, GuidingDocumentRevisionState.REVIEW} for revision in revisions
+    )
     selected_revision = None
     if request.GET.get("revision"):
         selected_revision = next((r for r in revisions if str(r.pk) == request.GET["revision"]), None)
@@ -444,11 +479,17 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                 and has_action_capability(
                     request.user,
                     CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-                    "update",
+                    "publish",
                     unit_id=str(item.unit_id or ""),
                 )
             ),
             exclude_user_ids={revision.created_by_id, revision.submitted_by_id or request.user.pk},
+            approval_action="approve",
+        )
+        revision.workflow["can_create"] = revision.state in editable_states and actions["create"]
+        revision.workflow["can_delete"] = revision.state in editable_states and actions["delete"]
+        revision.workflow["can_change_content"] = (
+            revision.workflow["can_edit"] or revision.workflow["can_delete"]
         )
     return render(
         request,
@@ -459,12 +500,9 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "selected_revision": selected_revision,
             "display_revision": selected_revision or item.current_revision,
             "revisions": revisions,
-            "can_manage": has_action_capability(
-                request.user,
-                CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
-                "update",
-                unit_id=str(item.unit_id or ""),
-            ),
+            "can_manage": actions["update"],
+            "can_create_revision": can_create_revision,
+            "can_revoke": actions["publish"],
             "can_publish": has_action_capability(
                 request.user,
                 CapabilityCode.PUBLICATIONS_PREPARE,

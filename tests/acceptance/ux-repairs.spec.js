@@ -31,7 +31,9 @@ for (const code of ['en', 'pt-br', 'es']) {
       await page.goto('/manage/tasks/create/');
       const requirement = page.locator('details.form-section').filter({ has: page.locator('select[name=required_capability]') });
       await expect(requirement).not.toHaveAttribute('open', '');
-      await requirement.locator('summary').focus();
+      const requirementId = await requirement.locator('summary').getAttribute('id');
+      const requirementLink = page.locator(`[data-form-sections-nav] a[href="#${requirementId}"]`);
+      await requirementLink.focus();
       await page.keyboard.press('Enter');
       await expect(requirement).toHaveAttribute('open', '');
       const select = requirement.locator('select[name=required_capability]');
@@ -49,12 +51,14 @@ for (const code of ['en', 'pt-br', 'es']) {
       await expect(select).toHaveValue('governance.release_execution.approve');
       await query.fill('');
       expect(await select.locator('option').count()).toBe(choices);
+      await page.locator('[data-form-sections-nav] a').first().click();
       const textarea = page.locator('textarea[name=description]');
       await textarea.fill('First');
       await textarea.press('End');
       await textarea.press('Enter');
       await textarea.pressSequentially('Second');
       await expect(textarea).toHaveValue('First\nSecond');
+      await requirementLink.click();
       await query.evaluate(element => element.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `artifacts/tests/acceptance/ux-task-${code}-${width}-${test.info().project.name}.png` });
       const size = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

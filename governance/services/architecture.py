@@ -194,12 +194,29 @@ def require(actor, record, action="update"):
         raise PermissionDenied
 
 
+def can_export(actor):
+    return has_action_capability(actor, CAP, "export") and all(
+        has_action_capability(actor, CAP, "export", unit_id=str(unit_id))
+        for unit_id in visible(actor, m.ArchitectureElement)
+        .order_by()
+        .values_list("unit_id", flat=True)
+        .distinct()
+    )
+
+
 def related(actor, model):
     if model in {item[0] for item in RESOURCES.values()}:
         return visible(actor, model)
     if model is OrganizationUnit:
         return scope_queryset(model.objects.filter(active=True), actor, field="pk", roles=(CAP, REVIEW))
-    from governance.models import ICTPlanRevision, ReferenceValue, TopologyNode, ValueStream
+    from governance.models import (
+        GuidingDocument,
+        ICTPlanRevision,
+        InstitutionalObjective,
+        ReferenceValue,
+        TopologyNode,
+        ValueStream,
+    )
     from governance.release_api import scoped
 
     if model is ReferenceValue:
@@ -216,6 +233,13 @@ def related(actor, model):
         )
         return rows.filter(
             pk__in=[r.pk for r in rows if can_view_cycle(actor, r.plan.cycle, restricted=True)]
+        )
+    if model is InstitutionalObjective:
+        from governance.management_views.common import _scoped_governance_records
+
+        # Objectives have no unit; they follow their guiding document's visibility.
+        return model.objects.filter(
+            document__in=_scoped_governance_records(GuidingDocument.objects.all(), actor)
         )
     if model is ValueStream:
         from governance.services.planning_value import visible as value_visible

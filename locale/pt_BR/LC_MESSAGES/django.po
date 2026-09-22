@@ -30971,9 +30971,13 @@ msgstr "Adicionar entrega existente"
 msgid "Backlog View"
 msgstr "Visualização do backlog"
 
-#: templates/management/project_scrum.html:12
+#: templates/management/project_list.html:44
 msgid "Table"
-msgstr "Quadro"
+msgstr "Tabela"
+
+#: templates/management/project_scrum.html:14
+msgid "Kanban board"
+msgstr "Quadro Kanban"
 
 #: templates/management/project_scrum.html:16
 msgid ""
@@ -37592,6 +37596,9 @@ msgstr "Abrir minuta em elaboração"
 msgid "Needs and value"
 msgstr "Necessidades e valor"
 
+msgid "Needs and values"
+msgstr "Necessidades e valores"
+
 msgid "Needs inventory"
 msgstr "Inventário de necessidades"
 
@@ -42459,3 +42466,18 @@ msgstr "Você não tem permissão para esta movimentação. Consulte as opções
 
 msgid "Required permission (to-do list)"
 msgstr "Permissão requerida (fila de tarefas)"
+
+msgid "Overdue open decisions"
+msgstr "Decisões abertas vencidas"
+
+msgid "R: responsible; A: accountable; S: support; C: consulted; I: informed."
+msgstr "R: responsável; A: prestador de contas; S: apoio; C: consultado; I: informado."
+
+msgid "Priority records"
+msgstr "Registros prioritários"
+
+msgid "Architecture baseline"
+msgstr "Linha de base da arquitetura"
+
+msgid "Architecture element"
+msgstr "Elemento arquitetural"

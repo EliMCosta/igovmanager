@@ -3105,9 +3105,10 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   .form-size-medium > :is(.ui-input, .ui-select) { max-width: 24rem; }
 }
 
-/* In-page section navigation for multi-section forms (see form-sections.js). */
-.form-section-nav { display: none; }
-.form-section-nav-list { display: grid; gap: var(--gov-space-1); margin: 0; padding: 0; list-style: none; }
+/* Section selection stays available when the desktop menu stacks above the fields. */
+.form-section-nav { margin-bottom: var(--gov-space-5); }
+.form-section-nav-list { display: flex; flex-wrap: wrap; gap: var(--gov-space-1); margin: 0; padding: 0; list-style: none; }
+[data-section-navigation] .form-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .form-section-nav-link {
   display: block; padding: var(--gov-space-2) var(--gov-space-3);
   border-inline-start: .1875rem solid transparent; border-radius: var(--gov-radius-sm);
@@ -3122,6 +3123,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
     display: block; position: sticky; top: calc(4rem + var(--gov-space-6)); align-self: start;
     max-height: calc(100dvh - 7rem); overflow-y: auto;
   }
+  .form-section-nav-list { display: grid; }
 }
 [data-project-task-content] .form-section-nav { display: none; }
 [data-project-task-content] .form-sections-layout:has(> .form-section-nav) { grid-template-columns: minmax(0, 1fr); }

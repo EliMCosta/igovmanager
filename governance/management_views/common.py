@@ -97,6 +97,7 @@ def _workflow_actions(
     can_edit=False,
     can_submit=False,
     exclude_user_ids=(),
+    approval_action=None,
 ):
     scope = str(unit_id) if unit_id else ""
     can_decide = bool(
@@ -119,6 +120,10 @@ def _workflow_actions(
         "can_edit": can_edit,
         "can_submit": can_submit,
         "can_decide": can_decide,
+        "can_approve": None
+        if approval_action is None
+        else can_decide
+        and any(has_action_capability(user, role, approval_action, unit_id=scope) for role in roles),
         "can_reassign": can_reassign,
         "reviewer": reviewer,
         "reviewer_choices": choices,
