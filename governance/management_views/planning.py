@@ -391,6 +391,8 @@ def planning_tactical_detail(request, plan_pk):
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE)
 def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    if request.GET.get("perspective") in {"strategy", "tactical"}:
+        request.planning_perspective = request.GET["perspective"]
     cycle = get_object_or_404(PlanningCycle, pk=pk) if pk else None
     if cycle:
         ensure_cycle_manager(request.user, cycle, action="update")
@@ -1419,11 +1421,16 @@ def planning_next_tactical(request, plan_pk):
         code = forms.CharField(max_length=60, label=gettext("Code"))
         title = forms.CharField(max_length=255, label=gettext("Title"))
         start_date = forms.DateField(
-            label=gettext("Start date"), widget=forms.DateInput(attrs={"type": "date"})
+            label=gettext("Start date"),
+            widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         )
-        end_date = forms.DateField(label=gettext("End date"), widget=forms.DateInput(attrs={"type": "date"}))
+        end_date = forms.DateField(
+            label=gettext("End date"),
+            widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        )
         next_review = forms.DateField(
-            label=gettext("Next revision"), widget=forms.DateInput(attrs={"type": "date"})
+            label=gettext("Next revision"),
+            widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         )
 
     form = NextPeriodForm(request.POST or None, initial=initial)

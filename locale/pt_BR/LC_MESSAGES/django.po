@@ -7454,7 +7454,7 @@ msgid "Deliberation of the plan"
 msgstr "Deliberação do plano"
 
 #: core/navigation.py:610 templates/management/_planning_history.html:4
-msgid "Log History Plane"
+msgid "Register historical plan"
 msgstr "Registrar plano histórico"
 
 #: core/navigation.py:615 governance/management_views/planning.py:1414
@@ -14116,7 +14116,7 @@ msgstr "A equipe só pode mudar durante a preparação de uma revisão."
 
 #: governance/models.py:1687
 msgid "Preparation draft"
-msgstr "Projecto de preparação"
+msgstr "Projeto de preparação"
 
 #: governance/models.py:1688
 msgid "Work plan in deliberation"
@@ -23798,8 +23798,8 @@ msgstr "Pontuação"
 #: templates/exports/planning_plan_pdf.html:78
 #: templates/management/objective_list.html:5
 #: templates/public/_planning_content.html:4
-msgid "Strategic ICT Goals (strategic IT objectives)"
-msgstr "Objetivos Estratégicos de TIC (objetivos estratégicos de TI)"
+msgid "Strategic ICT Goals"
+msgstr "Objetivos estratégicos de TIC"
 
 #: templates/exports/planning_plan_pdf.html:80
 msgid "Description and measurable result"
@@ -29404,10 +29404,6 @@ msgstr ""
 "O objetivo estratégico de TI ainda não foi incorporado a uma revisão de "
 "planejamento."
 
-#: templates/management/objective_list.html:3
-msgid "Strategic ICT Goals"
-msgstr "Objetivos Estratégicos de TIC"
-
 #: templates/management/objective_list.html:5
 msgid ""
 "Catalogue of approved definitions and formal monitoring of IT strategic "
@@ -33973,7 +33969,7 @@ msgstr "Programa de código fonte"
 
 #: work/ppm_models.py:205
 msgid "Target project"
-msgstr "Projecto-alvo"
+msgstr "Projeto-alvo"
 
 #: work/ppm_models.py:213
 msgid "Target program"
@@ -35002,7 +34998,7 @@ msgstr "Projeto de versão"
 
 #: work/release_models.py:28
 msgid "Version projects"
-msgstr "Projectos de versões"
+msgstr "Projetos de versões"
 
 #: work/release_models.py:38
 msgid ""
@@ -37586,6 +37582,12 @@ msgstr "Necessidade atendida"
 
 msgid "Needs and outcomes"
 msgstr "Necessidades e resultados"
+
+msgid "A draft revision is in progress for this plan."
+msgstr "Existe uma minuta em elaboração para este plano."
+
+msgid "Open draft revision"
+msgstr "Abrir minuta em elaboração"
 
 msgid "Needs and value"
 msgstr "Necessidades e valor"

@@ -1,7 +1,7 @@
 {% load i18n %}
 {% load govtic %}
     {% with content=payload.content %}
-      {% if content.objectives %}<h2 class="text-base mt-6">{% translate "Strategic ICT Goals (strategic IT objectives)" %}</h2><ul>{% for item in content.objectives %}<li><strong>{{ item.code }}</strong> — {{ item.title }}</li>{% endfor %}</ul>{% endif %}
+      {% if content.objectives %}<h2 class="text-base mt-6">{% translate "Strategic ICT Goals" %}</h2><ul>{% for item in content.objectives %}<li><strong>{{ item.code }}</strong> — {{ item.title }}</li>{% endfor %}</ul>{% endif %}
       {% if content.actions %}<h2 class="text-base mt-6">{% translate "Actions" %}</h2><ul>{% for item in content.actions %}<li><strong>{{ item.code }}</strong> — {{ item.title }} ({{ item.planned_end|localized_date }})</li>{% endfor %}</ul>{% endif %}
     {% endwith %}
 {% if payload.content.need_dispositions %}<h2>{% translate "Destination of needs" %}</h2>{% for item in payload.content.need_dispositions %}<p class="detail-prose">{{ item.need }} · {% if item.state == 'INCLUDED' %}{% translate "Included" %}{% elif item.state == 'DEFERRED' %}{% translate "Postponed" %}{% else %}{% translate "Pending" %}{% endif %} · {{ item.reason }}</p>{% endfor %}{% endif %}

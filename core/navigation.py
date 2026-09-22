@@ -113,7 +113,7 @@ ITEMS = {
         gettext_lazy("Tactical planning"),
         "management:planning-tactical-list",
         "management",
-        icon="target",
+        icon="queue",
     ),
     "service-management": NavigationItem(
         "service-management",
@@ -717,7 +717,7 @@ for _route_name, _label, _plan_parent in (
     ("planning-plan-decide", gettext_lazy("Deliberation of the plan"), _planning_approval_plan_parent),
     (
         "planning-plan-history-register",
-        gettext_lazy("Log History Plane"),
+        gettext_lazy("Register historical plan"),
         _planning_versions_plan_parent,
     ),
     (
@@ -1948,6 +1948,20 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
                     item_key="planning",
                     label=gettext("Cycles and plans"),
                     active=local_item == "planning-cycles",
+                ),
+                _local_link("planning-objectives", active=local_item == "planning-objectives"),
+            ],
+            "secondary": [],
+        }
+
+    if item == "tactical-planning":
+        return {
+            "label": gettext("Tactical planning"),
+            "primary": [
+                _local_link(
+                    "tactical-planning",
+                    label=gettext("Cycles and plans"),
+                    active=local_item == "tactical-planning",
                 ),
                 _local_link("planning-objectives", active=local_item == "planning-objectives"),
             ],

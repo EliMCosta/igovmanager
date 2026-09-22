@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import translation
@@ -126,7 +127,7 @@ def test_language_account_cookie_header_and_reset(client, user_factory):
         client.get(reverse("management:index"), HTTP_ACCEPT_LANGUAGE="es").headers["Content-Language"]
         == "en"
     )
-    assert translation.get_language() == "en"
+    assert translation.get_language() == settings.LANGUAGE_CODE
 
 
 def test_reject_invalid_language_and_external_redirect(client):

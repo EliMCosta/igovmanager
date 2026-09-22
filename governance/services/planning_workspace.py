@@ -123,7 +123,7 @@ GROUPS = {
     ),
     "resources": (
         ("resource-envelope", m.PlanningResourceEnvelope, gettext_lazy("Budget and capacity limits")),
-        (gettext("personnel"), m.PlanningPersonnelAction, gettext_lazy("Staff")),
+        ("personnel", m.PlanningPersonnelAction, gettext_lazy("Staff")),
         ("budget", m.PlanningBudgetItem, gettext_lazy("Budget")),
         ("risk", m.PlanningRisk, gettext_lazy("Risks")),
         ("critical-factor", m.PlanningCriticalSuccessFactor, gettext_lazy("Critical success factors")),
@@ -397,17 +397,16 @@ def workspace(request, cycle):
     for related in related_plans:
         related.workspace_url = cycle_url(cycle, plan=related, filters=request.GET)
     if revision is None and focused_plan:
-        revision = (
-            next(
-                (
-                    r
-                    for r in revisions
-                    if r.plan_id == focused_plan.pk
-                    and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
-                ),
-                None,
-            )
-            or focused_plan.current_revision
+        # Prefer the approved/current revision: opening a plan should show its
+        # content first, with any draft one click away in the revision switcher.
+        revision = focused_plan.current_revision or next(
+            (
+                r
+                for r in revisions
+                if r.plan_id == focused_plan.pk
+                and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+            ),
+            None,
         )
     revisions = [r for r in revisions if focused_plan and r.plan_id == focused_plan.pk]
     if revision:
@@ -447,7 +446,9 @@ def workspace(request, cycle):
         current_phase = "execution"
     else:
         current_phase = "plan"
-    tab = request.GET.get("tab", current_phase)
+    tab = request.GET.get(
+        "tab", "overview" if revision and revision.state == "APPROVED" else current_phase
+    )
     if tab not in dict(TABS):
         tab = "overview"
     section = request.GET.get("section", "actions" if perspective == "tactical" else "strategy")
@@ -466,6 +467,20 @@ def workspace(request, cycle):
             filters=request.GET,
         )
 
+    open_draft_url = None
+    if revision and revision.state == "APPROVED":
+        open_draft = next(
+            (r for r in revisions if r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}),
+            None,
+        )
+        if open_draft:
+            open_draft_url = cycle_url(
+                cycle,
+                revision=open_draft,
+                plan=focused_plan,
+                perspective=perspective,
+                filters=request.GET,
+            )
     editable = bool(can_manage and revision and revision.state in {"DRAFT", "RETURNED"})
     campaign = getattr(foundation, "need_campaign", None) if foundation else None
     needs = (
@@ -720,6 +735,7 @@ def workspace(request, cycle):
         "foundations": foundations,
         "revision": revision,
         "revisions": revisions,
+        "open_draft_url": open_draft_url,
         "plans": [p for p in plans if focused_plan and p.pk == focused_plan.pk],
         "focused_plan": focused_plan,
         "related_plans": related_plans,

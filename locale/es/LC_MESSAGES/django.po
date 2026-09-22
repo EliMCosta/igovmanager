@@ -7506,8 +7506,8 @@ msgid "Deliberation of the plan"
 msgstr "Deliberación del plan"
 
 #: core/navigation.py:610 templates/management/_planning_history.html:4
-msgid "Log History Plane"
-msgstr "Plane de Historia de la Historia"
+msgid "Register historical plan"
+msgstr "Registrar plan histórico"
 
 #: core/navigation.py:615 governance/management_views/planning.py:1414
 msgid "Attach signed plan"
@@ -24029,9 +24029,6 @@ msgstr "Puntuación"
 #: templates/exports/planning_plan_pdf.html:78
 #: templates/management/objective_list.html:5
 #: templates/public/_planning_content.html:4
-msgid "Strategic ICT Goals (strategic IT objectives)"
-msgstr "Objetivos estratégicos de TIC (objetivos estratégicos de TI)"
-
 #: templates/exports/planning_plan_pdf.html:80
 msgid "Description and measurable result"
 msgstr "Descripción y resultado mensurable"
@@ -37865,6 +37862,12 @@ msgstr "Necesidad satisfecha"
 
 msgid "Needs and outcomes"
 msgstr "Necesidades y resultados"
+
+msgid "A draft revision is in progress for this plan."
+msgstr "Existe una minuta en elaboración para este plano."
+
+msgid "Open draft revision"
+msgstr "Abrir minuta en elaboración"
 
 msgid "Needs and value"
 msgstr "Necesidades y valor"

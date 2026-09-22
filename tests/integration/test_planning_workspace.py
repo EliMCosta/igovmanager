@@ -183,7 +183,7 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
         ("READY", "DRAFT", "plan", "Plano"),
         ("READY", "REVIEW", "plan", "Plano"),
         ("READY", "RETURNED", "plan", "Plano"),
-        ("READY", "APPROVED", "execution", "Acompanhamento"),
+        ("READY", "APPROVED", "overview", "Acompanhamento"),
     ],
 )
 def test_workspace_opens_current_phase_and_keeps_it_bold(

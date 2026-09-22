@@ -11,7 +11,7 @@
   <title>{% block title %}{% translate "Management" %}{% endblock %} {% translate "· GovTIC" %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
-  <script>try{if(window.localStorage.getItem("govtic-sidebar")==="collapsed")document.documentElement.dataset.sidebar="collapsed"}catch(error){}</script>
+  <script src="{% static 'js/sidebar-bootstrap.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/govtic.css' %}">
   {{ locale_config|json_script:"locale-config" }}
   <script src="{% url 'javascript-catalog' %}"></script>

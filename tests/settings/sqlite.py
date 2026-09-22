@@ -9,6 +9,9 @@ from config.settings import *  # noqa: F403
 
 PRODUCTION_CHECKS = False
 
+# Test assertions match untranslated (English) message strings.
+LANGUAGE_CODE = "en"
+
 # Portable tests render templates without a collected production asset manifest.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

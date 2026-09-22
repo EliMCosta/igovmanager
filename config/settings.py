@@ -155,7 +155,7 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
-LANGUAGE_CODE = "en"
+LANGUAGE_CODE = "pt-br"
 LOCALE_PATHS = [BASE_DIR / "locale"]
 LANGUAGES = discover_languages(LOCALE_PATHS[0])
 TIME_ZONE = os.getenv("TZ", "America/Sao_Paulo")
