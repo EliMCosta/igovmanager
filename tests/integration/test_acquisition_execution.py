@@ -1,6 +1,6 @@
 from datetime import date
 from decimal import Decimal
-from uuid import uuid4
+from uuid import uuid4  # runtime-only uses; never in parametrize (breaks xdist collection)
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -452,7 +452,7 @@ def test_currency_precision_and_preserved_instrument_snapshot(actor, item, instr
 
 
 @pytest.mark.parametrize("operation", ["supply-terms", "contract-ceiling"])
-@pytest.mark.parametrize("instrument_value", ["", "invalid", str(uuid4())])
+@pytest.mark.parametrize("instrument_value", ["", "invalid", "5f4e6c1e-2f7a-4a5e-9d0b-3c8a1e7f2b44"])
 def test_invalid_instrument_stays_on_execution_form(actor, item, client, operation, instrument_value):
     client.force_login(actor)
     result = client.post(

@@ -22,6 +22,9 @@ DATABASES = {
     }
 }
 
+# Use a fast password hasher for disposable test users.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
 GLPI_ALLOWED_ORIGINS = {"https://glpi.example"}
 
 INSTALLED_APPS = [*INSTALLED_APPS, "tests.support.apps.TestSupportConfig"]  # noqa: F405

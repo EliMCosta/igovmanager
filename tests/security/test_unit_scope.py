@@ -50,7 +50,8 @@ pytestmark = pytest.mark.django_db
 
 
 def test_management_scope_and_module_enforcement_follow_the_mounted_routes(user_factory):
-    unit = OrganizationUnit.objects.create(code="MOUNT", name="Mounted unit")
+    root = OrganizationUnit.objects.create(code="ROOT", name="Organization")
+    unit = OrganizationUnit.objects.create(code="MOUNT", name="Mounted unit", parent=root)
     user = user_factory(role=Role.VIEWER, unit=unit)
     urls = ModuleType("mounted_security_urls")
     urls.urlpatterns = [path("workspace/", include("governance.management_urls"))]
@@ -135,6 +136,50 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
     select(client, scope_tree["tic"])
     assert client.get(reverse("management:service-detail", args=[services["leaf"].pk])).status_code == 200
     assert client.get(reverse("management:service-detail", args=[services["adm"].pk])).status_code == 404
+
+
+def test_scope_selector_hides_organization_root(client, user_factory, scope_tree):
+    scope_tree["outside"].delete()
+    user = user_factory(role=Role.SERVICE_ARCHITECT)
+    client.force_login(user)
+    response = client.get(reverse("management:service-list"))
+    units = list(response.context["management_unit_scope"]["units"])
+    assert scope_tree["root"] not in units
+    assert {scope_tree["tic"], scope_tree["adm"]} <= set(units)
+    assert scope_tree["root"] in available_management_units(user)
+    assert (
+        client.post(reverse("management:unit-scope-select"), {"unit": str(scope_tree["root"].pk)}).status_code
+        == 404
+    )
+
+
+def test_scope_selector_keeps_distinct_roots(client, user_factory, scope_tree):
+    user = user_factory(role=Role.SERVICE_ARCHITECT)
+    client.force_login(user)
+    response = client.get(reverse("management:service-list"))
+    assert {scope_tree["root"], scope_tree["outside"]} <= set(
+        response.context["management_unit_scope"]["units"]
+    )
+
+
+@pytest.mark.parametrize("assignment", [None, "root", "tic"])
+def test_saved_organization_root_resets_to_authorized_default(client, user_factory, scope_tree, assignment):
+    scope_tree.pop("outside").delete()
+    services = services_for_tree(scope_tree)
+    user = user_factory(role=Role.SERVICE_ARCHITECT, unit=scope_tree.get(assignment))
+    client.force_login(user)
+    session = client.session
+    session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(scope_tree["root"].pk)
+    session.save()
+
+    response = client.get(reverse("management:service-list"))
+
+    assert response.status_code == 200
+    assert MANAGEMENT_UNIT_SCOPE_SESSION_KEY not in client.session
+    assert response.context["management_unit_scope"]["selected"] is None
+    assert active_unit_scope(response.wsgi_request.user) is None
+    expected = services.values() if assignment is None else [services[assignment]]
+    assert {item.pk for item in response.context["page"]} == {item.pk for item in expected}
 
 
 def test_parent_selection_never_grants_child_permissions(user_factory, scope_tree):

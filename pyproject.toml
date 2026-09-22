@@ -42,6 +42,7 @@ packages = ["config", "core", "work", "governance", "compliance", "integrations"
 dev = [
   "pytest>=9.0.3,<10",
   "pytest-django>=4.11,<5",
+  "pytest-xdist>=3.6,<4",
   "pytest-cov>=6.2,<7",
   "ruff>=0.12,<0.14",
   "pip-audit>=2.9,<3",
@@ -58,7 +59,8 @@ package = false
 DJANGO_SETTINGS_MODULE = "tests.settings.sqlite"
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers -n8"
+faulthandler_timeout = 300
 markers = [
   "postgres: requires disposable PostgreSQL",
   "migration: historical schema and data upgrade regressions",

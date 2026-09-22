@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.urls import reverse
 from django.utils.translation import gettext
 
@@ -107,6 +107,12 @@ def available_management_units(user) -> QuerySet:
     return queryset.filter(pk__in=visible)
 
 
+def selectable_management_units(user) -> QuerySet:
+    """Omit the sole organization root, already covered by the default scope."""
+    other_roots = OrganizationUnit.objects.filter(parent__isnull=True).exclude(pk=OuterRef("pk"))
+    return available_management_units(user).filter(Q(parent__isnull=False) | Exists(other_roots))
+
+
 def bind_management_unit_scope(request) -> None:
     request.management_unit_scope = None
     request.user._management_unit_scope = None
@@ -122,7 +128,7 @@ def bind_management_unit_scope(request) -> None:
     except ValueError:
         request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
         return
-    selected = available_management_units(request.user).filter(pk=selected_id).first()
+    selected = selectable_management_units(request.user).filter(pk=selected_id).first()
     if selected is None:
         request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
         return

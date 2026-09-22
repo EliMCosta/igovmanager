@@ -84,7 +84,7 @@ def _select_unit(client, unit, *, next_url=None):
     return client.post(
         reverse("management:unit-scope-select"),
         {
-            "unit": str(unit.pk),
+            "unit": str(unit.pk) if unit else "",
             "next": next_url or reverse("management:index"),
         },
     )
@@ -951,7 +951,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
         child.parent = root
         child.save(update_fields=["parent"])
     current_control(None, "INSTITUTIONAL")
-    assert _select_unit(client, root).status_code == 302
+    assert _select_unit(client, None).status_code == 302
     consolidated = client.get(reverse("management:management-overview"))
     compliance = client.get(compliance_url)
     assert compliance.context["compliance_dashboard"]["control_count"] == 3
@@ -1554,6 +1554,8 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
     from core.navigation import ITEMS, ROUTES
     from tests.support.frontend import assert_references_resolve
 
+    unit.parent = OrganizationUnit.objects.create(code="ORG", name="Organização")
+    unit.save(update_fields=["parent"])
     client.force_login(user_factory(role=Role.VIEWER, unit=unit))
     url = reverse(f"management:{section}-overview")
     assert _select_unit(client, unit, next_url=url).url == url

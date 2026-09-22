@@ -40,6 +40,11 @@ LEGACY_ACTIONS = {
 LEGACY_CAPABILITY_ACTIONS = {
     CapabilityCode.ACQUISITION_CATALOG_PUBLISH: ("read", "publish"),
     CapabilityCode.ACQUISITION_CATALOG_RECONCILE: ("read", "execute"),
+    # These codes are already granular; their holder earns the action plus read.
+    CapabilityCode.ACQUISITION_CONDITIONS: ("read", "update"),
+    CapabilityCode.ACQUISITION_CONSUMPTION: ("read", "create"),
+    CapabilityCode.ACQUISITION_REVERSALS: ("read", "create"),
+    CapabilityCode.ACQUISITION_OPERATIONS: ("read", "update"),
     CapabilityCode.GOVERNANCE_MANAGE: (
         *CRUD_ACTIONS,
         "execute",

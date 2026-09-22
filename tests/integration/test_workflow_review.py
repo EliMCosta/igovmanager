@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID
 
 import pytest
 from django.urls import reverse
@@ -7,12 +7,15 @@ from core.models import Role
 from governance.models import GuidingDocument, Publication
 from tests.support import pdca as pdca_cases
 
+# Fixed: parametrize-time values must be identical across pytest-xdist workers.
+_MISSING_ID = str(UUID("5f4e6c1e2f7a4a5e9d0b3c8a1e7f2b44"))
+
 catalog_factory = pdca_cases.catalog_factory
 planning_case = pdca_cases.planning_case
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("value,status", [("invalid-uuid", 400), (str(uuid4()), 404)])
+@pytest.mark.parametrize("value,status", [("invalid-uuid", 400), (_MISSING_ID, 404)])
 @pytest.mark.parametrize("selector", ["period", "domain"])
 def test_pdca_selectors_reject_invalid_references(
     client, planning_case, catalog_factory, value, status, selector
@@ -28,7 +31,7 @@ def test_pdca_selectors_reject_invalid_references(
     assert client.get(route).status_code == 200
 
 
-@pytest.mark.parametrize("value,status", [("invalid-uuid", 400), (str(uuid4()), 404)])
+@pytest.mark.parametrize("value,status", [("invalid-uuid", 400), (_MISSING_ID, 404)])
 def test_document_revision_rejects_invalid_source(client, user_factory, value, status):
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     document = GuidingDocument.objects.create(code="REVIEW-DOC", kind="POLICY", owner=manager)
@@ -95,9 +98,9 @@ def test_plan_publication_api_rejects_malformed_reviewer(client, planning_case, 
 @pytest.mark.parametrize(
     "resource_type,resource_id",
     [
-        ([], str(uuid4())),
-        ({}, str(uuid4())),
-        ("INVALID", str(uuid4())),
+        ([], _MISSING_ID),
+        ({}, _MISSING_ID),
+        ("INVALID", _MISSING_ID),
         ("SERVICE", {}),
         ("SERVICE", []),
         ("SERVICE", "invalid"),

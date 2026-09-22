@@ -24,7 +24,7 @@ from core.models import (
 )
 from core.module_access import current_availability
 from core.navigation import SECTIONS
-from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY, available_management_units
+from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY, selectable_management_units
 from governance.management_views.common import (
     _page,
 )
@@ -42,7 +42,7 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
             UUID(selected_id)
         except ValueError as exc:
             raise Http404(gettext("Unit out of range available.")) from exc
-        selected = available_management_units(request.user).filter(pk=selected_id).first()
+        selected = selectable_management_units(request.user).filter(pk=selected_id).first()
         if selected is None:
             raise Http404(gettext("Unit out of range available."))
         request.session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(selected.pk)

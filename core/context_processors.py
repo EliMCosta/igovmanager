@@ -11,7 +11,7 @@ from .navigation import (
     sidebar_navigation,
 )
 from .permissions import action_capability_candidates, is_configuration_capability
-from .unit_scope import available_management_units
+from .unit_scope import selectable_management_units
 
 
 def navigation_context(request):
@@ -150,7 +150,7 @@ def navigation_context(request):
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "management_unit_scope": {
-            "units": available_management_units(request.user),
+            "units": selectable_management_units(request.user),
             "selected": getattr(request, "management_unit_scope", None),
         },
     }
