@@ -113,7 +113,7 @@ def effective_control_rows(programs) -> list[dict]:
             if not label and origin.get("type") == "DIRECT":
                 label = gettext("Direct inclusion")
             elif not label and origin.get("type") == "INHERITED":
-                label = gettext("Inherited organisational baseline")
+                label = gettext("Inherited organizational baseline")
             if label and label not in origin_labels:
                 origin_labels.append(label)
         effective_exception = next(

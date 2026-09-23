@@ -198,7 +198,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         active_labels=[
             {
                 "departmental": gettext("management exclusively departmental"),
-                "institutional": gettext("organizational programme"),
+                "institutional": gettext("organizational program"),
             }.get(management_scope),
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),

@@ -1457,7 +1457,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
                 raise ValidationError(
                     {
                         "decision_body": (
-                            gettext("The decision-making body shall be organisational or of the same unit.")
+                            gettext("The decision-making body shall be organizational or of the same unit.")
                         )
                     }
                 )
@@ -2537,7 +2537,7 @@ class PlanningNeedAlignment(TimeStampedUUIDModel):
                 {
                     "institutional_objective_version": (
                         gettext(
-                            "The organisational objective shall belong to a document selected for the cycle."
+                            "The organizational objective shall belong to a document selected for the cycle."
                         )
                     )
                 }
@@ -3452,7 +3452,7 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
                 {
                     "institutional_objective_version": (
                         gettext(
-                            "The organisational objective shall belong to a document selected for the cycle."
+                            "The organizational objective shall belong to a document selected for the cycle."
                         )
                     )
                 }
@@ -5253,26 +5253,26 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         if self.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if self.catalog_release_id:
                 raise ValidationError(
-                    {"catalog_release": gettext("Organizational plans do not use SCF catalogue.")}
+                    {"catalog_release": gettext("Organizational plans do not use SCF catalog.")}
                 )
             if not self.effective_from or not self.effective_to:
                 raise ValidationError(
-                    {"effective_from": gettext("Please inform the full duration of the organisational plan.")}
+                    {"effective_from": gettext("Please inform the full duration of the organizational plan.")}
                 )
             if not self.approval_body_id:
                 raise ValidationError(
-                    {"approval_body": gettext("Inform the approval body of the organisational plan.")}
+                    {"approval_body": gettext("Inform the approval body of the organizational plan.")}
                 )
         elif not self.catalog_release_id:
             raise ValidationError(
-                {"catalog_release": gettext("Select the SCF catalogue applicable to the document.")}
+                {"catalog_release": gettext("Select the SCF catalog applicable to the document.")}
             )
         if self.approval_body_id and self.approval_body.unit_id not in {
             None,
             self.document.unit_id,
         }:
             raise ValidationError(
-                {"approval_body": gettext("The approving body shall be organisational or of the same unit.")}
+                {"approval_body": gettext("The approving body shall be organizational or of the same unit.")}
             )
 
     @property
@@ -6525,7 +6525,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 )
             if self.management_level != IndicatorManagementLevel.STRATEGIC:
                 raise ValidationError(
-                    gettext("Organisational target indicators should have a strategic management level.")
+                    gettext("Organizational target indicators should have a strategic management level.")
                 )
         if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
             raise ValidationError(

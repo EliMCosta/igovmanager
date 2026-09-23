@@ -546,8 +546,8 @@ class ReleaseStage(ValidatedRecord):
         related_name="release_stages",
         verbose_name=gettext_lazy("Change"),
     )
-    planned_start = models.DateTimeField(gettext_lazy("Authorised start"))
-    planned_end = models.DateTimeField(gettext_lazy("Authorised end"))
+    planned_start = models.DateTimeField(gettext_lazy("Authorized start"))
+    planned_end = models.DateTimeField(gettext_lazy("Authorized end"))
     state = models.CharField(
         max_length=16, choices=State.choices, default=State.PLANNED, verbose_name=gettext_lazy("Status")
     )

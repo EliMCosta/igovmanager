@@ -236,7 +236,7 @@ def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Organisation"),
+            "title": gettext_lazy("Organizational unit"),
             "cancel_url": reverse("management:unit-list"),
         },
     )

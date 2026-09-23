@@ -12,7 +12,7 @@
     </div>
     <div class="flex gap-2 flex-wrap">
       {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:import-list' %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
-      {% if batch.status == 'VALIDATED' and not confirmation_pending %}{% module_link "management:scf-import-confirm" hide %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of the validated catalogue?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
+      {% if batch.status == 'VALIDATED' and not confirmation_pending %}{% module_link "management:scf-import-confirm" hide %}<form method="post" action="{% url 'management:scf-import-confirm' batch.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of the validated catalog?" %}">{% translate "Confirm import" %}</button></form>{% endmodule_link %}{% endif %}
     </div>
   </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -259,7 +259,7 @@ def create_evidence(
             gettext("The executable is not allowed to perform the evaluation in this scope.")
         )
     if assessment.campaign.program_id != program.pk:
-        raise ValidationError(gettext("The evaluation shall be part of the informed programme."))
+        raise ValidationError(gettext("The evaluation shall be part of the informed program."))
     item = EvidenceArtifact(
         program=program,
         assessment=assessment,

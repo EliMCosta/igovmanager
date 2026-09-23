@@ -620,7 +620,7 @@ _PLANNING_CONTENT = {
     "guiding-document": (
         PlanningGuidingDocument,
         "foundation",
-        gettext_lazy("Organisational guiding document"),
+        gettext_lazy("Organizational guiding document"),
     ),
     "reference": (PlanningReferenceDocument, "foundation", gettext_lazy("Reference document")),
     "principle": (PlanningPrinciple, "foundation", gettext_lazy("Principle or guideline")),
@@ -1031,7 +1031,7 @@ def planning_ict_alignment_edit(
         {
             "form": form,
             "title": format_lazy(
-                gettext_lazy("Organisational alignment of the IT strategic objective {value0}"),
+                gettext_lazy("Organizational alignment of the IT strategic objective {value0}"),
                 value0=f"{objective.code}",
             ),
             "cancel_url": _planning_cycle_tab_url(
@@ -1113,7 +1113,7 @@ def planning_need_alignment_edit(
         {
             "form": form,
             "title": format_lazy(
-                gettext_lazy("Organisational alignment of need {value0}"), value0=f"{need.code}"
+                gettext_lazy("Organizational alignment of need {value0}"), value0=f"{need.code}"
             ),
             "cancel_url": _planning_cycle_tab_url(
                 request, cycle.pk, "needs", foundation=need.campaign.foundation

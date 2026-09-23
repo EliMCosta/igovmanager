@@ -3,7 +3,7 @@
 {% load i18n %}{% block content %}<div class="content-heading"><div><h1>{% translate "Periodic IT reports" %}</h1><p>{% translate "Risk management, compliance and performance. Documents intended for DIGER and other bodies." %}</p></div>{% module_link "management:grc-report-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:grc-report-create' %}">{% translate "Prepare Report" %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
-  <div class="filter-search"><label class="sr-only" for="report-search">{% translate "Consignee, unit or programme" %}</label><input id="report-search" name="q" type="search" value="{{ query }}" class="ui-input" placeholder="{% translate "Consignee, unit or programme" %}"></div>
+  <div class="filter-search"><label class="sr-only" for="report-search">{% translate "Consignee, unit or program" %}</label><input id="report-search" name="q" type="search" value="{{ query }}" class="ui-input" placeholder="{% translate "Consignee, unit or program" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">

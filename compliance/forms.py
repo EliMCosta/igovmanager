@@ -112,12 +112,12 @@ class ComplianceStyledForm(forms.ModelForm):
         "objective": gettext_lazy("Test objective"),
         "owner": gettext_lazy("Owner"),
         "parent": gettext_lazy("Organizational program"),
-        "parent_revision": gettext_lazy("Organisational review"),
+        "parent_revision": gettext_lazy("Organizational review"),
         "processes": gettext_lazy("Related processes"),
         "procedure": gettext_lazy("Procedure"),
         "rationale": gettext_lazy("Justification of inclusion"),
         "reference": gettext_lazy("Reference"),
-        "release": gettext_lazy("SCF catalogue version"),
+        "release": gettext_lazy("SCF catalog version"),
         "result": gettext_lazy("Result"),
         "reviewer": gettext_lazy("Second-line reviewer"),
         "services": gettext_lazy("Related services"),
@@ -193,10 +193,10 @@ class ProgramForm(ComplianceStyledForm):
 class BaselineCreateForm(forms.Form):
     semver = SemVerField()
     release = forms.ModelChoiceField(
-        label=gettext_lazy("SCF catalogue version"), queryset=SCFCatalogRelease.objects.none()
+        label=gettext_lazy("SCF catalog version"), queryset=SCFCatalogRelease.objects.none()
     )
     parent_revision = forms.ModelChoiceField(
-        label=gettext_lazy("Organisational review"), queryset=BaselineRevision.objects.none(), required=False
+        label=gettext_lazy("Organizational review"), queryset=BaselineRevision.objects.none(), required=False
     )
     notes = forms.CharField(label=gettext_lazy("Notes"), widget=forms.Textarea, required=False)
 
@@ -298,7 +298,7 @@ class DirectControlForm(ComplianceStyledForm):
                 ],
                 "release_field_id": "",
                 "multiple": False,
-                "help": gettext("Search the SCF catalogue of the baseline and choose a control."),
+                "help": gettext("Search the SCF catalog of the baseline and choose a control."),
             }
 
 

@@ -256,7 +256,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             unit_ids, unit_label = _publication_source_units(resource)
             for unit_id in unit_ids:
                 if unit_id == "global":
-                    unit_options[unit_id] = gettext("Organisational / without unit")
+                    unit_options[unit_id] = gettext("Organizational / without unit")
                 else:
                     unit = next(
                         (

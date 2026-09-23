@@ -143,7 +143,7 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
 
 
 def services(request: HttpRequest) -> HttpResponse:
-    return resource_list(request, PublicationResource.SERVICE, gettext("Service Catalogue"))
+    return resource_list(request, PublicationResource.SERVICE, gettext("Service Catalog"))
 
 
 def processes(request: HttpRequest) -> HttpResponse:

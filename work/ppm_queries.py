@@ -615,6 +615,6 @@ def dashboard_data(actor, params, subject=None):
         "pages": page.paginator.num_pages,
         "groups_page": group_page.number,
         "groups_pages": group_page.paginator.num_pages,
-        "scope": gettext("Indicators of the authorised and filtered set; projects counted only once."),
+        "scope": gettext("Indicators of the authorized and filtered set; projects counted only once."),
     }
     return data, form, page, group_page, payload

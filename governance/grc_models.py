@@ -19,7 +19,7 @@ def grc_upload(instance, filename):
 
 
 REPORT_KINDS = [
-    ("RISKS", gettext_lazy("Organisational risk management")),
+    ("RISKS", gettext_lazy("Organizational risk management")),
     ("PERFORMANCE", gettext_lazy("Compliance and performance")),
 ]
 REPORT_CADENCES = [
@@ -200,7 +200,7 @@ class GRCReportProfile(TimeStampedUUIDModel):
         choices=REPORT_CADENCES,
         default="QUARTERLY",
     )
-    recipients = models.CharField(gettext_lazy("Organisational addressees"), max_length=500, default="DIGER")
+    recipients = models.CharField(gettext_lazy("Organizational addressees"), max_length=500, default="DIGER")
     columns = models.JSONField(default=list, verbose_name=gettext_lazy("Columns"))
     filters = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Filters"))
     owner = models.ForeignKey(

@@ -1275,11 +1275,11 @@ class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
         if document and document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
             if release or controls:
                 raise serializers.ValidationError(
-                    gettext("Organizational plans do not use catalogues or SCF controls.")
+                    gettext("Organizational plans do not use catalogs or SCF controls.")
                 )
         elif document and not release:
             raise serializers.ValidationError(
-                {"catalog_release": gettext("Select the SCF catalogue applicable to the document.")}
+                {"catalog_release": gettext("Select the SCF catalog applicable to the document.")}
             )
         return attrs
 

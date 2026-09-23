@@ -748,7 +748,7 @@ def program_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Conformity programme"),
+            "title": gettext_lazy("Conformity program"),
             "cancel_url": (
                 reverse("compliance:program-detail", args=[instance.pk])
                 if instance
@@ -2488,7 +2488,7 @@ def external_report_list(request: HttpRequest) -> HttpResponse:
                 "q",
                 gettext("Search"),
                 query,
-                placeholder=gettext("Reference, report, audit, undertaking or programme"),
+                placeholder=gettext("Reference, report, audit, undertaking or program"),
             ),
             choice_filter(
                 "deadline",

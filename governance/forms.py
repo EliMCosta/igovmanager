@@ -108,7 +108,7 @@ FIELD_LABELS = {
     "baseline_status": gettext_lazy("Initial situation"),
     "baseline_value": gettext_lazy("Reference value"),
     "competency_gap": gettext_lazy("Need for training or personnel"),
-    "document_revision": gettext_lazy("Review of the organisational document"),
+    "document_revision": gettext_lazy("Review of the organizational document"),
     "estimated_cost": gettext_lazy("Estimated cost"),
     "estimated_people": gettext_lazy("Estimated number of people"),
     "funding_source": gettext_lazy("Source of resources"),
@@ -217,7 +217,7 @@ FIELD_LABELS = {
     "outputs": gettext_lazy("Outputs"),
     "owner": gettext_lazy("Owner"),
     "approval_body": gettext_lazy("Approving body"),
-    "catalog_release": gettext_lazy("SCF catalogue version"),
+    "catalog_release": gettext_lazy("SCF catalog version"),
     "effective_from": gettext_lazy("Start of validity"),
     "effective_to": gettext_lazy("End of term"),
     "issuer": gettext_lazy("Issuer"),
@@ -283,7 +283,7 @@ FIELD_LABELS = {
     "supplier": gettext_lazy("Supplier"),
     "support_contact": gettext_lazy("Support contact"),
     "support_score": "Support (1–5)",
-    "sync_interval_minutes": gettext_lazy("Synchronisation interval (minutes)"),
+    "sync_interval_minutes": gettext_lazy("Synchronization interval (minutes)"),
     "target": gettext_lazy("Destination"),
     "target_date": "Target date",
     "target_description": gettext_lazy("Expected result"),
@@ -310,7 +310,7 @@ FIELD_LABELS = {
     "execution_capacity": gettext_lazy("Execution capacity"),
     "expected_outcome": gettext_lazy("Expected result"),
     "final_body": gettext_lazy("Body of the final draft"),
-    "ict_organization": gettext_lazy("Organisation and capacity of ICT"),
+    "ict_organization": gettext_lazy("Organization and capacity of ICT"),
     "indicator": gettext_lazy("Plan indicator"),
     "instructions": gettext_lazy("Instructions"),
     "introduction": gettext_lazy("Introduction"),
@@ -321,7 +321,7 @@ FIELD_LABELS = {
     "monitoring_cadence": gettext_lazy("Monitoring frequency"),
     "narrative": gettext_lazy("Period report"),
     "narrative_visibility": gettext_lazy("Visibility of narrative content"),
-    "organizational_strategies": gettext_lazy("Organisational strategies"),
+    "organizational_strategies": gettext_lazy("Organizational strategies"),
     "preparation_body": gettext_lazy("Body of the work plan"),
     "preparation_visibility": gettext_lazy("Visibility of the preparation"),
     "presentation": gettext_lazy("Presentation"),
@@ -476,7 +476,7 @@ FIELD_DESCRIPTIONS = {
     "document_url": gettext_lazy("Enter the address of the related document."),
     "effective_from": gettext_lazy("Please inform the date from which the review takes effect."),
     "effective_to": gettext_lazy("Tell the end of the term when it is."),
-    "enabled": gettext_lazy("Specify whether the integration should perform synchronisations."),
+    "enabled": gettext_lazy("Specify whether the integration should perform synchronizations."),
     "entry_type": gettext_lazy(
         "Select whether the release is commitment, recognition of obligation, payment or adjustment."
     ),
@@ -505,7 +505,7 @@ FIELD_DESCRIPTIONS = {
         "Describe the mission and organizational context of the organization."
     ),
     "is_active": gettext_lazy("Please indicate if the person can be selected from the other entries."),
-    "issuer": gettext_lazy("Inform the organisation, authority or unit that issued the instrument."),
+    "issuer": gettext_lazy("Inform the organization, authority or unit that issued the instrument."),
     "jurisdiction": gettext_lazy(
         "Please inform the territory, sector or scope in which the instrument applies."
     ),
@@ -523,7 +523,7 @@ FIELD_DESCRIPTIONS = {
     "oauth_password": gettext_lazy("Enter the technical user password used in OAuth authentication."),
     "oauth_username": gettext_lazy("Inform the technical user used in OAuth authentication."),
     "object": gettext_lazy("Describe the object, purpose and main scope of the contract."),
-    "organization_name": gettext_lazy("Please state the official name of the organisation."),
+    "organization_name": gettext_lazy("Please state the official name of the organization."),
     "outcome": gettext_lazy("Select the result obtained in the continuity exercise."),
     "outputs": gettext_lazy("Describe the results, deliveries or records produced by the process."),
     "parent": gettext_lazy("Select the unit immediately above in the hierarchy, if any."),
@@ -555,7 +555,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "reference_month": gettext_lazy("Select the month and year to which the contractual review refers."),
     "registration": gettext_lazy(
-        "Please inform the functional registration or other organisational identifier of the person."
+        "Please inform the functional registration or other organizational identifier of the person."
     ),
     "relation": gettext_lazy("Select how the source item relates to the destination item."),
     "renewal_started_at": gettext_lazy("Inform when the renewal process of the contract was initiated."),
@@ -611,7 +611,7 @@ FIELD_DESCRIPTIONS = {
         "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
     ),
     "sync_interval_minutes": gettext_lazy(
-        "Inform the interval between automatic synchronisations in minutes."
+        "Inform the interval between automatic synchronizations in minutes."
     ),
     "target_description": gettext_lazy(
         "Describe the measurable result that will prove the achievement of the objective."
@@ -1409,7 +1409,7 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
 
     field_descriptions = {
         "existing_objective": gettext_lazy(
-            "Reuse the identity of a goal already registered in the catalogue."
+            "Reuse the identity of a goal already registered in the catalog."
         ),
         "new_code": gettext_lazy("Please enter a unique code only if you are creating a new goal."),
         "new_unit": gettext_lazy(
@@ -1576,7 +1576,7 @@ class GovernanceProfileForm(StyledModelForm):
             "require_administrative_reviewer",
         ]
         labels = {
-            "organization_name": gettext_lazy("Organisation name"),
+            "organization_name": gettext_lazy("Organization name"),
             "institutional_description": gettext_lazy("Organizational description"),
         }
         widgets = {"institutional_description": forms.Textarea(attrs={"rows": 5})}
@@ -1820,7 +1820,7 @@ class InstitutionalObjectiveVersionForm(StyledModelForm):
         required=False,
     )
     new_code = forms.CharField(
-        label=gettext_lazy("Code of the new organisational objective"), max_length=60, required=False
+        label=gettext_lazy("Code of the new organizational objective"), max_length=60, required=False
     )
 
     class Meta:
@@ -1949,7 +1949,7 @@ class ICTObjectiveAlignmentForm(StyledModelForm):
                 "Organizational Strategic Objective (organizational objective)"
             ),
             "contribution": gettext_lazy(
-                "Contribution of the IT strategic objective to the organisational objective"
+                "Contribution of the IT strategic objective to the organizational objective"
             ),
             "visibility": gettext_lazy("Visibility"),
             "sort_order": gettext_lazy("Display order"),
@@ -2618,7 +2618,7 @@ class GLPIConnectionForm(StyledModelForm):
     }
 
     field_labels = {
-        "direction": gettext_lazy("Synchronisation direction"),
+        "direction": gettext_lazy("Synchronization direction"),
         "version": gettext_lazy("GLPI Version"),
     }
     field_descriptions = {

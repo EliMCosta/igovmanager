@@ -367,7 +367,7 @@ def performance_rows(report):
     )
     for risk in risks:
         yield {
-            "type": gettext("Organisational risk"),
+            "type": gettext("Organizational risk"),
             "id": risk.institutional_id,
             "event": risk.title if risk.updated_at.date() <= report.as_of else gettext("Not enough history"),
             "owner": risk.owner.get_username()
@@ -379,7 +379,7 @@ def performance_rows(report):
             "due_date": str(risk.due_date or "—")
             if risk.updated_at.date() <= report.as_of
             else gettext("Not enough history"),
-            "observations": gettext("Reference to the organisational register"),
+            "observations": gettext("Reference to the organizational register"),
         }
 
 

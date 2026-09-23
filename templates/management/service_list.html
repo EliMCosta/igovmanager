@@ -3,7 +3,7 @@
 {% block title %}{% translate "Services" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{% translate "Services" %}</h1><p class="page-header-description">{% translate "Catalogue of business and technical services." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{% translate "Services" %}</h1><p class="page-header-description">{% translate "Catalog of business and technical services." %}</p></div>
   <div class="page-header-actions">{% if 'portfolio.services.create' in capabilities %}{% module_link "management:service-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:service-create' %}">{% translate "New service" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

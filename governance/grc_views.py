@@ -85,7 +85,7 @@ def institutional_program(request):
 def risk_admit(request, pk):
     risk = _risk(request.user, pk)
     risks.institutionalize(risk, request.user)
-    messages.success(request, gettext("Risk included in the organizational programme."))
+    messages.success(request, gettext("Risk included in the organizational program."))
     return redirect("management:risk-detail", pk=pk)
 
 

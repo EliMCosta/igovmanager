@@ -93,7 +93,7 @@ def institutionalize(risk, actor, *, finding=None):
                 user,
                 key=f"risk-institutional:{risk.pk}:{user.pk}",
                 title=format_lazy(
-                    gettext_lazy("Risk in the organisational programme: {value0}"), value0=f"{risk.code}"
+                    gettext_lazy("Risk in the organizational program: {value0}"), value0=f"{risk.code}"
                 ),
                 message=gettext_lazy("Follow the treatment and the next mitigation."),
                 link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),

@@ -11,7 +11,7 @@ from governance.services.grc_reports import DEFAULT_COLUMNS, validate_parameters
 class ReferralForm(StyledModelForm):
     field_descriptions = {
         "authority": gettext_lazy("Inform the instance to which the treatment was referred."),
-        "sent_on": gettext_lazy("Inform the date of external formalisation."),
+        "sent_on": gettext_lazy("Inform the date of external formalization."),
         "expected_on": gettext_lazy("Set the deadline to follow the return."),
         "sent_document": gettext_lazy("Attach, if available, the PDF of the sent treatment."),
     }

@@ -1133,7 +1133,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 if compliance_state == "ready"
                 else gettext("No effective controls")
                 if compliance_state == "empty"
-                else gettext("Unauthorised module")
+                else gettext("Unauthorized module")
             ),
             "icon": "check-circle",
             "tone": "attention"

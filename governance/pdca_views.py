@@ -68,7 +68,7 @@ class BaselinePlanningForm(forms.Form):
         label=gettext_lazy("SCF version"), queryset=SCFCatalogRelease.objects.all()
     )
     parent_revision = forms.ModelChoiceField(
-        label=gettext_lazy("Organisational baseline to inherit"),
+        label=gettext_lazy("Organizational baseline to inherit"),
         queryset=BaselineRevision.objects.filter(state="ACTIVE", program__unit__isnull=True),
         required=False,
     )

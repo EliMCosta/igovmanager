@@ -435,7 +435,7 @@ class ProjectRisk(TimeStampedUUIDModel):
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        verbose_name=gettext_lazy("Organisational risk"),
+        verbose_name=gettext_lazy("Organizational risk"),
     )
 
     @property

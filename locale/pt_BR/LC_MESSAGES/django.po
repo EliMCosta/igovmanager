@@ -198,7 +198,7 @@ msgstr "Responsável"
 msgid "Organizational program"
 msgstr "Programa organizacional"
 
-msgid "Organisational review"
+msgid "Organizational review"
 msgstr "Revisão organizacional"
 
 msgid "Related processes"
@@ -213,7 +213,7 @@ msgstr "Justificativa da inclusão"
 msgid "Reference"
 msgstr "Referência"
 
-msgid "SCF catalogue version"
+msgid "SCF catalog version"
 msgstr "Versão do catálogo SCF"
 
 msgid "Result"
@@ -282,7 +282,7 @@ msgstr "Justificativa"
 msgid "External obligations included in the baseline shall be RCM."
 msgstr "Obrigações externas incluídas na linha de base devem ser MCR."
 
-msgid "Search the SCF catalogue of the baseline and choose a control."
+msgid "Search the SCF catalog of the baseline and choose a control."
 msgstr "Pesquise no catálogo SCF da linha de base e escolha um controle."
 
 msgid "Responsibility and execution"
@@ -579,10 +579,10 @@ msgstr "Importação do catálogo SCF"
 msgid "SCF catalog imports"
 msgstr "Importações de catálogos SCF"
 
-msgid "The imported SCF catalogue is unchangeable."
+msgid "The imported SCF catalog is unchangeable."
 msgstr "O catálogo SCF importado é imutável."
 
-msgid "The imported SCF catalogue cannot be deleted."
+msgid "The imported SCF catalog cannot be deleted."
 msgstr "O catálogo SCF importado não pode ser excluído."
 
 msgid "Source name"
@@ -780,7 +780,7 @@ msgstr "Programa subordinado deve possuir uma unidade."
 msgid "The inheritance accepts only one organizational program."
 msgstr "A herança aceita somente um programa organizacional."
 
-msgid "Unit program shall inherit an organizational programme."
+msgid "Unit program shall inherit an organizational program."
 msgstr "Programa de unidade deve herdar um programa organizacional."
 
 msgid "The active baseline must belong to the program."
@@ -822,7 +822,7 @@ msgstr "Revisão inicial"
 msgid "Baseline revisions"
 msgstr "Revisões de base"
 
-msgid "Unit baseline shall adopt an organisational review."
+msgid "Unit baseline shall adopt an organizational review."
 msgstr "Linha de base de unidade deve adotar uma revisão organizacional."
 
 msgid "The review does not belong to the parent organizational program."
@@ -1506,7 +1506,7 @@ msgstr "Relatório de auditoria externo"
 msgid "External audit reports"
 msgstr "Relatórios de auditoria externos"
 
-msgid "The external audit shall belong to the same programme."
+msgid "The external audit shall belong to the same program."
 msgstr "A auditoria externa deve pertencer ao mesmo programa."
 
 msgid "The report shall not precede the beginning of the audit."
@@ -1884,7 +1884,7 @@ msgstr "A versão do CSV mudou depois da validação."
 msgid "Direct inclusion"
 msgstr "Inclusão direta"
 
-msgid "Inherited organisational baseline"
+msgid "Inherited organizational baseline"
 msgstr "Linha de base organizacional herdada"
 
 msgid "2nd row compliance manager"
@@ -2228,7 +2228,7 @@ msgid "The executable is not allowed to perform the evaluation in this scope."
 msgstr ""
 "O executor não possui permissão para executar a avaliação neste escopo."
 
-msgid "The evaluation shall be part of the informed programme."
+msgid "The evaluation shall be part of the informed program."
 msgstr "A avaliação deve pertencer ao programa informado."
 
 msgid "The user cannot add evidence to this action."
@@ -2485,12 +2485,12 @@ msgstr "Cadência definida"
 msgid "Solve the undefined cadences."
 msgstr "Resolva as cadências ainda não definidas."
 
-msgid "Approved planning or early authorisation"
+msgid "Approved planning or early authorization"
 msgstr "Planejamento aprovado ou início urgente autorizado"
 
 msgid ""
 "Link the baseline to a compromise and approve the plan or register urgent "
-"authorisation."
+"authorization."
 msgstr ""
 "Vincule a linha de base a um compromisso e aprove o plano ou registre "
 "autorização urgente."
@@ -3112,7 +3112,7 @@ msgstr "Todas as situações"
 msgid "Program saved."
 msgstr "Programa salvo."
 
-msgid "Conformity programme"
+msgid "Conformity program"
 msgstr "Programa de conformidade"
 
 msgid "Review created in draft for explicit configuration and adoption."
@@ -3348,7 +3348,7 @@ msgstr "prazo de resposta vencido"
 msgid "response time within the next 30 days"
 msgstr "prazo de resposta nos próximos 30 dias"
 
-msgid "Reference, report, audit, undertaking or programme"
+msgid "Reference, report, audit, undertaking or program"
 msgstr "Referência, relatório, auditoria, empresa ou programa"
 
 msgid "External report recorded with integrity hash."
@@ -3633,7 +3633,7 @@ msgstr "Atua como segunda linha e coordena auditorias externas e achados."
 msgid "Service Architect"
 msgstr "Arquiteto de serviços"
 
-msgid "Maintains the technical catalogue, topology and operational analysis."
+msgid "Maintains the technical catalog, topology and operational analysis."
 msgstr "Mantém o catálogo técnico, a topologia e análises operacionais."
 
 msgid "Contract manager"
@@ -4159,7 +4159,7 @@ msgstr "Consultar integrações"
 msgid "Manage Integrations"
 msgstr "Gerenciar integrações"
 
-msgid "View permissions catalogue"
+msgid "View permissions catalog"
 msgstr "Consultar catálogo de permissões"
 
 msgid "Administer roles and permissions"
@@ -4365,7 +4365,7 @@ msgstr "Consultar conexões, sincronizações e conflitos."
 msgid "Configure and operate external connections."
 msgstr "Configurar e operar conexões externas."
 
-msgid "Please refer to the available permissions catalogue."
+msgid "Please refer to the available permissions catalog."
 msgstr "Consultar o catálogo de permissões disponíveis."
 
 msgid "Create, edit, activate and disable roles and their permissions."
@@ -4407,7 +4407,7 @@ msgstr "Capacidade"
 msgid "Capabilities"
 msgstr "Capacidades"
 
-msgid "The permission catalogue is unchangeable."
+msgid "The permission catalog is unchangeable."
 msgstr "O catálogo de permissões é imutável."
 
 msgid "Protected"
@@ -4550,7 +4550,7 @@ msgid "Totp enrollment authorizations"
 msgstr "Autorização de inscrição Totp"
 
 #, python-brace-format
-msgid "TOTP registration authorised for {value0}"
+msgid "TOTP registration authorized for {value0}"
 msgstr "Cadastro TOTP autorizado para {value0}"
 
 msgid "Occurred at"
@@ -6759,7 +6759,7 @@ msgstr "Valor de referência"
 msgid "Need for training or personnel"
 msgstr "Necessidade de capacitação ou pessoal"
 
-msgid "Review of the organisational document"
+msgid "Review of the organizational document"
 msgstr "Revisão do documento organizacional"
 
 msgid "Estimated cost"
@@ -7095,7 +7095,7 @@ msgstr "Estratégia"
 msgid "Support contact"
 msgstr "Contato de suporte"
 
-msgid "Synchronisation interval (minutes)"
+msgid "Synchronization interval (minutes)"
 msgstr "Intervalo de sincronização (minutos)"
 
 msgid "Processes, services, products, applications, CIs or contracts affected"
@@ -7149,7 +7149,7 @@ msgstr "Capacidade de execução"
 msgid "Body of the final draft"
 msgstr "Instância da minuta final"
 
-msgid "Organisation and capacity of ICT"
+msgid "Organization and capacity of ICT"
 msgstr "Organização e capacidade da TIC"
 
 msgid "Plan indicator"
@@ -7179,7 +7179,7 @@ msgstr "Relato do período"
 msgid "Visibility of narrative content"
 msgstr "Visibilidade do conteúdo narrativo"
 
-msgid "Organisational strategies"
+msgid "Organizational strategies"
 msgstr "Estratégias organizacionais"
 
 msgid "Body of the work plan"
@@ -7550,7 +7550,7 @@ msgstr "Informe a data a partir da qual a revisão produz efeitos."
 msgid "Tell the end of the term when it is."
 msgstr "Informe o término da vigência, quando houver."
 
-msgid "Specify whether the integration should perform synchronisations."
+msgid "Specify whether the integration should perform synchronizations."
 msgstr "Indique se a integração deve executar sincronizações."
 
 msgid ""
@@ -7623,7 +7623,7 @@ msgstr "Descreva a missão e o contexto organizacional da organização."
 msgid "Please indicate if the person can be selected from the other entries."
 msgstr "Indique se a pessoa pode ser selecionada nos demais cadastros."
 
-msgid "Inform the organisation, authority or unit that issued the instrument."
+msgid "Inform the organization, authority or unit that issued the instrument."
 msgstr "Informe a organização, autoridade ou unidade que emitiu o instrumento."
 
 msgid ""
@@ -7676,7 +7676,7 @@ msgstr "Informe o usuário técnico usado na autenticação OAuth."
 msgid "Describe the object, purpose and main scope of the contract."
 msgstr "Descreva o objeto, a finalidade e o escopo principal do contrato."
 
-msgid "Please state the official name of the organisation."
+msgid "Please state the official name of the organization."
 msgstr "Informe o nome oficial da organização."
 
 msgid "Select the result obtained in the continuity exercise."
@@ -7749,7 +7749,7 @@ msgid "Select the month and year to which the contractual review refers."
 msgstr "Selecione o mês e o ano a que a revisão contratual se refere."
 
 msgid ""
-"Please inform the functional registration or other organisational identifier "
+"Please inform the functional registration or other organizational identifier "
 "of the person."
 msgstr ""
 "Informe a matrícula funcional ou outro identificador organizacional da "
@@ -7876,7 +7876,7 @@ msgid ""
 "Evaluate the quality and effectiveness of the support provided, from 1 to 5."
 msgstr "Avalie a qualidade e a efetividade do suporte prestado, de 1 a 5."
 
-msgid "Inform the interval between automatic synchronisations in minutes."
+msgid "Inform the interval between automatic synchronizations in minutes."
 msgstr "Informe, em minutos, o intervalo entre as sincronizações automáticas."
 
 msgid ""
@@ -8302,7 +8302,7 @@ msgstr ""
 msgid "Responsibility and schedule"
 msgstr "Responsabilidade e cronograma"
 
-msgid "Reuse the identity of a goal already registered in the catalogue."
+msgid "Reuse the identity of a goal already registered in the catalog."
 msgstr "Reutilize a identidade de um objetivo já cadastrado no catálogo."
 
 msgid "Please enter a unique code only if you are creating a new goal."
@@ -8363,7 +8363,7 @@ msgstr "Requerer um revisor técnico"
 msgid "Require an administrative reviewer"
 msgstr "Exigir um revisor administrativo"
 
-msgid "Organisation name"
+msgid "Organization name"
 msgstr "Nome da organização"
 
 msgid "Organizational description"
@@ -8429,7 +8429,7 @@ msgstr ""
 msgid "existing organizational objective"
 msgstr "objetivo organizacional existente"
 
-msgid "Code of the new organisational objective"
+msgid "Code of the new organizational objective"
 msgstr "Código do novo objetivo organizacional"
 
 msgid "Strategic theme or axis"
@@ -8474,7 +8474,7 @@ msgid "Organizational Strategic Objective (organizational objective)"
 msgstr "Objetivo Estratégico Organizacional (objetivo organizacional)"
 
 msgid ""
-"Contribution of the IT strategic objective to the organisational objective"
+"Contribution of the IT strategic objective to the organizational objective"
 msgstr ""
 "Contribuição do objetivo estratégico de TI para o objetivo organizacional"
 
@@ -8593,7 +8593,7 @@ msgstr "Segurança e sincronização"
 msgid "Credentials"
 msgstr "Credenciais"
 
-msgid "Synchronisation direction"
+msgid "Synchronization direction"
 msgstr "Direção da sincronização"
 
 msgid ""
@@ -8761,7 +8761,7 @@ msgstr "Selecione VALIDATED ou RETURNED."
 msgid "Inform the instance to which the treatment was referred."
 msgstr "Informe a instância à qual o tratamento foi encaminhado."
 
-msgid "Inform the date of external formalisation."
+msgid "Inform the date of external formalization."
 msgstr "Informe a data da formalização externa."
 
 msgid "Set the deadline to follow the return."
@@ -8849,7 +8849,7 @@ msgstr "Nome do modelo"
 msgid "Generate to-dos in the coming periods"
 msgstr "Gerar pendências nos próximos períodos"
 
-msgid "Organisational risk management"
+msgid "Organizational risk management"
 msgstr "Gestão organizacional de riscos"
 
 msgid "Compliance and performance"
@@ -8939,7 +8939,7 @@ msgstr "Acção de tratamento de risco"
 msgid "Risk treatment actions"
 msgstr "Acções de tratamento de risco"
 
-msgid "Organisational addressees"
+msgid "Organizational addressees"
 msgstr "Destinatários organizacionais"
 
 msgid "Columns"
@@ -9029,7 +9029,7 @@ msgstr "Correspondência do relatório GRC"
 msgid "Grc report correspondences"
 msgstr "Correspondências de relatórios da GRC"
 
-msgid "Risk included in the organizational programme."
+msgid "Risk included in the organizational program."
 msgstr "Risco incluído no programa organizacional."
 
 msgid "Check the required fields of the selected action."
@@ -9074,7 +9074,7 @@ msgstr "Ativos altos ou críticos"
 msgid "Critical assets"
 msgstr "Ativos críticos"
 
-msgid "Complete catalogue"
+msgid "Complete catalog"
 msgstr "Catálogo completo"
 
 msgid "Service created."
@@ -9430,7 +9430,7 @@ msgid "Annual indicator target saved."
 msgstr "Meta anual do indicador salva."
 
 #, python-brace-format
-msgid "Annual target (KR) of the organisational objective {value0}"
+msgid "Annual target (KR) of the organizational objective {value0}"
 msgstr "Meta anual (KR) do objetivo organizacional {value0}"
 
 msgid "Annual indicator target removed."
@@ -9697,7 +9697,7 @@ msgstr "Anexo temático"
 msgid "Management commitment"
 msgstr "Compromisso de gestão"
 
-msgid "Organisational guiding document"
+msgid "Organizational guiding document"
 msgstr "Documento direcionador organizacional"
 
 msgid "Principle or guideline"
@@ -9754,7 +9754,7 @@ msgstr ""
 "Alinhamento objetivo organizacional → objetivo estratégico de TI salvo."
 
 #, python-brace-format
-msgid "Organisational alignment of the IT strategic objective {value0}"
+msgid "Organizational alignment of the IT strategic objective {value0}"
 msgstr "Alinhamento organizacional do objetivo estratégico de TI {value0}"
 
 msgid "Organizational objective alignment → strategic IT objective removed."
@@ -9765,7 +9765,7 @@ msgid "Alignment of the need to the saved organizational objective."
 msgstr "Alinhamento da necessidade ao objetivo organizacional salvo."
 
 #, python-brace-format
-msgid "Organisational alignment of need {value0}"
+msgid "Organizational alignment of need {value0}"
 msgstr "Alinhamento organizacional da necessidade {value0}"
 
 msgid "Alignment of need removed."
@@ -9948,7 +9948,7 @@ msgstr "Página institucional"
 msgid "Title of publication"
 msgstr "Título da publicação"
 
-msgid "Organisational / without unit"
+msgid "Organizational / without unit"
 msgstr "Organizacional / sem unidade"
 
 msgid "Draft created with the authorized public fields."
@@ -10028,7 +10028,7 @@ msgstr "Impacto residual"
 msgid "management exclusively departmental"
 msgstr "gestão exclusivamente departamental"
 
-msgid "organizational programme"
+msgid "organizational program"
 msgstr "programa organizacional"
 
 msgid "Version or observations"
@@ -10084,7 +10084,7 @@ msgstr "unidades inativas"
 msgid "Unit saved."
 msgstr "Unidade salva."
 
-msgid "Organisation"
+msgid "Organizational unit"
 msgstr "Unidade organizacional"
 
 msgid "View this user's open tasks"
@@ -10604,9 +10604,6 @@ msgstr "Lançamentos financeiros"
 msgid "Singleton"
 msgstr "Singleton"
 
-msgid "Organization name"
-msgstr "Nome da organização"
-
 msgid "Institutional description"
 msgstr "Descrição institucional"
 
@@ -10706,7 +10703,7 @@ msgstr "Decisões implementadas ou canceladas são registros encerrados."
 msgid "Select an active decision instance."
 msgstr "Selecione uma instância decisória ativa."
 
-msgid "The decision-making body shall be organisational or of the same unit."
+msgid "The decision-making body shall be organizational or of the same unit."
 msgstr "A instância decisória deve ser organizacional ou da mesma unidade."
 
 msgid ""
@@ -10850,6 +10847,12 @@ msgstr "Inventário devolvido"
 msgid "Approved basis"
 msgstr "Base aprovada"
 
+msgid "Organisational strategies"
+msgstr "Estratégias organizacionais"
+
+msgid "Organisation and capacity of ICT"
+msgstr "Organização e capacidade da TIC"
+
 msgid "Preparation hash"
 msgstr "Haxixe de preparação"
 
@@ -10912,6 +10915,9 @@ msgstr "Documento de referência de planeamento"
 
 msgid "Planning reference documents"
 msgstr "Documentos de referência de planeamento"
+
+msgid "Review of the organisational document"
+msgstr "Revisão do documento organizacional"
 
 msgid "Planning guiding document"
 msgstr "Documento de orientação do planeamento"
@@ -11055,7 +11061,7 @@ msgid "The alignment of a submitted need is unchangeable."
 msgstr "O alinhamento de uma necessidade submetida é imutável."
 
 msgid ""
-"The organisational objective shall belong to a document selected for the "
+"The organizational objective shall belong to a document selected for the "
 "cycle."
 msgstr ""
 "O objetivo organizacional deve pertencer a um documento selecionado para o "
@@ -11733,6 +11739,9 @@ msgstr "Valores"
 msgid "Published on"
 msgstr "Publicado em"
 
+msgid "SCF catalogue version"
+msgstr "Versão do catálogo SCF"
+
 msgid "Source sha256"
 msgstr "Fonte sha256"
 
@@ -11766,19 +11775,19 @@ msgstr "A revisão não pode anteceder o início da vigência."
 msgid "Select an active approving instance."
 msgstr "Selecione uma instância aprovadora ativa."
 
-msgid "Organizational plans do not use SCF catalogue."
+msgid "Organizational plans do not use SCF catalog."
 msgstr "Planos organizacionais não utilizam catálogo SCF."
 
-msgid "Please inform the full duration of the organisational plan."
+msgid "Please inform the full duration of the organizational plan."
 msgstr "Informe o período completo de vigência do plano organizacional."
 
-msgid "Inform the approval body of the organisational plan."
+msgid "Inform the approval body of the organizational plan."
 msgstr "Informe a instância aprovadora do plano organizacional."
 
-msgid "Select the SCF catalogue applicable to the document."
+msgid "Select the SCF catalog applicable to the document."
 msgstr "Selecione o catálogo SCF aplicável ao documento."
 
-msgid "The approving body shall be organisational or of the same unit."
+msgid "The approving body shall be organizational or of the same unit."
 msgstr "A instância aprovadora deve ser organizacional ou da mesma unidade."
 
 msgid "A revision should be created as a draft."
@@ -12065,7 +12074,7 @@ msgstr ""
 "uma unidade."
 
 msgid ""
-"Organisational target indicators should have a strategic management level."
+"Organizational target indicators should have a strategic management level."
 msgstr ""
 "Indicadores de objetivo organizacional devem ter nível de gestão estratégico."
 
@@ -12544,7 +12553,7 @@ msgstr "Programação de propostas de melhoria"
 msgid "The review is not under preparation."
 msgstr "A revisão não está em elaboração."
 
-msgid "Organisational baseline to inherit"
+msgid "Organizational baseline to inherit"
 msgstr "Linha de base organizacional a herdar"
 
 msgid "How to evaluate"
@@ -12904,7 +12913,7 @@ msgstr "Adotar na minha unidade"
 msgid "Search cannot exceed 100 characters."
 msgstr "A pesquisa não pode exceder 100 caracteres."
 
-msgid "Service Catalogue"
+msgid "Service Catalog"
 msgstr "Catálogo de serviços"
 
 msgid "Catalog of IT processes"
@@ -13136,10 +13145,10 @@ msgstr "Revertida"
 msgid "Step"
 msgstr "Etapa"
 
-msgid "Authorised start"
+msgid "Authorized start"
 msgstr "Início autorizado"
 
-msgid "Authorised end"
+msgid "Authorized end"
 msgstr "Fim autorizado"
 
 msgid "Mandatory"
@@ -13451,7 +13460,7 @@ msgstr "Já existe um papel com este código."
 msgid "Chair and members shall act within the scope of the body."
 msgstr "Presidência e membros devem atuar no escopo da instância."
 
-msgid "Organizational plans do not use catalogues or SCF controls."
+msgid "Organizational plans do not use catalogs or SCF controls."
 msgstr "Planos organizacionais não utilizam catálogo ou controles SCF."
 
 msgid "The code of the organizational goal is unchangeable."
@@ -14510,7 +14519,7 @@ msgstr[1] "{value0} resultados requerem atenção"
 msgid "No effective controls"
 msgstr "Sem controles efetivos"
 
-msgid "Unauthorised module"
+msgid "Unauthorized module"
 msgstr "Módulo não autorizado"
 
 msgid "Continuity plans needing attention"
@@ -14774,10 +14783,10 @@ msgstr "Posição disponível na data-base"
 msgid "Periodic monitoring available"
 msgstr "Acompanhamento periódico disponível"
 
-msgid "Organisational risk"
+msgid "Organizational risk"
 msgstr "Risco organizacional"
 
-msgid "Reference to the organisational register"
+msgid "Reference to the organizational register"
 msgstr "Referência ao cadastro organizacional"
 
 #, python-brace-format
@@ -14860,10 +14869,10 @@ msgstr ""
 msgid "Map at least one SCF control before submitting a review."
 msgstr "Mapeie ao menos um controle SCF antes de submeter a revisão."
 
-msgid "All controls must belong to the selected SCF catalogue."
+msgid "All controls must belong to the selected SCF catalog."
 msgstr "Todos os controles devem pertencer ao catálogo SCF selecionado."
 
-msgid "The revisions shall belong to the same organisational plan."
+msgid "The revisions shall belong to the same organizational plan."
 msgstr "As revisões devem pertencer ao mesmo plano organizacional."
 
 msgid "Organizational content can only be cloned for a draft review."
@@ -15074,7 +15083,7 @@ msgid "Only organizational management can include risks manually."
 msgstr "Somente a gestão organizacional pode incluir riscos manualmente."
 
 #, python-brace-format
-msgid "Risk in the organisational programme: {value0}"
+msgid "Risk in the organizational program: {value0}"
 msgstr "Risco no programa organizacional: {value0}"
 
 msgid "Follow the treatment and the next mitigation."
@@ -15445,7 +15454,7 @@ msgstr ""
 
 msgid ""
 "The exercise requires an approved continuity commitment or valid urgent "
-"authorisation."
+"authorization."
 msgstr ""
 "O exercício exige compromisso de continuidade aprovado ou autorização "
 "urgente válida."
@@ -15676,7 +15685,7 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
-"The need for {value0} must be linked to at least one organisational "
+"The need for {value0} must be linked to at least one organizational "
 "objective."
 msgstr ""
 "A necessidade {value0} deve estar ligada a ao menos um objetivo "
@@ -15891,7 +15900,7 @@ msgstr ""
 #, python-brace-format
 msgid ""
 "The IT strategic objective {value0} shall be derived from at least one "
-"organisational objective."
+"organizational objective."
 msgstr ""
 "O objetivo estratégico de TI {value0} deve derivar de ao menos um objetivo "
 "organizacional."
@@ -17753,6 +17762,9 @@ msgstr "Responsável pela projeção operacional"
 msgid "Supplier tax country"
 msgstr "País de tributação do fornecedor"
 
+msgid "Synchronisation interval (minutes)"
+msgstr "Intervalo de sincronização (minutos)"
+
 msgid "Access token"
 msgstr "Token de acesso"
 
@@ -18324,7 +18336,7 @@ msgstr "CC BY-ND 4.0"
 
 msgid ""
 "Local guidelines and obligations are maintained separately from the original "
-"catalogue."
+"catalog."
 msgstr ""
 ".\n"
 "  Orientações e obrigações locais são mantidas separadamente do catálogo "
@@ -18742,7 +18754,7 @@ msgstr[1] "justificações"
 msgid "Evidence:"
 msgstr "Evidência:"
 
-msgid "Pending the organizational programme"
+msgid "Pending the organizational program"
 msgstr "Pendente no programa organizacional"
 
 msgid "More actions:"
@@ -19485,7 +19497,7 @@ msgid "Historical link waiver; referral to the risk register pending."
 msgstr ""
 "Dispensa histórica de vínculo; encaminhamento ao registro de riscos pendente."
 
-msgid "Treatment in the organizational programme:"
+msgid "Treatment in the organizational program:"
 msgstr "Tratamento no programa organizacional:"
 
 msgid "Link with pending risk. Create or select a risk to proceed."
@@ -19812,7 +19824,7 @@ msgstr[1] "registros encontrados"
 msgid "Filter findings and diligence"
 msgstr "Filtrar achados e diligências"
 
-msgid "Reference, title or programme"
+msgid "Reference, title or program"
 msgstr "Referência, título ou programa"
 
 msgid "Time limits"
@@ -20085,7 +20097,7 @@ msgstr ""
 msgid "Registration destination"
 msgstr "Registrar destinação"
 
-msgid "Organisational risk programme"
+msgid "Organizational risk program"
 msgstr "Programa organizacional de riscos"
 
 msgid ""
@@ -20225,7 +20237,7 @@ msgstr ""
 "Gestão de riscos, conformidade e desempenho. Documentos destinados à DIGER e "
 "demais instâncias."
 
-msgid "Consignee, unit or programme"
+msgid "Consignee, unit or program"
 msgstr "Destinatário, unidade ou programa"
 
 msgid "Reporting templates"
@@ -20400,7 +20412,7 @@ msgstr "Código, título ou domínio"
 msgid "Try again"
 msgstr "Tentar novamente"
 
-msgid "Choose the SCF catalogue first."
+msgid "Choose the SCF catalog first."
 msgstr "Escolha primeiro o catálogo SCF."
 
 msgid "Selected"
@@ -20882,7 +20894,7 @@ msgstr "Enviar necessidade"
 msgid "Link organizational goal"
 msgstr "Vincular objetivo organizacional"
 
-msgid "Organisational alignment"
+msgid "Organizational alignment"
 msgstr "Alinhamento organizacional"
 
 msgid "Remove link?"
@@ -21006,7 +21018,7 @@ msgstr "Remover compromisso?"
 msgid "Accept new definition"
 msgstr "Aceitar nova definição"
 
-msgid "Link catalogue indicators to objectives."
+msgid "Link catalog indicators to objectives."
 msgstr "Vincule indicadores do catálogo aos objetivos."
 
 msgid "Destination of accepted needs"
@@ -23038,7 +23050,7 @@ msgstr "Nenhum instrumento."
 msgid "Responsible"
 msgstr "Responsáveis"
 
-msgid "No enrolment"
+msgid "No enrollment"
 msgstr "sem matrícula"
 
 msgid "No one responsible."
@@ -23246,7 +23258,7 @@ msgstr "Seções do formulário"
 msgid "Apply reviewed changes"
 msgstr "Aplicar alterações revisadas"
 
-msgid "Organisational Scope"
+msgid "Organizational Scope"
 msgstr "Escopo organizacional"
 
 msgid "Selected revision ·"
@@ -23280,7 +23292,7 @@ msgstr "Ver revisão atual e histórico completo"
 msgid "· Expired"
 msgstr "· Expirado"
 
-msgid "· catalogue"
+msgid "· catalog"
 msgstr "· catálogo"
 
 msgid "Do you confirm the repeal of this review?"
@@ -23594,8 +23606,8 @@ msgid "Open Settings"
 msgstr "Abrir Configurações"
 
 msgid ""
-"catalogue and service architects. Have the unit, description and "
-"dependencies of the service or process."
+"catalog and service architects. Have the unit, description and dependencies "
+"of the service or process."
 msgstr ""
 "responsáveis pelo catálogo e arquitetos de serviços. Tenha a unidade, a "
 "descrição e as dependências do serviço ou processo."
@@ -23638,7 +23650,7 @@ msgstr ""
 "Consulte o grafo, a matriz e o impacto para conferir as conexões e os "
 "elementos afetados."
 
-msgid "catalogue connected and dependencies available for analysis."
+msgid "catalog connected and dependencies available for analysis."
 msgstr "catálogo conectado e dependências disponíveis para análise."
 
 msgid "If the relationship is refused:"
@@ -23741,9 +23753,9 @@ msgstr ""
 "os indicadores e suas metas anuais quando aplicável."
 
 msgid ""
-"For a normative document, select the version of the SCF catalogue and map "
-"the relevant controls. The organizational plan uses organizational "
-"objectives and not this mapping."
+"For a normative document, select the version of the SCF catalog and map the "
+"relevant controls. The organizational plan uses organizational objectives "
+"and not this mapping."
 msgstr ""
 "Para um documento normativo, selecione a versão do catálogo SCF e mapeie os "
 "controles pertinentes. O plano organizacional usa objetivos organizacionais "
@@ -23907,7 +23919,7 @@ msgstr ""
 msgid "Check if the execution is authorized. When necessary, use"
 msgstr "Confira se a execução está autorizada. Quando necessário, use"
 
-msgid "and wait for deliberation with a time limit of regularisation."
+msgid "and wait for deliberation with a time limit of regularization."
 msgstr "e aguarde a deliberação com prazo de regularização."
 
 msgid ""
@@ -24343,7 +24355,7 @@ msgstr "Abrir Conformidade"
 
 msgid ""
 "campaign managers, controllers (first line) and compliance reviewers (second "
-"line).The campaign depends on authorised baseline and execution."
+"line).The campaign depends on authorized baseline and execution."
 msgstr ""
 "gestores da campanha, executores de controles (primeira linha) e revisores "
 "de conformidade (segunda linha). A campanha depende de linha de base e "
@@ -24555,7 +24567,7 @@ msgstr "Operação → Importações"
 msgid ", choose the type of import. For contracts, send the CSV in"
 msgstr ", escolha o tipo de importação. Para contratos, envie o CSV em"
 
-msgid "; for SCF, use the catalogue's own import."
+msgid "; for SCF, use the catalog's own import."
 msgstr "; para SCF, use a importação própria do catálogo."
 
 msgid ""
@@ -24647,14 +24659,14 @@ msgstr "Marque a confirmação da comparação e escolha"
 msgid "Use GLPI version"
 msgstr "Usar versão do GLPI"
 
-msgid "or, in authorised bidirectional connection,"
+msgid "or, in authorized bidirectional connection,"
 msgstr "ou, em conexão bidirecional autorizada,"
 
 msgid "Use platform version"
 msgstr "Usar versão da plataforma"
 
 msgid ""
-"Check out the result and follow the next synchronisations. Continue the "
+"Check out the result and follow the next synchronizations. Continue the "
 "service of the calls in GLPI."
 msgstr ""
 "Confira o resultado e acompanhe as próximas sincronizações. Continue o "
@@ -25069,7 +25081,7 @@ msgid "GLPI Integrations"
 msgstr "Integrações GLPI"
 
 msgid ""
-"Versioned connections, synchronisation monitoring and conflicts without "
+"Versioned connections, synchronization monitoring and conflicts without "
 "silent overwriting."
 msgstr ""
 "Conexões versionadas, acompanhamento da sincronização e conflitos sem "
@@ -25363,7 +25375,7 @@ msgstr ""
 "planejamento."
 
 msgid ""
-"Catalogue of approved definitions and formal monitoring of IT strategic "
+"Catalog of approved definitions and formal monitoring of IT strategic "
 "objectives."
 msgstr ""
 "Catálogo das definições aprovadas e do acompanhamento formal dos objetivos "
@@ -25710,7 +25722,7 @@ msgstr "Adicionar integrante"
 msgid "Edit Preparation"
 msgstr "Editar preparação"
 
-msgid "Organisational documents"
+msgid "Organizational documents"
 msgstr "Documentos organizacionais"
 
 msgid "Select Document"
@@ -25940,7 +25952,7 @@ msgstr ""
 "As rotinas executam compromissos autorizados. Auditorias externas podem ser "
 "recebidas e atendidas independentemente de planejamento prévio."
 
-msgid "Authorised implementation"
+msgid "Authorized implementation"
 msgstr "Execução autorizada"
 
 msgid "Pending coverage"
@@ -27373,7 +27385,7 @@ msgstr "Responsabilidade e tratamento"
 msgid "Duration of treatment"
 msgstr "Prazo do tratamento"
 
-msgid "Treatment in the organizational programme ·"
+msgid "Treatment in the organizational program ·"
 msgstr "Tratamento no programa organizacional ·"
 
 msgid "Include in organizational management"
@@ -27510,7 +27522,7 @@ msgstr "Nenhuma política cadastrada."
 msgid "Operation · SCF catalog"
 msgstr "Operação · Catálogo SCF"
 
-msgid "Do you confirm the definitive application of the validated catalogue?"
+msgid "Do you confirm the definitive application of the validated catalog?"
 msgstr "Confirma a aplicação definitiva do catálogo validado?"
 
 msgid "Import is awaiting execution by the worker."
@@ -27610,7 +27622,7 @@ msgstr "Ver impacto"
 msgid "Products supporting the service"
 msgstr "Produtos que sustentam o serviço"
 
-msgid "Catalogue of business and technical services."
+msgid "Catalog of business and technical services."
 msgstr "Catálogo de serviços de negócio e técnicos."
 
 msgid "No service found."
@@ -27719,7 +27731,7 @@ msgstr ""
 msgid "Editable rules"
 msgstr "Regras editáveis"
 
-msgid "Organisation and data"
+msgid "Organization and data"
 msgstr "Organização e dados"
 
 msgid "Maintain organizational structure, connections and support records."
@@ -28423,7 +28435,7 @@ msgstr ""
 "Ambiente para acompanhamento de contratos, serviços, riscos e decisões de "
 "governança."
 
-msgid "Access restricted to authorised persons"
+msgid "Access restricted to authorized persons"
 msgstr "Acesso restrito a pessoas autorizadas"
 
 msgid "Restricted area"
@@ -29380,7 +29392,7 @@ msgid "Range: {value0} business days"
 msgstr "Intervalo: {value0} dias úteis"
 
 msgid ""
-"Indicators of the authorised and filtered set; projects counted only once."
+"Indicators of the authorized and filtered set; projects counted only once."
 msgstr ""
 "Indicadores do conjunto autorizado e filtrado; projetos contados uma única "
 "vez."

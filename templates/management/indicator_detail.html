@@ -7,7 +7,7 @@
   <div>
     <span class="eyebrow text-primary">{{ indicator.code }}</span>
     <h1>{{ indicator.name }}</h1>
-    <p>{{ indicator.unit|default:_("Organisational Scope") }} · {{ indicator.get_periodicity_display }}</p>
+    <p>{{ indicator.unit|default:_("Organizational Scope") }} · {{ indicator.get_periodicity_display }}</p>
     <div><span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</div>
   </div>
   <div class="flex gap-2 flex-wrap">
@@ -32,7 +32,7 @@
     <div><dt>{% translate "Owner" %}</dt><dd>{{ indicator.owner.get_full_name|default:indicator.owner.username }}</dd></div>
     <div><dt>{% translate "Management level" %}</dt><dd>{{ indicator.get_management_level_display }}</dd></div>
     <div><dt>{% translate "Nature" %}</dt><dd>{{ indicator.get_nature_display }}</dd></div>
-    <div><dt>{% translate "Organisation" %}</dt><dd>{{ indicator.unit|default:_("Organizational") }}</dd></div>
+    <div><dt>{% translate "Organizational unit" %}</dt><dd>{{ indicator.unit|default:_("Organizational") }}</dd></div>
     <div><dt>{% translate "Scope" %}</dt><dd>{% if indicator.product %}{% portfolio_reference indicator.product as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.application %}{% portfolio_reference indicator.application as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.configuration_item %}{% portfolio_reference indicator.configuration_item as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif indicator.service %}{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' indicator.service.pk %}">{{ indicator.service.name }}</a>{% endmodule_link %}{% elif indicator.process %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' indicator.process.pk %}">{{ indicator.process }}</a>{% endmodule_link %}{% elif indicator.contract %}{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' indicator.contract.pk %}">{{ indicator.contract.display_number }}</a>{% endmodule_link %}{% elif indicator.institutional_objective %}{% translate "Organizational objective" %} {{ indicator.institutional_objective.code }}{% else %}{% module_link "management:objective-detail" %}<a href="{% url 'management:objective-detail' indicator.objective.pk %}">{{ indicator.objective }}</a>{% endmodule_link %}{% endif %}</dd></div>
     <div class="detail-field-wide"><dt>{% translate "Method of calculation" %}</dt><dd class="preline">{{ indicator.calculation_method }}</dd></div>
     <div class="detail-field-wide"><dt>{% translate "Rule of Deduction" %}</dt><dd class="preline">{{ indicator.deduction_rule|default:_("Not applicable") }}</dd></div>

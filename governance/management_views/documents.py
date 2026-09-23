@@ -981,7 +981,7 @@ def institutional_indicator_target_edit(
         {
             "form": form,
             "title": format_lazy(
-                gettext_lazy("Annual target (KR) of the organisational objective {value0}"),
+                gettext_lazy("Annual target (KR) of the organizational objective {value0}"),
                 value0=f"{version.objective.code}",
             ),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),

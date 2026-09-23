@@ -80,11 +80,11 @@ class ImmutableCatalogModel(ImmutableIdentityModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError(gettext("The imported SCF catalogue is unchangeable."))
+            raise ValidationError(gettext("The imported SCF catalog is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("The imported SCF catalogue cannot be deleted."))
+        raise ValidationError(gettext("The imported SCF catalog cannot be deleted."))
 
 
 class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
@@ -437,7 +437,7 @@ class ComplianceProgram(TimeStampedUUIDModel):
                 )
         elif self.unit_id:
             raise ValidationError(
-                {"parent": gettext("Unit program shall inherit an organizational programme.")}
+                {"parent": gettext("Unit program shall inherit an organizational program.")}
             )
         if self.current_baseline_id and self.current_baseline.program_id != self.pk:
             raise ValidationError(
@@ -533,7 +533,7 @@ class BaselineRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         if self.program.parent_id:
             if not self.parent_revision_id:
                 raise ValidationError(
-                    {"parent_revision": gettext("Unit baseline shall adopt an organisational review.")}
+                    {"parent_revision": gettext("Unit baseline shall adopt an organizational review.")}
                 )
             if self.parent_revision.program_id != self.program.parent_id:
                 raise ValidationError(
@@ -2081,7 +2081,7 @@ class ExternalAuditReport(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.engagement_id and self.engagement.program_id != self.program_id:
             raise ValidationError(
-                {"engagement": gettext("The external audit shall belong to the same programme.")}
+                {"engagement": gettext("The external audit shall belong to the same program.")}
             )
         if self.engagement_id and self.issued_on:
             if self.issued_on < self.engagement.starts_on:

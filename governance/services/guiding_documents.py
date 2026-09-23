@@ -148,7 +148,7 @@ def save_revision_source(
 def validate_revision_content(revision: GuidingDocumentRevision) -> None:
     if revision.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         if revision.catalog_release_id or revision.controls.exists():
-            raise ValidationError(gettext("Organizational plans do not use catalogues or SCF controls."))
+            raise ValidationError(gettext("Organizational plans do not use catalogs or SCF controls."))
         if not revision.institutional_objective_versions.exists():
             raise ValidationError(
                 gettext("List at least one organizational goal before submitting the organizational plan.")
@@ -158,7 +158,7 @@ def validate_revision_content(revision: GuidingDocumentRevision) -> None:
     if not controls.exists():
         raise ValidationError(gettext("Map at least one SCF control before submitting a review."))
     if controls.exclude(release_id=revision.catalog_release_id).exists():
-        raise ValidationError(gettext("All controls must belong to the selected SCF catalogue."))
+        raise ValidationError(gettext("All controls must belong to the selected SCF catalog."))
 
 
 def clone_institutional_content(
@@ -166,7 +166,7 @@ def clone_institutional_content(
     target: GuidingDocumentRevision,
 ) -> None:
     if source.document_id != target.document_id:
-        raise ValidationError(gettext("The revisions shall belong to the same organisational plan."))
+        raise ValidationError(gettext("The revisions shall belong to the same organizational plan."))
     if target.state != GuidingDocumentRevisionState.DRAFT:
         raise ValidationError(gettext("Organizational content can only be cloned for a draft review."))
     theme_map: dict = {}

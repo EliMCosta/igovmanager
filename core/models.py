@@ -226,7 +226,7 @@ class CapabilityCode(models.TextChoices):
     )
     SETTINGS_INTEGRATIONS_VIEW = "settings.integrations.view", gettext_lazy("See Integrations")
     SETTINGS_INTEGRATIONS_MANAGE = "settings.integrations.manage", gettext_lazy("Manage Integrations")
-    SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", gettext_lazy("View permissions catalogue")
+    SETTINGS_ACCESS_CATALOG_VIEW = "settings.access-catalog.view", gettext_lazy("View permissions catalog")
     SETTINGS_ACCESS_ROLES_MANAGE = (
         "settings.access-roles.manage",
         gettext_lazy("Administer roles and permissions"),
@@ -441,7 +441,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.SETTINGS_ACCESS_CATALOG_VIEW: (
         CapabilityCategory.SETTINGS,
-        gettext_lazy("Please refer to the available permissions catalogue."),
+        gettext_lazy("Please refer to the available permissions catalog."),
     ),
     CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE: (
         CapabilityCategory.SETTINGS,
@@ -554,11 +554,11 @@ class Capability(ImmutableIdentityModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
-            raise ValidationError(gettext("The permission catalogue is unchangeable."))
+            raise ValidationError(gettext("The permission catalog is unchangeable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("The permission catalogue is unchangeable."))
+        raise ValidationError(gettext("The permission catalog is unchangeable."))
 
 
 class AccessRole(ImmutableIdentityModel):
@@ -964,7 +964,7 @@ class TotpEnrollmentAuthorization(TimeStampedUUIDModel):
         ordering = ["user__username"]
 
     def __str__(self) -> str:
-        return gettext("TOTP registration authorised for {value0}").format(
+        return gettext("TOTP registration authorized for {value0}").format(
             value0=f"{self.user.get_username()}"
         )
 

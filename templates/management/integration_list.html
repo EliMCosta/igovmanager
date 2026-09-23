@@ -4,7 +4,7 @@
 {% block title %}{% translate "Integrations" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1>{% translate "GLPI Integrations" %}</h1><p class="page-header-description">{% translate "Versioned connections, synchronisation monitoring and conflicts without silent overwriting." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1>{% translate "GLPI Integrations" %}</h1><p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p></div>
   <div class="page-header-actions">{% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% url 'management:integration-create' %}">{% translate "New connection" %}</a>{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -36,7 +36,7 @@
   <h2 class="break">{% translate "Preparation" %}</h2>
   {% if snapshot.foundation.preparation.content_omitted %}<p class="omitted">{% translate "Narrative content omitted in this version." %}</p>{% else %}
     <h3>{% translate "Methodology" %}</h3><p>{{ snapshot.foundation.preparation.methodology|linebreaksbr }}</p>
-    <h3>{% translate "Organisational strategies" %}</h3><p>{{ snapshot.foundation.preparation.organizational_strategies|linebreaksbr }}</p>
+    <h3>{% translate "Organizational strategies" %}</h3><p>{{ snapshot.foundation.preparation.organizational_strategies|linebreaksbr }}</p>
     <h3>{% translate "Work plan" %}</h3><p>{{ snapshot.foundation.preparation.work_plan|linebreaksbr }}</p>
   {% endif %}
   <h3>{% translate "Drafting team" %}</h3>
@@ -61,7 +61,7 @@
   <h2>{% translate "Diagnosis and Inventory" %}</h2>
   {% if snapshot.foundation.diagnosis.content_omitted %}<p class="omitted">{% translate "Narrative content omitted in this version." %}</p>{% else %}
     <h3>{% translate "Results of the previous plan" %}</h3><p>{{ snapshot.foundation.diagnosis.previous_plan_results|linebreaksbr }}</p>
-    <h3>{% translate "Organisation and capacity of ICT" %}</h3><p>{{ snapshot.foundation.diagnosis.ict_organization|linebreaksbr }}</p><p>{{ snapshot.foundation.diagnosis.execution_capacity|linebreaksbr }}</p>
+    <h3>{% translate "Organization and capacity of ICT" %}</h3><p>{{ snapshot.foundation.diagnosis.ict_organization|linebreaksbr }}</p><p>{{ snapshot.foundation.diagnosis.execution_capacity|linebreaksbr }}</p>
   {% endif %}
   <h3>{% translate "SWOT Analysis" %}</h3>
   {% for item in snapshot.foundation.diagnosis.swot %}<p><strong>{{ item.kind }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">{% translate "No public items in this section." %}</p>{% endfor %}

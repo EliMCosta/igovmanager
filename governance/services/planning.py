@@ -1910,7 +1910,7 @@ def _validate_inventory_alignments(
         if not alignments.exists():
             raise ValidationError(
                 gettext(
-                    "The need for {value0} must be linked to at least one organisational objective."
+                    "The need for {value0} must be linked to at least one organizational objective."
                 ).format(value0=f"{need.code}")
             )
         if any(
@@ -2684,7 +2684,7 @@ def plan_content_issues(
                 errors.extend(
                     ValidationError(
                         gettext(
-                            "The IT strategic objective {value0} shall be derived from at least one organisational objective."
+                            "The IT strategic objective {value0} shall be derived from at least one organizational objective."
                         ).format(value0=f"{objective.code}")
                     ).messages
                 )

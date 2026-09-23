@@ -110,7 +110,7 @@ def service_list(request: HttpRequest) -> HttpResponse:
                     ("high", gettext("High or critical assets")),
                     ("critical", gettext("Critical assets")),
                 ],
-                empty_label=gettext("Complete catalogue"),
+                empty_label=gettext("Complete catalog"),
             ),
         ],
         active_labels=[
@@ -345,7 +345,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
                     ("overdue", gettext("Review overdue")),
                     ("priority", gettext("With high-priority improvements")),
                 ],
-                empty_label=gettext("Complete catalogue"),
+                empty_label=gettext("Complete catalog"),
             ),
         ],
         active_labels=[

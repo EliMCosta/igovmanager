@@ -335,7 +335,7 @@ def require_continuity(plan, *, on_date=None):
                 continue
         return commitment
     raise ValidationError(
-        gettext("The exercise requires an approved continuity commitment or valid urgent authorisation.")
+        gettext("The exercise requires an approved continuity commitment or valid urgent authorization.")
     )
 
 
