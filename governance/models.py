@@ -2008,7 +2008,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == PlanningFoundationState.READY:
-            raise ValidationError(gettext("Approved bases cannot be excluded."))
+            raise ValidationError(gettext("Approved bases cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -2080,7 +2080,7 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
             PlanningFoundationState.INVENTORY_RETURNED,
         }:
             raise ValidationError(
-                gettext("The preparation has already been approved and cannot be excluded.")
+                gettext("The preparation has already been approved and cannot be deleted.")
             )
         return super().delete(*args, **kwargs)
 
@@ -2462,7 +2462,7 @@ class PlanningNeed(TimeStampedUUIDModel):
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise ValidationError(gettext("Needs with a history of decision cannot be excluded."))
+            raise ValidationError(gettext("Needs with a history of decision cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -3052,7 +3052,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
-            raise ValidationError(gettext("Only editable revisions can be excluded."))
+            raise ValidationError(gettext("Only editable revisions can be deleted."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -3127,7 +3127,7 @@ class ICTPlanRevisionContent(TimeStampedUUIDModel):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError(gettext("The contents of the plan cannot be excluded in this state."))
+            raise ValidationError(gettext("The contents of the plan cannot be deleted in this state."))
         return super().delete(*args, **kwargs)
 
 
@@ -3350,7 +3350,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
         }:
-            raise ValidationError(gettext("The contents of the plan cannot be excluded in this state."))
+            raise ValidationError(gettext("The contents of the plan cannot be deleted in this state."))
         objective = self.objective
         result = super().delete(*args, **kwargs)
         if (
@@ -4237,7 +4237,7 @@ class PlanningDecision(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Registered deliberations cannot be excluded."))
+        raise ValidationError(gettext("Registered deliberations cannot be deleted."))
 
 
 class PlanningArtifactKind(models.TextChoices):
@@ -4341,7 +4341,7 @@ class PlanningArtifact(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Planning artifacts cannot be excluded."))
+        raise ValidationError(gettext("Planning artifacts cannot be deleted."))
 
 
 class PlanningMonitoringState(models.TextChoices):
@@ -4524,7 +4524,7 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError(gettext("The period does not accept exclusions."))
+            raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
 
 
@@ -4581,7 +4581,7 @@ class PlanningActionUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError(gettext("The period does not accept exclusions."))
+            raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
 
 
@@ -4705,7 +4705,7 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError(gettext("The period does not accept exclusions."))
+            raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -4796,7 +4796,7 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError(gettext("The period does not accept exclusions."))
+            raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
 
 
@@ -4890,7 +4890,7 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
             PlanningMonitoringState.OPEN,
             PlanningMonitoringState.RETURNED,
         }:
-            raise ValidationError(gettext("The period does not accept exclusions."))
+            raise ValidationError(gettext("The period does not accept deletions."))
         return super().delete(*args, **kwargs)
 
 
@@ -5338,7 +5338,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     def delete(self, *args: Any, **kwargs: Any):
         state = type(self).objects.values_list("state", flat=True).get(pk=self.pk)
         if state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
-            raise ValidationError(gettext("Only editable revisions can be excluded."))
+            raise ValidationError(gettext("Only editable revisions can be deleted."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -5414,7 +5414,7 @@ class InstitutionalTheme(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError(gettext("Themes can only be excluded from an editable review."))
+            raise ValidationError(gettext("Themes can only be deleted from an editable review."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -5564,7 +5564,7 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.RETURNED,
         }:
             raise ValidationError(
-                gettext("organizational objectives can only be excluded from an editable review.")
+                gettext("organizational objectives can only be deleted from an editable review.")
             )
         objective = self.objective
         result = super().delete(*args, **kwargs)
@@ -5656,7 +5656,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
             GuidingDocumentRevisionState.DRAFT,
             GuidingDocumentRevisionState.RETURNED,
         }:
-            raise ValidationError(gettext("Targets can only be excluded from an editable review."))
+            raise ValidationError(gettext("Targets can only be deleted from an editable review."))
         return super().delete(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -6178,7 +6178,7 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Risk history cannot be excluded."))
+        raise ValidationError(gettext("Risk history cannot be deleted."))
 
 
 class IndicatorDirection(models.TextChoices):
@@ -6829,7 +6829,7 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state in {MeasurementState.APPROVED, MeasurementState.CANCELLED}:
-            raise ValidationError(gettext("Approved or cancelled measurements cannot be excluded."))
+            raise ValidationError(gettext("Approved or cancelled measurements cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -6992,7 +6992,7 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == MeasurementState.APPROVED:
-            raise ValidationError(gettext("Approved contractual reviews cannot be excluded."))
+            raise ValidationError(gettext("Approved contractual reviews cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     @property
@@ -7873,7 +7873,7 @@ class SupplierEvaluation(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == EvaluationState.APPROVED:
-            raise ValidationError(gettext("Approved assessments cannot be excluded."))
+            raise ValidationError(gettext("Approved assessments cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     @property

@@ -348,9 +348,9 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             .get(pk=evidence.assessment_id)
         )
         if assessment.executor_id != actor.pk:
-            raise ValidationError(gettext("Only the designated executor can exclude the evidence."))
+            raise ValidationError(gettext("Only the designated executor can delete the evidence."))
         if assessment.campaign.status != CampaignStatus.ACTIVE:
-            raise ValidationError(gettext("End of campaign evidence cannot be excluded."))
+            raise ValidationError(gettext("End of campaign evidence cannot be deleted."))
         if not can_execute_assessment(actor, assessment):
             raise ValidationError(
                 gettext("The executable is not allowed to perform the evaluation in this scope.")
@@ -358,7 +358,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
     elif evidence.finding_action_id:
         action = FindingAction.objects.select_for_update(of=("self",)).get(pk=evidence.finding_action_id)
         if action.status in CLOSED_ACTION_STATUSES:
-            raise ValidationError(gettext("Evidence of completed action cannot be excluded."))
+            raise ValidationError(gettext("Evidence of completed action cannot be deleted."))
         if not can_handle_finding_action(actor, action, permission_action="delete"):
             raise ValidationError(gettext("The user cannot delete this evidence."))
     else:

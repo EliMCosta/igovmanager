@@ -1308,7 +1308,7 @@ class ControlAssessment(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.state == AssessmentState.APPROVED:
-            raise ValidationError(gettext("Approved assessments cannot be excluded."))
+            raise ValidationError(gettext("Approved assessments cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
@@ -1379,9 +1379,9 @@ class TestExecution(TimeStampedUUIDModel):
             AssessmentState.IN_PROGRESS,
             AssessmentState.RETURNED,
         }:
-            raise ValidationError(gettext("Tests submitted or approved may not be excluded."))
+            raise ValidationError(gettext("Tests submitted or approved may not be deleted."))
         if campaign_status != CampaignStatus.ACTIVE:
-            raise ValidationError(gettext("Campaign tests closed cannot be excluded."))
+            raise ValidationError(gettext("Campaign tests closed cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
@@ -1546,14 +1546,14 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 AssessmentState.RETURNED,
             }:
                 raise ValidationError(
-                    gettext("Evidence of evaluation submitted or approved may not be excluded.")
+                    gettext("Evidence of evaluation submitted or approved may not be deleted.")
                 )
             if campaign_status != CampaignStatus.ACTIVE:
-                raise ValidationError(gettext("End of campaign evidence cannot be excluded."))
+                raise ValidationError(gettext("End of campaign evidence cannot be deleted."))
         if self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
             if status in CLOSED_ACTION_STATUSES:
-                raise ValidationError(gettext("Evidence of completed action cannot be excluded."))
+                raise ValidationError(gettext("Evidence of completed action cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -2432,7 +2432,7 @@ class FindingAction(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.status in CLOSED_ACTION_STATUSES:
-            raise ValidationError(gettext("Actions completed cannot be excluded."))
+            raise ValidationError(gettext("Actions completed cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
@@ -2673,7 +2673,7 @@ class ComplianceReport(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         if self.status == ReportStatus.READY:
-            raise ValidationError(gettext("Completed reports cannot be excluded."))
+            raise ValidationError(gettext("Completed reports cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 

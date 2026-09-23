@@ -1952,7 +1952,7 @@ def evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Excluded draft evidence."))
+        messages.success(request, gettext("Draft evidence deleted."))
     return redirect("compliance:assessment-detail", pk=assessment_id)
 
 
@@ -3046,7 +3046,7 @@ def finding_action_evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:
-        messages.success(request, gettext("Evidence of the excluded action."))
+        messages.success(request, gettext("Action evidence deleted."))
     return redirect("compliance:finding-detail", pk=finding_id)
 
 

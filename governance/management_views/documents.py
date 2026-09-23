@@ -923,7 +923,7 @@ def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
     except ProtectedError:
         messages.error(
             request,
-            gettext("The theme has linked organizational objectives; unlink them before excluding."),
+            gettext("The theme has linked organizational objectives; unlink them before deleting."),
         )
     else:
         messages.success(request, gettext("Strategic theme removed."))

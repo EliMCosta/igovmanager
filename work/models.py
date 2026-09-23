@@ -364,7 +364,7 @@ class Project(TimeStampedUUIDModel):
             )
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Projects cannot be excluded; end the life cycle."))
+        raise ValidationError(gettext("Projects cannot be deleted; end the life cycle."))
 
     @property
     def progress_percent(self) -> int:

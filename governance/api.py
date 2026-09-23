@@ -802,10 +802,10 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
 
     def perform_destroy(self, instance):
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable contractual revisions can be excluded."))
+            raise PermissionDenied(gettext("Only editable contractual revisions can be deleted."))
         if instance.prepared_by_id != self.request.user.pk:
             raise PermissionDenied(
-                gettext("Only those who have prepared the contractual review can exclude it.")
+                gettext("Only those who have prepared the contractual review can delete it.")
             )
         instance.delete()
 
@@ -889,7 +889,7 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
 
     def perform_destroy(self, instance):
         if instance.status != DecisionStatus.OPEN:
-            raise PermissionDenied(gettext("Only pending decisions can be excluded."))
+            raise PermissionDenied(gettext("Only pending decisions can be deleted."))
         instance.delete()
 
 
@@ -924,7 +924,7 @@ class GovernanceBodyViewSet(ScopedModelViewSet):
             instance.delete()
         except ProtectedError as exc:
             raise serializers.ValidationError(
-                gettext("Instances linked to normative decisions or revisions cannot be excluded.")
+                gettext("Instances linked to normative decisions or revisions cannot be deleted.")
             ) from exc
 
 
@@ -974,7 +974,7 @@ class PlanningCycleViewSet(viewsets.ModelViewSet):
             _raise_planning_validation(exc)
 
     def perform_destroy(self, instance):
-        raise PermissionDenied(gettext("Planning cycles preserve history and cannot be excluded."))
+        raise PermissionDenied(gettext("Planning cycles preserve history and cannot be deleted."))
 
     @extend_schema(
         request=PlanningAnnualCloneInputSerializer,
@@ -1171,7 +1171,7 @@ class PlanningNeedCampaignViewSet(viewsets.ModelViewSet):
         ensure_cycle_manager(self.request.user, instance.foundation.cycle, action="delete")
         if instance.state != PlanningNeedCampaignState.DRAFT or instance.needs.exists():
             raise serializers.ValidationError(
-                gettext("The campaign already has history and cannot be excluded.")
+                gettext("The campaign already has history and cannot be deleted.")
             )
         instance.delete()
 
@@ -1508,7 +1508,7 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
-            raise PermissionDenied(gettext("Need cannot be excluded by you."))
+            raise PermissionDenied(gettext("Need cannot be deleted by you."))
         try:
             instance.delete()
         except DjangoValidationError as exc:
@@ -2283,7 +2283,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
                 GuidingDocumentRevisionState.DRAFT,
                 GuidingDocumentRevisionState.RETURNED,
             }:
-                raise serializers.ValidationError(gettext("Only editable revisions can be excluded."))
+                raise serializers.ValidationError(gettext("Only editable revisions can be deleted."))
             file_name = revision.file.name if revision.file else ""
             storage = revision.file.storage if file_name else None
             revision.delete()
@@ -2856,9 +2856,9 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         if instance.source_monitoring_period_id:
             raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
         if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable measurements can be excluded."))
+            raise PermissionDenied(gettext("Only editable measurements can be deleted."))
         if instance.measured_by_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only those who recorded the measurement can exclude it."))
+            raise PermissionDenied(gettext("Only those who recorded the measurement can delete it."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -2975,7 +2975,7 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     def perform_destroy(self, instance):
         if instance.status != ChangeStatus.DRAFT:
-            raise PermissionDenied(gettext("Only draft changes can be excluded."))
+            raise PermissionDenied(gettext("Only draft changes can be deleted."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -3281,9 +3281,9 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
 
     def perform_destroy(self, instance):
         if instance.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable evaluations can be excluded."))
+            raise PermissionDenied(gettext("Only editable evaluations can be deleted."))
         if instance.evaluator_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only the responsible evaluator can exclude the evaluation."))
+            raise PermissionDenied(gettext("Only the responsible evaluator can delete the evaluation."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])

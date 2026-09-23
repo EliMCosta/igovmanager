@@ -1163,7 +1163,7 @@ msgstr "Avaliações aprovadas são imutáveis."
 msgid "Invalid evaluation status transition."
 msgstr "Transição de estado da avaliação inválida."
 
-msgid "Approved assessments cannot be excluded."
+msgid "Approved assessments cannot be deleted."
 msgstr "Avaliações aprovadas não podem ser excluídas."
 
 msgid "Pass"
@@ -1193,10 +1193,10 @@ msgstr "Testes de avaliação submetida ou aprovada são imutáveis."
 msgid "Campaign tests terminated are immutable."
 msgstr "Testes de campanha encerrada são imutáveis."
 
-msgid "Tests submitted or approved may not be excluded."
+msgid "Tests submitted or approved may not be deleted."
 msgstr "Testes de avaliação submetida ou aprovada não podem ser excluídos."
 
-msgid "Campaign tests closed cannot be excluded."
+msgid "Campaign tests closed cannot be deleted."
 msgstr "Testes de campanha encerrada não podem ser excluídos."
 
 msgid "File"
@@ -1276,13 +1276,13 @@ msgstr "A evidência sucedida deve estar relacionada ao mesmo controle SCF."
 msgid "Successful evidence must belong to the same action."
 msgstr "A evidência sucedida deve pertencer à mesma providência."
 
-msgid "Evidence of evaluation submitted or approved may not be excluded."
+msgid "Evidence of evaluation submitted or approved may not be deleted."
 msgstr "Evidências de avaliação submetida ou aprovada não podem ser excluídas."
 
-msgid "End of campaign evidence cannot be excluded."
+msgid "End of campaign evidence cannot be deleted."
 msgstr "Evidências de campanha encerrada não podem ser excluídas."
 
-msgid "Evidence of completed action cannot be excluded."
+msgid "Evidence of completed action cannot be deleted."
 msgstr "Evidências de providência concluída não podem ser excluídas."
 
 msgid "Evidence may not be attached to the evaluation submitted or approved."
@@ -1625,7 +1625,7 @@ msgstr "O responsável pela providência não atua no escopo do programa."
 msgid "Completed actions are immutable."
 msgstr "Providências concluídas são imutáveis."
 
-msgid "Actions completed cannot be excluded."
+msgid "Actions completed cannot be deleted."
 msgstr "Providências concluídas não podem ser excluídas."
 
 msgid "Finding response"
@@ -1664,7 +1664,7 @@ msgstr "Relatórios de conformidade"
 msgid "Completed reports and their snapshots are immutable."
 msgstr "Relatórios concluídos e seus snapshots são imutáveis."
 
-msgid "Completed reports cannot be excluded."
+msgid "Completed reports cannot be deleted."
 msgstr "Relatórios concluídos não podem ser excluídos."
 
 msgid "Fields of procedure unknown."
@@ -2237,7 +2237,7 @@ msgstr "O usuário não pode adicionar evidências a esta providência."
 msgid "It is not possible to alter evidence of completed action."
 msgstr "Não é possível alterar evidências de providência concluída."
 
-msgid "Only the designated executor can exclude the evidence."
+msgid "Only the designated executor can delete the evidence."
 msgstr "Somente o executor designado pode excluir a evidência."
 
 msgid "The user cannot delete this evidence."
@@ -3278,7 +3278,7 @@ msgstr "Revisão registrada."
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidência registrada com hash SHA-256."
 
-msgid "Excluded draft evidence."
+msgid "Draft evidence deleted."
 msgstr "Evidência de rascunho excluída."
 
 msgid "Reference, audit, company, scope or program"
@@ -3409,7 +3409,7 @@ msgstr "Providência cancelada."
 msgid "Evidence of action added."
 msgstr "Evidência da providência adicionada."
 
-msgid "Evidence of the excluded action."
+msgid "Action evidence deleted."
 msgstr "Evidência da providência excluída."
 
 msgid "New version of the response submitted to the 2nd line."
@@ -4595,7 +4595,7 @@ msgstr "Eventos de auditoria"
 msgid "Audit events are immutable."
 msgstr "Eventos de auditoria são imutáveis."
 
-msgid "Audit events cannot be excluded."
+msgid "Audit events cannot be deleted."
 msgstr "Eventos de auditoria não podem ser excluídos."
 
 msgid "Information"
@@ -5778,22 +5778,21 @@ msgstr "Somente revisões contratuais editáveis podem ser alteradas."
 msgid "Only those who have prepared the contractual review can change it."
 msgstr "Somente quem preparou a revisão contratual pode alterá-la."
 
-msgid "Only editable contractual revisions can be excluded."
+msgid "Only editable contractual revisions can be deleted."
 msgstr "Somente revisões contratuais editáveis podem ser excluídas."
 
-msgid "Only those who have prepared the contractual review can exclude it."
+msgid "Only those who have prepared the contractual review can delete it."
 msgstr "Somente quem preparou a revisão contratual pode excluí-la."
 
-msgid "Only pending decisions can be excluded."
+msgid "Only pending decisions can be deleted."
 msgstr "Somente decisões pendentes podem ser excluídas."
 
-msgid ""
-"Instances linked to normative decisions or revisions cannot be excluded."
+msgid "Instances linked to normative decisions or revisions cannot be deleted."
 msgstr ""
 "Instâncias vinculadas a decisões ou revisões normativas não podem ser "
 "excluídas."
 
-msgid "Planning cycles preserve history and cannot be excluded."
+msgid "Planning cycles preserve history and cannot be deleted."
 msgstr "Ciclos de planejamento preservam histórico e não podem ser excluídos."
 
 msgid ""
@@ -5807,7 +5806,7 @@ msgstr "Cadastre a campanha antes de abri-la."
 msgid "Only a draft campaign can be edited."
 msgstr "Somente uma campanha em rascunho pode ser editada."
 
-msgid "The campaign already has history and cannot be excluded."
+msgid "The campaign already has history and cannot be deleted."
 msgstr "A campanha já possui histórico e não pode ser excluída."
 
 msgid "Specify the committee or final approval stage."
@@ -5828,7 +5827,7 @@ msgstr "Um objeto relacionado está fora do seu escopo de contribuição."
 msgid "The need is not editable by you."
 msgstr "A necessidade não está editável por você."
 
-msgid "Need cannot be excluded by you."
+msgid "Need cannot be deleted by you."
 msgstr "A necessidade não pode ser excluída por você."
 
 msgid "Report an object of notes by criterion."
@@ -5883,7 +5882,7 @@ msgstr "Informe somente o link oficial."
 msgid "Invalid font type."
 msgstr "Tipo de fonte inválido."
 
-msgid "Only editable revisions can be excluded."
+msgid "Only editable revisions can be deleted."
 msgstr "Somente revisões editáveis podem ser excluídas."
 
 msgid "The review of the document is outside its export scope."
@@ -5926,10 +5925,10 @@ msgstr "Somente quem registrou a medição pode alterá-la."
 msgid "Planning measurements are managed by the period of origin."
 msgstr "Medições do planejamento são geridas pelo período de origem."
 
-msgid "Only editable measurements can be excluded."
+msgid "Only editable measurements can be deleted."
 msgstr "Somente medições editáveis podem ser excluídas."
 
-msgid "Only those who recorded the measurement can exclude it."
+msgid "Only those who recorded the measurement can delete it."
 msgstr "Somente quem registrou a medição pode excluí-la."
 
 msgid "The measurement will be submitted with the planning period."
@@ -5947,7 +5946,7 @@ msgstr "Um alvo da mudança está fora do seu escopo."
 msgid "The change evaluated cannot have its scope altered."
 msgstr "A mudança avaliada não pode ter seu escopo alterado."
 
-msgid "Only draft changes can be excluded."
+msgid "Only draft changes can be deleted."
 msgstr "Somente mudanças em rascunho podem ser excluídas."
 
 msgid "The decision requires the role of governance manager."
@@ -5989,10 +5988,10 @@ msgstr "Somente o avaliador ou quem pode reatribuir pode alterar a avaliação."
 msgid "Reassignment can only change the evaluator."
 msgstr "A reatribuição pode alterar somente o avaliador."
 
-msgid "Only editable evaluations can be excluded."
+msgid "Only editable evaluations can be deleted."
 msgstr "Somente avaliações editáveis podem ser excluídas."
 
-msgid "Only the responsible evaluator can exclude the evaluation."
+msgid "Only the responsible evaluator can delete the evaluation."
 msgstr "Somente o avaliador responsável pode excluir a avaliação."
 
 msgid "The person responsible is not eligible in this scope."
@@ -9416,7 +9415,7 @@ msgid "PEI strategic theme or axis"
 msgstr "Tema ou eixo estratégico do PEI"
 
 msgid ""
-"The theme has linked organizational objectives; unlink them before excluding."
+"The theme has linked organizational objectives; unlink them before deleting."
 msgstr ""
 "O tema possui objetivos organizacionais vinculados; desvincule-os antes de "
 "excluir."
@@ -10890,7 +10889,7 @@ msgstr "O conteúdo submetido é imutável durante a deliberação."
 msgid "The approved preparation is unchangeable."
 msgstr "A preparação aprovada é imutável."
 
-msgid "Approved bases cannot be excluded."
+msgid "Approved bases cannot be deleted."
 msgstr "Bases aprovadas não podem ser excluídas."
 
 msgid "Foundation"
@@ -10905,7 +10904,7 @@ msgstr "A preparação já foi aprovada e não pode ser alterada."
 msgid "Content cannot be deleted in this state."
 msgstr "O conteúdo não pode ser excluído neste estado."
 
-msgid "The preparation has already been approved and cannot be excluded."
+msgid "The preparation has already been approved and cannot be deleted."
 msgstr "A preparação já foi aprovada e não pode ser excluída."
 
 msgid "Planning reference document"
@@ -11034,7 +11033,7 @@ msgstr "O conteúdo de uma necessidade submetida é imutável."
 msgid "The classification of the approved inventory is unchangeable."
 msgstr "A classificação do inventário aprovado é imutável."
 
-msgid "Needs with a history of decision cannot be excluded."
+msgid "Needs with a history of decision cannot be deleted."
 msgstr "Necessidades com histórico de decisão não podem ser excluídas."
 
 msgid "Institutional objective version"
@@ -11216,7 +11215,7 @@ msgstr "O anexo deve pertencer à mesma revisão do plano."
 msgid "The contents of the plan cannot be changed in this state."
 msgstr "O conteúdo do plano não pode ser alterado neste estado."
 
-msgid "The contents of the plan cannot be excluded in this state."
+msgid "The contents of the plan cannot be deleted in this state."
 msgstr "O conteúdo do plano não pode ser excluído neste estado."
 
 msgid "Included"
@@ -11512,7 +11511,7 @@ msgstr "O registrador deve ser diferente do submetente."
 msgid "Recorded deliberations are immutable."
 msgstr "Deliberações registradas são imutáveis."
 
-msgid "Registered deliberations cannot be excluded."
+msgid "Registered deliberations cannot be deleted."
 msgstr "Deliberações registradas não podem ser excluídas."
 
 msgid "Internal PDF generated"
@@ -11545,7 +11544,7 @@ msgstr "O conteúdo de um artefato é imutável."
 msgid "Withdrawal requires responsible, date and justification."
 msgstr "A retirada exige responsável, data e justificativa."
 
-msgid "Planning artifacts cannot be excluded."
+msgid "Planning artifacts cannot be deleted."
 msgstr "Artefatos de planejamento não podem ser excluídos."
 
 msgid "In deliberation"
@@ -11596,7 +11595,7 @@ msgstr "O objetivo não pertence ao plano monitorado."
 msgid "The period does not accept updates."
 msgstr "O período não aceita atualizações."
 
-msgid "The period does not accept exclusions."
+msgid "The period does not accept deletions."
 msgstr "O período não aceita exclusões."
 
 msgid "Planning action update"
@@ -11807,7 +11806,7 @@ msgstr "A revisão do tema é imutável."
 msgid "Themes can only change in an editable review."
 msgstr "Temas só podem mudar em uma revisão editável."
 
-msgid "Themes can only be excluded from an editable review."
+msgid "Themes can only be deleted from an editable review."
 msgstr "Temas só podem ser excluídos de uma revisão editável."
 
 msgid "Organizational objective"
@@ -11849,7 +11848,7 @@ msgstr "A revisão do objetivo organizacional é imutável."
 msgid "The identity of the organizational goal is unchangeable."
 msgstr "A identidade do objetivo organizacional é imutável."
 
-msgid "organizational objectives can only be excluded from an editable review."
+msgid "organizational objectives can only be deleted from an editable review."
 msgstr ""
 "objetivos organizacionais só podem ser excluídos de uma revisão editável."
 
@@ -11874,7 +11873,7 @@ msgstr "A versão do objetivo organizacional da meta é imutável."
 msgid "Goals can only change in an editable review."
 msgstr "Metas só podem mudar em uma revisão editável."
 
-msgid "Targets can only be excluded from an editable review."
+msgid "Targets can only be deleted from an editable review."
 msgstr "Metas só podem ser excluídas de uma revisão editável."
 
 msgid "Medium threshold"
@@ -12008,7 +12007,7 @@ msgstr "A revisão deve ocorrer até o vencimento da aceitação."
 msgid "Risk history is unchangeable."
 msgstr "O histórico de riscos é imutável."
 
-msgid "Risk history cannot be excluded."
+msgid "Risk history cannot be deleted."
 msgstr "O histórico de riscos não pode ser excluído."
 
 msgid "The bigger, the better"
@@ -12116,7 +12115,7 @@ msgstr "A medição deve cobrir exatamente seu período de origem."
 msgid "Approved or cancelled measurements are immutable."
 msgstr "Medições aprovadas ou canceladas são imutáveis."
 
-msgid "Approved or cancelled measurements cannot be excluded."
+msgid "Approved or cancelled measurements cannot be deleted."
 msgstr "Medições aprovadas ou canceladas não podem ser excluídas."
 
 msgid "Accept fully"
@@ -12152,7 +12151,7 @@ msgstr "Uma revisão contratual aprovada deve registrar o aprovador."
 msgid "Approved contractual revisions are immutable."
 msgstr "Revisões contratuais aprovadas são imutáveis."
 
-msgid "Approved contractual reviews cannot be excluded."
+msgid "Approved contractual reviews cannot be deleted."
 msgstr "Revisões contratuais aprovadas não podem ser excluídas."
 
 msgid "Fulfilled"
@@ -18446,7 +18445,7 @@ msgstr "Baixar"
 msgid "Open Link"
 msgstr "Abrir link"
 
-msgid "Do you confirm the definitive exclusion of this evidence?"
+msgid "Do you confirm the permanent deletion of this evidence?"
 msgstr "Confirma a exclusão definitiva desta evidência?"
 
 msgid "No evidence."
@@ -29051,7 +29050,7 @@ msgstr "Encerre ou desvincule todas as tarefas abertas antes do projeto."
 msgid "Main delivery"
 msgstr "Entrega principal"
 
-msgid "Projects cannot be excluded; end the life cycle."
+msgid "Projects cannot be deleted; end the life cycle."
 msgstr "Projetos não podem ser excluídos; encerre o ciclo de vida."
 
 msgid "Added by"

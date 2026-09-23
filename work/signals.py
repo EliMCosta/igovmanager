@@ -359,7 +359,7 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
 
 @receiver(pre_delete, sender=Project)
 def prevent_project_deletion(sender, instance: Project, **kwargs):
-    raise ValidationError(gettext("Projects cannot be excluded; end the life cycle."))
+    raise ValidationError(gettext("Projects cannot be deleted; end the life cycle."))
 
 
 @receiver(pre_delete, sender=Task)

@@ -1024,7 +1024,7 @@ class AuditEvent(ImmutableIdentityModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        raise ValidationError(gettext("Audit events cannot be excluded."))
+        raise ValidationError(gettext("Audit events cannot be deleted."))
 
     @classmethod
     def append(
