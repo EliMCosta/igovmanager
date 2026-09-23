@@ -5,6 +5,7 @@ import pytest
 from babel.messages.catalog import Catalog
 from babel.messages.pofile import read_po, write_po
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import trans_real
@@ -97,3 +98,66 @@ def test_makemessages_updates_one_catalog_without_losing_browser_translations(tm
     assert catalog.get("One item").id == ("One item", "Many items")
     assert list(root.rglob("*.po")) == [path]
     call_command("compilemessages", locale=["fr"], verbosity=0)
+
+
+def test_rename_messages_rewrites_literals_updates_catalogs_and_guards_collisions(tmp_path):
+    root = tmp_path
+    (root / "app").mkdir()
+    (root / "app" / "views.py").write_text(
+        'from django.utils.translation import gettext_lazy\n\nLABEL = gettext_lazy("Old term")\n'
+    )
+    (root / "app" / "models.py").write_text(
+        "from django.utils.translation import gettext_lazy\n"
+        "from django.db import models\n\n"
+        "class Thing(models.Model):\n"
+        '    name = models.CharField(max_length=10, verbose_name=gettext_lazy("Old term"))\n'
+    )
+    js_dir = root / "static" / "js"
+    js_dir.mkdir(parents=True)
+    (js_dir / "app.js").write_text('gettext("Old term");\n')
+    templates_dir = root / "templates"
+    templates_dir.mkdir()
+    (templates_dir / "page.html").write_text(
+        '{% load i18n %}<p>{% translate "Old term" %}</p>\n'
+        "<p>{% blocktranslate %}Old term stays here{% endblocktranslate %}</p>\n"
+    )
+    tests_dir = root / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_sample.py").write_text('def test_x():\n    assert "Old term"\n')
+
+    write_catalog(root / "locale", "pt_BR", [("Old term", "Termo antigo"), ("Existing", "Existente")])
+    write_catalog(root / "locale", "es", [("Old term", "Término antiguo"), ("Existing", "Existente")])
+
+    tsv = tmp_path / "rows.tsv"
+    tsv.write_text("# a comment\n\nOld term\tNew term\n")
+    call_command("rename_messages", str(tsv), root=root)
+
+    assert 'gettext_lazy("New term")' in (root / "app" / "views.py").read_text()
+    assert 'gettext_lazy("Old term")' in (root / "app" / "models.py").read_text()  # field label: reported, not rewritten
+    assert 'gettext("New term")' in (js_dir / "app.js").read_text()
+    page = (templates_dir / "page.html").read_text()
+    assert '{% translate "New term" %}' in page
+    assert "Old term stays here" in page  # blocktranslate body: reported, not rewritten
+    assert '"Old term"' in (tests_dir / "test_sample.py").read_text()  # tests/: reported, not rewritten
+
+    pt_path = root / "locale" / "pt_BR" / "LC_MESSAGES" / "django.po"
+    es_path = root / "locale" / "es" / "LC_MESSAGES" / "django.po"
+    with pt_path.open("rb") as source:
+        pt = read_po(source, abort_invalid=True)
+    with es_path.open("rb") as source:
+        es = read_po(source, abort_invalid=True)
+    assert pt.get("New term").string == "Termo antigo"
+    assert not pt.get("New term").fuzzy
+    assert pt.get("Old term").string == "Termo antigo"  # old entry left in place
+    assert es.get("New term").string == "Término antiguo"
+    assert es.get("New term").fuzzy
+
+    views_before = (root / "app" / "views.py").read_text()
+    pt_bytes_before, es_bytes_before = pt_path.read_bytes(), es_path.read_bytes()
+    collision_tsv = tmp_path / "collision.tsv"
+    collision_tsv.write_text("New term\tExisting\n")
+    with pytest.raises(CommandError):
+        call_command("rename_messages", str(collision_tsv), root=root)
+    assert (root / "app" / "views.py").read_text() == views_before
+    assert pt_path.read_bytes() == pt_bytes_before
+    assert es_path.read_bytes() == es_bytes_before

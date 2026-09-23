@@ -24,9 +24,17 @@ Each language has one mapping file, `locale/<Django locale>/LC_MESSAGES/django.p
 After editing source messages, update and compile the catalogs:
 
 ```bash
-DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py makemessages -l pt_BR -l es --no-location --no-obsolete --ignore=.venv --ignore=node_modules --ignore=static/vendor --ignore=fixtures --ignore=test-results --ignore=playwright-report
 DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py compilemessages
 ```
+
+To rename a msgid that turns out to be a false friend or otherwise wrong (across both catalogs and the source literals that use it), write a tab-separated file of `old<TAB>new[<TAB>pt[<TAB>es[<TAB>glob]]]` rows — blank lines and `#` comments are ignored, and an optional trailing `glob` restricts the rename to matching repo-relative paths (for example, only task templates) — then run:
+
+```bash
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite ./.venv/bin/python manage.py rename_messages rows.tsv
+```
+
+This rewrites the matching `gettext`/`{% translate %}` literals in `.py`, `static/js`, and templates, and copies the `old` catalog entry to `new` in both catalogs: pt_BR keeps its msgstr, es is marked fuzzy unless the row gives an `es` override, and `old` is left in place. It reports, without rewriting, hits in `tests/`, model/field labels (`verbose_name`, `help_text`; these need a migration), and `{% blocktranslate %}` bodies. Afterwards, run the `makemessages --no-obsolete` command above to drop the now-unused `old` entries, review the es fuzzies the rename introduced, then `compilemessages`. See [the glossary](../architecture/glossary.md) for the EN/pt_BR/es terminology table and a snippet to find rename candidates.
 
 Review new and fuzzy messages rather than accepting guessed translations. Preserve historical migrations, original-value lookup tables, existing record slugs, stored enum codes, user content, and official names. Localized assertions and explicit language fixtures may contain Portuguese or Spanish. Route tests cover English URLs in all supported locales.
 

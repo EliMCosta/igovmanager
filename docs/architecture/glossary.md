@@ -33,3 +33,39 @@
 | Acceptance environment | Disposable seeded PostgreSQL/LDAP/GLPI/mail/storage stack for integration and browser verification. |
 
 Models and services define precise semantics. Official acronyms, stored enum codes, and user content are preserved even though maintained source documentation is English.
+
+## UI terminology (EN / pt_BR / es)
+
+English source strings were machine-translated and are full of false friends (for example a standalone "Finding" msgid rendered as "Encontrando", the gerund of "to find", instead of the audit noun "Achado"). This table is the reference for the terms most likely to recur across modules; `pt_BR` values follow what the catalog already uses correctly elsewhere for the same concept, `es` values are the natural public-sector Spanish term rather than a literal calque.
+
+| EN | pt_BR | es | Notes |
+| --- | --- | --- | --- |
+| Finding | Achado | Hallazgo | Compliance/audit finding, not the verb "to find". |
+| Overdue | Atrasado | Atrasado | Past its deadline; distinct from "Expired" (Vencido/Vencido), which means no longer valid. |
+| Unit | Unidade | Unidad | Organization unit. |
+| Process | Processo | Proceso | BPM process. |
+| Move | Mover | Mover | Relocate a task, card, or document. |
+| Member | Integrante | Integrante | Team or committee member. |
+| Fiscal year | Exercício | Ejercicio fiscal | Budget/planning period. |
+| Escalation | Escalada | Escalamiento | Raising an item to a higher authority. |
+| Procurement | Contratação | Contratación | The public purchasing process, distinct from an individual "Contract". |
+| Committed | Empenhado | Comprometido | Budget already committed/encumbered, not "promised". |
+| Task pool | Fila de tarefas | Bolsa de tareas | Unclaimed work available to an eligible role/capability population. |
+
+To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:
+
+```bash
+./.venv/bin/python - <<'EOF'
+import re
+from babel.messages.pofile import read_po
+
+pattern = re.compile(r"finding", re.IGNORECASE)  # word or regex to search for
+with open("locale/pt_BR/LC_MESSAGES/django.po", "rb") as source:
+    catalog = read_po(source, abort_invalid=True)
+for message in catalog:
+    if message.id and isinstance(message.id, str) and pattern.search(message.id):
+        print(f"{message.id!r} -> {message.string!r}")
+EOF
+```
+
+See [Frontend and localization](../development/frontend.md) for the `rename_messages` workflow that acts on candidates found this way.

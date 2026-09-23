@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 from babel.messages.pofile import read_po, write_po
@@ -22,8 +23,14 @@ class Command(DjangoCommand):
         messages = javascript_messages(settings.BASE_DIR / "static" / "js")
         for filename in potfiles:
             path = Path(filename)
-            with path.open(encoding="utf-8") as source:
-                catalog = read_po(source, abort_invalid=True)
+            # xgettext leaves the plural header as a literal "INTEGER"/"EXPRESSION"
+            # placeholder; Django fills in the real per-locale value later, but
+            # Babel refuses to parse the placeholder at all. Any valid Plural-Forms
+            # header works here since it never reaches the committed catalogs.
+            text = path.read_text(encoding="utf-8").replace(
+                "nplurals=INTEGER; plural=EXPRESSION;", "nplurals=2; plural=(n != 1);"
+            )
+            catalog = read_po(io.StringIO(text), abort_invalid=True)
             for message in messages:
                 if not message.id:
                     continue

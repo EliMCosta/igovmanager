@@ -42843,3 +42843,95 @@ msgstr "Documentación del flujo de trabajo"
 #: governance/process_reference_views.py templates/management/_process_reference_document.html
 msgid "The adopted process reference is immutable."
 msgstr "La referencia adoptada del proceso es inmutable."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Alpha"
+msgstr "Alfa"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Beta"
+msgstr "Beta"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Change type"
+msgstr "Tipo de cambio"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Compatible improvement — adds capabilities"
+msgstr "Mejora compatible — agrega funcionalidades"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Correction — preserves existing behavior"
+msgstr "Corrección — conserva el comportamiento existente"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Enter a valid origin version."
+msgstr "Ingrese una versión de origen válida."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Incompatible change — requires adaptation"
+msgstr "Cambio incompatible — requiere adaptación"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "New iteration or release phase"
+msgstr "Nueva iteración o fase de lanzamiento"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Origin version"
+msgstr "Versión de origen"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Original identifier"
+msgstr "Identificador original"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Release candidate"
+msgstr "Candidata a lanzamiento (RC)"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Release phase"
+msgstr "Fase de lanzamiento"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Select a valid change type."
+msgstr "Seleccione un tipo de cambio válido."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Select a valid release phase."
+msgstr "Seleccione una fase válida."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Semantic version"
+msgstr "Versión semántica"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Stable"
+msgstr "Estable"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Suggest a version"
+msgstr "Sugerir versión"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "The new version must follow its origin."
+msgstr "La nueva versión debe ser posterior a su origen."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "The version does not replace approval or publication. You can enter the version directly."
+msgstr "La versión no reemplaza la aprobación ni la publicación. Puede ingresar la versión directamente."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "This version already exists for this item."
+msgstr "Esta versión ya existe para este elemento."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Use MAJOR.MINOR.PATCH, optionally followed by -alpha.N, -beta.N or -rc.N (N starts at 1)."
+msgstr "Use MAYOR.MENOR.PARCHE, opcionalmente seguido de -alpha.N, -beta.N o -rc.N (N comienza en 1)."
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Use suggestion"
+msgstr "Usar sugerencia"
+
+#: core/semver.py core/semver_forms.py templates/widgets/semver.html
+msgid "Use the semantic version of the document revision."
+msgstr "Use la versión semántica de la revisión del documento."
