@@ -247,9 +247,9 @@ def approve_version(*, actor, version):
     version = ItemVersion.objects.select_for_update().get(pk=version.pk)
     require_version(actor, version, "approve")
     if not version.created_by_id:
-        raise ValidationError("Recreate this draft with attributable authorship before approval.")
+        raise ValidationError(gettext("Recreate this draft with attributable authorship before approval."))
     if actor.pk in {version.owner_id, version.created_by_id}:
-        raise ValidationError("The reviewer must differ from the version creator and owner.")
+        raise ValidationError(gettext("The reviewer must differ from the version creator and owner."))
     from .artifacts import check_artifact
 
     check_artifact(version, actor=actor)

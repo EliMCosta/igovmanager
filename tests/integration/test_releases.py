@@ -1005,6 +1005,7 @@ def test_postgresql_freezes_version_content(release_setup):
         ItemVersion.objects.filter(pk=s["new"].pk).update(content={"name": "Alterado"})
 
 
+@pytest.mark.locale("en")
 def test_creator_and_current_owner_cannot_approve_after_reassignment(release_setup, user_factory):
     s = release_setup
     version = create_version(actor=s["actor"], target=s["new"].product, label="3.0.0")
