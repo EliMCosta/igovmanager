@@ -4,9 +4,15 @@ TSV rows: old<TAB>new[<TAB>pt[<TAB>es[<TAB>glob]]]. Blank lines and lines
 starting with '#' are ignored. See docs/architecture/glossary.md for the full
 workflow: run this, then makemessages --no-obsolete, review the es fuzzies
 introduced below, then compilemessages.
+
+Rows are validated as one batch before anything is written: a duplicate
+`old` across rows is rejected, and chaining renames within a batch (a row's
+`old` equal to an earlier row's `new`) is rejected too -- run the tool twice
+to chain renames.
 """
 import fnmatch
 import re
+from functools import partial
 from pathlib import Path
 
 from babel.messages.pofile import read_po, write_po
@@ -86,8 +92,49 @@ def _walk(root, start, suffix, skip):
             yield path, rel
 
 
+def _process(files, keep, body, rewritten):
+    """Read each kept file, run body(rel, text) -> new_text, write back and record if changed."""
+    for path, rel in files:
+        if not keep(rel):
+            continue
+        text = path.read_text(encoding="utf-8")
+        new_text = body(rel, text)
+        if new_text != text:
+            path.write_text(new_text, encoding="utf-8")
+            rewritten.add(rel)
+
+
+def _code_body(rel, text, old, new, report):
+    """.py/.js literal rewrite; model/field labels are reported instead of rewritten (need a migration)."""
+    if rel.name == "models.py":
+        new_text, label_lines = _label_split(text, code_rules(old, new))
+        report["labels"] += [f"{rel}:{n}" for n in label_lines]
+        return new_text
+    return _apply(text, code_rules(old, new))[0]
+
+
+def _tpl_body(rel, text, old, new, report):
+    """Template literal rewrite; blocktranslate bodies are reported instead of rewritten (interpolated)."""
+    if any(old in body for body in BLOCKTRANS_RE.findall(text)):
+        report["blocktranslate"].append(str(rel))
+    return _apply(text, template_rules(old, new))[0]
+
+
+def _tests_body(rel, text, old, report):
+    """tests/ is never rewritten, only reported."""
+    for q in ('"', "'"):
+        needle = f"{q}{_esc(old, q)}{q}"
+        for m in re.finditer(re.escape(needle), text):
+            report["tests"].append(f"{rel}:{text.count('\n', 0, m.start()) + 1}")
+    return text
+
+
 class Command(BaseCommand):
-    help = "Rename a translation msgid across the pt_BR/es catalogs and rewrite matching source literals."
+    help = (
+        "Rename a translation msgid across the pt_BR/es catalogs and rewrite matching source "
+        "literals. Rows are validated as a batch first: a duplicate old, or a row whose old is "
+        "another row's new (a chained rename), aborts with no files changed."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument("tsv_path", type=Path)
@@ -116,44 +163,9 @@ class Command(BaseCommand):
             keep = (lambda rel, glob=glob: fnmatch.fnmatch(rel.as_posix(), glob)) if glob else (lambda rel: True)
             rewritten, report = set(), {"tests": [], "labels": [], "blocktranslate": []}
             if old != new:
-                for path, rel in py_files:
-                    if not keep(rel):
-                        continue
-                    text = path.read_text(encoding="utf-8")
-                    if path.name == "models.py":
-                        new_text, label_lines = _label_split(text, code_rules(old, new))
-                        report["labels"] += [f"{rel}:{n}" for n in label_lines]
-                    else:
-                        new_text, _ = _apply(text, code_rules(old, new))
-                    if new_text != text:
-                        path.write_text(new_text, encoding="utf-8")
-                        rewritten.add(rel)
-                for path, rel in js_files:
-                    if not keep(rel):
-                        continue
-                    text = path.read_text(encoding="utf-8")
-                    new_text, changed = _apply(text, code_rules(old, new))
-                    if changed:
-                        path.write_text(new_text, encoding="utf-8")
-                        rewritten.add(rel)
-                for path, rel in tpl_files:
-                    if not keep(rel):
-                        continue
-                    text = path.read_text(encoding="utf-8")
-                    if any(old in body for body in BLOCKTRANS_RE.findall(text)):
-                        report["blocktranslate"].append(str(rel))
-                    new_text, changed = _apply(text, template_rules(old, new))
-                    if changed:
-                        path.write_text(new_text, encoding="utf-8")
-                        rewritten.add(rel)
-                for path, rel in test_files:
-                    if not keep(rel):
-                        continue
-                    text = path.read_text(encoding="utf-8")
-                    for q in ('"', "'"):
-                        needle = f"{q}{_esc(old, q)}{q}"
-                        for m in re.finditer(re.escape(needle), text):
-                            report["tests"].append(f"{rel}:{text.count('\n', 0, m.start()) + 1}")
+                _process(py_files + js_files, keep, partial(_code_body, old=old, new=new, report=report), rewritten)
+                _process(tpl_files, keep, partial(_tpl_body, old=old, new=new, report=report), rewritten)
+                _process(test_files, keep, partial(_tests_body, old=old, report=report), rewritten)
             self._report(old, new, rewritten, report)
 
         for path, catalog in catalogs.values():
@@ -173,16 +185,19 @@ class Command(BaseCommand):
     def _validate(self, rows, catalogs):
         pt_ids = {m.id for m in catalogs["pt_BR"][1] if m.id}
         es_ids = {m.id for m in catalogs["es"][1] if m.id}
-        pending, errors = set(), []
+        seen_old, pending, errors = set(), set(), []
         for old, new, *_rest in rows:
             if not old or not new:
                 errors.append(f"{old!r} -> {new!r}: both old and new are required")
+            elif old in seen_old:
+                errors.append(f"{old!r}: duplicate old in this batch; merge into a single row")
             elif old not in pt_ids or old not in es_ids:
                 errors.append(f"{old!r}: not found as a msgid in both catalogs")
             elif old != new and (new in pt_ids or new in es_ids or new in pending):
                 errors.append(f"{old!r} -> {new!r}: {new!r} already exists as a msgid")
             elif old != new:
                 pending.add(new)
+            seen_old.add(old)
         return errors
 
     def _apply_catalog_row(self, catalogs, old, new, pt, es):

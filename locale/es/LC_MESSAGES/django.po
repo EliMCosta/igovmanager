@@ -42898,7 +42898,7 @@ msgstr "Seleccione un tipo de cambio válido."
 
 #: core/semver.py core/semver_forms.py templates/widgets/semver.html
 msgid "Select a valid release phase."
-msgstr "Seleccione una fase válida."
+msgstr "Seleccione una fase de lanzamiento válida."
 
 #: core/semver.py core/semver_forms.py templates/widgets/semver.html
 msgid "Semantic version"

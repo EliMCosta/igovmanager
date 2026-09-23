@@ -1,6 +1,8 @@
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from babel.messages.pofile import read_po
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -559,10 +561,6 @@ def test_notification_choice_labels_follow_recipient_language(user_factory):
 
 
 def test_pt_br_and_es_catalogs_translate_the_same_msgids():
-    from pathlib import Path
-
-    from babel.messages.pofile import read_po
-
     with Path("locale/pt_BR/LC_MESSAGES/django.po").open("rb") as source:
         pt_ids = {message.id for message in read_po(source, abort_invalid=True) if message.id}
     with Path("locale/es/LC_MESSAGES/django.po").open("rb") as source:
