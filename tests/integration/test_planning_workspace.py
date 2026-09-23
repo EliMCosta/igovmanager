@@ -5,8 +5,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
-from core.models import AccessRole, BackgroundJob, Capability, CapabilityCode, Role, RoleAssignment
+from core.models import (
+    AccessRole,
+    BackgroundJob,
+    Capability,
+    CapabilityCode,
+    Notification,
+    Role,
+    RoleAssignment,
+)
 from governance.models import (
+    GovernanceBody,
     ICTPlanKind,
     ICTPlanRevisionState,
     PlanningBudgetItem,
@@ -19,6 +28,7 @@ from governance.models import (
 from governance.services.planning import (
     close_need_campaign,
     consolidate_need_campaign,
+    decide_plan_revision,
     ensure_need_alignment_editor,
     ensure_need_campaign_collecting,
     plan_content_issues,
@@ -38,7 +48,7 @@ from tests.support.planning import _tactical_content as _tactical_content
 from tests.support.planning_workspace import _grant_planning_portfolio as _grant_planning_portfolio
 from tests.support.planning_workspace import _grant_work_management as _grant_work_management
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
-from work.models import PlanningActionProjectLink
+from work.models import PlanningActionProjectLink, Task
 from work.planning import create_linked_project, link_project
 
 planning_case = _fixture_planning_case
@@ -1065,3 +1075,27 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
     # the periodic reconciliation job so tasks derived from the superseded revision
     # (e.g. its monitoring periods) don't go stale until the next daily schedule.
     assert BackgroundJob.objects.filter(job_type="work.reconcile", unique_key=reconcile_key).exists()
+
+
+@pytest.mark.django_db
+def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning_case, user_factory):
+    manager, approver, _, _, _, revision, _ = planning_case
+    final_chair = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=final_chair, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    final_body = GovernanceBody.objects.create(
+        code="CGD-FINAL", name="Comitê de governança digital", mandate="Aprovar o plano.", chair=final_chair
+    )
+    type(revision.plan).objects.filter(pk=revision.plan_id).update(approval_body=final_body)
+    submit_plan_revision(revision, manager, approver)
+
+    task = Task.objects.get(source_type="governance", source_object_id=str(revision.pk))
+    assert (task.assignee, task.kind, task.status) == (approver, "REVIEW", "TODO")
+
+    decide_plan_revision(revision, approver, **_decision("COM-APPRAISAL"), expected_state="APPRAISAL")
+
+    task.refresh_from_db()
+    assert (task.assignee, task.kind, task.status) == (final_chair, "REVIEW", "TODO")
+    assert Notification.objects.filter(
+        recipient=final_chair,
+        dedup_key__startswith=f"planning-plan-stage:{revision.pk}:REVIEW:{final_chair.pk}:",
+    ).exists()

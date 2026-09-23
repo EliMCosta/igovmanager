@@ -906,11 +906,12 @@ def _workflow_task_candidates(
         state__in=[
             ICTPlanRevisionState.DRAFT,
             ICTPlanRevisionState.RETURNED,
+            ICTPlanRevisionState.APPRAISAL,
             ICTPlanRevisionState.REVIEW,
         ]
     )
     for item in plan_revisions:
-        if item.state == ICTPlanRevisionState.REVIEW:
+        if item.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
             if item.decision_recorder_id == user.pk:
                 group, state, urgency = "review", gettext("Register draft deliberation"), 1
             else:

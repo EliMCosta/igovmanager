@@ -3409,6 +3409,19 @@ def decide_plan_revision(
             revision.decision_recorder = final_recorder
         revision.state = ICTPlanRevisionState.REVIEW
         revision.save(update_fields=["state", "decision_recorder", "updated_at"])
+        if revision.decision_recorder_id != actor.pk:
+            notify(
+                revision.decision_recorder,
+                key=(
+                    f"planning-plan-stage:{revision.pk}:{revision.state}:"
+                    f"{revision.decision_recorder_id}:{decision.pk}"
+                ),
+                title=format_lazy(
+                    gettext_lazy("draft awaiting deliberation: {value0}"), value0=f"{revision.plan.code}"
+                ),
+                message=revision.get_state_display(),
+                link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
+            )
     else:
         restricted_payload = plan_payload(revision)
         internal = plan_payload(revision, restricted=False)
