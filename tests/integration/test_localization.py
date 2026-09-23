@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -566,3 +567,74 @@ def test_pt_br_and_es_catalogs_translate_the_same_msgids():
     with Path("locale/es/LC_MESSAGES/django.po").open("rb") as source:
         es_ids = {message.id for message in read_po(source, abort_invalid=True) if message.id}
     assert pt_ids == es_ids
+
+
+BANNED_MSGIDS = {
+    "Found",
+    "Winned",
+    "Edit integral",
+    "Add integral",
+    "Edit Flat",
+    "Know",
+    "Come on in.",
+    "Paper:",
+    "Track",
+    "Engaged",
+    "Liquidated",
+    "According to",
+    "Provisions",
+    "Prorogations",
+    "Pendence",
+    "Justify drive",
+    "Edit drive",
+    "Kanban Table",
+    "Related trends",
+    "Conformity trends",
+    "No lawsuits.",
+    "No pitches.",
+    "Liver since",
+    "Contraction procedure",
+    "Time limit for shares",
+    "Financial releases",
+    "Update Frame",
+    "Lock down the execution of this task?",
+}
+# Machine back-translations of Portuguese (achado, vencido, escalada, vínculo, quadro, agrupador...).
+BANNED_PATTERNS = [
+    r"\bthe find\b",
+    r"\b(new|edit|external|original|register|back to) find\b",
+    r"\bwinn?(ed|ing)?\b",
+    r"\bclimbing\b",
+    r"\bbanknote\b",
+    r"\blawsuits?\b",
+    r"\bEIP\b",
+    r"\breassurance reviewer\b",
+    r"\bprovisions?\b",
+    r"\bprorogations?\b",
+    r"\bdrive\b",
+    r"\bbonds?\b",
+    r"\bpendenc",
+    r"\bto-do (queue|line|preview|boxes)\b",
+    r"\b(driving|directing|steering) documents?\b",
+    r"\bgroupers?\b",
+    r"(?<!time )\bframe\b",
+    r"\bunsuccessful\b",
+    r"\bcatalogues?\b",
+    r"\bprogrammes?\b",
+    r"\borganis(ation|ational|e|ed)\b",
+    r"\bauthoris",
+    r"\bsynchronis",
+    r"\benrolment\b",
+    r"\bcannot be excluded\b",
+]
+
+
+def test_pt_br_catalog_has_no_false_friend_msgids():
+    with Path("locale/pt_BR/LC_MESSAGES/django.po").open("rb") as source:
+        msgids = [message.id for message in read_po(source, abort_invalid=True) if message.id]
+    msgids = [msgid if isinstance(msgid, str) else msgid[0] for msgid in msgids]
+    assert not BANNED_MSGIDS.intersection(msgids)
+    offenders = [
+        (pattern, msgid) for pattern in BANNED_PATTERNS for msgid in msgids if re.search(pattern, msgid, re.I)
+    ]
+    assert not offenders
