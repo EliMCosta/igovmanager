@@ -116,27 +116,36 @@ def start_activation(*, actor, stage, action, notes):
     return operation
 
 
-def finish_activation(operation, data):
+def finish_activation(operation, data, actor=None):
     stage = operation.stage
     current = releases.state_map(stage.target)
+    success = data["status"] == "SUCCEEDED"
     for result in data["items"]:
         if result["status"] == "SUCCEEDED":
             row = current[result["item_key"]]
             row.available_id = result["version_id"] if operation.action == "ACTIVATE" else None
             row.confirmation_notes = result["evidence"]
-            row.confirmed_at, row.confirmed_by = timezone.now(), operation.requested_by
+            row.confirmed_at, row.confirmed_by = timezone.now(), actor or operation.requested_by
             row.save()
     stage.state = (
         ("ACCEPTED" if operation.action == "ACTIVATE" else "DEPLOYED")
-        if data["status"] == "SUCCEEDED"
-        else "FAILED"
+        if success
+        else operation.bindings.get("previous_stage_state", "FAILED")
     )
     if stage.state == "ACCEPTED":
         stage.accepted_at = timezone.now()
     stage.save()
     operation.state, operation.result, operation.completed_at = data["status"], data, timezone.now()
     operation.save()
-    releases.event(stage.release, None, stage.state, _("Availability confirmed by the executor."), stage)
+    releases.event(
+        stage.release,
+        actor,
+        stage.state,
+        _("Availability confirmed by the executor.")
+        if success
+        else _("Activation failed; the stage's previous state was restored."),
+        stage,
+    )
     from governance.services.service_management import queue_execution_evidence
 
     queue_execution_evidence(operation)

@@ -5,6 +5,7 @@ import hmac
 import json
 import time
 from datetime import timedelta
+from uuid import uuid4
 
 import httpx
 from django.conf import settings
@@ -214,7 +215,7 @@ def dispatch_release(payload):
 
 
 @transaction.atomic
-def apply_callback(*, execution_id, data, digest):
+def apply_callback(*, execution_id, data, digest, actor=None):
     lock_releases()
     operation = (
         ReleaseExecution.objects.select_for_update()
@@ -296,7 +297,7 @@ def apply_callback(*, execution_id, data, digest):
     if operation.action in {"ACTIVATE", "DEACTIVATE"}:
         from governance.services.release_activation import finish_activation
 
-        return finish_activation(operation, data)
+        return finish_activation(operation, data, actor=actor)
     stage = operation.stage
     versions = {v.target_key: v for v in stage_versions(stage)}
     current = state_map(stage.target)
@@ -313,7 +314,7 @@ def apply_callback(*, execution_id, data, digest):
             row.available_id = operation.bindings["restore"][key]["available"] or None
             if row.available:
                 restored_versions.append(row.available)
-        row.confirmed_by, row.confirmed_at = operation.requested_by, timezone.now()
+        row.confirmed_by, row.confirmed_at = actor or operation.requested_by, timezone.now()
         row.confirmation_notes = result["evidence"]
         row.save()
     operation.state, operation.result, operation.completed_at = status, data, timezone.now()
@@ -332,7 +333,7 @@ def apply_callback(*, execution_id, data, digest):
         and stage.target.audience in DeploymentTarget.GENERAL_AUDIENCES
     ):
         project_catalog(restored_versions)
-    event(stage.release, None, stage.state, gettext("Result confirmed by the executor."), stage)
+    event(stage.release, actor, stage.state, gettext("Result confirmed by the executor."), stage)
     from governance.services.service_management import queue_execution_evidence
 
     queue_execution_evidence(operation)
@@ -341,6 +342,45 @@ def apply_callback(*, execution_id, data, digest):
 
         consolidate_change(stage.change)
     return {"accepted": True}
+
+
+@transaction.atomic
+def resolve_execution(*, actor, stage, status, notes):
+    """An operator confirms a VERIFYING execution when the executor's callback was lost."""
+    lock_releases()
+    if status not in {"SUCCEEDED", "FAILED"} or not notes.strip():
+        raise ValidationError(gettext("Inform the confirmed result and its evidence."))
+    operation = (
+        ReleaseExecution.objects.select_related("stage__release", "stage__target")
+        .filter(stage=stage, state="VERIFYING")
+        .first()
+    )
+    if not operation:
+        raise ValidationError(gettext("There is no execution awaiting confirmation for this step."))
+    require(
+        actor,
+        EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,
+        "execute",
+        stage.unit_id,
+    )
+    data = {
+        "schema_version": operation.payload.get("schema_version", 1),
+        "operation_id": str(operation.pk),
+        "event_id": f"operator:{uuid4()}",
+        "sequence": operation.last_sequence + 1,
+        "status": status,
+        "items": [
+            {
+                "item_key": item["item_key"],
+                "version_id": item["version_id"],
+                "status": status,
+                "evidence": notes,
+            }
+            for item in operation.payload.get("items", [])
+        ],
+    }
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return apply_callback(execution_id=operation.pk, data=data, digest=digest, actor=actor)
 
 
 @extend_schema(

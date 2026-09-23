@@ -42,6 +42,7 @@ from governance.release_models import (
 )
 from governance.services import releases as services
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
+from integrations.release_transport import resolve_execution
 from work.release_models import ReleaseDelivery, VersionProject
 
 RESOURCES = {
@@ -463,6 +464,7 @@ def record_detail(request, kind="releases", pk=None):
     model, serializer, title = RESOURCES[kind]
     obj = get_object_or_404(api.scoped(request.user, model), pk=pk)
     groups, actions = [], []
+    verifying_cap = services.EXECUTE_CAP
     context = {
         "kind": kind,
         "object": obj,
@@ -558,6 +560,16 @@ def record_detail(request, kind="releases", pk=None):
             actions.append(("deactivate", gettext("Deactivate for users"), True))
         if obj.state in {"DEPLOYED", "ACCEPTED", "FAILED"}:
             actions.append(("rollback", gettext("Request reversion"), True))
+        if obj.state == "VERIFYING":
+            verifying = obj.executions.filter(state="VERIFYING").first()
+            if verifying:
+                verifying_cap = (
+                    services.EXECUTE_CAP
+                    if verifying.action in {"DEPLOY", "ACTIVATE"}
+                    else services.ROLLBACK_CAP
+                )
+                actions.append(("confirm-succeeded", gettext("Confirm succeeded"), True))
+                actions.append(("confirm-failed", gettext("Confirm failed"), True))
     elif kind == "versions":
         context["content"] = [
             (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), value)
@@ -654,6 +666,8 @@ def record_detail(request, kind="releases", pk=None):
         "activate": (services.EXECUTE_CAP, "execute"),
         "deactivate": (services.ROLLBACK_CAP, "execute"),
         "accept-stage": (services.RELEASE_CAP, "approve"),
+        "confirm-succeeded": (verifying_cap, "execute"),
+        "confirm-failed": (verifying_cap, "execute"),
         "accept-delivery": ("portfolio.projects.manage", "update"),
     }
     context["actions"] = [
@@ -759,6 +773,8 @@ def record_action(request, kind, pk, operation):
         ("stages", "activate"): (services.start_execution, "stage", True),
         ("stages", "deactivate"): (services.start_execution, "stage", True),
         ("stages", "accept-stage"): (services.accept_stage, "stage", True),
+        ("stages", "confirm-succeeded"): (resolve_execution, "stage", True),
+        ("stages", "confirm-failed"): (resolve_execution, "stage", True),
         ("deliveries", "accept-delivery"): (services.accept_delivery, "delivery", True),
     }
     try:
@@ -778,6 +794,8 @@ def record_action(request, kind, pk, operation):
                 kwargs["action"] = "ROLLBACK"
             elif operation in {"activate", "deactivate"}:
                 kwargs["action"] = operation.upper()
+            elif operation in {"confirm-succeeded", "confirm-failed"}:
+                kwargs["status"] = "SUCCEEDED" if operation == "confirm-succeeded" else "FAILED"
             fn(**kwargs)
         messages.success(request, gettext("Operation registered."))
     except ValidationError as exc:

@@ -34,7 +34,7 @@ from governance.services.releases import (
     start_execution,
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
-from integrations.release_transport import dispatch_release, signature
+from integrations.release_transport import dispatch_release, resolve_execution, signature
 from tests.support.releases import callback as callback
 from tests.support.releases import dispatch as dispatch
 from tests.support.releases import release_actor as _fixture_release_actor
@@ -1112,3 +1112,137 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     assert Notification.objects.filter(
         dedup_key__startswith=f"release-event:{deploy_event.pk}:"
     ).count() == 1
+
+
+def stall_dispatch(operation):
+    """Drive dispatch into VERIFYING, as a lost executor callback would."""
+    with (
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch(
+            "httpx.HTTPTransport.handle_request", autospec=True, side_effect=httpx.ReadTimeout("timeout")
+        ),
+    ):
+        dispatch_release({"execution_id": str(operation.pk)})
+    operation.refresh_from_db()
+    return operation
+
+
+def test_operator_resolves_stuck_deploy_execution(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    assert op.state == "VERIFYING"
+
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmado no destino")
+
+    op.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert op.state == "SUCCEEDED"
+    assert s["stage"].state == "DEPLOYED"
+    deployment = DeploymentState.objects.get(target_environment=s["target"], **s["new"].target_values())
+    assert deployment.confirmed_by_id == s["actor"].pk
+    assert deployment.confirmation_notes == "Confirmado no destino"
+    assert ReleaseEvent.objects.filter(
+        release=s["release"], stage=s["stage"], action="DEPLOYED", actor=s["actor"]
+    ).exists()
+
+
+def test_operator_resolves_stuck_deploy_execution_as_failed(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Sem resposta do executor")
+
+    op.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert op.state == "FAILED"
+    assert s["stage"].state == "FAILED"
+
+
+def test_resolve_execution_requires_notes(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    with pytest.raises(ValidationError):
+        resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="   ")
+    op.refresh_from_db()
+    assert op.state == "VERIFYING"
+
+
+def test_resolve_execution_rejects_stage_without_verifying_execution(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    with pytest.raises(ValidationError):
+        resolve_execution(actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Confirmado")
+
+
+def test_resolve_execution_requires_dispatch_permission(release_setup, user_factory):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    unprivileged = user_factory()
+    with pytest.raises(PermissionDenied):
+        resolve_execution(actor=unprivileged, stage=s["stage"], status="SUCCEEDED", notes="Confirmado")
+    op.refresh_from_db()
+    assert op.state == "VERIFYING"
+
+
+def test_operator_resolves_stuck_activation_and_failure_restores_previous_state(release_setup):
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    s["stage"].activation_required = True
+    s["stage"].save()
+    approve_release(actor=s["actor"], release=s["release"])
+    deploy = dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    callback(deploy)
+    accept_stage(actor=s["actor"], stage=s["stage"], notes="Functional tests passed")
+
+    activation = stall_dispatch(
+        start_execution(actor=s["actor"], stage=s["stage"], action="ACTIVATE", notes="Make available")
+    )
+    assert activation.state == "VERIFYING"
+
+    resolve_execution(
+        actor=s["actor"], stage=s["stage"], status="SUCCEEDED", notes="Disponibilidade confirmada"
+    )
+    activation.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert activation.state == "SUCCEEDED"
+    assert s["stage"].state == "ACCEPTED"
+    assert ReleaseEvent.objects.filter(
+        release=s["release"], stage=s["stage"], action="ACCEPTED", actor=s["actor"]
+    ).exists()
+
+    deactivation = stall_dispatch(
+        start_execution(actor=s["actor"], stage=s["stage"], action="DEACTIVATE", notes="Take down")
+    )
+    assert deactivation.state == "VERIFYING"
+
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Falha na confirmação")
+    deactivation.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert deactivation.state == "FAILED"
+    # R2: the stage is restored to what it was before this activation attempt, not hard-FAILED.
+    assert s["stage"].state == "ACCEPTED"
+    restore_event = ReleaseEvent.objects.filter(
+        release=s["release"], stage=s["stage"], action="ACCEPTED", actor=s["actor"]
+    ).latest("created_at")
+    assert "restaurado" in restore_event.notes
+
+
+def test_late_executor_callback_rejected_after_operator_resolution(release_setup):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    op = stall_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    resolve_execution(actor=s["actor"], stage=s["stage"], status="FAILED", notes="Sem resposta do executor")
+    op.refresh_from_db()
+    assert op.state == "FAILED"
+
+    # The operator's synthetic callback consumed last_sequence + 1; a late executor
+    # callback with a lower/equal sequence is silently ignored...
+    assert callback(op, sequence=op.last_sequence)["ignored"]
+    # ...but one with a higher sequence hits "operation does not accept new results" (409 at the view).
+    with pytest.raises(ValidationError, match="novos resultados"):
+        callback(op, sequence=op.last_sequence + 1)

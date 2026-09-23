@@ -106,7 +106,7 @@ def release_setup(release_actor, release_reviewer, unit, settings):
 
 def callback(operation, status="SUCCEEDED", sequence=1, failed=None):
     data = {
-        "schema_version": 1,
+        "schema_version": operation.payload.get("schema_version", 1),
         "operation_id": str(operation.pk),
         "event_id": f"event-{sequence}",
         "sequence": sequence,

@@ -16,7 +16,7 @@ from governance.release_models import DeploymentState
 from governance.service_management_models import ChangePolicy, ServiceImprovement
 from governance.services import service_management as services
 from governance.services.oversight import assess_change, decide_change
-from governance.services.releases import accept_stage, approve_release, close_release, start_execution
+from governance.services.releases import accept_stage, approve_release, start_execution
 from integrations.models import GLPIConnection
 from integrations.operational_models import OperationalRecord
 from integrations.operations import import_record
@@ -262,9 +262,12 @@ def test_deactivating_completed_release_reopens_it_for_reactivation(release_setu
     assert (s["release"].state, s["release"].completed_at, s["stage"].state) == ("RUNNING", None, "DEPLOYED")
     run("ACTIVATE")
     assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
+    # R2: a failed activation restores the stage's previous state (ACCEPTED here) instead
+    # of leaving it hard-FAILED; since the stage is unchanged, the release stays COMPLETED.
     run("DEACTIVATE", status="FAILED")
-    assert (s["release"].state, s["stage"].state) == ("RUNNING", "FAILED")
-    close_release(actor=s["actor"], release=s["release"], notes="Availability reviewed")
+    assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
+    last_event = s["stage"].release.events.filter(stage=s["stage"]).order_by("-created_at").first()
+    assert "restaurado" in last_event.notes
 
 
 def test_activation_rechecks_acceptance_authority_at_dispatch(release_setup):

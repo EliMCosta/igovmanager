@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 11:37-0300\n"
+"POT-Creation-Date: 2026-09-23 13:47-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -13470,6 +13470,12 @@ msgstr "Desactivar para los usuarios"
 msgid "Request reversion"
 msgstr "Solicitud de reversión"
 
+msgid "Confirm succeeded"
+msgstr "Confirmar éxito"
+
+msgid "Confirm failed"
+msgstr "Confirmar fallo"
+
 msgid "Approve version"
 msgstr "Versión Aprobar"
 
@@ -17059,6 +17065,9 @@ msgstr "Configure la URL de retorno de los lanzamientos."
 msgid "Availability confirmed by the executor."
 msgstr "Disponibilidad confirmada por el ejecutor."
 
+msgid "Activation failed; the stage's previous state was restored."
+msgstr "Fallo en la activación; se restauró el estado anterior de la etapa."
+
 msgid "You do not have this permission in the scope of the registration."
 msgstr "Usted no tiene este permiso en el alcance de la inscripción."
 
@@ -18195,6 +18204,12 @@ msgstr "Los resultados por tema se envían en la confirmación final."
 
 msgid "Result confirmed by the executor."
 msgstr "Resultado confirmado por el verdugo."
+
+msgid "Inform the confirmed result and its evidence."
+msgstr "Informe el resultado confirmado y su evidencia."
+
+msgid "There is no execution awaiting confirmation for this step."
+msgstr "No hay ejecución en espera de confirmación para esta etapa."
 
 msgid "Operation unavailable."
 msgstr "Operación no disponible."
