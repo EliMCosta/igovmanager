@@ -78,15 +78,14 @@ def prepared(case):
 def test_negative_allocation_cannot_offset_authorized_spending(planning_case):
     revision, _ = prepared(planning_case)
     budget = revision.planningbudgetitems.first()
-    m.PlanningBudgetItem.objects.create(
-        plan_revision=revision,
-        action=budget.action,
-        fiscal_year=budget.fiscal_year,
-        category="Invalid offset",
-        planned_amount=-budget.planned_amount,
-    )
-    with pytest.raises(ValidationError, match="cannot be negative"):
-        planning.submit_plan_revision(revision, planning_case[0], planning_case[1])
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
+        m.PlanningBudgetItem.objects.create(
+            plan_revision=revision,
+            action=budget.action,
+            fiscal_year=budget.fiscal_year,
+            category="Invalid offset",
+            planned_amount=-budget.planned_amount,
+        )
 
 
 def test_committee_and_final_authority_are_separate_gates(planning_case):

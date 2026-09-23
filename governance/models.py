@@ -3756,7 +3756,11 @@ class PlanningAction(ICTPlanRevisionContent):
         verbose_name=gettext_lazy("Initial progress (%)"),
     )
     estimated_cost = MoneyField(
-        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Estimated cost")
+        max_digits=20,
+        decimal_places=4,
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name=gettext_lazy("Estimated cost"),
     )
     needs = models.ManyToManyField(
         PlanningNeed, related_name="planning_actions", verbose_name=gettext_lazy("Needs met")
@@ -3787,7 +3791,10 @@ class PlanningAction(ICTPlanRevisionContent):
         verbose_name = gettext_lazy("Planning action")
         verbose_name_plural = gettext_lazy("Planning actions")
         constraints = [
-            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_action_code")
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_action_code"),
+            models.CheckConstraint(
+                condition=models.Q(estimated_cost__gte=0), name="planning_action_estimated_cost_nonnegative"
+            ),
         ]
 
     def clean(self) -> None:
@@ -3924,7 +3931,12 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
     funding_source = models.CharField(
         max_length=120, blank=True, verbose_name=gettext_lazy("Source of resources")
     )
-    planned_amount = MoneyField(max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Estimated value"))
+    planned_amount = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        validators=[MinValueValidator(0)],
+        verbose_name=gettext_lazy("Estimated value"),
+    )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta(ICTPlanRevisionContent.Meta):
@@ -3934,7 +3946,10 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
             models.UniqueConstraint(
                 fields=["plan_revision", "action", "fiscal_year", "category"],
                 name="uniq_planning_budget_item",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(planned_amount__gte=0), name="planning_budget_item_amount_nonnegative"
+            ),
         ]
 
     def clean(self) -> None:
@@ -4723,10 +4738,18 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Budget item"),
     )
     committed_amount = MoneyField(
-        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Compromised value")
+        max_digits=20,
+        decimal_places=4,
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name=gettext_lazy("Compromised value"),
     )
     executed_amount = MoneyField(
-        max_digits=20, decimal_places=4, default=0, verbose_name=gettext_lazy("Executed value")
+        max_digits=20,
+        decimal_places=4,
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name=gettext_lazy("Executed value"),
     )
     narrative = models.TextField(blank=True, verbose_name=gettext_lazy("Period report"))
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
@@ -4743,7 +4766,15 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["period", "budget_item"], name="uniq_planning_period_budget_update"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(committed_amount__gte=0),
+                name="planning_budget_execution_committed_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(executed_amount__gte=0),
+                name="planning_budget_execution_executed_nonnegative",
+            ),
         ]
 
     def clean(self) -> None:
