@@ -1060,13 +1060,17 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
 
 
 @pytest.mark.django_db
-def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_task(unit, user_factory):
+@pytest.mark.parametrize("can_manage_tasks", [True, False])
+def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_task(
+    unit, user_factory, can_manage_tasks
+):
     from governance.service_management_models import ServiceImprovement
     from tests.support.work import grant_work_management
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    grant_work_management(owner, unit=unit)
+    if can_manage_tasks:
+        grant_work_management(owner, unit=unit)
     service = Service.objects.create(
         name="Serviço com exercício parcial",
         service_type=ServiceType.TECHNICAL,
@@ -1117,7 +1121,12 @@ def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_
         recipient=owner, link=reverse("management:continuity-detail", args=[plan.pk])
     ).exists()
     improvement = ServiceImprovement.objects.get(continuity_exercise=exercise)
-    assert improvement.task_id is not None
+    # Without task-management capability the review still happens; the audit shows no task.
+    assert (improvement.task_id is not None) is can_manage_tasks
+    transition = AuditEvent.objects.get(
+        object_type="governance.continuityplan", object_id=str(plan.pk), action="WORKFLOW_REVIEW_REQUIRED"
+    )
+    assert transition.metadata["improvement_task"] == (str(improvement.task_id) if can_manage_tasks else None)
 
 
 @pytest.mark.django_db

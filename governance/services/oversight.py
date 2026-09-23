@@ -1278,23 +1278,32 @@ def complete_continuity_exercise(
                     gettext_lazy("Continuity plan needs review: {value0}"), value0=f"{plan.code}"
                 ),
                 message=format_lazy(
-                    gettext_lazy(
-                        "The exercise recorded a {value0} result and the plan requires reviewing."
-                    ),
+                    gettext_lazy("The exercise recorded a {value0} result and the plan requires reviewing."),
                     value0=localized_choice_label(exercise, "outcome", lower=True),
                 ),
                 link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
                 severity=NotificationSeverity.WARNING,
             )
             if improvement is not None:
-                # ponytail: create_improvement_task requires task-management capability, a
-                # different domain than continuity management; best-effort here so recording
-                # the exercise never fails for an actor who can flag the deviation but not
-                # spin up tasks. The improvement record stays available for manual creation.
+                # Task creation needs task-management capability, a different domain than
+                # continuity; without it the improvement stays open for manual task creation
+                # and the transition below records that no task was created.
                 try:
-                    create_improvement_task(actor=actor, record=improvement)
+                    improvement = create_improvement_task(actor=actor, record=improvement)
                 except PermissionDenied:
                     pass
+            record_transition(
+                plan,
+                actor,
+                "REVIEW_REQUIRED",
+                metadata={
+                    "exercise": str(exercise.pk),
+                    "outcome": outcome,
+                    "improvement_task": str(improvement.task_id)
+                    if improvement and improvement.task_id
+                    else None,
+                },
+            )
     record_transition(exercise, actor, "COMPLETE", metadata={"outcome": outcome})
     return exercise
 
