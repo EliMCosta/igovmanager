@@ -1,6 +1,5 @@
 """Accessible table and form workspace for the institutional architecture repository."""
 
-import csv
 import io
 
 from django import forms
@@ -15,6 +14,7 @@ from django.utils.translation import gettext as _
 
 from core.models import OrganizationUnit
 from core.permissions import has_action_capability
+from core.spreadsheets import safe_csv_writer
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
@@ -367,23 +367,18 @@ def export(request):
         raise PermissionDenied
     if request.GET.get("format") == "csv":
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = safe_csv_writer(output)
         writer.writerow(["id", "code", "kind", "title", "state", "verified_at", "next_review"])
         for row in rows:
             writer.writerow(
                 [
                     str(row.pk),
-                    *[
-                        str(v) if not str(v).startswith(("=", "+", "-", "@")) else "'" + str(v)
-                        for v in (
-                            row.code,
-                            row.kind,
-                            row.title,
-                            row.state,
-                            row.verified_at or "",
-                            row.next_review,
-                        )
-                    ],
+                    row.code,
+                    row.kind,
+                    row.title,
+                    row.state,
+                    row.verified_at or "",
+                    row.next_review,
                 ]
             )
         result = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")

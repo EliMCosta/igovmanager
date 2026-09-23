@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import csv
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -21,7 +19,7 @@ from core.models import (
     CapabilityCode,
 )
 from core.permissions import action_capability_candidates, has_action_capability
-from core.spreadsheets import neutralize_spreadsheet_cell
+from core.spreadsheets import CsvEcho, safe_csv_writer
 from governance.forms import (
     TopologyEdgeForm,
     TopologyNodeScopeForm,
@@ -207,11 +205,6 @@ def topology_matrix(request: HttpRequest) -> HttpResponse:
     )
 
 
-class _CsvEcho:
-    def write(self, value):
-        return value
-
-
 @login_required
 def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
     if not has_action_capability(
@@ -239,7 +232,7 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
         .select_related("ancestor", "descendant")
         .order_by("ancestor__label", "descendant__label")
     )
-    writer = csv.writer(_CsvEcho(), delimiter=";")
+    writer = safe_csv_writer(CsvEcho(), delimiter=";")
 
     def rows():
         yield "\ufeff" + writer.writerow(
@@ -254,10 +247,10 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
         for item in relations.iterator(chunk_size=1000):
             yield writer.writerow(
                 [
-                    neutralize_spreadsheet_cell(item.ancestor.get_kind_display()),
-                    neutralize_spreadsheet_cell(item.ancestor.label),
-                    neutralize_spreadsheet_cell(item.descendant.get_kind_display()),
-                    neutralize_spreadsheet_cell(item.descendant.label),
+                    item.ancestor.get_kind_display(),
+                    item.ancestor.label,
+                    item.descendant.get_kind_display(),
+                    item.descendant.label,
                     item.depth,
                 ]
             )

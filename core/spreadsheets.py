@@ -32,6 +32,13 @@ def neutralize_spreadsheet_row(row: Iterable[Any]) -> list[Any]:
     return [neutralize_spreadsheet_cell(value) for value in row]
 
 
+class CsvEcho:
+    """A file-like object that just returns what it is given, for streaming CSV responses."""
+
+    def write(self, value):
+        return value
+
+
 class SafeCsvWriter:
     def __init__(self, target, **kwargs: Any) -> None:
         self._writer = csv.writer(target, **kwargs)

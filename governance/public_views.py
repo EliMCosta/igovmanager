@@ -12,7 +12,7 @@ from django.utils.http import content_disposition_header, http_date
 from django.utils.translation import get_language, gettext
 
 from core.localization import snapshot_choice_code
-from core.spreadsheets import safe_csv_writer
+from core.spreadsheets import CsvEcho, safe_csv_writer
 from governance.models import (
     GuidingDocument,
     GuidingDocumentRevision,
@@ -31,11 +31,6 @@ PUBLIC_SEARCH_MAX_LENGTH = 100
 PUBLIC_SEARCH_MAX_RESULTS = 500
 PUBLIC_AGGREGATE_MAX_ITEMS = 5_000
 PUBLIC_CONTRACT_EXPORT_MAX_ITEMS = 10_000
-
-
-class _CsvEcho:
-    def write(self, value):
-        return value
 
 
 def _public_corpus_last_modified():
@@ -204,7 +199,7 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
             request,
             HttpResponse(gettext("Exports exceed the limit of 10,000 contracts."), status=413),
         )
-    writer = safe_csv_writer(_CsvEcho(), delimiter=";", lineterminator="\n")
+    writer = safe_csv_writer(CsvEcho(), delimiter=";", lineterminator="\n")
 
     def rows():
         yield b"\xef\xbb\xbf"

@@ -87,6 +87,16 @@ def test_forms_api_and_readonly_snapshot_surface(architect, unit, client):
     assert result.status_code == 200, result.data
 
 
+def test_export_neutralizes_formula_payloads_in_csv(architect, unit, client):
+    element(architect, unit, code="=cmd|'/c calc'!A1")
+    client.force_login(architect)
+    response = client.get(reverse("management:architecture-export"), {"format": "csv"})
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "'=cmd" in content
+    assert "\n=cmd" not in content
+
+
 def test_frozen_reference_is_hidden_after_scope_revocation(architect, unit, other_unit, client):
     assignment = RoleAssignment.objects.create(
         user=architect, role_id=Role.SERVICE_ARCHITECT, unit=other_unit
