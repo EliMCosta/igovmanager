@@ -5,9 +5,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
-from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+from core.models import AccessRole, BackgroundJob, Capability, CapabilityCode, Role, RoleAssignment
 from governance.models import (
+    ICTPlanKind,
+    ICTPlanRevisionState,
     PlanningBudgetItem,
+    PlanningMode,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
@@ -1029,3 +1032,36 @@ def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(cl
         ).status_code
         == 403
     )
+
+
+@pytest.mark.django_db
+def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_factory):
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver)
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
+
+    revision1 = _revision(plan, foundation, manager)
+    objective1, indicator1 = _strategic_content(revision1, manager)
+    _tactical_content(revision1, objective1, indicator1, need, manager)
+    submit_plan_revision(revision1, manager, approver)
+    _approve_plan(revision1, approver, **_decision("X4-V1"))
+    revision1.refresh_from_db()
+    assert revision1.state == ICTPlanRevisionState.APPROVED
+
+    reconcile_key = f"work-reconcile:{timezone.localdate().isoformat()}"
+    assert not BackgroundJob.objects.filter(job_type="work.reconcile", unique_key=reconcile_key).exists()
+
+    revision2 = _revision(plan, foundation, manager, predecessor=revision1)
+    objective2, indicator2 = _strategic_content(revision2, manager, changed=True)
+    _tactical_content(revision2, objective2, indicator2, need, manager)
+    submit_plan_revision(revision2, manager, approver)
+    _approve_plan(revision2, approver, **_decision("X4-V2"))
+
+    revision1.refresh_from_db()
+    assert revision1.state == ICTPlanRevisionState.SUPERSEDED
+    # _supersede_approved_plan_revisions bulk-updates without signals; it must enqueue
+    # the periodic reconciliation job so tasks derived from the superseded revision
+    # (e.g. its monitoring periods) don't go stale until the next daily schedule.
+    assert BackgroundJob.objects.filter(job_type="work.reconcile", unique_key=reconcile_key).exists()

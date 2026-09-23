@@ -2953,6 +2953,14 @@ def _supersede_approved_plan_revisions(plan: ICTPlan) -> None:
         state=ICTPlanRevisionState.SUPERSEDED,
         updated_at=timezone.now(),
     )
+    # The bulk .update() calls above skip signals, so tasks derived from the
+    # superseded periods/measurements can go stale; enqueue the existing periodic
+    # reconciliation job so they catch up without waiting for the daily schedule.
+    BackgroundJob.enqueue(
+        "work.reconcile",
+        unique_key=f"work-reconcile:{timezone.localdate().isoformat()}",
+        priority=44,
+    )
 
 
 def _retarget_dependent_pdti(
