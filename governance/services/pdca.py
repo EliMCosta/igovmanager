@@ -683,12 +683,16 @@ def verify_improvement(*, actor, improvement, verification):
 
     item = (
         m.PlanningImprovement.objects.select_for_update()
-        .select_related("review__period__plan_revision__plan__cycle")
+        .select_related("review__period__plan_revision__plan__cycle", "task")
         .get(pk=improvement.pk)
     )
     ensure_cycle_monitor(actor, item.review.period.plan_revision.plan.cycle)
     if item.review.period.state != "APPROVED":
         raise ValidationError(gettext("The verification requires approved deliberation of the monitoring."))
+    if actor.pk == item.owner_id:
+        raise ValidationError(gettext("Verification requires an independent reviewer and evidence."))
+    if item.task_id and item.task.status != "DONE":
+        raise ValidationError(gettext("Complete the linked task before verifying the improvement."))
     item.verification = verification.strip()
     item.verified_by = actor
     item.completed_at = timezone.now()

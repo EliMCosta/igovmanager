@@ -186,6 +186,10 @@ def test_annex_is_part_of_plan_and_frozen_with_approval(planning_case, catalog_f
 
 def test_pdca_deviation_requires_disposition_and_verification(planning_case, catalog_factory):
     manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    # approver is not the cycle owner; make it a team member (before the plan revision
+    # locks the foundation) so it can act as an independent verifier below
+    # (ensure_cycle_monitor requires owner or team membership).
+    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=approver, role="MEMBER")
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     with pytest.raises(ValidationError, match="análise PDCA"):
@@ -209,12 +213,17 @@ def test_pdca_deviation_requires_disposition_and_verification(planning_case, cat
     )
     pdca.validate_monitoring(period)
     with pytest.raises(ValidationError, match="deliberação aprovada"):
-        pdca.verify_improvement(actor=manager, improvement=improvement, verification="Teste eficaz")
+        pdca.verify_improvement(actor=approver, improvement=improvement, verification="Teste eficaz")
     m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    # The owner cannot verify their own improvement; independence is enforced like BPM/service management.
+    with pytest.raises(ValidationError, match="avaliador independente"):
+        pdca.verify_improvement(
+            actor=manager, improvement=improvement, verification="Reexecução comprovou eficácia"
+        )
     with pytest.raises(ValidationError, match="verificação"):
-        pdca.verify_improvement(actor=manager, improvement=improvement, verification="")
+        pdca.verify_improvement(actor=approver, improvement=improvement, verification="")
     pdca.verify_improvement(
-        actor=manager, improvement=improvement, verification="Reexecução comprovou eficácia"
+        actor=approver, improvement=improvement, verification="Reexecução comprovou eficácia"
     )
     improvement.refresh_from_db()
     assert improvement.completed_at
@@ -247,6 +256,53 @@ def test_create_improvement_creates_owner_task_with_due_date(planning_case, cata
     assert improvement.task_id is not None
     assert improvement.task.assignee_id == manager.pk
     assert improvement.task.due_date == due_date
+
+
+def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, catalog_factory):
+    from work.models import TaskStatus
+    from work.services import transition_task
+
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    # approver is not the cycle owner; make it a team member (before the plan revision
+    # locks the foundation) so it can act as an independent verifier below
+    # (ensure_cycle_monitor requires owner or team membership).
+    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=approver, role="MEMBER")
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Corrigir configuração e testar",
+        owner=manager,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+    with pytest.raises(ValidationError, match="avaliador independente"):
+        pdca.verify_improvement(
+            actor=manager, improvement=improvement, verification="Reexecução comprovou eficácia"
+        )
+    with pytest.raises(ValidationError, match="Conclua a tarefa vinculada"):
+        pdca.verify_improvement(
+            actor=approver, improvement=improvement, verification="Reexecução comprovou eficácia"
+        )
+    transition_task(actor=manager, task=improvement.task, action="start")
+    transition_task(actor=manager, task=improvement.task, action="done")
+    improvement.task.refresh_from_db()
+    assert improvement.task.status == TaskStatus.DONE
+    pdca.verify_improvement(
+        actor=approver, improvement=improvement, verification="Reexecução comprovou eficácia"
+    )
+    improvement.refresh_from_db()
+    assert improvement.completed_at
 
 
 def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
