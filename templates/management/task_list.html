@@ -34,6 +34,7 @@
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter tasks" %}">
   <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
   <input type="hidden" name="tab" value="{{ selected_tab }}">
+  {% if selected_assignee %}<input type="hidden" name="assignee" value="{{ selected_assignee.pk }}">{% endif %}
   <div class="filter-search"><label class="sr-only" for="task-q">{% translate "Search" %}</label><input class="ui-input" id="task-q" name="q" value="{{ query }}" placeholder="{% translate "Title or description" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -48,9 +49,9 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% module_link "management:task-list" %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
+  <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind or selected_assignee %}{% module_link "management:task-list" %}<a href="{% url 'management:task-list' %}?tab={{ selected_tab }}&view={% if board_view %}kanban{% else %}list{% endif %}">{% translate "Clear Filters" %}</a>{% endmodule_link %}{% endif %}
 </form>
-{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}
+{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind or selected_assignee %}
 <ul class="filter-chips" aria-label="{% translate "Active filters" %}">
   {% if query %}{% include "management/_filter_chip.html" with label=_("Search") value=query param="q" %}{% endif %}
   {% if selected_status %}{% for value, label in statuses %}{% if selected_status == value %}{% include "management/_filter_chip.html" with label=_("Status") value=label param="status" %}{% endif %}{% endfor %}{% endif %}
@@ -59,6 +60,7 @@
   {% if selected_project %}{% for project in projects %}{% if selected_project == project.pk|stringformat:'s' %}{% include "management/_filter_chip.html" with label=_("Project") value=project.code param="project" %}{% endif %}{% endfor %}{% endif %}
   {% if selected_domain %}{% include "management/_filter_chip.html" with label=_("Domain") value=selected_domain param="domain" %}{% endif %}
   {% if selected_kind %}{% for value, label in kinds %}{% if selected_kind == value %}{% include "management/_filter_chip.html" with label=_("Type") value=label param="kind" %}{% endif %}{% endfor %}{% endif %}
+  {% if selected_assignee %}{% include "management/_filter_chip.html" with label=_("Assignee") value=selected_assignee.get_full_name|default:selected_assignee.username param="assignee" %}{% endif %}
 </ul>
 {% endif %}
 
@@ -79,7 +81,7 @@
             <td data-label="{% translate "Priority" %}">{{ task.get_priority_display }}</td>
             <td data-label="{% translate "Time limit" %}" class="ui-cell-numeric">{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}"{% if task.is_overdue %} class="text-danger font-semibold"{% endif %}>{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}</td>
           </tr>
-        {% empty %}<tr><td colspan="6">{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6">{% if query or selected_status or selected_priority or selected_due or selected_project or selected_domain or selected_kind or selected_assignee %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

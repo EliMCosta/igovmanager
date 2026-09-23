@@ -4,6 +4,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
@@ -554,6 +555,12 @@ def task_list(request: HttpRequest) -> HttpResponse:
     domain = request.GET.get("domain", "").strip()
     kind = request.GET.get("kind", "").strip()
     due = request.GET.get("due", "").strip()
+    assignee = request.GET.get("assignee", "").strip()
+    selected_assignee = (
+        get_user_model().objects.filter(pk=assignee).first()
+        if assignee.isascii() and assignee.isdigit()
+        else None
+    )
     if query:
         tasks = tasks.filter(Q(title__icontains=query) | Q(description__icontains=query))
     if status in TaskStatus.values:
@@ -574,6 +581,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
         tasks = tasks.filter(project_id=project_id)
     if domain:
         tasks = tasks.filter(domain=domain)
+    if selected_assignee:
+        # Narrows the tab; task_queryset_for_user below still limits it to what the viewer may see.
+        tasks = tasks.filter(assignee=selected_assignee)
     if legacy_group == "execute":
         tasks = tasks.filter(kind=TaskKind.EXECUTE)
     elif legacy_group == "review":
@@ -609,6 +619,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_domain": domain,
         "selected_kind": kind,
         "selected_due": due,
+        "selected_assignee": selected_assignee,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
         "projects": apply_active_unit_scope(

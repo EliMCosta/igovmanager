@@ -12,6 +12,7 @@ from django.db.models import (
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -346,17 +347,30 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
             CapabilityCode.SETTINGS_USERS_MANAGE,
             "update" if responsible else "create",
         )
-        with transaction.atomic():
-            form.save()
-            AuditEvent.append(
-                action="settings.user.saved",
-                object_type=gettext("User"),
-                object_id=str(form.instance.pk),
-                actor=request.user,
-                after={"username": form.instance.username, "active": form.instance.is_active},
-            )
-        messages.success(request, gettext("Responsible saved and available in the selection fields."))
-        return redirect("management:user-detail", pk=form.instance.pk)
+        try:
+            with transaction.atomic():
+                form.save()
+                AuditEvent.append(
+                    action="settings.user.saved",
+                    object_type=gettext("User"),
+                    object_id=str(form.instance.pk),
+                    actor=request.user,
+                    after={"username": form.instance.username, "active": form.instance.is_active},
+                )
+        except ValidationError as exc:
+            # Deactivation guards (work.signals) refuse the save; show why instead of a 500.
+            error = " ".join(exc.messages)
+            if getattr(exc, "code", None) == "open_tasks":
+                error = format_html(
+                    '{} <a href="{}">{}</a>',
+                    error,
+                    f"{reverse('management:task-list')}?tab=managed&assignee={form.instance.pk}",
+                    gettext("View this user's open tasks"),
+                )
+            form.add_error(None, error)
+        else:
+            messages.success(request, gettext("Responsible saved and available in the selection fields."))
+            return redirect("management:user-detail", pk=form.instance.pk)
     return render(
         request,
         "management/form.html",

@@ -10028,6 +10028,9 @@ msgstr "Unidade salva."
 msgid "Organisation"
 msgstr "Unidade organizacional"
 
+msgid "View this user's open tasks"
+msgstr "Ver as tarefas abertas deste usuário"
+
 msgid "Responsible saved and available in the selection fields."
 msgstr "Responsável salvo e disponível nos campos de seleção."
 
@@ -27746,6 +27749,9 @@ msgstr "Título ou descrição"
 msgid "Up to 14 days"
 msgstr "Até 14 dias"
 
+msgid "Assignee"
+msgstr "Responsável"
+
 msgid "Assignee or requirement"
 msgstr "Responsável ou requisito"
 
@@ -28464,9 +28470,6 @@ msgstr "Tipo de tarefa"
 
 msgid "Scheduled start"
 msgstr "Início programado"
-
-msgid "Assignee"
-msgstr "Responsável"
 
 msgid "Required role"
 msgstr "Papel requerido"

@@ -260,7 +260,7 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
     if Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES).filter(manager=instance).exists():
         raise ValidationError(gettext("Transfer the management of open projects before deactivating."))
     if _open_tasks().filter(assignee=instance).exists():
-        raise ValidationError(gettext("Reassign open tasks before disabling the user."))
+        raise ValidationError(gettext("Reassign open tasks before disabling the user."), code="open_tasks")
     for task in _open_pool_tasks().select_related("project"):
         if instance.pk in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_user_id=instance.pk

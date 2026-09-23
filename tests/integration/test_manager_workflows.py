@@ -200,6 +200,31 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
     assert period.state == "APPROVED"
 
 
+def test_deactivating_user_with_open_tasks_explains_and_links_to_them(client, user_factory):
+    from tests.support.work import grant_work_management
+
+    admin = user_factory(role=Role.ADMIN)
+    grant_work_management(admin)
+    target = user_factory(role=Role.VIEWER)
+    open_task = Task.objects.create(title="Pendência do usuário", created_by=admin, assignee=target)
+    Task.objects.create(title="Pendência de outra pessoa", created_by=admin, assignee=admin)
+    client.force_login(admin)
+
+    response = client.post(
+        reverse("management:responsible-edit", args=[target.pk]),
+        {"username": target.username, "first_name": "", "last_name": "", "email": ""},
+    )
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Reatribua as tarefas abertas antes de desativar o usuário." in body
+    link = f"{reverse('management:task-list')}?tab=managed&assignee={target.pk}"
+    assert f'href="{link.replace("&", "&amp;")}"' in body
+    target.refresh_from_db()
+    assert target.is_active
+    assert list(client.get(link).context["page"].object_list) == [open_task]
+
+
 def test_compliance_finding_task_is_reassigned_through_the_task(user_factory):
     from compliance.models import (
         ComplianceFinding,
