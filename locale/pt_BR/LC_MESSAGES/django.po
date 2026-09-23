@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 07:36-0300\n"
+"POT-Creation-Date: 2026-09-23 11:37-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14845,8 +14845,12 @@ msgid "Repeal of driving document: {value0}"
 msgstr "Revogação de documento direcionador: {value0}"
 
 #, python-brace-format
-msgid "Strategic realignment pending: {value0}"
-msgstr "Realinhamento estratégico pendente: {value0}"
+msgid ""
+"The {value0} review of {value1} was revoked. Update the organizational "
+"objectives used in the next ICT planning submissions."
+msgstr ""
+"A revisão {value0} de {value1} foi revogada. Atualize os objetivos "
+"organizacionais usados nas próximas submissões do planejamento de TIC."
 
 #, python-brace-format
 msgid ""
@@ -14855,6 +14859,46 @@ msgid ""
 msgstr ""
 "A revisão {value0} de {value1} foi aprovada. Atualize os objetivos "
 "organizacionais usados nas próximas submissões do planejamento de TIC."
+
+#, python-brace-format
+msgid "Strategic realignment pending: {value0}"
+msgstr "Realinhamento estratégico pendente: {value0}"
+
+#, python-brace-format
+msgid "Baseline source document revoked: {value0}"
+msgstr "Documento-fonte da linha de base revogado: {value0}"
+
+#, python-brace-format
+msgid "Baseline source document updated: {value0}"
+msgstr "Documento-fonte da linha de base atualizado: {value0}"
+
+#, python-brace-format
+msgid ""
+"Revision {value0} of {value1} was revoked. Review the requirements that cite "
+"it in {value2}."
+msgstr ""
+"A revisão {value0} de {value1} foi revogada. Revise os requisitos que a "
+"citam em {value2}."
+
+#, python-brace-format
+msgid ""
+"Revision {value0} of {value1} was approved. Review the requirements that "
+"cite it in {value2}."
+msgstr ""
+"A revisão {value0} de {value1} foi aprovada. Revise os requisitos que a "
+"citam em {value2}."
+
+#, python-brace-format
+msgid "Published document source outdated: {value0}"
+msgstr "Fonte do documento publicado desatualizada: {value0}"
+
+#, python-brace-format
+msgid ""
+"Revision {value0} was approved. The published content no longer reflects the "
+"current source; republish it."
+msgstr ""
+"A revisão {value0} foi aprovada. O conteúdo publicado não reflete mais a "
+"fonte atual; republique-o."
 
 msgid "Review of the next document"
 msgstr "Revisão do documento próxima"
