@@ -131,7 +131,7 @@ class ImmutableParentSerializerMixin(SemVerSerializerMixin, PortfolioReferencesM
             value = attrs[field_name]
             value_id = value.pk if value is not None else None
             if current_id != value_id:
-                errors[field_name] = gettext("This bond cannot be changed.")
+                errors[field_name] = gettext("This link cannot be changed.")
         if errors:
             raise serializers.ValidationError(errors)
         return attrs

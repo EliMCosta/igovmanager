@@ -129,13 +129,13 @@ def schedule_renewal_alerts() -> dict:
                 key=dedup_key,
                 title=(
                     format_lazy(
-                        gettext_lazy("Contract {value0} is expired for {value1} days"),
+                        gettext_lazy("Contract {value0} expired {value1} days ago"),
                         value0=contract.display_number,
                         value1=abs(days),
                     )
                     if days < 0
                     else format_lazy(
-                        gettext_lazy("Contract {value0} wins in {value1} days"),
+                        gettext_lazy("Contract {value0} expires in {value1} days"),
                         value0=contract.display_number,
                         value1=days,
                     )

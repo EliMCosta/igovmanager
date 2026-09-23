@@ -231,7 +231,7 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
     }:
-        raise ValidationError(gettext("The bonds of a submitted draft are immutable."))
+        raise ValidationError(gettext("The links of a submitted draft are immutable."))
     if isinstance(instance, PlanningGoal) and action == "pre_add":
         allowed_revision_ids = {instance.plan_revision_id}
         if instance.plan_revision.strategic_plan_revision_id:
@@ -277,7 +277,7 @@ def _protect_need_mapping(instance, action: str, reverse: bool, **kwargs) -> Non
         raise ValidationError(gettext("Edit these links from the need."))
     need_state = PlanningNeed.objects.values_list("state", flat=True).get(pk=instance.pk)
     if need_state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
-        raise ValidationError(gettext("The bonds of a submitted need are unchangeable."))
+        raise ValidationError(gettext("The links of a submitted need are unchangeable."))
 
 
 for need_sender in (

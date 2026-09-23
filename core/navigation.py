@@ -1136,11 +1136,11 @@ _routes(
 for _route_name, _label in (
     ("instrument-create", gettext_lazy("Add instrument")),
     ("assignment-create", gettext_lazy("Add responsible")),
-    ("financial-create", gettext_lazy("Add Financial Release")),
+    ("financial-create", gettext_lazy("Add financial entry")),
     ("obligation-create", gettext_lazy("Add obligation")),
     ("instrument-edit", gettext_lazy("Edit instrument")),
     ("assignment-edit", gettext_lazy("Edit responsible")),
-    ("financial-edit", gettext_lazy("Edit financial release")),
+    ("financial-edit", gettext_lazy("Edit financial entry")),
     ("obligation-edit", gettext_lazy("Updating compliance with obligation")),
     ("contract-review-create", gettext_lazy("New monthly contract review")),
     ("contract-review-edit", gettext_lazy("Edit Monthly Contract Review")),

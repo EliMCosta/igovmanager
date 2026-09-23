@@ -476,7 +476,7 @@ class ReleaseItem(ValidatedRecord):
             return
         previous = type(self).objects.filter(pk=self.pk).first()
         if previous and previous.release_id != self.release_id:
-            raise ValidationError(gettext("The bond to release is unchangeable."))
+            raise ValidationError(gettext("The link to the release is unchangeable."))
         if previous and previous.version_id != self.version_id and self.project_links.exists():
             raise ValidationError(gettext("Remove project links before changing the release version."))
         if (

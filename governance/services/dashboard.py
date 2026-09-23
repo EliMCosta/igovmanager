@@ -1324,12 +1324,12 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                     "url": _filtered_url("management:continuity-list", focus="attention"),
                 },
                 {
-                    "label": gettext("Actions of unsuccessful suppliers"),
+                    "label": gettext("Overdue supplier actions"),
                     "value": supplier_actions_overdue,
                     "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
                 },
                 {
-                    "label": gettext("Average supplier’s note"),
+                    "label": gettext("Average supplier score"),
                     "value": average_supplier_score,
                     "format": "decimal",
                     "state": "ready" if average_supplier_score is not None else "empty",

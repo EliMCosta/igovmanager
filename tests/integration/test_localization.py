@@ -316,9 +316,9 @@ def test_renewal_alerts_follow_each_recipient_language(user_factory, days):
     for language, user in recipients.items():
         with translation.override(language):
             expected = translation.gettext(
-                "Contract {value0} is expired for {value1} days"
+                "Contract {value0} expired {value1} days ago"
                 if days < 0
-                else "Contract {value0} wins in {value1} days"
+                else "Contract {value0} expires in {value1} days"
             ).format(value0=contract.display_number, value1=abs(days))
         assert Notification.objects.get(recipient=user).title == expected
 

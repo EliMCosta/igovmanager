@@ -120,7 +120,7 @@ class ResponsibilitySourceAdapter:
         field = task.source_snapshot.get("assignment_field", "")
         if (model_label, field) not in REASSIGNMENT_SERVICES:
             raise ValidationError(
-                gettext("This responsibility has no executable field or reassurance reviewer.")
+                gettext("This responsibility has no executor field or reassignable reviewer.")
             )
         if assignee is None:
             raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))

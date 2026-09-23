@@ -3,7 +3,7 @@
 {% block title %}{% translate "Risk policies" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1>{% translate "Risk policies" %}</h1><p class="page-header-description">{% translate "Thresholds, appetite, tolerance and climbing applicable to evaluations." %}</p></div>
+  <div class="page-header-main"><h1>{% translate "Risk policies" %}</h1><p class="page-header-description">{% translate "Thresholds, appetite, tolerance and escalation applicable to evaluations." %}</p></div>
   <div class="page-header-actions">{% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -12,7 +12,7 @@
 {% if current_policy %}
 <section class="panel mb-4">
   <div class="flex justify-between gap-4 items-start flex-wrap">
-    <div><span class="eyebrow text-primary">{% translate "Existing policy" %}</span><h2 class="text-lg mb-1">{% translate "Version" %} {{ current_policy.version }}</h2><p class="mb-0">{% translate "Liver since" %} {{ current_policy.effective_from|date:"SHORT_DATE_FORMAT" }} {% translate "· next revision" %} {{ current_policy.next_review|date:"SHORT_DATE_FORMAT" }}</p></div>
+    <div><span class="eyebrow text-primary">{% translate "Existing policy" %}</span><h2 class="text-lg mb-1">{% translate "Version" %} {{ current_policy.version }}</h2><p class="mb-0">{% translate "In force since" %} {{ current_policy.effective_from|date:"SHORT_DATE_FORMAT" }} {% translate "· next revision" %} {{ current_policy.next_review|date:"SHORT_DATE_FORMAT" }}</p></div>
     <dl class="detail-grid detail-grid-compact mb-0"><div><dt>{% translate "Medium" %}</dt><dd>{{ current_policy.medium_threshold }}</dd></div><div><dt>{% translate "High" %}</dt><dd>{{ current_policy.high_threshold }}</dd></div><div><dt>{% translate "Critical" %}</dt><dd>{{ current_policy.critical_threshold }}</dd></div><div><dt>{% translate "Appetite / tolerance" %}</dt><dd>{{ current_policy.appetite_limit }} / {{ current_policy.tolerance_limit }}</dd></div></dl>
   </div>
 </section>

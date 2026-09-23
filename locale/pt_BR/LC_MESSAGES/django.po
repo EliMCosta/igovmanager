@@ -201,7 +201,7 @@ msgstr "Programa organizacional"
 msgid "Organisational review"
 msgstr "Revisão organizacional"
 
-msgid "Related cases"
+msgid "Related processes"
 msgstr "Processos relacionados"
 
 msgid "Procedure"
@@ -3682,7 +3682,7 @@ msgstr "Consulta dados no escopo atribuído."
 msgid "The record is beyond your scope of unity."
 msgstr "O registro está fora do seu escopo de unidade."
 
-msgid "This record has protected bonds and cannot be excluded."
+msgid "This record has protected links and cannot be deleted."
 msgstr "Este registro possui vínculos protegidos e não pode ser excluído."
 
 msgid "The LDAP user search failed or returned an incomplete result."
@@ -5095,7 +5095,7 @@ msgstr "Adicionar instrumento"
 msgid "Add responsible"
 msgstr "Adicionar responsável"
 
-msgid "Add Financial Release"
+msgid "Add financial entry"
 msgstr "Adicionar lançamento financeiro"
 
 msgid "Add obligation"
@@ -5107,7 +5107,7 @@ msgstr "Editar instrumento"
 msgid "Edit responsible"
 msgstr "Editar responsável"
 
-msgid "Edit financial release"
+msgid "Edit financial entry"
 msgstr "Editar lançamento financeiro"
 
 msgid "Updating compliance with obligation"
@@ -6811,7 +6811,7 @@ msgstr "RPO alcançado (horas)"
 msgid "RTO achieved (hours)"
 msgstr "RTO alcançado (horas)"
 
-msgid "Time limit for shares"
+msgid "Time limit for actions"
 msgstr "Prazo das ações"
 
 msgid "Responsible for the conclusion"
@@ -7306,8 +7306,8 @@ msgid "Select the goal to which this action will contribute."
 msgstr "Selecione a meta à qual esta ação contribuirá."
 
 msgid ""
-"Link the risk to the central registry. Risks above tolerance or the climbing "
-"threshold require this bond."
+"Link the risk to the central register. Risks above tolerance or the "
+"escalation threshold require this link."
 msgstr ""
 "Vincule o risco ao registro central. Riscos acima da tolerância ou no limiar "
 "de escalada exigem este vínculo."
@@ -7612,8 +7612,8 @@ msgstr ""
 "processo."
 
 msgid ""
-"Select whether the instrument is the original contract, an additive or a "
-"bedding."
+"Select whether the instrument is the original contract, an amendment or an "
+"apostille."
 msgstr ""
 "Selecione se o instrumento é o contrato original, um aditivo ou um "
 "apostilamento."
@@ -7913,7 +7913,7 @@ msgstr ""
 "Informe o endereço completo da fonte oficial quando a revisão utilizar um "
 "link."
 
-msgid "Select the person to whom the bond or role will be assigned."
+msgid "Select the person to whom the link or role will be assigned."
 msgstr "Selecione a pessoa à qual o vínculo ou papel será atribuído."
 
 msgid ""
@@ -8254,8 +8254,8 @@ msgid "Period and value"
 msgstr "Período e valor"
 
 msgid ""
-"The term of validity is defined by the original contract and by the additive "
-"terms."
+"The term of validity is defined by the original contract and its amendments. "
+"Apostilles do not change it."
 msgstr ""
 "A vigência é definida pelo contrato original e pelos termos aditivos. "
 "Apostilamentos não alteram esse prazo."
@@ -8269,12 +8269,12 @@ msgid ""
 msgstr "Informe o nome completo da pessoa designada para atuar no contrato."
 
 msgid "Financial entry"
-msgstr "Entrada financeira"
+msgstr "Lançamento financeiro"
 
 msgid "Release date"
 msgstr "Data do lançamento"
 
-msgid "Please state the date on which the financial release occurred."
+msgid "Please state the date on which the financial entry occurred."
 msgstr "Informe a data em que o lançamento financeiro ocorreu."
 
 msgid "Obligation"
@@ -10059,7 +10059,7 @@ msgstr "Risco de governança"
 
 #, python-brace-format
 msgid ""
-"Risk originated from the finding: {value0}. When saving, the bond will be "
+"Risk originated from the finding: {value0}. When saving, the link will be "
 "registered. Describe the risk scenario and evaluate probability, impact and "
 "response in this process."
 msgstr ""
@@ -10232,7 +10232,7 @@ msgstr "Decisão de governança"
 msgid "Approved evaluations pending action"
 msgstr "avaliações aprovadas com ação pendente"
 
-msgid "shares of expired suppliers"
+msgid "overdue supplier actions"
 msgstr "ações de fornecedores vencidas"
 
 msgid "last assessment approved by supplier and unit"
@@ -10600,7 +10600,7 @@ msgid "Financial year"
 msgstr "Exercício"
 
 msgid "Financial entries"
-msgstr "Entradas financeiras"
+msgstr "Lançamentos financeiros"
 
 msgid "Singleton"
 msgstr "Singleton"
@@ -11904,7 +11904,7 @@ msgstr "Os limiares devem seguir a ordem médio < alto < crítico."
 msgid "Tolerance cannot be less than appetite."
 msgstr "A tolerância não pode ser menor que o apetite."
 
-msgid "Climbing cannot occur below tolerance."
+msgid "Escalation cannot occur below tolerance."
 msgstr "A escalada não pode ocorrer abaixo da tolerância."
 
 msgid "The review should take place after expiry."
@@ -12045,7 +12045,7 @@ msgid "Performance indicators"
 msgstr "Indicadores de desempenho"
 
 msgid ""
-"Link the indicator to exactly one service, product, application, IC, "
+"Link the indicator to exactly one service, product, application, CI, "
 "process, contract, objective or organizational goal."
 msgstr ""
 "Vincule o indicador a exatamente um serviço, produto, aplicação, CI, "
@@ -12264,6 +12264,9 @@ msgstr "Responsável pelo exercício"
 
 msgid "Found"
 msgstr "Achado"
+
+msgid "Time limit for shares"
+msgstr "Prazo das ações"
 
 msgid "Continuity exercise"
 msgstr "Exercício de continuidade"
@@ -13091,7 +13094,7 @@ msgstr "Release item"
 msgid "Release items"
 msgstr "Release items"
 
-msgid "The bond to release is unchangeable."
+msgid "The link to the release is unchangeable."
 msgstr "O vínculo ao release é imutável."
 
 msgid "Remove project links before changing the release version."
@@ -13425,7 +13428,7 @@ msgstr "Operação registrada."
 msgid "New project · {value0}"
 msgstr "Novo projeto · {value0}"
 
-msgid "This bond cannot be changed."
+msgid "This link cannot be changed."
 msgstr "Este vínculo não pode ser alterado."
 
 msgid "The code and scope of identity are immutable."
@@ -14307,11 +14310,11 @@ msgid "Resolve the required referral: %(kind)s"
 msgstr "Resolva o encaminhamento obrigatório: %(kind)s"
 
 msgid ""
-"Link at least one required implementation task, project, change, release or "
-"handover."
+"Link at least one required implementation item: task, project, change, "
+"release or handover."
 msgstr ""
-"Vincule ao menos uma tarefa, projeto, mudança, release ou passagem de "
-"implementação obrigatória."
+"Vincule ao menos um item de implementação obrigatório: tarefa, projeto, "
+"mudança, release ou passagem."
 
 msgid "Approve a TO BE model first."
 msgstr "Aprove um modelo TO BE primeiro."
@@ -14412,11 +14415,11 @@ msgid "Unknown referral type."
 msgstr "Tipo de encaminhamento desconhecido."
 
 #, python-brace-format
-msgid "Contract {value0} is expired for {value1} days"
+msgid "Contract {value0} expired {value1} days ago"
 msgstr "Contrato {value0} está vencido há {value1} dias"
 
 #, python-brace-format
-msgid "Contract {value0} wins in {value1} days"
+msgid "Contract {value0} expires in {value1} days"
 msgstr "Contrato {value0} vence em {value1} dias"
 
 msgid "Accessible planning cycles"
@@ -14596,10 +14599,10 @@ msgstr "Mudanças aguardando decisão"
 msgid "Continuity Plans in Attention"
 msgstr "Planos de continuidade em atenção"
 
-msgid "Actions of unsuccessful suppliers"
+msgid "Overdue supplier actions"
 msgstr "Ações de fornecedores vencidas"
 
-msgid "Average supplier’s note"
+msgid "Average supplier score"
 msgstr "Nota média dos fornecedores"
 
 #, python-brace-format
@@ -15649,7 +15652,7 @@ msgstr "O relatório submetido falhou na verificação de integridade."
 msgid "act of deliberation"
 msgstr "ata de deliberação"
 
-msgid "Report exactly a PDF minutes or an evidence URL."
+msgid "Provide exactly one PDF of the minutes or an evidence URL."
 msgstr "Informe exatamente uma ata em PDF ou uma URL de evidência."
 
 msgid "Invalid deliberation result."
@@ -15797,11 +15800,11 @@ msgstr "Somente necessidades aceitas podem ser pontuadas."
 msgid "Close the campaign before the score."
 msgstr "Encerre a campanha antes da pontuação."
 
-msgid "Please provide a note for all cycle criteria."
+msgid "Please provide a score for all cycle criteria."
 msgstr "Informe uma nota para todos os critérios do ciclo."
 
 #, python-brace-format
-msgid "The {value0} banknote should be between 0 and 5."
+msgid "The {value0} score must be between 0 and 5."
 msgstr "A nota de {value0} deve estar entre 0 e 5."
 
 msgid "Only accepted needs can have the order adjusted."
@@ -16068,7 +16071,7 @@ msgid "The committee must appraise this exact revision before final approval."
 msgstr "O Comitê deve apreciar esta revisão exata antes da aprovação final."
 
 #, python-brace-format
-msgid "Minute {value0}: {value1}"
+msgid "Draft {value0}: {value1}"
 msgstr "Minuta {value0}: {value1}"
 
 msgid "Only the submitter may withdraw the draft."
@@ -16098,7 +16101,7 @@ msgstr "Somente um artefato vigente pode ser retirado."
 msgid "Only signed counterparties may be withdrawn."
 msgstr "Somente contrapartes assinadas podem ser retiradas."
 
-msgid "Only editable minute appointments can be synchronized."
+msgid "Only commitments of editable drafts can be synchronized."
 msgstr "Somente compromissos de minutas editáveis podem ser sincronizados."
 
 msgid "The commitment of a recorded measurement is unchangeable."
@@ -17278,7 +17281,7 @@ msgid "The risk exposure requires deliberation of organizational governance."
 msgstr "A exposição exige deliberação da governança organizacional."
 
 msgid ""
-"The review is winning or acceptance has lost its validity. Register a new "
+"The review is due or the acceptance has lost its validity. Register a new "
 "review."
 msgstr ""
 "A revisão está vencendo ou a aceitação perdeu a validade. Registre uma nova "
@@ -17457,7 +17460,7 @@ msgstr "Todos os membros devem estar ativos e atuar no escopo da instância."
 msgid "Edit these links from the draft of the plan."
 msgstr "Edite esses vínculos a partir da minuta do plano."
 
-msgid "The bonds of a submitted draft are immutable."
+msgid "The links of a submitted draft are immutable."
 msgstr "Os vínculos de uma minuta submetida são imutáveis."
 
 msgid ""
@@ -17469,7 +17472,7 @@ msgstr ""
 msgid "Edit these links from the need."
 msgstr "Edite esses vínculos a partir da necessidade."
 
-msgid "The bonds of a submitted need are unchangeable."
+msgid "The links of a submitted need are unchangeable."
 msgstr "Os vínculos de uma necessidade submetida são imutáveis."
 
 msgid "Edit the coverage from the planning cycle."
@@ -19479,7 +19482,7 @@ msgstr "Nenhuma resposta submetida."
 msgid "Forwarding to risk management"
 msgstr "Encaminhamento à gestão de riscos"
 
-msgid "History of no bond; referral to the pending risk record."
+msgid "Historical link waiver; referral to the risk register pending."
 msgstr ""
 "Dispensa histórica de vínculo; encaminhamento ao registro de riscos pendente."
 
@@ -19622,7 +19625,7 @@ msgstr "Salvar"
 msgid "Cancel"
 msgstr "Cancelar"
 
-msgid "Define execution, bonds and RASCI responsibility before activation."
+msgid "Define execution, links and RASCI responsibility before activation."
 msgstr ""
 "Defina execução, vínculos e a responsabilidade RASCI antes da ativação."
 
@@ -20883,7 +20886,7 @@ msgstr "Vincular objetivo organizacional"
 msgid "Organisational alignment"
 msgstr "Alinhamento organizacional"
 
-msgid "Remove bond?"
+msgid "Remove link?"
 msgstr "Remover vínculo?"
 
 msgid "The team must complete the alignment before accepting the need."
@@ -20971,7 +20974,7 @@ msgstr ""
 msgid "Remove IT strategic goal"
 msgstr "Remover objetivo estratégico de TI"
 
-msgid "Edit Bond"
+msgid "Edit link"
 msgstr "Editar vínculo"
 
 msgid "Remove alignment?"
@@ -21399,9 +21402,6 @@ msgstr "Periodicidade e responsabilidade"
 
 msgid "Measurement limits"
 msgstr "Limitações da medição"
-
-msgid "Related processes"
-msgstr "Processos relacionados"
 
 msgid "Project timing"
 msgstr "Cronograma do projeto"
@@ -23024,6 +23024,9 @@ msgstr "Saldo disponível"
 msgid "Subject matter and proceedings"
 msgstr "Objeto e processos"
 
+msgid "Procurement process"
+msgstr "Processo de contratação"
+
 msgid "Renewal initiated"
 msgstr "Renovação iniciada"
 
@@ -23042,16 +23045,13 @@ msgstr "sem matrícula"
 msgid "No one responsible."
 msgstr "Nenhum responsável."
 
-msgid "Financial releases"
-msgstr "Lançamentos financeiros"
-
-msgid "No pitches."
+msgid "No entries."
 msgstr "Nenhum lançamento."
 
-msgid "Engaged"
+msgid "Committed"
 msgstr "Empenhado"
 
-msgid "Liquidated"
+msgid "Accrued"
 msgstr "Liquidado"
 
 msgid "Paid"
@@ -25328,7 +25328,7 @@ msgstr "Nenhum serviço vinculado."
 msgid "Attached cases"
 msgstr "Processos vinculados"
 
-msgid "No related lawsuits."
+msgid "No related processes."
 msgstr "Nenhum processo relacionado."
 
 msgid ""
@@ -26154,7 +26154,7 @@ msgstr "Permitir assumir tarefas"
 msgid "Configured by"
 msgstr "Configurado por"
 
-msgid "Paper:"
+msgid "Role:"
 msgstr "Papel:"
 
 msgid "Permission:"
@@ -27322,7 +27322,7 @@ msgid "Follow treatment"
 msgstr "Acompanhar tratamento"
 
 msgid ""
-"Acceptance of this risk is unsuccessful or does not meet the current policy. "
+"Acceptance of this risk has expired or does not meet the current policy. "
 "Register a new evaluation."
 msgstr ""
 "A aceitação deste risco está vencida ou não atende à política vigente. "
@@ -27383,9 +27383,6 @@ msgstr "Incluir na gestão organizacional"
 msgid "Control posture"
 msgstr "Postura dos controles"
 
-msgid "Winned"
-msgstr "Vencidos"
-
 msgid "Applied policy"
 msgstr "Política aplicada"
 
@@ -27416,10 +27413,10 @@ msgstr ""
 "é o limite admitido pela política. Os valores são comparados ao risco "
 "residual."
 
-msgid "Scale required"
+msgid "Escalation required"
 msgstr "Escalada requerida"
 
-msgid "required climbing"
+msgid "escalation required"
 msgstr "escalada requerida"
 
 msgid ""
@@ -27429,7 +27426,7 @@ msgstr ""
 "Indica se o risco residual atingiu o limite da política que exige "
 "encaminhamento à instância decisória responsável."
 
-msgid "No lawsuits."
+msgid "No processes."
 msgstr "Nenhum processo."
 
 msgid "No service."
@@ -27492,13 +27489,14 @@ msgstr "Nenhum risco encontrado para os filtros ativos."
 msgid "No registered risk."
 msgstr "Nenhum risco cadastrado."
 
-msgid "Thresholds, appetite, tolerance and climbing applicable to evaluations."
+msgid ""
+"Thresholds, appetite, tolerance and escalation applicable to evaluations."
 msgstr "Limiares, apetite, tolerância e escalada aplicáveis às avaliações."
 
 msgid "Existing policy"
 msgstr "Política vigente"
 
-msgid "Liver since"
+msgid "In force since"
 msgstr "Vigente desde"
 
 msgid "· next revision"
@@ -27940,7 +27938,7 @@ msgid "Mine"
 msgstr "Minhas"
 
 msgid "Task pools"
-msgstr "Filas de tarefas"
+msgstr "Filas disponíveis"
 
 msgid "Managed by me"
 msgstr "Sob minha gestão"
@@ -28069,7 +28067,7 @@ msgid "No visible relationship found."
 msgstr "Nenhuma relação visível encontrada."
 
 msgid ""
-"Transitive tracking between processes, business services, ICs and contracts "
+"Transitive tracing between processes, business services, CIs and contracts "
 "within its scope."
 msgstr ""
 "Rastreabilidade transitiva entre processos, serviços de negócio, CIs e "
@@ -28081,7 +28079,7 @@ msgstr "Voltar ao grafo"
 msgid "Procedure or service"
 msgstr "Processo ou serviço"
 
-msgid "IC or contract"
+msgid "CI or contract"
 msgstr "CI ou contrato"
 
 msgid "Type of dependency"
@@ -29403,7 +29401,7 @@ msgstr "Agrupamento inválido."
 msgid "Invalid grouping field."
 msgstr "Campo de agrupamento inválido."
 
-msgid "The creation bond can only be used in a new record."
+msgid "The creation link can only be used in a new record."
 msgstr "O vínculo de criação só pode ser usado em um novo registro."
 
 msgid "The unit of the grouping is unchangeable."
@@ -30894,7 +30892,7 @@ msgid ""
 "The member is the last eligible person for an open task pool of the project."
 msgstr "O membro é o último elegível para uma fila aberta do projeto."
 
-msgid "This responsibility has no executable field or reassurance reviewer."
+msgid "This responsibility has no executor field or reassignable reviewer."
 msgstr ""
 "Esta responsabilidade não possui campo de executor ou revisor reatribuível."
 

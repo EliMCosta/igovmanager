@@ -112,7 +112,7 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
     if set(values) - allowed:
         raise ValidationError(gettext("Invalid grouping field."))
     if instance and context is not None:
-        raise ValidationError(gettext("The creation bond can only be used in a new record."))
+        raise ValidationError(gettext("The creation link can only be used in a new record."))
     if instance:
         instance = MODELS[kind].objects.select_for_update().get(pk=instance.pk)
         require_manage(actor, instance)

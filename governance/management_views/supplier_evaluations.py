@@ -115,7 +115,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     labels = {
         "action-required": gettext("Approved evaluations pending action"),
-        "overdue": gettext("shares of expired suppliers"),
+        "overdue": gettext("overdue supplier actions"),
         "latest-approved": gettext("last assessment approved by supplier and unit"),
     }
     filters = list_filter_context(

@@ -707,7 +707,7 @@ def readiness(cycle):
         for r in rows
     ):
         issues.append(
-            _("Link at least one required implementation task, project, change, release or handover.")
+            _("Link at least one required implementation item: task, project, change, release or handover.")
         )
     if not cycle.selected_id or cycle.selected.state != "APPROVED":
         issues.append(_("Approve a TO BE model first."))

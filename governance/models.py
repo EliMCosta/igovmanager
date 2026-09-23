@@ -5769,7 +5769,7 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
         if self.appetite_limit > self.tolerance_limit:
             raise ValidationError({"tolerance_limit": gettext("Tolerance cannot be less than appetite.")})
         if self.escalation_threshold < self.tolerance_limit:
-            raise ValidationError({"escalation_threshold": gettext("Climbing cannot occur below tolerance.")})
+            raise ValidationError({"escalation_threshold": gettext("Escalation cannot occur below tolerance.")})
         if self.next_review < self.effective_from:
             raise ValidationError({"next_review": gettext("The review should take place after expiry.")})
         if self.state == RiskPolicyState.APPROVED and not self.approved_by_id and self.version != 1:
@@ -6485,7 +6485,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         ):
             raise ValidationError(
                 gettext(
-                    "Link the indicator to exactly one service, product, application, IC, process, contract, objective or organizational goal."
+                    "Link the indicator to exactly one service, product, application, CI, process, contract, objective or organizational goal."
                 )
             )
         linked_units = {

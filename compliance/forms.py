@@ -113,7 +113,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "owner": gettext_lazy("Owner"),
         "parent": gettext_lazy("Organizational program"),
         "parent_revision": gettext_lazy("Organisational review"),
-        "processes": gettext_lazy("Related cases"),
+        "processes": gettext_lazy("Related processes"),
         "procedure": gettext_lazy("Procedure"),
         "rationale": gettext_lazy("Justification of inclusion"),
         "reference": gettext_lazy("Reference"),

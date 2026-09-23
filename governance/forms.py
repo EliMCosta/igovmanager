@@ -128,7 +128,7 @@ FIELD_LABELS = {
     "governance_risks": gettext_lazy("Related corporate risks"),
     "achieved_rpo_hours": gettext_lazy("RPO achieved (hours)"),
     "achieved_rto_hours": gettext_lazy("RTO achieved (hours)"),
-    "action_due": gettext_lazy("Time limit for shares"),
+    "action_due": gettext_lazy("Time limit for actions"),
     "action_responsible": gettext_lazy("Responsible for the conclusion"),
     "action_completion_notes": gettext_lazy("Observation of conclusion"),
     "action_evidence_url": gettext_lazy("Evidence address"),
@@ -375,7 +375,7 @@ FIELD_DESCRIPTIONS = {
     "funding_source": gettext_lazy("Identify the intended origin of budget resources."),
     "goal": gettext_lazy("Select the goal to which this action will contribute."),
     "linked_risk": gettext_lazy(
-        "Link the risk to the central registry. Risks above tolerance or the climbing threshold require this bond."
+        "Link the risk to the central register. Risks above tolerance or the escalation threshold require this link."
     ),
     "risk_register_justification": gettext_lazy(
         "For risks below the organizational limits, justify why monitoring can remain only in the plan."
@@ -499,7 +499,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "inputs": gettext_lazy("Describe the information, events or resources needed to start the process."),
     "instrument_type": gettext_lazy(
-        "Select whether the instrument is the original contract, an additive or a bedding."
+        "Select whether the instrument is the original contract, an amendment or an apostille."
     ),
     "institutional_description": gettext_lazy(
         "Describe the mission and organizational context of the organization."
@@ -626,7 +626,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "unit_of_measure": gettext_lazy("Select the unit used to express the values of the indicator."),
     "url": gettext_lazy("Please enter the full address of the official source when the review uses a link."),
-    "user": gettext_lazy("Select the person to whom the bond or role will be assigned."),
+    "user": gettext_lazy("Select the person to whom the link or role will be assigned."),
     "user_token": (
         gettext_lazy(
             "Inform the token of a legacy API technical user. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
@@ -1276,7 +1276,7 @@ class ContractInstrumentForm(StyledModelForm):
     field_labels = {"value": gettext_lazy("Amount")}
     field_descriptions = {
         "end_date": gettext_lazy(
-            "The term of validity is defined by the original contract and by the additive terms."
+            "The term of validity is defined by the original contract and its amendments. Apostilles do not change it."
         ),
         "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
     }
@@ -1311,7 +1311,7 @@ class FinancialEntryForm(StyledModelForm):
 
     field_labels = {"occurred_on": gettext_lazy("Release date")}
     field_descriptions = {
-        "occurred_on": gettext_lazy("Please state the date on which the financial release occurred.")
+        "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred.")
     }
 
     class Meta:

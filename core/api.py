@@ -10,7 +10,7 @@ from rest_framework.views import exception_handler as drf_exception_handler
 
 class ProtectedDeletionConflict(APIException):
     status_code = 409
-    default_detail = gettext_lazy("This record has protected bonds and cannot be excluded.")
+    default_detail = gettext_lazy("This record has protected links and cannot be deleted.")
     default_code = "protected_deletion"
 
 

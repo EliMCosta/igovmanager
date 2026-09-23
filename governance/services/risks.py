@@ -437,7 +437,7 @@ def schedule_risk_reviews() -> dict:
                     gettext("The risk exposure requires deliberation of organizational governance.")
                     if posture["escalation_required"]
                     else gettext(
-                        "The review is winning or acceptance has lost its validity. Register a new review."
+                        "The review is due or the acceptance has lost its validity. Register a new review."
                     )
                 ),
                 link=reverse("management:risk-detail", kwargs={"pk": risk.pk}),

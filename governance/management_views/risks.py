@@ -422,7 +422,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "title": gettext_lazy("Risk of governance"),
             "description": (
                 gettext(
-                    "Risk originated from the finding: {value0}. When saving, the bond will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
+                    "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
                 ).format(value0=f"{finding.title}")
                 if finding
                 else gettext("Record the risk assessment and treatment.")

@@ -1810,7 +1810,7 @@ def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = ""
         decision.evidence_url = url
         decision.evidence_sha256 = hashlib.sha256(url.encode()).hexdigest()
     else:
-        raise ValidationError(gettext("Report exactly a PDF minutes or an evidence URL."))
+        raise ValidationError(gettext("Provide exactly one PDF of the minutes or an evidence URL."))
 
 
 def _create_decision(
@@ -2343,11 +2343,11 @@ def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) ->
     criteria = _validate_criteria(need.campaign.foundation)
     by_code = {item.code: item for item in criteria}
     if set(scores) != set(by_code):
-        raise ValidationError(gettext("Please provide a note for all cycle criteria."))
+        raise ValidationError(gettext("Please provide a score for all cycle criteria."))
     for code, (value, rationale) in scores.items():
         if not 0 <= int(value) <= 5:
             raise ValidationError(
-                gettext("The {value0} banknote should be between 0 and 5.").format(value0=f"{code}")
+                gettext("The {value0} score must be between 0 and 5.").format(value0=f"{code}")
             )
         PlanningNeedScore.objects.update_or_create(
             need=need,
@@ -3485,7 +3485,7 @@ def decide_plan_revision(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",
         title=format_lazy(
-            gettext_lazy("Minute {value0}: {value1}"),
+            gettext_lazy("Draft {value0}: {value1}"),
             value0=localized_choice_label(decision, "outcome", lower=True),
             value1=f"{revision.plan.code}",
         ),
@@ -3730,7 +3730,7 @@ def sync_indicator_commitment(
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
     }:
-        raise ValidationError(gettext("Only editable minute appointments can be synchronized."))
+        raise ValidationError(gettext("Only commitments of editable drafts can be synchronized."))
     commitment.sync_definition()
     commitment.save(update_fields=["definition_snapshot", "definition_hash", "updated_at"])
     record_transition(
