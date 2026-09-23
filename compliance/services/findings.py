@@ -34,7 +34,7 @@ from compliance.permissions import (
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_date
 from core.models import AuditEvent, NotificationSeverity
-from governance.services.review_support import notify
+from governance.services.review_support import notify, record_transition
 
 
 @transaction.atomic
@@ -231,6 +231,75 @@ def create_finding_action(
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
         severity=NotificationSeverity.WARNING,
+    )
+    return action
+
+
+@transaction.atomic
+def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -> ComplianceFinding:
+    # Findings have no terminal state: the owner stays editable for their whole life (finding_edit).
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
+    if not can_coordinate_findings(actor, finding.program, action="reassign"):
+        raise ValidationError(gettext("You cannot reassign this responsibility."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    previous_id = finding.owner_id
+    finding.owner = owner
+    finding.full_clean()
+    finding.save(update_fields=["owner", "updated_at"])
+    title = (
+        format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
+        if finding.external_report_id
+        else format_lazy(
+            gettext_lazy("Finding Control {value0}"),
+            value0=f"{finding.assessment.program_control.control.code}",
+        )
+    )
+    notify(
+        recipient=owner,
+        key=f"compliance-finding-reassigned:{finding.pk}:{finding.updated_at.isoformat()}:{owner.pk}",
+        title=title,
+        message=reason,
+        link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(
+        finding, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
+    )
+    return finding
+
+
+@transaction.atomic
+def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str) -> FindingAction:
+    action = (
+        FindingAction.objects.select_for_update(of=("self",))
+        .select_related("finding__program")
+        .get(pk=action.pk)
+    )
+    if not can_coordinate_findings(actor, action.finding.program, action="reassign"):
+        raise ValidationError(gettext("You cannot reassign this responsibility."))
+    if action.status == FindingActionStatus.COMPLETED:
+        raise ValidationError(gettext("Completed actions are immutable."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    previous_id = action.owner_id
+    action.owner = owner
+    action.full_clean()
+    action.save(update_fields=["owner", "updated_at"])
+    notify(
+        recipient=owner,
+        key=f"compliance-finding-action-reassigned:{action.pk}:{action.updated_at.isoformat()}:{owner.pk}",
+        title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
+        message=reason,
+        link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(
+        action, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
     )
     return action
 

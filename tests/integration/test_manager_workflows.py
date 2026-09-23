@@ -200,6 +200,78 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
     assert period.state == "APPROVED"
 
 
+def test_compliance_finding_task_is_reassigned_through_the_task(user_factory):
+    from compliance.models import (
+        ComplianceFinding,
+        ComplianceProgram,
+        ExternalAuditEngagement,
+        ExternalAuditReport,
+    )
+    from core.models import AuditEvent
+    from tests.support.work import grant_work_management
+
+    today = timezone.localdate()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reader = user_factory(role=Role.VIEWER)
+    actor = user_factory(role=Role.COMPLIANCE_MANAGER)
+    grant_work_management(actor)
+    program = ComplianceProgram.objects.create(code="REATRIB", name="Programa com achado reatribuído")
+    engagement = ExternalAuditEngagement.objects.create(
+        program=program,
+        reference="AUD-REATRIB",
+        title="Auditoria externa",
+        audit_firm="Auditoria Externa",
+        scope="Controles do programa.",
+        starts_on=today - timedelta(days=10),
+        status="REPORT_RECEIVED",
+        registered_by=actor,
+    )
+    report = ExternalAuditReport.objects.create(
+        engagement=engagement,
+        program=program,
+        reference="REL-REATRIB",
+        title="Relatório de auditoria",
+        issuer=engagement.audit_firm,
+        issued_on=today - timedelta(days=5),
+        received_on=today - timedelta(days=4),
+        response_due_date=today + timedelta(days=5),
+        file="compliance/external-audit-reports/reatrib.pdf",
+        original_name="reatrib.pdf",
+        mime_type="application/pdf",
+        size=1,
+        sha256="a" * 64,
+        registered_by=actor,
+    )
+    finding = ComplianceFinding.objects.create(
+        program=program,
+        external_report=report,
+        reference="AE-REATRIB",
+        title="Achado com responsável ausente",
+        description="Falha apontada pela auditoria.",
+        owner=owner,
+        response_due_date=today + timedelta(days=5),
+    )
+    task = Task.objects.get(source_type="compliance", source_object_id=str(finding.pk))
+    assert task.assignee == owner
+
+    with pytest.raises(ValidationError, match="não atua no escopo do programa"):
+        assign_task(actor=actor, task=task, assignee=reader)
+    finding.refresh_from_db()
+    assert finding.owner == owner
+
+    assign_task(actor=actor, task=task, assignee=replacement)
+    finding.refresh_from_db()
+    task.refresh_from_db()
+    assert finding.owner == replacement
+    assert task.assignee == replacement and not task.is_terminal
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_REASSIGN", object_id=str(finding.pk), metadata__to=replacement.pk
+    ).exists()
+    owner.is_active = False
+    owner.save(update_fields=["is_active"])
+
+
 def test_addendum_shortens_contract_validity(contract):
     today = timezone.localdate()
     m.ContractInstrument.objects.create(

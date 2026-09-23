@@ -1974,6 +1974,15 @@ msgstr "Diligência atribuída: {value0}"
 msgid "The answer shall be sent by {value0}."
 msgstr "A resposta deve ser enviada até {value0}."
 
+msgid "You cannot reassign this responsibility."
+msgstr "Você não pode reatribuir esta responsabilidade."
+
+msgid "The stagecoach has already been answered or terminated."
+msgstr "A diligência já foi respondida ou encerrada."
+
+msgid "Inform the reason for the reassignment."
+msgstr "Informe o motivo da reatribuição."
+
 msgid "The user cannot attach documents to this diligence."
 msgstr "O usuário não pode anexar documentos a esta diligência."
 
@@ -2077,9 +2086,6 @@ msgstr "Novo prazo solicitado: {value0}."
 
 msgid "The request for extension has already been decided."
 msgstr "A solicitação de prorrogação já foi decidida."
-
-msgid "The stagecoach has already been answered or terminated."
-msgstr "A diligência já foi respondida ou encerrada."
 
 msgid "Only the second line may decide to extend."
 msgstr "Somente a 2ª linha pode decidir a prorrogação."
@@ -2280,6 +2286,10 @@ msgstr "Providência atribuída: {value0}"
 #, python-brace-format
 msgid "The action must be completed by {value0}."
 msgstr "A providência deve ser concluída até {value0}."
+
+#, python-brace-format
+msgid "Finding Control {value0}"
+msgstr "Achado do controle {value0}"
 
 msgid "Only the responsible or the coordination can update the action."
 msgstr "Somente o responsável ou a coordenação pode atualizar a providência."
@@ -2692,6 +2702,12 @@ msgstr "Somente campanhas abertas podem ser canceladas."
 msgid "Inform the reason for the cancellation."
 msgstr "Informe o motivo do cancelamento."
 
+msgid ""
+"The responsibility was saved, but your core task could not be synchronized."
+msgstr ""
+"A responsabilidade foi salva, mas sua tarefa central não pôde ser "
+"sincronizada."
+
 msgid "Only the program executable or manager can add tests."
 msgstr "Somente o executor ou gestor do programa pode adicionar testes."
 
@@ -2780,10 +2796,6 @@ msgstr "O usuário não possui permissão para aprovar avaliações neste escopo
 
 msgid "Invalid fields to forward the find."
 msgstr "Campos inválidos para encaminhar o achado."
-
-#, python-brace-format
-msgid "Finding Control {value0}"
-msgstr "Achado do controle {value0}"
 
 msgid ""
 "As the Control Owner, be aware of the finding and provide your solution."
@@ -14804,9 +14816,6 @@ msgstr "Somente uma revisão em análise pode ser reatribuída."
 
 msgid "You do not have the permission to reassign the revision."
 msgstr "Você não possui a permissão para reatribuir a revisão."
-
-msgid "Inform the reason for the reassignment."
-msgstr "Informe o motivo da reatribuição."
 
 msgid "Select a different reviewer from the current one."
 msgstr "Selecione um revisor diferente do atual."
@@ -30601,12 +30610,6 @@ msgstr "Prazo de tarefa vence hoje"
 
 msgid "Delayed task"
 msgstr "Tarefa em atraso"
-
-msgid ""
-"The responsibility was saved, but your core task could not be synchronized."
-msgstr ""
-"A responsabilidade foi salva, mas sua tarefa central não pôde ser "
-"sincronizada."
 
 msgid "The operational event could not be synchronized with the to-do list."
 msgstr "O evento operacional não pôde ser sincronizado com a lista de tarefas."

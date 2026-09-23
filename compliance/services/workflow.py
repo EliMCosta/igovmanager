@@ -37,7 +37,12 @@ from compliance.models import (
     TestExecution,
     TestResult,
 )
-from compliance.permissions import can_execute_assessment, can_manage_program, can_review_program
+from compliance.permissions import (
+    can_execute_assessment,
+    can_manage_program,
+    can_review_program,
+    can_view_program,
+)
 from compliance.services.procedures import test_snapshot
 from core.localization import localized_choice_label, localized_date
 from core.models import (
@@ -46,7 +51,7 @@ from core.models import (
     NotificationSeverity,
 )
 from core.permissions import has_action_capability
-from governance.services.review_support import notify, reviewer_queryset
+from governance.services.review_support import notify, record_transition, reviewer_queryset
 
 
 def _program_reviewers(program):
@@ -239,6 +244,89 @@ def cancel_campaign(
         after={"status": CampaignStatus.CANCELLED, "reason": reason},
     )
     return campaign
+
+
+@transaction.atomic
+def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: str, reason: str):
+    assessment = (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .select_related("campaign__program", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    program = assessment.campaign.program
+    if not can_manage_program(actor, program, action="reassign"):
+        raise ValidationError(gettext("You cannot reassign this responsibility."))
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError(gettext("The campaign is not running."))
+    if assessment.state == AssessmentState.APPROVED:
+        raise ValidationError(gettext("Approved evaluations are immutable."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    if field == "executor":
+        if not (
+            user.is_active
+            and can_view_program(user, program)
+            and has_action_capability(
+                user,
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "execute",
+                unit_id=str(program.unit_id or ""),
+            )
+        ):
+            raise ValidationError(
+                gettext("The executable is not allowed to perform the evaluation in this scope.")
+            )
+        conflict = assessment.campaign.assessments.filter(reviewer=user)
+    else:
+        if not (user.is_active and can_review_program(user, program)):
+            raise ValidationError(
+                gettext(
+                    "The reviewer shall have the role of Conformity Manager within the scope of the program."
+                )
+            )
+        conflict = assessment.campaign.assessments.filter(executor=user)
+    # start_campaign keeps reviewers and executors apart across the whole campaign.
+    if conflict.exists():
+        raise ValidationError(gettext("The reviewer cannot run a campaign control."))
+    previous_id = getattr(assessment, f"{field}_id")
+    setattr(assessment, field, user)
+    assessment.updated_at = timezone.now()
+    # save() rejects SUBMITTED -> SUBMITTED, and a submitted assessment is exactly the one whose
+    # reviewer needs replacing; write the field directly and synchronize the tasks the signal would.
+    ControlAssessment.objects.filter(pk=assessment.pk).update(
+        **{field: user, "updated_at": assessment.updated_at}
+    )
+    from work.reconciliation import reconcile_responsibilities
+
+    if reconcile_responsibilities({previous_id, user.pk} - {None})["failures"]:
+        raise ValidationError(
+            gettext("The responsibility was saved, but your core task could not be synchronized.")
+        )
+    notify(
+        user,
+        key=f"compliance-reassigned:{assessment.pk}:{assessment.updated_at.isoformat()}:{user.pk}",
+        title=format_lazy(
+            gettext_lazy("Assigned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
+        ),
+        message=reason,
+        link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+    )
+    record_transition(
+        assessment,
+        actor,
+        "REASSIGN",
+        metadata={"field": field, "from": previous_id, "to": user.pk, "reason": reason},
+    )
+    return assessment
+
+
+def reassign_assessment_executor(assessment: ControlAssessment, actor, executor, *, reason: str):
+    return _reassign_assessment(assessment, actor, executor, field="executor", reason=reason)
+
+
+def reassign_assessment_reviewer(assessment: ControlAssessment, actor, reviewer, *, reason: str):
+    return _reassign_assessment(assessment, actor, reviewer, field="reviewer", reason=reason)
 
 
 @transaction.atomic

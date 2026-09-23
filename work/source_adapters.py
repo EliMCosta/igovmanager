@@ -69,6 +69,15 @@ REASSIGNMENT_SERVICES = {
     ("governance.planningmonitoringperiod", "decision_recorder"): (
         "governance.services.planning.reassign_decision_recorder"
     ),
+    ("compliance.externalauditdiligence", "owner"): "compliance.services.diligences.reassign_diligence",
+    ("compliance.compliancefinding", "owner"): "compliance.services.findings.reassign_finding",
+    ("compliance.findingaction", "owner"): "compliance.services.findings.reassign_finding_action",
+    ("compliance.controlassessment", "executor"): (
+        "compliance.services.workflow.reassign_assessment_executor"
+    ),
+    ("compliance.controlassessment", "reviewer"): (
+        "compliance.services.workflow.reassign_assessment_reviewer"
+    ),
 }
 
 

@@ -33,7 +33,7 @@ from compliance.permissions import (
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
-from governance.services.review_support import notify, reviewer_queryset
+from governance.services.review_support import notify, record_transition, reviewer_queryset
 
 
 def _reviewers(program):
@@ -149,6 +149,44 @@ def create_external_audit_diligence(
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         severity=NotificationSeverity.WARNING,
+    )
+    return diligence
+
+
+@transaction.atomic
+def reassign_diligence(
+    diligence: ExternalAuditDiligence, actor, owner, *, reason: str
+) -> ExternalAuditDiligence:
+    diligence = (
+        ExternalAuditDiligence.objects.select_for_update(of=("self",))
+        .select_related("engagement__program")
+        .get(pk=diligence.pk)
+    )
+    if not can_manage_external_audit(actor, diligence.engagement.program, action="reassign"):
+        raise ValidationError(gettext("You cannot reassign this responsibility."))
+    if diligence.status not in {
+        ExternalAuditDiligenceStatus.RECEIVED,
+        ExternalAuditDiligenceStatus.IN_PROGRESS,
+        ExternalAuditDiligenceStatus.UNDER_REVIEW,
+    }:
+        raise ValidationError(gettext("The stagecoach has already been answered or terminated."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    previous_id = diligence.owner_id
+    diligence.owner = owner
+    diligence.full_clean()
+    diligence.save(update_fields=["owner", "updated_at"])
+    notify(
+        recipient=owner,
+        key=f"external-audit-diligence-reassigned:{diligence.pk}:{diligence.updated_at.isoformat()}:{owner.pk}",
+        title=format_lazy(gettext_lazy("Diligence allocated: {value0}"), value0=f"{diligence.reference}"),
+        message=reason,
+        link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+        severity=NotificationSeverity.WARNING,
+    )
+    record_transition(
+        diligence, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
     )
     return diligence
 
