@@ -11829,7 +11829,7 @@ msgid "Organizational objective version"
 msgstr "Versão do objetivo organizacional"
 
 msgid "Organizational objective versions"
-msgstr "Versões objetivas organizacionais"
+msgstr "Versões do objetivo organizacional"
 
 msgid "organizational objectives can only integrate organizational plans."
 msgstr "objetivos organizacionais só podem integrar planos organizacionais."

@@ -1240,7 +1240,7 @@ msgid "Evidence artifact"
 msgstr "Artefacto de evidencia"
 
 msgid "Evidence artifacts"
-msgstr "Evidencia artefactos"
+msgstr "Artefactos de evidencia"
 
 msgid "Select the evidence file."
 msgstr "Seleccione el archivo de evidencia."
@@ -11109,7 +11109,7 @@ msgid "Planning swot item"
 msgstr "Ítem SWOT de planificación"
 
 msgid "Planning swot items"
-msgstr "Planeamiento de los artículos juzgados"
+msgstr "Ítems SWOT de planificación"
 
 msgid "Planning foundation section"
 msgstr "Sección de la base de planificación"
@@ -11193,7 +11193,7 @@ msgid "Needs with a history of decision cannot be deleted."
 msgstr "Las necesidades con antecedentes de decisión no pueden ser eliminadas."
 
 msgid "Institutional objective version"
-msgstr "Versión objetiva institucional"
+msgstr "Versión del objetivo institucional"
 
 msgid "Planning need alignment"
 msgstr "Planificación de la necesidad de alineación"
@@ -11689,7 +11689,7 @@ msgid "Withdraw reason"
 msgstr "Retire la razón"
 
 msgid "Planning artifact"
-msgstr "Fabricación de planificación"
+msgstr "Artefacto de planificación"
 
 msgid "Planning artifacts"
 msgstr "Artefactos de planificación"
@@ -11992,7 +11992,7 @@ msgid "Organizational objective version"
 msgstr "Versión del objetivo organizacional"
 
 msgid "Organizational objective versions"
-msgstr "Versiones objetivas de organización"
+msgstr "Versiones del objetivo organizacional"
 
 msgid "organizational objectives can only integrate organizational plans."
 msgstr ""
