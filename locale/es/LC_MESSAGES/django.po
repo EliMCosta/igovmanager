@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 18:11-0300\n"
+"POT-Creation-Date: 2026-09-23 18:37-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -17730,21 +17730,6 @@ msgstr "Editar la cobertura del ciclo de planificación."
 
 msgid "The range of the cycle is immutable after initializing the plans."
 msgstr "El rango del ciclo es inmutable después de inicializar los planes."
-
-msgid "CRITICAL"
-msgstr "CRITICA"
-
-msgid "DO NOT CONFORM"
-msgstr "NO CONFORME"
-
-msgid "WITHOUT DATE"
-msgstr "SIN FECHA"
-
-msgid "MEDIUM"
-msgstr "MEDIO"
-
-msgid "IN A DAY"
-msgstr "EN UN DÍA"
 
 msgid "Risk of plan ·"
 msgstr "Riesgo del plan ·"

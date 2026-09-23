@@ -5831,27 +5831,31 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
             .first()
         )
 
-    def level_for_score(self, score: int) -> str:
+    def level_for_score(self, score: int) -> Criticality:
         if score >= self.critical_threshold:
-            return gettext("Critical")
+            return Criticality.CRITICAL
         if score >= self.high_threshold:
-            return gettext("High")
+            return Criticality.HIGH
         if score >= self.medium_threshold:
-            return gettext("Medium")
-        return gettext("Low")
+            return Criticality.MEDIUM
+        return Criticality.LOW
 
 
-def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
+def risk_level_code(score: int, policy: RiskPolicy | None = None) -> Criticality:
     policy = policy or RiskPolicy.current()
     if policy:
         return policy.level_for_score(score)
     if score >= 20:
-        return gettext("Critical")
+        return Criticality.CRITICAL
     if score >= 12:
-        return gettext("High")
+        return Criticality.HIGH
     if score >= 6:
-        return gettext("Medium")
-    return gettext("Low")
+        return Criticality.MEDIUM
+    return Criticality.LOW
+
+
+def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
+    return str(risk_level_code(score, policy).label)
 
 
 class GovernanceRisk(TimeStampedUUIDModel):
@@ -6000,6 +6004,10 @@ class GovernanceRisk(TimeStampedUUIDModel):
     @property
     def residual_level(self) -> str:
         return risk_level(self.residual_score)
+
+    @property
+    def residual_level_code(self) -> Criticality:
+        return risk_level_code(self.residual_score)
 
     @property
     def review_overdue(self) -> bool:
@@ -7265,6 +7273,10 @@ class ChangeAssessment(TimeStampedUUIDModel):
     @property
     def risk_level(self) -> str:
         return risk_level(self.risk_score) if self.risk_score is not None else gettext("Not evaluated")
+
+    @property
+    def risk_level_code(self) -> str:
+        return risk_level_code(self.risk_score) if self.risk_score is not None else ""
 
     def __str__(self) -> str:
         return f"{self.external_reference} — {self.title}"

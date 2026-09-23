@@ -9,7 +9,7 @@
     <span class="page-header-eyebrow">{{ finding.source_label }}</span>
     <h1>{{ finding.title }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-badge ui-tone-{% if finding.severity == 'CRITICAL' %}danger{% elif finding.severity == 'HIGH' %}warning{% elif finding.severity == 'MEDIUM' %}info{% elif finding.severity == 'LOW' %}success{% else %}secondary{% endif %}">{{ finding.get_severity_display }}</span>
+      <span class="ui-badge ui-tone-{{ finding.severity|status_class }}">{{ finding.get_severity_display }}</span>
       <span class="ui-chip">{% if finding.owner %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ finding.owner.get_full_name|default:finding.owner.username|initials }}</span>{{ finding.owner.get_full_name|default:finding.owner.username }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>{% translate "Not allocated" %}{% endif %}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</span>
     </div>

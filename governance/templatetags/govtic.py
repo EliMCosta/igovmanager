@@ -253,9 +253,19 @@ def initials(value) -> str:
     return "".join(word[0] for word in str(value or "").split()[:2]).upper()
 
 
+_STATUS_CLASS_EXACT = {
+    "CRITICAL": "danger",
+    "HIGH": "warning",
+    "MEDIUM": "info",
+    "LOW": "success",
+}
+
+
 @register.filter
 def status_class(value: str) -> str:
     value = str(value or "").upper()
+    if value in _STATUS_CLASS_EXACT:
+        return _STATUS_CLASS_EXACT[value]
     if value in {"VALIDATING", "PROCESSING", "RUNNING"}:
         return "info"
     if any(
@@ -263,18 +273,16 @@ def status_class(value: str) -> str:
         for word in [
             "URGENT",
             "EXPIRED",
-            "VENCIDO",
             "DEAD",
             "INVALID",
             "ERROR",
             "CRITICAL",
-            gettext("CRITICAL"),
             "MISSED",
             "FAILED",
             "REJECTED",
+            "REVOKED",
             "NONCOMPLIANT",
             "NAO_CONFORME",
-            gettext("DO NOT CONFORM"),
         ]
     ):
         return "danger"
@@ -286,10 +294,7 @@ def status_class(value: str) -> str:
             "WARNING",
             "PENDING",
             "RETRY",
-            gettext("WITHOUT DATE"),
             "AT_RISK",
-            "ALTO",
-            gettext("MEDIUM"),
             "ASSESSED",
             "PARTIAL",
             "PARCIAL",
@@ -309,17 +314,14 @@ def status_class(value: str) -> str:
             "READY",
             "VALID",
             "ON_TRACK",
-            gettext("IN A DAY"),
             "APPROVED",
             "ACHIEVED",
             "IMPLEMENTED",
             "COMPLIANT",
             "MET",
             "SUCCESS",
-            "BAIXO",
             "CONFORME",
             "APROVADA",
-            "ENCERRADO",
         ]
     ):
         return "success"

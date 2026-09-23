@@ -19,8 +19,8 @@
 {% for item in items %}<article class="panel mb-4" aria-label="{{ item.title }}">
 <h3 class="text-base"><a href="{% url 'management:project-scrum-detail' project.pk 'backlog' item.pk %}">{{ item.title }}</a></h3>
 <p>{% translate "Accept:" %} {{ item.get_state_display }} {% translate "· Implementation:" %} {{ item.delivery.get_status_display }}{% if item.allocation %} · <a href="{% url 'management:project-scrum-detail' project.pk 'sprints' item.allocation.sprint_id %}">{{ item.allocation.sprint.title }}</a>{% elif item.state == 'PENDING' %} {% translate "· Available for Sprint" %}{% endif %}</p>
-<p class="text-preline">{{ item.description }}</p>
-{% if item.acceptance_criteria %}<p class="text-preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>{% endif %}
+<p class="preline">{{ item.description }}</p>
+{% if item.acceptance_criteria %}<p class="preline"><strong>{% translate "Acceptance criteria:" %}</strong> {{ item.acceptance_criteria }}</p>{% endif %}
 
 {% if scrum_editable %}
 <div class="flex gap-2 flex-wrap">
@@ -31,7 +31,7 @@
 </div>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Backlog item. Register demands without needing to set tasks, responsible or deadlines." %}</p>{% endfor %}
 {% endif %}
 {% else %}
-{% for sprint in sprints %}<article class="panel mb-4"><h3 class="text-base"><a href="{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}">{{ sprint.title }}</a></h3><p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p><p class="text-preline">{{ sprint.goal }}</p>{% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}">{% translate "Edit Sprint" %}</a>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Sprint planned." %}</p>{% endfor %}
+{% for sprint in sprints %}<article class="panel mb-4"><h3 class="text-base"><a href="{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}">{{ sprint.title }}</a></h3><p>{{ sprint.get_state_display }} · {{ sprint.start_date|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ sprint.end_date|date:"SHORT_DATE_FORMAT" }}</p><p class="preline">{{ sprint.goal }}</p>{% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}">{% translate "Edit Sprint" %}</a>{% endif %}</article>{% empty %}<p class="panel">{% translate "No Sprint planned." %}</p>{% endfor %}
 {% endif %}
 {% endblock %}
 

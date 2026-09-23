@@ -584,6 +584,48 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
 
 
 @pytest.mark.django_db
+def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    change_type = _reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL")
+    planned_start = timezone.now()
+    scored = ChangeAssessment.objects.create(
+        external_reference="MUD-SCORED",
+        title="Mudança com pontuação de risco",
+        description="Mudança usada para validar o selo de risco por código.",
+        unit=unit,
+        change_type=change_type,
+        owner=owner,
+        planned_start=planned_start,
+        planned_end=planned_start + timedelta(hours=2),
+        likelihood=5,
+        impact_score=5,
+        status=ChangeStatus.ASSESSED,
+    )
+    unscored = ChangeAssessment.objects.create(
+        external_reference="MUD-UNSCORED",
+        title="Mudança sem pontuação de risco",
+        description="Mudança sem impacto avaliado ainda.",
+        unit=unit,
+        change_type=change_type,
+        owner=owner,
+        planned_start=planned_start,
+        planned_end=planned_start + timedelta(hours=2),
+        likelihood=5,
+        status=ChangeStatus.DRAFT,
+    )
+    assert scored.risk_level_code == Criticality.CRITICAL
+    assert unscored.risk_level_code == ""
+
+    client.force_login(owner)
+    response = client.get(reverse("management:change-list"))
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert 'ui-tone-danger">Crítico' in body
+    assert "ui-tone-secondary\">Não avaliado" in body
+
+
+@pytest.mark.django_db
 def test_contract_list_combines_renewal_state_with_expiration_horizon(
     client,
     unit,

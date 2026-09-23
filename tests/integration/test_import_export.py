@@ -10,6 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import translation
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.models import AccessRole, Capability, Role, RoleAssignment
@@ -401,3 +402,24 @@ def test_governance_manager_uses_operation_imports_only_for_scf(client, user_fac
 def test_in_progress_import_statuses_are_not_styled_as_success():
     assert status_class("VALIDATING") == "info"
     assert status_class("PROCESSING") == "info"
+
+
+def test_status_class_severity_codes_are_language_independent():
+    """CRITICAL/HIGH/MEDIUM/LOW map by stored code, not by the active UI language."""
+    expected = {
+        "CRITICAL": "danger",
+        "HIGH": "warning",
+        "MEDIUM": "info",
+        "LOW": "success",
+    }
+    for language in ("en", "pt-br", "es"):
+        with translation.override(language):
+            for code, tone in expected.items():
+                assert status_class(code) == tone, f"{code} ({language}) should map to {tone}"
+
+
+def test_status_class_keeps_stored_codes_reachable_after_the_backend_phase():
+    """Codes added/unblocked by earlier tasks still get a sensible, non-language-dependent tone."""
+    assert status_class("REVOKED") == "danger"  # ControlException, sibling of REJECTED/EXPIRED
+    assert status_class("EXPIRED") == "danger"  # PlanningExecutionAuthorization decision
+    assert status_class("CANCELLED") == "secondary"  # FindingAction/ChangeAssessment terminal state

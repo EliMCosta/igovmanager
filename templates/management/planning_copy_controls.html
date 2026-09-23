@@ -21,7 +21,7 @@
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}
 <p>{% translate "Select the controls for this baseline. The copy preserves the SCF source and the settings of the controls already added." %}</p>
-{% for control in page %}<details class="version-row"><summary><label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label></summary><p class="mt-2 text-preline">{{ control.description }}</p></details>{% empty %}<p>{% translate "No controls found." %}</p>{% endfor %}
+{% for control in page %}<details class="version-row"><summary><label><input type="checkbox" name="controls" value="{{ control.pk }}"> <strong>{{ control.code }}</strong> — {{ control.title }}</label></summary><p class="mt-2 preline">{{ control.description }}</p></details>{% empty %}<p>{% translate "No controls found." %}</p>{% endfor %}
 <div class="mt-4"><label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
 <button class="ui-button ui-button-primary mt-4">{% translate "Copy selected controls" %}</button>
 </form>
