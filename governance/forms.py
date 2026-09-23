@@ -73,6 +73,7 @@ from governance.models import (
     PlanningObjectiveUpdate,
     PlanningRiskUpdate,
     PlanningTeamMember,
+    PlanningTemplate,
     Product,
     Publication,
     ReferenceValue,
@@ -2731,8 +2732,18 @@ class PlanningCycleForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        template_field = self.fields["template"]
+        template_queryset = PlanningTemplate.objects.filter(active=True)
+        if self.instance.template_id:
+            template_queryset |= PlanningTemplate.objects.filter(pk=self.instance.template_id)
+        template_field.queryset = template_queryset.order_by("name")
         if self.instance._state.adding:
             self.initial.setdefault("external_decisions", True)
+            default_template_id = PlanningTemplate.objects.filter(is_default=True).values_list(
+                "pk", flat=True
+            ).first()
+            if default_template_id:
+                self.initial.setdefault("template", default_template_id)
             self.fields.pop("plan_organization")
         else:
             self.initial["plan_organization"] = self.instance.mode

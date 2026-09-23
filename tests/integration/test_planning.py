@@ -19,6 +19,7 @@ from core.models import (
     RoleAssignment,
 )
 from governance.admin import ICTStrategicObjectiveAdmin
+from governance.forms import PlanningCycleForm
 from governance.models import (
     AcceptanceRecommendation,
     Contract,
@@ -1523,6 +1524,46 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
     with pytest.raises(ValidationError, match="responsável deve possuir"):
         initialize_cycle(cycle, creator)
     assert not cycle.team_memberships.exists()
+
+
+@pytest.mark.django_db
+def test_cycle_form_template_choices_list_active_plus_current_and_preselect_default(user_factory):
+    default_template = PlanningTemplate.objects.filter(is_default=True).first()
+    if default_template is None:
+        default_template = PlanningTemplate.objects.create(
+            code="TPL-DEFAULT", name="Modelo padrão", is_default=True
+        )
+    PlanningTemplate.objects.create(code="TPL-ACTIVE", name="Modelo ativo")
+    inactive_template = PlanningTemplate.objects.create(
+        code="TPL-INACTIVE", name="Modelo inativo", active=False
+    )
+
+    create_form = PlanningCycleForm()
+    choices = set(create_form.fields["template"].queryset.values_list("pk", flat=True))
+    assert default_template.pk in choices
+    assert inactive_template.pk not in choices
+    assert create_form.initial["template"] == default_template.pk
+
+    owner = user_factory(role=None, username="template.choices.owner")
+    body = GovernanceBody.objects.create(
+        code="BODY-TEMPLATE-CHOICES", name="Comitê", mandate="Deliberar.", chair=None
+    )
+    cycle = PlanningCycle.objects.create(
+        code="TEMPLATE-CHOICES",
+        title="Ciclo com modelo inativo",
+        mode=PlanningMode.CONSOLIDATED,
+        scope=PlanningScope.INSTITUTIONAL,
+        template=inactive_template,
+        owner=owner,
+        created_by=owner,
+        preparation_body=body,
+        inventory_body=body,
+        final_body=body,
+    )
+    edit_form = PlanningCycleForm(instance=cycle)
+    edit_choices = set(edit_form.fields["template"].queryset.values_list("pk", flat=True))
+    assert inactive_template.pk in edit_choices
+    assert default_template.pk in edit_choices
 
 
 @pytest.mark.django_db
