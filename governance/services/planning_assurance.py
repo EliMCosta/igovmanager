@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F, Q, Sum
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -14,7 +15,7 @@ from core.permissions import has_action_capability
 from governance import models as m
 from governance.services import architecture as arch
 from governance.services import planning
-from governance.services.review_support import record_transition
+from governance.services.review_support import notify, record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 DIMENSIONS = {
@@ -135,6 +136,24 @@ def save_handover(actor, instance, values):
         raise ValidationError(_("Operational handover requires an approved action."))
     instance.save()
     record_transition(instance, actor, "HANDOVER_SAVE")
+    from governance.services.grc_work import pending_task
+
+    title = _("Operational handover")
+    link = reverse("management:planning-handover", args=[instance.action_id])
+    pending_task(
+        instance,
+        assignee=instance.owner,
+        title=title,
+        url=link,
+        unit_id=instance.action.execution_unit_id,
+    )
+    notify(
+        instance.owner,
+        key=f"planning-handover:{instance.pk}:{instance.owner.pk}",
+        title=title,
+        message=_("The operational owner must accept the handover."),
+        link=link,
+    )
     return instance
 
 
@@ -166,6 +185,9 @@ def accept_handover(actor, instance):
     instance.accepted_at = timezone.now()
     instance.accepted_by = actor
     instance.save()
+    from governance.services.grc_work import finish_task
+
+    finish_task(instance)
     record_transition(instance, actor, "HANDOVER_ACCEPT", metadata={"digest": arch.digest(instance.snapshot)})
     return instance
 

@@ -353,6 +353,55 @@ def test_scenario_becomes_current_only_after_execution_acceptance(planning_case)
     assert not assurance.delivery_issues(planning_case[4].inventory_item)
 
 
+def test_save_handover_creates_owner_task_and_notification_then_accept_closes_it(planning_case):
+    from core.models import Notification
+    from governance.services import architecture as arch
+    from work.models import Task
+
+    manager, approver, *_ = planning_case
+    _, _, transition, *_ = investment(planning_case)
+    arch.realize(manager, transition, "TI validated the implemented institutional process")
+    action = planning_case[-1]
+    handover = assurance.save_handover(
+        manager,
+        m.PlanningOperationalHandover(),
+        {
+            "action": action,
+            "owner": manager,
+            "support": "Service owner",
+            "knowledge": "Operating procedure",
+            "service_levels": "Agreed turnaround",
+            "monitoring": "Monthly approved measurement",
+            "recovery": "Manual procedure",
+            "acceptance": "Business owner accepted delivery",
+        },
+    )
+    tasks = Task.objects.filter(
+        source_type="governance.planningoperationalhandover", source_object_id=str(handover.pk)
+    )
+    task = tasks.get()
+    assert task.assignee_id == manager.pk
+    assert task.due_date is None
+    assert not task.is_terminal
+    assert Notification.objects.filter(
+        dedup_key=f"planning-handover:{handover.pk}:{manager.pk}", recipient=manager
+    ).exists()
+
+    # Reassigning the owner upserts the same task instead of leaving an orphan.
+    assurance.save_handover(manager, handover, {"owner": approver})
+    task.refresh_from_db()
+    assert tasks.count() == 1
+    assert task.assignee_id == approver.pk
+    assert Notification.objects.filter(
+        dedup_key=f"planning-handover:{handover.pk}:{approver.pk}", recipient=approver
+    ).exists()
+
+    assurance.save_handover(manager, handover, {"owner": manager})
+    assurance.accept_handover(manager, handover)
+    task.refresh_from_db()
+    assert task.is_terminal
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_selection_cannot_spend_the_same_authorization(planning_case):
