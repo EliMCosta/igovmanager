@@ -367,6 +367,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
     if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         _notify_planning_realignment(revision)
     _notify_baseline_reviewers(revision, event="approved")
+    _notify_outdated_publication(revision, document, actor)
     record_transition(revision, actor, "APPROVE")
     return revision
 
@@ -583,6 +584,38 @@ def _notify_baseline_reviewers(revision: GuidingDocumentRevision, *, event: str)
             link=link,
             severity=NotificationSeverity.WARNING,
         )
+
+
+def _notify_outdated_publication(revision: GuidingDocumentRevision, document: GuidingDocument, actor) -> None:
+    publication = Publication.objects.filter(
+        resource_type=PublicationResource.GUIDING_DOCUMENT,
+        resource_id=document.pk,
+        state=PublicationState.PUBLISHED,
+    ).first()
+    if publication is None:
+        return
+    preparer = publication.submitted_by or publication.created_by
+    recipients = {preparer.pk: preparer, document.owner_id: document.owner}
+    title = format_lazy(
+        gettext_lazy("Published document source outdated: {value0}"), value0=f"{document.code}"
+    )
+    message = format_lazy(
+        gettext_lazy(
+            "Revision {value0} was approved. The published content no longer reflects the current source; republish it."
+        ),
+        value0=f"{revision.revision}",
+    )
+    link = reverse("management:publication-detail", kwargs={"pk": publication.pk})
+    for recipient in recipients.values():
+        notify(
+            recipient,
+            key=f"guiding-publication-outdated:{revision.pk}:{recipient.pk}",
+            title=title,
+            message=message,
+            link=link,
+            severity=NotificationSeverity.WARNING,
+        )
+    record_transition(publication, actor, "SOURCE_OUTDATED", metadata={"revision_id": str(revision.pk)})
 
 
 @transaction.atomic

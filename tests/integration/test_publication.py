@@ -11,10 +11,12 @@ from django.db import DatabaseError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AccessRole, Capability, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, Notification, Role, RoleAssignment
 from governance.models import (
     Contract,
     ContractInstrument,
+    GuidingDocument,
+    GuidingDocumentVisibility,
     IndicatorDirection,
     IndicatorMeasurement,
     IndicatorPeriodicity,
@@ -32,6 +34,12 @@ from governance.models import (
     ServiceType,
     Supplier,
 )
+from governance.services.guiding_documents import (
+    approve_revision as approve_guiding_document_revision,
+)
+from governance.services.guiding_documents import (
+    submit_revision as submit_guiding_document_revision,
+)
 from governance.services.oversight import approve_measurement, submit_measurement
 from governance.services.publication import (
     approve,
@@ -42,6 +50,8 @@ from governance.services.publication import (
     submit_for_review,
     withdraw,
 )
+from tests.support.grc_governance import _catalog as _catalog
+from tests.support.grc_governance import _draft_revision as _draft_revision
 from tests.support.planning_helpers import plan_execution as plan_execution
 
 
@@ -786,3 +796,47 @@ def test_new_english_publication_defaults_preserve_existing_record_slugs(user_fa
 
     assert refreshed.pk == publication.pk
     assert refreshed.slug == "contrato-historico-preservado"
+
+
+@pytest.mark.django_db
+def test_guiding_document_approval_notifies_preparer_and_owner_of_outdated_publication(user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, username="g2-owner")
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, username="g2-author")
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, username="g2-reviewer")
+    editor = user_factory(role=Role.EDITOR, username="g2-editor")
+    publisher = user_factory(role=Role.PUBLISHER, username="g2-publisher")
+    release, control = _catalog(author, "g2")
+    document = GuidingDocument.objects.create(
+        code="POL-G2",
+        kind="POLICY",
+        owner=owner,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    first = _draft_revision(document, release, control, author, title="Política publicada")
+    submit_guiding_document_revision(first, author, reviewer)
+    approve_guiding_document_revision(first, reviewer)
+
+    publication = prepare_draft(document, editor)
+    submit_for_review(publication, editor, publisher)
+    approve(publication, publisher)
+    publication.refresh_from_db()
+    assert publication.state == PublicationState.PUBLISHED
+
+    second = _draft_revision(document, release, control, author, number=2, title="Política revisada")
+    submit_guiding_document_revision(second, author, reviewer)
+    approve_guiding_document_revision(second, reviewer)
+
+    for recipient in (editor, owner):
+        notification = Notification.objects.get(
+            dedup_key=f"guiding-publication-outdated:{second.pk}:{recipient.pk}"
+        )
+        assert notification.recipient == recipient
+        assert notification.link == reverse("management:publication-detail", kwargs={"pk": publication.pk})
+
+    publication.refresh_from_db()
+    assert publication.state == PublicationState.PUBLISHED
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_SOURCE_OUTDATED",
+        object_type="governance.publication",
+        object_id=str(publication.pk),
+    ).exists()
