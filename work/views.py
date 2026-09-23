@@ -707,7 +707,7 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
                 if project and project.is_agile
                 else gettext("Register a delivery, a work package, a task or a milestone.")
                 if project
-                else gettext("The task may be personal, distributed or intended for a queue of tasks.")
+                else gettext("The task may be personal, distributed or intended for a task pool.")
             ),
             "cancel_url": cancel_url,
         },
@@ -960,7 +960,7 @@ def task_return(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
-            messages.success(request, gettext("Task returned to the queue."))
+            messages.success(request, gettext("Task returned to the pool."))
     else:
         messages.error(request, gettext("Please state the justification for the return."))
     return redirect("management:task-detail", pk=task.pk)
@@ -1148,14 +1148,14 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         except ValidationError as exc:
             _add_form_error(form, exc)
         else:
-            messages.success(request, gettext("Task queue policy saved."))
+            messages.success(request, gettext("Task pool policy saved."))
             return redirect("management:pool-policy-list")
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Task queue policy"),
+            "title": gettext_lazy("Task pool policy"),
             "eyebrow": gettext("Tasks"),
             "cancel_url": reverse("management:pool-policy-list"),
         },

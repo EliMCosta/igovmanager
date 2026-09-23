@@ -104,7 +104,7 @@ def evaluate_project_transition(
     )
     children = task.children.exists() if grouped is None else task.pk in grouped
     if group and not (target == "CANCELLED" and not children):
-        raise ValidationError(gettext("The situation of the grouper is calculated by the daughter tasks."))
+        raise ValidationError(gettext("The status of a parent task is calculated from its subtasks."))
     if target == task.status:
         raise ValidationError(gettext("The task is already in this status."))
     if task.is_terminal or target == "TODO":

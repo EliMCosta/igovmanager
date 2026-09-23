@@ -54,13 +54,13 @@
   }
   async function save(form, data) {
     setBusy(true);
-    announce(gettext("Saving drive..."));
+    announce(gettext("Saving move..."));
     try {
       const response = await fetch(form.getAttribute("action"), {
         method: "POST", body: data, headers: { "X-Board-Request": "1" },
       });
       if (response.redirected || !response.headers.get("Content-Type")?.includes("application/json")) {
-        throw new Error(gettext("Unable to confirm drive. Update frame before trying again."));
+        throw new Error(gettext("Unable to confirm the move. Refresh the board before trying again."));
       }
       const result = await response.json();
       if (response.ok || response.status === 409) {
@@ -70,7 +70,7 @@
       }
       announce(result.message || gettext("Could not move card."), !response.ok);
     } catch (error) {
-      announce(error.message || gettext("Connection failure. Update the frame before trying again."), true);
+      announce(error.message || gettext("Connection failure. Refresh the board before trying again."), true);
       root.querySelector("[data-work-refresh]").hidden = false;
     } finally {
       setBusy(false);
@@ -132,7 +132,7 @@
       try {
         await refresh(link.href || window.location.href);
         if (link.href) history.replaceState(null, "", link.href);
-        announce(gettext("Frame updated."));
+        announce(gettext("Board updated."));
       } catch (error) {
         announce(error.message, true);
       } finally { setBusy(false); }

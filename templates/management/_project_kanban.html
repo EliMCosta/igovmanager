@@ -1,11 +1,11 @@
 {% load i18n l10n %}
 <section class="project-board-view" data-project-viewport="{{ project.pk }}:kanban">
 <div class="project-view-toolbar">
-  <div><h2>{% translate "Task table" %}</h2><p id="board-help">{% translate "Drag the card to move or open “Task Actions” to use the keyboard or tap." %}</p></div>
-  <div class="project-timeline-controls"><label class="project-density"><input type="checkbox" data-board-compact> {% translate "Compact cards" %}</label><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand Frame" %}" aria-label="{% translate "Expand Frame" %}">{% include "_action_icon.html" with name="expand" label=_("Expand Frame") %}</button><span class="sr-only" data-project-expand-message role="status"></span></div>
+  <div><h2>{% translate "Task board" %}</h2><p id="board-help">{% translate "Drag the card to move or open “Task Actions” to use the keyboard or tap." %}</p></div>
+  <div class="project-timeline-controls"><label class="project-density"><input type="checkbox" data-board-compact> {% translate "Compact cards" %}</label><button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-project-expand aria-pressed="false" hidden title="{% translate "Expand board" %}" aria-label="{% translate "Expand board" %}">{% include "_action_icon.html" with name="expand" label=_("Expand board") %}</button><span class="sr-only" data-project-expand-message role="status"></span></div>
 </div>
 <p class="project-board-announcement" role="status" aria-live="polite" data-board-announcement></p>
-<div class="project-board" data-project-board data-version="{{ board_version }}" tabindex="0" role="region" aria-label="{% translate "Kanban Table" %}" aria-describedby="board-help">
+<div class="project-board" data-project-board data-version="{{ board_version }}" tabindex="0" role="region" aria-label="{% translate "Kanban board" %}" aria-describedby="board-help">
 {% for status,label,cards in columns %}
   <section class="project-column project-status-{{ status|lower }}" data-status="{{ status }}" data-next-task="{{ cards.next_task }}" aria-label="{{ label }}">
     <header class="project-column-heading"><h3><span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3><span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}</span></header>
@@ -20,7 +20,7 @@
         {% if row.blocked_by_dependency %}
         <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} e {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
         <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
-          <strong>{% translate "Related trends" %}</strong>
+          <strong>{% translate "Related pending items" %}</strong>
           <ul>{% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{{ dependency.status }} {% translate "· Prevents" %} {{ dependency.target }}</span><span>{% translate "Requires" %} {{ dependency.origin }} {% translate "Task" %}{% if dependency.lag %} + {{ dependency.lag }} {% if dependency.lag == 1 %}{% translate "business day" %}{% else %}{% translate "working days" %}{% endif %}{% endif %}.</span>{% else %}<span>{% translate "You have no access to the details of this task." %}</span>{% endif %}</li>{% endfor %}</ul>
         </div>
         {% endif %}
@@ -49,5 +49,5 @@
   </section>
 {% endfor %}
 </div>
-<dialog class="project-move-dialog" data-move-dialog aria-labelledby="move-dialog-title"><form method="dialog"><h2 id="move-dialog-title" class="text-base">{% translate "Justify drive" %}</h2><p data-move-description></p><label class="ui-label" for="move-dialog-reason">{% translate "Reason for moving" %}</label><textarea class="ui-input mb-4" id="move-dialog-reason" name="reason" required autofocus></textarea><div class="flex flex-wrap gap-2"><button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm drive" %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button></div></form></dialog>
+<dialog class="project-move-dialog" data-move-dialog aria-labelledby="move-dialog-title"><form method="dialog"><h2 id="move-dialog-title" class="text-base">{% translate "Justify move" %}</h2><p data-move-description></p><label class="ui-label" for="move-dialog-reason">{% translate "Reason for moving" %}</label><textarea class="ui-input mb-4" id="move-dialog-reason" name="reason" required autofocus></textarea><div class="flex flex-wrap gap-2"><button class="ui-button ui-button-primary" value="confirm">{% translate "Confirm move" %}</button><button class="ui-button ui-button-secondary" value="cancel" formnovalidate>{% translate "Cancel" %}</button></div></form></dialog>
 </section>

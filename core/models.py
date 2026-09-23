@@ -277,7 +277,7 @@ CAPABILITY_METADATA = {
     ),
     CapabilityCode.TASKS_MANAGE: (
         CapabilityCategory.MANAGEMENT,
-        gettext_lazy("Create, distribute and reassign tasks and configure to-do queues."),
+        gettext_lazy("Create, distribute and reassign tasks and configure task pools."),
     ),
     CapabilityCode.TOPOLOGY_MANAGE: (
         CapabilityCategory.PORTFOLIO,

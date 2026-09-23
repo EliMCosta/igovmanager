@@ -1,14 +1,14 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Task queue policies" %}{% endblock %}
+{% block title %}{% translate "Task pool policies" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Tasks" %}</span><h1>{% translate "Task queue policies" %}</h1><p class="page-header-description">{% translate "Voluntary assignment remains disabled until explicit authorization by scope and function." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Tasks" %}</span><h1>{% translate "Task pool policies" %}</h1><p class="page-header-description">{% translate "Voluntary assignment remains disabled until explicit authorization by scope and function." %}</p></div>
   <div class="page-header-actions">{% module_link "management:pool-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:pool-policy-create' %}">{% translate "New policy" %}</a>{% endmodule_link %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter job queue policies" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter task pool policies" %}">
   <div class="filter-search"><label class="sr-only" for="pool-q">{% translate "Search" %}</label><input class="ui-input" id="pool-q" name="q" value="{{ query }}" placeholder="{% translate "Unit, role or permission" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}

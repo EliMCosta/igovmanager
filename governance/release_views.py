@@ -684,7 +684,7 @@ def record_detail(request, kind="releases", pk=None):
         "actual_end": gettext("Real end"),
         "accepted_at": gettext("Accepted"),
         "acceptance_notes": gettext("Evidence of acceptance"),
-        "blocker": gettext("Pendence"),
+        "blocker": gettext("Pending item"),
         "unit": gettext("Unit"),
         "owner": gettext("Owner"),
         "target": gettext("Environment and public"),

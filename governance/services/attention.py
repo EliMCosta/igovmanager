@@ -94,7 +94,7 @@ PERSONAL_TASK_GROUP_LABELS = dict(PERSONAL_TASK_GROUPS)
 PERSONAL_TASK_ACTION_LABELS = {
     "execute": gettext_lazy("Execute/correct"),
     "review": gettext_lazy("Review/approve"),
-    "follow": gettext_lazy("Track"),
+    "follow": gettext_lazy("Follow"),
 }
 
 

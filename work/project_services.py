@@ -413,7 +413,7 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
     )
     children = task.children.exists() if grouped is None else task.pk in grouped
     if group and not (action == "cancel" and not children):
-        raise ValidationError(gettext("The situation of the grouper is calculated by the daughter tasks."))
+        raise ValidationError(gettext("The status of a parent task is calculated from its subtasks."))
     if action in {"start", "done"} and dependency_conflicts(task, action, dependencies):
         event = (
             gettext("start") if action == "start" else gettext("conclusion (including starting requirements)")

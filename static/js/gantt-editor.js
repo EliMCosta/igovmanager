@@ -103,7 +103,7 @@
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
     for (const task of tasks) {
-      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : (task.required_role || task.required_capability ? gettext("To-do queue") : gettext("Unassigned")));
+      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : (task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned")));
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
       task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work Package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
@@ -198,7 +198,7 @@
       if (["DELIVERY", "WORK_PACKAGE"].includes(task.structure_role)) description.append(node("span", "", {
         class: `project-gantt-kind project-gantt-kind-${task.structure_role.toLowerCase()}`, "aria-hidden": "true", title: task.structure_label,
       }));
-      description.append([task.structure_label, task.status_label, task.assignee_name || (task.required_role || task.required_capability ? gettext("To-do queue") : gettext("Unassigned"))].filter(Boolean).join(" · "));
+      description.append([task.structure_label, task.status_label, task.assignee_name || (task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned"))].filter(Boolean).join(" · "));
       copy.append(title, description);
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
@@ -327,7 +327,7 @@
     const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
     form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"small text-muted"}));
     if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task);
-    const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("To-do queue") }, ...base.users]);
+    const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("Task pool") }, ...base.users]);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action;
     if (!task) {
@@ -344,8 +344,8 @@
         }
         if (parent.selectedOptions[0]?.disabled) parent.value = "";
       });
-      role = field(form, gettext("Required role (to-do line)"), "required_role", "", [{ id: "", label: gettext("None") }, ...base.roles]);
-      capability = field(form, gettext("Required permission (to-do list)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
+      role = field(form, gettext("Required role (task pool)"), "required_role", "", [{ id: "", label: gettext("None") }, ...base.roles]);
+      capability = field(form, gettext("Required permission (task pool)"), "required_capability", "", [{ id: "", label: gettext("None") }, ...base.capabilities]);
       criteria = field(form, gettext("Acceptance criteria"), "acceptance_criteria");
       type.addEventListener("change", () => { end.disabled = type.value === "MILESTONE"; if (end.disabled) end.value = start.value; });
       start.addEventListener("change", () => { if (type.value === "MILESTONE") end.value = start.value; });
@@ -485,7 +485,7 @@
           const scheduling = [value.scheduling_mode, value.working_duration != null && `${value.working_duration} ${gettext("working days")}`, value.earliest_start && `${gettext("Start no earlier than")}: ${value.earliest_start}`, value.deadline && `${gettext("Deadline")}: ${value.deadline}`].filter(Boolean).join(" · ");
           const parent = value.parent ? current(value.parent)?.title || base.tasks.find(task => task.id === value.parent)?.title : null;
           const requirement = base.roles.find(item => item.id === value.required_role)?.label || base.capabilities.find(item => item.id === value.required_capability)?.label;
-          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("To-do queue") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
+          return [value.title, type, scheduling, parent && interpolate(gettext("Parent: %(parent)s"), {parent}, true), `${value.start || gettext("No start date")} → ${value.end || gettext("No end date")}`, labels[value.status], value.assignee_name || (value.required_role || value.required_capability ? gettext("Task pool") : gettext("Unassigned")), requirement, value.acceptance_criteria && interpolate(gettext("Acceptance: %(criteria)s"), {criteria: value.acceptance_criteria}, true)].filter(Boolean).join(" · ");
         };
         for (const change of result.changes) {
           const row = node("tr", null);

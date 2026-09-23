@@ -144,7 +144,7 @@ class GRCReportForm(StyledModelForm):
         if kind == "RISKS":
             self.instance.program = RiskManagementProgram.objects.get(code="RISCOS-TI")
             if data.get("unit"):
-                self.add_error("unit", gettext("Use the drive filter to restrict the organizational report."))
+                self.add_error("unit", gettext("Use the unit filter to restrict the organizational report."))
         else:
             self.instance.program = None
         self.instance.filters = {

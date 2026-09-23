@@ -172,7 +172,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
     if _open_tasks().filter(required_role_id=instance.pk).exists():
         raise ValidationError(gettext("The role is required by open tasks and cannot be disabled."))
     if TaskPoolPolicy.objects.filter(required_role_id=instance.pk).exists():
-        raise ValidationError(gettext("role sets up a to-do queue and cannot be disabled."))
+        raise ValidationError(gettext("role sets up a task pool and cannot be disabled."))
     capability_ids = set(instance.capabilities.values_list("pk", flat=True))
     capability_tasks = _open_tasks().filter(required_capability_id__in=capability_ids)
     for task in capability_tasks.select_related("project"):
@@ -225,7 +225,7 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
             or TaskPoolPolicy.objects.filter(required_capability_id=capability_id).exists()
         ):
             raise ValidationError(
-                gettext("The role is the last that grants permission used by an open queue or task.")
+                gettext("The role is the last one granting a permission used by an open task pool or task.")
             )
 
 
@@ -249,7 +249,7 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
     if _open_tasks().filter(unit=instance).exists():
         raise ValidationError(gettext("The unit performs open tasks and cannot be disabled."))
     if TaskPoolPolicy.objects.filter(unit=instance).exists():
-        raise ValidationError(gettext("The unit has task queue policies and cannot be disabled."))
+        raise ValidationError(gettext("The unit has task pool policies and cannot be disabled."))
 
 
 @receiver(pre_save, sender=get_user_model())
@@ -266,7 +266,7 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
         if instance.pk in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_user_id=instance.pk
         ):
-            raise ValidationError(gettext("The user is the last eligible for an open task queue."))
+            raise ValidationError(gettext("The user is the last eligible person for an open task pool."))
 
 
 def _assignment_is_required(instance: RoleAssignment) -> bool:
@@ -353,7 +353,7 @@ def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
             task, exclude_membership_id=instance.pk
         ):
             raise ValidationError(
-                gettext("The member is the last eligible for an open queue of the project.")
+                gettext("The member is the last eligible person for an open task pool of the project.")
             )
 
 

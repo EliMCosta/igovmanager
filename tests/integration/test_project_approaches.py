@@ -379,7 +379,7 @@ def test_claim_requires_matching_membership_and_preserves_pool_policy(project_se
     policy.self_claim_enabled = True
     policy.save()
     assert can_claim_task(actor, pooled)
-    assert pooled.unassigned_label == gettext("To-do queue")
+    assert pooled.unassigned_label == gettext("Task pool")
 
 
 def test_agile_scheduling_errors_expand_and_keep_form_values(project_setup):

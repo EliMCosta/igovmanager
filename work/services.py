@@ -828,7 +828,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         raise PermissionDenied(gettext("You can't assign this task."))
     if assignee is None:
         raise ValidationError(
-            gettext("Use the action of returning to the queue and inform the justification.")
+            gettext("Use the return-to-pool action and state the justification.")
         )
     previous = task.assignee
     task.assignee = assignee
@@ -884,7 +884,7 @@ def claim_task(*, actor, task: Task) -> Task:
     task.full_clean()
     task.save()
     apply_source_assignment(task=task, assignee=actor, actor=actor)
-    _task_activity(task, actor, "CLAIMED", gettext("Task claimed from the queue."))
+    _task_activity(task, actor, "CLAIMED", gettext("Task claimed from the pool."))
     return task
 
 
@@ -898,9 +898,9 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError(gettext("Please state the justification for the return."))
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
     if task.is_terminal:
-        raise ValidationError(gettext("Completed tasks cannot return to the queue."))
+        raise ValidationError(gettext("Completed tasks cannot return to the pool."))
     if not (task.required_role_id or task.required_capability_id):
-        raise ValidationError(gettext("This task has no registered task queue function."))
+        raise ValidationError(gettext("This task has no task pool role registered."))
     if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
         raise PermissionDenied(gettext("You can't return this task."))
     from .project_services import guard_execution_reset
@@ -932,7 +932,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         task,
         actor,
         "RETURNED_TO_POOL",
-        gettext("Task returned to the queue."),
+        gettext("Task returned to the pool."),
         metadata={
             "from": getattr(previous, "pk", None),
             "justification": justification,
@@ -1398,7 +1398,7 @@ def configure_pool_policy(
         "update",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
     ):
-        raise PermissionDenied(gettext("You cannot configure task queues in this scope."))
+        raise PermissionDenied(gettext("You cannot configure task pools in this scope."))
     lookup = {"unit": unit}
     if required_role:
         lookup["required_role"] = required_role

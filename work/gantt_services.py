@@ -455,7 +455,7 @@ def _preview(*, actor, project, version, operations):
                     if task.assignee is None:
                         if not op.get("justification", "").strip():
                             raise ValidationError(
-                                gettext("Please state the justification for returning to the queue.")
+                                gettext("Please state the justification for returning the task to the pool.")
                             )
                         if task.status != TaskStatus.TODO:
                             prepare_task_transition(

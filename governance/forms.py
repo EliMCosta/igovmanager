@@ -181,7 +181,7 @@ FIELD_LABELS = {
     "file": gettext_lazy("CSV File"),
     "findings": gettext_lazy("Findings"),
     "first_name": gettext_lazy("Name"),
-    "fiscal_year": gettext_lazy("Financial year"),
+    "fiscal_year": gettext_lazy("Fiscal year"),
     "frequency": gettext_lazy("Frequency"),
     "glpi_url": gettext_lazy("Address in GLPI"),
     "gross_amount": gettext_lazy("Gross value of the period"),
@@ -1890,7 +1890,7 @@ class InstitutionalIndicatorTargetForm(StyledModelForm):
         fields = ["indicator", "fiscal_year", "target_value"]
         labels = {
             "indicator": gettext_lazy("Indicator (key result)"),
-            "fiscal_year": gettext_lazy("Financial year"),
+            "fiscal_year": gettext_lazy("Fiscal year"),
             "target_value": gettext_lazy("Target"),
         }
 

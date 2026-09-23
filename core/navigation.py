@@ -521,9 +521,9 @@ _routes(
         "task-attachment-remove",
     ),
 )
-_route("management", "pool-policy-list", "tasks", gettext_lazy("Task queue policies"))
-_route("management", "pool-policy-create", "tasks", gettext_lazy("New task queue policy"))
-_route("management", "pool-policy-edit", "tasks", gettext_lazy("Edit Task Queue Policy"))
+_route("management", "pool-policy-list", "tasks", gettext_lazy("Task pool policies"))
+_route("management", "pool-policy-create", "tasks", gettext_lazy("New task pool policy"))
+_route("management", "pool-policy-edit", "tasks", gettext_lazy("Edit task pool policy"))
 _route("management", "project-list", "projects")
 _route("management", "project-create", "projects", gettext_lazy("New Project"))
 _route("management", "project-detail", "projects", gettext_lazy("Project"), label_source="project.code")

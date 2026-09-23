@@ -689,7 +689,7 @@ class Task(TimeStampedUUIDModel):
     @property
     def unassigned_label(self):
         return (
-            gettext("To-do queue")
+            gettext("Task pool")
             if self.required_role_id or self.required_capability_id
             else gettext("Unassigned")
         )
@@ -875,7 +875,7 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
         if bool(self.required_role_id) == bool(self.required_capability_id):
             raise ValidationError(gettext("Select exactly a role or permission."))
         if self.required_role_id and not self.required_role.active:
-            raise ValidationError({"required_role": gettext("The role of the queue must be active.")})
+            raise ValidationError({"required_role": gettext("The task pool role must be active.")})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()

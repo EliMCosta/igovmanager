@@ -3184,6 +3184,9 @@ msgstr "prazo nos próximos 30 dias"
 msgid "Campaign, program or version of the baseline"
 msgstr "Campanha, programa ou versão da linha de base"
 
+msgid "Overdue"
+msgstr "Atrasado"
+
 msgid "Next 30 days"
 msgstr "Próximos 30 dias"
 
@@ -4204,7 +4207,7 @@ msgstr "Gerenciar programas de projetos."
 msgid "Manage management portfolios."
 msgstr "Gerenciar portfólios de gestão."
 
-msgid "Create, distribute and reassign tasks and configure to-do queues."
+msgid "Create, distribute and reassign tasks and configure task pools."
 msgstr "Criar, distribuir e reatribuir tarefas e configurar filas de tarefas."
 
 msgid "Change us, scopes and relationships."
@@ -4798,13 +4801,13 @@ msgstr "Nova tarefa"
 msgid "Edit Task"
 msgstr "Editar tarefa"
 
-msgid "Task queue policies"
+msgid "Task pool policies"
 msgstr "Políticas de filas de tarefas"
 
-msgid "New task queue policy"
+msgid "New task pool policy"
 msgstr "Nova política de fila de tarefas"
 
-msgid "Edit Task Queue Policy"
+msgid "Edit task pool policy"
 msgstr "Editar política de fila de tarefas"
 
 msgid "New Project"
@@ -6916,7 +6919,7 @@ msgstr "Referência da mudança"
 msgid "Findings"
 msgstr "Achados"
 
-msgid "Financial year"
+msgid "Fiscal year"
 msgstr "Exercício"
 
 msgid "Frequency"
@@ -8829,7 +8832,7 @@ msgstr "Apresentação do PDF"
 msgid "You do not have full access to the selected scope."
 msgstr "Você não possui acesso integral ao escopo selecionado."
 
-msgid "Use the drive filter to restrict the organizational report."
+msgid "Use the unit filter to restrict the organizational report."
 msgstr "Use o filtro de unidade para restringir o relatório organizacional."
 
 msgid "Identify the receiving body or sender."
@@ -10592,6 +10595,9 @@ msgstr "Pagamento"
 
 msgid "Adjustment"
 msgstr "Ajuste"
+
+msgid "Financial year"
+msgstr "Exercício"
 
 msgid "Financial entries"
 msgstr "Entradas financeiras"
@@ -12820,9 +12826,6 @@ msgstr "Custo inicial"
 msgid "Annual running cost"
 msgstr "Custo anual de operação"
 
-msgid "Fiscal year"
-msgstr "Exercício"
-
 msgid "Triage not recorded"
 msgstr "Triagem não registrada"
 
@@ -13391,7 +13394,7 @@ msgstr "Aceito em"
 msgid "Evidence of acceptance"
 msgstr "Evidência do aceite"
 
-msgid "Pendence"
+msgid "Pending item"
 msgstr "Pendência"
 
 msgid "Delivery / milestone"
@@ -14141,7 +14144,7 @@ msgstr "Revisão/aprovação"
 msgid "Following"
 msgstr "Acompanhando"
 
-msgid "Track"
+msgid "Follow"
 msgstr "Acompanhar"
 
 msgid "Response"
@@ -18493,7 +18496,7 @@ msgstr ""
 msgid "Complement requested:"
 msgstr "Complementação solicitada:"
 
-msgid "Saved draft pendencies"
+msgid "Pending items in the saved draft"
 msgstr "Pendências do rascunho salvo"
 
 msgid "To-dos will be checked again when saving and submitting."
@@ -21044,7 +21047,7 @@ msgstr "Previsão detalhada nos itens orçamentários."
 msgid "Plan Texts"
 msgstr "Textos do plano"
 
-msgid "Pendencies for submission"
+msgid "Pending items for submission"
 msgstr "Pendências para submissão"
 
 msgid ""
@@ -21198,9 +21201,6 @@ msgid ""
 msgstr ""
 "Ordenadas pela prioridade declarada e data-alvo. A prioridade não dispensa "
 "aprovação nem requisitos de entrega."
-
-msgid "Overdue"
-msgstr "Atrasado"
 
 msgid "No open improvement cycles."
 msgstr "Nenhum ciclo de melhoria aberto."
@@ -21539,7 +21539,7 @@ msgstr "Recolher tudo"
 msgid "Collapse %(value0)s"
 msgstr "Recolher %(value0)s"
 
-msgid "Task table"
+msgid "Task board"
 msgstr "Quadro de tarefas"
 
 msgid ""
@@ -21551,10 +21551,10 @@ msgstr ""
 msgid "Compact cards"
 msgstr "Cartões compactos"
 
-msgid "Expand Frame"
+msgid "Expand board"
 msgstr "Expandir quadro"
 
-msgid "Kanban Table"
+msgid "Kanban board"
 msgstr "Quadro Kanban"
 
 #, python-format
@@ -21579,7 +21579,7 @@ msgstr "início"
 msgid "conclusion"
 msgstr "conclusão"
 
-msgid "Related trends"
+msgid "Related pending items"
 msgstr "Pendências relacionadas"
 
 msgid "· Prevents"
@@ -21647,13 +21647,13 @@ msgstr "Carregar mais"
 msgid "Previous tasks"
 msgstr "Tarefas anteriores"
 
-msgid "Justify drive"
+msgid "Justify move"
 msgstr "Justificar movimentação"
 
 msgid "Reason for moving"
 msgstr "Motivo da movimentação"
 
-msgid "Confirm drive"
+msgid "Confirm move"
 msgstr "Confirmar movimentação"
 
 msgid "Portfolio configuration pending"
@@ -23015,7 +23015,7 @@ msgstr "RTO/RPO"
 msgid "No registered plans."
 msgstr "Nenhum plano cadastrado."
 
-msgid "Pendencies of the record:"
+msgid "Pending items in the record:"
 msgstr "Pendências do registro:"
 
 msgid "Balance available"
@@ -23991,8 +23991,8 @@ msgid "Create tasks in the project or in"
 msgstr "Crie as tarefas no projeto ou em"
 
 msgid ""
-". Inform a responsible person or the function required to make the job "
-"available in a queue."
+". Inform an owner or the role required to make the work available in a task "
+"pool."
 msgstr ""
 ". Informe um responsável ou a função requerida para disponibilizar o "
 "trabalho em fila de tarefas."
@@ -24035,7 +24035,7 @@ msgstr "para concluir o fluxo no módulo responsável."
 
 msgid ""
 "Check the remaining tasks before closing the project. When necessary and "
-"allowed, return to the queue, reassign or reopen the work with justification."
+"allowed, return work to the pool, reassign or reopen it with justification."
 msgstr ""
 "Confira as tarefas restantes antes de encerrar o projeto. Quando necessário "
 "e permitido, devolva à fila, reatribua ou reabra o trabalho com "
@@ -24835,13 +24835,13 @@ msgstr ""
 "Master atua na adoção e efetividade do Scrum; líder técnico orienta o "
 "trabalho técnico. Esses papéis não são equivalentes."
 
-msgid "role, permission and task queue"
+msgid "role, permission and task pool"
 msgstr "Papel, permissão e fila de tarefas"
 
 msgid ""
-"A role brings together access permissions. The task queue provides work "
-"without individual guardian for persons eligible for the required role or "
-"permission. “Assuming task” assigns the job to the person when authorized."
+"A role brings together access permissions. The task pool offers work without "
+"an individual assignee to people eligible for the required role or "
+"permission. “Claim task” assigns the work to the person when authorized."
 msgstr ""
 "Um papel reúne permissões de acesso. A fila de tarefas disponibiliza "
 "trabalho sem responsável individual para pessoas elegíveis pelo papel ou "
@@ -24906,7 +24906,7 @@ msgstr ""
 "GLPI é o sistema integrado de gestão de serviços e ativos. CI é um item de "
 "configuração, como um componente do inventário."
 
-msgid "To-do queue"
+msgid "Task pool"
 msgstr "Fila de tarefas"
 
 msgid ""
@@ -25690,7 +25690,7 @@ msgstr ""
 "Consulte os períodos em Acompanhamento e a situação editorial em Histórico e "
 "publicação."
 
-msgid "Pendencies by person responsible"
+msgid "Pending items by owner"
 msgstr "Pendências por responsável"
 
 msgid "Open monitoring"
@@ -26139,7 +26139,7 @@ msgstr ""
 "A atribuição voluntária permanece desabilitada até autorização explícita por "
 "escopo e função."
 
-msgid "Filter job queue policies"
+msgid "Filter task pool policies"
 msgstr "Filtrar políticas de filas de tarefas"
 
 msgid "Unit, role or permission"
@@ -26745,9 +26745,6 @@ msgstr "Adicionar entrega existente"
 
 msgid "Backlog View"
 msgstr "Visualização do backlog"
-
-msgid "Kanban board"
-msgstr "Quadro Kanban"
 
 msgid ""
 "Prioritise the demands using Up and Down. Finishing an item requires an "
@@ -27847,13 +27844,13 @@ msgstr "Motivo da espera"
 msgid "Confirm Wait"
 msgstr "Confirmar espera"
 
-msgid "Lock down the execution of this task?"
-msgstr "Bloquear a execução desta tarefa?"
+msgid "Block this task?"
+msgstr "Bloquear esta tarefa?"
 
-msgid "Confirm lock"
+msgid "Confirm block"
 msgstr "Confirmar bloqueio"
 
-msgid "Return to queue"
+msgid "Return to pool"
 msgstr "Devolver à fila"
 
 msgid "Reason for the return"
@@ -27922,9 +27919,7 @@ msgstr "Comentar"
 msgid "No events."
 msgstr "Sem eventos."
 
-msgid ""
-"Personal responsibilities, queues of tasks and synchronized tasks of the "
-"platform."
+msgid "Personal responsibilities, task pools and synchronized platform tasks."
 msgstr ""
 "Responsabilidades pessoais, filas de tarefas e tarefas sincronizadas da "
 "plataforma."
@@ -27935,17 +27930,17 @@ msgstr "Indicadores de tarefas"
 msgid "Open tasks available to you"
 msgstr "Tarefas abertas disponíveis para você"
 
-msgid "To-do preview"
+msgid "Task view"
 msgstr "Visualização de tarefas"
 
-msgid "To-do boxes"
+msgid "Task inboxes"
 msgstr "Caixas de tarefas"
 
 msgid "Mine"
 msgstr "Minhas"
 
-msgid "Available queues"
-msgstr "Filas disponíveis"
+msgid "Task pools"
+msgstr "Filas de tarefas"
 
 msgid "Managed by me"
 msgstr "Sob minha gestão"
@@ -28899,7 +28894,7 @@ msgstr "Você não pode atribuir esta tarefa."
 msgid "This task does not allow you to change responsible."
 msgstr "Esta tarefa não permite alterar responsável."
 
-msgid "Please state the justification for returning to the queue."
+msgid "Please state the justification for returning the task to the pool."
 msgstr "Informe a justificativa da devolução à fila."
 
 #, python-brace-format
@@ -29176,12 +29171,9 @@ msgid "Self claim enabled"
 msgstr "Auto- reivindicação habilitada"
 
 msgid "Task pool policy"
-msgstr "Política do grupo de trabalho"
+msgstr "Política de fila de tarefas"
 
-msgid "Task pool policies"
-msgstr "Políticas de conjunto de tarefas"
-
-msgid "The role of the queue must be active."
+msgid "The task pool role must be active."
 msgstr "O papel da fila deve estar ativo."
 
 msgid "Task checklist item"
@@ -29901,8 +29893,9 @@ msgstr ""
 msgid "Resumption would invalidate a successor already initiated or completed."
 msgstr "O reinício invalidaria uma sucessora já iniciada ou concluída."
 
-msgid "The situation of the grouper is calculated by the daughter tasks."
-msgstr "A situação do agrupador é calculada pelas tarefas filhas."
+msgid "The status of a parent task is calculated from its subtasks."
+msgstr ""
+"A situação da tarefa agrupadora é calculada a partir de suas subtarefas."
 
 msgid "conclusion (including starting requirements)"
 msgstr "conclusão (incluindo requisitos de início)"
@@ -30642,7 +30635,7 @@ msgstr "Dados da tarefa atualizados."
 msgid "Unable to assign completed task."
 msgstr "Não é possível atribuir tarefa encerrada."
 
-msgid "Use the action of returning to the queue and inform the justification."
+msgid "Use the return-to-pool action and state the justification."
 msgstr "Use a ação de devolução à fila e informe a justificativa."
 
 #, python-brace-format
@@ -30661,22 +30654,22 @@ msgstr "Você não pode assumir esta tarefa."
 msgid "You do not have the required function."
 msgstr "Você não possui a função requerida."
 
-msgid "Task claimed from the queue."
+msgid "Task claimed from the pool."
 msgstr "Tarefa assumida da fila."
 
 msgid "Please state the justification for the return."
 msgstr "Informe a justificativa da devolução."
 
-msgid "Completed tasks cannot return to the queue."
+msgid "Completed tasks cannot return to the pool."
 msgstr "Tarefa encerrada não pode voltar à fila."
 
-msgid "This task has no registered task queue function."
+msgid "This task has no task pool role registered."
 msgstr "Esta tarefa não possui função de fila de tarefas registrada."
 
 msgid "You can't return this task."
 msgstr "Você não pode devolver esta tarefa."
 
-msgid "Task returned to the queue."
+msgid "Task returned to the pool."
 msgstr "Tarefa devolvida à fila."
 
 msgid ""
@@ -30804,7 +30797,7 @@ msgstr "Este anexo é evidência de um check-in e deve ser preservado."
 msgid "Annex withdrawn: {value0}"
 msgstr "Anexo retirado: {value0}"
 
-msgid "You cannot configure task queues in this scope."
+msgid "You cannot configure task pools in this scope."
 msgstr "Você não pode configurar filas de tarefas neste escopo."
 
 msgid "Select a role or a permission."
@@ -30846,7 +30839,7 @@ msgstr "O evento operacional não pôde ser sincronizado com a lista de tarefas.
 msgid "The role is required by open tasks and cannot be disabled."
 msgstr "O papel é requerido por tarefas abertas e não pode ser desativado."
 
-msgid "role sets up a to-do queue and cannot be disabled."
+msgid "role sets up a task pool and cannot be disabled."
 msgstr "O papel configura uma fila de tarefas e não pode ser desativado."
 
 msgid "The role supports the last eligible person for an open task."
@@ -30856,7 +30849,8 @@ msgid "The role supports the participation of an open project user."
 msgstr "O papel sustenta a participação de um usuário em projeto aberto."
 
 msgid ""
-"The role is the last that grants permission used by an open queue or task."
+"The role is the last one granting a permission used by an open task pool or "
+"task."
 msgstr ""
 "O papel é o último que concede permissão usada por uma fila ou tarefa aberta."
 
@@ -30870,7 +30864,7 @@ msgstr ""
 msgid "The unit performs open tasks and cannot be disabled."
 msgstr "A unidade executa tarefas abertas e não pode ser desativada."
 
-msgid "The unit has task queue policies and cannot be disabled."
+msgid "The unit has task pool policies and cannot be disabled."
 msgstr ""
 "A unidade possui políticas de filas de tarefas e não pode ser desativada."
 
@@ -30880,7 +30874,7 @@ msgstr "Transfira a gestão dos projetos abertos antes de desativar."
 msgid "Reassign open tasks before disabling the user."
 msgstr "Reatribua as tarefas abertas antes de desativar o usuário."
 
-msgid "The user is the last eligible for an open task queue."
+msgid "The user is the last eligible person for an open task pool."
 msgstr "O usuário é o último elegível para uma fila de tarefas aberta."
 
 msgid ""
@@ -30896,7 +30890,8 @@ msgstr ""
 "A unidade executa tarefas abertas; mantenha um representante na equipe antes "
 "de remover o membro."
 
-msgid "The member is the last eligible for an open queue of the project."
+msgid ""
+"The member is the last eligible person for an open task pool of the project."
 msgstr "O membro é o último elegível para uma fila aberta do projeto."
 
 msgid "This responsibility has no executable field or reassurance reviewer."
@@ -30960,7 +30955,7 @@ msgstr ""
 msgid "Register a delivery, a work package, a task or a milestone."
 msgstr "Cadastre uma entrega, um pacote de trabalho, uma tarefa ou um marco."
 
-msgid "The task may be personal, distributed or intended for a queue of tasks."
+msgid "The task may be personal, distributed or intended for a task pool."
 msgstr ""
 "A tarefa pode ser pessoal, distribuída ou destinada a uma fila de tarefas."
 
@@ -30997,11 +30992,8 @@ msgstr "Selecione um arquivo válido."
 msgid "Annex withdrawn."
 msgstr "Anexo retirado."
 
-msgid "Task queue policy saved."
+msgid "Task pool policy saved."
 msgstr "Política de fila de tarefas salva."
-
-msgid "Task queue policy"
-msgstr "Política de fila de tarefas"
 
 msgid "Execution links updated."
 msgstr "Vínculos de execução atualizados."
@@ -31179,13 +31171,13 @@ msgstr ""
 "Para passos simples de uma tarefa, prefira o checklist. Subtarefas continuam "
 "disponíveis."
 
-msgid "Required role (to-do line)"
+msgid "Required role (task pool)"
 msgstr "Papel requerido (fila de tarefas)"
 
 msgid "None"
 msgstr "Nenhum"
 
-msgid "Required permission (to-do list)"
+msgid "Required permission (task pool)"
 msgstr "Permissão requerida (fila de tarefas)"
 
 msgid "Keep status"
@@ -31613,10 +31605,10 @@ msgstr ""
 msgid "Unable to update the board. Reload the page."
 msgstr "Não foi possível atualizar o quadro. Recarregue a página."
 
-msgid "Saving drive..."
+msgid "Saving move..."
 msgstr "Salvando movimentação…"
 
-msgid "Unable to confirm drive. Update frame before trying again."
+msgid "Unable to confirm the move. Refresh the board before trying again."
 msgstr ""
 "Não foi possível confirmar a movimentação. Atualize o quadro antes de tentar "
 "novamente."
@@ -31624,10 +31616,10 @@ msgstr ""
 msgid "Could not move card."
 msgstr "Não foi possível mover o cartão."
 
-msgid "Connection failure. Update the frame before trying again."
+msgid "Connection failure. Refresh the board before trying again."
 msgstr "Falha de conexão. Atualize o quadro antes de tentar novamente."
 
-msgid "Frame updated."
+msgid "Board updated."
 msgstr "Quadro atualizado."
 
 msgid "Movement unavailable for this situation."
