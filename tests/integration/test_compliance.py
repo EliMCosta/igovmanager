@@ -1333,6 +1333,36 @@ def test_reassigned_finding_moves_its_pending_disposition_task(catalog_factory, 
     assert task.assignee == replacement and not task.is_terminal
 
 
+@pytest.mark.django_db
+def test_edited_finding_owner_moves_its_pending_disposition_task(catalog_factory, user_factory, client):
+    from work.models import Task
+
+    assessment, _executor, reviewer = _submitted_assessment(catalog_factory, user_factory, "EDITA-ACH")
+    approve_assessment(assessment, reviewer)
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    disposition = FindingDisposition.objects.get(finding=finding)
+    task = Task.objects.get(source_key=f"compliance.findingdisposition:{disposition.pk}:grc-pending")
+    form_owner, api_owner = (user_factory(role=Role.GOVERNANCE_MANAGER) for _ in range(2))
+    client.force_login(reviewer)
+
+    response = client.post(
+        reverse("compliance:finding-edit", args=[finding.pk]),
+        {"severity": finding.severity, "owner": str(form_owner.pk)},
+    )
+    assert response.status_code == 302
+    task.refresh_from_db()
+    assert task.assignee == form_owner
+
+    response = client.patch(
+        f"/api/v1/management/compliance/findings/{finding.pk}/",
+        {"owner": str(api_owner.pk)},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    task.refresh_from_db()
+    assert task.assignee == api_owner and not task.is_terminal
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 def test_assessment_submission_and_project_creation_use_consistent_locks(catalog_factory, user_factory):

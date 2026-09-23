@@ -129,6 +129,7 @@ from compliance.services.diligences import (
     send_diligence_response,
     submit_diligence_response,
 )
+from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import (
     create_action_evidence,
     create_evidence,
@@ -2801,7 +2802,9 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     form = FindingForm(request.POST or None, instance=finding, program=finding.program)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
+            refresh_pending(form.instance)
         messages.success(request, gettext("Responsible and deadlines of the updated finding."))
         return redirect("compliance:finding-detail", pk=finding.pk)
     return render(

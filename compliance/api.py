@@ -119,6 +119,7 @@ from compliance.services.diligences import (
     send_diligence_response,
     submit_diligence_response,
 )
+from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import create_action_evidence, create_evidence, delete_evidence
 from compliance.services.findings import (
     create_external_audit_report,
@@ -1272,6 +1273,7 @@ class FindingViewSet(
                 serializer.instance = set_finding_risks(item, self.request.user, risks)
             except DjangoValidationError as exc:
                 _translate_validation(exc)
+        refresh_pending(serializer.instance)
 
     @action(detail=True, methods=["post"])
     def respond(self, request, pk=None):
