@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
@@ -19,7 +21,9 @@ from governance.models import (
     ICTPlanKind,
     ICTPlanRevisionState,
     PlanningBudgetItem,
+    PlanningMilestone,
     PlanningMode,
+    PlanningMonitoringPeriod,
     PlanningNeed,
     PlanningNeedAlignment,
     PlanningNeedCampaign,
@@ -32,6 +36,7 @@ from governance.services.planning import (
     ensure_need_alignment_editor,
     ensure_need_campaign_collecting,
     plan_content_issues,
+    schedule_planning_alerts,
     set_need_disposition,
     submit_need,
     submit_plan_revision,
@@ -50,6 +55,7 @@ from tests.support.planning_workspace import _grant_work_management as _grant_wo
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
 from work.models import PlanningActionProjectLink, Task
 from work.planning import create_linked_project, link_project
+from work.reconciliation import reconcile_responsibilities
 
 planning_case = _fixture_planning_case
 
@@ -1099,3 +1105,52 @@ def test_appraisal_assigns_the_recorder_and_notifies_the_final_recorder(planning
         recipient=final_chair,
         dedup_key__startswith=f"planning-plan-stage:{revision.pk}:REVIEW:{final_chair.pk}:",
     ).exists()
+
+
+@pytest.mark.django_db
+def test_open_monitoring_period_becomes_a_dated_task_only_near_its_end(planning_case):
+    manager, _, _, _, _, revision, _ = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    revision.refresh_from_db()
+    today = timezone.localdate()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=30),
+        due_date=today + timedelta(days=45),
+    )
+
+    def open_task():
+        assert reconcile_responsibilities({manager.pk})["failures"] == 0
+        tasks = Task.objects.filter(source_object_id=str(period.pk))
+        return tasks.exclude(status__in=["DONE", "CANCELLED"]).first()
+
+    assert open_task() is None
+    type(period).objects.filter(pk=period.pk).update(
+        period_end=today + timedelta(days=10), due_date=today + timedelta(days=25)
+    )
+    # The task carries the period's deadline, so work.deadline_alerts sends D-3/DUE/D+1.
+    assert open_task().due_date == today + timedelta(days=25)
+
+
+@pytest.mark.django_db
+def test_overdue_action_and_milestone_alert_once_across_daily_runs(planning_case, monkeypatch):
+    manager, _, _, _, _, revision, action = planning_case
+    milestone = PlanningMilestone.objects.create(
+        plan_revision=revision,
+        action=action,
+        title="Contratação concluída",
+        due_date=action.planned_start,
+        acceptance_criteria="Contrato assinado.",
+    )
+    today = timezone.localdate()
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    type(action).objects.filter(pk=action.pk).update(planned_end=today - timedelta(days=1))
+    PlanningMilestone.objects.filter(pk=milestone.pk).update(due_date=today - timedelta(days=2))
+
+    schedule_planning_alerts()
+    monkeypatch.setattr(timezone, "localdate", lambda *args, **kwargs: today + timedelta(days=1))
+    schedule_planning_alerts()
+
+    for prefix in (f"planning-action-overdue:{action.pk}:", f"planning-milestone-overdue:{milestone.pk}:"):
+        assert Notification.objects.filter(recipient=manager, dedup_key__startswith=prefix).count() == 1

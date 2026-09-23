@@ -95,6 +95,8 @@ from governance.services.objectives import objective_catalog
 from governance.services.publication import publications_for_units
 
 PERSONAL_TASK_DOMAIN_LABELS = dict(PERSONAL_TASK_DOMAINS)
+# An open monitoring period becomes a task this many days before it ends.
+MONITORING_TASK_LEAD_DAYS = 15
 
 
 def _dashboard_objectives(user, selected_unit=None) -> list[ICTStrategicObjective]:
@@ -939,11 +941,11 @@ def _workflow_task_candidates(
             urgency=urgency,
         )
     periods = periods.filter(
-        state__in=[
-            PlanningMonitoringState.OPEN,
-            PlanningMonitoringState.REVIEW,
-            PlanningMonitoringState.RETURNED,
-        ]
+        Q(state__in=[PlanningMonitoringState.REVIEW, PlanningMonitoringState.RETURNED])
+        | Q(
+            state=PlanningMonitoringState.OPEN,
+            period_end__lte=timezone.localdate() + timedelta(days=MONITORING_TASK_LEAD_DAYS),
+        )
     )
     for item in periods:
         if item.state == PlanningMonitoringState.REVIEW:
@@ -968,6 +970,7 @@ def _workflow_task_candidates(
             url=reverse("management:planning-monitoring-detail", args=[item.pk]),
             group=group,
             urgency=urgency,
+            due_date=item.due_date if item.state == PlanningMonitoringState.OPEN else None,
         )
     for item in needs.filter(state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]):
         if item.state == PlanningNeedState.DRAFT and (

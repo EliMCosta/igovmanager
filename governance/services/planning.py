@@ -4729,7 +4729,7 @@ def schedule_planning_alerts() -> dict[str, int]:
             continue
         notify(
             action.owner,
-            key=f"planning-action-overdue:{action.pk}:{today}",
+            key=f"planning-action-overdue:{action.pk}:{action.planned_end}",
             title=format_lazy(gettext_lazy("Planned action expired: {value0}"), value0=f"{action.code}"),
             message=action.title,
             link=_planning_cycle_link(action.plan_revision.plan.cycle_id, "execution"),
@@ -4753,7 +4753,7 @@ def schedule_planning_alerts() -> dict[str, int]:
             continue
         notify(
             milestone.action.owner,
-            key=f"planning-milestone-overdue:{milestone.pk}:{today}",
+            key=f"planning-milestone-overdue:{milestone.pk}:{milestone.due_date}",
             title=format_lazy(
                 gettext_lazy("Planning milestone overdue: {value0}"), value0=f"{milestone.action.code}"
             ),
