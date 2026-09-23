@@ -305,7 +305,7 @@ def performance_rows(report):
     for finding in findings:
         historical_missing = finding.updated_at.date() > report.as_of
         yield {
-            "type": gettext("Found"),
+            "type": gettext("Finding"),
             "id": str(finding.pk),
             "event": finding.title if not historical_missing else gettext("Not enough history"),
             "owner": str(finding.owner) if not historical_missing else gettext("Not enough history"),

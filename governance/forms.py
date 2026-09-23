@@ -179,7 +179,7 @@ FIELD_LABELS = {
     "exercise_type": gettext_lazy("Type of exercise"),
     "external_reference": gettext_lazy("Change reference"),
     "file": gettext_lazy("CSV File"),
-    "findings": gettext_lazy("Found"),
+    "findings": gettext_lazy("Findings"),
     "first_name": gettext_lazy("Name"),
     "fiscal_year": gettext_lazy("Financial year"),
     "frequency": gettext_lazy("Frequency"),

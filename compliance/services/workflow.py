@@ -205,7 +205,7 @@ def start_campaign(
             key=f"compliance-assigned:{assessment.pk}",
             title=format_lazy(gettext_lazy("Assigned assessment: {value0}"), value0=f"{item.control.code}"),
             message=format_lazy(
-                gettext_lazy("The {value0} campaign wins at {value1}."),
+                gettext_lazy("The {value0} campaign is due on {value1}."),
                 value0=f"{campaign.name}",
                 value1=localized_date(due_date),
             ),
@@ -382,7 +382,7 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
         and not assessment.evidence.exists()
     ):
-        issues.append(gettext("Result according to or partial requires at least one evidence."))
+        issues.append(gettext("A compliant or partial result requires at least one piece of evidence."))
     if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
         issues.append(gettext("Result not applicable requires justification."))
     if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
@@ -391,7 +391,7 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         assessment.result == ConformityResult.CONFORMS
         and assessment.test_runs.exclude(result=TestResult.PASS).exists()
     ):
-        issues.append(gettext("Result as required that all tests have passed."))
+        issues.append(gettext("A compliant result requires all tests to have passed."))
 
     if (
         assessment.test_runs.exclude(result__in=TestResult.values)
@@ -551,11 +551,11 @@ def approve_assessment(
         ):
             raise ValidationError(
                 gettext(
-                    "The referral requires permission to coordinate findings and a disability assessment."
+                    "The referral requires permission to coordinate findings and an assessment with deficiencies."
                 )
             )
         if finding_details and set(finding_details) - {"severity", "remediation_due_date"}:
-            raise ValidationError(gettext("Invalid fields to forward the find."))
+            raise ValidationError(gettext("Invalid fields to forward the finding."))
     now = timezone.now()
     validate_assessment_result(assessment)
     assessment.state = AssessmentState.APPROVED
@@ -1004,11 +1004,11 @@ def schedule_compliance_work() -> dict:
             title=(gettext("Delayed Action") if overdue else gettext("Time limit for next action"))
             + f": {action.finding.source_label}",
             message=(
-                gettext("Action {value0} won in {value1}.").format(
+                gettext("Action {value0} became overdue on {value1}.").format(
                     value0=f"{action.title}", value1=localized_date(action.due_date)
                 )
                 if overdue
-                else gettext("Action {value0} wins at {value1}.").format(
+                else gettext("Action {value0} is due on {value1}.").format(
                     value0=f"{action.title}", value1=localized_date(action.due_date)
                 )
             ),

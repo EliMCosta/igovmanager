@@ -370,7 +370,7 @@ msgstr "Informe exatamente um arquivo ou um link."
 msgid "Remarks of the review"
 msgstr "Observações da revisão"
 
-msgid "Severity of the Find"
+msgid "Finding severity"
 msgstr "Severidade do achado"
 
 msgid "Set later"
@@ -379,7 +379,7 @@ msgstr "Definir depois"
 msgid "Deadline for action"
 msgstr "Prazo das providências"
 
-msgid "Registering the First Provision"
+msgid "Register the first action"
 msgstr "Cadastrar a primeira providência"
 
 msgid "Action"
@@ -392,8 +392,8 @@ msgid "Executor of action"
 msgstr "Executor da providência"
 
 msgid ""
-"The referral requires permission to coordinate findings and a disability "
-"assessment."
+"The referral requires permission to coordinate findings and an assessment "
+"with deficiencies."
 msgstr ""
 "O encaminhamento exige permissão para coordenar achados e uma avaliação com "
 "deficiência."
@@ -471,7 +471,7 @@ msgid "The new deadline shall be after the current deadline."
 msgstr "O novo prazo deve ser posterior ao prazo vigente."
 
 msgid "Finding"
-msgstr "Encontrando"
+msgstr "Achado"
 
 msgid "Response and remediation"
 msgstr "Resposta e correção"
@@ -479,7 +479,7 @@ msgstr "Resposta e correção"
 msgid "Reference of finding in the report"
 msgstr "Referência do achado no relatório"
 
-msgid "Original Find Text"
+msgid "Original finding text"
 msgstr "Texto original do achado"
 
 msgid "Audit recommendation"
@@ -1110,7 +1110,7 @@ msgid "Returned"
 msgstr "Devolvida"
 
 msgid "Compliant"
-msgstr "Complacente"
+msgstr "Conforme"
 
 msgid "Partially compliant"
 msgstr "Parcialmente conforme"
@@ -1203,7 +1203,7 @@ msgid "File"
 msgstr "Arquivo"
 
 msgid "Finding action"
-msgstr "Encontrar a acção"
+msgstr "Providência do achado"
 
 msgid "CSV File"
 msgstr "Arquivo CSV"
@@ -1431,7 +1431,7 @@ msgstr "Artefactos de auditoria externa"
 msgid "Industrious documents are immutable."
 msgstr "Documentos de diligência são imutáveis."
 
-msgid "Disciplinary documents cannot be excluded."
+msgid "Diligence documents cannot be deleted."
 msgstr "Documentos de diligência não podem ser excluídos."
 
 msgid "Sent"
@@ -1488,7 +1488,7 @@ msgstr "Extensões da auditoria externa"
 msgid "The original extension request is unchangeable."
 msgstr "A solicitação original de prorrogação é imutável."
 
-msgid "Decided prorogations are immutable."
+msgid "Decided extensions are immutable."
 msgstr "Prorrogações decididas são imutáveis."
 
 msgid "The extension history cannot be deleted."
@@ -1557,7 +1557,7 @@ msgstr "Verificação da conformidade"
 msgid "Compliance findings"
 msgstr "Resultados de conformidade"
 
-msgid "Report exactly one source for the find."
+msgid "Report exactly one source for the finding."
 msgstr "Informe exatamente uma origem para o achado."
 
 msgid "Response time only applies to the finding of an external report."
@@ -1569,7 +1569,7 @@ msgstr "O relatório deve pertencer ao mesmo programa."
 msgid "Report the reference to the finding in the report."
 msgstr "Informe a referência do achado no relatório."
 
-msgid "Report the deadline for the find."
+msgid "Report the response deadline for the finding."
 msgstr "Informe o prazo de resposta do achado."
 
 msgid "The deadline for reply shall not precede receipt of the report."
@@ -1586,8 +1586,7 @@ msgid ""
 "program."
 msgstr "O responsável pelo achado não atua no escopo do programa."
 
-msgid ""
-"The date of the finding cannot precede the deadline of an existing provision."
+msgid "The finding deadline cannot precede the deadline of an existing action."
 msgstr ""
 "O prazo do achado não pode anteceder o prazo de uma providência existente."
 
@@ -1613,7 +1612,7 @@ msgid "Completed by"
 msgstr "Concluído por"
 
 msgid "Finding actions"
-msgstr "Encontrando ações"
+msgstr "Providências do achado"
 
 msgid "The person responsible for the action must be active."
 msgstr "O responsável pela providência deve estar ativo."
@@ -1633,7 +1632,7 @@ msgid "Finding response"
 msgstr "A procura de resposta"
 
 msgid "Finding responses"
-msgstr "Encontrando respostas"
+msgstr "Respostas do achado"
 
 msgid "Finding deadline extension"
 msgstr "Extensão do prazo de pesquisa"
@@ -1888,9 +1887,6 @@ msgstr "Inclusão direta"
 msgid "Inherited organisational baseline"
 msgstr "Linha de base organizacional herdada"
 
-msgid "According to"
-msgstr "Conforme"
-
 msgid "2nd row compliance manager"
 msgstr "Gestor de conformidade da 2ª linha"
 
@@ -2125,7 +2121,7 @@ msgstr "Somente a gestão do programa pode revisar o planejamento."
 msgid "Select a destination and justify the pending decision."
 msgstr "Selecione uma destinação e justifique a decisão pendente."
 
-msgid "Action must belong to the find."
+msgid "The action must belong to the finding."
 msgstr "A providência deve pertencer ao achado."
 
 msgid "Inform action, responsible and deadline."
@@ -2635,8 +2631,8 @@ msgstr "Registro de riscos"
 msgid "Response status"
 msgstr "Situação da resposta"
 
-msgid "Provisions"
-msgstr "Providências"
+msgid "Actions"
+msgstr "Ações"
 
 msgid "MANIFESTMENT OF EVIDENCE"
 msgstr "MANIFESTO DE EVIDÊNCIAS"
@@ -2712,7 +2708,7 @@ msgid "Assigned assessment: {value0}"
 msgstr "Avaliação atribuída: {value0}"
 
 #, python-brace-format
-msgid "The {value0} campaign wins at {value1}."
+msgid "The {value0} campaign is due on {value1}."
 msgstr "A campanha {value0} vence em {value1}."
 
 msgid "The user cannot cancel this campaign."
@@ -2749,7 +2745,7 @@ msgstr ""
 msgid "Report the overall result and current maturity."
 msgstr "Informe o resultado geral e a maturidade atual."
 
-msgid "Result according to or partial requires at least one evidence."
+msgid "A compliant or partial result requires at least one piece of evidence."
 msgstr "Resultado conforme ou parcial exige ao menos uma evidência."
 
 msgid "Result not applicable requires justification."
@@ -2758,7 +2754,7 @@ msgstr "Resultado não aplicável exige justificativa."
 msgid "Record the results of all tests before submitting."
 msgstr "Registre o resultado de todos os testes antes de submeter."
 
-msgid "Result as required that all tests have passed."
+msgid "A compliant result requires all tests to have passed."
 msgstr "Resultado conforme exige que todos os testes tenham passado."
 
 msgid "Select Pass or Fail for all tests before submitting."
@@ -2813,7 +2809,7 @@ msgstr "O executor não pode aprovar a própria avaliação."
 msgid "The user is not allowed to approve evaluations in this scope."
 msgstr "O usuário não possui permissão para aprovar avaliações neste escopo."
 
-msgid "Invalid fields to forward the find."
+msgid "Invalid fields to forward the finding."
 msgstr "Campos inválidos para encaminhar o achado."
 
 msgid ""
@@ -2924,11 +2920,11 @@ msgid "Time limit for next action"
 msgstr "Prazo de providência próximo"
 
 #, python-brace-format
-msgid "Action {value0} won in {value1}."
+msgid "Action {value0} became overdue on {value1}."
 msgstr "A providência {value0} venceu em {value1}."
 
 #, python-brace-format
-msgid "Action {value0} wins at {value1}."
+msgid "Action {value0} is due on {value1}."
 msgstr "A providência {value0} vence em {value1}."
 
 #, python-brace-format
@@ -3047,7 +3043,7 @@ msgstr "Maturidade {value0}"
 msgid "Internal finding"
 msgstr "Achado interno"
 
-msgid "External Find"
+msgid "External finding"
 msgstr "Achado externo"
 
 msgid "External Diligence"
@@ -3062,10 +3058,10 @@ msgstr "achados externos"
 msgid "external diligence"
 msgstr "diligências externas"
 
-msgid "responses of unsuccessful findings"
+msgid "responses to overdue findings"
 msgstr "respostas de achados vencidas"
 
-msgid "Provisions for past findings"
+msgid "Actions for overdue findings"
 msgstr "providências de achados vencidas"
 
 msgid "expired diligences"
@@ -3080,7 +3076,7 @@ msgstr "Todos os achados"
 msgid "Achieved finding response"
 msgstr "Resposta de achado vencida"
 
-msgid "Action of an unsuccessful finding"
+msgid "Action of an overdue finding"
 msgstr "Providência de achado vencida"
 
 msgid "Overdue audit requests"
@@ -3383,13 +3379,13 @@ msgstr "Todas as severidades"
 msgid "Responsible and deadlines of the updated finding."
 msgstr "Responsável e prazos do achado atualizados."
 
-msgid "Triar found and set deadlines"
+msgid "Triage the finding and set deadlines"
 msgstr "Triar achado e definir prazos"
 
-msgid "Found sent to the central risk registry."
+msgid "Finding sent to the central risk register."
 msgstr "Achado encaminhado ao registro central de riscos."
 
-msgid "Action added to the find."
+msgid "Action added to the finding."
 msgstr "Providência adicionada ao achado."
 
 msgid "Add action"
@@ -5252,9 +5248,6 @@ msgstr "Novo achado"
 msgid "Report"
 msgstr "Relatório"
 
-msgid "Found"
-msgstr "Achado"
-
 msgid "Edit finding"
 msgstr "Editar achado"
 
@@ -6919,6 +6912,9 @@ msgstr "Tipo de exercício"
 
 msgid "Change reference"
 msgstr "Referência da mudança"
+
+msgid "Findings"
+msgstr "Achados"
 
 msgid "Financial year"
 msgstr "Exercício"
@@ -12257,6 +12253,12 @@ msgstr "Sucesso"
 msgid "Partial"
 msgstr "Parcial"
 
+msgid "Responsible for the financial year"
+msgstr "Responsável pelo exercício"
+
+msgid "Found"
+msgstr "Achado"
+
 msgid "Continuity exercise"
 msgstr "Exercício de continuidade"
 
@@ -13611,9 +13613,6 @@ msgstr "Políticas aprovadas são imutáveis; crie outra revisão."
 
 msgid "Review deadline"
 msgstr "Prazo de revisão"
-
-msgid "Findings"
-msgstr "Resultados"
 
 msgid "Verification evidence"
 msgstr "Evidência de verificação"
@@ -16637,9 +16636,6 @@ msgstr "Compromissos de controles e continuidade"
 msgid "Targets"
 msgstr "Metas"
 
-msgid "Actions"
-msgstr "Ações"
-
 msgid "Milestones"
 msgstr "Micronia"
 
@@ -18527,9 +18523,9 @@ msgid "Test results"
 msgstr "Resultados dos testes"
 
 msgid ""
-"Select Pass or Fail in each test performed. A failure requires a link with "
-"risks before submission. The Control Owner will receive the find for science "
-"and solution."
+"Select Pass or Fail in each test performed. A failure requires a link to "
+"risks before submission. The control owner will receive the finding for "
+"acknowledgment and resolution."
 msgstr ""
 "Selecione Passar ou Falhar em cada teste realizado. Uma falha exige vínculo "
 "com riscos antes da submissão. O Dono do controle receberá o achado para "
@@ -19106,7 +19102,7 @@ msgstr "Este é o inventário de evidências."
 
 msgid ""
 "New files and links are attached within a draft evaluation; evidence of "
-"provisions are attached within the respective find."
+"actions is attached within the respective finding."
 msgstr ""
 "Novos arquivos e links são anexados dentro de uma avaliação em rascunho; "
 "evidências de providências são anexadas dentro do respectivo achado."
@@ -19197,7 +19193,7 @@ msgstr "Nenhum documento registrado."
 msgid "Register Document"
 msgstr "Registrar documento"
 
-msgid "Prorogations"
+msgid "Extensions"
 msgstr "Prorrogações"
 
 msgid "Decision:"
@@ -19326,7 +19322,7 @@ msgstr "· emitido em"
 msgid "· received at"
 msgstr "· recebido em"
 
-msgid "Register found"
+msgid "Register finding"
 msgstr "Registrar achado"
 
 msgid "Original download"
@@ -19529,7 +19525,7 @@ msgstr "Data da validação anterior"
 msgid "Registered external manifestation"
 msgstr "Manifestação externa registrada"
 
-msgid "Findings, Answers and Provisions"
+msgid "Findings, responses and actions"
 msgstr "Achados, respostas e providências"
 
 msgid ""
@@ -19560,7 +19556,7 @@ msgstr ""
 "Constatações individualizadas a partir dos relatórios recebidos de "
 "auditorias externas."
 
-msgid "Register external find"
+msgid "Register external finding"
 msgstr "Registrar achado externo"
 
 msgid "Choose the audit report that originated the finding."
@@ -19651,9 +19647,6 @@ msgstr "Nenhuma responsabilidade atribuída."
 
 msgid "Add Responsibility"
 msgstr "Adicionar responsabilidade"
-
-msgid "Organisational programme"
-msgstr "Programa organizacional"
 
 msgid "Adopt revision"
 msgstr "Adotar revisão"
@@ -20068,7 +20061,7 @@ msgstr "Arquitetura pretendida e transição"
 msgid "Recorded external deliberations"
 msgstr "Deliberações externas registradas"
 
-msgid "Back to find"
+msgid "Back to finding"
 msgstr "Voltar ao achado"
 
 msgid "Action:"
@@ -24426,9 +24419,9 @@ msgstr ""
 "recebimento de uma auditoria externa independe de planejamento prévio."
 
 msgid ""
-"Open the find or diligence, check deadline and responsible and register "
-"documents and compliance arrangements. Create or link the risks exposed by "
-"the finding in the central risk record."
+"Open the finding or diligence, check the deadline and owner, and register "
+"documents and compliance actions. Create or link the risks exposed by the "
+"finding in the central risk register."
 msgstr ""
 "Abra o achado ou a diligência, confira prazo e responsável e registre "
 "documentos e providências de conformidade. Crie ou vincule os riscos "

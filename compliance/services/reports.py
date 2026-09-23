@@ -264,7 +264,7 @@ def _csv_content(snapshot: dict) -> bytes:
             gettext("Time limit for reply"),
             gettext("Response status"),
             gettext("Deadline for action"),
-            gettext("Provisions"),
+            gettext("Actions"),
             gettext("Linked risks"),
         ]
     )

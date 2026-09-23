@@ -529,7 +529,7 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         )
         rows.append(
             {
-                "type": gettext("Internal finding") if item.assessment_id else gettext("External Find"),
+                "type": gettext("Internal finding") if item.assessment_id else gettext("External finding"),
                 "title": item.title,
                 "reference": item.source_label,
                 "program": item.program,
@@ -587,8 +587,8 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
         "external-diligence": gettext("external diligence"),
     }
     deadline_labels = {
-        "response-overdue": gettext("responses of unsuccessful findings"),
-        "remediation-overdue": gettext("Provisions for past findings"),
+        "response-overdue": gettext("responses to overdue findings"),
+        "remediation-overdue": gettext("Actions for overdue findings"),
         "diligence-overdue": gettext("expired diligences"),
     }
     applied_filters = [
@@ -616,12 +616,12 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
             "type_choices": [
                 ("finding", gettext("All findings")),
                 ("internal-finding", gettext("Internal finding")),
-                ("external-finding", gettext("External Find")),
+                ("external-finding", gettext("External finding")),
                 ("external-diligence", gettext("External Diligence")),
             ],
             "deadline_choices": [
                 ("response-overdue", gettext("Achieved finding response")),
-                ("remediation-overdue", gettext("Action of an unsuccessful finding")),
+                ("remediation-overdue", gettext("Action of an overdue finding")),
                 ("diligence-overdue", gettext("Overdue audit requests")),
             ],
             "applied_filters": applied_filters,
@@ -2835,7 +2835,7 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
         "compliance/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Triar found and set deadlines"),
+            "title": gettext_lazy("Triage the finding and set deadlines"),
             "cancel_url": reverse("compliance:finding-detail", args=[finding.pk]),
             "finding": finding,
         },
@@ -2855,7 +2855,7 @@ def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
-            messages.success(request, gettext("Found sent to the central risk registry."))
+            messages.success(request, gettext("Finding sent to the central risk register."))
     else:
         messages.error(request, _error_message(ValidationError(form.errors.as_text())))
     return redirect("compliance:finding-detail", pk=finding.pk)
@@ -2884,7 +2884,7 @@ def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Action added to the find."))
+            messages.success(request, gettext("Action added to the finding."))
             return redirect("compliance:finding-detail", pk=finding.pk)
     return render(
         request,

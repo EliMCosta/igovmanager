@@ -77,7 +77,7 @@
               {% else %}
                 <details><summary>{% translate "See full result" %}</summary>
                   <dl class="detail-grid"><div><dt>{% translate "Owner" %}</dt><dd>{{ item.led_by.get_full_name|default:item.led_by.username }}</dd></div>
-                  <div class="detail-field-wide"><dt>{% translate "Found" %}</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
+                  <div class="detail-field-wide"><dt>{% translate "Findings" %}</dt><dd class="preline">{{ item.findings|default:"—" }}</dd></div>
                   <div class="detail-field-wide"><dt>{% translate "Remedial actions" %}</dt><dd class="preline">{{ item.corrective_actions|default:"—" }}</dd></div>
                   <div><dt>{% translate "Time limit for shares" %}</dt><dd>{{ item.action_due|date:"SHORT_DATE_FORMAT"|default:"—" }}</dd></div></dl>
                 </details>{% if item.closed_at %}<small class="block">{% translate "Closed at" %} {{ item.closed_at|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}

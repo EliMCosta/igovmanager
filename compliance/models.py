@@ -1862,7 +1862,7 @@ class ExternalAuditDiligenceArtifact(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        raise ValidationError(gettext("Disciplinary documents cannot be excluded."))
+        raise ValidationError(gettext("Diligence documents cannot be deleted."))
 
 
 class DiligenceResponseStatus(models.TextChoices):
@@ -2016,7 +2016,7 @@ class ExternalAuditDiligenceExtension(TimeStampedUUIDModel):
             ):
                 raise ValidationError(gettext("The original extension request is unchangeable."))
             if previous and previous.status != DiligenceExtensionStatus.REQUESTED:
-                raise ValidationError(gettext("Decided prorogations are immutable."))
+                raise ValidationError(gettext("Decided extensions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
@@ -2222,7 +2222,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         if bool(self.assessment_id) == bool(self.external_report_id):
-            raise ValidationError(gettext("Report exactly one source for the find."))
+            raise ValidationError(gettext("Report exactly one source for the finding."))
         if self.assessment_id:
             if self.assessment.campaign.program_id != self.program_id:
                 raise ValidationError(
@@ -2246,7 +2246,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                     {"reference": gettext("Report the reference to the finding in the report.")}
                 )
             if not self.response_due_date:
-                raise ValidationError({"response_due_date": gettext("Report the deadline for the find.")})
+                raise ValidationError({"response_due_date": gettext("Report the response deadline for the finding.")})
             if self.response_due_date and self.response_due_date < self.external_report.received_on:
                 raise ValidationError(
                     {
@@ -2286,7 +2286,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
                 {
                     "remediation_due_date": (
                         gettext(
-                            "The date of the finding cannot precede the deadline of an existing provision."
+                            "The finding deadline cannot precede the deadline of an existing action."
                         )
                     )
                 }
@@ -2593,7 +2593,7 @@ class FindingDeadlineExtension(TimeStampedUUIDModel):
             ):
                 raise ValidationError(gettext("The original extension request is unchangeable."))
             if previous and previous.status != DeadlineExtensionStatus.REQUESTED:
-                raise ValidationError(gettext("Decided prorogations are immutable."))
+                raise ValidationError(gettext("Decided extensions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):

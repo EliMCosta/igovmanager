@@ -630,7 +630,7 @@ class ReviewForm(forms.Form):
 
 class AssessmentReviewForm(ReviewForm):
     severity = forms.ChoiceField(
-        label=gettext_lazy("Severity of the Find"),
+        label=gettext_lazy("Finding severity"),
         choices=[("", gettext_lazy("Set later")), *FindingSeverity.choices],
         required=False,
     )
@@ -639,7 +639,7 @@ class AssessmentReviewForm(ReviewForm):
         widget=forms.DateInput(attrs={"type": "date"}),
         required=False,
     )
-    create_action = forms.BooleanField(label=gettext_lazy("Registering the First Provision"), required=False)
+    create_action = forms.BooleanField(label=gettext_lazy("Register the first action"), required=False)
     action_title = forms.CharField(label=gettext_lazy("Action"), max_length=240, required=False)
     action_description = forms.CharField(
         label=gettext_lazy("Description of correction"),
@@ -683,7 +683,7 @@ class AssessmentReviewForm(ReviewForm):
         ):
             raise ValidationError(
                 gettext(
-                    "The referral requires permission to coordinate findings and a disability assessment."
+                    "The referral requires permission to coordinate findings and an assessment with deficiencies."
                 )
             )
         if not data.get("create_action") and any(
@@ -918,7 +918,7 @@ class ExternalFindingForm(ComplianceStyledForm):
         self.instance.program = report.program
         self.instance.external_report = report
         self.fields["reference"].label = gettext("Reference of finding in the report")
-        self.fields["description"].label = gettext("Original Find Text")
+        self.fields["description"].label = gettext("Original finding text")
         self.fields["recommendation"].label = gettext("Audit recommendation")
         self.fields["owner"].queryset = _active_users_for_program(report.program)
         self.fields["response_due_date"].label = gettext("Time limit for reply")

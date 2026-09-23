@@ -1,9 +1,9 @@
 {% extends "management/base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Found" %}{% endblock %}
+{% block title %}{% translate "Findings" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1>{% translate "Findings, Answers and Provisions" %}</h1><p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
+  <div class="page-header-main"><h1>{% translate "Findings, responses and actions" %}</h1><p class="page-header-description">{% translate "Joint management of the 1st and 2nd lines for internal findings and external reports." %}</p></div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -27,7 +27,7 @@
       <h2 class="text-lg mb-1" id="external-findings-title">{% translate "External findings" %} <span class="ui-badge ui-tone-light">{{ external_findings.paginator.count }}</span></h2>
       <p class="mb-0 text-muted">{% translate "Individual findings from reports received from external audits." %}</p>
     </div>
-    {% include "compliance/_creation_menu.html" with label=_("Register external find") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}
+    {% include "compliance/_creation_menu.html" with label=_("Register external finding") prompt=_("Choose the audit report that originated the finding.") options=creation_options only %}
   </div>
   {% include "compliance/_finding_table.html" with findings=external_findings origin_heading=_("Report · reference") empty_message=_("No external findings.") show_response_due=True active_filter=active_filter only %}
   {% include "management/_pagination.html" with page=external_findings page_parameter="external_page" %}

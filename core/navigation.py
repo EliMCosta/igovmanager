@@ -1664,7 +1664,7 @@ _route(
     "compliance",
     "finding-detail",
     "compliance-findings",
-    gettext_lazy("Found"),
+    gettext_lazy("Finding"),
     label_source="finding.title",
     context_parents=(
         BreadcrumbSpec(
@@ -1688,7 +1688,7 @@ _route(
     ),
 )
 _finding_parent = BreadcrumbSpec(
-    gettext_lazy("Found"),
+    gettext_lazy("Finding"),
     "compliance:finding-detail",
     label_source="finding.title",
     url_arg_sources=("finding.pk",),

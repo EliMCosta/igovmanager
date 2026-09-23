@@ -10,7 +10,7 @@
 
 <div class="workflow-hint" role="note">
   <strong>{% translate "This is the evidence inventory." %}</strong>
-  {% translate "New files and links are attached within a draft evaluation; evidence of provisions are attached within the respective find." %}
+  {% translate "New files and links are attached within a draft evaluation; evidence of actions is attached within the respective finding." %}
   {% if not creation_options %}{% module_link "compliance:assessment-list" %}<a href="{% url 'compliance:assessment-list' %}">{% translate "See reviews." %}</a>{% endmodule_link %}{% endif %}
 </div>
 {% include "management/_list_filters.html" %}

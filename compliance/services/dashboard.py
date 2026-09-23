@@ -230,7 +230,7 @@ def compliance_chart(posture, *, state=None) -> dict:
             "url": _filtered_url("compliance:effective-control-list", result=key),
         }
         for key, label, tone in [
-            ("CONFORME", gettext("According to"), "success"),
+            ("CONFORME", gettext("Compliant"), "success"),
             ("PARCIAL", gettext("Partially compliant"), "warning"),
             ("NAO_CONFORME", gettext("Not conforming"), "danger"),
             ("NAO_APLICAVEL", gettext("Not applicable"), "neutral"),

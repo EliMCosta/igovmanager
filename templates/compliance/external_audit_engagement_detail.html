@@ -27,7 +27,7 @@
 </section>
 <section class="panel">
   <div class="panel-heading"><h2 class="text-base">{% translate "Reports received" %}</h2>{% if can_manage and engagement.status != 'CLOSED' %}{% module_link "compliance:external-report-create" %}<a href="{% url 'compliance:external-report-create' engagement.pk %}">{% translate "Register report" %}</a>{% endmodule_link %}{% endif %}</div>
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Report" %}</th><th>{% translate "Receipt" %}</th><th>{% translate "Found" %}</th></tr></thead><tbody>
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Report" %}</th><th>{% translate "Receipt" %}</th><th>{% translate "Finding" %}</th></tr></thead><tbody>
     {% for item in engagement.reports.all %}<tr><td>{{ item.reference }}</td><td>{% module_link "compliance:external-report-detail" %}<a href="{% url 'compliance:external-report-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}</td><td>{{ item.received_on|date:"SHORT_DATE_FORMAT" }}</td><td>{{ item.findings.count }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "The future report has not yet been received." %}</td></tr>{% endfor %}
   </tbody></table></div>
 </section>

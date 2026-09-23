@@ -63,7 +63,7 @@ def decide_disposition(
         raise ValidationError(gettext("Select a destination and justify the pending decision."))
     if decision != "KEEP":
         if action and action.finding_id != finding.pk:
-            raise ValidationError(gettext("Action must belong to the find."))
+            raise ValidationError(gettext("The action must belong to the finding."))
         if not action:
             if not owner or not due_date or not title.strip():
                 raise ValidationError(gettext("Inform action, responsible and deadline."))
