@@ -453,7 +453,7 @@ class ReleaseItem(ValidatedRecord):
         Release, on_delete=models.PROTECT, related_name="items", verbose_name=gettext_lazy("Release")
     )
     version = models.ForeignKey(
-        ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("GLPI Version")
+        ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("Version")
     )
 
     class Meta:
@@ -716,7 +716,7 @@ class ReleaseEvent(ValidatedRecord):
         blank=True,
         verbose_name=gettext_lazy("Actor"),
     )
-    action = models.CharField(max_length=40, verbose_name=gettext_lazy("Plan action"))
+    action = models.CharField(max_length=40, verbose_name=gettext_lazy("Action"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
 
     class Meta:

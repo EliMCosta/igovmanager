@@ -784,7 +784,7 @@
         element.classList.toggle("is-active", id === selected);
         if (element.classList.contains("bar-wrapper")) element.setAttribute("aria-pressed", String(selectedIds.has(id)));
       }
-      if (selectedIds.size) $("[data-gantt-selection]").prepend(node("span", `${selectedIds.size} selecionada(s)`));
+      if (selectedIds.size) $("[data-gantt-selection]").prepend(node("span", interpolate(gettext("%(value0)s selected · Ctrl + click to select"), {value0: selectedIds.size}, true)));
       const container = $(".gantt-container"); if (container) { container.scrollLeft = saved.left; container.scrollTop = saved.top; }
     }
   } catch { /* View restoration is optional; editing does not depend on browser storage. */ }

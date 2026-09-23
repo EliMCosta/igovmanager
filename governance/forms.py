@@ -298,13 +298,9 @@ FIELD_LABELS = {
     "user": gettext_lazy("User"),
     "user_token": gettext_lazy("User Token"),
     "username": gettext_lazy("Username"),
-    "value": gettext_lazy("Amount"),
     "verify_tls": gettext_lazy("Validate TLS certificate"),
-    "version": gettext_lazy("GLPI Version"),
     "warning_value": gettext_lazy("Attention Limit"),
     "webhook_secret": gettext_lazy("Webhook Secret"),
-    "weight": gettext_lazy("Weight in IMR (%)"),
-    "action": gettext_lazy("Plan action"),
     "budget_item": gettext_lazy("Budget item"),
     "committed_amount": gettext_lazy("Compromised value"),
     "covered_units": gettext_lazy("Units concerned"),
@@ -332,7 +328,6 @@ FIELD_LABELS = {
     "previous_plan_results": gettext_lazy("Results of the previous plan"),
     "risk": gettext_lazy("Risk of the plan"),
     "scope": gettext_lazy("Coverage"),
-    "starts_on": gettext_lazy("Start of campaign"),
     "alignment_rationale": gettext_lazy("General justification of alignment"),
     "strategic_plan_revision": gettext_lazy("Approved revision of the IT strategic plan"),
     "template": gettext_lazy("Template"),
@@ -637,16 +632,12 @@ FIELD_DESCRIPTIONS = {
             "Inform the token of a legacy API technical user. It is required in GLPI 10 and GLPI 11 for suppliers, contracts and links."
         )
     ),
-    "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
     "verify_tls": gettext_lazy("Specify whether the GLPI HTTPS certificate should be validated."),
-    "version": gettext_lazy("Select the installed GLPI version."),
     "visibility": gettext_lazy("Set whether the content is internal or eligible for editorial publication."),
     "warning_value": gettext_lazy(
         "Inform the value that signals the range of attention before non-compliance with the goal."
     ),
     "webhook_secret": gettext_lazy("Inform the shared secret used to validate webhook calls."),
-    "weight": gettext_lazy("Report the percentage share of the indicator in the IMR."),
-    "action": gettext_lazy("Select the action of the plan whose execution will be updated in this period."),
     "budget_item": gettext_lazy("Select the budget item whose execution will be informed in this period."),
     "committed_amount": gettext_lazy("Report the already committed value for the item in the period."),
     "covered_units": gettext_lazy("Select all units contemplated when the cycle has partial coverage."),
@@ -1282,10 +1273,12 @@ class ContractInstrumentForm(StyledModelForm):
         },
     )
 
+    field_labels = {"value": gettext_lazy("Amount")}
     field_descriptions = {
         "end_date": gettext_lazy(
             "The term of validity is defined by the original contract and by the additive terms."
-        )
+        ),
+        "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
     }
 
     class Meta:
@@ -2208,7 +2201,11 @@ class RiskPolicyForm(StyledModelForm):
 
 
 class PerformanceIndicatorForm(StyledModelForm):
-    field_descriptions = {"nature": gettext_lazy("Select what the indicator measures in the public value chain.")}
+    field_labels = {"weight": gettext_lazy("Weight in IMR (%)")}
+    field_descriptions = {
+        "nature": gettext_lazy("Select what the indicator measures in the public value chain."),
+        "weight": gettext_lazy("Report the percentage share of the indicator in the IMR."),
+    }
 
     layout_sections = (
         {
@@ -2620,11 +2617,15 @@ class GLPIConnectionForm(StyledModelForm):
         "webhook_secret": {"size": "full", "guidance": "disclosure"},
     }
 
-    field_labels = {"direction": gettext_lazy("Synchronisation direction")}
+    field_labels = {
+        "direction": gettext_lazy("Synchronisation direction"),
+        "version": gettext_lazy("GLPI Version"),
+    }
     field_descriptions = {
         "direction": gettext_lazy(
             "Select whether the data will only be read from GLPI or synchronized in both directions."
-        )
+        ),
+        "version": gettext_lazy("Select the installed GLPI version."),
     }
 
     secret_fields = (
@@ -2843,6 +2844,8 @@ class PlanningFoundationForm(StyledModelForm):
 
 
 class PlanningNeedCampaignForm(StyledModelForm):
+    field_labels = {"starts_on": gettext_lazy("Start of campaign")}
+
     class Meta:
         model = PlanningNeedCampaign
         fields = ["title", "instructions", "starts_on", "ends_on"]
@@ -3136,6 +3139,11 @@ class PlanningObjectiveUpdateForm(StyledModelForm):
 
 
 class PlanningActionUpdateForm(StyledModelForm):
+    field_labels = {"action": gettext_lazy("Plan action")}
+    field_descriptions = {
+        "action": gettext_lazy("Select the action of the plan whose execution will be updated in this period.")
+    }
+
     class Meta:
         model = PlanningActionUpdate
         fields = ["action", "status", "progress_percent", "narrative", "evidence_url"]

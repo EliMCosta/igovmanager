@@ -677,3 +677,19 @@ def test_only_authorized_unit_is_selected_and_creation_does_not_guess_multiple_u
             kind="program",
             values={**values, "code": "UNIT-AMBIGUOUS", "manager": scoped, "objective": "Objetivo"},
         )
+
+
+@pytest.mark.locale("en")
+def test_date_suggestion_banner_is_a_full_sentence(ppm, client):
+    # The suggestion banner used to concatenate a translated prefix, a raw
+    # Portuguese " a " connector, and the end date as separate fragments.
+    actor, project, program, _, _, _ = ppm
+    associate(actor=actor, parent=program, child=project)
+    client.force_login(actor)
+
+    response = client.get(reverse("management:ppm-edit", args=["program", program.pk]))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "The period of linked projects goes from" in content
+    assert f"<strong>{project.planned_start.isoformat()}</strong> to " f"<strong>{project.planned_end.isoformat()}</strong>" in content

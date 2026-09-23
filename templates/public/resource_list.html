@@ -15,7 +15,7 @@
   <div class="catalog-toolbar">
     <form class="filter-toolbar search-bar" role="search" method="get">
       <div class="catalog-search-field">
-        <label class="ui-label" for="q">{% translate "Search in" %} {{ title|lower }}</label>
+        <label class="ui-label" for="q">{% blocktranslate with resource=title|lower %}Search in {{ resource }}{% endblocktranslate %}</label>
         <div class="search-input-wrap">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
           <input id="q" name="q" type="search" class="ui-input ui-input-large" value="{{ query }}" placeholder="{% translate "Search by name, object or number" %}">
@@ -51,9 +51,9 @@
           <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}</p>
           <p>{% translate "Situation:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
         {% elif resource_type == 'PLAN' %}
-          <span class="service-type">{{ snapshot.payload.kind }} {% translate "· review" %} {{ snapshot.payload.revision }}</span>
+          <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
           <h2>{{ snapshot.payload.title }}</h2>
-          <p>{{ snapshot.payload.code }} {% translate "· duration of" %} {{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</p>
+          <p>{{ snapshot.payload.code }} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}· duration of {{ start }} to {{ end }}{% endblocktranslate %}</p>
         {% else %}
           <span class="service-type">{% translate "Contract" %} {{ snapshot.payload.number }}</span>
           <h2>{{ snapshot.payload.supplier }}</h2>

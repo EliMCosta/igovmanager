@@ -88,7 +88,7 @@ class ImmutableCatalogModel(ImmutableIdentityModel):
 
 
 class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
-    version = models.CharField(max_length=32, unique=True, verbose_name=gettext_lazy("GLPI Version"))
+    version = models.CharField(max_length=32, unique=True, verbose_name=gettext_lazy("Version"))
     source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
     source_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Source name"))
     imported_by = models.ForeignKey(
@@ -172,7 +172,7 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
     question = models.TextField(blank=True, verbose_name=gettext_lazy("Question"))
     weight = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(10)],
-        verbose_name=gettext_lazy("Weight in IMR (%)"),
+        verbose_name=gettext_lazy("Weight"),
     )
     pptdf = models.CharField(max_length=40, blank=True, verbose_name=gettext_lazy("Pptdf"))
     nist_function = models.CharField(max_length=40, blank=True, verbose_name=gettext_lazy("Nist function"))
@@ -630,7 +630,7 @@ class BaselineRequirementSnapshot(DraftBaselineComponent, TimeStampedUUIDModel):
     reference = models.CharField(max_length=180, verbose_name=gettext_lazy("Reference"))
     description = models.TextField(verbose_name=gettext_lazy("Description"))
     url = models.URLField(blank=True, verbose_name=gettext_lazy("Url"))
-    starts_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start of campaign"))
+    starts_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Start date"))
     ends_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("End of campaign"))
     content_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Content hash"))
     controls = models.ManyToManyField(
@@ -1633,7 +1633,7 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
     title = models.CharField(max_length=240, verbose_name=gettext_lazy("Title"))
     audit_firm = models.CharField(max_length=240, verbose_name=gettext_lazy("Audit firm"))
     scope = models.TextField(verbose_name=gettext_lazy("Coverage"))
-    starts_on = models.DateField(verbose_name=gettext_lazy("Start of campaign"))
+    starts_on = models.DateField(verbose_name=gettext_lazy("Start date"))
     expected_report_on = models.DateField(
         null=True, blank=True, verbose_name=gettext_lazy("Expected report on")
     )

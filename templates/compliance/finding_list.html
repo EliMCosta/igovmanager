@@ -17,7 +17,7 @@
       <p class="mb-0 text-muted">{% translate "Generated automatically when approving partially compliant or non-compliant assessments." %}</p>
     </div>
   </div>
-  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading="Controle" empty_message=_("No internal findings.") active_filter=active_filter only %}
+  {% include "compliance/_finding_table.html" with findings=internal_findings origin_heading=_("Control") empty_message=_("No internal findings.") active_filter=active_filter only %}
   {% include "management/_pagination.html" with page=internal_findings page_parameter="internal_page" %}
 </section>
 

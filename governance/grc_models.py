@@ -309,7 +309,7 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
     predecessor = models.ForeignKey(
         "self", on_delete=models.PROTECT, null=True, blank=True, verbose_name=gettext_lazy("Predecessor")
     )
-    version = models.PositiveIntegerField(default=1, verbose_name=gettext_lazy("GLPI Version"))
+    version = models.PositiveIntegerField(default=1, verbose_name=gettext_lazy("Version"))
     csv_file = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Csv file"))
     pdf_file = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Pdf file"))
     generation_state = models.CharField(

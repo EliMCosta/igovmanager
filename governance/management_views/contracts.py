@@ -346,7 +346,11 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
         "management/form.html",
         {
             "form": form,
-            "title": (gettext("Edit") if child_pk else gettext("Add")) + f" {label.lower()}",
+            "title": (
+                format_lazy(gettext_lazy("Edit {value0}"), value0=label.lower())
+                if child_pk
+                else format_lazy(gettext_lazy("Add {value0}"), value0=label.lower())
+            ),
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
         },

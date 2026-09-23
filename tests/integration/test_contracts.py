@@ -308,3 +308,25 @@ def test_contract_detail_warns_when_active_indicator_weights_not_100(client, con
 
     assert response.status_code == 200
     assert "not 100%" in response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_child_form_title_is_a_full_sentence(client, contract, unit, user_factory):
+    # The title used to be built as gettext("Edit") + " " + label, which cannot be
+    # reordered or agree in gender/number when translated.
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    client.force_login(inspector)
+
+    create_response = client.get(reverse("management:instrument-create", args=[contract.pk]))
+    assert create_response.status_code == 200
+    assert "<h1>Add instrument</h1>" in create_response.content.decode()
+
+    instrument = ContractInstrument.objects.create(
+        contract=contract, instrument_type=InstrumentType.ORIGINAL, value=Decimal("100.00")
+    )
+    edit_response = client.get(
+        reverse("management:instrument-edit", args=[contract.pk, instrument.pk])
+    )
+    assert edit_response.status_code == 200
+    assert "<h1>Edit instrument</h1>" in edit_response.content.decode()

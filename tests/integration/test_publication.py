@@ -710,6 +710,48 @@ def test_legacy_plan_indicators_are_hidden_and_its_pdf_is_blocked(client, user_f
 
 
 @pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_public_planning_list_renders_plan_card_without_leaking_template_fragments(client, user_factory):
+    # The PLAN card used to splice translated fragments around raw values
+    # ("{{ kind }} {% translate '· review' %} {{ revision }}" and a lone
+    # "to" between two dates), which cannot be reordered by translators.
+    editor = user_factory(role=Role.EDITOR)
+    publication = Publication.objects.create(
+        resource_type=PublicationResource.PLAN,
+        resource_id=uuid4(),
+        slug="plano-publico-cartao",
+        title="Plano diretor",
+        state=PublicationState.PUBLISHED,
+        draft_payload={},
+        created_by=editor,
+        updated_by=editor,
+    )
+    PublishedSnapshot.objects.create(
+        publication=publication,
+        revision=1,
+        slug=publication.slug,
+        title=publication.title,
+        payload={
+            "code": "PDTI-2026",
+            "title": "Plano diretor",
+            "kind": "PDTI",
+            "revision": 2,
+            "start_date": "2026-01-01",
+            "end_date": "2026-12-31",
+        },
+        approved_by=editor,
+    )
+
+    response = client.get(reverse("public:planning"))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "PDTI · review 2" in content
+    assert "PDTI-2026 · duration of" in content
+    assert " to " in content
+
+
+@pytest.mark.django_db
 def test_new_english_publication_defaults_preserve_existing_record_slugs(user_factory, unit, contract):
     editor = user_factory(role=Role.EDITOR, unit=unit)
     publication = prepare_draft(contract, editor)

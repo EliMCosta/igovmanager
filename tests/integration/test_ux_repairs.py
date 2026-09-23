@@ -8,6 +8,7 @@ from django.utils import translation
 from core.access_control import RESOURCE_LABELS, granular_capability_definitions
 from core.models import CAPABILITY_METADATA, Notification
 from governance.acquisition_forms import CatalogForm
+from governance.forms import GLPIConnectionForm, RiskPolicyForm
 from governance.services.planning_workspace import monitoring_workspace
 from tests.support.planning import _approve_plan, _decision
 from tests.support.planning_workspace import planning_case as _planning_case
@@ -409,3 +410,14 @@ def test_updated_copy_and_plurals_are_translated(language):
         assert ngettext(singular, plural, 1) not in {singular, plural}
         assert ngettext(singular, plural, 2) not in {singular, plural}
         assert "{value0}" in ngettext(singular, plural, 2)
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_field_labels_do_not_leak_generic_keys_across_forms():
+    # RiskPolicy.version used to inherit the generic FIELD_LABELS["version"] entry
+    # ("GLPI Version"), which had nothing to do with the risk policy numbering.
+    assert RiskPolicyForm().fields["version"].label == "Version"
+    # GLPIConnection.version is the one form that actually is about a GLPI version;
+    # moving the generic key into its own field_labels must not drop the label.
+    assert GLPIConnectionForm().fields["version"].label == "GLPI Version"

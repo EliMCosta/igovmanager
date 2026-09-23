@@ -1970,6 +1970,20 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
 
 
 @pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_finding_list_internal_origin_heading_is_translated(client, user_factory):
+    # The internal findings table used to pass a hard-coded Portuguese
+    # origin_heading="Controle" regardless of the active UI language.
+    manager = user_factory(role=Role.COMPLIANCE_MANAGER)
+    client.force_login(manager)
+
+    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+
+    assert "<th>Control</th>" in findings_page
+    assert "Controle" not in findings_page
+
+
+@pytest.mark.django_db
 def test_external_audit_manager_can_open_creation_without_program_review_capability(
     client,
     user_factory,

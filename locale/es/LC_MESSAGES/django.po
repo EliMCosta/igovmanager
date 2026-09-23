@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 18:37-0300\n"
+"POT-Creation-Date: 2026-09-23 18:56-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -587,9 +587,6 @@ msgstr "El catálogo importado de SCF es invariable."
 msgid "The imported SCF catalogue cannot be deleted."
 msgstr "No se puede eliminar el catálogo importado de SCF."
 
-msgid "GLPI Version"
-msgstr "Versión GLPI"
-
 msgid "Source name"
 msgstr "Nombre de fuente"
 
@@ -647,8 +644,8 @@ msgstr "Cadencia de fuentes"
 msgid "Question"
 msgstr "Pregunta"
 
-msgid "Weight in IMR (%)"
-msgstr "Peso en RMI (%)"
+msgid "Weight"
+msgstr "Peso"
 
 msgid "Pptdf"
 msgstr "Pptdf"
@@ -881,9 +878,6 @@ msgstr "Clasificación"
 msgid "Url"
 msgstr "Url"
 
-msgid "Start of campaign"
-msgstr "Inicio de la campaña"
-
 msgid "End of campaign"
 msgstr "Fin de la campaña"
 
@@ -1089,6 +1083,9 @@ msgstr "Corriendo"
 
 msgid "Cancelled"
 msgstr "Cancelada"
+
+msgid "Start of campaign"
+msgstr "Inicio de la campaña"
 
 msgid "Cancelled by"
 msgstr "Cancelado por"
@@ -1691,6 +1688,9 @@ msgstr "Campos de procedimiento desconocidos."
 
 msgid "Invalid result."
 msgstr "Resultado inválido."
+
+msgid "GLPI Version"
+msgstr "Versión GLPI"
 
 msgid "Prior to revision flow"
 msgstr "Antes de la corriente de revisión"
@@ -8046,17 +8046,8 @@ msgstr ""
 "Informar la ficha de un usuario técnico de API legado. Se requiere en GLPI "
 "10 y GLPI 11 para proveedores, contratos y enlaces."
 
-msgid ""
-"Please provide the financial value defined by the contractual instrument."
-msgstr ""
-"Sírvase proporcionar el valor financiero definido por el instrumento "
-"contractual."
-
 msgid "Specify whether the GLPI HTTPS certificate should be validated."
 msgstr "Especifique si el certificado GLPI HTTPS debe ser validado."
-
-msgid "Select the installed GLPI version."
-msgstr "Seleccione la versión GLPI instalada."
 
 msgid ""
 "Set whether the content is internal or eligible for editorial publication."
@@ -8074,14 +8065,6 @@ msgstr ""
 msgid "Inform the shared secret used to validate webhook calls."
 msgstr ""
 "Informar el secreto compartido utilizado para validar las llamadas webhook."
-
-msgid "Report the percentage share of the indicator in the IMR."
-msgstr "Informe la proporción porcentual del indicador en la IMR."
-
-msgid ""
-"Select the action of the plan whose execution will be updated in this period."
-msgstr ""
-"Seleccione la acción del plan cuya ejecución se actualizará en este período."
 
 msgid "Select the budget item whose execution will be informed in this period."
 msgstr ""
@@ -8415,6 +8398,12 @@ msgstr ""
 "aditivos."
 
 msgid ""
+"Please provide the financial value defined by the contractual instrument."
+msgstr ""
+"Sírvase proporcionar el valor financiero definido por el instrumento "
+"contractual."
+
+msgid ""
 "Please state the full name of the person designated to act in the contract."
 msgstr ""
 "Sírvanse indicar el nombre completo de la persona designada para actuar en "
@@ -8698,8 +8687,14 @@ msgstr "Máxima puntuación tolerada con monitoreo de gobernanza."
 msgid "Score from which the risk should be scaled to the direction."
 msgstr "Resultado desde el cual el riesgo debe ser escalado a la dirección."
 
+msgid "Weight in IMR (%)"
+msgstr "Peso en RMI (%)"
+
 msgid "Select what the indicator measures in the public value chain."
 msgstr "Seleccione qué mide el indicador en la cadena de valor público."
+
+msgid "Report the percentage share of the indicator in the IMR."
+msgstr "Informe la proporción porcentual del indicador en la IMR."
 
 msgid "Identification and classification"
 msgstr "Identificación y clasificación"
@@ -8755,6 +8750,9 @@ msgid ""
 msgstr ""
 "Seleccione si los datos sólo serán leídos desde GLPI o sincronizados en "
 "ambas direcciones."
+
+msgid "Select the installed GLPI version."
+msgstr "Seleccione la versión GLPI instalada."
 
 msgid "Retype this secret by changing the destination or connection policy."
 msgstr "Reitere este secreto cambiando el destino o la política de conexión."
@@ -8867,6 +8865,11 @@ msgstr "Informe exactamente una prueba de la decisión: PDF o URL."
 
 msgid "Select the target for the follow-up period."
 msgstr "Seleccione el objetivo para el período de seguimiento."
+
+msgid ""
+"Select the action of the plan whose execution will be updated in this period."
+msgstr ""
+"Seleccione la acción del plan cuya ejecución se actualizará en este período."
 
 msgid "Indicative commitment"
 msgstr "Compromiso indicativo"
@@ -9470,8 +9473,9 @@ msgstr "Contrato actualizado."
 msgid "Record saved."
 msgstr "Grabación guardada."
 
-msgid "Add"
-msgstr "Añadir"
+#, python-brace-format
+msgid "Add {value0}"
+msgstr "Agregar {value0}"
 
 msgid "Contract review saved as draft."
 msgstr "Revisión de contrato guardada como borrador."
@@ -11221,6 +11225,9 @@ msgstr ""
 msgid "The need for alignment is unchangeable."
 msgstr "La necesidad de alineación es inmutable."
 
+msgid "Weight (%)"
+msgstr "Peso (%)"
+
 msgid "Planning priority criterion"
 msgstr "Criterio prioritario de planificación"
 
@@ -11235,6 +11242,9 @@ msgstr "Los criterios sólo se pueden extirpar durante el diagnóstico."
 
 msgid "Criterion"
 msgstr "Criterio"
+
+msgid "Score"
+msgstr "Puntuación"
 
 msgid "Scored by"
 msgstr "Marcado por"
@@ -19186,9 +19196,6 @@ msgstr "Filtrar"
 msgid "Clear Filters"
 msgstr "Filtros claros"
 
-msgid "Weight"
-msgstr "Peso"
-
 msgid "Discontinued"
 msgstr "Continencia"
 
@@ -19676,6 +19683,9 @@ msgstr "1. Contexto y reenvío de la conclusión"
 
 msgid "2. Corrections of compliance and evidence"
 msgstr "2. Corrección del cumplimiento y las pruebas"
+
+msgid "Add"
+msgstr "Añadir"
 
 msgid "Responsible:"
 msgstr "Responsable:"
@@ -20208,9 +20218,6 @@ msgstr "Necesidades prioritarias"
 
 msgid "related organizational objectives"
 msgstr "objetivos de organización conexos"
-
-msgid "Score"
-msgstr "Puntuación"
 
 msgid "Strategic ICT Goals"
 msgstr "Objetivos estratégicos de la TIC"
@@ -22028,6 +22035,9 @@ msgstr "Producto Backlog"
 
 msgid "Sprints"
 msgstr "Sprints"
+
+msgid "OKRs"
+msgstr "OKRs"
 
 msgid "History"
 msgstr "Historia"
@@ -26738,8 +26748,13 @@ msgstr "No medida"
 msgid "· Coverage:"
 msgstr "· Cobertura:"
 
-msgid "The period of linked projects goes from"
-msgstr "El período de proyectos vinculados va de"
+#, python-format
+msgid ""
+"The period of linked projects goes from <strong>%(start)s</strong> to "
+"<strong>%(end)s</strong>."
+msgstr ""
+"El período de proyectos vinculados va de <strong>%(start)s</strong> a "
+"<strong>%(end)s</strong>."
 
 msgid "Fill in with project period"
 msgstr "Rellene el período del proyecto"
@@ -27740,8 +27755,9 @@ msgstr ""
 msgid "No findings available in its scope of access."
 msgstr "No hay conclusiones disponibles en su ámbito de acceso."
 
-msgid "History of evaluations ("
-msgstr "Historia de las evaluaciones ("
+#, python-format
+msgid "History of evaluations (%(total)s)"
+msgstr "Historial de evaluaciones (%(total)s)"
 
 msgid "Residual"
 msgstr "Residual"
@@ -28497,11 +28513,9 @@ msgstr "No hay elementos del catálogo disponibles dentro de su acceso."
 msgid "· ICT Governance"
 msgstr "· Gobernanza de las TIC"
 
-msgid "Editorial version"
-msgstr "Versión editorial"
-
-msgid "· published in"
-msgstr "· publicado en"
+#, python-format
+msgid "Editorial version %(revision)s · published in %(published)s"
+msgstr "Versión editorial %(revision)s · publicado en %(published)s"
 
 msgid "Date of publication"
 msgstr "Fecha de publicación"
@@ -28634,11 +28648,17 @@ msgstr "Integridad instantánea"
 msgid "Publication History"
 msgstr "Historia de la publicación"
 
+msgid "Editorial version"
+msgstr "Versión editorial"
+
 msgid "· replaced/withdrawal"
 msgstr "· reemplazado/retirado"
 
 msgid "Published information"
 msgstr "Información publicada"
+
+msgid "· published in"
+msgstr "· publicado en"
 
 msgid "Access Request"
 msgstr "Solicitud de acceso"
@@ -28664,14 +28684,23 @@ msgstr "La transparencia"
 msgid "Information validated and approved by ICT governance."
 msgstr "Información validada y aprobada por la gobernanza de TIC."
 
-msgid "Search in"
-msgstr "Búsqueda en"
+#, python-format
+msgid "Search in %(resource)s"
+msgstr "Búsqueda en %(resource)s"
 
 msgid "Search by name, object or number"
 msgstr "Búsqueda por nombre, objeto o número"
 
 msgid "for “"
 msgstr "para “"
+
+#, python-format
+msgid "%(kind)s · review %(revision)s"
+msgstr "%(kind)s · revisión %(revision)s"
+
+#, python-format
+msgid "· duration of %(start)s to %(end)s"
+msgstr "· duración de %(start)s a %(end)s"
 
 msgid "Duration until"
 msgstr "Duración"

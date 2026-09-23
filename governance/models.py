@@ -2589,7 +2589,7 @@ class PlanningPriorityCriterion(TimeStampedUUIDModel):
         max_digits=5,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(Decimal("100"))],
-        verbose_name=gettext_lazy("Weight in IMR (%)"),
+        verbose_name=gettext_lazy("Weight (%)"),
     )
     sort_order = models.PositiveSmallIntegerField(default=100, verbose_name=gettext_lazy("Display order"))
     visibility = models.CharField(
@@ -2647,7 +2647,7 @@ class PlanningNeedScore(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Criterion"),
     )
     value = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(0), MaxValueValidator(5)], verbose_name=gettext_lazy("Amount")
+        validators=[MinValueValidator(0), MaxValueValidator(5)], verbose_name=gettext_lazy("Score")
     )
     rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Reason"))
     scored_by = models.ForeignKey(
@@ -5693,7 +5693,7 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
 
     """The institution-wide risk scale and decision boundaries."""
 
-    version = models.PositiveIntegerField(unique=True, verbose_name=gettext_lazy("GLPI Version"))
+    version = models.PositiveIntegerField(unique=True, verbose_name=gettext_lazy("Version"))
     state = models.CharField(
         max_length=12,
         choices=RiskPolicyState.choices,
