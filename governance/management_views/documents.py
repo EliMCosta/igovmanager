@@ -189,7 +189,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            gettext("directing documents in attention") if focus else None,
+            gettext("guiding documents in attention") if focus else None,
             dict(GuidingDocument._meta.get_field("kind").choices).get(kind),
             dict(GuidingDocumentRevisionState.choices).get(status_filter),
         ],

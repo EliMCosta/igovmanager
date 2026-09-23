@@ -575,7 +575,7 @@ def upload_artifact(*, actor, version, upload):
     services.require_version(actor, version, "update")
     if version.state != "DRAFT" or version.guiding_document_id:
         raise DjangoValidationError(
-            gettext("Attach files only to editable versions; drivers use their document module.")
+            gettext("Attach files only to editable versions; guiding documents use their document module.")
         )
     if not 0 < upload.size <= 25 * 1024 * 1024:
         raise DjangoValidationError(gettext("The file must be up to 25 MB and not empty."))

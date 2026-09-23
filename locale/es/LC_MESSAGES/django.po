@@ -9506,8 +9506,8 @@ msgstr "Flujo"
 msgid "All states"
 msgstr "Todos los estados"
 
-msgid "directing documents in attention"
-msgstr "la dirección de documentos en atención"
+msgid "guiding documents in attention"
+msgstr "documentos de orientación que requieren atención"
 
 msgid "Guiding document saved."
 msgstr "Documento de dirección guardado."
@@ -13158,10 +13158,11 @@ msgid "Compare versions of the same item."
 msgstr "Compare versiones del mismo artículo."
 
 msgid ""
-"Attach files only to editable versions; drivers use their document module."
+"Attach files only to editable versions; guiding documents use their document "
+"module."
 msgstr ""
-"Adjuntar archivos sólo para versiones editables; los controladores utilizan "
-"su módulo de documento."
+"Adjunte archivos solo a versiones editables; los documentos de orientación "
+"usan su módulo documental."
 
 msgid "The file must be up to 25 MB and not empty."
 msgstr "El archivo debe ser de hasta 25 MB y no está vacío."
@@ -15047,8 +15048,8 @@ msgstr ""
 msgid "The task is out of scope."
 msgstr "La tarea está fuera de alcance."
 
-msgid "directing document"
-msgstr "directriz del documento"
+msgid "guiding document"
+msgstr "documento de orientación"
 
 msgid "Only drafts accept change of source."
 msgstr "Sólo los proyectos aceptan el cambio de fuente."
@@ -15085,8 +15086,8 @@ msgid "Only editable revisions can be sent for review."
 msgstr "Sólo se pueden enviar revisiones editables para su revisión."
 
 #, python-brace-format
-msgid "Steering document pending decision: {value0}"
-msgstr "Documento de dirección pendiente de decisión: {value0}"
+msgid "Guiding document pending decision: {value0}"
+msgstr "Documento de orientación pendiente de decisión: {value0}"
 
 #, python-brace-format
 msgid "{value0} submitted revision {value1}."
@@ -15099,8 +15100,8 @@ msgid "You do not have permission to review this document."
 msgstr "Usted no tiene permiso para revisar este documento."
 
 #, python-brace-format
-msgid "Returned driving document: {value0}"
-msgstr "Documento de conducción devuelto: {value0}"
+msgid "Guiding document returned: {value0}"
+msgstr "Documento de orientación devuelto: {value0}"
 
 msgid "The review is not awaiting approval."
 msgstr "El examen no está pendiente de aprobación."
@@ -15132,8 +15133,8 @@ msgid "Select a different reviewer from the current one."
 msgstr "Seleccione un revisor diferente del actual."
 
 #, python-brace-format
-msgid "Assigned driving document: {value0}"
-msgstr "Documento de conducción firmado: {value0}"
+msgid "Guiding document assigned: {value0}"
+msgstr "Documento de orientación asignado: {value0}"
 
 msgid "You do not have permission to withdraw this document."
 msgstr "Usted no tiene permiso para retirar este documento."
@@ -15142,8 +15143,8 @@ msgid "Only the current approved review can be revoked."
 msgstr "Sólo se puede revocar la revisión aprobada actual."
 
 #, python-brace-format
-msgid "Repeal of driving document: {value0}"
-msgstr "Repetición del documento de conducción: {value0}"
+msgid "Guiding document revoked: {value0}"
+msgstr "Documento de orientación revocado: {value0}"
 
 #, python-brace-format
 msgid ""
@@ -20199,9 +20200,9 @@ msgstr "· referencia"
 msgid "No organizational goals available in this version."
 msgstr "No hay metas de organización disponibles en esta versión."
 
-msgid "No organizational driving document is included on this basis."
+msgid "No organizational guiding document is included in this common base."
 msgstr ""
-"No se incluye ningún documento de conducción institucional sobre esta base."
+"Ningún documento de orientación organizacional consta en esta base común."
 
 msgid "References and principles"
 msgstr "Referencias y principios"
@@ -23657,8 +23658,8 @@ msgstr "No importado"
 msgid "No revision approved"
 msgstr "No se ha aprobado ninguna revisión"
 
-msgid "No directing document found."
-msgstr "No se ha encontrado ningún documento de dirección."
+msgid "No guiding document found."
+msgstr "No se encontró ningún documento de orientación."
 
 msgid "User Guide"
 msgstr "Guía de usuario"
@@ -24008,8 +24009,8 @@ msgstr ""
 "encargado de los documentos y examinadores designados. Preparar el órgano "
 "oficial de origen, duración y aprobación."
 
-msgid "Governance → Steering documents"
-msgstr "Gobernanza → Documentos"
+msgid "Governance → Guiding documents"
+msgstr "Gobernanza → Documentos de orientación"
 
 msgid ""
 ", create the document and its revision. Please enter the official link or "
@@ -28530,8 +28531,8 @@ msgstr "Acceso a la fuente oficial"
 msgid "Back to guiding documents"
 msgstr "Volver a los documentos guía"
 
-msgid "Steering documents · ICT governance"
-msgstr "Documentos directivos · Gobernanza de las TIC"
+msgid "Guiding documents · ICT governance"
+msgstr "Documentos de orientación · Gobernanza de TIC"
 
 msgid ""
 "Organizational plans, policies, standards, procedures and regulations "
@@ -28564,8 +28565,8 @@ msgstr "búsqueda limpia"
 msgid "to see all the items."
 msgstr "para ver todos los artículos."
 
-msgid "No directing document has been published yet."
-msgstr "Todavía no se ha publicado ningún documento de dirección."
+msgid "No guiding document has been published yet."
+msgstr "Todavía no se ha publicado ningún documento de orientación."
 
 msgid "ICT Governance Portal"
 msgstr "Portal de Gobernanza de las TIC"

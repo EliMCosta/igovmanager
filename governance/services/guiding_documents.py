@@ -47,7 +47,7 @@ GUIDING_DOCUMENT_REVIEW_ROLES = (CapabilityCode.GUIDING_DOCUMENTS_REVIEW,)
 
 
 def inspect_guiding_document_pdf(upload) -> tuple[str, int, str, str]:
-    return inspect_safe_pdf(upload, document_label=gettext("directing document"))
+    return inspect_safe_pdf(upload, document_label=gettext("guiding document"))
 
 
 def revision_content_hash(revision: GuidingDocumentRevision) -> str:
@@ -248,7 +248,7 @@ def submit_revision(revision: GuidingDocumentRevision, actor, reviewer) -> Guidi
         reviewer,
         key=f"guiding-document-submitted:{revision.pk}:{revision.submitted_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Steering document pending decision: {value0}"), value0=f"{revision.document.code}"
+            gettext_lazy("Guiding document pending decision: {value0}"), value0=f"{revision.document.code}"
         ),
         message=format_lazy(
             gettext_lazy("{value0} submitted revision {value1}."),
@@ -297,7 +297,7 @@ def return_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         revision.submitted_by,
         key=f"guiding-document-returned:{revision.pk}:{revision.returned_at.isoformat()}",
         title=format_lazy(
-            gettext_lazy("Returned driving document: {value0}"), value0=f"{revision.document.code}"
+            gettext_lazy("Guiding document returned: {value0}"), value0=f"{revision.document.code}"
         ),
         message=reason,
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
@@ -407,7 +407,7 @@ def reassign_revision(
         reviewer,
         key=f"guiding-document-reassigned:{revision.pk}:{revision.updated_at.isoformat()}:{reviewer.pk}",
         title=format_lazy(
-            gettext_lazy("Assigned driving document: {value0}"), value0=f"{revision.document.code}"
+            gettext_lazy("Guiding document assigned: {value0}"), value0=f"{revision.document.code}"
         ),
         message=reason,
         link=reverse("management:guiding-document-detail", kwargs={"pk": revision.document_id}),
@@ -459,7 +459,7 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         publication.state = PublicationState.WITHDRAWN
         publication.withdrawn_by = actor
         publication.withdrawn_at = now
-        publication.withdraw_reason = gettext("Repeal of driving document: {value0}").format(
+        publication.withdraw_reason = gettext("Guiding document revoked: {value0}").format(
             value0=f"{reason}"
         )
         publication.save(

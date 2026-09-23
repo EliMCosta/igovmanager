@@ -676,7 +676,7 @@ msgid "Source order"
 msgstr "Ordem de origem"
 
 msgid "SCF control"
-msgstr "Controlo do SCF"
+msgstr "Controle do SCF"
 
 msgid "SCF controls"
 msgstr "Controlos de FCC"
@@ -724,10 +724,10 @@ msgid "Control"
 msgstr "Controle"
 
 msgid "SCF control reference mapping"
-msgstr "Mapeamento de referência do controlo SCF"
+msgstr "Mapeamento de referência do controle SCF"
 
 msgid "SCF control reference mappings"
-msgstr "Mapeamentos de referência de controlo SCF"
+msgstr "Mapeamentos de referência de controles SCF"
 
 msgid "SCF evidence request"
 msgstr "Pedido de elementos de prova do CCAH"
@@ -902,10 +902,10 @@ msgid "The standard shall use the same SCF version of the baseline."
 msgstr "O normativo deve usar a mesma versão SCF da linha de base."
 
 msgid "Baseline direct control"
-msgstr "Controlo directo de base"
+msgstr "Controle direto da linha de base"
 
 msgid "Baseline direct controls"
-msgstr "Controlos directos de base"
+msgstr "Controles diretos da linha de base"
 
 msgid "The control must belong to the SCF version of the baseline."
 msgstr "O controle deve pertencer à versão SCF da linha de base."
@@ -989,10 +989,10 @@ msgid "Responsibility"
 msgstr "Responsabilidade"
 
 msgid "Control responsibility"
-msgstr "Responsabilidade pelo controlo"
+msgstr "Responsabilidade pelo controle"
 
 msgid "Control responsibilities"
-msgstr "Responsabilidades de controlo"
+msgstr "Responsabilidades de controle"
 
 msgid "The responsibility shall be assigned to an active person."
 msgstr "A responsabilidade deve ser atribuída a uma pessoa ativa."
@@ -1040,10 +1040,10 @@ msgid "Decision notes"
 msgstr "Notas da decisão"
 
 msgid "Control exception"
-msgstr "Exceção de controlo"
+msgstr "Exceção de controle"
 
 msgid "Control exceptions"
-msgstr "Excepções de controlo"
+msgstr "Exceções de controle"
 
 msgid "Only inherited organizational control accepts exception."
 msgstr "Somente controle organizacional herdado aceita exceção."
@@ -1068,10 +1068,10 @@ msgid "Default executor"
 msgstr "Execução por omissão"
 
 msgid "Control test"
-msgstr "Ensaio de controlo"
+msgstr "Teste de controle"
 
 msgid "Control tests"
-msgstr "Ensaios de controlo"
+msgstr "Testes de controle"
 
 msgid "Running"
 msgstr "Em execução"
@@ -1155,7 +1155,7 @@ msgid "Control assessment"
 msgstr "Avaliação de controle"
 
 msgid "Control assessments"
-msgstr "Avaliação do controlo"
+msgstr "Avaliações de controle"
 
 msgid "Approved evaluations are immutable."
 msgstr "Avaliações aprovadas são imutáveis."
@@ -1227,10 +1227,10 @@ msgid "Supersedes"
 msgstr "Sobremesas"
 
 msgid "Evidence artifact"
-msgstr "Artefacto de prova"
+msgstr "Artefato de evidência"
 
 msgid "Evidence artifacts"
-msgstr "Artefactos de prova"
+msgstr "Artefatos de evidência"
 
 msgid "Select the evidence file."
 msgstr "Selecione o arquivo da evidência."
@@ -1423,10 +1423,10 @@ msgid "Target direction"
 msgstr "Direção da meta"
 
 msgid "External audit diligence artifact"
-msgstr "Artefacto de auditoria externa"
+msgstr "Artefato de diligência de auditoria externa"
 
 msgid "External audit diligence artifacts"
-msgstr "Artefactos de auditoria externa"
+msgstr "Artefatos de diligência de auditoria externa"
 
 msgid "Industrious documents are immutable."
 msgstr "Documentos de diligência são imutáveis."
@@ -1686,10 +1686,10 @@ msgid "Author"
 msgstr "Autor"
 
 msgid "Control test revision"
-msgstr "Revisão do teste de controlo"
+msgstr "Revisão do teste de controle"
 
 msgid "Control test revisions"
-msgstr "Controlo das revisões dos ensaios"
+msgstr "Revisões do teste de controle"
 
 msgid "The published revision is immutable; create a new revision."
 msgstr "A revisão publicada é imutável; crie nova revisão."
@@ -3818,7 +3818,7 @@ msgid "Select a valid currency code."
 msgstr "Selecione um código monetário válido."
 
 msgid "Currency cannot change after financial values have been recorded."
-msgstr "A moeda não pode ser alterada após o registo dos valores financeiros."
+msgstr "A moeda não pode ser alterada após o registro dos valores financeiros."
 
 msgid "The amount has invalid precision for the configured currency."
 msgstr "O valor tem precisão inválida para a moeda configurada."
@@ -3947,7 +3947,7 @@ msgid "Created at"
 msgstr "Criado em"
 
 msgid "Updated at"
-msgstr "Actualizado em"
+msgstr "Atualizado em"
 
 msgid "Organization unit"
 msgstr "Unidade de organização"
@@ -6336,7 +6336,7 @@ msgid "Architecture element"
 msgstr "Elemento arquitetural"
 
 msgid "Planning action"
-msgstr "Acção de planeamento"
+msgstr "Ação de planejamento"
 
 msgid "Accepted release stage"
 msgstr "Etapa de liberação aceita"
@@ -8934,10 +8934,10 @@ msgid "Preserve referral history."
 msgstr "Preserve o histórico de encaminhamentos."
 
 msgid "Risk treatment action"
-msgstr "Acção de tratamento de risco"
+msgstr "Ação de tratamento de risco"
 
 msgid "Risk treatment actions"
-msgstr "Acções de tratamento de risco"
+msgstr "Ações de tratamento de risco"
 
 msgid "Organizational addressees"
 msgstr "Destinatários organizacionais"
@@ -8979,10 +8979,10 @@ msgid "Predecessor"
 msgstr "Predecessora"
 
 msgid "Csv file"
-msgstr "Ficheiro Csv"
+msgstr "Arquivo CSV"
 
 msgid "Pdf file"
-msgstr "Ficheiro Pdf"
+msgstr "Arquivo PDF"
 
 msgid "Generation state"
 msgstr "Estado de geração"
@@ -9362,7 +9362,7 @@ msgstr "Fluxo"
 msgid "All states"
 msgstr "Todos os estados"
 
-msgid "directing documents in attention"
+msgid "guiding documents in attention"
 msgstr "documentos direcionadores em atenção"
 
 msgid "Guiding document saved."
@@ -10491,7 +10491,7 @@ msgid "Will not renew"
 msgstr "Não renovará"
 
 msgid "Procurement"
-msgstr "Contratos públicos"
+msgstr "Contratação"
 
 msgid "On track"
 msgstr "Em dia"
@@ -10611,7 +10611,7 @@ msgid "Require tax id"
 msgstr "Requer ID de imposto"
 
 msgid "Require procurement reference"
-msgstr "Exigir referência aos contratos públicos"
+msgstr "Exigir referência da contratação"
 
 msgid "Require technical reviewer"
 msgstr "Requerer o revisor técnico"
@@ -10674,13 +10674,13 @@ msgid "Progress (%)"
 msgstr "Progresso (%)"
 
 msgid "Last monitoring period"
-msgstr "Último período de monitorização"
+msgstr "Último período de monitoramento"
 
 msgid "IT strategic objective"
 msgstr "Objetivo estratégico de TI"
 
 msgid "IT strategic objectives"
-msgstr "Objectivos estratégicos das TI"
+msgstr "Objetivos estratégicos de TI"
 
 msgid "A goal achieved must be at 100%."
 msgstr "Um objetivo alcançado deve estar em 100%."
@@ -10747,10 +10747,10 @@ msgid "Maximum review interval months"
 msgstr "Intervalo máximo de revisão meses"
 
 msgid "Planning template"
-msgstr "Modelo de planeamento"
+msgstr "Modelo de planejamento"
 
 msgid "Planning templates"
-msgstr "Modelos de planeamento"
+msgstr "Modelos de planejamento"
 
 msgid "The minimum duration shall be positive."
 msgstr "A vigência mínima deve ser positiva."
@@ -10759,7 +10759,7 @@ msgid "The review interval should be positive."
 msgstr "O intervalo de revisão deve ser positivo."
 
 msgid "Standard IT planning"
-msgstr "Planeamento informático normal"
+msgstr "Planejamento de TI padrão"
 
 msgid "Empty applies the section to the common base of the cycle."
 msgstr "Vazio aplica a seção à base comum do ciclo."
@@ -10768,7 +10768,7 @@ msgid "Applies to"
 msgstr "Aplica-se a"
 
 msgid "Planning template section"
-msgstr "Secção do modelo de planeamento"
+msgstr "Seção do modelo de planejamento"
 
 msgid "Planning template sections"
 msgstr "Seções do modelo de planejamento"
@@ -10795,10 +10795,10 @@ msgid "Current foundation"
 msgstr "Fundamento atual"
 
 msgid "Planning cycle"
-msgstr "Ciclo de planeamento"
+msgstr "Ciclo de planejamento"
 
 msgid "Planning cycles"
-msgstr "Ciclos de planeamento"
+msgstr "Ciclos de planejamento"
 
 msgid ""
 "Modality, coverage and template are immutable after initializing the plans."
@@ -10812,10 +10812,10 @@ msgid "The cycle manager shall be active."
 msgstr "O responsável pelo ciclo deve estar ativo."
 
 msgid "Planning team member"
-msgstr "Membro da equipa de planeamento"
+msgstr "Integrante da equipe de planejamento"
 
 msgid "Planning team members"
-msgstr "Membros da equipa de planeamento"
+msgstr "Integrantes da equipe de planejamento"
 
 msgid "The member shall be active."
 msgstr "A pessoa integrante deve estar ativa."
@@ -10869,10 +10869,10 @@ msgid "Inventory carried from"
 msgstr "Inventário realizado a partir de"
 
 msgid "Planning foundation revision"
-msgstr "Planeamento da revisão da fundação"
+msgstr "Revisão da fundamentação do planejamento"
 
 msgid "Planning foundation revisions"
-msgstr "Planeando revisões de fundação"
+msgstr "Revisões da fundamentação do planejamento"
 
 msgid "The task finish cannot precede its start."
 msgstr "O fim do trabalho não pode anteceder o início."
@@ -10911,19 +10911,19 @@ msgid "The preparation has already been approved and cannot be deleted."
 msgstr "A preparação já foi aprovada e não pode ser excluída."
 
 msgid "Planning reference document"
-msgstr "Documento de referência de planeamento"
+msgstr "Documento de referência do planejamento"
 
 msgid "Planning reference documents"
-msgstr "Documentos de referência de planeamento"
+msgstr "Documentos de referência do planejamento"
 
 msgid "Review of the organisational document"
 msgstr "Revisão do documento organizacional"
 
 msgid "Planning guiding document"
-msgstr "Documento de orientação do planeamento"
+msgstr "Documento direcionador do planejamento"
 
 msgid "Planning guiding documents"
-msgstr "Documentos orientadores de planeamento"
+msgstr "Documentos direcionadores do planejamento"
 
 msgid "Select an organizational plan review."
 msgstr "Selecione uma revisão de plano organizacional."
@@ -10938,10 +10938,10 @@ msgid "The organizational plan must be in place."
 msgstr "O plano organizacional deve estar vigente."
 
 msgid "Planning principle"
-msgstr "Princípio do planeamento"
+msgstr "Princípio do planejamento"
 
 msgid "Planning principles"
-msgstr "Princípios de planeamento"
+msgstr "Princípios do planejamento"
 
 msgid "Strength"
 msgstr "Força"
@@ -10956,16 +10956,16 @@ msgid "Threat"
 msgstr "Ameaça"
 
 msgid "Planning swot item"
-msgstr "Planeamento da rubrica swot"
+msgstr "Item SWOT do planejamento"
 
 msgid "Planning swot items"
-msgstr "Planeamento de itens swot"
+msgstr "Itens SWOT do planejamento"
 
 msgid "Planning foundation section"
-msgstr "Planeamento da secção de fundação"
+msgstr "Seção da fundamentação do planejamento"
 
 msgid "Planning foundation sections"
-msgstr "Seções de fundação de planejamento"
+msgstr "Seções da fundamentação do planejamento"
 
 msgid "Opened at"
 msgstr "Aberto em"
@@ -10977,10 +10977,10 @@ msgid "The configuration of an open campaign is unchangeable."
 msgstr "A configuração de uma campanha aberta é imutável."
 
 msgid "Planning need campaign"
-msgstr "Planeamento precisa de campanha"
+msgstr "Campanha de necessidades do planejamento"
 
 msgid "Planning need campaigns"
-msgstr "Planeamento precisa de campanhas"
+msgstr "Campanhas de necessidades do planejamento"
 
 msgid "ICT service"
 msgstr "Serviço de TIC"
@@ -11016,10 +11016,10 @@ msgid "Rank override reason"
 msgstr "Razão de sobreposição da posição"
 
 msgid "Planning need"
-msgstr "Necessidade de planeamento"
+msgstr "Necessidade do planejamento"
 
 msgid "Planning needs"
-msgstr "Necessidades de planeamento"
+msgstr "Necessidades do planejamento"
 
 msgid "A need cannot be fused into itself."
 msgstr "Uma necessidade não pode ser fundida nela mesma."
@@ -11043,13 +11043,13 @@ msgid "Needs with a history of decision cannot be deleted."
 msgstr "Necessidades com histórico de decisão não podem ser excluídas."
 
 msgid "Institutional objective version"
-msgstr "Versão objectivo institucional"
+msgstr "Versão do objetivo institucional"
 
 msgid "Planning need alignment"
-msgstr "O planeamento precisa de alinhamento"
+msgstr "Alinhamento da necessidade do planejamento"
 
 msgid "Planning need alignments"
-msgstr "O planeamento precisa de alinhamentos"
+msgstr "Alinhamentos das necessidades do planejamento"
 
 msgid "Please state the justification for the alignment."
 msgstr "Informe a justificativa do alinhamento."
@@ -11074,10 +11074,10 @@ msgid "Weight (%)"
 msgstr "Peso (%)"
 
 msgid "Planning priority criterion"
-msgstr "Critérios prioritários de planeamento"
+msgstr "Critério de priorização do planejamento"
 
 msgid "Planning priority criterions"
-msgstr "Critérios prioritários de planeamento"
+msgstr "Critérios de priorização do planejamento"
 
 msgid "Criteria can only change during diagnosis."
 msgstr "Critérios só podem mudar durante o diagnóstico."
@@ -11095,10 +11095,10 @@ msgid "Scored by"
 msgstr "Pontuado por"
 
 msgid "Planning need score"
-msgstr "A pontuação da necessidade de planeamento"
+msgstr "Pontuação da necessidade do planejamento"
 
 msgid "Planning need scores"
-msgstr "O planeamento precisa de resultados."
+msgstr "Pontuações das necessidades do planejamento"
 
 msgid "The need and criterion must belong to the same basis."
 msgstr "A necessidade e o critério devem pertencer à mesma base."
@@ -11113,10 +11113,10 @@ msgid "Current revision"
 msgstr "Revisão atual"
 
 msgid "IT plan"
-msgstr "Plano informático"
+msgstr "Plano de TI"
 
 msgid "IT plans"
-msgstr "Planos informáticos"
+msgstr "Planos de TI"
 
 msgid "A consolidated cycle only accepts the consolidated plan."
 msgstr "Um ciclo consolidado aceita somente o plano consolidado."
@@ -11154,10 +11154,10 @@ msgid "Approval carried from"
 msgstr "Homologação de:"
 
 msgid "IT plan revision"
-msgstr "Revisão do plano informático"
+msgstr "Revisão do plano de TI"
 
 msgid "IT plan revisions"
-msgstr "Revisões de planos informáticos"
+msgstr "Revisões do plano de TI"
 
 msgid "The end of the term of validity shall not precede the beginning."
 msgstr "O fim da vigência não pode anteceder o início."
@@ -11231,7 +11231,7 @@ msgid "Postponed"
 msgstr "Adiada"
 
 msgid "Planning need disposition"
-msgstr "Planeamento precisa de disposição"
+msgstr "Destinação da necessidade do planejamento"
 
 msgid "Planning need dispositions"
 msgstr "Planejar precisa de disposições"
@@ -11253,10 +11253,10 @@ msgid "The review and the need for a decision are immutable."
 msgstr "A revisão e a necessidade da decisão são imutáveis."
 
 msgid "Planning strategic theme"
-msgstr "Tema estratégico do planeamento"
+msgstr "Tema estratégico do planejamento"
 
 msgid "Planning strategic themes"
-msgstr "Planeamento de temas estratégicos"
+msgstr "Temas estratégicos do planejamento"
 
 msgid "A measurable result that characterizes the range."
 msgstr "Resultado mensurável que caracteriza o alcance."
@@ -11265,7 +11265,7 @@ msgid "IT strategic objective version"
 msgstr "Versão objetiva estratégica de TI"
 
 msgid "IT strategic objective versions"
-msgstr "Versões estratégicas do objectivo de TI"
+msgstr "Versões do objetivo estratégico de TI"
 
 msgid "The target date cannot precede the start."
 msgstr "A data-alvo não pode anteceder o início."
@@ -11306,10 +11306,10 @@ msgid "Contribution"
 msgstr "Contribuição"
 
 msgid "IT objective alignment"
-msgstr "Alinhamento objectivo das TI"
+msgstr "Alinhamento do objetivo de TI"
 
 msgid "IT objective alignments"
-msgstr "Alinhamentos de objectivos informáticos"
+msgstr "Alinhamentos dos objetivos de TI"
 
 msgid "Describe the contribution to the organizational objective."
 msgstr "Descreva a contribuição para o objetivo organizacional."
@@ -11327,10 +11327,10 @@ msgid "Definition hash"
 msgstr "Haxixe de definição"
 
 msgid "Planning indicator commitment"
-msgstr "Compromisso do indicador de planeamento"
+msgstr "Compromisso de indicador do planejamento"
 
 msgid "Planning indicator commitments"
-msgstr "Compromissos de indicadores de planeamento"
+msgstr "Compromissos de indicadores do planejamento"
 
 msgid "The objective shall be the applicable strategic review."
 msgstr "O objetivo deve pertencer à revisão estratégica aplicável."
@@ -11359,10 +11359,10 @@ msgid "The indicator is outside the organizational scope of the cycle."
 msgstr "O indicador está fora do escopo organizacional do ciclo."
 
 msgid "Planning goal"
-msgstr "Objectivo de planeamento"
+msgstr "Meta do planejamento"
 
 msgid "Planning goals"
-msgstr "Objectivos de planeamento"
+msgstr "Metas do planejamento"
 
 msgid "The objective must belong to the linked IT strategic plan."
 msgstr "O objetivo deve pertencer ao plano estratégico de TI vinculado."
@@ -11380,10 +11380,10 @@ msgid "Operational ownership, support and recovery requirements"
 msgstr "Requisitos de responsabilidade operacional, suporte e recuperação"
 
 msgid "Predecessor action"
-msgstr "Acção precursora"
+msgstr "Ação predecessora"
 
 msgid "Planning actions"
-msgstr "Acções de planeamento"
+msgstr "Ações de planejamento"
 
 msgid "Select a macro action from the authorizing strategic revision."
 msgstr "Selecione uma ação macro da revisão estratégica autorizadora."
@@ -11419,22 +11419,22 @@ msgid "The milestone should be within the period of action."
 msgstr "O marco deve estar dentro do período da ação."
 
 msgid "Planning milestone"
-msgstr "Marco de planeamento"
+msgstr "Marco do planejamento"
 
 msgid "Planning milestones"
-msgstr "Marcos de planeamento"
+msgstr "Marcos do planejamento"
 
 msgid "Planning personnel action"
-msgstr "Planeamento da acção do pessoal"
+msgstr "Ação de pessoal do planejamento"
 
 msgid "Planning personnel actions"
-msgstr "Planeamento das acções do pessoal"
+msgstr "Ações de pessoal do planejamento"
 
 msgid "Planning budget item"
-msgstr "Rubrica orçamental de planeamento"
+msgstr "Item orçamentário do planejamento"
 
 msgid "Planning budget items"
-msgstr "Rubricas orçamentais de planeamento"
+msgstr "Itens orçamentários do planejamento"
 
 msgid "The financial year shall be in force of the plan."
 msgstr "O exercício deve estar na vigência do plano."
@@ -11458,10 +11458,10 @@ msgid "Justification of non-binding to the central registry"
 msgstr "Justificativa de não vinculação ao registro central"
 
 msgid "Planning risk"
-msgstr "Risco de planeamento"
+msgstr "Risco do planejamento"
 
 msgid "Planning risks"
-msgstr "Riscos de planeamento"
+msgstr "Riscos do planejamento"
 
 msgid "The risk must be within the scope of the cycle."
 msgstr "O risco deve pertencer à abrangência do ciclo."
@@ -11479,10 +11479,10 @@ msgstr ""
 "Vincule o risco {value0} ao registro central ou justifique a não vinculação."
 
 msgid "Planning plan section"
-msgstr "Secção do plano de planeamento"
+msgstr "Seção do plano"
 
 msgid "Planning plan sections"
-msgstr "Secções do plano de planeamento"
+msgstr "Seções do plano"
 
 msgid "The section does not apply to this type of plan."
 msgstr "A seção não se aplica a este tipo de plano."
@@ -11506,10 +11506,10 @@ msgid "Evidence sha256"
 msgstr "Provas sha256"
 
 msgid "Planning decision"
-msgstr "Decisão de planeamento"
+msgstr "Decisão do planejamento"
 
 msgid "Planning decisions"
-msgstr "Decisões de planeamento"
+msgstr "Decisões do planejamento"
 
 msgid "The register must be different from the subject."
 msgstr "O registrador deve ser diferente do submetente."
@@ -11536,10 +11536,10 @@ msgid "Withdraw reason"
 msgstr "Retirar a razão"
 
 msgid "Planning artifact"
-msgstr "Artefacto de planeamento"
+msgstr "Artefato do planejamento"
 
 msgid "Planning artifacts"
-msgstr "Artefactos de planeamento"
+msgstr "Artefatos do planejamento"
 
 msgid "Artifacts removed are immutable."
 msgstr "Artefatos retirados são imutáveis."
@@ -11557,10 +11557,10 @@ msgid "In deliberation"
 msgstr "Em deliberação"
 
 msgid "Planning monitoring period"
-msgstr "Período de monitorização do planeamento"
+msgstr "Período de monitoramento do planejamento"
 
 msgid "Planning monitoring periods"
-msgstr "Períodos de monitorização do planeamento"
+msgstr "Períodos de monitoramento do planejamento"
 
 msgid "Only approved plans can be monitored."
 msgstr "Somente planos aprovados podem ser monitorados."
@@ -11587,13 +11587,13 @@ msgid "Objective version"
 msgstr "Versão objetiva"
 
 msgid "Updated by"
-msgstr "Actualizado por"
+msgstr "Atualizado por"
 
 msgid "Planning objective update"
-msgstr "Actualização objectiva do planeamento"
+msgstr "Atualização de objetivo do planejamento"
 
 msgid "Planning objective updates"
-msgstr "Actualizações objectivas do planeamento"
+msgstr "Atualizações de objetivos do planejamento"
 
 msgid "The objective does not belong to the monitored plan."
 msgstr "O objetivo não pertence ao plano monitorado."
@@ -11605,7 +11605,7 @@ msgid "The period does not accept deletions."
 msgstr "O período não aceita exclusões."
 
 msgid "Planning action update"
-msgstr "Actualização da acção de planeamento"
+msgstr "Atualização de ação do planejamento"
 
 msgid "Planning action updates"
 msgstr "Atualizações da ação de planejamento"
@@ -11617,10 +11617,10 @@ msgid "A completed action must be 100%."
 msgstr "Uma ação concluída deve estar em 100%."
 
 msgid "Planning indicator measurement"
-msgstr "Medição do indicador de planeamento"
+msgstr "Medição de indicador do planejamento"
 
 msgid "Planning indicator measurements"
-msgstr "Medições dos indicadores de planeamento"
+msgstr "Medições de indicadores do planejamento"
 
 msgid "The commitment doesn't belong to the monitored plan."
 msgstr "O compromisso não pertence ao plano monitorado."
@@ -11644,10 +11644,10 @@ msgid "Reuse cannot increase the visibility of the measurement."
 msgstr "A reutilização não pode ampliar a visibilidade da medição."
 
 msgid "Planning budget execution"
-msgstr "Planeamento da execução orçamental"
+msgstr "Execução orçamentária do planejamento"
 
 msgid "Planning budget executions"
-msgstr "Planeamento das execuções orçamentais"
+msgstr "Execuções orçamentárias do planejamento"
 
 msgid "The budget doesn't belong to the monitored plan."
 msgstr "O orçamento não pertence ao plano monitorado."
@@ -11659,7 +11659,7 @@ msgid "Risk of the central registry"
 msgstr "Risco do registro central"
 
 msgid "Planning risk update"
-msgstr "Actualização do risco de planeamento"
+msgstr "Atualização de risco do planejamento"
 
 msgid "Planning risk updates"
 msgstr "Atualizações de risco de planejamento"
@@ -11835,7 +11835,7 @@ msgstr ""
 "Um objetivo organizacional com histórico de versões não pode ser excluído."
 
 msgid "Organizational objective version"
-msgstr "Versão objectivo organizacional"
+msgstr "Versão do objetivo organizacional"
 
 msgid "Organizational objective versions"
 msgstr "Versões objetivas organizacionais"
@@ -11862,10 +11862,10 @@ msgstr ""
 "objetivos organizacionais só podem ser excluídos de uma revisão editável."
 
 msgid "Organizational indicator target"
-msgstr "Objectivo do indicador organizacional"
+msgstr "Meta de indicador organizacional"
 
 msgid "Organizational indicator targets"
-msgstr "Objectivos de indicadores organizacionais"
+msgstr "Metas de indicadores organizacionais"
 
 msgid "The indicator shall be linked to this organizational objective."
 msgstr "O indicador deve estar vinculado a este objetivo organizacional."
@@ -11949,7 +11949,7 @@ msgid "Linked by"
 msgstr "Ligado por"
 
 msgid "Governance risk control"
-msgstr "Controlo do risco de governação"
+msgstr "Controle de risco de governança"
 
 msgid "Governance risk controls"
 msgstr "Controlos do risco de governação"
@@ -12104,7 +12104,7 @@ msgid "Target not met"
 msgstr "Meta não atendida"
 
 msgid "Source monitoring period"
-msgstr "Período de monitorização da origem"
+msgstr "Período de monitoramento de origem"
 
 msgid "Measured by"
 msgstr "Medida por"
@@ -12310,10 +12310,10 @@ msgid "Compliance (1–5)"
 msgstr "Conformidade (1–5)"
 
 msgid "Action completed by"
-msgstr "Acção concluída por"
+msgstr "Ação concluída por"
 
 msgid "Action completed at"
-msgstr "Acção concluída em"
+msgstr "Ação concluída em"
 
 msgid "Supplier evaluation"
 msgstr "Avaliação do fornecedor"
@@ -12367,10 +12367,10 @@ msgid "Adjust the visibility of the actions before restricting the attachment."
 msgstr "Ajuste a visibilidade das ações antes de restringir o anexo."
 
 msgid "Planning annex"
-msgstr "Anexo de planeamento"
+msgstr "Anexo do planejamento"
 
 msgid "Planning annexes"
-msgstr "Anexos de planeamento"
+msgstr "Anexos do planejamento"
 
 msgid "Planned Action"
 msgstr "Ação planejada"
@@ -12382,10 +12382,10 @@ msgid "Resources or justification for waiver"
 msgstr "Recursos ou justificativa de dispensa"
 
 msgid "Planning management commitment"
-msgstr "Compromisso de gestão do planeamento"
+msgstr "Compromisso da gestão com o planejamento"
 
 msgid "Planning management commitments"
-msgstr "Compromissos de gestão do planeamento"
+msgstr "Compromissos da gestão com o planejamento"
 
 msgid "Select a baseline or a continuity plan."
 msgstr "Selecione uma linha de base ou um plano de continuidade."
@@ -12435,10 +12435,10 @@ msgid "Preserve authorization history."
 msgstr "Preserve o histórico das autorizações."
 
 msgid "Planning execution authorization"
-msgstr "Autorização de execução do planeamento"
+msgstr "Autorização de execução do planejamento"
 
 msgid "Planning execution authorizations"
-msgstr "Planeamento das autorizações de execução"
+msgstr "Autorizações de execução do planejamento"
 
 msgid "Analysis of results and evidence"
 msgstr "Análise dos resultados e evidências"
@@ -12459,10 +12459,10 @@ msgid "Justification of the decision"
 msgstr "Justificativa da decisão"
 
 msgid "Planning management review"
-msgstr "Análise da gestão do planeamento"
+msgstr "Análise crítica do planejamento"
 
 msgid "Planning management reviews"
-msgstr "Análises de gestão do planeamento"
+msgstr "Análises críticas do planejamento"
 
 msgid "The action must be part of the accompanying review."
 msgstr "A ação deve pertencer à revisão acompanhada."
@@ -12503,10 +12503,10 @@ msgid "Preserve improvement history."
 msgstr "Preserve o histórico das melhorias."
 
 msgid "Planning improvement"
-msgstr "Melhoria do planeamento"
+msgstr "Melhoria do planejamento"
 
 msgid "Planning improvements"
-msgstr "Melhorias no planeamento"
+msgstr "Melhorias do planejamento"
 
 msgid "Improvement of origin"
 msgstr "Melhoria de origem"
@@ -12545,7 +12545,7 @@ msgstr ""
 "Preserve a proposta de melhoria e registre sua destinação com justificativa."
 
 msgid "Planning improvement proposal"
-msgstr "Proposta de melhoria do planeamento"
+msgstr "Proposta de melhoria do planejamento"
 
 msgid "Planning improvement proposals"
 msgstr "Programação de propostas de melhoria"
@@ -12983,7 +12983,8 @@ msgid "Compare versions of the same item."
 msgstr "Compare versões do mesmo item."
 
 msgid ""
-"Attach files only to editable versions; drivers use their document module."
+"Attach files only to editable versions; guiding documents use their document "
+"module."
 msgstr ""
 "Anexe arquivos apenas a versões editáveis; direcionadores usam seu módulo "
 "documental."
@@ -13076,10 +13077,10 @@ msgid "Environment"
 msgstr "Ambiente"
 
 msgid "Deployment target"
-msgstr "Objectivo de implantação"
+msgstr "Alvo de implantação"
 
 msgid "Deployment targets"
-msgstr "Objectivos de implantação"
+msgstr "Alvos de implantação"
 
 msgid "The destination is stable; register another environment or public."
 msgstr "O destino é estável; cadastre outro ambiente ou público."
@@ -13337,7 +13338,7 @@ msgid "Artifact file"
 msgstr "Arquivo do artefato"
 
 msgid "Document review"
-msgstr "Revisão direcionadora"
+msgstr "Revisão do documento direcionador"
 
 msgid "Edit Version"
 msgstr "Editar versão"
@@ -14850,7 +14851,7 @@ msgstr "Informe dados válidos de envio ou retorno de relatório validado."
 msgid "The task is out of scope."
 msgstr "A tarefa está fora do escopo."
 
-msgid "directing document"
+msgid "guiding document"
 msgstr "documento direcionador"
 
 msgid "Only drafts accept change of source."
@@ -14887,7 +14888,7 @@ msgid "Only editable revisions can be sent for review."
 msgstr "Somente revisões editáveis podem ser enviadas para revisão."
 
 #, python-brace-format
-msgid "Steering document pending decision: {value0}"
+msgid "Guiding document pending decision: {value0}"
 msgstr "Documento direcionador aguardando decisão: {value0}"
 
 #, python-brace-format
@@ -14901,7 +14902,7 @@ msgid "You do not have permission to review this document."
 msgstr "Você não possui permissão para revisar este documento."
 
 #, python-brace-format
-msgid "Returned driving document: {value0}"
+msgid "Guiding document returned: {value0}"
 msgstr "Documento direcionador devolvido: {value0}"
 
 msgid "The review is not awaiting approval."
@@ -14934,7 +14935,7 @@ msgid "Select a different reviewer from the current one."
 msgstr "Selecione um revisor diferente do atual."
 
 #, python-brace-format
-msgid "Assigned driving document: {value0}"
+msgid "Guiding document assigned: {value0}"
 msgstr "Documento direcionador atribuído: {value0}"
 
 msgid "You do not have permission to withdraw this document."
@@ -14944,7 +14945,7 @@ msgid "Only the current approved review can be revoked."
 msgstr "Somente a revisão aprovada atual pode ser revogada."
 
 #, python-brace-format
-msgid "Repeal of driving document: {value0}"
+msgid "Guiding document revoked: {value0}"
 msgstr "Revogação de documento direcionador: {value0}"
 
 #, python-brace-format
@@ -19844,13 +19845,13 @@ msgid "Approved results"
 msgstr "Resultados aprovados"
 
 msgid "Inherited central control"
-msgstr "Controlo central herdado"
+msgstr "Controle central herdado"
 
 msgid "Local control"
-msgstr "Controlo local"
+msgstr "Controle local"
 
 msgid "Risk register"
-msgstr "Registo de risco"
+msgstr "Registro de riscos"
 
 msgid "Response deadline"
 msgstr "Prazo de resposta"
@@ -19865,7 +19866,7 @@ msgid "Evidence manifest"
 msgstr "Manifesto de provas"
 
 msgid "Evidence files are not included in this report."
-msgstr "Os ficheiros de provas não estão incluídos neste relatório."
+msgstr "Os arquivos de evidência não estão incluídos neste relatório."
 
 msgid "Restricted report on ICT contracts"
 msgstr "Relatório restrito de contratos de TIC"
@@ -19936,7 +19937,7 @@ msgstr "· referência"
 msgid "No organizational goals available in this version."
 msgstr "Nenhum objetivo organizacional disponível nesta versão."
 
-msgid "No organizational driving document is included on this basis."
+msgid "No organizational guiding document is included in this common base."
 msgstr "Nenhum documento direcionador organizacional consta desta base."
 
 msgid "References and principles"
@@ -23383,7 +23384,7 @@ msgstr "Não importado"
 msgid "No revision approved"
 msgstr "Sem revisão aprovada"
 
-msgid "No directing document found."
+msgid "No guiding document found."
 msgstr "Nenhum documento direcionador encontrado."
 
 msgid "User Guide"
@@ -23733,7 +23734,7 @@ msgstr ""
 "responsáveis pelos documentos e revisores designados. Prepare a fonte "
 "oficial, a vigência e a instância aprovadora."
 
-msgid "Governance → Steering documents"
+msgid "Governance → Guiding documents"
 msgstr "Governança → Documentos direcionadores"
 
 msgid ""
@@ -28243,7 +28244,7 @@ msgstr "Acessar fonte oficial"
 msgid "Back to guiding documents"
 msgstr "Voltar aos documentos direcionadores"
 
-msgid "Steering documents · ICT governance"
+msgid "Guiding documents · ICT governance"
 msgstr "Documentos direcionadores · Governança de TIC"
 
 msgid ""
@@ -28277,7 +28278,7 @@ msgstr "limpe a pesquisa"
 msgid "to see all the items."
 msgstr "para ver todos os itens."
 
-msgid "No directing document has been published yet."
+msgid "No guiding document has been published yet."
 msgstr "Nenhum documento direcionador foi publicado ainda."
 
 msgid "ICT Governance Portal"
@@ -29069,7 +29070,7 @@ msgid "Added by"
 msgstr "Adicionado por"
 
 msgid "Project member"
-msgstr "Membro do projecto"
+msgstr "Integrante do projeto"
 
 msgid "Project members"
 msgstr "Membros do projeto"
@@ -29243,10 +29244,10 @@ msgid "Event type"
 msgstr "Tipo de evento"
 
 msgid "Task activity"
-msgstr "Actividade da tarefa"
+msgstr "Atividade da tarefa"
 
 msgid "Task activities"
-msgstr "Actividades de tarefas"
+msgstr "Atividades da tarefa"
 
 msgid "History events are immutable."
 msgstr "Eventos do histórico são imutáveis."
@@ -29255,16 +29256,16 @@ msgid "History events cannot be deleted."
 msgstr "Eventos do histórico não podem ser excluídas."
 
 msgid "Project activity"
-msgstr "Actividade do projecto"
+msgstr "Atividade do projeto"
 
 msgid "Project activities"
-msgstr "Actividades do projecto"
+msgstr "Atividades do projeto"
 
 msgid "Planning action project link"
-msgstr "Ligação ao projecto de acção de planeamento"
+msgstr "Vínculo entre ação de planejamento e projeto"
 
 msgid "Planning action project links"
-msgstr "Ligação ao projecto de acção de planeamento"
+msgstr "Vínculos entre ações de planejamento e projetos"
 
 msgid "The action is restricted."
 msgstr "A ação é restrita."
@@ -29764,10 +29765,10 @@ msgid "Lessons Learned"
 msgstr "Lições aprendidas"
 
 msgid "Project charter"
-msgstr "Carta do projecto"
+msgstr "Termo de abertura do projeto"
 
 msgid "Project charters"
-msgstr "Cartas de projectos"
+msgstr "Termos de abertura de projeto"
 
 msgid "Participation"
 msgstr "Participação"
@@ -29779,7 +29780,7 @@ msgid "Project stakeholder"
 msgstr "Interessado do projeto"
 
 msgid "Project stakeholders"
-msgstr "Partes interessadas do projecto"
+msgstr "Partes interessadas do projeto"
 
 msgid "Deliverable"
 msgstr "Entrega"
@@ -29788,16 +29789,16 @@ msgid "Select a delivery or a work package from this project."
 msgstr "Selecione uma entrega ou um pacote de trabalho deste projeto."
 
 msgid "Project cost"
-msgstr "Custo do projecto"
+msgstr "Custo do projeto"
 
 msgid "Project costs"
-msgstr "Custos do projecto"
+msgstr "Custos do projeto"
 
 msgid "Probability and impact assessment"
 msgstr "Avaliação de probabilidade e impacto"
 
 msgid "Project risk"
-msgstr "Risco do projecto"
+msgstr "Risco do projeto"
 
 msgid "Project risks"
 msgstr "Riscos do projeto"
@@ -29839,10 +29840,10 @@ msgid "Please inform at least one specific change."
 msgstr "Informe ao menos uma alteração concreta."
 
 msgid "Project change"
-msgstr "Alteração do projecto"
+msgstr "Mudança do projeto"
 
 msgid "Project changes"
-msgstr "Alterações do projecto"
+msgstr "Mudanças do projeto"
 
 msgid "Restricted task"
 msgstr "Tarefa restrita"

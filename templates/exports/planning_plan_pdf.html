@@ -52,7 +52,7 @@
         {% for objective in document.institutional_objectives %}{% if objective.redacted %}<tr><td colspan="3" class="omitted">{{ objective.marker }}</td></tr>{% else %}<tr><td>{{ objective.code }} — {{ objective.title }}</td><td>{{ objective.description }}</td><td>{{ objective.expected_outcome }}</td></tr>{% endif %}{% empty %}<tr><td colspan="3" class="omitted">{% translate "No organizational goals available in this version." %}</td></tr>{% endfor %}
       </tbody></table>
     {% endif %}
-  {% empty %}<p class="omitted">{% translate "No organizational driving document is included on this basis." %}</p>{% endfor %}
+  {% empty %}<p class="omitted">{% translate "No organizational guiding document is included in this common base." %}</p>{% endfor %}
   <h3>{% translate "References and principles" %}</h3>
   {% for item in snapshot.foundation.preparation.references %}<p><strong>{{ item.code }} — {{ item.title }}</strong><br>{{ item.description }}{% if item.url %}<br>{{ item.url }}{% endif %}</p>{% endfor %}
   {% for item in snapshot.foundation.preparation.principles %}<p><strong>{{ item.code }} — {{ item.title }}</strong><br>{{ item.description }}</p>{% endfor %}
