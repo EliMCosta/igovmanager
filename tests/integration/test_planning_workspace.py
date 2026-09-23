@@ -402,6 +402,31 @@ def test_linked_projects_are_operational_idempotent_and_scope_checked(client, pl
 
 
 @pytest.mark.django_db
+def test_in_cycle_plan_revision_carries_project_links(planning_case):
+    from governance.models import PlanningAction
+    from governance.services.planning import create_plan_revision
+
+    manager, approver, _, _, _, revision, action = planning_case
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-INCYCLE"))
+    revision.refresh_from_db()
+    project = create_linked_project(
+        actor=manager,
+        action=action,
+        code="INCYCLE",
+        title=action.title,
+        description=action.description,
+        manager=manager,
+        planned_start=action.planned_start,
+        planned_end=action.planned_end,
+    )
+    link_project(actor=manager, action=action, project=project)
+    next_revision = create_plan_revision(revision.plan, manager)
+    next_action = PlanningAction.objects.get(plan_revision=next_revision, predecessor_action=action)
+    assert PlanningActionProjectLink.objects.filter(action=next_action, project=project).exists()
+
+
+@pytest.mark.django_db
 def test_monitoring_lists_pending_items_and_edits_existing_updates(client, planning_case):
     manager, approver, _, _, _, revision, action = planning_case
     submit_plan_revision(revision, manager, approver)

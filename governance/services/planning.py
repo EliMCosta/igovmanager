@@ -4615,6 +4615,16 @@ def create_plan_revision(plan, actor, **values):
     if source and source.origin == ICTPlanOrigin.NATIVE:
         needs = PlanningNeed.objects.filter(campaign__foundation=revision.foundation)
         _clone_plan_contents(source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs})
+        # In-cycle revisions keep operational project links; annual clones (a new
+        # foundation/cycle year) intentionally start unlinked, so this stays out of
+        # _clone_plan_contents and only runs here.
+        from work.models import PlanningActionProjectLink
+
+        for action in PlanningAction.objects.filter(plan_revision=revision):
+            for link in PlanningActionProjectLink.objects.filter(action_id=action.predecessor_action_id):
+                PlanningActionProjectLink.objects.create(
+                    action=action, project_id=link.project_id, created_by=actor
+                )
     record_transition(revision, actor, "PLANNING_PLAN_REVISE")
     return revision
 
