@@ -99,7 +99,12 @@ def pytest_collection_modifyitems(config, items):
 
 
 def _migration_digest(app_paths):
-    """Hash every migration plus the project modules the migrations import."""
+    """Hash every migration plus the project helper modules the migrations import.
+
+    Model modules are skipped: migrations only reference their default/upload-path
+    callables and mixins, which don't change a freshly migrated database, and
+    hashing them would force a rebuild on every model edit.
+    """
     from pathlib import Path
 
     import django
@@ -110,6 +115,7 @@ def _migration_digest(app_paths):
         base / (module.replace(".", "/") + ".py")
         for path in files
         for module in re.findall(r"^\s*(?:from|import)\s+([\w.]+)", path.read_text(), re.M)
+        if not module.endswith("models")
     }
     digest = hashlib.sha256(django.__version__.encode())
     for path in files + sorted(p for p in imported if p.is_file()):
