@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import re
+
 import pytest
 from django.contrib.auth import get_user_model
 
@@ -93,3 +96,74 @@ def pytest_collection_modifyitems(config, items):
         (deselected if unavailable else selected).append(item)
     items[:] = selected
     config.hook.pytest_deselected(items=deselected)
+
+
+def _migration_digest(app_paths):
+    """Hash every migration plus the project modules the migrations import."""
+    from pathlib import Path
+
+    import django
+
+    base = Path(__file__).resolve().parent.parent
+    files = sorted(path for app in app_paths for path in Path(app).glob("migrations/*.py"))
+    imported = {
+        base / (module.replace(".", "/") + ".py")
+        for path in files
+        for module in re.findall(r"^\s*(?:from|import)\s+([\w.]+)", path.read_text(), re.M)
+    }
+    digest = hashlib.sha256(django.__version__.encode())
+    for path in files + sorted(p for p in imported if p.is_file()):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()[:16]
+
+
+@pytest.fixture(scope="session")
+def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
+    """Build the test DB once from a migrated SQLite template shared by sessions and workers.
+
+    Replaying all migrations costs ~2 minutes per session/worker. The first run
+    keeps the migrated schema and data in a temp-dir template keyed by the
+    migration digest; later runs copy it in with the SQLite backup API and
+    re-emit post_migrate, so catalog-seeding receivers still see current code.
+    """
+    import fcntl
+    import sqlite3
+    import tempfile
+    from contextlib import closing
+    from pathlib import Path
+
+    from django.apps import apps
+    from django.core import management
+    from django.core.management.sql import emit_post_migrate_signal
+    from django.db import connections
+
+    original = management.call_command
+
+    def call_command(name, *args, **options):
+        connection = connections[options.get("database", "default")]
+        if name != "migrate" or not options.get("run_syncdb") or connection.vendor != "sqlite":
+            return original(name, *args, **options)
+        management.call_command = original  # only the test-DB creation migrate
+        digest = _migration_digest(app.path for app in apps.get_app_configs())
+        template = Path(tempfile.gettempdir()) / f"govtic-test-template-{digest}.sqlite3"
+        connection.ensure_connection()
+        with open(f"{template}.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if not template.exists():
+                original(name, *args, **options)
+                partial = template.with_suffix(".partial")
+                with closing(sqlite3.connect(partial)) as target:
+                    connection.connection.backup(target)
+                partial.replace(template)
+                for stale in template.parent.glob("govtic-test-template-*"):
+                    if not stale.name.startswith(template.name):
+                        stale.unlink(missing_ok=True)
+                return None
+        with closing(sqlite3.connect(template)) as source:
+            source.backup(connection.connection)
+        emit_post_migrate_signal(0, False, connection.alias, apps=apps, plan=[])
+        return None
+
+    management.call_command = call_command
+    yield
+    management.call_command = original
