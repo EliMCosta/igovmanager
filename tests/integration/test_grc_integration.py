@@ -8,6 +8,7 @@ from django.utils import timezone
 from compliance.models import (
     AssessmentState,
     BaselineDirectControl,
+    ComplianceProgram,
     ControlException,
     ControlTest,
     EvidenceArtifact,
@@ -160,6 +161,51 @@ def test_guiding_document_approval_and_revocation_notify_baseline_reviewers(loca
     revoked_notification = Notification.objects.get(dedup_key=revoked_key)
     assert revoked_notification.recipient == compliance_reviewer
     assert "revogad" in revoked_notification.message.lower()
+
+
+def test_guiding_document_approval_notifies_each_reviewer_with_their_own_baseline(
+    local_baseline, other_unit, user_factory
+):
+    manager, baseline_a, item_a = local_baseline
+    program_b = ComplianceProgram.objects.create(code="LOCAL-B", name="Local B", unit=other_unit)
+    baseline_b, item_b = configured_baseline(program_b, baseline_a.release, item_a.control, manager)
+
+    doc_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer_a = user_factory(role=Role.COMPLIANCE_MANAGER, unit=baseline_a.program.unit)
+    reviewer_b = user_factory(role=Role.COMPLIANCE_MANAGER, unit=other_unit)
+    global_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+
+    document = m.GuidingDocument.objects.create(code="POL-G1-GLOBAL", kind="POLICY", owner=manager)
+    first = _draft_revision(document, baseline_a.release, item_a.control, manager, title="Política global")
+    submit_revision(first, manager, doc_reviewer)
+    approve_revision(first, doc_reviewer)
+    first.refresh_from_db()
+    add_normative_requirement(baseline_a, first, classification="MCR")
+    add_normative_requirement(baseline_b, first, classification="MCR")
+
+    second = _draft_revision(
+        document, baseline_a.release, item_a.control, manager, number=2, title="Política global revisada"
+    )
+    submit_revision(second, manager, doc_reviewer)
+    approve_revision(second, doc_reviewer)
+
+    notification_a = Notification.objects.get(
+        dedup_key=f"guiding-baseline:{second.pk}:approved:{reviewer_a.pk}"
+    )
+    assert notification_a.link == reverse("compliance:baseline-detail", kwargs={"pk": baseline_a.pk})
+
+    notification_b = Notification.objects.get(
+        dedup_key=f"guiding-baseline:{second.pk}:approved:{reviewer_b.pk}"
+    )
+    assert notification_b.link == reverse("compliance:baseline-detail", kwargs={"pk": baseline_b.pk})
+
+    assert (
+        Notification.objects.filter(
+            recipient=global_reviewer,
+            dedup_key__startswith=f"guiding-baseline:{second.pk}:approved:",
+        ).count()
+        == 1
+    )
 
 
 @pytest.mark.parametrize("result", ["FAIL", "INCONCLUSIVE"])

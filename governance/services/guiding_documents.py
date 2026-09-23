@@ -553,8 +553,7 @@ def _notify_baseline_reviewers(revision: GuidingDocumentRevision, *, event: str)
             roles=[CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW],
             unit_id=baseline.program.unit_id,
         ):
-            recipients[reviewer.pk] = reviewer
-    codes = ", ".join(sorted({baseline.program.code for baseline in baselines}))
+            recipients.setdefault(reviewer.pk, (reviewer, []))[1].append(baseline)
     title = (
         gettext_lazy("Baseline source document revoked: {value0}")
         if event == "revoked"
@@ -569,8 +568,9 @@ def _notify_baseline_reviewers(revision: GuidingDocumentRevision, *, event: str)
             "Revision {value0} of {value1} was approved. Review the requirements that cite it in {value2}."
         )
     )
-    link = reverse("compliance:baseline-detail", kwargs={"pk": baselines[0].pk})
-    for reviewer in recipients.values():
+    for reviewer, matched in recipients.values():
+        codes = ", ".join(sorted({baseline.program.code for baseline in matched}))
+        link = reverse("compliance:baseline-detail", kwargs={"pk": matched[0].pk})
         notify(
             reviewer,
             key=f"guiding-baseline:{revision.pk}:{event}:{reviewer.pk}",
