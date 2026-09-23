@@ -391,8 +391,8 @@ def scrum_action(
             "remove": gettext("Item removed from Sprint."),
             "order_sprint": gettext("Sprint Backlog reordered."),
             "start": gettext("Sprint initiated."),
-            "close": gettext("Sprint closed; to-dos returned to Backlog."),
-            "cancel": gettext("Sprint cancelled; to-dos returned to Backlog."),
+            "close": gettext("Sprint closed; pending items returned to Backlog."),
+            "cancel": gettext("Sprint cancelled; pending items returned to Backlog."),
         }[operation],
         {
             "operation": operation,

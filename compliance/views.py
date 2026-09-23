@@ -620,8 +620,8 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
                 ("external-diligence", gettext("External Diligence")),
             ],
             "deadline_choices": [
-                ("response-overdue", gettext("Achieved finding response")),
-                ("remediation-overdue", gettext("Action of an overdue finding")),
+                ("response-overdue", gettext("Overdue finding responses")),
+                ("remediation-overdue", gettext("Overdue finding actions")),
                 ("diligence-overdue", gettext("Overdue audit requests")),
             ],
             "applied_filters": applied_filters,
@@ -1525,7 +1525,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     page = _page(request, queryset)
     focus_labels = {
         "open": gettext("open evaluations of ongoing campaigns"),
-        "overdue": gettext("Achieved evaluations of running campaigns"),
+        "overdue": gettext("Overdue evaluations in running campaigns"),
         "latest-approved": gettext("last evaluation approved by control"),
     }
     for assessment in page:
@@ -1547,7 +1547,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 focus,
                 [
                     ("open", gettext("Open in running campaigns")),
-                    ("overdue", gettext("Expired in running campaigns")),
+                    ("overdue", gettext("Overdue in running campaigns")),
                     ("latest-approved", gettext("Last approved by Control")),
                 ],
                 empty_label=gettext("Full History"),

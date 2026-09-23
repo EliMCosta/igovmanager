@@ -9,7 +9,7 @@
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<section class="panel mb-4"><h2 class="text-base">{% translate "Pending and responsible" %}</h2><p>{% translate "Open the to-do to consult evidence and record the next decision." %}</p>
+<section class="panel mb-4"><h2 class="text-base">{% translate "Pending and responsible" %}</h2><p>{% translate "Open the pending item to consult evidence and record the next decision." %}</p>
 <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Registration" %}</th><th>{% translate "Next action" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>
 {% for item in followups %}<tr><td>{{ item.kind }} · {{ item.title }}</td><td>{% module_link item.url %}<a href="{{ item.url }}">{{ item.action }}</a>{% endmodule_link %}</td><td>{{ item.responsible|default:_("Not allocated") }}</td><td>{{ item.due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No pending records available." %}</td></tr>{% endfor %}
 </tbody></table></div>

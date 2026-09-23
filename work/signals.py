@@ -147,7 +147,7 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
         result = reconcile_operational_tasks()
         if result["failures"]:
             raise ValidationError(
-                gettext("The operational event could not be synchronized with the to-do list.")
+                gettext("The operational event could not be synchronized with the task list.")
             )
 
 

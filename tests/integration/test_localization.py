@@ -615,6 +615,7 @@ BANNED_PATTERNS = [
     r"\bbonds?\b",
     r"\bpendenc",
     r"\bto-do (queue|line|preview|boxes)\b",
+    r"\bachieved (finding|evaluations?)\b",
     r"\b(driving|directing|steering) documents?\b",
     r"\bgroupers?\b",
     r"(?<!time )\bframe\b",

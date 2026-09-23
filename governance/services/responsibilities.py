@@ -1114,10 +1114,10 @@ def collect_open_responsibilities(
     units, selected_unit = _resolve_unit(raw_unit.strip(), unit_ids, user)
     selected_domain = raw_domain.strip()
     if selected_domain and selected_domain not in PERSONAL_TASK_DOMAIN_LABELS:
-        raise Http404(gettext("Invalid to-dos domain."))
+        raise Http404(gettext("Invalid pending items domain."))
     selected_group = raw_group.strip()
     if selected_group and selected_group not in PERSONAL_TASK_GROUP_LABELS:
-        raise Http404(gettext("Invalid to-do group."))
+        raise Http404(gettext("Invalid pending item group."))
     selected_kind = raw_kind.strip()
     if selected_kind not in {"", "followup"}:
         selected_kind = ""

@@ -99,7 +99,7 @@
       <li>{% translate "In" %} <strong>{% translate "Governance → Guiding documents" %}</strong>{% translate ", create the document and its revision. Please enter the official link or attach the PDF accepted by the form." %}</li>
       <li>{% translate "For an organizational plan, register mission, vision, values, themes and Institutional Strategic Goals (organizational objectives). Link the indicators and their annual goals when applicable." %}</li>
       <li>{% translate "For a normative document, select the version of the SCF catalog and map the relevant controls. The organizational plan uses organizational objectives and not this mapping." %}</li>
-      <li>{% translate "Complete the to-dos and submit the review indicating another eligible user. The reviewer approves or returns with reason; in case of return, correct and resend." %}</li>
+      <li>{% translate "Complete the pending items and submit the review indicating another eligible user. The reviewer approves or returns with reason; in case of return, correct and resend." %}</li>
       <li>{% translate "To change approved content, open a new review. Check out the ICT plans that will need to update the font alignment." %}</li>
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "review approved and preserved in the history, available to the flows that depend on it." %}</p>
@@ -114,9 +114,9 @@
       <li>{% translate "In" %} <strong>{% translate "Management → IT strategy" %}</strong>{% translate ", create the shared cycle and strategic plan. New cycles use separate strategic and tactical documents." %}</li>
       <li>{% translate "Strategy defaults to five years with annual reviews. In Management → Tactical planning, prepare annual plans linked to the approved strategy. Revise either plan on demand; use Create next tactical plan for a new period." %}</li>
       <li>{% translate "Use" %} <strong>{% translate "Start Preparation" %}</strong>{% translate ", assemble the team, select the organizational documents and complete the work plan." %} <strong>{% translate "Submit Work Plan" %}</strong>{% translate "; the specified register uses" %} <strong>{% translate "Register deliberation" %}</strong>.</li>
-      <li>{% translate "In the diagnosis, open the collection of needs, do the screening, justify the prioritization and solve the to-dos. Submit the inventory for the second deliberation." %}</li>
+      <li>{% translate "In the diagnosis, open the collection of needs, do the screening, justify the prioritization and solve the pending items. Submit the inventory for the second deliberation." %}</li>
       <li>{% translate "After the inventory has been approved, create a review of the plan. Fold organizational goals into strategic IT objectives, goals and actions, indicating responsible, deadlines, resources and destination of needs. Check out the OKR vision and its key results." %}</li>
-      <li>{% translate "Review the to-dos and submit the draft to the third deliberation. In the separate format, the IT tactical plan depends on the approved IT strategic plan." %}</li>
+      <li>{% translate "Review the pending items and submit the draft to the third deliberation. In the separate format, the IT tactical plan depends on the approved IT strategic plan." %}</li>
       <li>{% translate "See" %} <strong>{% translate "History and publication" %}</strong> {% translate "to follow the documents generated and forward the editorial publication." %}</li>
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "approved plan, with frozen content and generation of requested documents." %}</p>
@@ -222,7 +222,7 @@
       <li>{% translate "When an inherited control requires exceptional treatment, register the exception and forward the decision by the flow itself." %}</li>
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "versioned set of controls and responsibilities ready for evaluation." %}</p>
-    <p><strong>{% translate "If you are not ready to activate:" %}</strong> {% translate "follow the to-dos of sources, responsible and configuration. The normative source needs to be approved, in the correct scope and mapped to the SCF version used." %}</p>
+    <p><strong>{% translate "If you are not ready to activate:" %}</strong> {% translate "follow the pending items of sources, responsible and configuration. The normative source needs to be approved, in the correct scope and mapped to the SCF version used." %}</p>
     {% if show_compliance_navigation %}<p>{% module_link "compliance:program-list" %}<a href="{% url 'compliance:program-list' %}">{% translate "Open Compliance" %}</a>{% endmodule_link %}</p>{% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
@@ -308,7 +308,7 @@
     <h2 id="operations" tabindex="-1">{% translate "Notifications, processing and audit" %}</h2>
     <p><strong>{% translate "For whom:" %}</strong> {% translate "all users for their notifications; operators and auditors authorized for queue and audit trail." %}</p>
     <ol>
-      <li>{% translate "Open the bell" %} <strong>{% translate "Notifications" %}</strong> {% translate "in the header, refer to the notices and open the records related to your to-dos." %}</li>
+      <li>{% translate "Open the bell" %} <strong>{% translate "Notifications" %}</strong> {% translate "in the header, refer to the notices and open the records related to your pending items." %}</li>
       <li>{% translate "In" %} <strong>{% translate "Operation → Processing queue" %}</strong>{% translate ", authorized users consult the situation, attempts and error of imports, exports and other works." %}</li>
       <li>{% translate "Correct the informed cause before requesting a reference. If the work does not start, ask the operator to check the processing in the background." %}</li>
       <li>{% translate "In" %} <strong>{% translate "Operation → Audit trail" %}</strong>{% translate ", filter the events to check authorship, action and sequence of operations." %}</li>

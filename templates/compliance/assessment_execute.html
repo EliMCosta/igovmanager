@@ -6,7 +6,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 {% if assessment.review_notes %}<div class="ui-alert ui-alert-warning"><strong>{% translate "Complement requested:" %}</strong> {{ assessment.review_notes }}</div>{% endif %}
-{% if submission_issues %}<details class="ui-alert ui-alert-info" open><summary>{% translate "Pending items in the saved draft" %}</summary><ul class="mb-0">{% for issue in submission_issues %}<li>{{ issue }}</li>{% endfor %}</ul><p class="mb-0 mt-2">{% translate "To-dos will be checked again when saving and submitting." %}</p></details>{% endif %}
+{% if submission_issues %}<details class="ui-alert ui-alert-info" open><summary>{% translate "Pending items in the saved draft" %}</summary><ul class="mb-0">{% for issue in submission_issues %}<li>{{ issue }}</li>{% endfor %}</ul><p class="mb-0 mt-2">{% translate "Pending items will be checked again when saving and submitting." %}</p></details>{% endif %}
 <form class="panel" method="post" enctype="multipart/form-data" novalidate data-track-unsaved>
 {% csrf_token %}
 <h2 class="text-base">{% translate "Conclusion and risks" %}</h2>{% include "management/_form_fields.html" with form=form %}

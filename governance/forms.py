@@ -402,7 +402,7 @@ FIELD_DESCRIPTIONS = {
     "action_responsible": gettext_lazy(
         "Select the person who executed or validated the completion of the action plan."
     ),
-    "action_completion_notes": gettext_lazy("Describe the result achieved and any remaining to-dos."),
+    "action_completion_notes": gettext_lazy("Describe the result achieved and any remaining pending items."),
     "action_evidence_url": gettext_lazy(
         "Please inform the address of the evidence that proves the completion of the action plan."
     ),
@@ -676,7 +676,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "presentation": gettext_lazy("Summarize the nature, validity and organizational purpose of the plan."),
     "previous_plan_results": gettext_lazy(
-        "Evaluate deliveries, goals, to-dos and learning from previous planning."
+        "Evaluate deliveries, goals, pending items and learning from previous planning."
     ),
     "risk": gettext_lazy("Select the risk of the plan whose situation will be updated during this period."),
     "scope": gettext_lazy("Indicate whether the cycle covers the entire institution or only selected units."),

@@ -206,7 +206,7 @@ class GRCReportProfileForm(GRCReportForm):
             "kind": gettext_lazy("Reporting type"),
             "unit": gettext_lazy("Unit"),
             "cadence": gettext_lazy("Frequency"),
-            "active": gettext_lazy("Generate to-dos in the coming periods"),
+            "active": gettext_lazy("Generate pending items in the coming periods"),
         }
 
     def _post_clean(self):
