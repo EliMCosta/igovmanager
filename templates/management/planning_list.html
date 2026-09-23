@@ -23,7 +23,7 @@
   {% if plan.kind == 'CONSOLIDATED' %}<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
   {% for related in plan.related_plans %}<p><a href="{{ related.workspace_url }}">{{ related.get_kind_display }} · {{ related.code }}</a> · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}</p>{% endfor %}
   <a class="ui-button ui-button-secondary" href="{{ plan.workspace_url }}">{% translate "Open Panel →" %}</a>
-</section>{% empty %}<div class="col-span-12">{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}</div>{% endfor %}
+</section>{% empty %}<div class="col-span-12">{% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New Cycle") %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") %}{% endif %}</div>{% endfor %}
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}

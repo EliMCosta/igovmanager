@@ -7,6 +7,7 @@ from decimal import Decimal
 from django import forms, template
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 
 from core.form_presentation import field_describedby, field_presentation, form_layout
@@ -128,6 +129,33 @@ def querystring_without(context, *parameters: str) -> str:
         query.pop(key, None)
     encoded = query.urlencode()
     return f"?{encoded}" if encoded else request.path
+
+
+@register.simple_tag(takes_context=True)
+def sort_header(context, key: str, label, css_class: str = ""):
+    """Render a sortable `<th>`: toggles `sort=key`/`sort=-key`, drops `page`, keeps other params."""
+    request = context.get("request")
+    if request is None:
+        return format_html("<th>{}</th>", label)
+    current = request.GET.get("sort", "")
+    if current == key:
+        next_sort, direction = f"-{key}", "ascending"
+    elif current == f"-{key}":
+        next_sort, direction = key, "descending"
+    else:
+        next_sort, direction = key, None
+    query = request.GET.copy()
+    query["sort"] = next_sort
+    for stale in [name for name in query if name.startswith("page")]:
+        query.pop(stale, None)
+    # css_class/direction are call-site literals, never user input; safe to splice as raw attrs.
+    attrs = (f' class="{css_class}"' if css_class else "") + (f' aria-sort="{direction}"' if direction else "")
+    return format_html(
+        '<th{}><a class="ui-sort-link" href="?{}">{}</a></th>',
+        mark_safe(attrs),
+        query.urlencode(),
+        label,
+    )
 
 
 @register.simple_tag(takes_context=True)

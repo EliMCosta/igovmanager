@@ -1,6 +1,7 @@
 {% load i18n %}
 <form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
   {% if status_filter_selected != None %}<input type="hidden" name="{{ status_filter_parameter }}" value="{{ status_filter_selected }}">{% endif %}
+  {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   {% for control in filter_controls %}
   {% if forloop.first and control.type == 'search' %}
   <div class="filter-search">

@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
-from core.list_filters import status_tabs_context
+from core.list_filters import apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.module_access import availability_for_request
 from core.permissions import apply_active_unit_scope, has_action_capability
@@ -90,6 +90,9 @@ from .task_workflow import transition_options
 
 def _page(request: HttpRequest, records, *, per_page: int = 30):
     return Paginator(records, per_page).get_page(request.GET.get("page"))
+
+
+TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority", "status": "status"}
 
 
 def _validation_text(exc: ValidationError) -> str:
@@ -287,30 +290,34 @@ def project_list(request: HttpRequest) -> HttpResponse:
     list_query = view_query.urlencode()
     view_query["view"] = "gantt"
     gantt_query = view_query.urlencode()
+    query = request.GET.get("q", "").strip()
+    advanced_filters = any(
+        request.GET.get(name)
+        for name in (
+            "portfolio",
+            "program",
+            "unit",
+            "manager",
+            "report_health",
+            "automatic_health",
+            "health",
+            "start",
+            "end",
+            "unassigned",
+        )
+    )
     context = {
         "page": page,
-        "query": request.GET.get("q", "").strip(),
+        "query": query,
         "automatic_health": params.get("automatic_health", "").strip(),
         "selected_health": params.get("automatic_health", "").strip(),
         "selected_unit": request.GET.get("unit", "").strip(),
         "filter_form": filter_form,
         "filter_invalid": filter_invalid,
-        "advanced_filters": any(
-            request.GET.get(name)
-            for name in (
-                "portfolio",
-                "program",
-                "unit",
-                "manager",
-                "report_health",
-                "automatic_health",
-                "health",
-                "start",
-                "end",
-                "unassigned",
-            )
-        ),
+        "advanced_filters": advanced_filters,
         "project_clear_url": f"{reverse('management:project-list')}?status={selected_status or ''}&view={selected_view}",
+        # The default "ACTIVE" status tab is the plain landing page, not a user-picked filter.
+        "has_filters": bool(query) or advanced_filters,
         "selected_view": selected_view,
         "list_query": list_query,
         "gantt_query": gantt_query,
@@ -605,6 +612,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
     tasks = task_queryset_for_user(
         request.user, tasks, claimable_only=tab == "pools", managed_only=tab == "managed"
     )
+    tasks = apply_sort(tasks, request, TASK_SORT_FIELDS)
     accessible = task_queryset_for_user(
         request.user, apply_active_unit_scope(Task.objects.filter(structure_type="ACTIVITY"), request.user)
     )

@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load static %}
+{% load govtic %}
 {% block title %}{% translate "Tasks" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -35,6 +36,7 @@
   <input type="hidden" name="view" value="{% if board_view %}kanban{% else %}list{% endif %}">
   <input type="hidden" name="tab" value="{{ selected_tab }}">
   {% if selected_assignee %}<input type="hidden" name="assignee" value="{{ selected_assignee.pk }}">{% endif %}
+  {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <div class="filter-search"><label class="sr-only" for="task-q">{% translate "Search" %}</label><input class="ui-input" id="task-q" name="q" value="{{ query }}" placeholder="{% translate "Title or description" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -58,7 +60,7 @@
   {% if selected_priority %}{% for value, label in priorities %}{% if selected_priority == value %}{% include "management/_filter_chip.html" with label=_("Priority") value=label param="priority" %}{% endif %}{% endfor %}{% endif %}
   {% if selected_due %}{% if selected_due == 'overdue' %}{% include "management/_filter_chip.html" with label=_("Time limit") value=_("Overdue") param="due" %}{% else %}{% include "management/_filter_chip.html" with label=_("Time limit") value=_("Up to 14 days") param="due" %}{% endif %}{% endif %}
   {% if selected_project %}{% for project in projects %}{% if selected_project == project.pk|stringformat:'s' %}{% include "management/_filter_chip.html" with label=_("Project") value=project.code param="project" %}{% endif %}{% endfor %}{% endif %}
-  {% if selected_domain %}{% include "management/_filter_chip.html" with label=_("Domain") value=selected_domain param="domain" %}{% endif %}
+  {% if selected_domain %}{% for code,label in domains %}{% if selected_domain == code %}{% include "management/_filter_chip.html" with label=_("Domain") value=label param="domain" %}{% endif %}{% endfor %}{% endif %}
   {% if selected_kind %}{% for value, label in kinds %}{% if selected_kind == value %}{% include "management/_filter_chip.html" with label=_("Type") value=label param="kind" %}{% endif %}{% endfor %}{% endif %}
   {% if selected_assignee %}{% include "management/_filter_chip.html" with label=_("Assignee") value=selected_assignee.get_full_name|default:selected_assignee.username param="assignee" %}{% endif %}
 </ul>
@@ -70,7 +72,7 @@
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0">
-      <thead><tr><th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Assignee or requirement" %}</th><th>{% translate "Status" %}</th><th>{% translate "Priority" %}</th><th class="ui-cell-numeric">{% translate "Time limit" %}</th></tr></thead>
+      <thead><tr><th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Assignee or requirement" %}</th>{% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Time limit") "ui-cell-numeric" %}</tr></thead>
       <tbody>
         {% for task in page %}
           <tr>

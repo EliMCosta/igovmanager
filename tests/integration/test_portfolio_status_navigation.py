@@ -72,6 +72,18 @@ def test_portfolio_lists_expose_every_status_and_active_default(
     assert invalid.context["status_filter_invalid"]
 
 
+@pytest.mark.locale("en")
+def test_project_list_shows_create_state_when_empty_and_unfiltered(client, portfolio_reader):
+    client.force_login(portfolio_reader)
+    response = client.get(reverse("management:project-list"))
+    assert response.status_code == 200
+    assert list(response.context["page"]) == []
+    assert response.context["has_filters"] is False
+    body = response.content.decode()
+    assert reverse("management:project-create") in body
+    assert "No projects yet." in body
+
+
 def test_status_tabs_preserve_filters_reset_pages_and_clear_secondary_filters(client, portfolio_reader):
     client.force_login(portfolio_reader)
     response = client.get(

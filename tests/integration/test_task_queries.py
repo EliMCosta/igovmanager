@@ -41,6 +41,28 @@ def test_task_priority_order_in_queryset_page_and_api(client, user_factory):
 
 
 @pytest.mark.django_db
+def test_task_list_sort_orders_by_due_date_and_ignores_unknown_keys(client, user_factory):
+    user = user_factory()
+    today = timezone.localdate()
+    tasks = Task.objects.bulk_create(
+        [
+            Task(title=f"Sortable {offset}", assignee=user, priority=WorkPriority.NORMAL, due_date=today + timedelta(days=offset))
+            for offset in (3, 1, 2)
+        ]
+    )
+    client.force_login(user)
+
+    descending = client.get(reverse("management:task-list"), {"sort": "-due"})
+    assert [task.due_date for task in descending.context["page"]] == sorted(
+        (task.due_date for task in tasks), reverse=True
+    )
+
+    default_order = [task.pk for task in client.get(reverse("management:task-list")).context["page"]]
+    unknown_key = client.get(reverse("management:task-list"), {"sort": "not-a-field"})
+    assert [task.pk for task in unknown_key.context["page"]] == default_order
+
+
+@pytest.mark.django_db
 def test_manual_task_authorization_does_not_materialize_history(user_factory):
     user = user_factory()
     other = user_factory()

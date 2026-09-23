@@ -20,7 +20,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter, status_tabs_context
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import (
     has_action_capability,
@@ -70,6 +70,9 @@ from governance.services.oversight import (
 from governance.services.planning import (
     visible_indicator_measurements_for_units,
 )
+
+
+CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
 
 
 @login_required
@@ -140,6 +143,7 @@ def contract_list(request: HttpRequest) -> HttpResponse:
             current_end_date__lte=today + timedelta(days=int(horizon)),
         )
     summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
+    queryset = apply_sort(queryset, request, CONTRACT_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {
         "active": gettext("active contracts"),

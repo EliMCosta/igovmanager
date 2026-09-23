@@ -74,6 +74,28 @@ def list_filter_context(
     }
 
 
+def apply_sort(queryset, request, whitelist: dict, default=None):
+    """Order `queryset` from the request's ``?sort=`` value, checked against `whitelist`.
+
+    `whitelist` maps a public sort key to one or more model field names (in
+    ascending order); a leading "-" on the request value reverses every field.
+    An unknown, missing, or empty key leaves the queryset ordered by `default`
+    (an `order_by()` argument tuple), or untouched when `default` is None. `pk`
+    is appended as a stable tiebreaker whenever a whitelisted key is applied,
+    so pagination stays stable when the sorted field repeats or is nullable.
+    """
+    raw = request.GET.get("sort", "")
+    key = raw[1:] if raw.startswith("-") else raw
+    fields = whitelist.get(key)
+    if not fields:
+        return queryset.order_by(*default) if default else queryset
+    if isinstance(fields, str):
+        fields = (fields,)
+    if raw.startswith("-"):
+        fields = tuple(f"-{field}" for field in fields)
+    return queryset.order_by(*fields, "pk")
+
+
 def status_tabs_context(
     params,
     *,

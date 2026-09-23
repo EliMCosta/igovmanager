@@ -358,6 +358,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             "focus": focus,
             "selected_year": year,
             "can_create": has_action_capability(request.user, CapabilityCode.PLANNING_MANAGE, "create"),
+            "has_filters": bool(query or cycle_id or state or year or focus),
         },
     )
 

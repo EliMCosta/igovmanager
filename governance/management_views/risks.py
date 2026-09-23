@@ -23,7 +23,7 @@ from compliance.models import (
 )
 from compliance.permissions import can_edit_finding, scoped_findings, scoped_programs
 from compliance.services.findings import set_finding_risks
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
 )
@@ -78,6 +78,13 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
     form.fields["program_control_ids"].queryset = queryset
 
 
+RISK_SORT_FIELDS = {
+    "code": "code",
+    "owner": ("owner__first_name", "owner__last_name", "owner__username"),
+    "review": "next_review",
+}
+
+
 @login_required
 def risk_list(request: HttpRequest) -> HttpResponse:
     from governance.services.institutional_risks import visible_risks
@@ -118,6 +125,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(residual_impact=int(impact))
     if focus in {"open", "high", "critical", "overdue"}:
         queryset = queryset.exclude(status=RiskStatus.CLOSED)
+    queryset = apply_sort(queryset, request, RISK_SORT_FIELDS)
     if focus in {"high", "critical"}:
         policy = RiskPolicy.current()
         threshold = (

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import CapabilityCode
 from core.permissions import (
@@ -67,6 +67,8 @@ INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 
 
 INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
+
+INDICATOR_SORT_FIELDS = {"code": "code", "level": "management_level", "target": "target_value"}
 
 
 @login_required
@@ -154,6 +156,7 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(management_level=level)
     if nature:
         queryset = queryset.filter(nature=nature)
+    queryset = apply_sort(queryset, request, INDICATOR_SORT_FIELDS)
     page = _page(request, queryset)
     result_labels = {**dict(MeasurementResult.choices), "NO_DATA": gettext("No measurement approved")}
     for item in page:

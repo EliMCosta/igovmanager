@@ -1,13 +1,15 @@
 {% load i18n %}
+{% load govtic %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky">
     <thead>
       <tr>
         <th>{{ origin_heading }}</th>
-        <th>{% translate "Finding" %}</th>
+        {% sort_header "severity" _("Finding") %}
         <th>{% translate "Owner" %}</th>
-        {% if show_response_due %}<th class="ui-cell-numeric">{% translate "Time limit for reply" %}</th>{% endif %}
+        {% if show_response_due %}{% sort_header "response_due" _("Time limit for reply") "ui-cell-numeric" %}{% endif %}
         <th class="ui-cell-numeric">{% translate "Deadline for action" %}</th>
+        <th>{% translate "Actions" %}</th>
         <th>{% translate "Risk recording" %}</th>
       </tr>
     </thead>
@@ -15,14 +17,15 @@
       {% for item in findings %}
         <tr>
           <td>{{ item.source_label }}</td>
-          <td>{% module_link "compliance:finding-detail" %}<a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}<br><small>{{ item.get_severity_display }}</small></td>
+          <td>{% module_link "compliance:finding-detail" %}<a href="{% url 'compliance:finding-detail' item.pk %}">{{ item.title }}</a>{% endmodule_link %}<br><span class="ui-badge ui-tone-{{ item.severity|status_class }}">{{ item.get_severity_display }}</span></td>
           <td>{{ item.owner|default:_("Not allocated") }}</td>
           {% if show_response_due %}<td class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>{% endif %}
           <td class="ui-cell-numeric">{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>
+          <td>{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</td>
           <td>{{ item.risk_link_label }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="{% if show_response_due %}6{% else %}5{% endif %}">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=empty_message message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=empty_message variant="compact" %}{% endif %}</td></tr>
+        <tr><td colspan="{% if show_response_due %}7{% else %}6{% endif %}">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=empty_message message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=empty_message variant="compact" %}{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 19:58-0300\n"
+"POT-Creation-Date: 2026-09-23 20:44-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -18586,6 +18586,10 @@ msgstr ""
 msgid "late"
 msgstr "tarde"
 
+#, python-format
+msgid "%(value0)s of %(value1)s done"
+msgstr "%(value0)s de %(value1)s completadas"
+
 msgid "Adjust or clear the filters to see more results."
 msgstr "Ajuste o borre los filtros para ver más resultados."
 
@@ -26050,6 +26054,12 @@ msgstr "Panel abierto →"
 msgid "No planning cycle is available in its scope."
 msgstr "No existe ningún ciclo de planificación en su ámbito."
 
+msgid "No planning cycle yet."
+msgstr "Aún no hay ningún ciclo de planificación."
+
+msgid "Create the first cycle to continue."
+msgstr "Cree el primer ciclo para continuar."
+
 msgid "Monitoring —"
 msgstr "Supervisión"
 
@@ -26917,6 +26927,12 @@ msgstr "Avances de %(value0)s"
 
 msgid "No projects found for the active filters."
 msgstr "No se encontraron proyectos para los filtros activos."
+
+msgid "No projects yet."
+msgstr "Aún no hay ningún proyecto."
+
+msgid "Create the first project to continue."
+msgstr "Cree el primer proyecto para continuar."
 
 msgid "No program."
 msgstr "Ningún programa."
