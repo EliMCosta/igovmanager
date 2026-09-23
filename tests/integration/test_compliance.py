@@ -106,6 +106,7 @@ from compliance.services.workflow import (
     cancel_campaign,
     decide_exception,
     inherited_result,
+    reassign_assessment_reviewer,
     schedule_compliance_work,
     start_campaign,
     submit_assessment,
@@ -1290,6 +1291,28 @@ def _submitted_assessment(catalog_factory, user_factory, code):
     assessment.save()
     submit_assessment(assessment, executor)
     return assessment, executor, reviewer
+
+
+@pytest.mark.django_db
+def test_reassigning_submitted_assessment_reviewer_enforces_separation(catalog_factory, user_factory):
+    from work.models import Task
+
+    assessment, executor, reviewer = _submitted_assessment(catalog_factory, user_factory, "REATRIB-AV")
+    replacement = user_factory(role=Role.COMPLIANCE_MANAGER)
+    # Review-eligible now, so only the campaign-wide separation of duties can refuse the executor.
+    executor.role_assignments.create(role_id=Role.COMPLIANCE_MANAGER)
+
+    with pytest.raises(ValidationError, match="não pode reatribuir"):
+        reassign_assessment_reviewer(assessment, user_factory(role=Role.VIEWER), replacement, reason="Férias")
+    with pytest.raises(ValidationError, match="não pode ser executor de um controle da campanha"):
+        reassign_assessment_reviewer(assessment, reviewer, executor, reason="Férias")
+    reassign_assessment_reviewer(assessment, reviewer, replacement, reason="Férias")
+
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+    assert assessment.reviewer == replacement
+    task = Task.objects.get(source_type="compliance", source_object_id=str(assessment.pk))
+    assert task.assignee == replacement and not task.is_terminal
 
 
 @pytest.mark.django_db
