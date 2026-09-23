@@ -4,7 +4,7 @@
 <section data-work-board="tasks" aria-label="{% translate "Task Kanban" %}">
 <p>{% translate "Drag a card to change your situation or use Task Actions. Cards sorted by priority and deadline." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Update Frame" %}</button>
+<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Refresh board" %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Situation Tasks" %}">
 {% for column in columns %}
 <section class="project-column project-status-{{ column.id|lower }}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">

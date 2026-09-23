@@ -1,10 +1,10 @@
 {% load i18n %}
 {% load static %}
 {% static 'img/icons.svg' as icon_sprite %}
-<section data-work-board="scrum" aria-label="{% translate "Backlog frame and sprints" %}">
+<section data-work-board="scrum" aria-label="{% translate "Backlog board and sprints" %}">
 <p>{% translate "Drag deliveries between the backlog and the sprints or use Delivery Actions. Drop on a card to insert before it." %}</p>
 <p data-work-announcement role="status" aria-live="polite"></p>
-<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Update Frame" %}</button>
+<button type="button" class="ui-button ui-button-secondary mb-2" data-work-refresh hidden>{% translate "Refresh board" %}</button>
 <div class="project-board" tabindex="0" role="region" aria-label="{% translate "Sprint Planning" %}">
 {% for column in columns %}
 <section class="project-column {% if column.sprint.state == 'ACTIVE' %}project-status-in_progress{% else %}project-status-todo{% endif %}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">

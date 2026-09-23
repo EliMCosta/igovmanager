@@ -310,13 +310,13 @@ def scrum_action(
             task.parent = item.delivery
         else:
             if destination_parent is None:
-                raise ValidationError(gettext("Select the target grouper."))
+                raise ValidationError(gettext("Select the destination parent task."))
             target = get_object_or_404(Task, project=project, pk=destination_parent)
             if not can_view_task(actor, target) or not can_manage_task(actor, target):
-                raise PermissionDenied(gettext("Restricted destination grouper."))
+                raise PermissionDenied(gettext("Restricted destination parent task."))
             parents = dict(project.tasks.values_list("pk", "parent_id"))
             if target.pk in {item.delivery_id, *descendant_ids(parents, item.delivery_id)}:
-                raise ValidationError(gettext("Select a grouper outside the current delivery."))
+                raise ValidationError(gettext("Select a parent task outside the current delivery."))
             task.parent = target
         task.updated_by = actor
         task.full_clean()
@@ -472,7 +472,7 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
     if current_source != source or expected_version != (
         allocation.updated_at if allocation else item.updated_at
     ):
-        raise ProjectConflict(gettext("The allocation or order changed; update the frame."))
+        raise ProjectConflict(gettext("The allocation or order changed; refresh the board."))
     if allocation and allocation.sprint.state not in {"PLANNED", "ACTIVE"}:
         raise ValidationError(gettext("This Sprint only allows consultation."))
     target = get_object_or_404(Sprint, project=project, pk=destination) if destination else None

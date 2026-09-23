@@ -93,16 +93,16 @@ def validate_structure(task, *, dependencies=None):
                     or Task.objects.filter(pk=task.pk).exclude(parent_id=task.parent_id).exists()
                 )
             ):
-                raise ValidationError(gettext("Cannot insert items into closed grouper."))
+                raise ValidationError(gettext("Cannot insert items into a closed parent task."))
             if connected(current):
-                raise ValidationError(gettext("Remove dependencies before turning a task into a grouper."))
+                raise ValidationError(gettext("Remove dependencies before turning a task into a parent task."))
             current = current.parent
     if task.structure_type == TaskStructure.MILESTONE:
         if not task.start_date or task.start_date != task.due_date:
             raise ValidationError(gettext("A milestone requires beginning and ending on the same date."))
     if not task._state.adding:
         if task.structure_type == TaskStructure.PACKAGE and connected(task):
-            raise ValidationError(gettext("Groupers can't own dependencies."))
+            raise ValidationError(gettext("Parent tasks can't own dependencies."))
         if task.okr_contributions.exclude(key_result__objective__cycle__project_id=task.project_id).exists():
             raise ValidationError(gettext("Remove contributions before moving the task."))
         if task.costs.exists() and (
@@ -207,7 +207,7 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
         )
     )
     if groups:
-        raise ValidationError(gettext("Dependencies cannot involve groupers."))
+        raise ValidationError(gettext("Dependencies cannot involve parent tasks."))
     if successor.source_managed:
         raise ValidationError(gettext("External tasks may only be predecessors."))
     if not all((predecessor.start_date, predecessor.due_date, successor.start_date, successor.due_date)):
@@ -932,9 +932,9 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
     except (ValueError, TypeError):
         expected_version = None
     if task.updated_at != expected_version:
-        raise ProjectConflict(gettext("The card changed; update the frame."))
+        raise ProjectConflict(gettext("The card changed; refresh the board."))
     if is_group(task):
-        raise ValidationError(gettext("Groupers aren't cards."))
+        raise ValidationError(gettext("Parent tasks aren't cards."))
     from .task_workflow import resolve_target
 
     if action and target_status:

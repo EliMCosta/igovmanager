@@ -17,7 +17,7 @@ def default_delivery(project, actor=None):
     else:
         candidates = list(candidates)
     if len(candidates) != 1:
-        raise ValidationError({"parent": gettext("Select a project delivery or grouper.")})
+        raise ValidationError({"parent": gettext("Select a project delivery or parent task.")})
     return candidates[0]
 
 
@@ -52,7 +52,7 @@ def validate_hierarchy(task):
     if task.parent_id:
         parent = task.parent
         if not task.project_id or parent.project_id != task.project_id:
-            raise ValidationError({"parent": gettext("The grouper must belong to the same project.")})
+            raise ValidationError({"parent": gettext("The parent task must belong to the same project.")})
         if parent.structure_type == "MILESTONE" or parent.source_managed:
             raise ValidationError(
                 {"parent": gettext("Marks and items of external origin cannot group items.")}
@@ -79,7 +79,7 @@ def validate_hierarchy(task):
         if task.structure_type == "MILESTONE" and task.children.exists():
             raise ValidationError(gettext("A mark cannot possess children."))
         if task.children.exclude(project_id=task.project_id).exists():
-            raise ValidationError(gettext("Do not move a grouper to another project."))
+            raise ValidationError(gettext("Do not move a parent task to another project."))
     previous = Task.objects.filter(pk=task.pk).first() if not task._state.adding else None
     if (
         previous

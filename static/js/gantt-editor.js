@@ -570,7 +570,7 @@
   }
   function beginConnection(origins, port) {
     const groups = origins.map(current).filter(isGroup);
-    if (groups.length) { say(interpolate(gettext("Uncheck the groups: %(value0)s."), {value0: groups.map(task => task.title).join(", ")}, true)); return false; }
+    if (groups.length) { say(interpolate(gettext("Uncheck the parent tasks: %(value0)s."), {value0: groups.map(task => task.title).join(", ")}, true)); return false; }
     if (origins.some(id => current(id)?.capabilities.dependencies === false || !current(id).start || !current(id).end)) { say(gettext("One of the origins does not allow links or does not have full dates.")); return false; }
     connection = { origins: [...origins], port, destinations: [] };
     root.classList.add("gantt-is-connecting"); connectionFeedback(); return true;

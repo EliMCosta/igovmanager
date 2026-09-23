@@ -305,7 +305,7 @@ def _preview(*, actor, project, version, operations):
                 if parent is None and not project.is_agile:
                     parent = default_delivery(project, actor)
                 if parent and (str(parent.pk) not in tasks or parent.project_id != project.pk):
-                    raise PermissionDenied(gettext("Grouper out of the project."))
+                    raise PermissionDenied(gettext("The parent task is outside the project."))
                 if parent:
                     parent = tasks[str(parent.pk)]
                     if any(

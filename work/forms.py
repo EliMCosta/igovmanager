@@ -494,7 +494,7 @@ class TaskForm(StyledModelForm):
 
                 cleaned["parent"] = default_delivery(project, self.actor)
             else:
-                self.add_error("parent", gettext("Select a project grouper."))
+                self.add_error("parent", gettext("Select a parent task in the project."))
         assignee = cleaned.get("assignee")
         role = cleaned.get("required_role")
         capability = cleaned.get("required_capability")

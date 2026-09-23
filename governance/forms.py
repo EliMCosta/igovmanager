@@ -663,7 +663,7 @@ FIELD_DESCRIPTIONS = {
         "Choose between a consolidated strategic/tactic IT plan document or two linked plans."
     ),
     "monitoring_cadence": gettext_lazy("Set the frequency of formal follow-up periods of the plan."),
-    "narrative": gettext_lazy("Register context, results, deviations and provisions related to the update."),
+    "narrative": gettext_lazy("Register context, results, deviations and actions related to the update."),
     "narrative_visibility": gettext_lazy(
         "Define the classification of the narrative texts of this documental review."
     ),

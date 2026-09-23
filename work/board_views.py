@@ -89,7 +89,7 @@ def move_task(*, actor, task, version, action="", target_status=None, justificat
     except (TypeError, ValueError):
         expected = None
     if expected is None or expected != task.updated_at:
-        raise ProjectConflict(gettext("The card has changed; the frame needs to be updated."))
+        raise ProjectConflict(gettext("The card has changed; the board needs to be refreshed."))
     return transition_task(
         actor=actor, task=task, action=action, target_status=target_status, justification=justification
     )
