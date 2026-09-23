@@ -8,20 +8,24 @@ from compliance.permissions import can_create_finding_action, can_manage_program
 from governance.services.review_support import notify, record_transition
 
 
+def _pending_task(item, finding):
+    from governance.services.grc_work import pending_task
+
+    return pending_task(
+        item,
+        assignee=finding.owner,
+        title=gettext_lazy("Analyze need for control adjustment"),
+        url=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
+        unit_id=finding.program.unit_id,
+        due_date=finding.remediation_due_date,
+    )
+
+
 @transaction.atomic
 def create_pending(finding, actor):
     item, created = FindingDisposition.objects.get_or_create(finding=finding)
     if created and finding.owner_id:
-        from governance.services.grc_work import pending_task
-
-        item.task = pending_task(
-            item,
-            assignee=finding.owner,
-            title=gettext_lazy("Analyze need for control adjustment"),
-            url=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
-            unit_id=finding.program.unit_id,
-            due_date=finding.remediation_due_date,
-        )
+        item.task = _pending_task(item, finding)
         item.save(update_fields=["task"])
         notify(
             finding.owner,
@@ -31,6 +35,14 @@ def create_pending(finding, actor):
             link=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
         )
     return item
+
+
+def refresh_pending(finding):
+    """Hand the open disposition task to the finding's current owner, as only they may decide it."""
+    item = FindingDisposition.objects.filter(finding=finding, decision="PENDING").first()
+    if item and finding.owner_id:
+        item.task = _pending_task(item, finding)
+        item.save(update_fields=["task"])
 
 
 @transaction.atomic

@@ -85,6 +85,7 @@ from compliance.services.findings import (
     create_external_finding,
     create_finding_action,
     decide_deadline_extension,
+    reassign_finding,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -1262,6 +1263,51 @@ def test_approved_finding_pending_task_reflects_applied_remediation_due_date(cat
     # create_pending() now runs after finding_details are applied, so the pending
     # task's due date carries the remediation date instead of the pre-update None.
     assert task.due_date == remediation_due_date
+
+
+def _submitted_assessment(catalog_factory, user_factory, code):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code=code, name=f"Programa {code}")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=reviewer,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Controle ausente"
+    assessment.save()
+    submit_assessment(assessment, executor)
+    return assessment, executor, reviewer
+
+
+@pytest.mark.django_db
+def test_reassigned_finding_moves_its_pending_disposition_task(catalog_factory, user_factory):
+    from work.models import Task
+
+    assessment, _executor, reviewer = _submitted_assessment(catalog_factory, user_factory, "REATRIB-ACH")
+    approve_assessment(assessment, reviewer)
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    disposition = FindingDisposition.objects.get(finding=finding)
+    task = Task.objects.get(source_key=f"compliance.findingdisposition:{disposition.pk}:grc-pending")
+    assert task.assignee == finding.owner
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
+
+    reassign_finding(finding, reviewer, replacement, reason="Troca de responsável")
+
+    task.refresh_from_db()
+    assert task.assignee == replacement and not task.is_terminal
 
 
 @pytest.mark.postgres

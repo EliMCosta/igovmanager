@@ -31,6 +31,7 @@ from compliance.permissions import (
     can_register_external_report,
     can_review_program,
 )
+from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_date
 from core.models import AuditEvent, NotificationSeverity
@@ -250,6 +251,7 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
     finding.owner = owner
     finding.full_clean()
     finding.save(update_fields=["owner", "updated_at"])
+    refresh_pending(finding)
     title = (
         format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
         if finding.external_report_id
