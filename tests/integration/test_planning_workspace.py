@@ -1134,6 +1134,10 @@ def test_open_monitoring_period_becomes_a_dated_task_only_near_its_end(planning_
     )
     # The task carries the period's deadline, so work.deadline_alerts sends D-3/DUE/D+1.
     assert open_task().due_date == today + timedelta(days=25)
+    type(period).objects.filter(pk=period.pk).update(
+        period_end=today - timedelta(days=5), due_date=today + timedelta(days=10)
+    )
+    assert open_task().due_date == today + timedelta(days=10)
 
 
 @pytest.mark.django_db
