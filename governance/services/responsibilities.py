@@ -17,6 +17,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
+    ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
     AssessmentState,
     CampaignStatus,
@@ -24,6 +25,7 @@ from compliance.models import (
     FindingAction,
     ProgramStatus,
 )
+from compliance.permissions import can_review_program
 from compliance.permissions import (
     scoped_assessments as scoped_compliance_assessments,
 )
@@ -459,13 +461,21 @@ def _personal_task_candidates(
                 )
             )
         for item in records.get("assessments", []):
-            if user.pk not in {item.executor_id, item.reviewer_id}:
-                continue
+            # Executor and reviewer get distinct task identities tied to who is
+            # currently holding the assessment, so reassigning one role doesn't
+            # drop the other's task (see reconciliation dedup on identity).
+            if item.executor_id == user.pk:
+                assignment_field, identity, group = "executor", f"{item.pk}:executor", "execute"
+            elif item.reviewer_id == user.pk:
+                assignment_field, identity, group = "reviewer", f"{item.pk}:reviewer", "review"
+            else:
+                # No designated reviewer: a pool task for anyone with review capability.
+                assignment_field, identity, group = "", f"{item.pk}:reviewer", "review"
             candidates.append(
                 _responsibility_item(
                     source=item,
-                    assignment_field="reviewer" if item.reviewer_id == user.pk else "executor",
-                    identity=item.pk,
+                    assignment_field=assignment_field,
+                    identity=identity,
                     domain="conformidade",
                     title=format_lazy(
                         gettext_lazy("Evaluation · {value0}"), value0=f"{item.program_control.control.code}"
@@ -476,6 +486,7 @@ def _personal_task_candidates(
                     urgency=0 if item.overdue else 2,
                     due_date=item.due_date,
                     assignees=[user.pk],
+                    group=group,
                 )
             )
         for item in records.get("findings", []):
@@ -1272,7 +1283,9 @@ def collect_open_responsibilities(
             personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
         records["findings"] = list(
             _dashboard_findings(personal_findings)
-            .filter(Q(response_due_date__lt=today, _dashboard_response_sent=False) | Q(risks__isnull=True))
+            .filter(
+                Q(response_due_date__isnull=False, _dashboard_response_sent=False) | Q(risks__isnull=True)
+            )
             .select_related("program__unit")
         )
         personal_diligences = (
@@ -1312,12 +1325,25 @@ def collect_open_responsibilities(
             personal_assessments = personal_assessments.filter(
                 unit_scope_query(selected_unit, "campaign__program__unit")
             )
-        records["assessments"] = list(
+        open_assessments = (
             personal_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
             .exclude(state=AssessmentState.APPROVED)
-            .filter(Q(executor=user) | Q(reviewer=user))
             .distinct()
         )
+        # C5: the executor task/alerts exist only while the assessment is with the
+        # executor; the reviewer (designated, or the eligible pool when none is set)
+        # only gets one once it is SUBMITTED.
+        records["assessments"] = [
+            item
+            for item in open_assessments
+            if (item.executor_id == user.pk and item.state in ASSESSMENT_EXECUTOR_STATES)
+            or (item.state == AssessmentState.SUBMITTED and item.reviewer_id == user.pk)
+            or (
+                item.state == AssessmentState.SUBMITTED
+                and item.reviewer_id is None
+                and can_review_program(user, item.campaign.program, action="review")
+            )
+        ]
 
     candidates = _personal_task_candidates(
         user,

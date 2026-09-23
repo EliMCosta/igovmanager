@@ -25,6 +25,7 @@ from compliance.models import (
     ComplianceProgram,
     ComplianceReport,
     ConformityResult,
+    ControlAssessment,
     ControlCadence,
     ControlException,
     ControlResponsibility,
@@ -1558,8 +1559,77 @@ def _submitted_assessment(catalog_factory, user_factory, code):
 
 
 @pytest.mark.django_db
+def test_assessment_executor_task_and_late_alert_stop_on_submission(catalog_factory, user_factory, monkeypatch):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    other_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C5-EXEC", name="Tarefa do executor e do revisor")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+    )
+    assessment = campaign.assessments.get()
+    assessment_url = reverse("compliance:assessment-detail", args=[assessment.pk])
+    today = timezone.localdate()
+    ControlAssessment.objects.filter(pk=assessment.pk).update(due_date=today - timedelta(days=10))
+    assessment.refresh_from_db()
+
+    def has_task(user):
+        return any(
+            item["url"] == assessment_url
+            for item in collect_open_responsibilities(user, raw_domain="conformidade")["tasks"]
+        )
+
+    # DRAFT: only the executor has a task, and the overdue assessment alerts them.
+    assert has_task(executor)
+    assert not has_task(reviewer)
+    assert not has_task(other_reviewer)
+    schedule_compliance_work()
+    assert Notification.objects.filter(
+        recipient=executor, dedup_key__startswith=f"compliance-overdue:{assessment.pk}:"
+    ).exists()
+
+    # No reviewer was designated: submitting gives the eligible pool a task, not a
+    # specific person — and drops the executor's task and its overdue alert.
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Controle ausente"
+    assessment.save()
+    submit_assessment(assessment, executor)
+
+    assert not has_task(executor)
+    assert has_task(reviewer)
+    assert has_task(other_reviewer)
+    # Crossing into a new overdue milestone (30) would fire a fresh alert if the
+    # executor still had the late-alert loop applied to them while SUBMITTED.
+    alerts_before = Notification.objects.filter(
+        dedup_key__startswith=f"compliance-overdue:{assessment.pk}:"
+    ).count()
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=25))
+    schedule_compliance_work()
+    assert (
+        Notification.objects.filter(dedup_key__startswith=f"compliance-overdue:{assessment.pk}:").count()
+        == alerts_before
+    )
+
+    # Once a reviewer is designated, only they hold the task — not the whole pool.
+    reassign_assessment_reviewer(assessment, executor, reviewer, reason="Revisor designado")
+    assert has_task(reviewer)
+    assert not has_task(other_reviewer)
+
+
+@pytest.mark.django_db
 def test_reassigning_submitted_assessment_reviewer_enforces_separation(catalog_factory, user_factory):
-    from work.models import Task
+    from work.models import TERMINAL_TASK_STATUSES, Task
 
     assessment, executor, reviewer = _submitted_assessment(catalog_factory, user_factory, "REATRIB-AV")
     replacement = user_factory(role=Role.COMPLIANCE_MANAGER)
@@ -1575,7 +1645,11 @@ def test_reassigning_submitted_assessment_reviewer_enforces_separation(catalog_f
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert assessment.reviewer == replacement
-    task = Task.objects.get(source_type="compliance", source_object_id=str(assessment.pk))
+    # The executor's own task (held while the assessment was still with them) is a
+    # separate, now-terminal row; only the live reviewer task is looked up here.
+    task = Task.objects.exclude(status__in=TERMINAL_TASK_STATUSES).get(
+        source_type="compliance", source_object_id=str(assessment.pk)
+    )
     assert task.assignee == replacement and not task.is_terminal
 
 
@@ -2289,6 +2363,52 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
 
 
 @pytest.mark.django_db
+def test_finding_owner_gets_response_task_before_the_deadline(tmp_path, user_factory):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C8-PRAZO", name="Resposta antes do prazo")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-C8-2026",
+        title="Auditoria com resposta futura",
+        audit_firm="Auditoria Contratada Ltda.",
+        scope="Controle com resposta pendente.",
+        starts_on=timezone.localdate(),
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="RAI-C8-2026",
+            title="Relatório com achado a responder",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=30),
+            upload=SimpleUploadedFile(
+                "relatorio-c8.pdf", _passive_pdf_bytes(), content_type="application/pdf"
+            ),
+        )
+    future_due_date = timezone.localdate() + timedelta(days=15)
+    finding = create_external_finding(
+        report=report,
+        actor=second_line,
+        reference="ACH-C8",
+        title="Achado com resposta futura",
+        description="A resposta ainda não venceu.",
+        severity="HIGH",
+        owner=owner,
+        response_due_date=future_due_date,
+    )
+
+    finding_url = reverse("compliance:finding-detail", args=[finding.pk])
+    tasks = collect_open_responsibilities(owner, raw_domain="conformidade")["tasks"]
+    task = next(item for item in tasks if item["url"] == finding_url)
+    assert task["due_date"] == future_due_date
+    assert task["urgency"] != 0
+
+
+@pytest.mark.django_db
 def test_finding_action_cancel_and_edit_permissions_and_extension_moves_qualifying_due_dates(
     client, tmp_path, user_factory
 ):
@@ -2433,7 +2553,7 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
         scope="Controles de encerramento.",
         starts_on=timezone.localdate(),
     )
-    with pytest.raises(ValidationError, match="recebimento do relatório"):
+    with pytest.raises(ValidationError, match="Justifique"):
         close_external_audit_engagement(engagement, second_line)
 
     with override_settings(MEDIA_ROOT=tmp_path):
@@ -2480,6 +2600,94 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
             description="Não deve ser registrado.",
             owner=owner,
         )
+
+
+@pytest.mark.django_db
+def test_external_audit_engagement_closes_without_report_given_a_justification(client, user_factory):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="AUD-NOREP", name="Auditoria sem relatório")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-NOREP-2026",
+        title="Auditoria encerrada sem relatório",
+        audit_firm="Auditoria Contratada Ltda.",
+        scope="Controles sem relatório.",
+        starts_on=timezone.localdate(),
+    )
+
+    with pytest.raises(ValidationError, match="Justifique"):
+        close_external_audit_engagement(engagement, second_line)
+
+    client.force_login(second_line)
+    detail = client.get(reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]))
+    assert b"Encerrar auditoria" in detail.content
+
+    close_external_audit_engagement(
+        engagement, second_line, justification="Contrato encerrado sem entrega do relatório final."
+    )
+
+    engagement.refresh_from_db()
+    assert engagement.status == ExternalAuditEngagementStatus.CLOSED
+    assert engagement.closure_justification == "Contrato encerrado sem entrega do relatório final."
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_CLOSE",
+        object_type="compliance.externalauditengagement",
+        object_id=str(engagement.pk),
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_expected_report_overdue_alert_fires_once_per_milestone(tmp_path, user_factory, monkeypatch):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="AUD-REP-DUE", name="Relatório esperado")
+    today = timezone.localdate()
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-REP-DUE-2026",
+        title="Auditoria com relatório atrasado",
+        audit_firm="Auditoria Contratada Ltda.",
+        scope="Controles com relatório em atraso.",
+        starts_on=today - timedelta(days=20),
+        expected_report_on=today - timedelta(days=10),
+    )
+
+    prefix = f"external-audit-report-overdue:{engagement.pk}:overdue:"
+
+    def milestones():
+        keys = Notification.objects.filter(dedup_key__startswith=prefix).values_list("dedup_key", flat=True)
+        return sorted(key.rsplit(":", 2)[1] for key in keys)
+
+    schedule_compliance_work()
+    assert milestones() == ["7"]
+
+    # A later run within the same milestone sends nothing new.
+    schedule_compliance_work()
+    assert milestones() == ["7"]
+
+    # Crossing into the next milestone fires a new, distinct alert.
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=21))
+    schedule_compliance_work()
+    assert milestones() == ["30", "7"]
+
+    # Once the report is received, no further alerts are due.
+    with override_settings(MEDIA_ROOT=tmp_path):
+        create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="RAI-REP-DUE-2026",
+            title="Relatório recebido",
+            issued_on=timezone.localdate(),
+            received_on=timezone.localdate(),
+            response_due_date=timezone.localdate() + timedelta(days=10),
+            upload=SimpleUploadedFile(
+                "relatorio-atrasado.pdf", _passive_pdf_bytes(), content_type="application/pdf"
+            ),
+        )
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=60))
+    schedule_compliance_work()
+    assert milestones() == ["30", "7"]
 
 
 @pytest.mark.django_db

@@ -2132,7 +2132,9 @@ def external_audit_engagement_detail(request: HttpRequest, pk) -> HttpResponse:
 def external_audit_engagement_close(request: HttpRequest, pk) -> HttpResponse:
     engagement = _external_audit_engagement_for_user(request, pk)
     try:
-        close_external_audit_engagement(engagement, request.user)
+        close_external_audit_engagement(
+            engagement, request.user, justification=request.POST.get("justification", "")
+        )
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:

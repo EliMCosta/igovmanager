@@ -74,8 +74,13 @@ def create_external_audit_engagement(
 
 def external_audit_closure_issues(engagement: ExternalAuditEngagement) -> list[str]:
     issues = []
-    if engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED:
-        issues.append(gettext("The external audit may be closed only after receipt of the report."))
+    if engagement.status not in {
+        ExternalAuditEngagementStatus.IN_PROGRESS,
+        ExternalAuditEngagementStatus.REPORT_RECEIVED,
+    }:
+        issues.append(
+            gettext("The external audit may be closed only while running or after receipt of the report.")
+        )
     if engagement.diligences.exclude(status=ExternalAuditDiligenceStatus.CLOSED).exists():
         issues.append(gettext("Close all investigations before closing the external audit."))
     if (
@@ -91,6 +96,8 @@ def external_audit_closure_issues(engagement: ExternalAuditEngagement) -> list[s
 def close_external_audit_engagement(
     engagement: ExternalAuditEngagement,
     actor,
+    *,
+    justification: str = "",
 ) -> ExternalAuditEngagement:
     engagement = (
         ExternalAuditEngagement.objects.select_for_update(of=("self",))
@@ -102,8 +109,20 @@ def close_external_audit_engagement(
     issues = external_audit_closure_issues(engagement)
     if issues:
         raise ValidationError(issues)
+    without_report = engagement.status != ExternalAuditEngagementStatus.REPORT_RECEIVED
+    justification = justification.strip()
+    if without_report and not justification:
+        raise ValidationError(gettext("Justify closing the audit without a report."))
     engagement.status = ExternalAuditEngagementStatus.CLOSED
-    engagement.save(update_fields=["status", "updated_at"])
+    if without_report:
+        engagement.closure_justification = justification
+    engagement.save(update_fields=["status", "closure_justification", "updated_at"])
+    record_transition(
+        engagement,
+        actor,
+        "CLOSE",
+        metadata={"without_report": without_report, "justification": justification},
+    )
     return engagement
 
 

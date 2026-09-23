@@ -1178,6 +1178,12 @@ class AssessmentState(models.TextChoices):
     APPROVED = "APROVADA", gettext_lazy("Approved")
 
 
+# States in which the assessment sits with the executor (drafting or redoing it),
+# as opposed to SUBMITTED (with the reviewer) or APPROVED (closed). Late alerts and
+# the executor task exist only in these states.
+ASSESSMENT_EXECUTOR_STATES = (AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED)
+
+
 class ConformityResult(models.TextChoices):
     CONFORMS = "CONFORME", gettext_lazy("Compliant")
     PARTIAL = "PARCIAL", gettext_lazy("Partially compliant")
@@ -1638,6 +1644,9 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Status"),
     )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    closure_justification = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Closure justification")
+    )
     registered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

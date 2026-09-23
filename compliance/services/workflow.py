@@ -12,6 +12,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
+    ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
     AssessmentCampaign,
     AssessmentState,
@@ -28,6 +29,8 @@ from compliance.models import (
     ExecutionMode,
     ExternalAuditDiligence,
     ExternalAuditDiligenceStatus,
+    ExternalAuditEngagement,
+    ExternalAuditEngagementStatus,
     FindingAction,
     FindingResponseStatus,
     ProgramControl,
@@ -897,6 +900,31 @@ def schedule_compliance_work() -> dict:
                     link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
                     severity=NotificationSeverity.CRITICAL,
                 )
+    for engagement in (
+        ExternalAuditEngagement.objects.select_related("program", "registered_by")
+        .filter(
+            status=ExternalAuditEngagementStatus.IN_PROGRESS,
+            expected_report_on__isnull=False,
+            expected_report_on__lt=today,
+        )
+        .exclude(program__status=ProgramStatus.ARCHIVED)
+    ):
+        milestone = overdue_milestone((today - engagement.expected_report_on).days)
+        if milestone is None:
+            continue
+        notify(
+            engagement.registered_by,
+            key=(
+                f"external-audit-report-overdue:{engagement.pk}:overdue:"
+                f"{engagement.expected_report_on}:{milestone}:{engagement.registered_by_id}"
+            ),
+            title=format_lazy(gettext_lazy("Expected report overdue: {value0}"), value0=f"{engagement.reference}"),
+            message=gettext("The deadline has expired at {value0}.").format(
+                value0=localized_date(engagement.expected_report_on)
+            ),
+            link=reverse("compliance:external-audit-engagement-detail", kwargs={"pk": engagement.pk}),
+            severity=NotificationSeverity.WARNING,
+        )
     response_findings = (
         ComplianceFinding.objects.select_related("owner", "external_report")
         .filter(
@@ -1019,7 +1047,11 @@ def schedule_compliance_work() -> dict:
             program_control__control=item.control,
         ).exclude(state=AssessmentState.APPROVED)
         if open_assessments.exists():
-            for assessment in open_assessments.filter(due_date__lt=today):
+            # Late alerts to the executor only while the assessment is still with
+            # them (not SUBMITTED/awaiting review) — see ASSESSMENT_EXECUTOR_STATES.
+            for assessment in open_assessments.filter(
+                due_date__lt=today, state__in=ASSESSMENT_EXECUTOR_STATES
+            ):
                 milestone = overdue_milestone((today - assessment.due_date).days)
                 if milestone is None:
                     continue

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 16:39-0300\n"
+"POT-Creation-Date: 2026-09-23 17:18-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1350,6 +1350,9 @@ msgstr "Cobertura"
 msgid "Expected report on"
 msgstr "Informe previsto sobre"
 
+msgid "Closure justification"
+msgstr "Justificación de cierre"
+
 msgid "Registered by"
 msgstr "Registrado por"
 
@@ -1961,9 +1964,12 @@ msgstr "Corrección y corrección de comprobación"
 msgid "Only the second line can register external audits."
 msgstr "Sólo la segunda línea puede registrar auditorías externas."
 
-msgid "The external audit may be closed only after receipt of the report."
+msgid ""
+"The external audit may be closed only while running or after receipt of the "
+"report."
 msgstr ""
-"La auditoría externa sólo podrá cerrarse después de la recepción del informe."
+"La auditoría externa sólo podrá cerrarse mientras está en curso o después de "
+"la recepción del informe."
 
 msgid "Close all investigations before closing the external audit."
 msgstr "Cierre todas las investigaciones antes de cerrar la auditoría externa."
@@ -1976,6 +1982,9 @@ msgstr ""
 
 msgid "Only the second line can close external audits."
 msgstr "Sólo la segunda línea puede cerrar las auditorías externas."
+
+msgid "Justify closing the audit without a report."
+msgstr "Justifique el cierre de la auditoría sin informe."
 
 msgid "Only the second line can record external diligence."
 msgstr "Sólo la segunda línea puede registrar la diligencia externa."
@@ -2921,6 +2930,10 @@ msgstr "La respuesta es {value0}."
 #, python-brace-format
 msgid "Delayed stage planning: {value0}"
 msgstr "Planificación de etapas retrasadas: {value0}"
+
+#, python-brace-format
+msgid "Expected report overdue: {value0}"
+msgstr "Informe esperado atrasado: {value0}"
 
 msgid "Delayed response"
 msgstr "Respuesta retrasada"
