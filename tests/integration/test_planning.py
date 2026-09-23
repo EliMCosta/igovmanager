@@ -90,6 +90,9 @@ from governance.services.guiding_documents import (
     save_revision_source,
 )
 from governance.services.guiding_documents import (
+    revoke_revision as revoke_guiding_document_revision,
+)
+from governance.services.guiding_documents import (
     submit_revision as submit_guiding_document_revision,
 )
 from governance.services.objectives import objective_catalog, resolve_objective_definition
@@ -1082,6 +1085,20 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
     assert cloned_objective.institutional_alignments.get().institutional_objective_version == (
         current_objective
     )
+
+    revoke_guiding_document_revision(
+        current_revision,
+        manager,
+        reason="Revogação para validar o realinhamento com o aviso de revogação.",
+    )
+    revoked_realignment = Notification.objects.get(
+        recipient=manager,
+        dedup_key=f"planning-realignment:{cycle.pk}:{current_revision.pk}:revoked",
+    )
+    assert resolve(urlsplit(revoked_realignment.link).path).url_name == "planning-cycle-detail"
+    assert "revogad" in revoked_realignment.message.lower()
+    realignment.refresh_from_db()
+    assert "aprovada" in realignment.message.lower()
 
 
 @pytest.mark.django_db

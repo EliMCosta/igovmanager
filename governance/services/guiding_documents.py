@@ -38,6 +38,7 @@ from governance.services.review_support import (
     notify,
     record_transition,
     require_assigned_reviewer,
+    reviewer_queryset,
     validate_reviewer,
 )
 
@@ -365,6 +366,7 @@ def approve_revision(revision: GuidingDocumentRevision, actor) -> GuidingDocumen
     )
     if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
         _notify_planning_realignment(revision)
+    _notify_baseline_reviewers(revision, event="approved")
     record_transition(revision, actor, "APPROVE")
     return revision
 
@@ -422,6 +424,7 @@ def reassign_revision(
 def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) -> GuidingDocumentRevision:
     document = GuidingDocument.objects.select_for_update().get(pk=revision.document_id)
     revision = GuidingDocumentRevision.objects.select_for_update(of=("self",)).get(pk=revision.pk)
+    revision.document = document
     unit_id = "" if document.unit_id is None else str(document.unit_id)
     if not has_action_capability(
         actor,
@@ -467,6 +470,9 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
                 "updated_at",
             ]
         )
+    if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        _notify_planning_realignment(revision, revoked=True)
+    _notify_baseline_reviewers(revision, event="revoked")
     record_transition(revision, actor, "REVOKE", metadata={"reason": reason})
     revision.refresh_from_db()
     return revision
@@ -492,34 +498,89 @@ def _notification_recipients(document: GuidingDocument):
     return document.owner.__class__.objects.filter(pk__in=user_ids, is_active=True)
 
 
-def _notify_planning_realignment(revision: GuidingDocumentRevision) -> None:
+def _notify_planning_realignment(revision: GuidingDocumentRevision, *, revoked: bool = False) -> None:
     from governance.models import PlanningGuidingDocument
 
+    sources = PlanningGuidingDocument.objects.filter(
+        document_revision__document_id=revision.document_id,
+    ).select_related("foundation__cycle__owner")
     sources = (
-        PlanningGuidingDocument.objects.filter(
-            document_revision__document_id=revision.document_id,
+        sources.filter(document_revision_id=revision.pk)
+        if revoked
+        else sources.exclude(document_revision_id=revision.pk)
+    )
+    message = (
+        gettext_lazy(
+            "The {value0} review of {value1} was revoked. Update the organizational objectives used in the next ICT planning submissions."
         )
-        .exclude(document_revision_id=revision.pk)
-        .select_related("foundation__cycle__owner")
+        if revoked
+        else gettext_lazy(
+            "The {value0} review of {value1} was approved. Update the organizational objectives used in the next ICT planning submissions."
+        )
     )
     for source in sources:
         cycle = source.foundation.cycle
+        key = f"planning-realignment:{cycle.pk}:{revision.pk}"
         notify(
             cycle.owner,
-            key=f"planning-realignment:{cycle.pk}:{revision.pk}",
+            key=f"{key}:revoked" if revoked else key,
             title=format_lazy(
                 gettext_lazy("Strategic realignment pending: {value0}"), value0=f"{cycle.code}"
             ),
-            message=(
-                format_lazy(
-                    gettext_lazy(
-                        "The {value0} review of {value1} was approved. Update the organizational objectives used in the next ICT planning submissions."
-                    ),
-                    value0=f"{revision.revision}",
-                    value1=f"{revision.document.code}",
-                )
-            ),
+            message=format_lazy(message, value0=f"{revision.revision}", value1=f"{revision.document.code}"),
             link=(reverse("management:planning-cycle-detail", args=[cycle.pk]) + "?tab=preparation"),
+            severity=NotificationSeverity.WARNING,
+        )
+
+
+def _notify_baseline_reviewers(revision: GuidingDocumentRevision, *, event: str) -> None:
+    from compliance.models import BaselineRevision, BaselineState
+
+    baselines = list(
+        BaselineRevision.objects.filter(
+            state__in=[BaselineState.DRAFT, BaselineState.ACTIVE],
+            requirements__source_revision__document_id=revision.document_id,
+        )
+        .select_related("program")
+        .distinct()
+    )
+    if not baselines:
+        return
+    recipients = {}
+    for baseline in baselines:
+        for reviewer in reviewer_queryset(
+            roles=[CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW],
+            unit_id=baseline.program.unit_id,
+        ):
+            recipients[reviewer.pk] = reviewer
+    codes = ", ".join(sorted({baseline.program.code for baseline in baselines}))
+    title = (
+        gettext_lazy("Baseline source document revoked: {value0}")
+        if event == "revoked"
+        else gettext_lazy("Baseline source document updated: {value0}")
+    )
+    message = (
+        gettext_lazy(
+            "Revision {value0} of {value1} was revoked. Review the requirements that cite it in {value2}."
+        )
+        if event == "revoked"
+        else gettext_lazy(
+            "Revision {value0} of {value1} was approved. Review the requirements that cite it in {value2}."
+        )
+    )
+    link = reverse("compliance:baseline-detail", kwargs={"pk": baselines[0].pk})
+    for reviewer in recipients.values():
+        notify(
+            reviewer,
+            key=f"guiding-baseline:{revision.pk}:{event}:{reviewer.pk}",
+            title=format_lazy(title, value0=f"{revision.document.code}"),
+            message=format_lazy(
+                message,
+                value0=f"{revision.revision}",
+                value1=f"{revision.document.code}",
+                value2=f"{codes}",
+            ),
+            link=link,
             severity=NotificationSeverity.WARNING,
         )
 

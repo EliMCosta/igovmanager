@@ -2,6 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from compliance.models import (
@@ -27,7 +28,7 @@ from compliance.services.workflow import (
 from core.models import AuditEvent, Notification, Role, RoleAssignment
 from governance import models as m
 from governance.services import pdca
-from governance.services.guiding_documents import approve_revision, submit_revision
+from governance.services.guiding_documents import approve_revision, revoke_revision, submit_revision
 from governance.services.oversight import complete_continuity_exercise
 from governance.services.risks import (
     assess_risk,
@@ -126,6 +127,39 @@ def test_external_requirement_cannot_be_discretionary(local_baseline, user_facto
     assert not baseline.requirements.exists()
     add_normative_requirement(baseline, revision, classification="MCR")
     assert baseline.controls.get().classification == "MCR"
+
+
+def test_guiding_document_approval_and_revocation_notify_baseline_reviewers(local_baseline, user_factory):
+    manager, baseline, item = local_baseline
+    doc_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER)
+    compliance_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=baseline.program.unit)
+    document = m.GuidingDocument.objects.create(code="POL-G1", kind="POLICY", owner=manager)
+    first = _draft_revision(document, baseline.release, item.control, manager, title="Política original")
+    submit_revision(first, manager, doc_reviewer)
+    approve_revision(first, doc_reviewer)
+    first.refresh_from_db()
+    add_normative_requirement(baseline, first, classification="MCR")
+
+    second = _draft_revision(
+        document, baseline.release, item.control, manager, number=2, title="Política revisada"
+    )
+    submit_revision(second, manager, doc_reviewer)
+    approve_revision(second, doc_reviewer)
+
+    approved_key = f"guiding-baseline:{second.pk}:approved:{compliance_reviewer.pk}"
+    approved_notification = Notification.objects.get(dedup_key=approved_key)
+    assert approved_notification.recipient == compliance_reviewer
+    assert approved_notification.link == reverse("compliance:baseline-detail", kwargs={"pk": baseline.pk})
+    assert not Notification.objects.filter(
+        recipient=doc_reviewer, dedup_key__startswith=f"guiding-baseline:{second.pk}:"
+    ).exists()
+
+    revoke_revision(second, manager, reason="Substituída por nova diretriz normativa.")
+
+    revoked_key = f"guiding-baseline:{second.pk}:revoked:{compliance_reviewer.pk}"
+    revoked_notification = Notification.objects.get(dedup_key=revoked_key)
+    assert revoked_notification.recipient == compliance_reviewer
+    assert "revogad" in revoked_notification.message.lower()
 
 
 @pytest.mark.parametrize("result", ["FAIL", "INCONCLUSIVE"])
