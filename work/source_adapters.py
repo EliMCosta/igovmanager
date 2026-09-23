@@ -121,6 +121,8 @@ class ResponsibilitySourceAdapter:
         if assignee is None:
             raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))
         source = apps.get_model(model_label).objects.get(pk=task.source_object_id)
+        if getattr(source, f"{field}_id") == assignee.pk:
+            raise ValidationError(gettext("The selected person is already responsible for this item."))
         service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
         service(source, actor, assignee, reason=gettext("Task assigned"))
 

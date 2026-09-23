@@ -282,6 +282,8 @@ def test_compliance_finding_task_is_reassigned_through_the_task(user_factory):
 
     with pytest.raises(ValidationError, match="não atua no escopo do programa"):
         assign_task(actor=actor, task=task, assignee=reader)
+    with pytest.raises(ValidationError, match="já é responsável"):
+        assign_task(actor=actor, task=task, assignee=owner)
     finding.refresh_from_db()
     assert finding.owner == owner
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 03:13-0300\n"
+"POT-Creation-Date: 2026-09-23 03:43-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -30679,6 +30679,9 @@ msgstr ""
 
 msgid "The origin of this responsibility requires a responsible person."
 msgstr "A origem desta responsabilidade exige uma pessoa responsável."
+
+msgid "The selected person is already responsible for this item."
+msgstr "A pessoa selecionada já é responsável por este item."
 
 msgid ""
 "Invalid task workflow: provide every transition and all four boolean "
