@@ -633,6 +633,50 @@ def validate_monitoring(period):
 
 
 @transaction.atomic
+def create_improvement(*, actor, review, description, owner, due_date, task=None):
+    from governance.services.planning import ensure_cycle_monitor
+    from governance.services.review_support import notify
+
+    ensure_cycle_monitor(actor, review.action.plan_revision.plan.cycle)
+    if task is None:
+        from work.services import create_task
+
+        try:
+            task = create_task(
+                actor=actor,
+                title=format_lazy(
+                    gettext_lazy("Correction or improvement: {value0}"), value0=f"{review.action.code}"
+                ),
+                assignee=owner,
+                unit=review.action.execution_unit,
+                description=description,
+                due_date=due_date,
+            )
+        except (PermissionDenied, ValidationError):
+            task = None
+    item = m.PlanningImprovement(
+        review=review, description=description, owner=owner, due_date=due_date, task=task
+    )
+    try:
+        item.save()
+    except ValidationError:
+        if task is None:
+            raise
+        item.task = None
+        item.save()
+        task = None
+    if task is None:
+        notify(
+            owner,
+            key=f"planning-improvement:{item.pk}",
+            title=gettext_lazy("For correction or improvement"),
+            message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(due_date)),
+            link=reverse("management:planning-pdca", args=[review.action.plan_revision_id]),
+        )
+    return item
+
+
+@transaction.atomic
 def verify_improvement(*, actor, improvement, verification):
     from governance.services.planning import ensure_cycle_monitor
     from governance.services.review_support import record_transition

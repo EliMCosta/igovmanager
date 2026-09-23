@@ -223,6 +223,32 @@ def test_pdca_deviation_requires_disposition_and_verification(planning_case, cat
         review.save()
 
 
+def test_create_improvement_creates_owner_task_with_due_date(planning_case, catalog_factory):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    due_date = timezone.localdate() + timedelta(days=10)
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Corrigir configuração e testar",
+        owner=manager,
+        due_date=due_date,
+    )
+    assert improvement.task_id is not None
+    assert improvement.task.assignee_id == manager.pk
+    assert improvement.task.due_date == due_date
+
+
 def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
     manager, _, revision, _, baseline, item, commitment = commitment_case(planning_case, catalog_factory)
     client.force_login(manager)

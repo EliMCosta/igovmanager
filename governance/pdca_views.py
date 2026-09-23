@@ -402,7 +402,14 @@ def improvement_create(request, pk, review_pk):
     form.fields["task"].queryset = task_queryset_for_user(request.user)
     if request.method == "POST" and form.is_valid():
         try:
-            form.save()
+            pdca.create_improvement(
+                actor=request.user,
+                review=review,
+                description=form.cleaned_data["description"],
+                owner=form.cleaned_data["owner"],
+                due_date=form.cleaned_data["due_date"],
+                task=form.cleaned_data["task"],
+            )
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
