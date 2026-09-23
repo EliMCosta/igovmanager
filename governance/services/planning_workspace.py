@@ -233,9 +233,9 @@ def visible(queryset, user, cycle):
     )
 
 
-def managers(user, cycle):
+def managers(user, cycle, action="update"):
     try:
-        domain.ensure_cycle_manager(user, cycle)
+        domain.ensure_cycle_manager(user, cycle, action=action)
         return True
     except PermissionDenied:
         return False
@@ -833,6 +833,8 @@ def workspace(request, cycle):
         "phase_links": [(k, label, url(k)) for k, label in TABS],
         "section_links": [(k, label, url("plan", k)) for k, label in SECTIONS],
         "can_manage": can_manage,
+        # Submitting and withdrawing a plan revision require the publish action.
+        "can_submit": can_manage and managers(user, cycle, action="publish"),
         "editable": editable,
         "preparation_editable": preparation_editable,
         "diagnosis_editable": diagnosis_editable,

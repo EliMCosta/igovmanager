@@ -1198,3 +1198,31 @@ def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, plannin
 
     with pytest.raises(ValidationError, match="não está em deliberação"):
         withdraw_plan_revision(revision, manager, reason="Ajustar metas")
+
+
+@pytest.mark.django_db
+def test_plan_submission_controls_require_publish_rights(client, planning_case, user_factory):
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    editor = user_factory()
+    role = AccessRole.objects.create(code="PLANNING_EDITOR_ONLY", name="Editor do planejamento")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["governance.planning.read", "governance.planning.update"])
+    )
+    RoleAssignment.objects.create(user=editor, role=role, unit=None)
+    PlanningTeamMember.objects.create(cycle=cycle, user=editor, role="MEMBER")
+    approvals = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    params = {"tab": "plan", "section": "approvals", "revision": revision.pk}
+    submit_url = reverse("management:planning-plan-submit", args=[revision.pk])
+
+    client.force_login(manager)
+    assert submit_url in client.get(approvals, params).content.decode()
+    client.force_login(editor)
+    page = client.get(approvals, params)
+    assert page.context["editable"]
+    assert submit_url not in page.content.decode()
+
+    submit_plan_revision(revision, manager, approver)
+    # A submitter without publish rights (e.g. revoked after submitting) gets no withdraw form.
+    type(revision).objects.filter(pk=revision.pk).update(submitted_by=editor)
+    withdraw_url = reverse("management:planning-plan-withdraw", args=[revision.pk])
+    assert withdraw_url not in client.get(approvals, params).content.decode()
