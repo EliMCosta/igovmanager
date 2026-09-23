@@ -3892,9 +3892,37 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
 
 
 @transaction.atomic
-def reassign_monitoring_recorder(period, actor, recorder):
-    period = PlanningMonitoringPeriod.objects.select_for_update().get(pk=period.pk)
-    cycle = period.plan_revision.plan.cycle
+def reassign_decision_recorder(record, actor, recorder, *, reason: str):
+    """Replace the recorder of a foundation, plan revision or monitoring period in deliberation."""
+    record = type(record).objects.select_for_update().get(pk=record.pk)
+    # The recorder must belong to the body deliberating the record's current stage,
+    # the same body its submit/decide functions validate.
+    if isinstance(record, PlanningFoundationRevision):
+        cycle, code = record.cycle, record.cycle.code
+        bodies = {
+            PlanningFoundationState.PREPARATION_REVIEW: cycle.preparation_body,
+            PlanningFoundationState.INVENTORY_REVIEW: cycle.inventory_body,
+        }
+        preparation = record.state == PlanningFoundationState.PREPARATION_REVIEW
+        title = (
+            gettext_lazy("Work plan awaiting deliberation: {value0}")
+            if preparation
+            else gettext_lazy("Inventory awaiting deliberation: {value0}")
+        )
+        link = _planning_cycle_link(cycle.pk, "preparation" if preparation else "needs", foundation=record)
+    elif isinstance(record, ICTPlanRevision):
+        cycle, code = record.plan.cycle, record.plan.code
+        bodies = {
+            ICTPlanRevisionState.APPRAISAL: cycle.appraisal_body,
+            ICTPlanRevisionState.REVIEW: record.plan.approval_body,
+        }
+        title = gettext_lazy("draft awaiting deliberation: {value0}")
+        link = _planning_cycle_link(cycle.pk, "approvals", revision=record)
+    else:
+        cycle, code = record.plan_revision.plan.cycle, record.plan_revision.plan.code
+        bodies = {PlanningMonitoringState.REVIEW: cycle.final_body}
+        title = gettext_lazy("Monitoring report pending deliberation: {value0}")
+        link = reverse("management:planning-monitoring-detail", args=[record.pk])
     unit_ids = {""} if cycle.scope == PlanningScope.INSTITUTIONAL else cycle_unit_ids(cycle)
     is_admin = bool(
         unit_ids
@@ -3904,34 +3932,41 @@ def reassign_monitoring_recorder(period, actor, recorder):
         )
     )
     if not is_admin:
-        raise PermissionDenied(gettext("You cannot reassign the deliberation of this accompaniment."))
-    if period.state != PlanningMonitoringState.REVIEW:
-        raise ValidationError(gettext("Only reports in deliberation may have the register replaced."))
-    _validate_decision_recorder(recorder, period.submitted_by, cycle, cycle.final_body)
-    previous_id = period.decision_recorder_id
-    period.decision_recorder = recorder
-    period.save(update_fields=["decision_recorder", "updated_at"])
-    IndicatorMeasurement.objects.filter(
-        source_monitoring_period=period,
-        state=MeasurementState.REVIEW,
-    ).update(reviewer=recorder)
+        raise PermissionDenied(gettext("You don't have the permission to reassign the decision."))
+    if record.state not in bodies:
+        raise ValidationError(
+            gettext("Only records in deliberation can have their decision recorder replaced.")
+        )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    _validate_decision_recorder(recorder, record.submitted_by, cycle, bodies[record.state])
+    previous_id = record.decision_recorder_id
+    record.decision_recorder = recorder
+    record.save(update_fields=["decision_recorder", "updated_at"])
+    if isinstance(record, PlanningMonitoringPeriod):
+        IndicatorMeasurement.objects.filter(
+            source_monitoring_period=record,
+            state=MeasurementState.REVIEW,
+        ).update(reviewer=recorder)
     notify(
         recorder,
-        key=f"planning-monitoring-reassigned:{period.pk}:{period.updated_at.isoformat()}",
-        title=gettext_lazy("Following report assigned for deliberation"),
-        message=period.plan_revision.plan.code,
-        link=reverse("management:planning-monitoring-detail", args=[period.pk]),
+        key=f"planning-recorder-reassigned:{record.pk}:{record.updated_at.isoformat()}",
+        title=format_lazy(title, value0=f"{code}"),
+        message=reason,
+        link=link,
     )
     record_transition(
-        period,
+        record,
         actor,
-        "PLANNING_MONITORING_REASSIGN",
+        "PLANNING_RECORDER_REASSIGN",
         metadata={
             "previous_recorder_id": previous_id,
             "recorder_id": recorder.pk,
+            "reason": reason,
         },
     )
-    return period
+    return record
 
 
 @transaction.atomic

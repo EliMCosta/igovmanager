@@ -60,6 +60,15 @@ REASSIGNMENT_SERVICES = {
         "governance.services.oversight.reassign_supplier_evaluation"
     ),
     ("governance.publication", "reviewer"): "governance.services.publication.reassign_publication",
+    ("governance.planningfoundationrevision", "decision_recorder"): (
+        "governance.services.planning.reassign_decision_recorder"
+    ),
+    ("governance.ictplanrevision", "decision_recorder"): (
+        "governance.services.planning.reassign_decision_recorder"
+    ),
+    ("governance.planningmonitoringperiod", "decision_recorder"): (
+        "governance.services.planning.reassign_decision_recorder"
+    ),
 }
 
 
@@ -96,19 +105,13 @@ class ResponsibilitySourceAdapter:
             return
         model_label = task.source_snapshot.get("model_label", "").casefold()
         field = task.source_snapshot.get("assignment_field", "")
-        monitoring = (model_label, field) == ("governance.planningmonitoringperiod", "decision_recorder")
-        if not monitoring and (model_label, field) not in REASSIGNMENT_SERVICES:
+        if (model_label, field) not in REASSIGNMENT_SERVICES:
             raise ValidationError(
                 gettext("This responsibility has no executable field or reassurance reviewer.")
             )
         if assignee is None:
             raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))
         source = apps.get_model(model_label).objects.get(pk=task.source_object_id)
-        if monitoring:
-            from governance.services.planning import reassign_monitoring_recorder
-
-            reassign_monitoring_recorder(source, actor, assignee)
-            return
         service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
         service(source, actor, assignee, reason=gettext("Task assigned"))
 

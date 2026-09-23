@@ -79,6 +79,9 @@ from governance.services.review_support import notify
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
 
 
 @pytest.mark.django_db
@@ -461,6 +464,45 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
     assert Notification.objects.filter(
         recipient=second_reviewer,
         dedup_key__startswith=f"measurement-reassigned:{measurement.pk}:",
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_plan_revision_recorder_is_reassigned_within_the_appraisal_body(planning_case, user_factory):
+    from governance.models import GovernanceBody, PlanningCycle
+    from governance.services.planning import reassign_decision_recorder, submit_plan_revision
+
+    manager, approver, cycle, _foundation, _need, revision, _action = planning_case
+    appraisal_body = GovernanceBody.objects.create(
+        code="CGTIC-APRECIACAO",
+        name="Comitê de apreciação",
+        mandate="Apreciar a minuta do plano.",
+        chair=approver,
+    )
+    PlanningCycle.objects.filter(pk=cycle.pk).update(appraisal_body=appraisal_body)
+    submit_plan_revision(revision, manager, approver)
+    approval_member = user_factory(role=Role.GOVERNANCE_MANAGER)
+    revision.plan.approval_body.members.add(approval_member)
+    replacement = user_factory(role=Role.GOVERNANCE_MANAGER)
+    appraisal_body.members.add(replacement)
+
+    # In APPRAISAL the recorder must come from the appraisal body, not the approval body.
+    with pytest.raises(ValidationError, match="integrar a instância de governança"):
+        reassign_decision_recorder(revision, manager, approval_member, reason="Registrador em férias")
+    reassign_decision_recorder(revision, manager, replacement, reason="Registrador em férias")
+
+    revision.refresh_from_db()
+    assert revision.state == "APPRAISAL"
+    assert revision.decision_recorder == replacement
+    assert Notification.objects.filter(
+        recipient=replacement,
+        dedup_key__startswith=f"planning-recorder-reassigned:{revision.pk}:",
+        message="Registrador em férias",
+    ).exists()
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_PLANNING_RECORDER_REASSIGN",
+        object_id=str(revision.pk),
+        metadata__reason="Registrador em férias",
     ).exists()
 
 
