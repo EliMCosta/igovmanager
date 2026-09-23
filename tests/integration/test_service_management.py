@@ -339,8 +339,8 @@ def test_schedule_reviews_reminds_once_per_overdue_milestone(release_setup, unit
     )
     today = timezone.localdate()
 
-    def key(milestone):
-        return f"service-review:serviceimprovement:{item.pk}:overdue:{milestone}:{s['actor'].pk}"
+    def key(milestone, due=today):
+        return f"service-review:serviceimprovement:{item.pk}:overdue:{due}:{milestone}:{s['actor'].pk}"
 
     services.schedule_reviews()
     services.schedule_reviews()
@@ -359,6 +359,13 @@ def test_schedule_reviews_reminds_once_per_overdue_milestone(release_setup, unit
     monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=30))
     services.schedule_reviews()
     assert Notification.objects.filter(dedup_key=key(30)).count() == 1
+
+    # A postponed due date that lapses again reminds again from milestone 0.
+    postponed = today + timedelta(days=40)
+    ServiceImprovement.objects.filter(pk=item.pk).update(due_date=postponed)
+    monkeypatch.setattr(timezone, "localdate", lambda: postponed)
+    services.schedule_reviews()
+    assert Notification.objects.filter(dedup_key=key(0, postponed)).count() == 1
 
 
 def test_glpi_projection_retains_local_governance_and_ignores_old_events(release_setup, unit):

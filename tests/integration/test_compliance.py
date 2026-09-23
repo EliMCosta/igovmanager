@@ -1317,7 +1317,7 @@ def test_recurring_assessment_is_due_in_thirty_days(catalog_factory, user_factor
 
 @pytest.mark.django_db
 def test_overdue_finding_action_alert_fires_once_per_milestone_on_repeated_runs(
-    catalog_factory, user_factory
+    catalog_factory, user_factory, monkeypatch
 ):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -1353,31 +1353,31 @@ def test_overdue_finding_action_alert_fires_once_per_milestone_on_repeated_runs(
         due_date=timezone.localdate() - timedelta(days=10),
     )
 
-    schedule_compliance_work()
-    assert (
-        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:7").count() == 1
-    )
+    prefix = f"compliance-finding-action:{action.pk}:overdue:"
 
-    # Still within the same milestone a day later: no second alert.
-    FindingAction.objects.filter(pk=action.pk).update(due_date=timezone.localdate() - timedelta(days=15))
+    def milestones():
+        keys = Notification.objects.filter(dedup_key__startswith=prefix).values_list("dedup_key", flat=True)
+        return sorted(key.rsplit(":", 1)[1] for key in keys)
+
+    today = timezone.localdate()
     schedule_compliance_work()
-    assert (
-        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:7").count() == 1
-    )
+    assert milestones() == ["7"]
+
+    # A later run within the same milestone sends nothing new.
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=5))
+    schedule_compliance_work()
+    assert milestones() == ["7"]
 
     # Crossing into the next milestone fires a new, distinct alert.
-    FindingAction.objects.filter(pk=action.pk).update(due_date=timezone.localdate() - timedelta(days=31))
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=21))
     schedule_compliance_work()
-    assert (
-        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:30").count()
-        == 1
-    )
-    assert (
-        Notification.objects.filter(
-            dedup_key__startswith=f"compliance-finding-action:{action.pk}:overdue:"
-        ).count()
-        == 2
-    )
+    assert milestones() == ["30", "7"]
+
+    # An extended due date that lapses again re-alerts at milestones already reached before.
+    FindingAction.objects.filter(pk=action.pk).update(due_date=today + timedelta(days=25))
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=33))
+    schedule_compliance_work()
+    assert milestones() == ["30", "7", "7"]
 
 
 @pytest.mark.django_db

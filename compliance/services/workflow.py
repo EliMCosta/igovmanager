@@ -860,7 +860,7 @@ def schedule_compliance_work() -> dict:
             milestone = overdue_milestone(-days)
             if milestone is None:
                 continue
-            occurrence = f"overdue:{milestone}"
+            occurrence = f"overdue:{diligence.response_due_date}:{milestone}"
         else:
             if days not in {7, 3, 1, 0}:
                 continue
@@ -915,7 +915,7 @@ def schedule_compliance_work() -> dict:
             milestone = overdue_milestone(-days)
             if milestone is None:
                 continue
-            occurrence = f"overdue:{milestone}"
+            occurrence = f"overdue:{finding.response_due_date}:{milestone}"
         else:
             if days not in {7, 3, 1, 0}:
                 continue
@@ -965,7 +965,7 @@ def schedule_compliance_work() -> dict:
             milestone = overdue_milestone(-days)
             if milestone is None:
                 continue
-            occurrence = f"overdue:{milestone}"
+            occurrence = f"overdue:{action.due_date}:{milestone}"
         else:
             if days not in {7, 3, 1, 0}:
                 continue
@@ -1025,7 +1025,7 @@ def schedule_compliance_work() -> dict:
                     continue
                 notify(
                     assessment.executor,
-                    key=f"compliance-overdue:{assessment.pk}:{milestone}:{assessment.executor_id}",
+                    key=f"compliance-overdue:{assessment.pk}:{assessment.due_date}:{milestone}:{assessment.executor_id}",
                     title=format_lazy(
                         gettext_lazy("Late evaluation: {value0}"), value0=f"{item.control.code}"
                     ),

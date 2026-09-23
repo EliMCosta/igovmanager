@@ -337,7 +337,9 @@ def ensure_change_review(change):
                 key=f"service-change-review:{review.pk}:{reviewer.pk}",
                 title=_("Post-change review pending"),
                 message=review.title,
-                link=reverse("management:service-management-detail", kwargs={"kind": "reviews", "pk": review.pk}),
+                link=reverse(
+                    "management:service-management-detail", kwargs={"kind": "reviews", "pk": review.pk}
+                ),
             )
     return review
 
@@ -459,7 +461,10 @@ def schedule_reviews():
                 continue
             notify(
                 record.owner,
-                key=f"service-review:{record._meta.model_name}:{record.pk}:overdue:{milestone}:{record.owner_id}",
+                key=(
+                    f"service-review:{record._meta.model_name}:{record.pk}:overdue:"
+                    f"{getattr(record, field)}:{milestone}:{record.owner_id}"
+                ),
                 title=_("Service governance review due"),
                 message=record.title,
                 link=review_url,
