@@ -132,7 +132,7 @@ def finish_activation(operation, data, actor=None):
         if success
         else operation.bindings.get("previous_stage_state", "FAILED")
     )
-    if stage.state == "ACCEPTED":
+    if success and stage.state == "ACCEPTED":
         stage.accepted_at = timezone.now()
     stage.save()
     operation.state, operation.result, operation.completed_at = data["status"], data, timezone.now()

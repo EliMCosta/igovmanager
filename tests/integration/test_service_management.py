@@ -264,8 +264,10 @@ def test_deactivating_completed_release_reopens_it_for_reactivation(release_setu
     assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
     # R2: a failed activation restores the stage's previous state (ACCEPTED here) instead
     # of leaving it hard-FAILED; since the stage is unchanged, the release stays COMPLETED.
+    accepted_at = s["stage"].accepted_at
     run("DEACTIVATE", status="FAILED")
     assert (s["release"].state, s["stage"].state) == ("COMPLETED", "ACCEPTED")
+    assert s["stage"].accepted_at == accepted_at
     last_event = s["stage"].release.events.filter(stage=s["stage"]).order_by("-created_at").first()
     assert "restaurado" in last_event.notes
 
