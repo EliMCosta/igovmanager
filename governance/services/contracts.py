@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy
 
-from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
+from core.models import CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, permitted_unit_ids
 from core.unit_scope import active_unit_scope
 from governance.models import (
@@ -18,6 +18,7 @@ from governance.models import (
     Supplier,
 )
 from governance.services.attention import _with_contract_renewal_state
+from governance.services.review_support import notify
 
 
 def suppliers_for_units(unit_ids, scope):
@@ -115,33 +116,26 @@ def schedule_renewal_alerts() -> dict:
             dedup_key = (
                 f"renewal:{contract.pk}:{contract.current_end_date.isoformat()}:{milestone}:{recipient.pk}"
             )
-            notification, was_created = Notification.objects.get_or_create(
-                dedup_key=dedup_key,
-                defaults={
-                    "recipient": recipient,
-                    "title": (
-                        format_lazy(
-                            gettext_lazy("Contract {value0} is expired for {value1} days"),
-                            value0=contract.display_number,
-                            value1=abs(days),
-                        )
-                        if days < 0
-                        else format_lazy(
-                            gettext_lazy("Contract {value0} wins in {value1} days"),
-                            value0=contract.display_number,
-                            value1=days,
-                        )
-                    ),
-                    "message": contract.object,
-                    "severity": NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,
-                    "link": reverse("management:contract-detail", kwargs={"pk": contract.pk}),
-                },
+            existed = Notification.objects.filter(dedup_key=dedup_key).exists()
+            notification = notify(
+                recipient,
+                key=dedup_key,
+                title=(
+                    format_lazy(
+                        gettext_lazy("Contract {value0} is expired for {value1} days"),
+                        value0=contract.display_number,
+                        value1=abs(days),
+                    )
+                    if days < 0
+                    else format_lazy(
+                        gettext_lazy("Contract {value0} wins in {value1} days"),
+                        value0=contract.display_number,
+                        value1=days,
+                    )
+                ),
+                message=contract.object,
+                link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
+                severity=NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,
             )
-            if was_created:
-                BackgroundJob.enqueue(
-                    "notification.email",
-                    {"notification_id": str(notification.pk)},
-                    unique_key=f"email:{dedup_key}",
-                )
-                created += 1
+            created += int(notification is not None and not existed)
     return {"created": created, "date": today.isoformat()}

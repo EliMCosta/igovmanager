@@ -33,7 +33,8 @@ from compliance.permissions import (
 )
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_date
-from core.models import AuditEvent, BackgroundJob, Notification, NotificationSeverity
+from core.models import AuditEvent, NotificationSeverity
+from governance.services.review_support import notify
 
 
 @transaction.atomic
@@ -75,7 +76,7 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
 
         institutionalize(risk, actor, finding=finding)
         if risk.pk not in previous_ids:
-            _notify_assignment(
+            notify(
                 recipient=risk.owner,
                 key=f"compliance-finding-risk:{finding.pk}:{risk.pk}",
                 title=format_lazy(gettext_lazy("New finding linked to risk {value0}"), value0=f"{risk.code}"),
@@ -83,29 +84,9 @@ def set_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFin
                     "Evaluate the exposure identified by the finding and review the treatment in risk management."
                 ),
                 link=reverse("management:risk-detail", args=[risk.pk]),
+                severity=NotificationSeverity.WARNING,
             )
     return finding
-
-
-def _notify_assignment(*, recipient, key: str, title: str, message: str, link: str) -> None:
-    if recipient is None:
-        return
-    notification, created = Notification.objects.get_or_create(
-        dedup_key=key,
-        defaults={
-            "recipient": recipient,
-            "title": title,
-            "message": message,
-            "link": link,
-            "severity": NotificationSeverity.WARNING,
-        },
-    )
-    if created:
-        BackgroundJob.enqueue(
-            "notification.email",
-            {"notification_id": str(notification.pk)},
-            unique_key=f"email:{key}",
-        )
 
 
 @transaction.atomic
@@ -195,7 +176,7 @@ def create_external_finding(
     )
     finding.full_clean()
     finding.save()
-    _notify_assignment(
+    notify(
         recipient=finding.owner,
         key=f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}",
         title=format_lazy(
@@ -208,6 +189,7 @@ def create_external_finding(
             )
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        severity=NotificationSeverity.WARNING,
     )
     return finding
 
@@ -239,7 +221,7 @@ def create_finding_action(
     )
     action.full_clean()
     action.save()
-    _notify_assignment(
+    notify(
         recipient=action.owner,
         key=f"compliance-finding-action-assigned:{action.pk}:{action.owner_id}",
         title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
@@ -248,6 +230,7 @@ def create_finding_action(
             value0=localized_date(action.due_date),
         ),
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+        severity=NotificationSeverity.WARNING,
     )
     return action
 

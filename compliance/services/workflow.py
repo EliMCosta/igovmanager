@@ -42,35 +42,11 @@ from compliance.services.procedures import test_snapshot
 from core.localization import localized_choice_label, localized_date
 from core.models import (
     AuditEvent,
-    BackgroundJob,
     CapabilityCode,
-    Notification,
     NotificationSeverity,
 )
 from core.permissions import has_action_capability
-from governance.services.review_support import reviewer_queryset
-
-
-def _notify(recipient, *, key: str, title: str, message: str, link: str, severity=NotificationSeverity.INFO):
-    if recipient is None:
-        return None
-    notification, created = Notification.objects.get_or_create(
-        dedup_key=key,
-        defaults={
-            "recipient": recipient,
-            "title": title,
-            "message": message,
-            "link": link,
-            "severity": severity,
-        },
-    )
-    if created:
-        BackgroundJob.enqueue(
-            "notification.email",
-            {"notification_id": str(notification.pk)},
-            unique_key=f"email:{key}",
-        )
-    return notification
+from governance.services.review_support import notify, reviewer_queryset
 
 
 def _program_reviewers(program):
@@ -209,7 +185,7 @@ def start_campaign(
                 revision=test.approved_revision,
                 test_snapshot=test_snapshot(test),
             )
-        _notify(
+        notify(
             item.owner,
             key=f"compliance-assigned:{assessment.pk}",
             title=format_lazy(gettext_lazy("Assigned assessment: {value0}"), value0=f"{item.control.code}"),
@@ -374,7 +350,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         [assessment.reviewer] if assessment.reviewer_id else _program_reviewers(assessment.campaign.program)
     )
     for reviewer in reviewers:
-        _notify(
+        notify(
             reviewer,
             key=(f"compliance-submitted:{assessment.pk}:{assessment.submitted_at.isoformat()}:{reviewer.pk}"),
             title=format_lazy(
@@ -423,7 +399,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
     assessment.state = AssessmentState.RETURNED
     assessment.review_notes = notes
     assessment.save(update_fields=["state", "review_notes", "updated_at"])
-    _notify(
+    notify(
         assessment.executor,
         key=f"compliance-returned:{assessment.pk}:{assessment.updated_at.isoformat()}",
         title=format_lazy(
@@ -527,7 +503,7 @@ def approve_assessment(
         if action_details:
             create_finding_action(finding=finding, actor=actor, **action_details)
         if created:
-            _notify(
+            notify(
                 finding.owner,
                 key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
                 title=format_lazy(
@@ -547,7 +523,7 @@ def approve_assessment(
         assessment.campaign.status = CampaignStatus.COMPLETED
         assessment.campaign.completed_at = now
         assessment.campaign.save(update_fields=["status", "completed_at", "updated_at"])
-    _notify(
+    notify(
         assessment.executor,
         key=f"compliance-approved:{assessment.pk}",
         title=format_lazy(
@@ -625,7 +601,7 @@ def decide_exception(
     exception.decided_at = timezone.now()
     exception.decision_notes = notes
     exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
-    _notify(
+    notify(
         exception.requested_by,
         key=f"compliance-exception:{exception.pk}:{exception.status}",
         title=format_lazy(
@@ -656,7 +632,7 @@ def schedule_compliance_work() -> dict:
         exception.status = ExceptionStatus.EXPIRED
         exception.save(update_fields=["status", "updated_at"])
         expired += 1
-        _notify(
+        notify(
             exception.requested_by,
             key=f"compliance-exception-expired:{exception.pk}",
             title=format_lazy(
@@ -679,7 +655,7 @@ def schedule_compliance_work() -> dict:
         if days not in {7, 3, 1, 0} and days >= 0:
             continue
         overdue = days < 0
-        _notify(
+        notify(
             diligence.owner,
             key=f"external-audit-diligence-due:{diligence.pk}:{today.isoformat()}",
             title=(gettext("Delayed diligence") if overdue else gettext("NEXT DETAILED TIME"))
@@ -698,7 +674,7 @@ def schedule_compliance_work() -> dict:
         )
         if overdue:
             for reviewer in _program_reviewers(diligence.engagement.program):
-                _notify(
+                notify(
                     reviewer,
                     key=(
                         "external-audit-diligence-escalation:"
@@ -729,7 +705,7 @@ def schedule_compliance_work() -> dict:
         if days not in {7, 3, 1, 0} and days >= 0:
             continue
         overdue = days < 0
-        _notify(
+        notify(
             finding.owner,
             key=f"compliance-finding-response:{finding.pk}:{today.isoformat()}",
             title=(gettext("Delayed response") if overdue else gettext("Next response deadline"))
@@ -748,7 +724,7 @@ def schedule_compliance_work() -> dict:
         )
         if overdue:
             for reviewer in _program_reviewers(finding.program):
-                _notify(
+                notify(
                     reviewer,
                     key=f"compliance-finding-response-escalation:{finding.pk}:{today.isoformat()}:{reviewer.pk}",
                     title=format_lazy(
@@ -767,7 +743,7 @@ def schedule_compliance_work() -> dict:
         days = (action.due_date - today).days
         if days not in {7, 3, 1, 0} and days >= 0:
             continue
-        _notify(
+        notify(
             action.owner,
             key=f"compliance-finding-action:{action.pk}:{today.isoformat()}",
             title=(gettext("Delayed Action") if days < 0 else gettext("Time limit for next action"))
@@ -816,7 +792,7 @@ def schedule_compliance_work() -> dict:
         ).exclude(state=AssessmentState.APPROVED)
         if open_assessments.exists():
             for assessment in open_assessments.filter(due_date__lt=today):
-                _notify(
+                notify(
                     assessment.executor,
                     key=f"compliance-overdue:{assessment.pk}:{today.isoformat()}",
                     title=format_lazy(
@@ -839,7 +815,7 @@ def schedule_compliance_work() -> dict:
             except ValidationError as exc:
                 planning_coverage[item.baseline_id] = " ".join(exc.messages)
         if planning_coverage[item.baseline_id]:
-            _notify(
+            notify(
                 item.owner,
                 key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
                 title=gettext_lazy("Internal evaluation depends on planning"),
@@ -849,7 +825,7 @@ def schedule_compliance_work() -> dict:
             )
             continue
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
-            _notify(
+            notify(
                 item.owner,
                 key=f"procedure-required:{item.pk}:{today}",
                 title=gettext_lazy("Prepare test procedure"),
@@ -888,7 +864,7 @@ def schedule_compliance_work() -> dict:
                     revision=test.approved_revision,
                     test_snapshot=test_snapshot(test),
                 )
-            _notify(
+            notify(
                 item.owner,
                 key=f"compliance-due:{assessment.pk}",
                 title=format_lazy(

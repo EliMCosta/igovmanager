@@ -14,7 +14,6 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import localized_date
 from core.models import (
-    BackgroundJob,
     CapabilityCode,
     Notification,
     NotificationSeverity,
@@ -542,26 +541,19 @@ def schedule_guiding_document_alerts() -> dict[str, int]:
         for event, due_date, title in events:
             for recipient in _notification_recipients(revision.document):
                 dedup_key = f"guiding-document-{event}:{revision.pk}:{due_date.isoformat()}:{recipient.pk}"
-                notification, was_created = Notification.objects.get_or_create(
-                    dedup_key=dedup_key,
-                    defaults={
-                        "recipient": recipient,
-                        "title": f"{title}: {revision.document.code}",
-                        "message": format_lazy(
-                            gettext_lazy("The scheduled date is {value0}."), value0=localized_date(due_date)
-                        ),
-                        "severity": NotificationSeverity.WARNING,
-                        "link": reverse(
-                            "management:guiding-document-detail",
-                            args=[revision.document_id],
-                        ),
-                    },
+                existed = Notification.objects.filter(dedup_key=dedup_key).exists()
+                notification = notify(
+                    recipient,
+                    key=dedup_key,
+                    title=f"{title}: {revision.document.code}",
+                    message=format_lazy(
+                        gettext_lazy("The scheduled date is {value0}."), value0=localized_date(due_date)
+                    ),
+                    link=reverse(
+                        "management:guiding-document-detail",
+                        args=[revision.document_id],
+                    ),
+                    severity=NotificationSeverity.WARNING,
                 )
-                if was_created:
-                    BackgroundJob.enqueue(
-                        "notification.email",
-                        {"notification_id": str(notification.pk)},
-                        unique_key=f"email:{dedup_key}",
-                    )
-                created += int(was_created)
+                created += int(notification is not None and not existed)
     return {"created": created}

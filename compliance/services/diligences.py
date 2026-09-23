@@ -32,27 +32,8 @@ from compliance.permissions import (
 )
 from compliance.services.evidence import inspect_evidence_file
 from core.localization import localized_choice_label, localized_date
-from core.models import BackgroundJob, CapabilityCode, Notification, NotificationSeverity
-from governance.services.review_support import reviewer_queryset
-
-
-def _notify(*, recipient, key: str, title: str, message: str, link: str) -> None:
-    notification, created = Notification.objects.get_or_create(
-        dedup_key=key,
-        defaults={
-            "recipient": recipient,
-            "title": title,
-            "message": message,
-            "link": link,
-            "severity": NotificationSeverity.WARNING,
-        },
-    )
-    if created:
-        BackgroundJob.enqueue(
-            "notification.email",
-            {"notification_id": str(notification.pk)},
-            unique_key=f"email:{key}",
-        )
+from core.models import CapabilityCode, NotificationSeverity
+from governance.services.review_support import notify, reviewer_queryset
 
 
 def _reviewers(program):
@@ -158,7 +139,7 @@ def create_external_audit_diligence(
     )
     diligence.full_clean()
     diligence.save()
-    _notify(
+    notify(
         recipient=owner,
         key=f"external-audit-diligence-assigned:{diligence.pk}:{owner.pk}",
         title=format_lazy(gettext_lazy("Diligence allocated: {value0}"), value0=f"{diligence.reference}"),
@@ -167,6 +148,7 @@ def create_external_audit_diligence(
             value0=localized_date(diligence.response_due_date),
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+        severity=NotificationSeverity.WARNING,
     )
     return diligence
 
@@ -287,7 +269,7 @@ def submit_diligence_response(
     diligence.status = ExternalAuditDiligenceStatus.UNDER_REVIEW
     diligence.save(update_fields=["status", "updated_at"])
     for reviewer in _reviewers(diligence.engagement.program).exclude(pk=actor.pk):
-        _notify(
+        notify(
             recipient=reviewer,
             key=f"external-audit-diligence-review:{response.pk}:{reviewer.pk}",
             title=format_lazy(
@@ -298,6 +280,7 @@ def submit_diligence_response(
                 value0=f"{response.revision}",
             ),
             link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+            severity=NotificationSeverity.WARNING,
         )
     return response
 
@@ -335,7 +318,7 @@ def review_diligence_response(
     if not approve:
         response.diligence.status = ExternalAuditDiligenceStatus.IN_PROGRESS
         response.diligence.save(update_fields=["status", "updated_at"])
-    _notify(
+    notify(
         recipient=response.prepared_by,
         key=f"external-audit-diligence-response-reviewed:{response.pk}:{response.status}",
         title=format_lazy(
@@ -345,6 +328,7 @@ def review_diligence_response(
         ),
         message=notes.strip() or gettext("The answer was approved by the second line."),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
+        severity=NotificationSeverity.WARNING,
     )
     return response
 
@@ -380,7 +364,7 @@ def send_diligence_response(
     response.save()
     response.diligence.status = ExternalAuditDiligenceStatus.RESPONDED
     response.diligence.save(update_fields=["status", "updated_at"])
-    _notify(
+    notify(
         recipient=response.diligence.owner,
         key=f"external-audit-diligence-response-sent:{response.pk}",
         title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.diligence.reference}"),
@@ -389,6 +373,7 @@ def send_diligence_response(
             value0=f"{response.delivery_reference}",
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": response.diligence_id}),
+        severity=NotificationSeverity.WARNING,
     )
     return response
 
@@ -450,7 +435,7 @@ def request_diligence_extension(
     extension.full_clean()
     extension.save()
     for reviewer in _reviewers(diligence.engagement.program).exclude(pk=actor.pk):
-        _notify(
+        notify(
             recipient=reviewer,
             key=f"external-audit-diligence-extension:{extension.pk}:{reviewer.pk}",
             title=format_lazy(gettext_lazy("Extension requested: {value0}"), value0=f"{diligence.reference}"),
@@ -459,6 +444,7 @@ def request_diligence_extension(
                 value0=localized_date(extension.requested_due_date),
             ),
             link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
+            severity=NotificationSeverity.WARNING,
         )
     return extension
 
@@ -504,7 +490,7 @@ def decide_diligence_extension(
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
-    _notify(
+    notify(
         recipient=extension.requested_by,
         key=f"external-audit-diligence-extension-decided:{extension.pk}:{extension.status}",
         title=format_lazy(
@@ -517,5 +503,6 @@ def decide_diligence_extension(
             value0=localized_date(extension.diligence.response_due_date)
         ),
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": extension.diligence_id}),
+        severity=NotificationSeverity.WARNING,
     )
     return extension

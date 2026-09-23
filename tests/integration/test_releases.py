@@ -9,13 +9,14 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.utils import timezone
 
-from core.models import Capability, RoleAssignment
+from core.models import Capability, Notification, RoleAssignment
 from governance.models import Product, Service
 from governance.release_models import (
     DeploymentState,
     DeploymentTarget,
     ItemVersion,
     Release,
+    ReleaseEvent,
     ReleaseItem,
     ReleaseStage,
     StageItem,
@@ -27,6 +28,7 @@ from governance.services.releases import (
     approve_version,
     confirm_baseline,
     create_version,
+    event,
     readiness,
     replan_release,
     start_execution,
@@ -1083,3 +1085,30 @@ def test_version_comparison_keeps_selected_version(release_setup, client):
     html = response.content.decode().split('id="compare-version"', 1)[1].split("</select>", 1)[0]
     selected = [attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs]
     assert selected == [str(other.pk)]
+
+
+def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_setup, user_factory):
+    setup = release_setup
+    release, stage, owner = setup["release"], setup["stage"], setup["actor"]
+    acceptance_owner = setup["reviewer"]
+    stage.acceptance_owner = acceptance_owner
+    stage.save(update_fields=["acceptance_owner"])
+    deployer = user_factory()
+
+    event(release, deployer, "ACCEPTED", "Pronto para aceite", stage=stage)
+
+    release_event = ReleaseEvent.objects.get(release=release, action="ACCEPTED")
+    notifications = Notification.objects.filter(dedup_key__startswith=f"release-event:{release_event.pk}:")
+    assert notifications.count() == 2
+    assert set(notifications.values_list("recipient_id", flat=True)) == {owner.pk, acceptance_owner.pk}
+    assert not Notification.objects.filter(recipient=deployer).exists()
+
+    # Owner and acceptance owner are the same user: dedupe to a single notification.
+    stage.acceptance_owner = owner
+    stage.save(update_fields=["acceptance_owner"])
+    event(release, deployer, "DEPLOY", "", stage=stage)
+    deploy_event = ReleaseEvent.objects.get(release=release, action="DEPLOY")
+    assert Notification.objects.filter(dedup_key=f"release-event:{deploy_event.pk}:{owner.pk}").count() == 1
+    assert Notification.objects.filter(
+        dedup_key__startswith=f"release-event:{deploy_event.pk}:"
+    ).count() == 1

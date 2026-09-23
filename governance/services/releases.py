@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.audit import json_value
-from core.models import AuditEvent, BackgroundJob, Notification
+from core.models import AuditEvent, BackgroundJob
 from core.permissions import has_action_capability, scope_queryset
 from governance.models import Application, ConfigurationItem, Product, Service
 from governance.release_models import (
@@ -25,6 +25,7 @@ from governance.release_models import (
     TechnicalDocument,
     VersionDependency,
 )
+from governance.services.review_support import notify
 
 from .artifacts import ArtifactIntegrityError, audit_artifact_failures
 
@@ -303,7 +304,9 @@ def protect_release_edit(release):
 
 
 def event(release, actor, action, notes="", stage=None):
-    ReleaseEvent.objects.create(release=release, stage=stage, actor=actor, action=action, notes=notes)
+    release_event = ReleaseEvent.objects.create(
+        release=release, stage=stage, actor=actor, action=action, notes=notes
+    )
     AuditEvent.append(
         action=f"RELEASE_{action}",
         object_type="governance.release",
@@ -311,15 +314,20 @@ def event(release, actor, action, notes="", stage=None):
         actor=actor,
         metadata={"stage": str(stage.pk) if stage else "", "notes": notes},
     )
-    Notification.objects.get_or_create(
-        dedup_key=f"release:{release.pk}:{action}:{timezone.now().isoformat()}",
-        defaults={
-            "recipient": release.owner,
-            "title": f"{release.code}: {action}",
-            "message": notes or release.title,
-            "link": reverse("management:release-detail", kwargs={"pk": release.pk}),
-        },
-    )
+    recipients = {release.owner}
+    if stage is not None and stage.acceptance_owner_id:
+        recipients.add(stage.acceptance_owner)
+    actor_id = actor.pk if actor is not None else None
+    for recipient in recipients:
+        if recipient is None or recipient.pk == actor_id:
+            continue
+        notify(
+            recipient,
+            key=f"release-event:{release_event.pk}:{recipient.pk}",
+            title=f"{release.code}: {release_event.action_label}",
+            message=notes or release.title,
+            link=reverse("management:release-detail", kwargs={"pk": release.pk}),
+        )
 
 
 def stage_versions(stage):
