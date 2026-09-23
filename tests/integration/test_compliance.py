@@ -104,12 +104,15 @@ from compliance.services.programs import (
 )
 from compliance.services.reports import build_report_snapshot, generate_report
 from compliance.services.workflow import (
+    RECURRENCE_DUE_DAYS,
     add_assessment_test,
     approve_assessment,
     cancel_campaign,
     decide_exception,
     inherited_result,
     reassign_assessment_reviewer,
+    request_exception,
+    revoke_exception,
     schedule_compliance_work,
     start_campaign,
     submit_assessment,
@@ -286,7 +289,9 @@ def test_baseline_adoption_rejects_invalid_identifier_without_creating_revision(
     manager = user_factory(role=Role.GOVERNANCE_MANAGER)
     program = ComplianceProgram.objects.create(code="ADOPT", name="Adotar catálogo")
     client.force_login(manager)
-    response = client.post(f"/api/v1/management/compliance/programs/{program.pk}/adopt/", {"release": "invalid"})
+    response = client.post(
+        f"/api/v1/management/compliance/programs/{program.pk}/adopt/", {"release": "invalid"}
+    )
     assert response.status_code == 400
     assert not program.baselines.exists()
 
@@ -560,7 +565,7 @@ def test_scheduler_replaces_cancelled_work_without_overdue_alerts(catalog_factor
     assert item.assessments.count() == 2
     assert program.campaigns.filter(status=CampaignStatus.ACTIVE).count() == 1
     assert not Notification.objects.filter(
-        dedup_key=f"compliance-overdue:{cancelled_assessment.pk}:{timezone.localdate().isoformat()}"
+        dedup_key__startswith=f"compliance-overdue:{cancelled_assessment.pk}:"
     ).exists()
 
 
@@ -1167,6 +1172,262 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     assert exception.status == ExceptionStatus.EXPIRED
     assert item.assessments.count() == 1
     assert unit_manager.notifications.filter(dedup_key__startswith="compliance-exception-expired").exists()
+
+
+def _institutional_and_child_exception_setup(catalog_factory, user_factory, unit):
+    release, control, _ = catalog_factory()
+    global_manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST-C3", name="Institucional C3")
+    parent, _ = configured_baseline(institutional, release, control, global_manager)
+    plan_execution(baseline=parent)
+    activate_baseline(parent, global_manager)
+    unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    child = ComplianceProgram.objects.create(
+        code="LOCAL-C3", name="Local C3", unit=unit, parent=institutional
+    )
+    baseline, _ = create_next_baseline(child, release, unit_manager, parent_revision=parent)
+    item = baseline.controls.get()
+    item.owner = unit_manager
+    item.save()
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, unit_manager)
+    return item, unit_manager
+
+
+@pytest.mark.django_db
+def test_request_exception_notifies_global_deciders_and_supports_withdrawal(
+    catalog_factory, user_factory, unit
+):
+    from work.models import TERMINAL_TASK_STATUSES, Task
+
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+
+    exception = request_exception(
+        item,
+        unit_manager,
+        justification="Impossibilidade temporária",
+        compensating_controls="Revisão manual",
+        valid_until=timezone.localdate() + timedelta(days=1),
+    )
+
+    assert decider.notifications.filter(
+        dedup_key=f"compliance-exception-requested:{exception.pk}:{decider.pk}"
+    ).exists()
+    task = Task.objects.get(source_key=f"compliance.controlexception:{exception.pk}:grc-pending")
+    assert task.assignee_id is None
+    assert task.required_capability_id
+    assert task.status not in TERMINAL_TASK_STATUSES
+
+    with pytest.raises(ValidationError, match="solicitante"):
+        revoke_exception(exception, decider, reason="Não posso retirar por outra pessoa.")
+
+    revoke_exception(exception, unit_manager, reason="Controle deixou de se aplicar.")
+
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.REVOKED
+    task.refresh_from_db()
+    assert task.status in TERMINAL_TASK_STATUSES
+    assert decider.notifications.filter(
+        dedup_key=f"compliance-exception:{exception.pk}:REVOKED:{decider.pk}"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_decider_can_revoke_an_approved_exception_and_notifies_the_requester(
+    catalog_factory, user_factory, unit
+):
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+    other_decider = user_factory(role=Role.COMPLIANCE_MANAGER)
+
+    exception = request_exception(
+        item,
+        unit_manager,
+        justification="Impossibilidade temporária",
+        compensating_controls="Revisão manual",
+        valid_until=timezone.localdate() + timedelta(days=1),
+    )
+    decide_exception(exception, decider, approve=True)
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.APPROVED
+
+    with pytest.raises(ValidationError):
+        revoke_exception(exception, unit_manager, reason="Não sou decisor.")
+
+    revoke_exception(exception, other_decider, reason="Risco mudou de patamar.")
+
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.REVOKED
+    assert unit_manager.notifications.filter(
+        dedup_key=f"compliance-exception:{exception.pk}:REVOKED"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_exception_api_decision_check_is_global_not_unit_scoped(catalog_factory, user_factory, unit, client):
+    item, unit_manager = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    exception = ControlException(
+        program_control=item,
+        justification="Impossibilidade temporária",
+        compensating_controls="Revisão manual",
+        valid_until=timezone.localdate() + timedelta(days=1),
+        requested_by=unit_manager,
+    )
+    exception.full_clean()
+    exception.save()
+
+    # Scoped only to the program's own unit: the service always decides exceptions globally,
+    # so the API must reject this reviewer instead of letting it through to a 400.
+    local_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    client.force_login(local_reviewer)
+    response = client.post(f"/api/v1/management/compliance/exceptions/{exception.pk}/approve/", {})
+    assert response.status_code == 403
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.REQUESTED
+
+    global_reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    client.force_login(global_reviewer)
+    response = client.post(f"/api/v1/management/compliance/exceptions/{exception.pk}/approve/", {})
+    assert response.status_code == 200
+    exception.refresh_from_db()
+    assert exception.status == ExceptionStatus.APPROVED
+
+
+@pytest.mark.django_db
+def test_recurring_assessment_is_due_in_thirty_days(catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C4-RECUR", name="Recorrência C4")
+    baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    prepare_procedures(program)
+
+    result = schedule_compliance_work()
+
+    assert result["created"] == 1
+    campaign = program.campaigns.get(status=CampaignStatus.ACTIVE)
+    assessment = item.assessments.get()
+    expected_due_date = timezone.localdate() + timedelta(days=RECURRENCE_DUE_DAYS)
+    assert campaign.starts_on == timezone.localdate()
+    assert campaign.due_date == expected_due_date
+    assert assessment.due_date == expected_due_date
+
+
+@pytest.mark.django_db
+def test_overdue_finding_action_alert_fires_once_per_milestone_on_repeated_runs(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C7-MILE", name="Marco de atraso")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=second_line,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Controle ausente"
+    assessment.save()
+    submit_assessment(assessment, executor)
+    approve_assessment(assessment, second_line)
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    action = create_finding_action(
+        finding=finding,
+        actor=second_line,
+        title="Corrigir controle",
+        description="Reimplantar o controle ausente.",
+        owner=finding.owner,
+        due_date=timezone.localdate() - timedelta(days=10),
+    )
+
+    schedule_compliance_work()
+    assert (
+        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:7").count() == 1
+    )
+
+    # Still within the same milestone a day later: no second alert.
+    FindingAction.objects.filter(pk=action.pk).update(due_date=timezone.localdate() - timedelta(days=15))
+    schedule_compliance_work()
+    assert (
+        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:7").count() == 1
+    )
+
+    # Crossing into the next milestone fires a new, distinct alert.
+    FindingAction.objects.filter(pk=action.pk).update(due_date=timezone.localdate() - timedelta(days=31))
+    schedule_compliance_work()
+    assert (
+        Notification.objects.filter(dedup_key=f"compliance-finding-action:{action.pk}:overdue:30").count()
+        == 1
+    )
+    assert (
+        Notification.objects.filter(
+            dedup_key__startswith=f"compliance-finding-action:{action.pk}:overdue:"
+        ).count()
+        == 2
+    )
+
+
+@pytest.mark.django_db
+def test_archived_program_excludes_overdue_actions_from_alerts_and_responsibilities(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="C7-ARCH", name="Programa arquivado com achados")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=second_line,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.actual_maturity = 0
+    assessment.justification = "Controle ausente"
+    assessment.save()
+    submit_assessment(assessment, executor)
+    approve_assessment(assessment, second_line)
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    action = create_finding_action(
+        finding=finding,
+        actor=second_line,
+        title="Corrigir controle",
+        description="Reimplantar o controle ausente.",
+        owner=finding.owner,
+        due_date=timezone.localdate() - timedelta(days=10),
+    )
+    archive_program(program, executor, reason="Programa substituído.")
+
+    schedule_compliance_work()
+
+    assert not Notification.objects.filter(
+        dedup_key__startswith=f"compliance-finding-action:{action.pk}:"
+    ).exists()
+    assert not any(
+        item["url"] == reverse("compliance:finding-detail", args=[finding.pk])
+        for item in collect_open_responsibilities(finding.owner, raw_domain="conformidade")["tasks"]
+    )
 
 
 @pytest.mark.django_db

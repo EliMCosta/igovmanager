@@ -13,6 +13,7 @@ from work.services import close_source_task, upsert_source_task
 PENDING = {
     "compliance.findingdisposition": ("PENDING",),
     "compliance.controltestrevision": ("REVIEW",),
+    "compliance.controlexception": ("REQUESTED",),
     "governance.grcreport": ("DRAFT", "REVIEW", "RETURNED"),
     "governance.planningexecutionauthorization": ("PENDING",),
     "governance.risktreatmentreferral": ("PENDING",),
@@ -20,7 +21,7 @@ PENDING = {
     "governance.processcycle": ("ANALYZE", "DESIGN", "IMPLEMENT", "MEASURE", "DEFERRED"),
 }
 
-_STATE_FIELDS = ("state", "decision", "outcome")
+_STATE_FIELDS = ("state", "decision", "outcome", "status")
 
 
 def _state_field(model) -> str:
@@ -28,7 +29,15 @@ def _state_field(model) -> str:
 
 
 def pending_task(
-    instance, *, assignee=None, required_capability=None, title, url, unit_id=None, due_date=None, kind="EXECUTE"
+    instance,
+    *,
+    assignee=None,
+    required_capability=None,
+    title,
+    url,
+    unit_id=None,
+    due_date=None,
+    kind="EXECUTE",
 ):
     if assignee is None and required_capability is None:
         return None

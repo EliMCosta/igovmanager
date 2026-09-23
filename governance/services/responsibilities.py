@@ -22,6 +22,7 @@ from compliance.models import (
     CampaignStatus,
     ExternalAuditDiligenceStatus,
     FindingAction,
+    ProgramStatus,
 )
 from compliance.permissions import (
     scoped_assessments as scoped_compliance_assessments,
@@ -1262,7 +1263,11 @@ def collect_open_responsibilities(
         CapabilityCode.COMPLIANCE_VIEW, selected_unit
     ) or access.has_capability_in_scope(CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit)
     if compliance_access:
-        personal_findings = scoped_compliance_findings(user).filter(owner=user)
+        personal_findings = (
+            scoped_compliance_findings(user)
+            .filter(owner=user)
+            .exclude(program__status=ProgramStatus.ARCHIVED)
+        )
         if selected_unit is not None:
             personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
         records["findings"] = list(
@@ -1270,29 +1275,39 @@ def collect_open_responsibilities(
             .filter(Q(response_due_date__lt=today, _dashboard_response_sent=False) | Q(risks__isnull=True))
             .select_related("program__unit")
         )
-        personal_diligences = scoped_compliance_diligences(user).filter(
-            owner=user,
-            status__in=[
-                ExternalAuditDiligenceStatus.RECEIVED,
-                ExternalAuditDiligenceStatus.IN_PROGRESS,
-                ExternalAuditDiligenceStatus.UNDER_REVIEW,
-            ],
+        personal_diligences = (
+            scoped_compliance_diligences(user)
+            .filter(
+                owner=user,
+                status__in=[
+                    ExternalAuditDiligenceStatus.RECEIVED,
+                    ExternalAuditDiligenceStatus.IN_PROGRESS,
+                    ExternalAuditDiligenceStatus.UNDER_REVIEW,
+                ],
+            )
+            .exclude(engagement__program__status=ProgramStatus.ARCHIVED)
         )
         if selected_unit is not None:
             personal_diligences = personal_diligences.filter(
                 unit_scope_query(selected_unit, "engagement__program__unit")
             )
         records["diligences"] = list(personal_diligences.select_related("engagement__program__unit"))
-        personal_actions = FindingAction.objects.filter(
-            finding__in=scoped_compliance_findings(user),
-            owner=user,
-        ).exclude(status__in=CLOSED_ACTION_STATUSES)
+        personal_actions = (
+            FindingAction.objects.filter(
+                finding__in=scoped_compliance_findings(user),
+                owner=user,
+            )
+            .exclude(status__in=CLOSED_ACTION_STATUSES)
+            .exclude(finding__program__status=ProgramStatus.ARCHIVED)
+        )
         if selected_unit is not None:
             personal_actions = personal_actions.filter(
                 unit_scope_query(selected_unit, "finding__program__unit")
             )
         records["actions"] = list(personal_actions.select_related("finding__program__unit"))
-        personal_assessments = scoped_compliance_assessments(user)
+        personal_assessments = scoped_compliance_assessments(user).exclude(
+            campaign__program__status=ProgramStatus.ARCHIVED
+        )
         if selected_unit is not None:
             personal_assessments = personal_assessments.filter(
                 unit_scope_query(selected_unit, "campaign__program__unit")

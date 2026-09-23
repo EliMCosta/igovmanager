@@ -53,6 +53,7 @@ urlpatterns = [
     path("program-controls/<uuid:pk>/tests/create/", views.control_test_create, name="control-test-create"),
     path("program-controls/<uuid:pk>/exceptions/create/", views.exception_create, name="exception-create"),
     path("exceptions/<uuid:pk>/<str:decision>/", views.exception_decide, name="exception-decide"),
+    path("exceptions/<uuid:pk>/revoke/", views.exception_revoke, name="exception-revoke"),
     path("campaigns/", views.campaign_list, name="campaign-list"),
     path("programs/<uuid:program_pk>/campaigns/create/", views.campaign_create, name="campaign-create"),
     path(

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 16:02-0300\n"
+"POT-Creation-Date: 2026-09-23 16:39-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2819,14 +2819,40 @@ msgstr "Avaliação aprovada: {value0}"
 msgid "The result was approved and became immutable."
 msgstr "O resultado foi aprovado e tornou-se imutável."
 
+msgid "The user cannot request exceptions in this scope."
+msgstr "O usuário não pode solicitar exceções neste escopo."
+
+#, python-brace-format
+msgid "Exception requested: {value0}"
+msgstr "Exceção solicitada: {value0}"
+
+msgid "Decide exception request"
+msgstr "Decidir solicitação de exceção"
+
+msgid "Inform the reason for the revocation."
+msgstr "Informe o motivo da revogação."
+
+msgid "Only the requester can withdraw this request."
+msgstr "Somente o solicitante pode retirar esta solicitação."
+
+msgid "Only another Global Governance Manager can revoke the exception."
+msgstr "Somente outro Gestor de governança global pode revogar a exceção."
+
+msgid "The applicant may not decide his own exception."
+msgstr "O solicitante não pode decidir a própria exceção."
+
+msgid "Only requested or approved exceptions can be revoked."
+msgstr "Somente exceções solicitadas ou aprovadas podem ser revogadas."
+
+#, python-brace-format
+msgid "Exception {value0}"
+msgstr "Exceção {value0}"
+
 msgid "Only another Global Governance Manager can decide the exception."
 msgstr "Somente outro Gestor de governança global pode decidir a exceção."
 
 msgid "The exception has already been decided."
 msgstr "A exceção já foi decidida."
-
-msgid "The applicant may not decide his own exception."
-msgstr "O solicitante não pode decidir a própria exceção."
 
 msgid "An exception cannot suspend the RCM assessment."
 msgstr "Uma exceção não pode suspender a avaliação de MCR."
@@ -2834,10 +2860,6 @@ msgstr "Uma exceção não pode suspender a avaliação de MCR."
 msgid ""
 "The validity of the exception has already ended; register a new request."
 msgstr "A validade da exceção já terminou; registre uma nova solicitação."
-
-#, python-brace-format
-msgid "Exception {value0}"
-msgstr "Exceção {value0}"
 
 #, python-brace-format
 msgid "The request was {value0}."
@@ -3140,6 +3162,9 @@ msgstr "Solicitar exceção — {value0}"
 
 msgid "It's a registered decision."
 msgstr "Decisão registrada."
+
+msgid "Exception revoked."
+msgstr "Exceção revogada."
 
 msgid "deadline expired"
 msgstr "prazo vencido"
@@ -14892,9 +14917,6 @@ msgstr "Você não possui permissão para retirar este documento."
 msgid "Only the current approved review can be revoked."
 msgstr "Somente a revisão aprovada atual pode ser revogada."
 
-msgid "Inform the reason for the revocation."
-msgstr "Informe o motivo da revogação."
-
 #, python-brace-format
 msgid "Repeal of driving document: {value0}"
 msgstr "Revogação de documento direcionador: {value0}"
@@ -19718,6 +19740,24 @@ msgstr "Justificativa:"
 msgid "Compensatory controls:"
 msgstr "Controles compensatórios:"
 
+msgid "Withdraw request"
+msgstr "Retirar solicitação"
+
+msgid "Do you confirm withdrawing this exception request?"
+msgstr "Confirma a retirada desta solicitação de exceção?"
+
+msgid "Confirm withdrawal"
+msgstr "Confirmar retirada"
+
+msgid "Revoke exception"
+msgstr "Revogar exceção"
+
+msgid "Do you confirm revoking this exception?"
+msgstr "Confirma a revogação desta exceção?"
+
+msgid "Confirm revocation"
+msgstr "Confirmar revogação"
+
 msgid "No exceptions."
 msgstr "Nenhuma exceção."
 
@@ -21050,9 +21090,6 @@ msgstr ""
 
 msgid "Commit draft"
 msgstr "Submeter minuta"
-
-msgid "Confirm withdrawal"
-msgstr "Confirmar retirada"
 
 msgid "Associate IT Tactical Plan portfolio"
 msgstr "Associar portfólio do plano tático de TI"

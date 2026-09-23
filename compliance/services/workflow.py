@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -50,8 +50,15 @@ from core.models import (
     CapabilityCode,
     NotificationSeverity,
 )
-from core.permissions import has_action_capability
-from governance.services.review_support import notify, record_transition, reviewer_queryset
+from core.permissions import action_capability_candidates, has_action_capability
+from governance.services.review_support import notify, overdue_milestone, record_transition, reviewer_queryset
+
+# ponytail: fixed recurrence window; upgrade to a per-program cadence setting if programs ever need
+# their own recurrence lead time.
+RECURRENCE_DUE_DAYS = 30
+
+# Global exception deciders hold this capability at unit_id="" (no unit scoping).
+_EXCEPTION_DECIDER_ROLES = (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,)
 
 
 def _program_reviewers(program):
@@ -650,6 +657,118 @@ def inherited_result(item: ProgramControl):
 
 
 @transaction.atomic
+def request_exception(
+    program_control: ProgramControl,
+    actor,
+    *,
+    justification: str,
+    compensating_controls: str,
+    valid_until: date,
+) -> ControlException:
+    program_control = (
+        ProgramControl.objects.select_for_update(of=("self",))
+        .select_related("baseline__program", "control")
+        .get(pk=program_control.pk)
+    )
+    if not can_manage_program(actor, program_control.baseline.program, action="create"):
+        raise ValidationError(gettext("The user cannot request exceptions in this scope."))
+    exception = ControlException(
+        program_control=program_control,
+        justification=justification.strip(),
+        compensating_controls=compensating_controls.strip(),
+        valid_until=valid_until,
+        requested_by=actor,
+    )
+    exception.full_clean()
+    exception.save()
+    from governance.services.grc_work import pending_task
+
+    link = reverse("compliance:program-detail", kwargs={"pk": program_control.baseline.program_id})
+    for decider in reviewer_queryset(
+        roles=_EXCEPTION_DECIDER_ROLES, unit_id=None, exclude_user_ids={actor.pk}
+    ):
+        notify(
+            decider,
+            key=f"compliance-exception-requested:{exception.pk}:{decider.pk}",
+            title=format_lazy(
+                gettext_lazy("Exception requested: {value0}"), value0=f"{program_control.control.code}"
+            ),
+            message=exception.justification,
+            link=link,
+            severity=NotificationSeverity.WARNING,
+        )
+    pending_task(
+        exception,
+        required_capability=action_capability_candidates(
+            CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve"
+        )[0],
+        title=gettext_lazy("Decide exception request"),
+        url=link,
+        unit_id=None,
+    )
+    return exception
+
+
+@transaction.atomic
+def revoke_exception(exception: ControlException, actor, *, reason: str) -> ControlException:
+    exception = (
+        ControlException.objects.select_for_update(of=("self",))
+        .select_related("requested_by", "program_control__baseline__program", "program_control__control")
+        .get(pk=exception.pk)
+    )
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the revocation."))
+    if exception.status == ExceptionStatus.REQUESTED:
+        if actor.pk != exception.requested_by_id:
+            raise ValidationError(gettext("Only the requester can withdraw this request."))
+        withdrawal = True
+    elif exception.status == ExceptionStatus.APPROVED:
+        if not has_action_capability(actor, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""):
+            raise ValidationError(gettext("Only another Global Governance Manager can revoke the exception."))
+        if actor.pk == exception.requested_by_id:
+            raise ValidationError(gettext("The applicant may not decide his own exception."))
+        withdrawal = False
+    else:
+        raise ValidationError(gettext("Only requested or approved exceptions can be revoked."))
+    exception.status = ExceptionStatus.REVOKED
+    exception.decided_by = actor
+    exception.decided_at = timezone.now()
+    exception.decision_notes = reason
+    exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
+    from governance.services.grc_work import finish_task
+
+    finish_task(exception)
+    record_transition(exception, actor, "WITHDRAW" if withdrawal else "REVOKE", metadata={"reason": reason})
+    link = reverse("compliance:program-detail", kwargs={"pk": exception.program_control.baseline.program_id})
+    title = format_lazy(
+        gettext_lazy("Exception {value0}"), value0=localized_choice_label(exception, "status", lower=True)
+    )
+    if withdrawal:
+        for decider in reviewer_queryset(
+            roles=_EXCEPTION_DECIDER_ROLES, unit_id=None, exclude_user_ids={actor.pk}
+        ):
+            notify(
+                decider,
+                key=f"compliance-exception:{exception.pk}:{exception.status}:{decider.pk}",
+                title=title,
+                message=reason,
+                link=link,
+                severity=NotificationSeverity.WARNING,
+            )
+    else:
+        notify(
+            exception.requested_by,
+            key=f"compliance-exception:{exception.pk}:{exception.status}",
+            title=title,
+            message=reason,
+            link=link,
+            severity=NotificationSeverity.WARNING,
+        )
+    return exception
+
+
+@transaction.atomic
 def decide_exception(
     exception: ControlException, actor, *, approve: bool, notes: str = ""
 ) -> ControlException:
@@ -680,6 +799,9 @@ def decide_exception(
     exception.decided_at = timezone.now()
     exception.decision_notes = notes
     exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
+    from governance.services.grc_work import finish_task
+
+    finish_task(exception)
     notify(
         exception.requested_by,
         key=f"compliance-exception:{exception.pk}:{exception.status}",
@@ -702,9 +824,9 @@ def schedule_compliance_work() -> dict:
     planning_list_url = reverse("management:planning-list")
     created = 0
     expiring = list(
-        ControlException.objects.select_related("requested_by", "program_control__control").filter(
-            status=ExceptionStatus.APPROVED, valid_until__lt=today
-        )
+        ControlException.objects.select_related("requested_by", "program_control__control")
+        .filter(status=ExceptionStatus.APPROVED, valid_until__lt=today)
+        .exclude(program_control__baseline__program__status=ProgramStatus.ARCHIVED)
     )
     expired = 0
     for exception in expiring:
@@ -727,16 +849,25 @@ def schedule_compliance_work() -> dict:
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }
-    for diligence in ExternalAuditDiligence.objects.select_related("owner", "engagement__program").filter(
-        status__in=open_diligence_statuses
+    for diligence in (
+        ExternalAuditDiligence.objects.select_related("owner", "engagement__program")
+        .filter(status__in=open_diligence_statuses)
+        .exclude(engagement__program__status=ProgramStatus.ARCHIVED)
     ):
         days = (diligence.response_due_date - today).days
-        if days not in {7, 3, 1, 0} and days >= 0:
-            continue
         overdue = days < 0
+        if overdue:
+            milestone = overdue_milestone(-days)
+            if milestone is None:
+                continue
+            occurrence = f"overdue:{milestone}"
+        else:
+            if days not in {7, 3, 1, 0}:
+                continue
+            occurrence = today.isoformat()
         notify(
             diligence.owner,
-            key=f"external-audit-diligence-due:{diligence.pk}:{today.isoformat()}",
+            key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}",
             title=(gettext("Delayed diligence") if overdue else gettext("NEXT DETAILED TIME"))
             + f": {diligence.reference}",
             message=(
@@ -755,10 +886,7 @@ def schedule_compliance_work() -> dict:
             for reviewer in _program_reviewers(diligence.engagement.program):
                 notify(
                     reviewer,
-                    key=(
-                        "external-audit-diligence-escalation:"
-                        f"{diligence.pk}:{today.isoformat()}:{reviewer.pk}"
-                    ),
+                    key=(f"external-audit-diligence-escalation:{diligence.pk}:{occurrence}:{reviewer.pk}"),
                     title=format_lazy(
                         gettext_lazy("Delayed stage planning: {value0}"), value0=f"{diligence.reference}"
                     ),
@@ -777,16 +905,24 @@ def schedule_compliance_work() -> dict:
             owner__isnull=False,
         )
         .exclude(responses__status=FindingResponseStatus.SENT)
+        .exclude(program__status=ProgramStatus.ARCHIVED)
         .distinct()
     )
     for finding in response_findings:
         days = (finding.response_due_date - today).days
-        if days not in {7, 3, 1, 0} and days >= 0:
-            continue
         overdue = days < 0
+        if overdue:
+            milestone = overdue_milestone(-days)
+            if milestone is None:
+                continue
+            occurrence = f"overdue:{milestone}"
+        else:
+            if days not in {7, 3, 1, 0}:
+                continue
+            occurrence = today.isoformat()
         notify(
             finding.owner,
-            key=f"compliance-finding-response:{finding.pk}:{today.isoformat()}",
+            key=f"compliance-finding-response:{finding.pk}:{occurrence}",
             title=(gettext("Delayed response") if overdue else gettext("Next response deadline"))
             + f": {finding.source_label}",
             message=(
@@ -805,7 +941,7 @@ def schedule_compliance_work() -> dict:
             for reviewer in _program_reviewers(finding.program):
                 notify(
                     reviewer,
-                    key=f"compliance-finding-response-escalation:{finding.pk}:{today.isoformat()}:{reviewer.pk}",
+                    key=f"compliance-finding-response-escalation:{finding.pk}:{occurrence}:{reviewer.pk}",
                     title=format_lazy(
                         gettext_lazy("Delayed response schedule: {value0}"), value0=f"{finding.source_label}"
                     ),
@@ -816,28 +952,40 @@ def schedule_compliance_work() -> dict:
                     link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
                     severity=NotificationSeverity.CRITICAL,
                 )
-    for action in FindingAction.objects.select_related(
-        "owner", "finding__external_report", "finding__assessment__program_control__control"
-    ).exclude(status__in=CLOSED_ACTION_STATUSES):
+    for action in (
+        FindingAction.objects.select_related(
+            "owner", "finding__external_report", "finding__assessment__program_control__control"
+        )
+        .exclude(status__in=CLOSED_ACTION_STATUSES)
+        .exclude(finding__program__status=ProgramStatus.ARCHIVED)
+    ):
         days = (action.due_date - today).days
-        if days not in {7, 3, 1, 0} and days >= 0:
-            continue
+        overdue = days < 0
+        if overdue:
+            milestone = overdue_milestone(-days)
+            if milestone is None:
+                continue
+            occurrence = f"overdue:{milestone}"
+        else:
+            if days not in {7, 3, 1, 0}:
+                continue
+            occurrence = today.isoformat()
         notify(
             action.owner,
-            key=f"compliance-finding-action:{action.pk}:{today.isoformat()}",
-            title=(gettext("Delayed Action") if days < 0 else gettext("Time limit for next action"))
+            key=f"compliance-finding-action:{action.pk}:{occurrence}",
+            title=(gettext("Delayed Action") if overdue else gettext("Time limit for next action"))
             + f": {action.finding.source_label}",
             message=(
                 gettext("Action {value0} won in {value1}.").format(
                     value0=f"{action.title}", value1=localized_date(action.due_date)
                 )
-                if days < 0
+                if overdue
                 else gettext("Action {value0} wins at {value1}.").format(
                     value0=f"{action.title}", value1=localized_date(action.due_date)
                 )
             ),
             link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
-            severity=NotificationSeverity.CRITICAL if days < 0 else NotificationSeverity.WARNING,
+            severity=NotificationSeverity.CRITICAL if overdue else NotificationSeverity.WARNING,
         )
     due_items = (
         ProgramControl.objects.select_for_update(of=("self",))
@@ -852,11 +1000,12 @@ def schedule_compliance_work() -> dict:
     )
     due_items = _without_effective_exceptions(due_items, today)
     recurrence_name = gettext("Recurrence {value0}").format(value0=localized_date(today))
+    recurrence_due_date = today + timedelta(days=RECURRENCE_DUE_DAYS)
     cancelled_recurrences = set(
         AssessmentCampaign.objects.filter(
             name=recurrence_name,
             starts_on=today,
-            due_date=today,
+            due_date=recurrence_due_date,
             status=CampaignStatus.CANCELLED,
         ).values_list("program_id", "baseline_id")
     )
@@ -871,9 +1020,12 @@ def schedule_compliance_work() -> dict:
         ).exclude(state=AssessmentState.APPROVED)
         if open_assessments.exists():
             for assessment in open_assessments.filter(due_date__lt=today):
+                milestone = overdue_milestone((today - assessment.due_date).days)
+                if milestone is None:
+                    continue
                 notify(
                     assessment.executor,
-                    key=f"compliance-overdue:{assessment.pk}:{today.isoformat()}",
+                    key=f"compliance-overdue:{assessment.pk}:{milestone}:{assessment.executor_id}",
                     title=format_lazy(
                         gettext_lazy("Late evaluation: {value0}"), value0=f"{item.control.code}"
                     ),
@@ -917,7 +1069,7 @@ def schedule_compliance_work() -> dict:
             baseline=item.baseline,
             name=recurrence_name,
             starts_on=today,
-            due_date=today,
+            due_date=recurrence_due_date,
             status=CampaignStatus.ACTIVE,
             defaults={"created_by": item.owner},
         )
@@ -926,12 +1078,12 @@ def schedule_compliance_work() -> dict:
             program_control=item,
             defaults={
                 "executor": item.owner,
-                "due_date": today,
+                "due_date": recurrence_due_date,
                 "snapshot": assessment_snapshot(
                     item,
                     executor=item.owner,
                     starts_on=today,
-                    due_date=today,
+                    due_date=recurrence_due_date,
                 ),
             },
         )

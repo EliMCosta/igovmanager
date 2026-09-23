@@ -165,7 +165,9 @@ from compliance.services.workflow import (
     cancel_campaign,
     decide_exception,
     inherited_result,
+    request_exception,
     return_assessment,
+    revoke_exception,
     start_campaign,
     submit_assessment,
 )
@@ -1123,12 +1125,14 @@ def exception_create(request: HttpRequest, pk) -> HttpResponse:
     ensure_program_access(request.user, item.baseline.program, manage=True, action="create")
     form = ExceptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        exception = form.save(commit=False)
-        exception.program_control = item
-        exception.requested_by = request.user
         try:
-            exception.full_clean()
-            exception.save()
+            request_exception(
+                item,
+                request.user,
+                justification=form.cleaned_data["justification"],
+                compensating_controls=form.cleaned_data["compensating_controls"],
+                valid_until=form.cleaned_data["valid_until"],
+            )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -1166,6 +1170,21 @@ def exception_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
         messages.error(request, _error_message(exc))
     else:
         messages.success(request, gettext("It's a registered decision."))
+    return redirect("compliance:program-detail", pk=exception.program_control.baseline.program_id)
+
+
+@login_required
+@require_POST
+def exception_revoke(request: HttpRequest, pk) -> HttpResponse:
+    exception = get_object_or_404(
+        ControlException.objects.select_related("program_control__baseline__program"), pk=pk
+    )
+    try:
+        revoke_exception(exception, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Exception revoked."))
     return redirect("compliance:program-detail", pk=exception.program_control.baseline.program_id)
 
 

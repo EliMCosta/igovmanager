@@ -147,7 +147,9 @@ from compliance.services.workflow import (
     approve_assessment,
     cancel_campaign,
     decide_exception,
+    request_exception,
     return_assessment,
+    revoke_exception,
     start_campaign,
     submit_assessment,
 )
@@ -1449,27 +1451,29 @@ class ExceptionViewSet(
             program_control__baseline__program__in=scoped_programs(self.request.user)
         ).select_related("program_control__baseline__program")
 
-    def perform_create(self, serializer):
-        item = serializer.validated_data["program_control"]
-        if not can_manage_program(
-            self.request.user,
-            item.baseline.program,
-            action="create",
-        ):
-            raise PermissionDenied
-        exception = ControlException(**serializer.validated_data, requested_by=self.request.user)
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
-            exception.full_clean()
+            exception = request_exception(
+                serializer.validated_data["program_control"],
+                request.user,
+                justification=serializer.validated_data["justification"],
+                compensating_controls=serializer.validated_data["compensating_controls"],
+                valid_until=serializer.validated_data["valid_until"],
+            )
         except DjangoValidationError as exc:
             _translate_validation(exc)
-        serializer.save(requested_by=self.request.user)
+        return Response(self.get_serializer(exception).data, status=status.HTTP_201_CREATED)
 
     def _decide(self, request, approve):
+        # Global capability, matching decide_exception's own check: exceptions are always decided
+        # by another global governance manager, regardless of the program's unit.
         if not has_action_capability(
             request.user,
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
             "approve",
-            unit_id=str(self.get_object().program_control.baseline.program.unit_id or ""),
+            unit_id="",
         ):
             raise PermissionDenied
         serializer = ReviewSerializer(data=request.data)
@@ -1492,6 +1496,20 @@ class ExceptionViewSet(
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         return self._decide(request, False)
+
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        serializer = ReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = revoke_exception(
+                self.get_object(),
+                request.user,
+                reason=serializer.validated_data.get("notes", ""),
+            )
+        except DjangoValidationError as exc:
+            _translate_validation(exc)
+        return Response(self.get_serializer(item).data)
 
 
 class ReportViewSet(
