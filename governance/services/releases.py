@@ -25,7 +25,7 @@ from governance.release_models import (
     TechnicalDocument,
     VersionDependency,
 )
-from governance.services.review_support import notify
+from governance.services.review_support import notify, record_transition
 
 from .artifacts import ArtifactIntegrityError, audit_artifact_failures
 
@@ -643,6 +643,37 @@ def replan_release(*, actor, release, notes):
     release.save()
     release.stages.filter(actual_start__isnull=True).update(state="PLANNED", blocker="")
     event(release, actor, "REPLANNED", notes)
+    return release
+
+
+@transaction.atomic
+def reassign_release_owner(release, actor, assignee, *, reason):
+    lock_releases()
+    release = Release.objects.select_for_update().get(pk=release.pk)
+    require(actor, RELEASE_CAP, "reassign", release.unit_id)
+    if release.state in {Release.State.COMPLETED, Release.State.CANCELLED}:
+        raise ValidationError(gettext("Reassign the owner only while the release is open."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the reassignment."))
+    require(assignee, RELEASE_CAP, "read", release.unit_id)
+    if release.owner_id == assignee.pk:
+        raise ValidationError(gettext("Select a different owner from the current one."))
+    previous_id = release.owner_id
+    # A plain .save() re-runs Release.clean(), which freezes owner_id outside DRAFT
+    # (protect_release_edit); a dedicated, audited reassignment is exempt from that guard.
+    release.owner, release.updated_at = assignee, timezone.now()
+    Release.objects.filter(pk=release.pk).update(owner=assignee, updated_at=release.updated_at)
+    notify(
+        assignee,
+        key=f"release-owner-reassigned:{release.pk}:{release.updated_at.isoformat()}:{assignee.pk}",
+        title=f"{release.code}: {gettext('Release reassigned')}",
+        message=reason,
+        link=reverse("management:release-detail", kwargs={"pk": release.pk}),
+    )
+    record_transition(
+        release, actor, "REASSIGN", metadata={"from": previous_id, "to": assignee.pk, "reason": reason}
+    )
     return release
 
 

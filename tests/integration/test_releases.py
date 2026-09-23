@@ -30,6 +30,7 @@ from governance.services.releases import (
     create_version,
     event,
     readiness,
+    reassign_release_owner,
     replan_release,
     start_execution,
 )
@@ -1246,3 +1247,32 @@ def test_late_executor_callback_rejected_after_operator_resolution(release_setup
     # ...but one with a higher sequence hits "operation does not accept new results" (409 at the view).
     with pytest.raises(ValidationError, match="novos resultados"):
         callback(op, sequence=op.last_sequence + 1)
+
+
+def test_reassign_release_owner_notifies_and_records_transition(release_setup, user_factory):
+    from core.models import AccessRole, AuditEvent
+
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    new_owner = user_factory(role=None)
+    RoleAssignment.objects.create(user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit)
+
+    result = reassign_release_owner(s["release"], s["actor"], new_owner, reason="Titular saiu de licença")
+
+    assert result.owner_id == new_owner.pk
+    assert Notification.objects.filter(recipient=new_owner, dedup_key__startswith=f"release-owner-reassigned:{s['release'].pk}:").exists()
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_REASSIGN", object_id=str(s["release"].pk), metadata__to=new_owner.pk
+    ).exists()
+    with pytest.raises(ValidationError):
+        reassign_release_owner(s["release"], s["actor"], new_owner, reason="")
+
+
+def test_reassign_release_owner_rejects_ineligible_assignee(release_setup, other_unit, user_factory):
+    s = release_setup
+    approve_release(actor=s["actor"], release=s["release"])
+    outsider = user_factory(role="GOVERNANCE_MANAGER", unit=other_unit)
+    with pytest.raises(PermissionDenied):
+        reassign_release_owner(s["release"], s["actor"], outsider, reason="Tentativa fora do escopo")
+    s["release"].refresh_from_db()
+    assert s["release"].owner_id == s["actor"].pk

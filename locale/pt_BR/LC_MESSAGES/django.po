@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 13:47-0300\n"
+"POT-Creation-Date: 2026-09-23 13:52-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -16972,6 +16972,15 @@ msgstr "Informe a justificativa para replanejar um release aberto."
 msgid "Wait for confirmation of pending executions before replanning."
 msgstr "Aguarde a confirmação das execuções pendentes antes de replanejar."
 
+msgid "Reassign the owner only while the release is open."
+msgstr "Reatribua o responsável apenas enquanto o lançamento estiver aberto."
+
+msgid "Select a different owner from the current one."
+msgstr "Selecione um responsável diferente do atual."
+
+msgid "Release reassigned"
+msgstr "Lançamento reatribuído"
+
 msgid "Destination has a pending operation; wait for confirmation."
 msgstr "O destino possui uma operação pendente; aguarde a confirmação."
 
@@ -30090,8 +30099,11 @@ msgstr "A versão da entrega não integra a etapa."
 msgid "An accepted delivery keeps its ties; register another delivery."
 msgstr "Uma entrega aceita mantém seus vínculos; registre outra entrega."
 
-msgid "Replan the release before changing its assignee."
-msgstr "Replaneje o lançamento antes de alterar seu responsável."
+msgid "The origin of this responsibility requires a responsible person."
+msgstr "A origem desta responsabilidade exige uma pessoa responsável."
+
+msgid "Task assigned"
+msgstr "Tarefa atribuída"
 
 #, python-brace-format
 msgid "Coordinate release: {value0}"
@@ -30512,9 +30524,6 @@ msgstr "Responsável alterado para {value0}."
 msgid "task pool"
 msgstr "fila de tarefas"
 
-msgid "Task assigned"
-msgstr "Tarefa atribuída"
-
 msgid "This task has already been taken on by someone else."
 msgstr "Esta tarefa já foi assumida por outra pessoa."
 
@@ -30765,9 +30774,6 @@ msgstr "O membro é o último elegível para uma fila aberta do projeto."
 msgid "This responsibility has no executable field or reassurance reviewer."
 msgstr ""
 "Esta responsabilidade não possui campo de executor ou revisor reatribuível."
-
-msgid "The origin of this responsibility requires a responsible person."
-msgstr "A origem desta responsabilidade exige uma pessoa responsável."
 
 msgid "The selected person is already responsible for this item."
 msgstr "A pessoa selecionada já é responsável por este item."

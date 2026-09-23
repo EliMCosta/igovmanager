@@ -9,7 +9,6 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import localized_date
 from governance.release_models import Release, ReleaseStage
-from governance.services.releases import RELEASE_CAP, require
 from work.adapters import SourceTaskSpec, register_adapter
 
 
@@ -60,13 +59,12 @@ class ReleaseTaskAdapter:
         return scoped(user, Release).filter(pk=task.source_object_id).exists()
 
     def apply_assignment(self, *, task, assignee, actor):
+        from governance.services.releases import reassign_release_owner
+
         release = Release.objects.get(pk=task.source_object_id)
-        require(actor, RELEASE_CAP, "reassign", release.unit_id)
-        if release.state != "DRAFT" or not assignee:
-            raise PermissionDenied(gettext("Replan the release before changing its assignee."))
-        require(assignee, RELEASE_CAP, "read", release.unit_id)
-        release.owner = assignee
-        release.save()
+        if not assignee:
+            raise PermissionDenied(gettext("The origin of this responsibility requires a responsible person."))
+        reassign_release_owner(release, actor, assignee, reason=gettext("Task assigned"))
 
 
 register_adapter(ReleaseTaskAdapter())
