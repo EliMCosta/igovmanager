@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 15:21-0300\n"
+"POT-Creation-Date: 2026-09-23 16:02-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2294,6 +2294,15 @@ msgstr "Achado do controle {value0}"
 msgid "Only the responsible or the coordination can update the action."
 msgstr "Somente o responsável ou a coordenação pode atualizar a providência."
 
+msgid "Action edited"
+msgstr "Providência editada"
+
+msgid "The user cannot cancel this action."
+msgstr "O usuário não pode cancelar esta providência."
+
+msgid "Inform the reason for the cancellation."
+msgstr "Informe o motivo do cancelamento."
+
 msgid "Invalid action transition."
 msgstr "Transição de providência inválida."
 
@@ -2314,6 +2323,10 @@ msgstr "Já existe uma resposta em revisão ou aprovada para este achado."
 
 msgid "The formal response has already been sent to this finding."
 msgstr "A resposta formal já foi enviada para este achado."
+
+#, python-brace-format
+msgid "Response for review: {value0}"
+msgstr "Resposta para revisão: {value0}"
 
 msgid "The deadline for replying may not be extended after dispatch."
 msgstr "O prazo de resposta não pode ser prorrogado após o envio."
@@ -2698,9 +2711,6 @@ msgstr "O usuário não pode cancelar esta campanha."
 
 msgid "Only open campaigns can be cancelled."
 msgstr "Somente campanhas abertas podem ser canceladas."
-
-msgid "Inform the reason for the cancellation."
-msgstr "Informe o motivo do cancelamento."
 
 msgid ""
 "The responsibility was saved, but your core task could not be synchronized."
@@ -3349,6 +3359,15 @@ msgstr "Adicionar providência"
 
 msgid "Status of the updated action."
 msgstr "Situação da providência atualizada."
+
+msgid "Action updated."
+msgstr "Providência atualizada."
+
+msgid "Edit action"
+msgstr "Editar providência"
+
+msgid "Action cancelled."
+msgstr "Providência cancelada."
 
 msgid "Evidence of action added."
 msgstr "Evidência da providência adicionada."
@@ -19423,6 +19442,12 @@ msgstr "Concluir providência"
 
 msgid "Initiate action"
 msgstr "Iniciar providência"
+
+msgid "Cancel action"
+msgstr "Cancelar providência"
+
+msgid "Do you confirm the cancellation of this action?"
+msgstr "Confirma o cancelamento desta providência?"
 
 msgid "No registered actions."
 msgstr "Nenhuma providência cadastrada."

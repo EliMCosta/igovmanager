@@ -1743,6 +1743,19 @@ _route(
 )
 _route(
     "compliance",
+    "finding-action-edit",
+    "compliance-findings",
+    gettext_lazy("Edit action"),
+    label_source="title",
+    context_parents=(
+        _finding_program_parent,
+        _finding_audit_parent,
+        _finding_report_parent,
+        _finding_parent,
+    ),
+)
+_route(
+    "compliance",
     "finding-deadline-extension-request",
     "compliance-findings",
     gettext_lazy("Request extension"),
@@ -1760,6 +1773,7 @@ _routes(
     (
         "finding-link-risks",
         "finding-action-move",
+        "finding-action-cancel",
         "finding-action-evidence-upload",
         "finding-action-evidence-remove",
         "finding-response-submit",

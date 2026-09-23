@@ -18,12 +18,12 @@ from pypdf.errors import PdfReadError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     CampaignStatus,
     ControlAssessment,
     EvidenceArtifact,
     EvidenceKind,
     FindingAction,
-    FindingActionStatus,
 )
 from compliance.permissions import can_execute_assessment, can_handle_finding_action
 
@@ -300,7 +300,7 @@ def create_action_evidence(
     )
     if not can_handle_finding_action(actor, action, permission_action="create"):
         raise ValidationError(gettext("The user cannot add evidence to this action."))
-    if action.status == FindingActionStatus.COMPLETED:
+    if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("It is not possible to alter evidence of completed action."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
@@ -357,7 +357,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             )
     elif evidence.finding_action_id:
         action = FindingAction.objects.select_for_update(of=("self",)).get(pk=evidence.finding_action_id)
-        if action.status == FindingActionStatus.COMPLETED:
+        if action.status in CLOSED_ACTION_STATUSES:
             raise ValidationError(gettext("Evidence of completed action cannot be excluded."))
         if not can_handle_finding_action(actor, action, permission_action="delete"):
             raise ValidationError(gettext("The user cannot delete this evidence."))

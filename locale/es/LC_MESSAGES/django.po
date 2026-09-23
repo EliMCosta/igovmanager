@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 15:21-0300\n"
+"POT-Creation-Date: 2026-09-23 16:02-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2315,6 +2315,15 @@ msgid "Only the responsible or the coordination can update the action."
 msgstr ""
 "Sólo el responsable o la coordinación pueden actualizar la providencia."
 
+msgid "Action edited"
+msgstr "Acción editada"
+
+msgid "The user cannot cancel this action."
+msgstr "El usuario no puede cancelar esta acción."
+
+msgid "Inform the reason for the cancellation."
+msgstr "Informar la razón de la cancelación."
+
 msgid "Invalid action transition."
 msgstr "Transición inválida de la providencia."
 
@@ -2338,6 +2347,10 @@ msgstr "Ya hay una respuesta en revisión o aprobada para este hallazgo."
 
 msgid "The formal response has already been sent to this finding."
 msgstr "La respuesta oficial ya se ha enviado a este hallazgo."
+
+#, python-brace-format
+msgid "Response for review: {value0}"
+msgstr "Respuesta para revisión: {value0}"
 
 msgid "The deadline for replying may not be extended after dispatch."
 msgstr "El plazo para la respuesta no podrá prorrogarse después del envío."
@@ -2728,9 +2741,6 @@ msgstr "El usuario no puede cancelar esta campaña."
 
 msgid "Only open campaigns can be cancelled."
 msgstr "Sólo las campañas abiertas pueden ser canceladas."
-
-msgid "Inform the reason for the cancellation."
-msgstr "Informar la razón de la cancelación."
 
 msgid ""
 "The responsibility was saved, but your core task could not be synchronized."
@@ -3383,6 +3393,15 @@ msgstr "Añadir providencia"
 
 msgid "Status of the updated action."
 msgstr "Estado de la providencia actualizada."
+
+msgid "Action updated."
+msgstr "Acción actualizada."
+
+msgid "Edit action"
+msgstr "Editar acción"
+
+msgid "Action cancelled."
+msgstr "Acción cancelada."
 
 msgid "Evidence of action added."
 msgstr "Evidencia de providencia añadido."
@@ -19688,6 +19707,12 @@ msgstr "Conclude providence"
 
 msgid "Initiate action"
 msgstr "Iniciar la providencia"
+
+msgid "Cancel action"
+msgstr "Cancelar acción"
+
+msgid "Do you confirm the cancellation of this action?"
+msgstr "¿Confirma la cancelación de esta acción?"
 
 msgid "No registered actions."
 msgstr "No hay providencias registradas."

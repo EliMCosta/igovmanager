@@ -1546,7 +1546,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError(gettext("End of campaign evidence cannot be excluded."))
         if self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
-            if status == FindingActionStatus.COMPLETED:
+            if status in CLOSED_ACTION_STATUSES:
                 raise ValidationError(gettext("Evidence of completed action cannot be excluded."))
         return super().delete(*args, **kwargs)
 
@@ -1567,7 +1567,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
                 raise ValidationError(gettext("Evidence cannot be attached to the closed campaign."))
         if self._state.adding and self.finding_action_id:
             status = FindingAction.objects.values_list("status", flat=True).get(pk=self.finding_action_id)
-            if status == FindingActionStatus.COMPLETED:
+            if status in CLOSED_ACTION_STATUSES:
                 raise ValidationError(gettext("Evidence cannot be attached to the completed action."))
         if self.pk:
             previous = (
@@ -1595,7 +1595,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
             if (
                 previous
                 and previous.finding_action_id
-                and previous.finding_action.status == FindingActionStatus.COMPLETED
+                and previous.finding_action.status in CLOSED_ACTION_STATUSES
             ):
                 raise ValidationError(gettext("Evidences of completed action are immutable."))
         super().save(*args, **kwargs)
@@ -2319,7 +2319,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
     def overdue(self) -> bool:
         return bool(
             self.remediation_due_date
-            and self.actions.exclude(status=FindingActionStatus.COMPLETED).exists()
+            and self.actions.exclude(status__in=CLOSED_ACTION_STATUSES).exists()
             and self.remediation_due_date < timezone.localdate()
         )
 
@@ -2336,6 +2336,12 @@ class FindingActionStatus(models.TextChoices):
     OPEN = "OPEN", gettext_lazy("Not started")
     IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In progress")
     COMPLETED = "COMPLETED", gettext_lazy("Completed")
+    CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+
+
+# Terminal states: excluded from every "open action" check (alerts, pending
+# followups, responsibility lists) and immutable once reached.
+CLOSED_ACTION_STATUSES = (FindingActionStatus.COMPLETED, FindingActionStatus.CANCELLED)
 
 
 class FindingAction(TimeStampedUUIDModel):
@@ -2379,7 +2385,11 @@ class FindingAction(TimeStampedUUIDModel):
 
     @property
     def overdue(self) -> bool:
-        return self.status != FindingActionStatus.COMPLETED and self.due_date < timezone.localdate()
+        return self.status not in CLOSED_ACTION_STATUSES and self.due_date < timezone.localdate()
+
+    @property
+    def is_closed(self) -> bool:
+        return self.status in CLOSED_ACTION_STATUSES
 
     def clean(self) -> None:
         if not self.finding_id or not self.owner_id:
@@ -2407,12 +2417,12 @@ class FindingAction(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("status").first()
-            if previous and previous.status == FindingActionStatus.COMPLETED:
+            if previous and previous.status in CLOSED_ACTION_STATUSES:
                 raise ValidationError(gettext("Completed actions are immutable."))
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.status == FindingActionStatus.COMPLETED:
+        if self.status in CLOSED_ACTION_STATUSES:
             raise ValidationError(gettext("Actions completed cannot be excluded."))
         return super().delete(*args, **kwargs)
 

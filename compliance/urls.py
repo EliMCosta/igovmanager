@@ -179,6 +179,16 @@ urlpatterns = [
         name="finding-action-move",
     ),
     path(
+        "actions/<uuid:pk>/edit/",
+        views.finding_action_edit,
+        name="finding-action-edit",
+    ),
+    path(
+        "actions/<uuid:pk>/cancel/",
+        views.finding_action_cancel,
+        name="finding-action-cancel",
+    ),
+    path(
         "actions/<uuid:pk>/evidence/",
         views.finding_action_evidence_upload,
         name="finding-action-evidence-upload",

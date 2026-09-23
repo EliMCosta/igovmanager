@@ -17,11 +17,11 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     AssessmentState,
     CampaignStatus,
     ExternalAuditDiligenceStatus,
     FindingAction,
-    FindingActionStatus,
 )
 from compliance.permissions import (
     scoped_assessments as scoped_compliance_assessments,
@@ -434,7 +434,7 @@ def _personal_task_candidates(
                 )
             )
         for item in records.get("actions", []):
-            if item.owner_id != user.pk or item.status == FindingActionStatus.COMPLETED:
+            if item.owner_id != user.pk or item.status in CLOSED_ACTION_STATUSES:
                 continue
             candidates.append(
                 _responsibility_item(
@@ -1286,7 +1286,7 @@ def collect_open_responsibilities(
         personal_actions = FindingAction.objects.filter(
             finding__in=scoped_compliance_findings(user),
             owner=user,
-        ).exclude(status=FindingActionStatus.COMPLETED)
+        ).exclude(status__in=CLOSED_ACTION_STATUSES)
         if selected_unit is not None:
             personal_actions = personal_actions.filter(
                 unit_scope_query(selected_unit, "finding__program__unit")

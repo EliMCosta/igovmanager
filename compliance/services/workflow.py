@@ -12,6 +12,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     AssessmentCampaign,
     AssessmentState,
     BaselineState,
@@ -28,7 +29,6 @@ from compliance.models import (
     ExternalAuditDiligence,
     ExternalAuditDiligenceStatus,
     FindingAction,
-    FindingActionStatus,
     FindingResponseStatus,
     ProgramControl,
     ProgramStatus,
@@ -818,7 +818,7 @@ def schedule_compliance_work() -> dict:
                 )
     for action in FindingAction.objects.select_related(
         "owner", "finding__external_report", "finding__assessment__program_control__control"
-    ).exclude(status=FindingActionStatus.COMPLETED):
+    ).exclude(status__in=CLOSED_ACTION_STATUSES):
         days = (action.due_date - today).days
         if days not in {7, 3, 1, 0} and days >= 0:
             continue

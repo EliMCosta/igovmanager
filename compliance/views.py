@@ -136,10 +136,12 @@ from compliance.services.evidence import (
     delete_evidence,
 )
 from compliance.services.findings import (
+    cancel_finding_action,
     create_external_audit_report,
     create_external_finding,
     create_finding_action,
     decide_deadline_extension,
+    edit_finding_action,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -2924,6 +2926,58 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, gettext("Status of the updated action."))
+    return redirect("compliance:finding-detail", pk=action.finding_id)
+
+
+@login_required
+def finding_action_edit(request: HttpRequest, pk) -> HttpResponse:
+    action = get_object_or_404(
+        FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
+    )
+    if not can_handle_finding_action(request.user, action, permission_action="update"):
+        raise PermissionDenied
+    form = FindingActionForm(request.POST or None, instance=action, finding=action.finding)
+    if request.method == "POST" and form.is_valid():
+        try:
+            edit_finding_action(
+                action,
+                request.user,
+                title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                owner=form.cleaned_data["owner"],
+                due_date=form.cleaned_data["due_date"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, gettext("Action updated."))
+            return redirect("compliance:finding-detail", pk=action.finding_id)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": gettext_lazy("Edit action"),
+            "cancel_url": reverse("compliance:finding-detail", args=[action.finding_id]),
+            "finding": action.finding,
+        },
+    )
+
+
+@login_required
+@require_POST
+def finding_action_cancel(request: HttpRequest, pk) -> HttpResponse:
+    action = get_object_or_404(
+        FindingAction.objects.select_related("finding__program", "finding__owner", "owner"), pk=pk
+    )
+    if not can_handle_finding_action(request.user, action, permission_action="delete"):
+        raise PermissionDenied
+    try:
+        cancel_finding_action(action, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Action cancelled."))
     return redirect("compliance:finding-detail", pk=action.finding_id)
 
 

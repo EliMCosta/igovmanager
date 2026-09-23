@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     AssessmentState,
     CampaignStatus,
     ConformityResult,
@@ -464,7 +465,7 @@ def external_audit_followups(engagement) -> list[dict]:
                     }
                 )
             for action in actions:
-                if action.status != FindingActionStatus.COMPLETED:
+                if action.status not in CLOSED_ACTION_STATUSES:
                     rows.append(
                         {
                             "title": action.title,

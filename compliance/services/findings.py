@@ -9,6 +9,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     ComplianceFinding,
     DeadlineExtensionStatus,
     ExternalAuditEngagement,
@@ -33,9 +34,13 @@ from compliance.permissions import (
 )
 from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
-from core.localization import localized_date
-from core.models import AuditEvent, NotificationSeverity
-from governance.services.review_support import notify, record_transition
+from core.localization import localized_choice_label, localized_date
+from core.models import AuditEvent, CapabilityCode, NotificationSeverity
+from governance.services.review_support import notify, record_transition, reviewer_queryset
+
+
+def _reviewers(program):
+    return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
 @transaction.atomic
@@ -283,7 +288,7 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
     )
     if not can_coordinate_findings(actor, action.finding.program, action="reassign"):
         raise ValidationError(gettext("You cannot reassign this responsibility."))
-    if action.status == FindingActionStatus.COMPLETED:
+    if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("Completed actions are immutable."))
     reason = reason.strip()
     if not reason:
@@ -303,6 +308,56 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
     record_transition(
         action, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
     )
+    return action
+
+
+@transaction.atomic
+def edit_finding_action(
+    action: FindingAction,
+    actor,
+    *,
+    title: str,
+    description: str,
+    owner,
+    due_date,
+) -> FindingAction:
+    action = (
+        FindingAction.objects.select_for_update(of=("self",))
+        .select_related("finding__program", "owner")
+        .get(pk=action.pk)
+    )
+    if not can_handle_finding_action(actor, action, permission_action="update"):
+        raise ValidationError(gettext("Only the responsible or the coordination can update the action."))
+    if action.status in CLOSED_ACTION_STATUSES:
+        raise ValidationError(gettext("Completed actions are immutable."))
+    if action.owner_id != owner.pk:
+        action = reassign_finding_action(action, actor, owner, reason=gettext("Action edited"))
+    action.title = title.strip()
+    action.description = description.strip()
+    action.due_date = due_date
+    action.full_clean()
+    action.save(update_fields=["title", "description", "due_date", "updated_at"])
+    record_transition(action, actor, "EDIT", metadata={"title": action.title, "due_date": str(due_date)})
+    return action
+
+
+@transaction.atomic
+def cancel_finding_action(action: FindingAction, actor, *, reason: str) -> FindingAction:
+    action = (
+        FindingAction.objects.select_for_update(of=("self",))
+        .select_related("finding__program", "finding__owner", "owner")
+        .get(pk=action.pk)
+    )
+    if not can_handle_finding_action(actor, action, permission_action="delete"):
+        raise ValidationError(gettext("The user cannot cancel this action."))
+    if action.status in CLOSED_ACTION_STATUSES:
+        raise ValidationError(gettext("Completed actions are immutable."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the cancellation."))
+    action.status = FindingActionStatus.CANCELLED
+    action.save(update_fields=["status", "updated_at"])
+    record_transition(action, actor, "CANCEL", metadata={"reason": reason})
     return action
 
 
@@ -364,7 +419,7 @@ def submit_finding_response(
     if finding.responses.filter(status=FindingResponseStatus.SENT).exists():
         raise ValidationError(gettext("The formal response has already been sent to this finding."))
     revision = (finding.responses.aggregate(value=Max("revision"))["value"] or 0) + 1
-    return FindingResponse.objects.create(
+    response = FindingResponse.objects.create(
         semver=semver or "",
         finding=finding,
         revision=revision,
@@ -372,6 +427,21 @@ def submit_finding_response(
         status=FindingResponseStatus.SUBMITTED,
         prepared_by=actor,
     )
+    for reviewer in _reviewers(finding.program).exclude(pk=actor.pk):
+        notify(
+            recipient=reviewer,
+            key=f"compliance-finding-response-review:{response.pk}:{reviewer.pk}",
+            title=format_lazy(
+                gettext_lazy("Response for review: {value0}"), value0=f"{finding.source_label}"
+            ),
+            message=format_lazy(
+                gettext_lazy("Version {value0} awaits revision of the second line."),
+                value0=f"{response.revision}",
+            ),
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+            severity=NotificationSeverity.WARNING,
+        )
+    return response
 
 
 @transaction.atomic
@@ -384,7 +454,7 @@ def review_finding_response(
 ) -> FindingResponse:
     response = (
         FindingResponse.objects.select_for_update(of=("self", "finding"))
-        .select_related("finding__program", "finding__owner", "prepared_by")
+        .select_related("finding__program", "finding__owner", "finding__external_report", "prepared_by")
         .get(pk=response.pk)
     )
     if not can_review_program(
@@ -404,6 +474,18 @@ def review_finding_response(
     response.reviewed_by = actor
     response.reviewed_at = timezone.now()
     response.save()
+    notify(
+        recipient=response.prepared_by,
+        key=f"compliance-finding-response-reviewed:{response.pk}:{response.status}",
+        title=format_lazy(
+            gettext_lazy("Response {value0}: {value1}"),
+            value0=localized_choice_label(response, "status", lower=True),
+            value1=f"{response.finding.source_label}",
+        ),
+        message=notes.strip() or gettext("The answer was approved by the second line."),
+        link=reverse("compliance:finding-detail", kwargs={"pk": response.finding_id}),
+        severity=NotificationSeverity.WARNING,
+    )
     return response
 
 
@@ -411,7 +493,7 @@ def review_finding_response(
 def send_finding_response(response: FindingResponse, actor, *, delivery_reference: str) -> FindingResponse:
     response = (
         FindingResponse.objects.select_for_update(of=("self", "finding"))
-        .select_related("finding__program")
+        .select_related("finding__program", "finding__owner", "finding__external_report")
         .get(pk=response.pk)
     )
     if not can_review_program(actor, response.finding.program, action="publish"):
@@ -430,6 +512,17 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     response.sent_at = timezone.now()
     response.delivery_reference = delivery_reference.strip()
     response.save()
+    notify(
+        recipient=response.finding.owner,
+        key=f"compliance-finding-response-sent:{response.pk}",
+        title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.finding.source_label}"),
+        message=format_lazy(
+            gettext_lazy("Shipment registered under reference {value0}."),
+            value0=f"{response.delivery_reference}",
+        ),
+        link=reverse("compliance:finding-detail", kwargs={"pk": response.finding_id}),
+        severity=NotificationSeverity.WARNING,
+    )
     return response
 
 
@@ -452,7 +545,7 @@ def request_deadline_extension(
 ) -> FindingDeadlineExtension:
     finding = (
         ComplianceFinding.objects.select_for_update(of=("self",))
-        .select_related("program", "owner")
+        .select_related("program", "owner", "external_report", "assessment__program_control__control")
         .get(pk=finding.pk)
     )
     if not can_coordinate_findings(actor, finding.program, action="create"):
@@ -480,6 +573,20 @@ def request_deadline_extension(
     )
     extension.full_clean()
     extension.save()
+    for reviewer in _reviewers(finding.program).exclude(pk=actor.pk):
+        notify(
+            recipient=reviewer,
+            key=f"compliance-finding-extension:{extension.pk}:{reviewer.pk}",
+            title=format_lazy(
+                gettext_lazy("Extension requested: {value0}"), value0=f"{finding.source_label}"
+            ),
+            message=format_lazy(
+                gettext_lazy("New deadline requested: {value0}."),
+                value0=localized_date(extension.requested_due_date),
+            ),
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
+            severity=NotificationSeverity.WARNING,
+        )
     return extension
 
 
@@ -493,7 +600,12 @@ def decide_deadline_extension(
 ) -> FindingDeadlineExtension:
     extension = (
         FindingDeadlineExtension.objects.select_for_update(of=("self", "finding"))
-        .select_related("finding__program", "requested_by")
+        .select_related(
+            "finding__program",
+            "finding__external_report",
+            "finding__assessment__program_control__control",
+            "requested_by",
+        )
         .get(pk=extension.pk)
     )
     if extension.status != DeadlineExtensionStatus.REQUESTED:
@@ -519,9 +631,31 @@ def decide_deadline_extension(
     if approve:
         setattr(extension.finding, field, extension.requested_due_date)
         extension.finding.save(update_fields=[field, "updated_at"])
+        if extension.kind == FindingDeadlineKind.REMEDIATION:
+            qualifying_actions = extension.finding.actions.exclude(status__in=CLOSED_ACTION_STATUSES).filter(
+                due_date__gte=extension.previous_due_date
+            )
+            for qualifying_action in qualifying_actions:
+                qualifying_action.due_date = extension.requested_due_date
+                qualifying_action.save(update_fields=["due_date", "updated_at"])
     extension.status = DeadlineExtensionStatus.APPROVED if approve else DeadlineExtensionStatus.REJECTED
     extension.decided_by = actor
     extension.decided_at = timezone.now()
     extension.decision_notes = notes.strip()
     extension.save()
+    notify(
+        recipient=extension.requested_by,
+        key=f"compliance-finding-extension-decided:{extension.pk}:{extension.status}",
+        title=format_lazy(
+            gettext_lazy("Extension {value0}: {value1}"),
+            value0=localized_choice_label(extension, "status", lower=True),
+            value1=f"{extension.finding.source_label}",
+        ),
+        message=notes.strip()
+        or gettext("Existing deadline: {value0}.").format(
+            value0=localized_date(getattr(extension.finding, field))
+        ),
+        link=reverse("compliance:finding-detail", kwargs={"pk": extension.finding_id}),
+        severity=NotificationSeverity.WARNING,
+    )
     return extension

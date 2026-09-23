@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from compliance.models import (
+    CLOSED_ACTION_STATUSES,
     AssessmentState,
     BaselineDirectControl,
     BaselineRequirementSnapshot,
@@ -40,6 +41,7 @@ from compliance.models import (
     ExternalAuditReport,
     FindingAction,
     FindingActionStatus,
+    FindingDeadlineKind,
     FindingDisposition,
     FindingResponseStatus,
     ProgramStatus,
@@ -81,6 +83,7 @@ from compliance.services.evidence import (
     inspect_evidence_file,
 )
 from compliance.services.findings import (
+    cancel_finding_action,
     create_external_audit_report,
     create_external_finding,
     create_finding_action,
@@ -1892,12 +1895,21 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             requested_due_date=extended_due_date,
             justification="A área necessita consolidar evidências adicionais.",
         )
+        assert Notification.objects.filter(
+            recipient=second_line,
+            dedup_key=f"compliance-finding-extension:{extension.pk}:{second_line.pk}",
+        ).exists()
         decide_deadline_extension(
             extension,
             second_line,
             approve=True,
             notes="Prorrogação aprovada antes do vencimento.",
         )
+        extension.refresh_from_db()
+        assert Notification.objects.filter(
+            recipient=owner,
+            dedup_key=f"compliance-finding-extension-decided:{extension.pk}:{extension.status}",
+        ).exists()
         finding.refresh_from_db()
         assert finding.response_due_date == extended_due_date
         extension.justification = "Tentativa de alterar o histórico."
@@ -1910,9 +1922,18 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             response_text="Concordamos e executaremos a providência até o prazo informado.",
         )
         assert response.status == FindingResponseStatus.SUBMITTED
+        assert Notification.objects.filter(
+            recipient=second_line,
+            dedup_key=f"compliance-finding-response-review:{response.pk}:{second_line.pk}",
+        ).exists()
         with pytest.raises(ValidationError, match="2ª linha"):
             review_finding_response(response, owner, approve=True)
         review_finding_response(response, second_line, approve=True)
+        response.refresh_from_db()
+        assert Notification.objects.filter(
+            recipient=owner,
+            dedup_key=f"compliance-finding-response-reviewed:{response.pk}:{response.status}",
+        ).exists()
         pending_response_extension = request_deadline_extension(
             finding,
             owner,
@@ -1937,6 +1958,10 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
         finding.refresh_from_db()
         assert response.status == FindingResponseStatus.SENT
         assert finding.response_overdue is False
+        assert Notification.objects.filter(
+            recipient=finding.owner,
+            dedup_key=f"compliance-finding-response-sent:{response.pk}",
+        ).exists()
         with pytest.raises(ValidationError, match="já foi enviada"):
             submit_finding_response(
                 finding,
@@ -2000,6 +2025,135 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
                 approve=True,
                 notes="Tentativa de aprovar uma solicitação obsoleta.",
             )
+
+
+@pytest.mark.django_db
+def test_finding_action_cancel_and_edit_permissions_and_extension_moves_qualifying_due_dates(
+    client, tmp_path, user_factory
+):
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    action_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    bystander = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="AUD-ACT", name="Providências e prazos")
+    engagement = create_external_audit_engagement(
+        program=program,
+        actor=second_line,
+        reference="AUD-ACT-2026",
+        title="Auditoria de providências",
+        audit_firm="Firma Auditora",
+        scope="Escopo de teste.",
+        starts_on=timezone.localdate() - timedelta(days=2),
+    )
+    with override_settings(MEDIA_ROOT=tmp_path):
+        report = create_external_audit_report(
+            engagement=engagement,
+            actor=second_line,
+            reference="RAI-ACT-01",
+            title="Relatório de providências",
+            issued_on=timezone.localdate() - timedelta(days=1),
+            received_on=timezone.localdate() - timedelta(days=1),
+            response_due_date=timezone.localdate() + timedelta(days=15),
+            upload=SimpleUploadedFile("r.pdf", _passive_pdf_bytes(), content_type="application/pdf"),
+        )
+        finding = create_external_finding(
+            report=report,
+            actor=second_line,
+            reference="ACH-ACT",
+            title="Achado com providências",
+            description="Providências para teste de cancelamento e prorrogação.",
+            severity="HIGH",
+            owner=owner,
+            remediation_due_date=timezone.localdate() + timedelta(days=30),
+        )
+    previous_due_date = finding.remediation_due_date
+    early_action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Ação anterior ao prazo vigente",
+        description="Não deve se mover com a prorrogação.",
+        owner=action_owner,
+        due_date=previous_due_date - timedelta(days=20),
+    )
+    qualifying_action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Ação no prazo vigente",
+        description="Deve se mover com a prorrogação.",
+        owner=action_owner,
+        due_date=previous_due_date,
+    )
+    cancelled_action = create_finding_action(
+        finding=finding,
+        actor=owner,
+        title="Ação cancelada",
+        description="Não deve mais contar como aberta.",
+        owner=action_owner,
+        due_date=previous_due_date,
+    )
+
+    # Permissions: a user unrelated to the finding or the action cannot edit or cancel it.
+    client.force_login(bystander)
+    edit_url = reverse("compliance:finding-action-edit", args=[cancelled_action.pk])
+    cancel_url = reverse("compliance:finding-action-cancel", args=[cancelled_action.pk])
+    assert client.get(edit_url).status_code == 403
+    assert client.post(cancel_url, {"reason": "Sem relação com a providência."}).status_code == 403
+
+    # The action owner can edit it (including reassigning the owner) and cancel it.
+    client.force_login(action_owner)
+    edit_response = client.post(
+        edit_url,
+        {
+            "title": cancelled_action.title,
+            "description": cancelled_action.description,
+            "owner": new_owner.pk,
+            "due_date": cancelled_action.due_date.isoformat(),
+        },
+    )
+    assert edit_response.status_code == 302
+    cancelled_action.refresh_from_db()
+    assert cancelled_action.owner_id == new_owner.pk
+    assert Notification.objects.filter(
+        recipient=new_owner,
+        dedup_key__startswith=f"compliance-finding-action-reassigned:{cancelled_action.pk}:",
+    ).exists()
+
+    with pytest.raises(ValidationError, match="motivo do cancelamento"):
+        cancel_finding_action(cancelled_action, new_owner, reason="")
+    cancel_finding_action(cancelled_action, new_owner, reason="Não é mais necessária.")
+    cancelled_action.refresh_from_db()
+    assert cancelled_action.status == FindingActionStatus.CANCELLED
+
+    with pytest.raises(ValidationError, match="imutáveis"):
+        cancel_finding_action(cancelled_action, new_owner, reason="Tentativa dupla de cancelamento.")
+
+    # A cancelled action no longer counts as open anywhere: not in the finding's open-action
+    # check, and not in the owner's open-responsibilities list.
+    assert (
+        not finding.actions.exclude(status__in=CLOSED_ACTION_STATUSES).filter(pk=cancelled_action.pk).exists()
+    )
+    assert not any(
+        "Ação cancelada" in str(item["title"])
+        for item in collect_open_responsibilities(new_owner, raw_domain="conformidade")["tasks"]
+    )
+
+    # Approving a REMEDIATION extension only moves the still-open action whose due date was
+    # at or after the previous deadline; the earlier and the cancelled actions are untouched.
+    extension = request_deadline_extension(
+        finding,
+        owner,
+        kind=FindingDeadlineKind.REMEDIATION,
+        requested_due_date=previous_due_date + timedelta(days=10),
+        justification="Providências adicionais necessárias.",
+    )
+    decide_deadline_extension(extension, second_line, approve=True, notes="Prorrogação concedida.")
+    early_action.refresh_from_db()
+    qualifying_action.refresh_from_db()
+    cancelled_action.refresh_from_db()
+    assert early_action.due_date == previous_due_date - timedelta(days=20)
+    assert qualifying_action.due_date == previous_due_date + timedelta(days=10)
+    assert cancelled_action.due_date == previous_due_date
 
 
 @pytest.mark.django_db
@@ -2308,7 +2462,10 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
         assert "Achado pela API" in report_detail.content.decode()
         assert "Achado reservado a outra equipe" in report_detail.content.decode()
         assert client.get(reverse("compliance:external-report-download", args=[report_id])).status_code == 403
-        assert client.get(f"/api/v1/management/compliance/audit-reports/{report_id}/download/").status_code == 403
+        assert (
+            client.get(f"/api/v1/management/compliance/audit-reports/{report_id}/download/").status_code
+            == 403
+        )
         engagement_detail = client.get(
             reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
         )
