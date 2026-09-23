@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 14:16-0300\n"
+"POT-Creation-Date: 2026-09-23 14:51-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -5793,6 +5793,9 @@ msgstr "Sólo se pueden excluir revisiones contractuales editables."
 msgid "Only those who have prepared the contractual review can exclude it."
 msgstr "Sólo los que han preparado el examen contractual pueden excluirlo."
 
+msgid "Only pending decisions can be excluded."
+msgstr "Sólo se pueden excluir decisiones pendientes."
+
 msgid ""
 "Instances linked to normative decisions or revisions cannot be excluded."
 msgstr ""
@@ -5956,6 +5959,9 @@ msgstr "Un objetivo de cambio está más allá de su alcance."
 
 msgid "The change evaluated cannot have its scope altered."
 msgstr "El cambio evaluado no puede alterar su alcance."
+
+msgid "Only draft changes can be excluded."
+msgstr "Sólo se pueden excluir cambios en borrador."
 
 msgid "The decision requires the role of governance manager."
 msgstr "La decisión requiere el papel de administrador de la gobernanza."
@@ -10796,6 +10802,9 @@ msgstr "Aplicadas"
 msgid "Governance decisions"
 msgstr "Decisiones sobre la gobernanza"
 
+msgid "Implemented or cancelled decisions are closed records."
+msgstr "Las decisiones aplicadas o canceladas son registros cerrados."
+
 msgid "Select an active decision instance."
 msgstr "Seleccione una instancia de decisión activa."
 
@@ -15300,6 +15309,9 @@ msgstr "Cambio {value0}: {value1}"
 msgid "The user cannot close changes in this scope."
 msgstr "El usuario no puede cerrar cambios en este ámbito."
 
+msgid "Only an open or approved change can be cancelled."
+msgstr "Sólo un cambio abierto o aprobado puede ser cancelado."
+
 msgid "Only approved changes can record this result."
 msgstr "Sólo los cambios aprobados pueden registrar este resultado."
 
@@ -15518,6 +15530,15 @@ msgstr "El usuario no puede completar los ejercicios en este ámbito."
 
 msgid "Select a valid conclusion result."
 msgstr "Seleccione un resultado de conclusión válido."
+
+#, python-brace-format
+msgid "Continuity plan needs review: {value0}"
+msgstr "Plan de continuidad requiere revisión: {value0}"
+
+#, python-brace-format
+msgid ""
+"The exercise recorded a {value0} result and the plan requires reviewing."
+msgstr "El ejercicio registró un resultado {value0} y el plan requiere revisión."
 
 msgid "Only a planned exercise can be cancelled."
 msgstr "Sólo un ejercicio planificado puede ser cancelado."

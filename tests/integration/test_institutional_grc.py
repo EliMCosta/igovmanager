@@ -366,6 +366,47 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
         transition_task(task=task, actor=owner, action="done")
 
 
+def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
+    from governance.models import RiskAssessmentDecision
+    from governance.services.risks import record_risk_snapshot
+    from work.services import transition_task
+
+    owner, _, _, _, risk = grc_case
+    grant_work_management(owner)
+    pending_task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Ajustar configuração",
+        description="Corrigir configuração",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    cancelled_task = risks.add_treatment_task(
+        risk,
+        owner,
+        title="Ação descontinuada",
+        description="Não seguir mais este caminho",
+        assignee=owner,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    transition_task(task=cancelled_task, actor=owner, action="cancel", justification="Ação substituída.")
+
+    risk.status = "CLOSED"
+    with pytest.raises(ValidationError, match="mitigação"):
+        record_risk_snapshot(
+            risk, owner, decision=RiskAssessmentDecision.CLOSURE, rationale="Risco mitigado."
+        )
+
+    transition_task(task=pending_task, actor=owner, action="done")
+    risk.status = "CLOSED"
+    record_risk_snapshot(
+        risk,
+        owner,
+        decision=RiskAssessmentDecision.CLOSURE,
+        rationale="Risco mitigado; ação cancelada não bloqueia o encerramento.",
+    )
+
+
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(
     grc_case, other_unit, user_factory, client
 ):

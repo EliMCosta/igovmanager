@@ -53,7 +53,10 @@ def contract_renewal_state(contract, settings=None, today=None) -> str:
         return RenewalState.NO_DATE
     if contract.current_end_date < today:
         return RenewalState.EXPIRED
-    if contract.status == ContractStatus.RENEWING or contract.renewal_started_at:
+    if (
+        contract.status in {ContractStatus.RENEWING, ContractStatus.NEW_PROCUREMENT}
+        or contract.renewal_started_at
+    ):
         return RenewalState.RENEWING
     days = (contract.current_end_date - today).days
     if days <= settings.urgent_renewal_days:
@@ -108,7 +111,11 @@ def schedule_renewal_alerts() -> dict:
             assignment.user
             for assignment in contract.assignments.filter(
                 active=True,
-                role__in=[ContractAssignmentRole.MANAGER, ContractAssignmentRole.INSPECTOR],
+                role__in=[
+                    ContractAssignmentRole.MANAGER,
+                    ContractAssignmentRole.INSPECTOR,
+                    ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+                ],
                 user__isnull=False,
             )
         }

@@ -265,7 +265,7 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
     if changed_state and risk.status in {"TREATING", "MONITORING", "CLOSED"}:
         require_treatment(risk)
     if risk.status == "CLOSED" and changed_state:
-        if risk.treatment_actions.exclude(task__status="DONE").exists():
+        if risk.treatment_actions.exclude(task__status__in=["DONE", "CANCELLED"]).exists():
             raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))
         if not rationale.strip():
             raise ValidationError(

@@ -380,7 +380,8 @@ def _with_contract_renewal_state(queryset, *, today: date, settings: GovernanceS
             When(current_end_date__isnull=True, then=Value(RenewalState.NO_DATE)),
             When(current_end_date__lt=today, then=Value(RenewalState.EXPIRED)),
             When(
-                Q(status=ContractStatus.RENEWING) | Q(renewal_started_at__isnull=False),
+                Q(status__in=[ContractStatus.RENEWING, ContractStatus.NEW_PROCUREMENT])
+                | Q(renewal_started_at__isnull=False),
                 then=Value(RenewalState.RENEWING),
             ),
             When(

@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 
-from core.models import BackgroundJob
+from core.models import BackgroundJob, Notification
 from governance.models import (
     Contract,
     ContractAssignment,
@@ -65,6 +65,7 @@ def test_current_value_uses_latest_instrument_and_validity_uses_latest_addendum(
         (150, ContractStatus.NORMAL, RenewalState.START),
         (300, ContractStatus.NORMAL, RenewalState.ON_TRACK),
         (30, ContractStatus.RENEWING, RenewalState.RENEWING),
+        (30, ContractStatus.NEW_PROCUREMENT, RenewalState.RENEWING),
         (30, ContractStatus.WILL_NOT_RENEW, RenewalState.NO_RENEWAL),
     ],
 )
@@ -95,6 +96,41 @@ def test_alerts_are_deduplicated_and_enqueued(contract, user_factory, unit):
     assert schedule_renewal_alerts()["created"] == 1
     assert schedule_renewal_alerts()["created"] == 0
     assert BackgroundJob.objects.filter(job_type="notification.email").count() == 1
+
+
+@pytest.mark.django_db
+def test_dashboard_annotation_treats_new_procurement_as_renewing(contract):
+    from governance.services.attention import _with_contract_renewal_state
+
+    contract.current_end_date = timezone.localdate() + timedelta(days=300)
+    contract.status = ContractStatus.NEW_PROCUREMENT
+    contract.save(update_fields=["current_end_date", "status", "updated_at"])
+    settings = GovernanceSettings.load()
+
+    annotated = _with_contract_renewal_state(
+        Contract.objects.filter(pk=contract.pk), today=timezone.localdate(), settings=settings
+    ).get()
+
+    assert annotated._dashboard_renewal_state == RenewalState.RENEWING
+
+
+@pytest.mark.django_db
+def test_alerts_reach_substitute_inspector(contract, user_factory):
+    substitute = user_factory(role=None)
+    substitute.email = "substituto@example.gov.br"
+    substitute.save()
+    ContractAssignment.objects.create(
+        contract=contract,
+        role=ContractAssignmentRole.SUBSTITUTE_INSPECTOR,
+        name="Fiscal substituto",
+        user=substitute,
+    )
+    contract.current_end_date = timezone.localdate() + timedelta(days=90)
+    contract.current_value = Decimal("500.00")
+    contract.save(update_fields=["current_end_date", "current_value", "updated_at"])
+
+    assert schedule_renewal_alerts()["created"] == 1
+    assert Notification.objects.filter(recipient=substitute).exists()
 
 
 @pytest.mark.django_db

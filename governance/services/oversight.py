@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.urls import reverse
@@ -357,7 +357,15 @@ def close_change(change, actor, *, outcome, notes):
     change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
     if not _can_action(actor, CHANGE_WRITE_ROLES, "execute", change.unit_id):
         raise ValidationError(gettext("The user cannot close changes in this scope."))
-    if change.status != ChangeStatus.APPROVED:
+    if outcome == ChangeStatus.CANCELLED:
+        if change.status not in {
+            ChangeStatus.DRAFT,
+            ChangeStatus.ASSESSED,
+            ChangeStatus.RETURNED,
+            ChangeStatus.APPROVED,
+        }:
+            raise ValidationError(gettext("Only an open or approved change can be cancelled."))
+    elif change.status != ChangeStatus.APPROVED:
         raise ValidationError(gettext("Only approved changes can record this result."))
     if outcome not in {
         ChangeStatus.IMPLEMENTED,
@@ -1255,9 +1263,38 @@ def complete_continuity_exercise(
             "updated_at",
         ]
     )
-    from governance.services.service_management import continuity_improvement
+    from governance.services.service_management import continuity_improvement, create_improvement_task
 
-    continuity_improvement(exercise, actor)
+    improvement = continuity_improvement(exercise, actor)
+    if outcome in {ExerciseOutcome.PARTIAL, ExerciseOutcome.FAILED}:
+        plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=exercise.plan_id)
+        if plan.status == ContinuityPlanStatus.APPROVED:
+            plan.status = ContinuityPlanStatus.REVIEW_REQUIRED
+            plan.save(update_fields=["status", "updated_at"])
+            notify(
+                plan.owner,
+                key=f"continuity-review-required:{plan.pk}:{exercise.pk}",
+                title=format_lazy(
+                    gettext_lazy("Continuity plan needs review: {value0}"), value0=f"{plan.code}"
+                ),
+                message=format_lazy(
+                    gettext_lazy(
+                        "The exercise recorded a {value0} result and the plan requires reviewing."
+                    ),
+                    value0=localized_choice_label(exercise, "outcome", lower=True),
+                ),
+                link=reverse("management:continuity-detail", kwargs={"pk": plan.pk}),
+                severity=NotificationSeverity.WARNING,
+            )
+            if improvement is not None:
+                # ponytail: create_improvement_task requires task-management capability, a
+                # different domain than continuity management; best-effort here so recording
+                # the exercise never fails for an actor who can flag the deviation but not
+                # spin up tasks. The improvement record stays available for manual creation.
+                try:
+                    create_improvement_task(actor=actor, record=improvement)
+                except PermissionDenied:
+                    pass
     record_transition(exercise, actor, "COMPLETE", metadata={"outcome": outcome})
     return exercise
 

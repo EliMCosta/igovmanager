@@ -896,6 +896,95 @@ def test_change_assessment_snapshots_blast_radius_and_requires_independent_decis
 
 
 @pytest.mark.django_db
+def test_change_cancel_allowed_before_approval_and_destroy_blocked_past_draft(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    target = Application.objects.create(name="Aplicação alvo", description="Aplicação", unit=unit)
+    start = timezone.now() + timedelta(days=1)
+    change = ChangeAssessment.objects.create(
+        external_reference="CHG-CANCEL",
+        title="Mudança a cancelar",
+        description="Mudança nunca aprovada.",
+        unit=unit,
+        change_type=reference(ReferenceValueKind.CHANGE_TYPE, "NORMAL"),
+        owner=owner,
+        requester=owner,
+        planned_start=start,
+        planned_end=start + timedelta(hours=1),
+        likelihood=2,
+    )
+    change.target_nodes.add(target.topology_node)
+    assess_change(change, owner, reviewer)
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.ASSESSED
+
+    client.force_login(owner)
+    blocked = client.delete(f"/api/v1/management/changes/{change.pk}/")
+    assert blocked.status_code == 403
+    assert ChangeAssessment.objects.filter(pk=change.pk).exists()
+
+    cancelled = client.post(
+        f"/api/v1/management/changes/{change.pk}/cancel/",
+        {"reason": "Escopo cancelado antes da aprovação."},
+        content_type="application/json",
+    )
+    assert cancelled.status_code == 200
+    change.refresh_from_db()
+    assert change.status == ChangeStatus.CANCELLED
+
+    still_blocked = client.delete(f"/api/v1/management/changes/{change.pk}/")
+    assert still_blocked.status_code == 403
+
+
+@pytest.mark.django_db
+def test_governance_decision_final_states_lock_and_destroy_blocked_past_open(client, unit, user_factory):
+    from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = GovernanceBody.objects.create(
+        code="CGOV-O1",
+        name="Comitê de Governança",
+        unit=unit,
+        mandate="Dirigir e supervisionar o sistema GRC.",
+        chair=manager,
+    )
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-O1",
+        title="Decisão de teste",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Aprovar mudança de política.",
+        rationale="Necessidade identificada em auditoria.",
+        owner=manager,
+        status=DecisionStatus.OPEN,
+    )
+
+    client.force_login(manager)
+    implement = client.patch(
+        f"/api/v1/governance/decisions/{decision.pk}/",
+        {"status": DecisionStatus.IMPLEMENTED},
+        content_type="application/json",
+    )
+    assert implement.status_code == 200
+    decision.refresh_from_db()
+    assert decision.status == DecisionStatus.IMPLEMENTED
+
+    reopen = client.patch(
+        f"/api/v1/governance/decisions/{decision.pk}/",
+        {"status": DecisionStatus.OPEN},
+        content_type="application/json",
+    )
+    assert reopen.status_code == 400
+    decision.refresh_from_db()
+    assert decision.status == DecisionStatus.IMPLEMENTED
+
+    blocked = client.delete(f"/api/v1/governance/decisions/{decision.pk}/")
+    assert blocked.status_code == 403
+    assert GovernanceDecision.objects.filter(pk=decision.pk).exists()
+
+
+@pytest.mark.django_db
 def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
@@ -968,6 +1057,67 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
     client.force_login(owner)
     assert client.get(reverse("management:continuity-detail", args=[plan.pk])).status_code == 200
     assert client.get(reverse("management:supplier-evaluation-list")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_task(unit, user_factory):
+    from governance.service_management_models import ServiceImprovement
+    from tests.support.work import grant_work_management
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(owner, unit=unit)
+    service = Service.objects.create(
+        name="Serviço com exercício parcial",
+        service_type=ServiceType.TECHNICAL,
+        description="Serviço técnico",
+        unit=unit,
+        rto_hours=4,
+        rpo_hours=2,
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-PARTIAL",
+        title="Plano com exercício parcial",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Interrupção crítica.",
+        recovery_procedure="Restaurar e validar.",
+        communication_plan="Comunicar gestores.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, reviewer)
+    approve_continuity_plan(plan, reviewer)
+    plan.refresh_from_db()
+    assert plan.status == "APPROVED"
+    plan_execution(continuity=plan)
+    exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        led_by=owner,
+    )
+
+    complete_continuity_exercise(
+        exercise,
+        owner,
+        outcome=ExerciseOutcome.PARTIAL,
+        occurred_on=timezone.localdate(),
+        achieved_rto_hours=Decimal("6.00"),
+        achieved_rpo_hours=Decimal("3.00"),
+        findings="A restauração excedeu o objetivo.",
+        corrective_actions="Revisar o procedimento de failover.",
+        action_due=timezone.localdate() + timedelta(days=10),
+    )
+
+    plan.refresh_from_db()
+    assert plan.status == "REVIEW_REQUIRED"
+    assert Notification.objects.filter(
+        recipient=owner, link=reverse("management:continuity-detail", args=[plan.pk])
+    ).exists()
+    improvement = ServiceImprovement.objects.get(continuity_exercise=exercise)
+    assert improvement.task_id is not None
 
 
 @pytest.mark.django_db

@@ -814,20 +814,9 @@ class Contract(TimeStampedUUIDModel):
 
     @property
     def renewal_state(self) -> RenewalState:
-        if self.status in {ContractStatus.WILL_NOT_RENEW, ContractStatus.CLOSED}:
-            return RenewalState.NO_RENEWAL
-        if not self.current_end_date:
-            return RenewalState.NO_DATE
-        if self.current_end_date < timezone.localdate():
-            return RenewalState.EXPIRED
-        if self.status == ContractStatus.RENEWING or self.renewal_started_at:
-            return RenewalState.RENEWING
-        days = self.days_to_expiry
-        if days is not None and days <= GovernanceSettings.load().urgent_renewal_days:
-            return RenewalState.URGENT
-        if days is not None and days <= GovernanceSettings.load().start_renewal_days:
-            return RenewalState.START
-        return RenewalState.ON_TRACK
+        from governance.services.contracts import contract_renewal_state
+
+        return contract_renewal_state(self)
 
     @property
     def value_at_risk(self) -> Decimal:
@@ -1440,6 +1429,17 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.reference = self.reference.strip().upper()
+        if not self._state.adding:
+            previous_status = (
+                type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            )
+            if (
+                previous_status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
+                and self.status != previous_status
+            ):
+                raise ValidationError(
+                    {"status": gettext("Implemented or cancelled decisions are closed records.")}
+                )
         if self.decision_body_id:
             if not self.decision_body.active:
                 previous_body_id = (

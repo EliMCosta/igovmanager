@@ -47,6 +47,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
     FinancialEntry,
@@ -886,6 +887,11 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     queryset = GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective")
     serializer_class = GovernanceDecisionSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
+
+    def perform_destroy(self, instance):
+        if instance.status != DecisionStatus.OPEN:
+            raise PermissionDenied(gettext("Only pending decisions can be excluded."))
+        instance.delete()
 
 
 def _scoped_governance_queryset(queryset, user):
@@ -2968,6 +2974,11 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
             raise PermissionDenied(gettext("The change evaluated cannot have its scope altered."))
         self._check_targets(serializer)
         super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        if instance.status != ChangeStatus.DRAFT:
+            raise PermissionDenied(gettext("Only draft changes can be excluded."))
+        instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
