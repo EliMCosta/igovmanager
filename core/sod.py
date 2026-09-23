@@ -3,15 +3,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.db import connection
-from django.utils.translation import gettext
 
-from .models import AccessRole, RoleAssignment, SegregationRule
-
-
-def canonical_pair(role_a: str, role_b: str) -> tuple[str, str]:
-    if role_a == role_b:
-        raise ValueError(gettext("A role cannot be incompatible with itself."))
-    return tuple(sorted((str(role_a), str(role_b))))
+from .models import RoleAssignment, SegregationRule
 
 
 def lock_access_changes() -> None:
@@ -87,22 +80,3 @@ def assignment_conflicts(user_id: int, *, include_role: str | None = None) -> li
         role_ids.add(str(include_role))
     return conflicting_pairs(role_ids)
 
-
-def validate_assignment_roles(user_id: int, role_ids: Iterable[str]) -> None:
-    pairs = conflicting_pairs(role_ids)
-    if not pairs:
-        return
-    labels = ", ".join(
-        gettext("{value0} × {value1}").format(value0=f"{pair.role_a.name}", value1=f"{pair.role_b.name}")
-        for pair in pairs
-    )
-    raise ValueError(
-        gettext("The assignment violates the Separation of duties matrix: {value0}.").format(
-            value0=f"{labels}"
-        )
-    )
-
-
-def role_has_configuration_only(role: AccessRole) -> bool:
-    capabilities = set(role.capabilities.values_list("code", flat=True))
-    return bool(capabilities) and all(capability.startswith("settings.") for capability in capabilities)

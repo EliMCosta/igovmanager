@@ -327,24 +327,6 @@ CAPABILITY_CODE_FALLBACKS = frozenset(
 )
 
 
-def capabilities_for_user(user: AbstractBaseUser, *, global_only: bool = False) -> set[str]:
-    if not user.is_authenticated:
-        return set()
-    assignments = RoleAssignment.objects.filter(user=user, role__active=True)
-    if global_only:
-        assignments = assignments.filter(unit=None)
-    capabilities = set(CONFIGURATION_CAPABILITIES) if user.is_superuser else set()
-    capabilities.update(assignments.values_list("role__capabilities__code", flat=True))
-    if Role.ADMIN in assignments.values_list("role_id", flat=True):
-        admin_capabilities = set(
-            assignments.filter(role_id=Role.ADMIN).values_list("role__capabilities__code", flat=True)
-        )
-        capabilities.difference_update(
-            capability for capability in admin_capabilities if not is_configuration_capability(capability)
-        )
-    return capabilities
-
-
 def is_access_administrator(user: AbstractBaseUser) -> bool:
     return bool(
         user.is_authenticated

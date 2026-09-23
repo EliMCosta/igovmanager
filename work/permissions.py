@@ -68,19 +68,6 @@ def can_configure_project(user, project: Project) -> bool:
     return any(can_manage_project(user, project, action=action) for action in ("update", "assign", "execute"))
 
 
-def can_create_project(user, unit_id) -> bool:
-    return bool(
-        user.is_authenticated
-        and user.is_active
-        and has_action_capability(
-            user,
-            CapabilityCode.PROJECTS_MANAGE,
-            "create",
-            unit_id=_scope_value(unit_id),
-        )
-    )
-
-
 def can_view_project_detail(user, project: Project) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False

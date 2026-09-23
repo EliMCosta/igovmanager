@@ -453,14 +453,9 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
 
 
 def _mark_synced(mapping: ExternalMapping, external: dict) -> ExternalMapping:
-    local = _project_local(local_payload(mapping), _shared_external(mapping.entity_type, external))
-    mapping.state = SyncState.SYNCED
-    mapping.baseline_local = local
-    mapping.baseline_external = _shared_external(mapping.entity_type, external)
-    mapping.conflict = {}
-    mapping.last_error = ""
-    mapping.last_synced_at = timezone.now()
-    mapping.save()
+    shared_external = _shared_external(mapping.entity_type, external)
+    local = _project_local(local_payload(mapping), shared_external)
+    mapping.mark_synced(local, shared_external)
     return mapping
 
 
