@@ -266,7 +266,6 @@ def test_invalid_risk_acceptance_rolls_back(unit, user_factory, score, days):
         assess_risk(
             risk,
             owner,
-            decision="ACCEPTANCE",
             response="ACCEPT",
             residual_probability=probability,
             residual_impact=impact,
@@ -285,7 +284,6 @@ def test_acceptance_expires_and_cannot_be_reused(unit, user_factory, monkeypatch
     record_risk_snapshot(
         risk,
         owner,
-        decision="ACCEPTANCE",
         rationale="Dentro da tolerância",
         accepted_until=today + timedelta(days=40),
     )
@@ -458,7 +456,6 @@ def test_risk_scheduler_escalates_and_alerts_expired_acceptance_once_per_day(uni
     history = record_risk_snapshot(
         risk,
         owner,
-        decision="ACCEPTANCE",
         rationale="Dentro da tolerância",
         accepted_until=timezone.localdate() + timedelta(days=40),
     )
@@ -650,7 +647,6 @@ def test_accepting_risk_does_not_resolve_finding_or_change_conformity(finding_ca
     assess_risk(
         risk,
         manager,
-        decision="ACCEPTANCE",
         response="ACCEPT",
         rationale="Exposição dentro da tolerância",
         accepted_until=timezone.localdate() + timedelta(days=40),

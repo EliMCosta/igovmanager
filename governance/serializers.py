@@ -84,7 +84,6 @@ from governance.models import (
     Publication,
     PublishedSnapshot,
     ReferenceValue,
-    RiskAssessmentDecision,
     RiskPolicy,
     RiskResponse,
     RiskStatus,
@@ -1493,7 +1492,6 @@ class GovernanceRiskAssessmentSerializer(serializers.ModelSerializer):
 
 
 class GovernanceRiskAssessmentInputSerializer(serializers.Serializer):
-    decision = serializers.ChoiceField(choices=RiskAssessmentDecision.choices)
     rationale = serializers.CharField(required=False, allow_blank=True)
     accepted_until = serializers.DateField(required=False, allow_null=True)
     inherent_probability = serializers.IntegerField(min_value=1, max_value=5, required=False)

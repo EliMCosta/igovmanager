@@ -4,24 +4,69 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
-from core.models import BackgroundJob, Notification
+from core.models import BackgroundJob, Notification, Role
 from governance.models import (
+    AcceptanceRecommendation,
     Contract,
     ContractAssignment,
     ContractAssignmentRole,
     ContractInstrument,
+    ContractPerformanceReview,
     ContractStatus,
     GovernanceSettings,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
     InstrumentType,
+    MeasurementState,
+    PerformanceIndicator,
+    ReferenceValueKind,
     RenewalState,
 )
 from governance.services.contracts import dashboard_summary, schedule_renewal_alerts
+from governance.services.oversight import approve_contract_review, submit_contract_review
 from tests.support.contracts import contract as _fixture_contract
 from tests.support.contracts import supplier as supplier
+from tests.support.governance_oversight import reference
+from tests.support.planning_helpers import plan_execution
 
 contract = _fixture_contract
+
+
+def _imr_indicator(unit, owner, contract, *, code, weight, active=True):
+    return PerformanceIndicator.objects.create(
+        code=code,
+        name=code,
+        description="Indicador de teste",
+        unit=unit,
+        owner=owner,
+        contract=contract,
+        management_level="OPERATIONAL",
+        nature="INPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("99.00"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Apuração mensal.",
+        weight=Decimal(weight),
+        active=active,
+    )
+
+
+def _approved_measurement(indicator, owner, actual):
+    plan_execution(indicator=indicator)
+    return IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal(actual),
+        measured_by=owner,
+        state=MeasurementState.APPROVED,
+        approved_by=owner,
+    )
 
 
 @pytest.mark.django_db
@@ -187,3 +232,79 @@ def test_moving_instrument_recalculates_previous_contract(contract):
 def test_empty_scoped_dashboard_does_not_fall_back_to_all_contracts(contract):
     empty = Contract.objects.none()
     assert dashboard_summary(empty)["count"] == 0
+
+
+@pytest.mark.django_db
+def test_weighted_attainment_math_and_zero_weight_case(contract, unit, user_factory):
+    owner = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    met_indicator = _imr_indicator(unit, owner, contract, code="SLA-MET", weight="60.00")
+    missed_indicator = _imr_indicator(unit, owner, contract, code="SLA-MISS", weight="40.00")
+    inactive_indicator = _imr_indicator(unit, owner, contract, code="SLA-OFF", weight="50.00", active=False)
+
+    met_measurement = _approved_measurement(met_indicator, owner, "99.50")
+    missed_measurement = _approved_measurement(missed_indicator, owner, "10.00")
+    _approved_measurement(inactive_indicator, owner, "99.50")
+
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=timezone.localdate().replace(day=1),
+        prepared_by=owner,
+        summary="Revisão de teste.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+    )
+    review.measurements.set([met_measurement, missed_measurement])
+
+    # 60% of the active weight (the MET indicator) out of 100% active weight total.
+    assert review.weighted_attainment == Decimal("60.00")
+
+    met_indicator.active = False
+    met_indicator.save()
+    missed_indicator.active = False
+    missed_indicator.save()
+
+    # No active indicators left on the contract: attainment is undefined, not zero.
+    assert review.weighted_attainment is None
+
+
+@pytest.mark.django_db
+def test_weighted_attainment_frozen_on_approval(contract, unit, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    approver = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    indicator = _imr_indicator(unit, inspector, contract, code="SLA-FROZEN", weight="100.00")
+    measurement = _approved_measurement(indicator, inspector, "99.50")
+
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=timezone.localdate().replace(day=1),
+        prepared_by=inspector,
+        summary="Revisão de teste.",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    review.measurements.add(measurement)
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+
+    assert review.weighted_attainment == Decimal("100.00")
+    assert review.evidence_snapshot["weighted_attainment"] == "100.00"
+
+    # Deactivating the indicator afterwards must not move the frozen, historical figure.
+    indicator.active = False
+    indicator.save()
+    review.refresh_from_db()
+    assert review.weighted_attainment == Decimal("100.00")
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_detail_warns_when_active_indicator_weights_not_100(client, contract, unit, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    _imr_indicator(unit, inspector, contract, code="SLA-PARTIAL", weight="60.00")
+
+    client.force_login(inspector)
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+
+    assert response.status_code == 200
+    assert "not 100%" in response.content.decode()

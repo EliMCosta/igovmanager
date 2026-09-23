@@ -1060,6 +1060,43 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
 
 
 @pytest.mark.django_db
+def test_continuity_exercise_rejects_negative_achieved_values(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Autenticação",
+        service_type=ServiceType.TECHNICAL,
+        description="Serviço técnico",
+        unit=unit,
+        rto_hours=4,
+        rpo_hours=2,
+    )
+    plan = ContinuityPlan.objects.create(
+        code="PC-NEG",
+        title="Recuperação da autenticação",
+        service=service,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Indisponibilidade superior a 30 minutos.",
+        recovery_procedure="Restaurar e validar.",
+        communication_plan="Acionar gestores.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    exercise = ContinuityExercise(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        occurred_on=timezone.localdate(),
+        led_by=owner,
+        outcome=ExerciseOutcome.SUCCESS,
+        achieved_rto_hours=Decimal("-1"),
+        achieved_rpo_hours=Decimal("0"),
+    )
+    with pytest.raises(ValidationError):
+        exercise.full_clean()
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("can_manage_tasks", [True, False])
 def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_task(
     unit, user_factory, can_manage_tasks

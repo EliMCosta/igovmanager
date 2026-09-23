@@ -16,6 +16,7 @@ from governance.models import (
     RiskPolicy,
     RiskPolicyState,
     RiskResponse,
+    RiskStatus,
 )
 from governance.services.risks import (
     approve_risk_policy,
@@ -76,11 +77,51 @@ def test_record_risk_snapshot_creates_assessment_and_audit_event(unit, user_fact
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     risk = create_risk(unit, owner)
 
-    history = record_risk_snapshot(risk, owner, decision=RiskAssessmentDecision.REASSESSMENT)
+    history = record_risk_snapshot(risk, owner)
 
     assert history.policy == RiskPolicy.current()
     assert history.residual_probability == risk.residual_probability
     assert AuditEvent.objects.filter(action="RISK_ASSESSED", object_id=str(risk.pk)).exists()
+
+
+@pytest.mark.django_db
+def test_record_risk_snapshot_derives_initial_then_reassessment(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+
+    initial = record_risk_snapshot(risk, owner)
+    assert initial.decision == RiskAssessmentDecision.INITIAL
+
+    reassessed = record_risk_snapshot(risk, owner)
+    assert reassessed.decision == RiskAssessmentDecision.REASSESSMENT
+
+
+@pytest.mark.django_db
+def test_record_risk_snapshot_derives_treatment_when_treatment_fields_change(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner)
+
+    risk.treatment_plan = "Plano de mitigação revisado."
+    risk.full_clean()
+    risk.save()
+    treated = record_risk_snapshot(risk, owner)
+
+    assert treated.decision == RiskAssessmentDecision.TREATMENT
+
+
+@pytest.mark.django_db
+def test_record_risk_snapshot_derives_closure_on_status_transition(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+    record_risk_snapshot(risk, owner)
+
+    risk.status = RiskStatus.CLOSED
+    risk.full_clean()
+    risk.save()
+    closed = record_risk_snapshot(risk, owner, rationale="Risco mitigado e encerrado.")
+
+    assert closed.decision == RiskAssessmentDecision.CLOSURE
 
 
 @pytest.mark.django_db
@@ -89,30 +130,66 @@ def test_record_risk_snapshot_enforces_acceptance_rules(unit, user_factory):
     risk = create_risk(unit, owner, response=RiskResponse.ACCEPT)
 
     with pytest.raises(ValidationError):
-        record_risk_snapshot(risk, owner, decision=RiskAssessmentDecision.ACCEPTANCE)
+        record_risk_snapshot(risk, owner)
 
-    record_risk_snapshot(
+    accepted = record_risk_snapshot(
         risk,
         owner,
-        decision=RiskAssessmentDecision.ACCEPTANCE,
         rationale="Dentro do apetite institucional.",
         accepted_until=timezone.localdate() + timedelta(days=180),
     )
-    fallback = record_risk_snapshot(risk, owner, decision=RiskAssessmentDecision.REASSESSMENT)
+    assert accepted.decision == RiskAssessmentDecision.ACCEPTANCE
+
+    fallback = record_risk_snapshot(risk, owner)
+    assert fallback.decision == RiskAssessmentDecision.REASSESSMENT
     assert fallback.accepted_until is not None
     assert fallback.rationale == "Dentro do apetite institucional."
+
+
+@pytest.mark.django_db
+def test_record_risk_snapshot_acceptance_terms_change_requires_fresh_rationale(unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT)
+    record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Dentro do apetite institucional.",
+        accepted_until=timezone.localdate() + timedelta(days=180),
+    )
+
+    # Extending the acceptance without a fresh rationale is refused, not silently inherited.
+    with pytest.raises(ValidationError):
+        record_risk_snapshot(risk, owner, accepted_until=timezone.localdate() + timedelta(days=365))
+
+    renewed = record_risk_snapshot(
+        risk,
+        owner,
+        rationale="Renovado após nova análise de apetite.",
+        accepted_until=timezone.localdate() + timedelta(days=365),
+    )
+    assert renewed.decision == RiskAssessmentDecision.ACCEPTANCE
 
 
 @pytest.mark.django_db
 def test_risk_assessment_history_is_immutable(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     risk = create_risk(unit, owner)
-    history = record_risk_snapshot(risk, owner, decision=RiskAssessmentDecision.INITIAL)
+    history = record_risk_snapshot(risk, owner)
 
     with pytest.raises(ValidationError):
         history.save()
     with pytest.raises(ValidationError):
         history.delete()
+
+
+def test_governance_risk_assessment_input_serializer_ignores_decision():
+    from governance.serializers import GovernanceRiskAssessmentInputSerializer
+
+    serializer = GovernanceRiskAssessmentInputSerializer(
+        data={"decision": "MIGRATION", "rationale": "Justificativa"}
+    )
+    assert serializer.is_valid(), serializer.errors
+    assert "decision" not in serializer.validated_data
 
 
 @pytest.mark.django_db

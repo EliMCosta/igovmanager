@@ -807,6 +807,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
     _ensure_contract_measurements_visible(review, actor)
     measurements, deduction = _contract_review_totals(review)
     review.deduction_amount = deduction
+    attainment = review.weighted_attainment
     review.evidence_snapshot = {
         "captured_at": timezone.now().isoformat(),
         "measurements": [
@@ -826,6 +827,7 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         "gross_amount": str(review.gross_amount),
         "deduction_amount": str(deduction),
         "accepted_amount": str(review.accepted_amount),
+        "weighted_attainment": str(attainment) if attainment is not None else None,
     }
     review.state = MeasurementState.APPROVED
     review.approved_by = actor

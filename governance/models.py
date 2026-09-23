@@ -868,6 +868,10 @@ class Contract(TimeStampedUUIDModel):
         )
         return self.current_value + adjustments - self.committed_amount
 
+    @property
+    def active_indicator_weight_total(self) -> Decimal:
+        return sum((item.weight for item in self.indicators.all() if item.active), Decimal("0"))
+
     def quality_issues(self) -> list[str]:
         profile = GovernanceSettings.load()
         issues: list[str] = []
@@ -6964,6 +6968,36 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             return Decimal("0")
         return max(self.gross_amount - self.calculated_deduction_amount, Decimal("0"))
 
+    @property
+    def weighted_attainment(self) -> Decimal | None:
+        """Share of active IMR weight whose measurements this period are all MET.
+
+        Frozen into ``evidence_snapshot['weighted_attainment']`` on approval, like
+        ``calculated_deduction_amount`` freezes into ``deduction_amount``: once
+        approved, indicator weight/active edits shouldn't move the historical figure.
+        """
+        if self.state == MeasurementState.APPROVED and "weighted_attainment" in self.evidence_snapshot:
+            frozen = self.evidence_snapshot["weighted_attainment"]
+            return Decimal(frozen) if frozen is not None else None
+        active_indicators = list(PerformanceIndicator.objects.filter(contract_id=self.contract_id, active=True))
+        total_weight = sum((item.weight for item in active_indicators), Decimal("0"))
+        if not total_weight:
+            return None
+        met_by_indicator: dict[Any, list[bool]] = {}
+        for measurement in self.measurements.all():
+            met_by_indicator.setdefault(measurement.indicator_id, []).append(
+                measurement.result == MeasurementResult.MET
+            )
+        met_weight = sum(
+            (
+                item.weight
+                for item in active_indicators
+                if met_by_indicator.get(item.pk) and all(met_by_indicator[item.pk])
+            ),
+            Decimal("0"),
+        )
+        return (met_weight / total_weight * 100).quantize(Decimal("0.01"))
+
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.reference_month:%m/%Y}"
 
@@ -7520,6 +7554,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
         decimal_places=2,
         null=True,
         blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
         verbose_name=gettext_lazy("RTO achieved (hours)"),
     )
     achieved_rpo_hours = models.DecimalField(
@@ -7527,6 +7562,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
         decimal_places=2,
         null=True,
         blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
         verbose_name=gettext_lazy("RPO achieved (hours)"),
     )
     findings = models.TextField(blank=True, verbose_name=gettext_lazy("Found"))
@@ -7548,6 +7584,16 @@ class ContinuityExercise(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Continuity exercise")
         verbose_name_plural = gettext_lazy("Continuity exercises")
         ordering = ["-scheduled_for"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(achieved_rto_hours__isnull=True) | models.Q(achieved_rto_hours__gte=0),
+                name="exercise_achieved_rto_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(achieved_rpo_hours__isnull=True) | models.Q(achieved_rpo_hours__gte=0),
+                name="exercise_achieved_rpo_nonnegative",
+            ),
+        ]
 
     def clean(self) -> None:
         _validate_reference(

@@ -402,7 +402,6 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 record_risk_snapshot(
                     item,
                     request.user,
-                    decision="INITIAL" if risk is None else "REASSESSMENT",
                     rationale=form.cleaned_data.get("rationale", ""),
                     accepted_until=form.cleaned_data.get("accepted_until"),
                 )

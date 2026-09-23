@@ -2685,7 +2685,6 @@ class GovernanceRiskViewSet(ScopedModelViewSet):
                 record_risk_snapshot(
                     item,
                     self.request.user,
-                    decision="INITIAL",
                     rationale=getattr(serializer, "_rationale", ""),
                     accepted_until=getattr(serializer, "_accepted_until", None),
                 )

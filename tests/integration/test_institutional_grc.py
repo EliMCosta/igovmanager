@@ -393,18 +393,16 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
 
     risk.status = "CLOSED"
     with pytest.raises(ValidationError, match="mitigação"):
-        record_risk_snapshot(
-            risk, owner, decision=RiskAssessmentDecision.CLOSURE, rationale="Risco mitigado."
-        )
+        record_risk_snapshot(risk, owner, rationale="Risco mitigado.")
 
     transition_task(task=pending_task, actor=owner, action="done")
     risk.status = "CLOSED"
-    record_risk_snapshot(
+    closure = record_risk_snapshot(
         risk,
         owner,
-        decision=RiskAssessmentDecision.CLOSURE,
         rationale="Risco mitigado; ação cancelada não bloqueia o encerramento.",
     )
+    assert closure.decision == RiskAssessmentDecision.CLOSURE
 
 
 def test_shared_origin_grants_risk_visibility_without_foreign_documents(

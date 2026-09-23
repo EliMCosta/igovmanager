@@ -23,6 +23,7 @@ from governance.models import (
     RiskPolicy,
     RiskPolicyState,
     RiskResponse,
+    RiskStatus,
 )
 from governance.services.review_support import notify, reviewer_queryset
 
@@ -130,41 +131,73 @@ def _history_values(risk: GovernanceRisk, policy: RiskPolicy, actor, decision: s
     }
 
 
+_SNAPSHOT_COMPARISON_FIELDS = (
+    "residual_probability",
+    "residual_impact",
+    "response",
+    "treatment_plan",
+    "due_date",
+    "next_review",
+    "status",
+)
+
+
+def _derive_risk_decision(risk: GovernanceRisk, previous, *, accepted_until) -> str:
+    """Derive the assessment decision from the risk and its last snapshot.
+
+    Precedence: CLOSURE (status just became CLOSED) > ACCEPTANCE (response is
+    ACCEPT and either it wasn't before, or the acceptance terms changed) >
+    INITIAL (no prior snapshot) > TREATMENT (treatment/response data changed
+    since the last snapshot) > REASSESSMENT (nothing material changed).
+    """
+    was_closed = previous is not None and previous.status == RiskStatus.CLOSED
+    if risk.status == RiskStatus.CLOSED and not was_closed:
+        return RiskAssessmentDecision.CLOSURE
+    was_accepted = previous is not None and previous.response == RiskResponse.ACCEPT
+    terms_changed = bool(accepted_until) and was_accepted and previous.accepted_until != accepted_until
+    if risk.response == RiskResponse.ACCEPT and (not was_accepted or terms_changed):
+        return RiskAssessmentDecision.ACCEPTANCE
+    if previous is None:
+        return RiskAssessmentDecision.INITIAL
+    if any(getattr(previous, field) != getattr(risk, field) for field in _SNAPSHOT_COMPARISON_FIELDS):
+        return RiskAssessmentDecision.TREATMENT
+    return RiskAssessmentDecision.REASSESSMENT
+
+
 @transaction.atomic
 def record_risk_snapshot(
     risk: GovernanceRisk,
     actor,
     *,
-    decision: str = RiskAssessmentDecision.REASSESSMENT,
     rationale: str = "",
     accepted_until=None,
 ) -> GovernanceRiskAssessment:
     _ensure_risk_manager(actor, risk)
     from governance.services.institutional_risks import validate_risk_progress
 
-    validate_risk_progress(risk, rationale=rationale)
+    previous = risk.assessments.first()
+    validate_risk_progress(risk, previous=previous, rationale=rationale)
     if risk.response == RiskResponse.ACCEPT and actor.pk != risk.owner_id:
         raise PermissionDenied(
             gettext("Only the person responsible for the risk can register treatment or acceptance.")
         )
     policy = _current_policy()
-    if risk.response == RiskResponse.ACCEPT and not accepted_until:
-        accepted_until = (
-            GovernanceRiskAssessment.objects.filter(risk=risk, response=RiskResponse.ACCEPT)
-            .values_list("accepted_until", flat=True)
-            .first()
-        )
-    if risk.response == RiskResponse.ACCEPT and not rationale.strip():
-        rationale = (
-            GovernanceRiskAssessment.objects.filter(risk=risk, response=RiskResponse.ACCEPT)
-            .values_list("rationale", flat=True)
-            .first()
-            or ""
-        )
-    if risk.response == RiskResponse.ACCEPT and not accepted_until:
-        raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
-    if risk.response == RiskResponse.ACCEPT and not rationale.strip():
-        raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
+    decision = _derive_risk_decision(risk, previous, accepted_until=accepted_until)
+    if decision == RiskAssessmentDecision.ACCEPTANCE:
+        if not accepted_until:
+            raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
+        if not rationale.strip():
+            raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
+    elif risk.response == RiskResponse.ACCEPT:
+        # Acceptance carried forward unchanged: keep the still-valid prior terms.
+        if not accepted_until:
+            accepted_until = previous.accepted_until if previous else None
+        if not rationale.strip():
+            rationale = (previous.rationale if previous else "") or ""
+        if not accepted_until:
+            raise ValidationError({"accepted_until": gettext("Acceptance shall be valid.")})
+        if not rationale.strip():
+            raise ValidationError({"rationale": gettext("Justify acceptance of the risk.")})
     values = _history_values(risk, policy, actor, decision, rationale.strip())
     values["accepted_until"] = accepted_until
     values["reporting_snapshot"] = {
@@ -201,7 +234,6 @@ def assess_risk(
     risk: GovernanceRisk,
     actor,
     *,
-    decision: str,
     rationale: str = "",
     accepted_until=None,
     inherent_probability: int | None = None,
@@ -238,7 +270,6 @@ def assess_risk(
     return record_risk_snapshot(
         risk,
         actor,
-        decision=decision,
         rationale=rationale,
         accepted_until=accepted_until,
     )
