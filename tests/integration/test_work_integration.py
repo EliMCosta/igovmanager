@@ -427,6 +427,37 @@ def test_reconciliation_failure_does_not_close_active_source_task(
 
 
 @pytest.mark.django_db
+def test_reconcile_all_tasks_closes_stale_grc_pending_task(user_factory):
+    from governance.grc_models import GRCReport
+    from governance.services.grc_work import pending_task
+    from work.reconciliation import reconcile_all_tasks
+
+    owner = user_factory()
+    today = timezone.localdate()
+    report = GRCReport.objects.create(
+        period_start=today.replace(day=1),
+        period_end=today,
+        due_date=today + timedelta(days=15),
+        created_by=owner,
+    )
+    task = pending_task(
+        report,
+        assignee=owner,
+        title="Preparar relatório periódico",
+        url="/manage/grc-reports/",
+    )
+    # A bulk update (no signals, no finish_task()) moves the report out of its
+    # pending states, the same way a mass state change would in production.
+    GRCReport.objects.filter(pk=report.pk).update(state="VALIDATED")
+
+    result = reconcile_all_tasks()
+
+    task.refresh_from_db()
+    assert task.status == TaskStatus.DONE
+    assert result["closed"] >= 1
+
+
+@pytest.mark.django_db
 def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
     unit,
     user_factory,

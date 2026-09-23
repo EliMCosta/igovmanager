@@ -1,7 +1,27 @@
 """Actionable GRC responsibilities in the existing task inbox."""
 
+from django.apps import apps
+
 from work.adapters import SourceTaskSpec
+from work.models import TERMINAL_TASK_STATUSES, Task
 from work.services import close_source_task, upsert_source_task
+
+# Open states in which a grc-pending task for that model may legitimately stay open.
+# Derived from every pending_task/finish_task call site (dispositions, procedures,
+# grc_reports, institutional_risks): anything outside these states (or a deleted row)
+# means the task is stale.
+PENDING = {
+    "compliance.findingdisposition": ("PENDING",),
+    "compliance.controltestrevision": ("REVIEW",),
+    "governance.grcreport": ("DRAFT", "REVIEW", "RETURNED"),
+    "governance.risktreatmentreferral": ("PENDING",),
+}
+
+_STATE_FIELDS = ("state", "decision", "outcome")
+
+
+def _state_field(model) -> str:
+    return next(name for name in _STATE_FIELDS if hasattr(model, name))
 
 
 def pending_task(instance, *, assignee, title, url, unit_id=None, due_date=None, kind="EXECUTE"):
@@ -26,3 +46,30 @@ def pending_task(instance, *, assignee, title, url, unit_id=None, due_date=None,
 
 def finish_task(instance):
     close_source_task(source_key=f"{instance._meta.label_lower}:{instance.pk}:grc-pending")
+
+
+def close_stale() -> int:
+    """Close open grc-pending tasks whose source row is gone or left its PENDING states."""
+    closed = 0
+    for source_type, open_states in PENDING.items():
+        tasks = list(
+            Task.objects.filter(source_type=source_type, source_key__endswith=":grc-pending").exclude(
+                status__in=TERMINAL_TASK_STATUSES
+            )
+        )
+        if not tasks:
+            continue
+        model = apps.get_model(source_type)
+        state_field = _state_field(model)
+        live_ids = {
+            str(pk)
+            for pk in model.objects.filter(
+                pk__in=[task.source_object_id for task in tasks], **{f"{state_field}__in": open_states}
+            ).values_list("pk", flat=True)
+        }
+        for task in tasks:
+            if task.source_object_id in live_ids:
+                continue
+            if close_source_task(source_key=task.source_key):
+                closed += 1
+    return closed

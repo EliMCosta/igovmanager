@@ -341,6 +341,10 @@ def reconcile_operational_tasks() -> dict[str, int]:
 
 
 def reconcile_all_tasks() -> dict[str, int]:
+    from governance.services.grc_work import close_stale
+
     responsibility = reconcile_responsibilities()
     operation = reconcile_operational_tasks()
-    return {key: responsibility[key] + operation[key] for key in ReconciliationResult().as_dict()}
+    result = {key: responsibility[key] + operation[key] for key in ReconciliationResult().as_dict()}
+    result["closed"] += close_stale()
+    return result

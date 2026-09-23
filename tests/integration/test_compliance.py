@@ -40,6 +40,7 @@ from compliance.models import (
     ExternalAuditReport,
     FindingAction,
     FindingActionStatus,
+    FindingDisposition,
     FindingResponseStatus,
     ProgramStatus,
     ReferenceSourceKind,
@@ -1210,6 +1211,57 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
     assert ComplianceFinding.objects.filter(assessment=assessment).count() == 1
     with pytest.raises(ValidationError, match="imutáveis"):
         assessment.save()
+
+
+@pytest.mark.django_db
+def test_approved_finding_pending_task_reflects_applied_remediation_due_date(catalog_factory, user_factory):
+    from work.models import Task
+
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    second_line = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="INST2", name="Institucional 2")
+    baseline, _ = configured_baseline(program, release, control, executor)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, executor)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Teste",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=executor,
+        reviewer=second_line,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, executor)
+    assessment.result = ConformityResult.PARTIAL
+    assessment.actual_maturity = 2
+    assessment.justification = "Evidência incompleta"
+    assessment.save()
+    create_evidence(
+        actor=executor,
+        program=program,
+        assessment=assessment,
+        title="Registro",
+        url="https://example.org/evidencia",
+    )
+    submit_assessment(assessment, executor)
+    remediation_due_date = timezone.localdate() + timedelta(days=30)
+
+    approve_assessment(
+        assessment,
+        second_line,
+        finding_details={"remediation_due_date": remediation_due_date},
+    )
+
+    finding = ComplianceFinding.objects.get(assessment=assessment)
+    assert finding.remediation_due_date == remediation_due_date
+    disposition = FindingDisposition.objects.get(finding=finding)
+    task = Task.objects.get(source_key=f"compliance.findingdisposition:{disposition.pk}:grc-pending")
+    # create_pending() now runs after finding_details are applied, so the pending
+    # task's due date carries the remediation date instead of the pre-update None.
+    assert task.due_date == remediation_due_date
 
 
 @pytest.mark.postgres

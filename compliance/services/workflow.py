@@ -484,9 +484,6 @@ def approve_assessment(
                 "owner": assessment.program_control.owner,
             },
         )
-        from compliance.services.dispositions import create_pending
-
-        create_pending(finding, actor)
         finding.risks.set(assessment.risks.all())
         from governance.services.institutional_risks import institutionalize
 
@@ -500,6 +497,9 @@ def approve_assessment(
                 setattr(finding, field, value)
             finding.full_clean()
             finding.save()
+        from compliance.services.dispositions import create_pending
+
+        create_pending(finding, actor)
         if action_details:
             create_finding_action(finding=finding, actor=actor, **action_details)
         if created:
