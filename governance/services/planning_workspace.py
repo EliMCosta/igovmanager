@@ -548,6 +548,13 @@ def workspace(request, cycle):
     for need in needs:
         need.ui_can_edit = False
         need.ui_can_align = False
+        # Rework after a return: same triage controls as a submitted need, just also
+        # shown for a prior decision while the foundation is back for correction.
+        need.ui_can_retriage = bool(
+            can_manage
+            and foundation.state == "INVENTORY_RETURNED"
+            and need.state in {"ACCEPTED", "REJECTED", "MERGED"}
+        )
         try:
             domain.ensure_need_alignment_editor(user, need)
             need.ui_can_align = True
@@ -629,6 +636,12 @@ def workspace(request, cycle):
         and campaign.state == "OPEN"
         and campaign.starts_on <= timezone.localdate() <= campaign.ends_on
         and domain.need_contributor_units(user, campaign).exists()
+    )
+    can_reopen_campaign = bool(
+        can_manage
+        and campaign
+        and foundation.state == "INVENTORY_RETURNED"
+        and campaign.state in {"CLOSED", "CONSOLIDATED"}
     )
     prep_recorders = recorders(user, cycle, cycle.preparation_body) if can_manage else []
     inventory_recorders = recorders(user, cycle, cycle.inventory_body) if can_manage else []
@@ -847,6 +860,7 @@ def workspace(request, cycle):
         "needs": needs,
         "criteria": criteria,
         "can_create_need": can_create_need,
+        "can_reopen_campaign": can_reopen_campaign,
         "groups": groups,
         "issues": issues,
         "objectives": objectives,

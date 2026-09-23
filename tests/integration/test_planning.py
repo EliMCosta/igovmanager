@@ -124,6 +124,7 @@ from governance.services.planning import (
     submit_plan_revision,
     submit_work_plan,
     sync_indicator_commitment,
+    triage_need,
     upload_signed_artifact,
 )
 from governance.services.publication import (
@@ -1574,6 +1575,115 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user
     assert response.status_code == 200
     assert "A campanha não está aberta" in response.content.decode()
     assert list(campaign.needs.values_list("code", flat=True)) == ["PENDING"]
+
+
+@pytest.mark.django_db
+def test_returned_inventory_campaign_reopens_within_window_and_refused_after_it(unit, user_factory):
+    manager = user_factory(superuser=True, username="p5a.manager")
+    approver = user_factory(superuser=True, username="p5a.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        unit=unit,
+        suffix="P5A",
+    )
+    foundation, _need = _approved_foundation(
+        cycle, manager, approver, unit, decision_outcome=PlanningDecisionOutcome.RETURNED
+    )
+    campaign = foundation.need_campaign
+    assert campaign.state == PlanningNeedCampaignState.CLOSED
+    consolidate_need_campaign(campaign, manager)
+    campaign.refresh_from_db()
+    assert campaign.state == PlanningNeedCampaignState.CONSOLIDATED
+
+    reopened = open_need_campaign(campaign, manager)
+    assert reopened.state == PlanningNeedCampaignState.OPEN
+
+    PlanningNeedCampaign.objects.filter(pk=campaign.pk).update(
+        state=PlanningNeedCampaignState.CONSOLIDATED,
+        ends_on=timezone.localdate() - timedelta(days=1),
+    )
+    campaign.refresh_from_db()
+    with pytest.raises(ValidationError, match="período de coleta"):
+        open_need_campaign(campaign, manager)
+
+
+@pytest.mark.django_db
+def test_retriage_of_accepted_need_works_while_inventory_returned(unit, user_factory):
+    manager = user_factory(superuser=True, username="p5b.manager")
+    approver = user_factory(superuser=True, username="p5b.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        unit=unit,
+        suffix="P5B",
+    )
+    foundation, need = _approved_foundation(
+        cycle, manager, approver, unit, decision_outcome=PlanningDecisionOutcome.RETURNED
+    )
+    campaign = foundation.need_campaign
+    # Re-consolidating before re-triaging puts the campaign in the state the manager
+    # would actually see if they checked standings before deciding to redo triage.
+    consolidate_need_campaign(campaign, manager)
+    need.refresh_from_db()
+    campaign.refresh_from_db()
+    assert need.state == PlanningNeedState.ACCEPTED
+    assert campaign.state == PlanningNeedCampaignState.CONSOLIDATED
+    assert need.manual_rank == 1
+
+    retriaged = triage_need(
+        need, manager, outcome=PlanningNeedState.REJECTED, reason="Fora do escopo após a devolução"
+    )
+    assert retriaged.state == PlanningNeedState.REJECTED
+    assert retriaged.manual_rank is None
+    assert retriaged.rank_override_reason == ""
+    assert retriaged.scores.exists()
+    campaign.refresh_from_db()
+    assert campaign.state == PlanningNeedCampaignState.CLOSED
+
+
+@pytest.mark.django_db
+def test_retriage_refuses_to_unaccept_a_merge_target(unit, user_factory):
+    manager = user_factory(superuser=True, username="p5c.manager")
+    approver = user_factory(superuser=True, username="p5c.approver")
+    cycle = _cycle(
+        mode=PlanningMode.CONSOLIDATED,
+        manager=manager,
+        approver=approver,
+        unit=unit,
+        suffix="P5C",
+    )
+    foundation, need = _approved_foundation(
+        cycle, manager, approver, unit, decision_outcome=PlanningDecisionOutcome.RETURNED
+    )
+    campaign = foundation.need_campaign
+    assert campaign.state == PlanningNeedCampaignState.CLOSED
+    merged_source = PlanningNeed.objects.create(
+        campaign=campaign,
+        unit=unit,
+        requester=manager,
+        code="NEC-002",
+        category=need.category,
+        title="Necessidade duplicada",
+        description="Descrição duplicada.",
+        justification="Justificativa duplicada.",
+        expected_outcome="Resultado duplicado.",
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    PlanningNeed.objects.filter(pk=merged_source.pk).update(
+        state=PlanningNeedState.SUBMITTED, submitted_at=timezone.now()
+    )
+    merged_source.refresh_from_db()
+    triage_need(
+        merged_source, manager, outcome=PlanningNeedState.MERGED, reason="Duplicidade", merged_into=need
+    )
+
+    with pytest.raises(ValidationError, match="fundidas nela"):
+        triage_need(need, manager, outcome=PlanningNeedState.REJECTED, reason="Tentando desfazer aceite")
+    need.refresh_from_db()
+    assert need.state == PlanningNeedState.ACCEPTED
 
 
 @pytest.mark.django_db

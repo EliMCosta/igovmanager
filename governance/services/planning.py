@@ -2121,13 +2121,18 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
         .get(pk=campaign.pk)
     )
     ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
+    allowed_campaign_states = {PlanningNeedCampaignState.DRAFT}
+    if campaign.foundation.state == PlanningFoundationState.INVENTORY_RETURNED:
+        # Rework after a return: let the manager reopen collection from a closed or
+        # already-consolidated campaign, not just a fresh draft.
+        allowed_campaign_states |= {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
     if (
         campaign.foundation.state
         not in {
             PlanningFoundationState.DIAGNOSIS_DRAFT,
             PlanningFoundationState.INVENTORY_RETURNED,
         }
-        or campaign.state != PlanningNeedCampaignState.DRAFT
+        or campaign.state not in allowed_campaign_states
     ):
         raise ValidationError(gettext("The campaign cannot be opened in this state."))
     today = timezone.localdate()
@@ -2214,9 +2219,22 @@ def triage_need(
         .get(pk=need.pk)
     )
     ensure_cycle_manager(actor, need.campaign.foundation.cycle, action="execute")
-    if need.campaign.state not in {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}:
+    # Rework after a return: the manager may re-decide needs already triaged, and the
+    # campaign may already be back at CONSOLIDATED if it was re-consolidated meanwhile.
+    retriage = need.campaign.foundation.state == PlanningFoundationState.INVENTORY_RETURNED
+    allowed_campaign_states = {PlanningNeedCampaignState.OPEN, PlanningNeedCampaignState.CLOSED}
+    if retriage:
+        allowed_campaign_states.add(PlanningNeedCampaignState.CONSOLIDATED)
+    if need.campaign.state not in allowed_campaign_states:
         raise ValidationError(gettext("The campaign doesn't allow triage in this state."))
-    if need.state != PlanningNeedState.SUBMITTED:
+    allowed_need_states = {PlanningNeedState.SUBMITTED}
+    if retriage:
+        allowed_need_states |= {
+            PlanningNeedState.ACCEPTED,
+            PlanningNeedState.REJECTED,
+            PlanningNeedState.MERGED,
+        }
+    if need.state not in allowed_need_states:
         raise ValidationError(gettext("Only submitted needs can be screened."))
     allowed = {
         PlanningNeedState.RETURNED,
@@ -2226,6 +2244,11 @@ def triage_need(
     }
     if outcome not in allowed:
         raise ValidationError(gettext("Invalid triage result."))
+    leaving_accepted = need.state == PlanningNeedState.ACCEPTED and outcome != PlanningNeedState.ACCEPTED
+    if leaving_accepted and need.merged_needs.exists():
+        raise ValidationError(
+            gettext("The need cannot leave accepted status while other needs are merged into it.")
+        )
     if outcome == PlanningNeedState.ACCEPTED:
         source_revision_ids = _validate_current_guiding_documents(need.campaign.foundation)
         alignments = need.institutional_alignments.select_related("institutional_objective_version")
@@ -2249,6 +2272,10 @@ def triage_need(
             raise ValidationError(gettext("The need for destiny must be accepted."))
     elif merged_into is not None:
         raise ValidationError(gettext("The need for destination only applies to the merger."))
+    if leaving_accepted and need.rank_override_reason == AUTOMATIC_RANK_REASON:
+        # The rank was only a placeholder from consolidation; the next one recomputes it.
+        need.manual_rank = None
+        need.rank_override_reason = ""
     need.state = outcome
     need.decision_reason = reason
     need.merged_into = merged_into
@@ -2261,9 +2288,16 @@ def triage_need(
             "merged_into",
             "decided_by",
             "decided_at",
+            "manual_rank",
+            "rank_override_reason",
             "updated_at",
         ]
     )
+    if need.campaign.state == PlanningNeedCampaignState.CONSOLIDATED:
+        # Re-triaging after a re-consolidation invalidates the automatic ranks; force
+        # consolidation to be redone before the inventory can be resubmitted.
+        need.campaign.state = PlanningNeedCampaignState.CLOSED
+        need.campaign.save(update_fields=["state", "updated_at"])
     notify(
         need.requester,
         key=f"planning-need-triage:{need.pk}:{need.decided_at.isoformat()}",

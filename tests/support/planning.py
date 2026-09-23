@@ -253,6 +253,7 @@ def _approved_foundation(
     unit,
     *,
     institutional_objective_count: int = 1,
+    decision_outcome: str = PlanningDecisionOutcome.APPROVED,
 ):
     today = timezone.localdate()
     foundation = PlanningFoundationRevision.objects.create(
@@ -343,10 +344,13 @@ def _approved_foundation(
     score_need(need, manager, {criterion.code: (5, "Impacto institucional elevado.")})
     consolidate_need_campaign(campaign, manager)
     submit_inventory(foundation, manager, approver)
-    decide_inventory(foundation, approver, **_decision("ATA-INVENTARIO"))
+    decide_inventory(foundation, approver, **{**_decision("ATA-INVENTARIO"), "outcome": decision_outcome})
     foundation.refresh_from_db()
     need.refresh_from_db()
-    assert foundation.state == PlanningFoundationState.READY
+    if decision_outcome == PlanningDecisionOutcome.APPROVED:
+        assert foundation.state == PlanningFoundationState.READY
+    else:
+        assert foundation.state == PlanningFoundationState.INVENTORY_RETURNED
     return foundation, need
 
 
