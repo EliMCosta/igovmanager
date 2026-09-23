@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 06:26-0300\n"
+"POT-Creation-Date: 2026-09-23 07:36-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -15534,6 +15534,14 @@ msgstr ""
 msgid "Urgent authorization requires commitment in draft."
 msgstr "La autorización urgente requiere compromiso en el proyecto."
 
+#, python-brace-format
+msgid "Urgent authorization requested: {value0}"
+msgstr "Autorización urgente solicitada: {value0}"
+
+#, python-brace-format
+msgid "Deadline {value0}."
+msgstr "Fecha límite {value0}."
+
 msgid "The authorization has already been deliberate."
 msgstr "La autorización ya ha sido deliberada."
 
@@ -15565,8 +15573,22 @@ msgstr "Registrar el destino del desvío de la acción {value0}."
 msgid "Record the destination of the unsatisfactory results of {value0}."
 msgstr "Recordar el destino de los resultados insatisfactorios de {value0}."
 
+#, python-brace-format
+msgid "Correction or improvement: {value0}"
+msgstr "Corrección o mejora: {value0}"
+
 msgid "The verification requires approved deliberation of the monitoring."
 msgstr "La verificación requiere una deliberación aprobada de la vigilancia."
+
+msgid "Verification requires an independent reviewer and evidence."
+msgstr "La verificación requiere un evaluador independiente y evidencia."
+
+msgid "Complete the linked task before verifying the improvement."
+msgstr "Complete la tarea vinculada antes de verificar la mejora."
+
+#, python-brace-format
+msgid "Urgent authorization expired: {value0}"
+msgstr "Autorización urgente vencida: {value0}"
 
 #, python-brace-format
 msgid "Planning regularization: {value0}"
@@ -16256,10 +16278,6 @@ msgstr "Hito de planificación vencido: {value0}"
 #, python-brace-format
 msgid "Follow-up to close: {value0}"
 msgstr "Seguimiento de la clausura: {value0}"
-
-#, python-brace-format
-msgid "Deadline {value0}."
-msgstr "Fecha límite {value0}."
 
 #, python-brace-format
 msgid "Next annual review: {value0}"
@@ -17441,9 +17459,6 @@ msgstr "El contexto del cambio se modificó; obtenga una nueva autorización."
 
 msgid "The authorizing policy is no longer valid."
 msgstr "La política que fundamentó la autorización ya no está vigente."
-
-msgid "Verification requires an independent reviewer and evidence."
-msgstr "La verificación requiere un evaluador independiente y evidencia."
 
 msgid "This review is already complete."
 msgstr "Esta evaluación ya está completa."
