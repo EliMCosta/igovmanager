@@ -1343,6 +1343,17 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         gettext("Request for a decided change."),
         {"change": str(change.pk), "state": change.state, "justification": justification},
     )
+    from django.urls import reverse
+
+    from .services import _notify
+
+    _notify(
+        change.created_by,
+        key=f"work:change:{change.pk}:decided",
+        title=gettext_lazy("Request for a decided change."),
+        message=f"{change.title}: {change.get_state_display()}",
+        link=reverse("management:project-workspace", args=[change.project_id, "changes"]),
+    )
     return change
 
 

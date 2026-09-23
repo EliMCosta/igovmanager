@@ -12,6 +12,7 @@ from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 
 from .models import (
+    PROJECT_TRANSITIONS,
     ExecutiveReport,
     ManagementMembership,
     ManagementPortfolio,
@@ -141,6 +142,13 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
             "code": values.get("code", "").strip()
             or f"{'PRG' if kind == 'program' else 'PTF'}-{instance.pk.hex[:12].upper()}",
         }
+    if (
+        "status" in values
+        and not instance._state.adding
+        and values["status"] != instance.status
+        and values["status"] not in PROJECT_TRANSITIONS.get(instance.status, set())
+    ):
+        raise ValidationError(gettext("Invalid project transition."))
     for name, value in values.items():
         setattr(instance, name, value)
     if not instance.manager.is_active or not has_action_capability(

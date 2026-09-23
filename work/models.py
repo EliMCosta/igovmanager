@@ -86,6 +86,17 @@ class TaskKind(models.TextChoices):
 TERMINAL_TASK_STATUSES = {TaskStatus.DONE, TaskStatus.CANCELLED}
 TERMINAL_PROJECT_STATUSES = {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}
 
+# Allowed status transitions for Project/Program/ManagementPortfolio records. COMPLETED -> ACTIVE is
+# a justified reopen (requires justification, audited as any other transition) rather than a normal
+# forward move.
+PROJECT_TRANSITIONS = {
+    ProjectStatus.PLANNED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
+    ProjectStatus.ACTIVE: {ProjectStatus.PAUSED, ProjectStatus.COMPLETED, ProjectStatus.CANCELLED},
+    ProjectStatus.PAUSED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
+    ProjectStatus.COMPLETED: {ProjectStatus.ACTIVE},
+    ProjectStatus.CANCELLED: set(),
+}
+
 
 def _scope_assignments(user, unit_id):
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)

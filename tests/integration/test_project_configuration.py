@@ -344,7 +344,7 @@ def test_add_person_returns_to_settings(setup_project, client, user_factory, val
         ("PLANNED", ["activate", "cancel"]),
         ("ACTIVE", ["pause", "complete", "cancel"]),
         ("PAUSED", ["activate", "cancel"]),
-        ("COMPLETED", []),
+        ("COMPLETED", ["activate"]),
         ("CANCELLED", []),
     ],
 )

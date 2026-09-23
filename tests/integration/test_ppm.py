@@ -347,7 +347,7 @@ def test_api_services_and_no_delete(ppm, client):
     assert client.get(url + "executive-summary/").json()["summary"]["projects"] == 1
     assert client.get("/api/v1/portfolio/consolidated-management/gantt/").status_code == 200
     assert client.delete(url).status_code == 405
-    response = client.patch(url, {"status": "COMPLETED"}, content_type="application/json")
+    response = client.patch(url, {"status": "ACTIVE"}, content_type="application/json")
     assert response.status_code == 200, response.content
     assert client.get("/api/v1/portfolio/consolidated-management/", {"start": "invalid"}).status_code == 400
 
@@ -546,6 +546,17 @@ def test_group_defaults_and_automatic_code(ppm, client):
     assert group.manager == actor
     response = client.post(url, {**values, "manager": actor.pk, "objective": "Objetivo", "status": "PLANNED"})
     assert response.status_code == 302, response.context["form"].errors
+
+
+def test_save_group_refuses_invalid_status_transition(ppm):
+    actor, _, program, portfolio, _, _ = ppm
+    assert program.status == "PLANNED"
+    with pytest.raises(ValidationError):
+        save_group(actor=actor, kind="program", instance=program, values={"status": "COMPLETED"})
+    program.refresh_from_db()
+    assert program.status == "PLANNED"
+    updated = save_group(actor=actor, kind="portfolio", instance=portfolio, values={"status": "ACTIVE"})
+    assert updated.status == "ACTIVE"
 
 
 def test_context_creation_prefills_and_links_atomically(ppm, client, user_factory):

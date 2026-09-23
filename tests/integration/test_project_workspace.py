@@ -649,6 +649,88 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
         decide_change(actor=actor, change=change, approve=False, justification="Rejeitado")
 
 
+def test_change_decision_notifies_requester(project_setup):
+    from core.models import Notification
+
+    actor, project = project_setup
+    change = save_resource(
+        actor=actor,
+        project=project,
+        kind="changes",
+        values={
+            "title": "Ajustar escopo",
+            "justification": "Necessidade",
+            "scope_impact": "Pequeno",
+            "schedule_impact": "Nenhum",
+            "cost_impact": "Nenhum",
+            "proposed_scope": "Escopo revisto",
+        },
+    )
+    decide_change(actor=actor, change=change, approve=False, justification="Sem orçamento")
+    assert Notification.objects.filter(
+        recipient=actor, dedup_key=f"work:change:{change.pk}:decided"
+    ).exists()
+
+
+def test_project_reopen_requires_justification(project_setup):
+    actor, project = project_setup
+    project = transition_project(actor=actor, project=project, target_status="COMPLETED")
+    with pytest.raises(ValidationError):
+        transition_project(actor=actor, project=project, target_status="ACTIVE")
+    project.refresh_from_db()
+    assert project.status == "COMPLETED"
+    project = transition_project(
+        actor=actor, project=project, target_status="ACTIVE", justification="Retomada por nova demanda"
+    )
+    assert project.status == "ACTIVE"
+
+
+def test_completing_project_rejects_pending_changes_and_notifies(project_setup):
+    from core.models import Notification
+
+    actor, project = project_setup
+    change = save_resource(
+        actor=actor,
+        project=project,
+        kind="changes",
+        values={
+            "title": "Ampliar escopo",
+            "justification": "Necessidade",
+            "scope_impact": "Médio",
+            "schedule_impact": "Nenhum",
+            "cost_impact": "Nenhum",
+            "proposed_scope": "Escopo ampliado",
+        },
+    )
+    transition_project(actor=actor, project=project, target_status="COMPLETED")
+    change.refresh_from_db()
+    assert change.state == "REJECTED"
+    assert change.decided_by_id == actor.pk
+    assert "completed" in change.decision_note.lower()
+    assert Notification.objects.filter(
+        recipient=actor, dedup_key=f"work:change:{change.pk}:decided"
+    ).exists()
+
+
+def test_project_change_rejects_effective_end_before_start(project_setup):
+    actor, project = project_setup
+    with pytest.raises(ValidationError):
+        save_resource(
+            actor=actor,
+            project=project,
+            kind="changes",
+            values={
+                "title": "Prazo inválido",
+                "justification": "Teste",
+                "scope_impact": "Nenhum",
+                "schedule_impact": "Atraso",
+                "cost_impact": "Nenhum",
+                "planned_start": project.planned_end,
+                "planned_end": project.planned_start,
+            },
+        )
+
+
 @pytest.mark.parametrize("tab", ["work", "kanban", "gantt", "okrs", "team", "history", "management"])
 def test_workspace_pages_and_api(project_setup, client, tab):
     actor, project = project_setup

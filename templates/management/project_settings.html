@@ -36,7 +36,7 @@
   {% endmodule_link %}{% endif %}
   {% include "management/_project_team.html" %}
 </section>
-  {% if can_execute_project and project.status != 'COMPLETED' and project.status != 'CANCELLED' %}
+  {% if can_execute_project and project.status != 'CANCELLED' %}
   <section class="panel project-transitions">
     <div class="panel-heading"><h2>{% translate "Change situation" %}</h2><span class="project-transition-status">{% translate "Current situation:" %} <strong>{{ project.get_status_display }}</strong></span></div>
     <div class="project-transition-actions" data-action-menu-scope>
@@ -62,6 +62,19 @@
         <button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Can you confirm the completion of the project? This action closes the project and cannot be undone." %}">{% translate "Conclude project" %}</button>
       </form>{% endmodule_link %}
       {% endif %}
+      {% if project.status == 'COMPLETED' %}
+      <details class="workflow-action" name="project-transition" data-secondary-action>
+        <summary class="ui-button ui-button-secondary">{% translate "Reopen Project" %}</summary>
+        {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'activate' %}" class="workflow-popover">
+          {% csrf_token %}
+          <p class="text-sm text-muted">{% translate "Reopening returns the project to active status." %}</p>
+          <label class="ui-label" for="project-reopen-reason">{% translate "Reason for reopening (required)" %}</label>
+          <textarea class="ui-input mb-4" id="project-reopen-reason" name="justification" rows="3" required></textarea>
+          <button class="ui-button ui-button-primary" type="submit">{% translate "Confirm reopening" %}</button>
+        </form>{% endmodule_link %}
+      </details>
+      {% endif %}
+      {% if project.status != 'COMPLETED' %}
       <details class="workflow-action" name="project-transition" data-secondary-action data-destructive>
         <summary class="ui-button ui-button-destructive">{% translate "Cancel Project" %}</summary>
         {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'cancel' %}" class="workflow-popover">
@@ -72,6 +85,7 @@
           <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% translate "Confirm cancellation" %}</button>
         </form>{% endmodule_link %}
       </details>
+      {% endif %}
     </div>
   </section>
   {% endif %}

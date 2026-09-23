@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 17:18-0300\n"
+"POT-Creation-Date: 2026-09-23 17:42-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -26989,6 +26989,18 @@ msgstr ""
 msgid "Conclude project"
 msgstr "Concluir projeto"
 
+msgid "Reopen Project"
+msgstr "Reabrir projeto"
+
+msgid "Reopening returns the project to active status."
+msgstr "A reabertura retorna o projeto para a situação ativa."
+
+msgid "Reason for reopening (required)"
+msgstr "Motivo da reabertura (obrigatório)"
+
+msgid "Confirm reopening"
+msgstr "Confirmar reabertura"
+
 msgid "Cancel Project"
 msgstr "Cancelar projeto"
 
@@ -29431,6 +29443,9 @@ msgstr "O código do agrupamento é imutável."
 msgid "Select the unit responsible for the registration."
 msgstr "Selecione a unidade responsável pelo registro."
 
+msgid "Invalid project transition."
+msgstr "Transição de projeto inválida."
+
 msgid "The person responsible must be active and have reading in this scope."
 msgstr "O responsável deve estar ativo e ter leitura neste escopo."
 
@@ -30586,14 +30601,14 @@ msgstr "Registre o aceite e as lições aprendidas no termo de encerramento."
 msgid "Close the active OKR cycles before completing the project."
 msgstr "Encerre os ciclos OKR ativos antes de concluir o projeto."
 
-msgid "Invalid project transition."
-msgstr "Transição de projeto inválida."
-
 msgid "Please state the justification for this transition."
 msgstr "Informe a justificativa para esta transição."
 
 msgid "Close all tasks before closing the project."
 msgstr "Encerre todas as tarefas antes de encerrar o projeto."
+
+msgid "Rejected automatically: the project was completed."
+msgstr "Rejeitada automaticamente: o projeto foi concluído."
 
 #, python-brace-format
 msgid "Situation changed from {value0} to {value1}."

@@ -25,6 +25,7 @@ from core.permissions import action_capability_candidates, has_action_capability
 
 from .adapters import SourceTaskSpec, apply_source_assignment
 from .models import (
+    PROJECT_TRANSITIONS,
     TERMINAL_PROJECT_STATUSES,
     TERMINAL_TASK_STATUSES,
     Project,
@@ -475,20 +476,12 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
             raise ValidationError(gettext("Register the accepted and lessons learned at the closing term."))
         if project.okr_cycles.filter(state="ACTIVE").exists():
             raise ValidationError(gettext("Close the active OKR cycles before completing the project."))
-    transitions = {
-        ProjectStatus.PLANNED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
-        ProjectStatus.ACTIVE: {
-            ProjectStatus.PAUSED,
-            ProjectStatus.COMPLETED,
-            ProjectStatus.CANCELLED,
-        },
-        ProjectStatus.PAUSED: {ProjectStatus.ACTIVE, ProjectStatus.CANCELLED},
-        ProjectStatus.COMPLETED: set(),
-        ProjectStatus.CANCELLED: set(),
-    }
-    if target_status not in transitions[project.status]:
+    reopening = project.status == ProjectStatus.COMPLETED and target_status == ProjectStatus.ACTIVE
+    if target_status not in PROJECT_TRANSITIONS.get(project.status, set()):
         raise ValidationError(gettext("Invalid project transition."))
-    if target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} and not justification.strip():
+    if (
+        target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} or reopening
+    ) and not justification.strip():
         raise ValidationError(gettext("Please state the justification for this transition."))
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
@@ -513,6 +506,27 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
     project.updated_by = actor
     project.full_clean()
     project.save()
+    if target_status == ProjectStatus.COMPLETED:
+        for change in project.change_requests.select_for_update().filter(state="PENDING"):
+            change.state = "REJECTED"
+            change.decision_note = gettext("Rejected automatically: the project was completed.")
+            change.decided_by = actor
+            change.decided_at = timezone.now()
+            change.save()
+            _project_activity(
+                project,
+                actor,
+                "CHANGE_DECIDED",
+                gettext("Request for a decided change."),
+                metadata={"change": str(change.pk), "state": change.state, "justification": change.decision_note},
+            )
+            _notify(
+                change.created_by,
+                key=f"work:change:{change.pk}:decided",
+                title=gettext_lazy("Request for a decided change."),
+                message=f"{change.title}: {change.get_state_display()}",
+                link=reverse("management:project-workspace", args=[project.pk, "changes"]),
+            )
     _project_activity(
         project,
         actor,
