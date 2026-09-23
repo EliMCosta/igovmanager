@@ -362,6 +362,57 @@ def test_create_improvement_falls_back_without_task_when_actor_lacks_task_rights
     assert approver.notifications.filter(dedup_key=f"planning-improvement:{improvement.pk}").exists()
 
 
+def test_create_improvement_rejects_an_explicit_task_outside_cycle_scope(unit, other_unit, user_factory):
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+    from tests.support.planning_workspace import _grant_work_management
+    from work.services import create_task
+
+    # Same non-institutional cycle shape as the auto-create regression above, built from
+    # scratch because it must cover `unit` and stay a SELECTED_UNITS scope throughout.
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    _grant_work_management(manager)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit, suffix="PICKED")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, indicator = _strategic_content(revision, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    # A picked task whose unit is outside the cycle's covered units (`other_unit`, not `unit`).
+    picked_task = create_task(
+        actor=manager, title="Tarefa fora do escopo", assignee=approver, unit=other_unit
+    )
+    due_date = timezone.localdate() + timedelta(days=10)
+
+    with pytest.raises(ValidationError, match="fora da abrangência"):
+        pdca.create_improvement(
+            actor=manager,
+            review=review,
+            description="Corrigir configuração e testar",
+            owner=approver,
+            due_date=due_date,
+            task=picked_task,
+        )
+
+    assert not m.PlanningImprovement.objects.filter(review=review).exists()
+
+
 def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, catalog_factory):
     from work.models import TaskStatus
     from work.services import transition_task
