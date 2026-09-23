@@ -6979,7 +6979,7 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         if self.state == MeasurementState.APPROVED and "weighted_attainment" in self.evidence_snapshot:
             frozen = self.evidence_snapshot["weighted_attainment"]
             return Decimal(frozen) if frozen is not None else None
-        active_indicators = list(PerformanceIndicator.objects.filter(contract_id=self.contract_id, active=True))
+        active_indicators = [item for item in self.contract.indicators.all() if item.active]
         total_weight = sum((item.weight for item in active_indicators), Decimal("0"))
         if not total_weight:
             return None

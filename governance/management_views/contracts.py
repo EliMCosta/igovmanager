@@ -261,15 +261,14 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     performance_reviews = list(
         visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(contract=contract)
-            .select_related(
+            # The related manager reuses the prefetched contract (weighted_attainment reads its indicators).
+            contract.performance_reviews.select_related(
                 "prepared_by",
                 "reviewer",
                 "submitted_by",
                 "returned_by",
                 "approved_by",
-            )
-            .prefetch_related("measurements"),
+            ).prefetch_related("measurements"),
             request.user,
             {str(contract.unit_id)},
         )
