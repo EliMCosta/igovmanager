@@ -135,7 +135,7 @@ def _reset_reviews(cycle):
         finish_task(revision)
         notify(
             revision.submitted_by,
-            key=f"bpm-model-reset:{revision.pk}:{revision.submitted_by_id}",
+            key=f"bpm-model-reset:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
             title=_("Process model review reset"),
             message=_("The cycle changed; resubmit this model for review."),
             link=reverse("management:bpm-model", args=[revision.pk]),
@@ -801,7 +801,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         ):
             notify(
                 candidate,
-                key=f"bpm-model-submitted:{revision.pk}:{candidate.pk}",
+                key=f"bpm-model-submitted:{revision.pk}:{revision.version}:{candidate.pk}",
                 title=_("Process model pending review"),
                 message=revision.title,
                 link=reverse("management:bpm-model", args=[revision.pk]),
@@ -817,7 +817,7 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         finish_task(revision)
         notify(
             revision.submitted_by,
-            key=f"bpm-model-{operation}:{revision.pk}:{revision.submitted_by_id}",
+            key=f"bpm-model-{operation}:{revision.pk}:{revision.version}:{revision.submitted_by_id}",
             title=_("Process model approved") if operation == "approve" else _("Process model returned"),
             message=evidence,
             link=reverse("management:bpm-model", args=[revision.pk]),
