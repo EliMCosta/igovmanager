@@ -79,9 +79,7 @@ from governance.services.review_support import notify
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
-from tests.support.planning_workspace import planning_case as _planning_case
-
-planning_case = _planning_case
+from tests.support.planning_workspace import planning_case as planning_case
 
 
 @pytest.mark.django_db
@@ -468,7 +466,7 @@ def test_measurement_can_be_reassigned_returned_resubmitted_and_is_fully_audited
 
 
 @pytest.mark.django_db
-def test_plan_revision_recorder_is_reassigned_within_the_appraisal_body(planning_case, user_factory):
+def test_plan_revision_recorder_is_reassigned_within_the_appraisal_body(planning_case, user_factory):  # noqa: F811
     from governance.models import GovernanceBody, PlanningCycle
     from governance.services.planning import reassign_decision_recorder, submit_plan_revision
 

@@ -15972,7 +15972,9 @@ msgid "Period from {value0} to {value1}."
 msgstr "Período de {value0} a {value1}."
 
 msgid "Only records in deliberation can have their decision recorder replaced."
-msgstr "Somente registros em deliberação podem ter o registrador da decisão substituído."
+msgstr ""
+"Somente registros em deliberação podem ter o registrador da decisão "
+"substituído."
 
 msgid "The report is not in deliberation."
 msgstr "O relatório não está em deliberação."
