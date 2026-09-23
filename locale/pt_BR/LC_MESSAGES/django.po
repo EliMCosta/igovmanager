@@ -10508,7 +10508,7 @@ msgstr "Sem data"
 msgid "No renewal"
 msgstr "Sem renovação"
 
-msgid "Contraction procedure"
+msgid "Procurement process"
 msgstr "Processo de contratação"
 
 msgid "Current value"
@@ -10594,9 +10594,6 @@ msgstr "Pagamento"
 
 msgid "Adjustment"
 msgstr "Ajuste"
-
-msgid "Financial year"
-msgstr "Exercício"
 
 msgid "Financial entries"
 msgstr "Lançamentos financeiros"
@@ -10847,12 +10844,6 @@ msgstr "Inventário devolvido"
 msgid "Approved basis"
 msgstr "Base aprovada"
 
-msgid "Organisational strategies"
-msgstr "Estratégias organizacionais"
-
-msgid "Organisation and capacity of ICT"
-msgstr "Organização e capacidade da TIC"
-
 msgid "Preparation hash"
 msgstr "Haxixe de preparação"
 
@@ -10915,9 +10906,6 @@ msgstr "Documento de referência do planejamento"
 
 msgid "Planning reference documents"
 msgstr "Documentos de referência do planejamento"
-
-msgid "Review of the organisational document"
-msgstr "Revisão do documento organizacional"
 
 msgid "Planning guiding document"
 msgstr "Documento direcionador do planejamento"
@@ -11739,9 +11727,6 @@ msgstr "Valores"
 msgid "Published on"
 msgstr "Publicado em"
 
-msgid "SCF catalogue version"
-msgstr "Versão do catálogo SCF"
-
 msgid "Source sha256"
 msgstr "Fonte sha256"
 
@@ -12266,15 +12251,6 @@ msgstr "Sucesso"
 
 msgid "Partial"
 msgstr "Parcial"
-
-msgid "Responsible for the financial year"
-msgstr "Responsável pelo exercício"
-
-msgid "Found"
-msgstr "Achado"
-
-msgid "Time limit for shares"
-msgstr "Prazo das ações"
 
 msgid "Continuity exercise"
 msgstr "Exercício de continuidade"
@@ -17763,9 +17739,6 @@ msgstr "Responsável pela projeção operacional"
 msgid "Supplier tax country"
 msgstr "País de tributação do fornecedor"
 
-msgid "Synchronisation interval (minutes)"
-msgstr "Intervalo de sincronização (minutos)"
-
 msgid "Access token"
 msgstr "Token de acesso"
 
@@ -23035,9 +23008,6 @@ msgstr "Saldo disponível"
 
 msgid "Subject matter and proceedings"
 msgstr "Objeto e processos"
-
-msgid "Procurement process"
-msgstr "Processo de contratação"
 
 msgid "Renewal initiated"
 msgstr "Renovação iniciada"

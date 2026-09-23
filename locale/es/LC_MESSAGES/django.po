@@ -10660,8 +10660,8 @@ msgstr "No hay fecha"
 msgid "No renewal"
 msgstr "No hay renovación"
 
-msgid "Contraction procedure"
-msgstr "Procedimiento de contracciones"
+msgid "Procurement process"
+msgstr "Proceso de contratación"
 
 msgid "Current value"
 msgstr "Valor actual"
@@ -10746,9 +10746,6 @@ msgstr "Pago"
 
 msgid "Adjustment"
 msgstr "Ajuste"
-
-msgid "Financial year"
-msgstr "Ejercicio económico"
 
 msgid "Financial entries"
 msgstr "Registros financieros"
@@ -11003,12 +11000,6 @@ msgstr "Inventario devuelto"
 msgid "Approved basis"
 msgstr "Bases aprobadas"
 
-msgid "Organisational strategies"
-msgstr "Estrategias de organización"
-
-msgid "Organisation and capacity of ICT"
-msgstr "Organización y capacidad de las TIC"
-
 msgid "Preparation hash"
 msgstr "Hah de preparación"
 
@@ -11071,9 +11062,6 @@ msgstr "Documento de referencia sobre planificación"
 
 msgid "Planning reference documents"
 msgstr "Documentos de referencia sobre planificación"
-
-msgid "Review of the organisational document"
-msgstr "Examen del documento organizativo"
 
 msgid "Planning guiding document"
 msgstr "Documento de orientación para la planificación"
@@ -11900,9 +11888,6 @@ msgstr "Valores"
 msgid "Published on"
 msgstr "Publicado el"
 
-msgid "SCF catalogue version"
-msgstr "Versión del catálogo SCF"
-
 msgid "Source sha256"
 msgstr "Fuente sha256"
 
@@ -12435,15 +12420,6 @@ msgstr "Éxito"
 
 msgid "Partial"
 msgstr "Parcial"
-
-msgid "Responsible for the financial year"
-msgstr "Responsable del ejercicio"
-
-msgid "Found"
-msgstr "Encontrado"
-
-msgid "Time limit for shares"
-msgstr "Plazo límite para las acciones"
 
 msgid "Continuity exercise"
 msgstr "Ejercicio de continuidad"
@@ -18019,9 +17995,6 @@ msgstr "Responsable de la proyección operativa"
 msgid "Supplier tax country"
 msgstr "País fiscal de proveedores"
 
-msgid "Synchronisation interval (minutes)"
-msgstr "Intervalo de sincronización (minutos)"
-
 msgid "Access token"
 msgstr "Acceso a la ficha"
 
@@ -23307,9 +23280,6 @@ msgstr "Saldo disponible"
 
 msgid "Subject matter and proceedings"
 msgstr "Asunto: asuntos y procedimientos"
-
-msgid "Procurement process"
-msgstr "Proceso de contratación"
 
 msgid "Renewal initiated"
 msgstr "Renovación iniciada"

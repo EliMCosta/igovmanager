@@ -63,7 +63,7 @@ class GLPIConnection(TimeStampedUUIDModel):
     sync_interval_minutes = models.PositiveSmallIntegerField(
         default=15,
         validators=[MinValueValidator(1)],
-        verbose_name=gettext_lazy("Synchronisation interval (minutes)"),
+        verbose_name=gettext_lazy("Synchronization interval (minutes)"),
     )
     app_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("Application token"))
     user_token = EncryptedTextField(max_length=255, blank=True, verbose_name=gettext_lazy("User Token"))

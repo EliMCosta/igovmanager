@@ -763,7 +763,7 @@ class Contract(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Phase"),
     )
     procurement_process = models.CharField(
-        max_length=80, blank=True, verbose_name=gettext_lazy("Contraction procedure")
+        max_length=80, blank=True, verbose_name=gettext_lazy("Procurement process")
     )
     payment_process = models.CharField(
         max_length=80, blank=True, verbose_name=gettext_lazy("Payment procedure")
@@ -1038,7 +1038,7 @@ class FinancialEntry(TimeStampedUUIDModel):
     reference = models.CharField(max_length=100, verbose_name=gettext_lazy("Reference"))
     occurred_on = models.DateField(verbose_name=gettext_lazy("Date of occurrence"))
     amount = MoneyField(max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Amount"))
-    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
     process_reference = models.CharField(
         max_length=100, blank=True, verbose_name=gettext_lazy("Case reference")
     )
@@ -1875,7 +1875,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Status"),
     )
     methodology = models.TextField(verbose_name=gettext_lazy("Methodology"))
-    organizational_strategies = models.TextField(verbose_name=gettext_lazy("Organisational strategies"))
+    organizational_strategies = models.TextField(verbose_name=gettext_lazy("Organizational strategies"))
     work_plan = models.TextField(verbose_name=gettext_lazy("Work plan"))
     preparation_visibility = models.CharField(
         max_length=12,
@@ -1889,7 +1889,7 @@ class PlanningFoundationRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         blank=True, verbose_name=gettext_lazy("Results of the previous plan")
     )
     ict_organization = models.TextField(
-        blank=True, verbose_name=gettext_lazy("Organisation and capacity of ICT")
+        blank=True, verbose_name=gettext_lazy("Organization and capacity of ICT")
     )
     execution_capacity = models.TextField(blank=True, verbose_name=gettext_lazy("Execution capacity"))
     diagnosis_visibility = models.CharField(
@@ -2113,7 +2113,7 @@ class PlanningGuidingDocument(PlanningFoundationContent):
         "GuidingDocumentRevision",
         on_delete=models.PROTECT,
         related_name="planning_sources",
-        verbose_name=gettext_lazy("Review of the organisational document"),
+        verbose_name=gettext_lazy("Review of the organizational document"),
     )
 
     class Meta(PlanningFoundationContent.Meta):
@@ -3926,7 +3926,7 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
         related_name="budget_items",
         verbose_name=gettext_lazy("Plan action"),
     )
-    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
     category = models.CharField(max_length=120, verbose_name=gettext_lazy("Category"))
     funding_source = models.CharField(
         max_length=120, blank=True, verbose_name=gettext_lazy("Source of resources")
@@ -5120,7 +5120,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         null=True,
         blank=True,
         related_name="guiding_document_revisions",
-        verbose_name=gettext_lazy("SCF catalogue version"),
+        verbose_name=gettext_lazy("SCF catalog version"),
     )
     controls = models.ManyToManyField(
         "compliance.SCFControl",
@@ -5354,7 +5354,7 @@ class InstitutionalTheme(TimeStampedUUIDModel):
         GuidingDocumentRevision,
         on_delete=models.CASCADE,
         related_name="institutional_themes",
-        verbose_name=gettext_lazy("Review of the organisational document"),
+        verbose_name=gettext_lazy("Review of the organizational document"),
     )
     code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
@@ -5481,7 +5481,7 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         GuidingDocumentRevision,
         on_delete=models.CASCADE,
         related_name="institutional_objective_versions",
-        verbose_name=gettext_lazy("Review of the organisational document"),
+        verbose_name=gettext_lazy("Review of the organizational document"),
     )
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     description = models.TextField(verbose_name=gettext_lazy("Description"))
@@ -5595,7 +5595,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         related_name="institutional_targets",
         verbose_name=gettext_lazy("Plan indicator"),
     )
-    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Financial year"))
+    fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
     target_value = models.DecimalField(
         max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Target value")
     )
@@ -7584,7 +7584,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="led_continuity_exercises",
-        verbose_name=gettext_lazy("Responsible for the financial year"),
+        verbose_name=gettext_lazy("Exercise lead"),
     )
     outcome = models.CharField(
         max_length=12,
@@ -7608,9 +7608,9 @@ class ContinuityExercise(TimeStampedUUIDModel):
         validators=[MinValueValidator(Decimal("0"))],
         verbose_name=gettext_lazy("RPO achieved (hours)"),
     )
-    findings = models.TextField(blank=True, verbose_name=gettext_lazy("Found"))
+    findings = models.TextField(blank=True, verbose_name=gettext_lazy("Findings"))
     corrective_actions = models.TextField(blank=True, verbose_name=gettext_lazy("Remedial actions"))
-    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for shares"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for actions"))
     closed_at = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Closing date"))
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -7725,9 +7725,9 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         validators=[MinValueValidator(1), MaxValueValidator(5)],
         verbose_name=gettext_lazy("Compliance (1–5)"),
     )
-    findings = models.TextField(verbose_name=gettext_lazy("Found"))
+    findings = models.TextField(verbose_name=gettext_lazy("Findings"))
     action_plan = models.TextField(blank=True, verbose_name=gettext_lazy("Improvement plan"))
-    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for shares"))
+    action_due = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Time limit for actions"))
     state = models.CharField(
         max_length=12,
         choices=EvaluationState.choices,
