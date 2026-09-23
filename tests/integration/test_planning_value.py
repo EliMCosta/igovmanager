@@ -134,6 +134,38 @@ def test_result_requires_approved_relevant_measurement_and_accountable_owner(pla
         review.delete()
 
 
+def test_verify_demand_gives_owner_a_task_due_at_latest_review(planning_case):
+    from work.models import Task
+
+    actor, _, _, _, need, revision, action = planning_case
+    item = demand(actor, need.unit)
+    m.PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=item)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    item.state = "VERIFY"
+    item.save()
+    task = Task.objects.get(source_type="governance", source_object_id=str(item.pk))
+    assert task.assignee_id == actor.pk
+    assert task.due_date is None
+
+    commitment = action.goal.indicator_commitments.get()
+    measurement = m.IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=revision.start_date,
+        period_end=revision.start_date + timedelta(days=10),
+        actual_value=commitment.target_value,
+        measured_by=actor,
+        notes="Partial evidence",
+        evidence_url="https://example.test/evidence",
+    )
+    m.IndicatorMeasurement.objects.filter(pk=measurement.pk).update(state="APPROVED")
+    next_review = timezone.localdate() + timedelta(days=30)
+    value.review_result(actor, item, measurement, "PARTIAL", "Progress but incomplete", next_review)
+    item.refresh_from_db()
+    assert item.state == "VERIFY"
+    task.refresh_from_db()
+    assert task.due_date == next_review
+
+
 def test_procurement_does_not_claim_readiness_without_artifacts(planning_case):
     actor, _, _, _, original, _, _ = planning_case
     item = demand(actor, original.unit)

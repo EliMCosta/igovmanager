@@ -107,6 +107,10 @@ class ResponsibilitySourceAdapter:
                 or need.requester_id == user.pk
                 or can_view_cycle(user, need.campaign.foundation.cycle, restricted=True)
             )
+        if task.source_snapshot.get("model_label", "").casefold() == "governance.planningdemand":
+            from governance.services.planning_value import visible_demands
+
+            return visible_demands(user).filter(pk=task.source_object_id).exists()
         return True
 
     def apply_assignment(self, *, task, assignee, actor) -> None:

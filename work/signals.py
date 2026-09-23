@@ -41,6 +41,7 @@ RESPONSIBILITY_SOURCE_MODELS = {
     "governance.ictplanrevision",
     "governance.planningmonitoringperiod",
     "governance.planningneed",
+    "governance.planningdemand",
     "governance.publication",
     "compliance.controlassessment",
     "compliance.compliancefinding",

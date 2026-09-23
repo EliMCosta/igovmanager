@@ -62,6 +62,7 @@ from governance.models import (
     ObjectiveStatus,
     ObligationStatus,
     PerformanceIndicator,
+    PlanningDemand,
     PlanningFoundationRevision,
     PlanningFoundationState,
     PlanningMonitoringPeriod,
@@ -988,6 +989,25 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs&foundation={item.campaign.foundation_id}#need-{item.pk}",
             group="execute",
             urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
+        )
+
+    demands = PlanningDemand.objects.filter(owner=user, state="VERIFY").select_related("unit")
+    if selected_unit is not None:
+        demands = demands.filter(unit_scope_query(selected_unit, "unit"))
+    for item in demands:
+        latest_review = item.result_reviews.first()
+        append(
+            source=item,
+            assignment_field="owner",
+            identity=f"planning-demand:{item.pk}",
+            domain="planejamento",
+            title=item.title,
+            unit=item.unit,
+            state=item.get_state_display(),
+            url=reverse("management:planning-value-detail", args=["needs", item.pk]),
+            group="execute",
+            urgency=2,
+            due_date=latest_review.next_review if latest_review else None,
         )
 
     from governance.services.publication import publication_unit_ids
