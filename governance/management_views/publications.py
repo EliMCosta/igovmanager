@@ -38,8 +38,6 @@ from governance.models import (
     ICTPlan,
     InstitutionalPage,
     ITProcess,
-    MeasurementState,
-    PerformanceIndicator,
     PlanningArtifact,
     PlanningArtifactKind,
     Publication,
@@ -142,7 +140,6 @@ RESOURCE_MODELS = {
     PublicationResource.CONTRACT: Contract,
     PublicationResource.PAGE: InstitutionalPage,
     PublicationResource.GUIDING_DOCUMENT: GuidingDocument,
-    PublicationResource.INDICATOR: PerformanceIndicator,
     PublicationResource.PLAN: ICTPlan,
 }
 
@@ -194,8 +191,6 @@ def _publication_source_title(resource) -> str:
     if isinstance(resource, GuidingDocument):
         revision = resource.current_revision
         return f"{resource.code} — {revision.title}" if revision else resource.code
-    if isinstance(resource, PerformanceIndicator):
-        return f"{resource.code} — {resource.name}"
     if isinstance(resource, ICTPlan):
         return f"{resource.code} — {resource.title}"
     if isinstance(resource, Contract):
@@ -236,16 +231,6 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
         PublicationResource.GUIDING_DOCUMENT: GuidingDocument.objects.select_related(
             "unit", "current_revision"
         ),
-        PublicationResource.INDICATOR: PerformanceIndicator.objects.select_related(
-            "unit",
-            "unit_of_measure",
-            "service",
-            "process",
-            "contract",
-            "objective",
-        )
-        .filter(measurements__state=MeasurementState.APPROVED)
-        .distinct(),
         PublicationResource.PLAN: ICTPlan.objects.select_related(
             "cycle", "current_revision"
         ).prefetch_related("cycle__covered_units", "current_revision__artifacts"),

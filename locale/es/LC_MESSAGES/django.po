@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 17:42-0300\n"
+"POT-Creation-Date: 2026-09-23 18:11-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -5456,10 +5456,6 @@ msgstr ""
 
 msgid "Writing permissions require explicit reading:"
 msgstr "Los permisos de escritura requieren lectura explícita:"
-
-#, python-brace-format
-msgid "The assignment violates the Separation of duties matrix: {value0}."
-msgstr "La asignación viola la Matriz de Segregación de Función: {value0}."
 
 msgid "Suggest a version"
 msgstr "Sugerir versión"
@@ -17004,32 +17000,9 @@ msgstr ""
 "Sólo se puede preparar un examen aprobado de un documento de orientación "
 "publicitable."
 
-msgid "The indicator needs at least one approved measurement to be published."
+msgid "Indicator publication is no longer available in the management area."
 msgstr ""
-"El indicador necesita al menos una medición aprobada para ser publicada."
-
-msgid "Product indicators and technical components are internal."
-msgstr "Los indicadores de producto y los componentes técnicos son internos."
-
-#, python-brace-format
-msgid "Service: {value0}"
-msgstr "Servicio: {value0}"
-
-#, python-brace-format
-msgid "Case: {value0}"
-msgstr "Caso: {value0}"
-
-#, python-brace-format
-msgid "Contract: {value0}"
-msgstr "Contrato: {value0}"
-
-#, python-brace-format
-msgid "Organisational objective: {value0}"
-msgstr "Objetivo de organización: {value0}"
-
-#, python-brace-format
-msgid "Objective: {value0} — {value1}"
-msgstr "Objetivo: {value0} — {value1}"
+"La publicación de indicadores ya no está disponible en el área de gestión."
 
 #, python-brace-format
 msgid "Unpublished appeal: {value0}"
@@ -17081,6 +17054,9 @@ msgid ""
 msgstr ""
 "Las aplicaciones y los elementos de configuración son internos; la historia "
 "publicada sigue disponible."
+
+msgid "Product indicators and technical components are internal."
+msgstr "Los indicadores de producto y los componentes técnicos son internos."
 
 msgid ""
 "The review of this document has been revoked or is no longer publicable."

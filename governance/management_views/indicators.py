@@ -389,12 +389,6 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
                 ),
                 request.user,
             ),
-            "can_publish": has_action_capability(
-                request.user,
-                CapabilityCode.PUBLICATIONS_PREPARE,
-                "update",
-                unit_id="" if indicator.unit_id is None else str(indicator.unit_id),
-            ),
         },
     )
 

@@ -502,17 +502,6 @@ def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: s
     ).distinct()
 
 
-def publicly_visible_indicator_measurements(queryset):
-    return queryset.filter(
-        Q(source_monitoring_period__isnull=True)
-        | Q(
-            planning_links__period_id=F("source_monitoring_period_id"),
-            planning_links__period__state=PlanningMonitoringState.APPROVED,
-            planning_links__commitment__visibility=PlanningVisibility.PUBLIC,
-        )
-    ).distinct()
-
-
 def ensure_cycle_manager(user, cycle: PlanningCycle, *, action: str = "update") -> None:
     if not _has_cycle_capability(
         user,

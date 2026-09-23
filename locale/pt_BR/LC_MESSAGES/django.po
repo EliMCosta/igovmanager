@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 17:42-0300\n"
+"POT-Creation-Date: 2026-09-23 18:11-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -5404,10 +5404,6 @@ msgstr "O papel Administrador pode conter somente permissões de configuração.
 
 msgid "Writing permissions require explicit reading:"
 msgstr "As permissões de escrita exigem leitura explícita: "
-
-#, python-brace-format
-msgid "The assignment violates the Separation of duties matrix: {value0}."
-msgstr "A atribuição viola a Matriz de Segregação de Funções: {value0}."
 
 msgid "Suggest a version"
 msgstr "Sugerir versão"
@@ -16770,32 +16766,9 @@ msgstr ""
 "Somente uma revisão aprovada de documento direcionador publicável pode ser "
 "preparada."
 
-msgid "The indicator needs at least one approved measurement to be published."
+msgid "Indicator publication is no longer available in the management area."
 msgstr ""
-"O indicador precisa de ao menos uma medição aprovada para ser publicado."
-
-msgid "Product indicators and technical components are internal."
-msgstr "Indicadores de produtos e componentes técnicos são internos."
-
-#, python-brace-format
-msgid "Service: {value0}"
-msgstr "Serviço: {value0}"
-
-#, python-brace-format
-msgid "Case: {value0}"
-msgstr "Processo: {value0}"
-
-#, python-brace-format
-msgid "Contract: {value0}"
-msgstr "Contrato: {value0}"
-
-#, python-brace-format
-msgid "Organisational objective: {value0}"
-msgstr "Objetivo organizacional: {value0}"
-
-#, python-brace-format
-msgid "Objective: {value0} — {value1}"
-msgstr "Objetivo: {value0} — {value1}"
+"A publicação de indicadores não está mais disponível na área de gestão."
 
 #, python-brace-format
 msgid "Unpublished appeal: {value0}"
@@ -16847,6 +16820,9 @@ msgid ""
 msgstr ""
 "Aplicações e itens de configuração são internos; o histórico publicado "
 "permanece disponível."
+
+msgid "Product indicators and technical components are internal."
+msgstr "Indicadores de produtos e componentes técnicos são internos."
 
 msgid ""
 "The review of this document has been revoked or is no longer publicable."

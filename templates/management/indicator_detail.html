@@ -15,7 +15,6 @@
       {% module_link "management:indicator-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:indicator-edit' indicator.pk %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
     {% endif %}
     {% if indicator.active and 'governance.indicators.create' in capabilities %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:measurement-create' indicator.pk %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_publish %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'INDICATOR' indicator.pk %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

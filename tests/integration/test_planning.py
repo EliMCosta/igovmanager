@@ -2286,7 +2286,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
-    with pytest.raises(ValidationError, match="ao menos uma medição aprovada"):
+    with pytest.raises(ValidationError, match="não está mais disponível"):
         resource_payload(commitment.indicator)
     accepted_monitoring = monitoring_payload(period)
     commitment.indicator.code = "IND-CANONICAL-RENAMED"

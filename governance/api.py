@@ -31,7 +31,6 @@ from core.permissions import (
     action_capability_candidates,
     globally_scoped,
     has_action_capability,
-    is_access_administrator,
     permitted_unit_ids,
     scope_queryset,
 )
@@ -3388,11 +3387,6 @@ class UnitSettingsPermission(permissions.BasePermission):
         )
 
 
-class AdminReferencePermission(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return is_access_administrator(request.user)
-
-
 def _crud_action(request) -> str:
     if request.method in permissions.SAFE_METHODS:
         return "read"
@@ -3931,7 +3925,6 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
             "CONTRACT": Contract,
             "PAGE": InstitutionalPage,
             "GUIDING_DOCUMENT": GuidingDocument,
-            "INDICATOR": PerformanceIndicator,
             "PLAN": ICTPlan,
         }
         resource_type = serializers.ChoiceField(choices=list(models)).run_validation(resource_type)

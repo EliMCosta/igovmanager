@@ -22,7 +22,6 @@ from governance.models import (
     IndicatorPeriodicity,
     InstitutionalPage,
     InstrumentType,
-    MeasurementState,
     PerformanceIndicator,
     Publication,
     PublicationResource,
@@ -43,8 +42,10 @@ from governance.services.guiding_documents import (
 from governance.services.oversight import approve_measurement, submit_measurement
 from governance.services.publication import (
     approve,
+    can_prepare_resource,
     prepare_draft,
     publication_unit_ids,
+    resource_payload,
     return_for_revision,
     scoped_publications,
     submit_for_review,
@@ -519,11 +520,10 @@ def test_only_current_editor_can_edit_returned_publication(
 
 
 @pytest.mark.django_db
-def test_indicator_editorial_snapshots_remain_internal(client, unit, user_factory):
+def test_indicator_publication_is_refused_on_management_side(unit, user_factory):
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     measurement_reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     editor = user_factory(role=Role.EDITOR, unit=unit)
-    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
     service = Service.objects.create(
         name="Portal de serviços",
         service_type=ServiceType.BUSINESS,
@@ -549,87 +549,25 @@ def test_indicator_editorial_snapshots_remain_internal(client, unit, user_factor
         calculation_method="Pesquisa amostral interna.",
     )
     plan_execution(indicator=indicator)
-    first_measurement = IndicatorMeasurement.objects.create(
+    measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=timezone.localdate() - timedelta(days=60),
         period_end=timezone.localdate() - timedelta(days=31),
         actual_value=Decimal("91.25"),
-        source_reference="PROCESSO-INTERNO-123",
-        evidence_url="https://restrito.example.gov.br/evidencia/123",
-        notes="Responsável interno: equipe confidencial.",
         measured_by=owner,
     )
-    plan_execution(indicator=first_measurement.indicator)
-    submit_measurement(first_measurement, owner, measurement_reviewer)
-    approve_measurement(first_measurement, measurement_reviewer)
+    plan_execution(indicator=measurement.indicator)
+    submit_measurement(measurement, owner, measurement_reviewer)
+    approve_measurement(measurement, measurement_reviewer)
 
-    publication = prepare_draft(indicator, editor)
-    assert client.get(reverse("public:indicator-detail", args=[publication.slug])).status_code == 404
-    submit_for_review(publication, editor, publisher)
-    first_snapshot = approve(publication, publisher)
-    assert first_snapshot.payload["last_measurement"]["value"] == "91.2500"
-    assert set(first_snapshot.payload) == {
-        "code",
-        "name",
-        "description",
-        "management_level",
-        "nature",
-        "scope",
-        "unit",
-        "unit_of_measure",
-        "direction",
-        "target",
-        "periodicity",
-        "last_measurement",
-    }
-    assert first_snapshot.payload["management_level"] == {
-        "code": "OPERATIONAL",
-        "label": "Operacional",
-    }
-    assert first_snapshot.payload["nature"] == {
-        "code": "OUTPUT",
-        "label": "Produto",
-    }
-    assert {
-        "period_start",
-        "period_end",
-        "value",
-        "result",
-    } == set(first_snapshot.payload["last_measurement"])
-    assert "PROCESSO-INTERNO-123" not in str(first_snapshot.payload)
-    assert "restrito.example" not in str(first_snapshot.payload)
-    assert "equipe confidencial" not in str(first_snapshot.payload)
-
-    url = reverse("public:indicator-detail", args=[publication.slug])
-    response = client.get(url)
-    assert response.status_code == 404
-    assert "SAT-PORTAL" not in response.content.decode()
-
-    plan_execution(indicator=indicator)
-    second_measurement = IndicatorMeasurement.objects.create(
-        indicator=indicator,
-        period_start=timezone.localdate() - timedelta(days=30),
-        period_end=timezone.localdate(),
-        actual_value=Decimal("96.50"),
-        measured_by=owner,
-    )
-    plan_execution(indicator=second_measurement.indicator)
-    submit_measurement(second_measurement, owner, measurement_reviewer)
-    approve_measurement(second_measurement, measurement_reviewer)
-    second_measurement.refresh_from_db()
-    assert second_measurement.state == MeasurementState.APPROVED
-
-    unchanged = client.get(url)
-    assert unchanged.status_code == 404
-    publication = prepare_draft(indicator, editor)
-    still_unchanged = client.get(url)
-    assert still_unchanged.status_code == 404
-
-    submit_for_review(publication, editor, publisher)
-    second_snapshot = approve(publication, publisher)
-    assert second_snapshot.revision == 2
-    updated = client.get(url)
-    assert updated.status_code == 404
+    # Publication is blocked on the management side even with an approved measurement;
+    # the enum value is retained only so historical rows keep resolving.
+    assert can_prepare_resource(editor, indicator) is False
+    with pytest.raises(ValidationError, match="não está mais disponível"):
+        resource_payload(indicator)
+    with pytest.raises(ValidationError, match="não está mais disponível"):
+        prepare_draft(indicator, editor)
+    assert Publication.objects.filter(resource_type=PublicationResource.INDICATOR).count() == 0
 
 
 @pytest.mark.django_db
@@ -688,7 +626,7 @@ def test_legacy_indicator_snapshot_is_not_public(client, user_factory):
 
 
 @pytest.mark.django_db
-def test_indicator_publication_slugs_are_unique_across_units(
+def test_indicator_publication_is_refused_for_every_unit(
     unit,
     other_unit,
     user_factory,
@@ -698,9 +636,8 @@ def test_indicator_publication_slugs_are_unique_across_units(
         code="PERCENT",
     )
 
-    def prepare_indicator(target_unit, service_name):
+    def build_indicator(target_unit, service_name):
         owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=target_unit)
-        reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=target_unit)
         editor = user_factory(role=Role.EDITOR, unit=target_unit)
         service = Service.objects.create(
             name=service_name,
@@ -723,25 +660,13 @@ def test_indicator_publication_slugs_are_unique_across_units(
             periodicity=IndicatorPeriodicity.MONTHLY,
             calculation_method="Média das sondas de disponibilidade.",
         )
-        plan_execution(indicator=indicator)
-        measurement = IndicatorMeasurement.objects.create(
-            indicator=indicator,
-            period_start=timezone.localdate() - timedelta(days=30),
-            period_end=timezone.localdate(),
-            actual_value=Decimal("99.5"),
-            measured_by=owner,
-        )
-        plan_execution(indicator=measurement.indicator)
-        submit_measurement(measurement, owner, reviewer)
-        approve_measurement(measurement, reviewer)
-        return indicator, prepare_draft(indicator, editor)
+        return indicator, editor
 
-    first_indicator, first_publication = prepare_indicator(unit, "Portal corporativo")
-    second_indicator, second_publication = prepare_indicator(other_unit, "Portal administrativo")
-
-    assert first_publication.slug != second_publication.slug
-    assert str(first_indicator.pk) in first_publication.slug
-    assert str(second_indicator.pk) in second_publication.slug
+    for target_unit, service_name in ((unit, "Portal corporativo"), (other_unit, "Portal administrativo")):
+        indicator, editor = build_indicator(target_unit, service_name)
+        assert can_prepare_resource(editor, indicator) is False
+        with pytest.raises(ValidationError, match="não está mais disponível"):
+            prepare_draft(indicator, editor)
 
 
 @pytest.mark.django_db
