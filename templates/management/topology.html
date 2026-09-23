@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-heading">
   <div><h1>{% translate "Topology and impact" %}</h1><p>{% translate "Explore dependencies from any node. The arrow points from the consumer to the dependency." %}</p></div>
-  <div class="flex gap-2 flex-wrap">{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:topology-matrix' %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}{% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:edge-create' %}">{% translate "New Relationship" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="flex gap-2 flex-wrap">{% module_link "management:topology-inventory-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:topology-inventory-list' %}">{% translate "View topology inventory" %}</a>{% endmodule_link %}{% module_link "management:topology-matrix" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:topology-matrix' %}">{% translate "Traceability matrix" %}</a>{% endmodule_link %}{% if can_edit_edges %}{% module_link "management:edge-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:edge-create' %}">{% translate "New Relationship" %}</a>{% endmodule_link %}{% endif %}</div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 

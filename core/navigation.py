@@ -113,21 +113,21 @@ ITEMS = {
         gettext_lazy("Tactical planning"),
         "management:planning-tactical-list",
         "management",
-        icon="queue",
+        icon="calendar",
     ),
     "service-management": NavigationItem(
         "service-management",
         gettext_lazy("Service management"),
         "management:service-management",
         "management",
-        icon="services",
+        icon="trending-up",
     ),
     "releases": NavigationItem(
         "releases",
         gettext_lazy("Releases"),
         "management:release-list",
         "management",
-        icon="change",
+        icon="tag",
     ),
     "index": NavigationItem("index", gettext_lazy("Management area"), "management:index"),
     "guiding_documents": NavigationItem(
@@ -142,7 +142,7 @@ ITEMS = {
         gettext_lazy("Enterprise architecture"),
         "management:architecture",
         "governance",
-        icon="topology",
+        icon="layers",
     ),
     "decisions": NavigationItem(
         "decisions",
@@ -211,21 +211,21 @@ ITEMS = {
         "services", gettext_lazy("Services"), "management:service-list", "portfolio", icon="services"
     ),
     "products": NavigationItem(
-        "products", gettext_lazy("Products"), "management:product-list", "portfolio", icon="services"
+        "products", gettext_lazy("Products"), "management:product-list", "portfolio", icon="product"
     ),
     "applications": NavigationItem(
         "applications",
         gettext_lazy("Applications"),
         "management:application-list",
         "portfolio",
-        icon="services",
+        icon="monitor",
     ),
     "configuration-items": NavigationItem(
         "configuration-items",
         gettext_lazy("Configuration Items"),
         "management:configuration-item-list",
         "portfolio",
-        icon="services",
+        icon="server",
     ),
     "processes": NavigationItem(
         "processes", gettext_lazy("Processes"), "management:process-list", "portfolio", icon="processes"
@@ -238,14 +238,14 @@ ITEMS = {
         gettext_lazy("Acquisition items"),
         "management:acquisition-items",
         "portfolio",
-        icon="contracts",
+        icon="cart",
     ),
     "acquisition-catalogs": NavigationItem(
         "acquisition-catalogs",
         gettext_lazy("Acquisition catalogs"),
         "management:acquisition-catalog-list",
         "portfolio",
-        icon="contracts",
+        icon="list",
     ),
     "contracts": NavigationItem(
         "contracts", gettext_lazy("Contracts"), "management:contract-list", "portfolio", icon="contracts"
@@ -282,7 +282,7 @@ ITEMS = {
         gettext_lazy("Exports and reports"),
         "management:export-list",
         "operation",
-        icon="contracts",
+        icon="export",
     ),
     "jobs": NavigationItem(
         "jobs",
@@ -2058,6 +2058,16 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
             )
         return {"label": AREAS[area][0], "primary": primary, "secondary": secondary}
 
+    if item in {"products", "applications", "configuration-items"}:
+        return {
+            "label": SECTIONS["portfolio"],
+            "primary": [
+                _local_link(key, active=item == key)
+                for key in ("products", "applications", "configuration-items")
+            ],
+            "secondary": [],
+        }
+
     if item in {"contracts", "publications"}:
         child = "contract-reviews" if item == "contracts" else "publication-sources"
         return {
@@ -2302,8 +2312,21 @@ _route(
 )
 _route("compliance", "assessment-rta", "compliance", current_label=gettext_lazy("Audit test report"))
 
-for _ppm_route in ("ppm-dashboard", "ppm-create", "ppm-detail", "ppm-edit", "ppm-action"):
-    _route("management", _ppm_route, "projects", current_label=gettext_lazy("Projects"))
+# ppm-dashboard redirects to the project list; the other pages name their subject or form.
+for _ppm_route, _ppm_label_source in (
+    ("ppm-dashboard", None),
+    ("ppm-create", "title"),
+    ("ppm-detail", "subject"),
+    ("ppm-edit", "title"),
+    ("ppm-action", "subject"),
+):
+    _route(
+        "management",
+        _ppm_route,
+        "projects",
+        current_label=gettext_lazy("Programs and portfolios"),
+        label_source=_ppm_label_source,
+    )
 
 for _release_route in (
     "release-list",

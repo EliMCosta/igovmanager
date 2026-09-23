@@ -14,8 +14,11 @@ from django.urls import URLResolver, get_resolver, resolve, reverse
 
 from core.models import AccessRole, Capability, Role, RoleAssignment
 from core.navigation import (
+    ITEMS,
     NAVIGABLE_LIST_DESTINATIONS,
+    OVERVIEW_SECTIONS,
     ROUTES,
+    SECTION_ICONS,
     command_palette_destinations,
     management_navigation_state,
     pinned_navigation,
@@ -1161,6 +1164,17 @@ def test_programs_and_portfolios_use_the_existing_projects_menu(route_name, kwar
     assert projects["url"] == reverse("management:project-list")
 
 
+def test_program_and_portfolio_crumbs_name_the_subject_under_projects():
+    kwargs = {"kind": "portfolio", "pk": uuid4()}
+    breadcrumbs = _breadcrumbs(
+        _render_management_base("management:ppm-detail", kwargs=kwargs, extra={"subject": "PORT-1"})
+    )
+    assert breadcrumbs.count("Projetos") == 1
+    assert '<li aria-current="page">\n        <span>PORT-1</span>' in breadcrumbs
+    fallback = _breadcrumbs(_render_management_base("management:ppm-detail", kwargs=kwargs))
+    assert "<span>Programas e portfólios</span>" in fallback
+
+
 def test_architecture_navigation_and_module_parent_are_governance():
     from core.module_access import MODULES
 
@@ -1176,3 +1190,35 @@ def test_architecture_navigation_and_module_parent_are_governance():
     assert url in sections["governance"]
     assert url not in sections["management"]
     assert reverse("management:governance-overview") in _breadcrumbs(body)
+
+
+@pytest.mark.django_db
+def test_every_list_destination_is_reachable_from_the_section_overviews(client, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    data_role = AccessRole.objects.create(code="ALL_NAVIGATION_READ", name="Leitura da navegação")
+    data_role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
+    RoleAssignment.objects.create(user=admin, role=data_role, unit=None)
+    client.force_login(admin)
+    # CONTEXTUAL_LISTS take their scope as a URL argument, so only their parent record links them.
+    lists = {reverse(name): name for name in NAVIGABLE_LIST_DESTINATIONS if name not in CONTEXTUAL_LISTS}
+    # Follow links between the menu destinations and list pages, starting from the section hubs.
+    pages = set(lists) | {reverse(item.url_name) for item in ITEMS.values() if item.section}
+    pending = [reverse(f"management:{section}-overview") for section in (*OVERVIEW_SECTIONS, "settings")]
+    reached = set(pending)
+    while pending:
+        url = pending.pop()
+        response = client.get(url)
+        assert response.status_code == 200, url
+        for href in re.findall(r'href="([^"?#]*)', response.content.decode()):
+            if href in pages and href not in reached:
+                reached.add(href)
+                pending.append(href)
+    assert sorted(name for url, name in lists.items() if url not in reached) == []
+
+
+def test_sidebar_icons_are_unique_and_exist_in_the_sprite():
+    sprite = set(re.findall(r'<symbol id="([^"]+)"', (REPO_ROOT / "static/img/icons.svg").read_text()))
+    # Each section's "Overview" entry deliberately shares the dashboard icon.
+    icons = [item.icon for item in ITEMS.values() if item.icon and not item.key.endswith("-overview")]
+    assert sorted({icon for icon in icons if icons.count(icon) > 1}) == []
+    assert {item.icon for item in ITEMS.values() if item.icon} | set(SECTION_ICONS.values()) <= sprite
