@@ -8,6 +8,7 @@ from django.utils import timezone
 from compliance.models import BaselineRevision, ComplianceProgram
 from compliance.services.programs import activate_baseline
 from compliance.services.workflow import start_campaign
+from core.models import AccessRole, CapabilityCode, RoleAssignment
 from governance import models as m
 from governance.services import pdca
 from tests.support import compliance as compliance_cases
@@ -19,6 +20,7 @@ from tests.support.pdca import _executive_metrics as _executive_metrics
 from tests.support.pdca import approve as approve
 from tests.support.pdca import commitment_case as commitment_case
 from tests.support.planning import _decision as _decision
+from tests.support.planning import _grant_legacy_capability as _grant_legacy_capability
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
 catalog_factory = compliance_cases.catalog_factory
@@ -256,6 +258,108 @@ def test_create_improvement_creates_owner_task_with_due_date(planning_case, cata
     assert improvement.task_id is not None
     assert improvement.task.assignee_id == manager.pk
     assert improvement.task.due_date == due_date
+
+
+def test_create_improvement_rolls_back_orphan_task_when_scope_rejects_it(unit, user_factory):
+    from tests.support.planning import (
+        _approved_foundation,
+        _cycle,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+    )
+    from tests.support.planning_workspace import _grant_work_management
+    from work.models import Task
+
+    # covered_units is immutable once a cycle has plans, so the cycle must be built as
+    # SELECTED_UNITS (covering `unit`) from the start rather than mutated afterwards.
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    _grant_work_management(manager)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit, suffix="SCOPE")
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    revision = _revision(cycle.plans.get(), foundation, manager)
+    objective, indicator = _strategic_content(revision, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    # Strip the action's execution unit so the auto-created task has no unit, which
+    # PlanningImprovement.clean() rejects since the cycle scope is not INSTITUTIONAL.
+    m.PlanningAction.objects.filter(pk=action.pk).update(execution_unit=None)
+    action.refresh_from_db()
+    due_date = timezone.localdate() + timedelta(days=10)
+    tasks_before = Task.objects.filter(assignee=approver).count()
+    notifications_before = approver.notifications.count()
+
+    improvement = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Corrigir configuração e testar",
+        owner=approver,
+        due_date=due_date,
+    )
+
+    assert improvement.task_id is None
+    assert Task.objects.filter(assignee=approver).count() == tasks_before
+    assert approver.notifications.count() == notifications_before + 1
+    assert not approver.notifications.filter(dedup_key__startswith="work:task:").exists()
+    assert approver.notifications.filter(dedup_key=f"planning-improvement:{improvement.pk}").exists()
+
+
+def test_create_improvement_falls_back_without_task_when_actor_lacks_task_rights(
+    planning_case, catalog_factory, user_factory
+):
+    from work.models import Task
+
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    monitor_role = AccessRole.objects.create(
+        code="PDCA_MONITOR_NO_TASKS_TEST", name="Monitor sem gestão de tarefas"
+    )
+    _grant_legacy_capability(monitor_role, CapabilityCode.PLANNING_MONITOR)
+    monitor = user_factory(role=None, username="pdca.monitor.no.tasks")
+    RoleAssignment.objects.create(user=monitor, role=monitor_role, unit=None)
+    # Team membership must be granted before the foundation leaves prep; it locks after.
+    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=monitor, role="MEMBER")
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Eficácia insuficiente",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Corrigir configuração",
+        updated_by=manager,
+    )
+    due_date = timezone.localdate() + timedelta(days=10)
+    tasks_before = Task.objects.filter(assignee=approver).count()
+    notifications_before = approver.notifications.count()
+
+    # ensure_cycle_monitor passes (team member + monitor capability) but create_task
+    # itself requires TASKS_MANAGE, which this monitor lacks, so it raises PermissionDenied
+    # internally; create_improvement must fall back to no task rather than propagate it.
+    improvement = pdca.create_improvement(
+        actor=monitor,
+        review=review,
+        description="Corrigir configuração e testar",
+        owner=approver,
+        due_date=due_date,
+    )
+
+    assert improvement.task_id is None
+    assert Task.objects.filter(assignee=approver).count() == tasks_before
+    assert approver.notifications.count() == notifications_before + 1
+    assert not approver.notifications.filter(dedup_key__startswith="work:task:").exists()
+    assert approver.notifications.filter(dedup_key=f"planning-improvement:{improvement.pk}").exists()
 
 
 def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, catalog_factory):

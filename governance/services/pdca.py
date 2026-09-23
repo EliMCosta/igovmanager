@@ -638,11 +638,17 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
     from governance.services.review_support import notify
 
     ensure_cycle_monitor(actor, review.action.plan_revision.plan.cycle)
-    if task is None:
-        from work.services import create_task
+    item = m.PlanningImprovement(
+        review=review, description=description, owner=owner, due_date=due_date, task=task
+    )
+    if task is not None:
+        item.save()
+        return item
+    from work.services import create_task
 
-        try:
-            task = create_task(
+    try:
+        with transaction.atomic():
+            item.task = create_task(
                 actor=actor,
                 title=format_lazy(
                     gettext_lazy("Correction or improvement: {value0}"), value0=f"{review.action.code}"
@@ -652,20 +658,13 @@ def create_improvement(*, actor, review, description, owner, due_date, task=None
                 description=description,
                 due_date=due_date,
             )
-        except (PermissionDenied, ValidationError):
-            task = None
-    item = m.PlanningImprovement(
-        review=review, description=description, owner=owner, due_date=due_date, task=task
-    )
-    try:
-        item.save()
-    except ValidationError:
-        if task is None:
-            raise
+            item.save()
+    except (PermissionDenied, ValidationError):
+        # Roll the task creation and the failed save back together: any Task
+        # created above (and its own notification) is undone with it, so the
+        # owner gets exactly one notification for the no-task fallback below.
         item.task = None
         item.save()
-        task = None
-    if task is None:
         notify(
             owner,
             key=f"planning-improvement:{item.pk}",
