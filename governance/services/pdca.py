@@ -416,12 +416,14 @@ def copy_catalog_controls(*, actor, revision, baseline, control_ids, rationale):
 
 @transaction.atomic
 def request_authorization(*, actor, action, justification, scope, regularize_by):
+    from governance.services.grc_work import pending_task
     from governance.services.planning import ensure_cycle_manager
-    from governance.services.review_support import record_transition
+    from governance.services.planning_workspace import recorders
+    from governance.services.review_support import notify, record_transition
 
     action = (
         m.PlanningAction.objects.select_for_update()
-        .select_related("plan_revision__plan__cycle")
+        .select_related("plan_revision__plan__cycle__final_body")
         .get(pk=action.pk)
     )
     ensure_cycle_manager(actor, action.plan_revision.plan.cycle)
@@ -436,11 +438,35 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
         snapshot=action_definition(action),
     )
     record_transition(action, actor, "PLANNING_URGENCY_REQUEST", metadata={"authorization_id": str(item.pk)})
+    cycle = action.plan_revision.plan.cycle
+    eligible = recorders(actor, cycle, cycle.final_body)
+    if eligible:
+        title = format_lazy(gettext_lazy("Urgent authorization requested: {value0}"), value0=f"{action.code}")
+        for recipient in eligible:
+            notify(
+                recipient,
+                key=f"planning-urgency-request:{item.pk}:{recipient.pk}",
+                title=title,
+                message=format_lazy(gettext_lazy("Deadline {value0}."), value0=localized_date(regularize_by)),
+                link=reverse("management:planning-pdca", args=[action.plan_revision_id]),
+            )
+        chair = cycle.final_body.chair
+        assignee = chair if chair in eligible else min(eligible, key=lambda user: user.username)
+        pending_task(
+            item,
+            assignee=assignee,
+            title=title,
+            url=reverse("management:planning-pdca", args=[action.plan_revision_id]),
+            unit_id=action.execution_unit_id,
+            due_date=regularize_by,
+            kind="REVIEW",
+        )
     return item
 
 
 @transaction.atomic
 def decide_authorization(*, actor, authorization, approve, reference, evidence_url):
+    from governance.services.grc_work import finish_task
     from governance.services.planning import _validate_decision_recorder
     from governance.services.review_support import record_transition
 
@@ -467,6 +493,7 @@ def decide_authorization(*, actor, authorization, approve, reference, evidence_u
     item.evidence_url = evidence_url
     item.decided_at = timezone.now()
     item.save()
+    finish_task(item)
     record_transition(
         item.action,
         actor,
@@ -627,9 +654,32 @@ def verify_improvement(*, actor, improvement, verification):
 
 
 def schedule_authorization_alerts():
+    from governance.services.grc_work import finish_task
     from governance.services.planning import notify
+    from governance.services.review_support import record_transition
 
     today = timezone.localdate()
+    for item in m.PlanningExecutionAuthorization.objects.filter(
+        decision="PENDING", regularize_by__lt=today
+    ).select_related("action__plan_revision", "requested_by"):
+        item.decision = "EXPIRED"
+        item.save()
+        finish_task(item)
+        record_transition(
+            item.action, None, "PLANNING_URGENCY_EXPIRED", metadata={"authorization_id": str(item.pk)}
+        )
+        notify(
+            item.requested_by,
+            key=f"planning-urgency-request-expired:{item.pk}",
+            title=format_lazy(
+                gettext_lazy("Urgent authorization expired: {value0}"), value0=f"{item.action.code}"
+            ),
+            message=format_lazy(
+                gettext_lazy("Deadline {value0}."), value0=localized_date(item.regularize_by)
+            ),
+            link=reverse("management:planning-pdca", args=[item.action.plan_revision_id]),
+        )
+
     count = 0
     for item in m.PlanningExecutionAuthorization.objects.filter(
         decision="APPROVED", regularize_by__lte=today
@@ -647,7 +697,7 @@ def schedule_authorization_alerts():
             if recipient:
                 notify(
                     recipient,
-                    key=f"planning-urgency-expired:{item.pk}:{today}",
+                    key=f"planning-urgency-expired:{item.pk}:{today}:{recipient.pk}",
                     title=format_lazy(
                         gettext_lazy("Planning regularization: {value0}"), value0=f"{item.action.code}"
                     ),

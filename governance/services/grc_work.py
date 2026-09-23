@@ -14,6 +14,7 @@ PENDING = {
     "compliance.findingdisposition": ("PENDING",),
     "compliance.controltestrevision": ("REVIEW",),
     "governance.grcreport": ("DRAFT", "REVIEW", "RETURNED"),
+    "governance.planningexecutionauthorization": ("PENDING",),
     "governance.risktreatmentreferral": ("PENDING",),
 }
 

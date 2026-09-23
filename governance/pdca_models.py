@@ -153,6 +153,7 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
             ("PENDING", gettext_lazy("Pending")),
             ("APPROVED", gettext_lazy("Authorized")),
             ("REJECTED", gettext_lazy("Denied")),
+            ("EXPIRED", gettext_lazy("Expired")),
         ],
         default="PENDING",
         editable=False,

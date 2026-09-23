@@ -352,6 +352,94 @@ def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case
     assert running.status == TaskStatus.DONE
 
 
+def test_authorization_expiry_alert_notifies_each_recipient_individually(planning_case, monkeypatch):
+    from core.models import Notification
+
+    manager, approver, _, _, _, _, action = planning_case
+    today = timezone.localdate()
+    authorization = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Necessidade imediata",
+        scope="Executar o compromisso definido",
+        regularize_by=today + timedelta(days=2),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=authorization,
+        approve=True,
+        reference="URG-3",
+        evidence_url="https://atas.example.invalid/urgencia-3",
+    )
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: today + timedelta(days=3))
+    assert pdca.schedule_authorization_alerts() == 1
+    # Cycle owner, action owner and requester all resolve to manager; recorder and chair to approver.
+    # Both distinct recipients must land their own row, not share one dedup key.
+    for recipient in (manager, approver):
+        assert (
+            Notification.objects.filter(
+                recipient=recipient, dedup_key__startswith=f"planning-urgency-expired:{authorization.pk}:"
+            ).count()
+            == 1
+        )
+
+
+def test_authorization_request_notifies_and_tasks_the_recorder_decision_closes_it_lapse_expires_it(
+    planning_case, monkeypatch
+):
+    from core.models import Notification
+    from work.models import Task, TaskStatus
+
+    manager, approver, _, _, _, _, action = planning_case
+    today = timezone.localdate()
+    due = today + timedelta(days=5)
+
+    item = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Necessidade imediata",
+        scope="Executar o compromisso definido",
+        regularize_by=due,
+    )
+    # cycle.final_body has a single eligible recorder (the chair, approver) in this fixture.
+    assert Notification.objects.filter(
+        recipient=approver, dedup_key=f"planning-urgency-request:{item.pk}:{approver.pk}"
+    ).exists()
+    task = Task.objects.get(source_key=f"governance.planningexecutionauthorization:{item.pk}:grc-pending")
+    assert task.assignee == approver
+    assert task.due_date == due
+
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=item,
+        approve=True,
+        reference="URG-4",
+        evidence_url="https://atas.example.invalid/urgencia-4",
+    )
+    task.refresh_from_db()
+    assert task.status == TaskStatus.DONE
+
+    lapsed = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Necessidade imediata",
+        scope="Executar o compromisso definido",
+        regularize_by=today + timedelta(days=2),
+    )
+    lapsed_task = Task.objects.get(
+        source_key=f"governance.planningexecutionauthorization:{lapsed.pk}:grc-pending"
+    )
+    monkeypatch.setattr(pdca.timezone, "localdate", lambda: today + timedelta(days=3))
+    pdca.schedule_authorization_alerts()
+    lapsed.refresh_from_db()
+    lapsed_task.refresh_from_db()
+    assert lapsed.decision == "EXPIRED"
+    assert lapsed_task.status == TaskStatus.DONE
+    assert Notification.objects.filter(
+        recipient=manager, dedup_key=f"planning-urgency-request-expired:{lapsed.pk}"
+    ).exists()
+
+
 def test_next_revision_receives_improvements_for_new_decision(planning_case, catalog_factory, client):
     from governance.services.planning import clone_annual_cycle
 
