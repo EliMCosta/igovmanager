@@ -113,18 +113,21 @@ def can_manage_program(user, program, *, action: str = "update") -> bool:
     )
 
 
+def can_execute_program(user, program) -> bool:
+    return can_view_program(user, program) and has_action_capability(
+        user,
+        CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+        "execute",
+        unit_id=str(program.unit_id or ""),
+    )
+
+
 def can_execute_assessment(user, assessment) -> bool:
     from compliance.models import AssessmentState, CampaignStatus
 
     return (
         assessment.executor_id == user.pk
-        and can_view_program(user, assessment.campaign.program)
-        and has_action_capability(
-            user,
-            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-            "execute",
-            unit_id=str(assessment.campaign.program.unit_id or ""),
-        )
+        and can_execute_program(user, assessment.campaign.program)
         and assessment.campaign.status == CampaignStatus.ACTIVE
         and assessment.state
         in {

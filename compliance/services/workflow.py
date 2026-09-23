@@ -39,9 +39,9 @@ from compliance.models import (
 )
 from compliance.permissions import (
     can_execute_assessment,
+    can_execute_program,
     can_manage_program,
     can_review_program,
-    can_view_program,
 )
 from compliance.services.procedures import test_snapshot
 from core.localization import localized_choice_label, localized_date
@@ -264,16 +264,7 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
     if not reason:
         raise ValidationError(gettext("Inform the reason for the reassignment."))
     if field == "executor":
-        if not (
-            user.is_active
-            and can_view_program(user, program)
-            and has_action_capability(
-                user,
-                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-                "execute",
-                unit_id=str(program.unit_id or ""),
-            )
-        ):
+        if not (user.is_active and can_execute_program(user, program)):
             raise ValidationError(
                 gettext("The executable is not allowed to perform the evaluation in this scope.")
             )
