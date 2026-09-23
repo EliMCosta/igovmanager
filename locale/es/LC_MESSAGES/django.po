@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 13:54-0300\n"
+"POT-Creation-Date: 2026-09-23 14:16-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14296,6 +14296,15 @@ msgid ""
 msgstr ""
 "Este ciclo cambió. Recargue antes de continuar; sus cambios no se aplicaron."
 
+msgid "Manage process improvement cycle"
+msgstr "Gestionar ciclo de mejora de proceso"
+
+msgid "Process model review reset"
+msgstr "Revisión del modelo de proceso reiniciada"
+
+msgid "The cycle changed; resubmit this model for review."
+msgstr "El ciclo cambió; reenvíe este modelo para revisión."
+
 msgid "BPMN files must be UTF-8 XML smaller than 2 MB."
 msgstr "Los archivos BPMN deben ser XML en UTF-8 menores de 2 MB."
 
@@ -14458,6 +14467,18 @@ msgstr ""
 
 msgid "This model is not awaiting that action."
 msgstr "Este modelo no está a la espera de esa acción."
+
+msgid "Process model pending review"
+msgstr "Modelo de proceso pendiente de revisión"
+
+msgid "Review process model"
+msgstr "Revisar modelo de proceso"
+
+msgid "Process model approved"
+msgstr "Modelo de proceso aprobado"
+
+msgid "Process model returned"
+msgstr "Modelo de proceso devuelto"
 
 msgid "A baseline was already adopted. Start from the current baseline."
 msgstr ""
@@ -17115,10 +17136,12 @@ msgid "Dependency would create a cycle of versions."
 msgstr "La dependencia crearía un ciclo de versiones."
 
 msgid "Recreate this draft with attributable authorship before approval."
-msgstr "Vuelva a crear este borrador con autoría atribuible antes de la aprobación."
+msgstr ""
+"Vuelva a crear este borrador con autoría atribuible antes de la aprobación."
 
 msgid "The reviewer must differ from the version creator and owner."
-msgstr "El revisor debe ser diferente del creador y del responsable de la versión."
+msgstr ""
+"El revisor debe ser diferente del creador y del responsable de la versión."
 
 msgid "The version is not in development."
 msgstr "La versión no está en desarrollo."
@@ -17528,6 +17551,9 @@ msgstr "El contexto del cambio se modificó; obtenga una nueva autorización."
 
 msgid "The authorizing policy is no longer valid."
 msgstr "La política que fundamentó la autorización ya no está vigente."
+
+msgid "Post-change review pending"
+msgstr "Evaluación posterior al cambio pendiente"
 
 msgid "This review is already complete."
 msgstr "Esta evaluación ya está completa."

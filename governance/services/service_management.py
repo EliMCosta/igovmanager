@@ -24,7 +24,7 @@ from governance.service_management_models import (
     ServiceImprovement,
     ServiceObservation,
 )
-from governance.services.review_support import notify, record_transition
+from governance.services.review_support import notify, overdue_milestone, record_transition, reviewer_queryset
 from integrations.operational_models import OperationalRecord, OperationalRule
 
 CAPABILITIES = {
@@ -319,7 +319,7 @@ def ensure_change_review(change):
         and not change.release_stages.filter(state__in=["FAILED", "ROLLED_BACK"]).exists()
     ):
         return None
-    review, _created = ChangeReview.objects.get_or_create(
+    review, created = ChangeReview.objects.get_or_create(
         change=change,
         defaults={
             "title": change.title,
@@ -328,6 +328,17 @@ def ensure_change_review(change):
             "due_date": change.review_due or timezone.localdate() + timedelta(days=2),
         },
     )
+    if created:
+        for reviewer in reviewer_queryset(
+            roles=[CapabilityCode.CHANGES_REVIEW], unit_id=review.unit_id, exclude_user_ids={review.owner_id}
+        ):
+            notify(
+                reviewer,
+                key=f"service-change-review:{review.pk}:{reviewer.pk}",
+                title=_("Post-change review pending"),
+                message=review.title,
+                link=reverse("management:service-management-detail", kwargs={"kind": "reviews", "pk": review.pk}),
+            )
     return review
 
 
@@ -443,9 +454,12 @@ def schedule_reviews():
         else:
             records = records.filter(verified_at__isnull=True)
         for record in records:
+            milestone = overdue_milestone((today - getattr(record, field)).days)
+            if milestone is None:
+                continue
             notify(
                 record.owner,
-                key=f"service-review:{record._meta.model_name}:{record.pk}:{today}",
+                key=f"service-review:{record._meta.model_name}:{record.pk}:overdue:{milestone}:{record.owner_id}",
                 title=_("Service governance review due"),
                 message=record.title,
                 link=review_url,

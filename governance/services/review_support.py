@@ -113,6 +113,15 @@ def notify(
     return notification
 
 
+# ponytail: hardcoded overdue milestones; revisit if reminders need finer-grained steps.
+_OVERDUE_MILESTONES = (30, 7, 0)
+
+
+def overdue_milestone(days_overdue: int) -> int | None:
+    """Highest overdue milestone (0/7/30 days) reached, or None if not yet due."""
+    return next((milestone for milestone in _OVERDUE_MILESTONES if days_overdue >= milestone), None)
+
+
 def record_transition(instance, actor, action: str, *, metadata: dict | None = None) -> None:
     AuditEvent.append(
         action=f"WORKFLOW_{action}",

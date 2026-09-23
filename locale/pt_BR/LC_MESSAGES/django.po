@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 13:54-0300\n"
+"POT-Creation-Date: 2026-09-23 14:16-0300\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14105,6 +14105,15 @@ msgstr ""
 "Este ciclo foi alterado. Recarregue antes de continuar; suas alterações não "
 "foram aplicadas."
 
+msgid "Manage process improvement cycle"
+msgstr "Gerenciar ciclo de melhoria de processo"
+
+msgid "Process model review reset"
+msgstr "Revisão do modelo de processo reiniciada"
+
+msgid "The cycle changed; resubmit this model for review."
+msgstr "O ciclo foi alterado; reenvie este modelo para revisão."
+
 msgid "BPMN files must be UTF-8 XML smaller than 2 MB."
 msgstr "Os arquivos BPMN devem ser XML em UTF-8 menores que 2 MB."
 
@@ -14266,6 +14275,18 @@ msgstr ""
 
 msgid "This model is not awaiting that action."
 msgstr "Este modelo não está aguardando essa ação."
+
+msgid "Process model pending review"
+msgstr "Modelo de processo aguardando revisão"
+
+msgid "Review process model"
+msgstr "Revisar modelo de processo"
+
+msgid "Process model approved"
+msgstr "Modelo de processo aprovado"
+
+msgid "Process model returned"
+msgstr "Modelo de processo devolvido"
 
 msgid "A baseline was already adopted. Start from the current baseline."
 msgstr ""
@@ -17281,6 +17302,9 @@ msgstr "O contexto da mudança foi alterado; obtenha uma nova autorização."
 
 msgid "The authorizing policy is no longer valid."
 msgstr "A política que fundamentou a autorização não está mais vigente."
+
+msgid "Post-change review pending"
+msgstr "Avaliação posterior à mudança pendente"
 
 msgid "This review is already complete."
 msgstr "Esta avaliação já foi concluída."

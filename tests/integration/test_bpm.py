@@ -91,6 +91,81 @@ def test_invalid_bpmn_is_rejected(xml):
         bpm.parse_xml(xml)
 
 
+def test_cycle_owner_task_carries_due_date(actors, process):
+    from work.models import Task
+
+    author = actors[0]
+    cycle = start(author, process)
+    task = Task.objects.get(source_type="governance.processcycle", source_object_id=str(cycle.pk))
+    assert task.assignee_id == cycle.owner_id
+    assert task.due_date == cycle.due_date
+
+
+def test_model_submit_notifies_independent_reviewers_and_opens_pool_task(actors, process):
+    from core.models import Notification
+    from work.models import Task
+
+    author, reviewer = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    notification = Notification.objects.get(dedup_key=f"bpm-model-submitted:{revision.pk}:{reviewer.pk}")
+    assert notification.recipient_id == reviewer.pk
+    assert not Notification.objects.filter(dedup_key=f"bpm-model-submitted:{revision.pk}:{author.pk}").exists()
+    task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
+    assert task.assignee_id is None
+    assert task.required_capability_id == "portfolio.processes.approve"
+
+
+def test_model_approve_and_return_notify_submitter_and_close_review_task(actors, process):
+    from core.models import Notification
+    from work.models import Task, TaskStatus
+
+    author, reviewer = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    revision.refresh_from_db()
+    bpm.model_decision(reviewer, revision, "return", "Needs more detail", revision.version)
+    returned = Notification.objects.get(dedup_key=f"bpm-model-return:{revision.pk}:{author.pk}")
+    assert returned.recipient_id == author.pk
+    assert returned.message == "Needs more detail"
+    task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
+    assert task.status == TaskStatus.DONE
+
+    revision.refresh_from_db()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    revision.refresh_from_db()
+    bpm.model_decision(reviewer, revision, "approve", "Looks good", revision.version)
+    approved = Notification.objects.get(dedup_key=f"bpm-model-approve:{revision.pk}:{author.pk}")
+    assert approved.recipient_id == author.pk
+    assert approved.message == "Looks good"
+
+
+def test_referral_reset_notifies_submitter_and_closes_review_task(actors, process):
+    from core.models import Notification
+    from work.models import Task, TaskStatus
+
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    bpm.refer(author, cycle, kind="task", reason="Implement the approved procedure", create=True)
+    to_be = cycle.revisions.get(purpose="TO_BE")
+    bpm.model_decision(author, to_be, "submit", "", to_be.version)
+    to_be.refresh_from_db()
+    # A second, distinct referral on the same DESIGN cycle invalidates the pending review.
+    bpm.refer(
+        author, cycle, kind="task", reason="Add training readiness", create=True, readiness_area="TRAINING"
+    )
+    to_be.refresh_from_db()
+    assert to_be.state == "DRAFT"
+    notification = Notification.objects.get(dedup_key=f"bpm-model-reset:{to_be.pk}:{author.pk}")
+    assert notification.recipient_id == author.pk
+    task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(to_be.pk))
+    assert task.status == TaskStatus.DONE
+
+
 def test_program_project_change_referrals_are_composable_and_idempotent(actors, process):
     actor = actors[0]
     cycle = start(actor, process)

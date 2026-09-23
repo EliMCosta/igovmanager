@@ -16,6 +16,8 @@ PENDING = {
     "governance.grcreport": ("DRAFT", "REVIEW", "RETURNED"),
     "governance.planningexecutionauthorization": ("PENDING",),
     "governance.risktreatmentreferral": ("PENDING",),
+    "governance.processmodelrevision": ("REVIEW",),
+    "governance.processcycle": ("ANALYZE", "DESIGN", "IMPLEMENT", "MEASURE", "DEFERRED"),
 }
 
 _STATE_FIELDS = ("state", "decision", "outcome")
@@ -25,8 +27,10 @@ def _state_field(model) -> str:
     return next(name for name in _STATE_FIELDS if hasattr(model, name))
 
 
-def pending_task(instance, *, assignee, title, url, unit_id=None, due_date=None, kind="EXECUTE"):
-    if assignee is None:
+def pending_task(
+    instance, *, assignee=None, required_capability=None, title, url, unit_id=None, due_date=None, kind="EXECUTE"
+):
+    if assignee is None and required_capability is None:
         return None
     task, _ = upsert_source_task(
         SourceTaskSpec(
@@ -35,7 +39,8 @@ def pending_task(instance, *, assignee, title, url, unit_id=None, due_date=None,
             responsibility_key="grc-pending",
             title=title,
             unit_id=str(unit_id) if unit_id else None,
-            assignee_id=assignee.pk,
+            assignee_id=assignee.pk if assignee else None,
+            required_capability_id=required_capability if assignee is None else None,
             source_url=url,
             due_date=due_date,
             kind=kind,

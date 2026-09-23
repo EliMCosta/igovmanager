@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -25,7 +25,7 @@ from governance.bpm_models import (
     ProcessModelRevision,
 )
 from governance.services import architecture, planning_value, service_management
-from governance.services.review_support import notify, record_transition
+from governance.services.review_support import notify, record_transition, reviewer_queryset
 
 CAP = CapabilityCode.PROCESSES_MANAGE
 BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -110,10 +110,44 @@ def locked(actor, cycle, action="update", version=None):
     return cycle
 
 
+def _sync_owner_task(cycle):
+    from governance.services.grc_work import finish_task, pending_task
+
+    if cycle.state in TERMINAL:
+        finish_task(cycle)
+    else:
+        pending_task(
+            cycle,
+            assignee=cycle.owner,
+            title=gettext_lazy("Manage process improvement cycle"),
+            url=reverse("management:bpm-cycle", args=[cycle.pk]),
+            unit_id=cycle.unit_id,
+            due_date=cycle.due_date,
+        )
+
+
+def _reset_reviews(cycle):
+    """Notify and close the review task of any revision bumped back to DRAFT."""
+    from governance.services.grc_work import finish_task
+
+    revisions = list(cycle.revisions.filter(state="REVIEW"))
+    for revision in revisions:
+        finish_task(revision)
+        notify(
+            revision.submitted_by,
+            key=f"bpm-model-reset:{revision.pk}:{revision.submitted_by_id}",
+            title=_("Process model review reset"),
+            message=_("The cycle changed; resubmit this model for review."),
+            link=reverse("management:bpm-model", args=[revision.pk]),
+        )
+    cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
+
+
 def changed(cycle, actor, action, **metadata):
     cycle.version += 1
     cycle.save()
     record_transition(cycle, actor, action, metadata=metadata)
+    _sync_owner_task(cycle)
 
 
 def parse_xml(xml, *, complete=False):
@@ -328,6 +362,7 @@ def start(
                 **{kind: target},
             )
     record_transition(cycle, actor, "BPM_STARTED")
+    _sync_owner_task(cycle)
     create_revision(actor, cycle, "TO_BE" if cycle.baseline else "AS_IS")
     return cycle
 
@@ -498,7 +533,7 @@ def refer(
         cycle.refresh_from_db()
     # A changed routing definition invalidates a pending design review.
     if cycle.state == "DESIGN":
-        cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
+        _reset_reviews(cycle)
     if not target:
         notify(
             cycle.owner,
@@ -756,6 +791,37 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         raise ValidationError(_("This model is not awaiting that action."))
     revision.version += 1
     revision.save()
+    from governance.services.grc_work import finish_task, pending_task
+
+    if operation == "submit":
+        for candidate in reviewer_queryset(
+            roles=[CAP],
+            unit_id=cycle.unit_id,
+            exclude_user_ids={revision.created_by_id, revision.edited_by_id, revision.submitted_by_id},
+        ):
+            notify(
+                candidate,
+                key=f"bpm-model-submitted:{revision.pk}:{candidate.pk}",
+                title=_("Process model pending review"),
+                message=revision.title,
+                link=reverse("management:bpm-model", args=[revision.pk]),
+            )
+        pending_task(
+            revision,
+            required_capability=action_capability_candidates(CAP, "approve")[0],
+            title=gettext_lazy("Review process model"),
+            url=reverse("management:bpm-model", args=[revision.pk]),
+            unit_id=cycle.unit_id,
+        )
+    else:
+        finish_task(revision)
+        notify(
+            revision.submitted_by,
+            key=f"bpm-model-{operation}:{revision.pk}:{revision.submitted_by_id}",
+            title=_("Process model approved") if operation == "approve" else _("Process model returned"),
+            message=evidence,
+            link=reverse("management:bpm-model", args=[revision.pk]),
+        )
     if operation == "approve":
         if revision.purpose == "AS_IS":
             m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
@@ -934,7 +1000,7 @@ def update_analysis(actor, cycle, *, version, values):
             validate_target(actor, cycle, value)
         setattr(cycle, key, value)
     # Review submissions refer to the previous scope and must be resubmitted.
-    cycle.revisions.filter(state="REVIEW").update(state="DRAFT")
+    _reset_reviews(cycle)
     changed(cycle, actor, "BPM_ANALYSIS_UPDATED")
     return cycle
 

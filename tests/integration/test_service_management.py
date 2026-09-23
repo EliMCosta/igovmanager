@@ -10,12 +10,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
-from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
-from governance.models import ChangeAssessment, ReferenceValue, TopologyNode
+from core.models import AccessRole, Capability, CapabilityCode, Notification, RoleAssignment
+from governance.models import ChangeAssessment, ChangeStatus, ReferenceValue, TopologyNode
 from governance.release_models import DeploymentState
-from governance.service_management_models import ChangePolicy, ServiceImprovement
+from governance.service_management_models import ChangePolicy, ChangeReview, ServiceImprovement
 from governance.services import service_management as services
-from governance.services.oversight import assess_change, decide_change
+from governance.services.oversight import assess_change, close_change, decide_change
 from governance.services.releases import accept_stage, approve_release, start_execution
 from integrations.models import GLPIConnection
 from integrations.operational_models import OperationalRecord
@@ -310,6 +310,55 @@ def test_improvement_completion_requires_effectiveness_evidence(release_setup, u
         actor=s["reviewer"], record=item, notes="Observation confirms restored service", effective=True
     )
     assert item.effective is True
+
+
+def test_failed_change_review_notifies_eligible_independent_verifiers(release_setup, unit):
+    s = release_setup
+    change = make_change(s, unit)
+    change = assess_change(change, s["actor"], s["reviewer"])
+    change = decide_change(change, s["reviewer"], approve=True, notes="Approved scope")
+    change = close_change(change, s["actor"], outcome=ChangeStatus.FAILED, notes="Rollback needed")
+    review = ChangeReview.objects.get(change=change)
+    notification = Notification.objects.get(dedup_key=f"service-change-review:{review.pk}:{s['reviewer'].pk}")
+    assert notification.recipient_id == s["reviewer"].pk
+    # The review owner is not their own independent verifier.
+    assert not Notification.objects.filter(
+        dedup_key=f"service-change-review:{review.pk}:{s['actor'].pk}"
+    ).exists()
+
+
+def test_schedule_reviews_reminds_once_per_overdue_milestone(release_setup, unit, monkeypatch):
+    s = release_setup
+    item = ServiceImprovement.objects.create(
+        title="Restore target",
+        owner=s["actor"],
+        unit=unit,
+        source_key="milestone-test",
+        expected_result="Stable service",
+        due_date=timezone.localdate(),
+    )
+    today = timezone.localdate()
+
+    def key(milestone):
+        return f"service-review:serviceimprovement:{item.pk}:overdue:{milestone}:{s['actor'].pk}"
+
+    services.schedule_reviews()
+    services.schedule_reviews()
+    assert Notification.objects.filter(dedup_key=key(0)).count() == 1
+
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=3))
+    services.schedule_reviews()
+    assert not Notification.objects.filter(dedup_key=key(7)).exists()
+
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=7))
+    services.schedule_reviews()
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=10))
+    services.schedule_reviews()
+    assert Notification.objects.filter(dedup_key=key(7)).count() == 1
+
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=30))
+    services.schedule_reviews()
+    assert Notification.objects.filter(dedup_key=key(30)).count() == 1
 
 
 def test_glpi_projection_retains_local_governance_and_ignores_old_events(release_setup, unit):
