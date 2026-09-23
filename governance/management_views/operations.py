@@ -530,7 +530,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
         projections.append(
             scf_imports.annotate(
                 import_kind=Value("scf", output_field=CharField()),
-                import_type=Value(gettext("SCF Catalogue"), output_field=CharField()),
+                import_type=Value(gettext("SCF catalog"), output_field=CharField()),
                 import_version=F("detected_version"),
                 uploaded_by_name=F("uploaded_by__username"),
             )
@@ -567,7 +567,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
 
     type_choices = [
         (value, label)
-        for value, label in [("contract", gettext("Contracts")), ("scf", gettext("SCF Catalogue"))]
+        for value, label in [("contract", gettext("Contracts")), ("scf", gettext("SCF catalog"))]
         if value in available_types
     ]
     filters = list_filter_context(

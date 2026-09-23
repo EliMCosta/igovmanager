@@ -16,7 +16,7 @@
   </div>
   <div class="page-header-actions">
     {% module_link "management:risk-treatment" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-treatment' risk.pk %}">{% translate "Follow treatment" %}</a>{% endmodule_link %}
-    {% module_link "management:risk-program" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:risk-program' %}">{% translate "Organisational programme" %}</a>{% endmodule_link %}
+    {% module_link "management:risk-program" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:risk-program' %}">{% translate "Organizational program" %}</a>{% endmodule_link %}
     {% if can_manage_risk %}{% module_link "management:risk-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:risk-edit' risk.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

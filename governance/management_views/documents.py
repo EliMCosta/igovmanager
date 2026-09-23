@@ -898,7 +898,7 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("The EIP’s strategic theme or axis"),
+            "title": gettext_lazy("PEI strategic theme or axis"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )

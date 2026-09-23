@@ -6,7 +6,7 @@
 <div id="import-status" {% if confirmation_pending or batch.status == 'UPLOADED' or batch.status == 'VALIDATING' or batch.status == 'PROCESSING' %}hx-get="{% url 'management:scf-import-detail' batch.pk %}" hx-trigger="every 2s" hx-select="#import-status" hx-swap="outerHTML"{% endif %}>
   <div class="content-heading">
     <div>
-      <span class="eyebrow text-primary">{% translate "Operation · SCF Catalogue" %}</span>
+      <span class="eyebrow text-primary">{% translate "Operation · SCF catalog" %}</span>
       <h1>{{ batch.original_name }}</h1>
       <p><span class="ui-badge ui-tone-{{ batch.status|status_class }}">{{ batch.get_status_display }}</span>{% if batch.detected_version %} {% translate "· SCF" %} {{ batch.detected_version }}{% endif %}</p>
     </div>

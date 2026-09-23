@@ -195,7 +195,7 @@ FIELD_LABELS = {
     "label": gettext_lazy("Label"),
     "last_name": gettext_lazy("Surname"),
     "last_review": gettext_lazy("Last revision"),
-    "led_by": gettext_lazy("Responsible for the financial year"),
+    "led_by": gettext_lazy("Exercise lead"),
     "legal_name": gettext_lazy("Legal name"),
     "lifecycle": gettext_lazy("Lifecycle"),
     "likelihood": "Probability (1–5)",

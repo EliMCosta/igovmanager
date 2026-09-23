@@ -353,7 +353,7 @@ ITEMS = {
     ),
     "compliance-findings": NavigationItem(
         "compliance-findings",
-        gettext_lazy("Findings and Provisions"),
+        gettext_lazy("Findings and actions"),
         "compliance:finding-list",
         "management",
         "compliance",
@@ -683,7 +683,7 @@ _route(
 )
 for _route_name, _label in (
     ("planning-team-member-create", gettext_lazy("New member")),
-    ("planning-team-member-edit", gettext_lazy("Edit integral")),
+    ("planning-team-member-edit", gettext_lazy("Edit member")),
     ("planning-foundation-create", gettext_lazy("New common base")),
     ("planning-foundation-edit", gettext_lazy("Edit Common Base")),
     ("planning-campaign-edit", gettext_lazy("Needs campaign")),
@@ -695,7 +695,7 @@ for _route_name, _label in (
     ("planning-need-alignment-edit", gettext_lazy("Edit Need Link to Organizational Objective")),
     ("planning-ict-alignment-create", gettext_lazy("Link IT strategic goal to organizational goal")),
     ("planning-ict-alignment-edit", gettext_lazy("Edit organizational goal alignment → IT strategic goal")),
-    ("planning-foundation-decide", gettext_lazy("Deliberation of the base")),
+    ("planning-foundation-decide", gettext_lazy("Common base deliberation")),
 ):
     _route(
         "management",
@@ -713,7 +713,7 @@ for _route_name, _label, _plan_parent in (
     ),
     (
         "planning-plan-revision-edit",
-        gettext_lazy("Edit Plan Review"),
+        gettext_lazy("Edit plan revision"),
         _planning_strategy_plan_parent,
     ),
     ("planning-plan-decide", gettext_lazy("Deliberation of the plan"), _planning_approval_plan_parent),
@@ -812,7 +812,7 @@ _route(
 )
 _route("management", "guiding-document-edit", "guiding_documents", gettext_lazy("Edit Document"))
 _route("management", "guiding-document-revision-create", "guiding_documents", gettext_lazy("New revision"))
-_route("management", "guiding-document-revision-edit", "guiding_documents", gettext_lazy("Edit Review"))
+_route("management", "guiding-document-revision-edit", "guiding_documents", gettext_lazy("Edit revision"))
 _route(
     "management",
     "institutional-objective-create",
@@ -835,7 +835,7 @@ _route(
     "management",
     "institutional-theme-create",
     "guiding_documents",
-    gettext_lazy("New strategic theme of the EIP"),
+    gettext_lazy("New PEI strategic theme"),
 )
 _route(
     "management",
@@ -847,7 +847,7 @@ _route(
     "management",
     "institutional-theme-delete",
     "guiding_documents",
-    gettext_lazy("Exclude strategic theme of the EIP"),
+    gettext_lazy("Delete PEI strategic theme"),
 )
 _route(
     "management",
@@ -865,7 +865,7 @@ _route(
     "management",
     "institutional-target-delete",
     "guiding_documents",
-    gettext_lazy("Delete annual EIP indicator target"),
+    gettext_lazy("Delete annual PEI indicator target"),
 )
 _routes(
     "management",
@@ -887,7 +887,7 @@ _route("management", "risk-edit", "risks", gettext_lazy("Edit Risk"))
 _route("management", "risk-policy-list", "risks", gettext_lazy("Risk policies"))
 _route("management", "risk-policy-create", "risks", gettext_lazy("New policy"))
 _route("management", "risk-policy-edit", "risks", gettext_lazy("Edit Policy"))
-_route("management", "risk-policy-approve", "risks", gettext_lazy("Approving Policy"))
+_route("management", "risk-policy-approve", "risks", gettext_lazy("Approve policy"))
 _route("management", "indicator-list", "indicators")
 _route("management", "indicator-create", "indicators", gettext_lazy("New indicator"))
 _route(
@@ -953,21 +953,21 @@ _route(
     "management",
     "continuity-edit",
     "continuity",
-    gettext_lazy("Edit Flat"),
+    gettext_lazy("Edit plan"),
     context_parents=(_continuity_parent,),
 )
 _route(
     "management",
     "continuity-exercise-create",
     "continuity",
-    gettext_lazy("New year"),
+    gettext_lazy("New exercise"),
     context_parents=(_continuity_parent,),
 )
 _route(
     "management",
     "continuity-exercise-edit",
     "continuity",
-    gettext_lazy("Financial year"),
+    gettext_lazy("Exercise"),
     label_source="navigation_exercise_label",
     context_parents=(_continuity_parent,),
 )
@@ -975,7 +975,7 @@ _route(
     "management",
     "continuity-exercise-complete",
     "continuity",
-    gettext_lazy("Financial year"),
+    gettext_lazy("Exercise"),
     label_source="navigation_exercise_label",
     context_parents=(_continuity_parent,),
 )
@@ -1063,7 +1063,7 @@ for _assurance_route in (
 ):
     _route("management", _assurance_route, "planning", local_item="planning-cycles")
 _route("management", "topology-inventory-list", "topology", gettext_lazy("Topology Inventory"))
-_route("management", "topology-matrix", "topology", gettext_lazy("Consumer matrix × dependence"))
+_route("management", "topology-matrix", "topology", gettext_lazy("Consumer × dependency matrix"))
 _route("management", "topology-matrix-export", "topology", gettext_lazy("Export matrix"))
 _route("management", "topology-graph", "topology")
 _route("management", "topology-node-scope", "topology", gettext_lazy("Set Unit"), label_source="title")
@@ -1227,12 +1227,12 @@ _route(
     "management",
     "scf-import-detail",
     "imports",
-    gettext_lazy("Import of the SCF Catalogue"),
+    gettext_lazy("SCF catalog import"),
     label_source="batch.original_name",
 )
 _route("management", "scf-import-confirm", "imports")
 _route("management", "job-list", "jobs")
-_route("management", "job-detail", "jobs", gettext_lazy("Work Detail"))
+_route("management", "job-detail", "jobs", gettext_lazy("Job detail"))
 _route("management", "job-retry", "jobs")
 _route("management", "settings-overview", "settings-overview")
 _route("management", "module-settings", "settings-modules")
@@ -1252,7 +1252,7 @@ _route(
     label_source="access_role.name",
 )
 _route("management", "access-role-edit", "settings-roles", gettext_lazy("Edit role"))
-_route("management", "access-role-clone", "settings-roles", gettext_lazy("Cloning role"))
+_route("management", "access-role-clone", "settings-roles", gettext_lazy("Clone role"))
 _route("management", "access-role-deactivate", "settings-roles")
 _route("management", "segregation-rule-list", "settings-roles", gettext_lazy("Segregation matrix"))
 _route("management", "segregation-rule-create", "settings-roles", gettext_lazy("New incompatibility"))
@@ -1264,7 +1264,7 @@ _route("management", "role-assignment-delete", "settings-users")
 _route("management", "unit-list", "settings-units")
 _route("management", "reference-data", "settings-units")
 _route("management", "unit-create", "settings-units", gettext_lazy("New Unit"))
-_route("management", "unit-edit", "settings-units", gettext_lazy("Edit drive"))
+_route("management", "unit-edit", "settings-units", gettext_lazy("Edit unit"))
 _route("management", "integration-list", "integrations")
 _route("management", "integration-create", "integrations", gettext_lazy("New integration"))
 _route("management", "integration-edit", "integrations", gettext_lazy("Edit Integration"))
@@ -1286,15 +1286,15 @@ for _route_name, _label in (
     _route("management", _route_name, "reference-values", _label)
 _route("management", "audit-list", "audit")
 
-_route("compliance", "catalog-list", "guiding_documents", gettext_lazy("SCF Catalogue"))
+_route("compliance", "catalog-list", "guiding_documents", gettext_lazy("SCF catalog"))
 _route(
     "compliance",
     "catalog-detail",
     "guiding_documents",
-    gettext_lazy("SCF Catalogue"),
+    gettext_lazy("SCF catalog"),
     label_source="release.version",
     label_prefix="SCF ",
-    parents=((gettext_lazy("SCF Catalogue"), "compliance:catalog-list"),),
+    parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
 )
 _route(
     "compliance",
@@ -1302,11 +1302,11 @@ _route(
     "guiding_documents",
     gettext_lazy("SCF Control"),
     label_source="control.code",
-    parents=((gettext_lazy("SCF Catalogue"), "compliance:catalog-list"),),
+    parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
 )
 
 _route("compliance", "effective-control-list", "compliance-programs", gettext_lazy("Effective controls"))
-_route("compliance", "tracking-list", "compliance-findings", gettext_lazy("Conformity trends"))
+_route("compliance", "tracking-list", "compliance-findings", gettext_lazy("Compliance pending items"))
 _route("compliance", "program-list", "compliance-programs")
 _route("compliance", "program-create", "compliance-programs", gettext_lazy("New Program"))
 _route(
@@ -1635,7 +1635,7 @@ _route(
     "compliance",
     "external-finding-create",
     "compliance-external-reports",
-    gettext_lazy("New Find"),
+    gettext_lazy("New finding"),
     label_source="title",
     context_parents=(
         BreadcrumbSpec(
@@ -1722,7 +1722,7 @@ _route(
     "compliance",
     "finding-edit",
     "compliance-findings",
-    gettext_lazy("Edit Found"),
+    gettext_lazy("Edit finding"),
     label_source="title",
     context_parents=(
         _finding_program_parent,
@@ -2257,8 +2257,8 @@ for _pdca_route in (
 
 
 for _grc_route, _grc_label in (
-    ("risk-program", gettext_lazy("Organisational programme")),
-    ("risk-admit", gettext_lazy("Include in organizational programme")),
+    ("risk-program", gettext_lazy("Organizational program")),
+    ("risk-admit", gettext_lazy("Include in organizational program")),
     ("risk-treatment", gettext_lazy("Risk treatment")),
     ("risk-referral-download", gettext_lazy("Deliberation document")),
     ("grc-report-list", gettext_lazy("Periodic IT reports")),
@@ -2297,7 +2297,7 @@ _route(
     "compliance",
     "finding-disposition",
     "compliance-findings",
-    current_label=gettext_lazy("Destination of the Find"),
+    current_label=gettext_lazy("Finding disposition"),
     context_parents=(_finding_parent,),
 )
 _route("compliance", "assessment-rta", "compliance", current_label=gettext_lazy("Audit test report"))

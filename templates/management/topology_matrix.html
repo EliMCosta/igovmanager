@@ -3,7 +3,7 @@
 {% block title %}{% translate "Traceability matrix" %}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">{% translate "Topology" %}</span><h1>{% translate "Consumer matrix × dependence" %}</h1><p>{% translate "Transitive tracking between processes, business services, ICs and contracts within its scope." %}</p></div>
+  <div><span class="eyebrow text-primary">{% translate "Topology" %}</span><h1>{% translate "Consumer × dependency matrix" %}</h1><p>{% translate "Transitive tracking between processes, business services, ICs and contracts within its scope." %}</p></div>
   {% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:topology' %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -4,7 +4,7 @@
 {% block title %}{% translate "Work" %} {{ job.pk }}{% endblock %}
 {% block content %}
 <div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% url 'management:job-detail' job.pk %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>
-  <div class="content-heading"><div><span class="eyebrow">{% translate "Queue ·" %} {{ job.job_type }}</span><h1>{% translate "Work Detail" %}</h1><p><span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span> · {{ job.pk }}</p></div>{% module_link "management:job-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:job-list' %}" title="{% translate "Back in line" %}" aria-label="{% translate "Back in line" %}">{% include "_action_icon.html" with name="back" label=_("Back in line") %}</a>{% endmodule_link %}</div>
+  <div class="content-heading"><div><span class="eyebrow">{% translate "Queue ·" %} {{ job.job_type }}</span><h1>{% translate "Job detail" %}</h1><p><span class="ui-badge ui-tone-{{ job.status|status_class }}">{{ job.get_status_display }}</span> · {{ job.pk }}</p></div>{% module_link "management:job-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:job-list' %}" title="{% translate "Back in line" %}" aria-label="{% translate "Back in line" %}">{% include "_action_icon.html" with name="back" label=_("Back in line") %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
   <div class="grid grid-cols-12 gap-4">

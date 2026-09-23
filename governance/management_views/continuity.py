@@ -314,7 +314,7 @@ def continuity_exercise_edit(
             "plan": plan,
             "exercise": exercise,
             "navigation_exercise_label": (
-                gettext("Financial year {value0}").format(value0=localized_date(exercise.scheduled_for))
+                gettext("Exercise {value0}").format(value0=localized_date(exercise.scheduled_for))
                 if exercise
                 else ""
             ),
@@ -369,7 +369,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
             "cancel_url": reverse("management:continuity-detail", args=[exercise.plan_id]),
             "plan": exercise.plan,
             "exercise": exercise,
-            "navigation_exercise_label": gettext("Financial year {value0}").format(
+            "navigation_exercise_label": gettext("Exercise {value0}").format(
                 value0=localized_date(exercise.scheduled_for)
             ),
         },

@@ -151,7 +151,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
                 management_scope,
                 [
                     ("departmental", gettext("Departmental only")),
-                    ("institutional", gettext("Organisational programme")),
+                    ("institutional", gettext("Organizational program")),
                 ],
                 empty_label=gettext("All responsibilities"),
             ),

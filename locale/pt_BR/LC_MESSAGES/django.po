@@ -195,7 +195,7 @@ msgstr "Objetivo do teste"
 msgid "Owner"
 msgstr "Responsável"
 
-msgid "Organisational programme"
+msgid "Organizational program"
 msgstr "Programa organizacional"
 
 msgid "Organisational review"
@@ -1726,7 +1726,7 @@ msgid "The registered destination is immutable."
 msgstr "A destinação registrada é imutável."
 
 msgid "Finding disposition"
-msgstr "Determinação da disposição"
+msgstr "Destinação do achado"
 
 msgid "Finding dispositions"
 msgstr "Encontrar disposições"
@@ -4784,7 +4784,7 @@ msgstr "Auditorias e diligências"
 msgid "Reports received"
 msgstr "Relatórios recebidos"
 
-msgid "Findings and Provisions"
+msgid "Findings and actions"
 msgstr "Achados e providências"
 
 msgid "Modules and menus"
@@ -4838,7 +4838,7 @@ msgstr "Editar ciclo"
 msgid "New member"
 msgstr "Novo integrante"
 
-msgid "Edit integral"
+msgid "Edit member"
 msgstr "Editar integrante"
 
 msgid "New common base"
@@ -4875,13 +4875,13 @@ msgid "Edit organizational goal alignment → IT strategic goal"
 msgstr ""
 "Editar alinhamento objetivo organizacional → objetivo estratégico de TI"
 
-msgid "Deliberation of the base"
-msgstr "Deliberação da base"
+msgid "Common base deliberation"
+msgstr "Deliberação da base comum"
 
 msgid "New revision of the plan"
 msgstr "Nova revisão do plano"
 
-msgid "Edit Plan Review"
+msgid "Edit plan revision"
 msgstr "Editar revisão do plano"
 
 msgid "Deliberation of the plan"
@@ -4938,7 +4938,7 @@ msgstr "Editar documento"
 msgid "New revision"
 msgstr "Nova revisão"
 
-msgid "Edit Review"
+msgid "Edit revision"
 msgstr "Editar revisão"
 
 msgid "New Strategic Organizational Goal"
@@ -4950,13 +4950,13 @@ msgstr "Editar Objetivo Estratégico Organizacional"
 msgid "Delete Organizational Strategic Goal"
 msgstr "Excluir Objetivo Estratégico Organizacional"
 
-msgid "New strategic theme of the EIP"
+msgid "New PEI strategic theme"
 msgstr "Novo tema estratégico do PEI"
 
 msgid "Edit organizational strategic theme"
 msgstr "Editar tema estratégico do PEI"
 
-msgid "Exclude strategic theme of the EIP"
+msgid "Delete PEI strategic theme"
 msgstr "Excluir tema estratégico do PEI"
 
 msgid "New annual organizational indicator target"
@@ -4965,7 +4965,7 @@ msgstr "Nova meta anual de indicador do PEI"
 msgid "Edit annual organizational indicator target"
 msgstr "Editar meta anual de indicador do PEI"
 
-msgid "Delete annual EIP indicator target"
+msgid "Delete annual PEI indicator target"
 msgstr "Excluir meta anual de indicador do PEI"
 
 msgid "New risk"
@@ -4986,7 +4986,7 @@ msgstr "Nova política"
 msgid "Edit Policy"
 msgstr "Editar política"
 
-msgid "Approving Policy"
+msgid "Approve policy"
 msgstr "Aprovar política"
 
 msgid "New indicator"
@@ -5016,13 +5016,13 @@ msgstr "Editar mudança"
 msgid "New plan"
 msgstr "Novo plano"
 
-msgid "Edit Flat"
+msgid "Edit plan"
 msgstr "Editar plano"
 
-msgid "New year"
+msgid "New exercise"
 msgstr "Novo exercício"
 
-msgid "Financial year"
+msgid "Exercise"
 msgstr "Exercício"
 
 msgid "New evaluation"
@@ -5040,7 +5040,7 @@ msgstr "Melhoria de processos"
 msgid "Topology Inventory"
 msgstr "Inventário de topologia"
 
-msgid "Consumer matrix × dependence"
+msgid "Consumer × dependency matrix"
 msgstr "Matriz consumidor × dependência"
 
 msgid "Export matrix"
@@ -5144,10 +5144,7 @@ msgstr "Nova importação"
 msgid "Import SCF Catalog"
 msgstr "Importar Catálogo SCF"
 
-msgid "Import of the SCF Catalogue"
-msgstr "Importação do Catálogo SCF"
-
-msgid "Work Detail"
+msgid "Job detail"
 msgstr "Detalhe do trabalho"
 
 msgid "New user"
@@ -5162,7 +5159,7 @@ msgstr "Novo papel"
 msgid "Edit role"
 msgstr "Editar papel"
 
-msgid "Cloning role"
+msgid "Clone role"
 msgstr "Clonar papel"
 
 msgid "Segregation matrix"
@@ -5183,7 +5180,7 @@ msgstr "Editar atribuição de papel"
 msgid "New Unit"
 msgstr "Nova unidade"
 
-msgid "Edit drive"
+msgid "Edit unit"
 msgstr "Editar unidade"
 
 msgid "New integration"
@@ -5198,13 +5195,13 @@ msgstr "Novo valor de seleção"
 msgid "Edit Selection Value"
 msgstr "Editar valor de seleção"
 
-msgid "SCF Catalogue"
+msgid "SCF catalog"
 msgstr "Catálogo SCF"
 
 msgid "Effective controls"
 msgstr "Controles efetivos"
 
-msgid "Conformity trends"
+msgid "Compliance pending items"
 msgstr "Pendências de conformidade"
 
 msgid "New Program"
@@ -5249,7 +5246,7 @@ msgstr "Solicitar prorrogação"
 msgid "New report received"
 msgstr "Novo relatório recebido"
 
-msgid "New Find"
+msgid "New finding"
 msgstr "Novo achado"
 
 msgid "Report"
@@ -5258,7 +5255,7 @@ msgstr "Relatório"
 msgid "Found"
 msgstr "Achado"
 
-msgid "Edit Found"
+msgid "Edit finding"
 msgstr "Editar achado"
 
 msgid "New action"
@@ -5309,7 +5306,7 @@ msgstr "Registrar evidência arquitetural"
 msgid "PDCA and commitments"
 msgstr "PDCA e compromissos"
 
-msgid "Include in organizational programme"
+msgid "Include in organizational program"
 msgstr "Incluir no programa organizacional"
 
 msgid "Risk treatment"
@@ -5344,9 +5341,6 @@ msgstr "Documento de comunicação"
 
 msgid "Review of the procedure"
 msgstr "Revisões do procedimento"
-
-msgid "Destination of the Find"
-msgstr "Destinação do achado"
 
 msgid "Audit test report"
 msgstr "Relatório de testes de auditoria"
@@ -6926,6 +6920,9 @@ msgstr "Tipo de exercício"
 msgid "Change reference"
 msgstr "Referência da mudança"
 
+msgid "Financial year"
+msgstr "Exercício"
+
 msgid "Frequency"
 msgstr "Periodicidade"
 
@@ -6953,7 +6950,7 @@ msgstr "Sobrenome"
 msgid "Last revision"
 msgstr "Última revisão"
 
-msgid "Responsible for the financial year"
+msgid "Exercise lead"
 msgstr "Responsável pelo exercício"
 
 msgid "Legal name"
@@ -8577,9 +8574,6 @@ msgstr "Informe a data em que o exercício foi efetivamente realizado."
 msgid "Performance"
 msgstr "Desempenho"
 
-msgid "Findings and actions"
-msgstr "Constatações e ações"
-
 msgid "Select the starting item of this topology relation."
 msgstr "Selecione o item de origem desta relação de topologia."
 
@@ -9236,7 +9230,7 @@ msgid "Planning continuity exercise"
 msgstr "Planejar exercício de continuidade"
 
 #, python-brace-format
-msgid "Financial year {value0}"
+msgid "Exercise {value0}"
 msgstr "Exercício {value0}"
 
 msgid "The exercise has already been terminated."
@@ -9419,7 +9413,7 @@ msgstr "Os temas desta revisão são imutáveis."
 msgid "Strategic theme saved."
 msgstr "Tema estratégico salvo."
 
-msgid "The EIP’s strategic theme or axis"
+msgid "PEI strategic theme or axis"
 msgstr "Tema ou eixo estratégico do PEI"
 
 msgid ""
@@ -12278,8 +12272,8 @@ msgstr "A execução não pode estar em uma data futura."
 msgid "The time limit for corrective actions shall not precede implementation."
 msgstr "O prazo das ações corretivas não pode anteceder a execução."
 
-msgid "Report the date of execution of the financial year."
-msgstr "Informe a data de execução do exercício."
+msgid "Report the date the exercise was carried out."
+msgstr "Informe a data de realização do exercício."
 
 msgid "A planned exercise can't be closed yet."
 msgstr "Um exercício planejado ainda não pode estar encerrado."
@@ -18184,7 +18178,7 @@ msgstr "Webhook expirado."
 msgid "The payload must be a JSON object."
 msgstr "O payload deve ser um objeto JSON."
 
-msgid "Unauthorised access · GovTIC"
+msgid "Unauthorized access · GovTIC"
 msgstr "Acesso não autorizado · GovTIC"
 
 msgid "Error 403"
@@ -18194,7 +18188,7 @@ msgid "You don't have access to this content"
 msgstr "Você não tem acesso a este conteúdo"
 
 msgid ""
-"Your drive profile or scope does not allow you to perform this operation."
+"Your profile or unit scope does not allow you to perform this operation."
 msgstr "Seu perfil ou escopo de unidade não permite realizar esta operação."
 
 msgid "Return to the management area"
@@ -19657,6 +19651,9 @@ msgstr "Nenhuma responsabilidade atribuída."
 
 msgid "Add Responsibility"
 msgstr "Adicionar responsabilidade"
+
+msgid "Organisational programme"
+msgstr "Programa organizacional"
 
 msgid "Adopt revision"
 msgstr "Adotar revisão"
@@ -23467,7 +23464,7 @@ msgstr ""
 "todos os usuários. Você precisa de uma conta habilitada e das permissões da "
 "sua função."
 
-msgid "Come on in."
+msgid "Sign in to"
 msgstr "Entre pela"
 
 msgid ""
@@ -25715,7 +25712,7 @@ msgstr "aprovada · próxima revisão"
 msgid "Revise this plan"
 msgstr "Revisar este plano"
 
-msgid "Add integral"
+msgid "Add member"
 msgstr "Adicionar integrante"
 
 msgid "Edit Preparation"
@@ -27523,7 +27520,7 @@ msgstr "Limiares"
 msgid "No registered policies."
 msgstr "Nenhuma política cadastrada."
 
-msgid "Operation · SCF Catalogue"
+msgid "Operation · SCF catalog"
 msgstr "Operação · Catálogo SCF"
 
 msgid "Do you confirm the definitive application of the validated catalogue?"
@@ -28341,8 +28338,8 @@ msgstr "Conhecer serviço"
 msgid "No service has been published yet."
 msgstr "Nenhum serviço foi publicado ainda."
 
-msgid "Know"
-msgstr "Conhecer"
+msgid "Learn more"
+msgstr "Saiba mais"
 
 msgid "· duration of"
 msgstr "· vigência de"

@@ -721,7 +721,7 @@ def access_role_clone(request: HttpRequest, code: str) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Cloning role"),
+            "title": gettext_lazy("Clone role"),
             "cancel_url": reverse("management:access-role-detail", args=[source.code]),
         },
     )
