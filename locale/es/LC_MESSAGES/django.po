@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 03:43-0300\n"
+"POT-Creation-Date: 2026-09-23 04:58-0300\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -9924,6 +9924,10 @@ msgstr ""
 "La aprobación de esta revisión estratégica reevalúa estos planes tácticos: "
 "{plans}"
 
+#, python-brace-format
+msgid "Draft withdrawn from deliberation: {value0}"
+msgstr "Borrador retirado de la deliberación: {value0}"
+
 msgid "Review strategy and tactical plans together"
 msgstr "Revisar estrategia y planes tácticos conjuntamente"
 
@@ -16103,6 +16107,12 @@ msgstr ""
 msgid "Minute {value0}: {value1}"
 msgstr "Acta {value0}: {value1}"
 
+msgid "Only the submitter may withdraw the draft."
+msgstr "Solo quien envió el borrador puede retirarlo."
+
+msgid "Please state the justification for the withdrawal."
+msgstr "Por favor, indique la justificación para la retirada."
+
 msgid "Only an approved review can generate artifacts."
 msgstr "Sólo una revisión aprobada puede generar artefactos."
 
@@ -16123,9 +16133,6 @@ msgstr "Sólo se puede quitar un artefacto existente."
 
 msgid "Only signed counterparties may be withdrawn."
 msgstr "Sólo pueden retirarse las contrapartes firmadas."
-
-msgid "Please state the justification for the withdrawal."
-msgstr "Por favor, indique la justificación para la retirada."
 
 msgid "Only editable minute appointments can be synchronized."
 msgstr "Sólo las citas de minutos editables se pueden sincronizar."
@@ -21139,6 +21146,9 @@ msgstr ""
 msgid "Commit draft"
 msgstr "Commit Minute"
 
+msgid "Confirm withdrawal"
+msgstr "Confirmación de retirada"
+
 msgid "Associate IT Tactical Plan portfolio"
 msgstr "Cartera de plan táctico de TI asociada"
 
@@ -23041,9 +23051,6 @@ msgstr "Plan de retiro"
 
 msgid "Do you confirm the withdrawal of this plan?"
 msgstr "¿Usted confirma la retirada de este plan?"
-
-msgid "Confirm withdrawal"
-msgstr "Confirmación de retirada"
 
 msgid "Withdrawn:"
 msgstr "Retirada:"

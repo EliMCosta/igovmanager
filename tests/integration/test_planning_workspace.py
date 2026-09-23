@@ -9,6 +9,7 @@ from django.utils import timezone
 from core.access_control import granular_codes_for_capability
 from core.models import (
     AccessRole,
+    AuditEvent,
     BackgroundJob,
     Capability,
     CapabilityCode,
@@ -28,6 +29,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningPersonnelAction,
+    PlanningTeamMember,
 )
 from governance.services.planning import (
     close_need_campaign,
@@ -41,6 +43,7 @@ from governance.services.planning import (
     submit_need,
     submit_plan_revision,
     triage_need,
+    withdraw_plan_revision,
 )
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning import _approve_plan as _approve_plan
@@ -1154,3 +1157,44 @@ def test_overdue_action_and_milestone_alert_once_across_daily_runs(planning_case
 
     for prefix in (f"planning-action-overdue:{action.pk}:", f"planning-milestone-overdue:{milestone.pk}:"):
         assert Notification.objects.filter(recipient=manager, dedup_key__startswith=prefix).count() == 1
+
+
+@pytest.mark.django_db
+def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, planning_case, user_factory):
+    manager, approver, cycle, _, _, revision, _ = planning_case
+    colleague = user_factory(superuser=True)
+    RoleAssignment.objects.create(user=colleague, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    PlanningTeamMember.objects.create(cycle=cycle, user=colleague, role="MEMBER")
+    submit_plan_revision(revision, manager, approver)
+    approvals = reverse("management:planning-cycle-detail", args=[cycle.pk])
+    params = {"tab": "plan", "section": "approvals", "revision": revision.pk}
+    withdraw_url = reverse("management:planning-plan-withdraw", args=[revision.pk])
+    revision_tasks = Task.objects.exclude(status__in=["DONE", "CANCELLED"]).filter(
+        source_object_id=str(revision.pk)
+    )
+    assert revision_tasks.filter(assignee=approver).exists()
+
+    client.force_login(colleague)
+    assert withdraw_url not in client.get(approvals, params).content.decode()
+    with pytest.raises(ValidationError, match="submetente"):
+        withdraw_plan_revision(revision, colleague, reason="Ajustar metas")
+    with pytest.raises(ValidationError, match="justificativa"):
+        withdraw_plan_revision(revision, manager, reason="  ")
+
+    client.force_login(manager)
+    assert withdraw_url in client.get(approvals, params).content.decode()
+    assert client.post(withdraw_url, {"reason": "Ajustar metas"}).status_code == 302
+    revision.refresh_from_db()
+    assert (revision.state, revision.decision_recorder) == (ICTPlanRevisionState.DRAFT, None)
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_PLANNING_PLAN_WITHDRAW", object_id=str(revision.pk)
+    ).exists()
+    assert Notification.objects.filter(
+        recipient=approver, dedup_key__startswith=f"planning-plan-withdraw:{revision.pk}:"
+    ).exists()
+    # The recorder is released: the task moves back to the drafting pool without them.
+    assert not revision_tasks.filter(assignee=approver).exists()
+    assert all(approver.pk not in task.source_snapshot["participant_ids"] for task in revision_tasks)
+
+    with pytest.raises(ValidationError, match="não está em deliberação"):
+        withdraw_plan_revision(revision, manager, reason="Ajustar metas")

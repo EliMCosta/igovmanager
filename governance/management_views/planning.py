@@ -166,6 +166,7 @@ from governance.services.planning import (
     upload_signed_artifact,
     visible_indicator_measurements,
     withdraw_artifact,
+    withdraw_plan_revision,
 )
 
 
@@ -1551,6 +1552,20 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             else "",
         },
     )
+
+
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="publish")
+@require_POST
+def planning_plan_withdraw(request: HttpRequest, pk) -> HttpResponse:
+    revision = get_object_or_404(ICTPlanRevision.objects.select_related("plan__cycle"), pk=pk)
+    try:
+        withdraw_plan_revision(revision, request.user, reason=request.POST.get("reason", ""))
+        messages.success(
+            request, gettext("Draft withdrawn from deliberation: {value0}").format(value0=revision.plan.code)
+        )
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "approvals", revision=revision))
 
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="create")

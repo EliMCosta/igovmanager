@@ -721,6 +721,11 @@ urlpatterns = [
         name="planning-plan-decide",
     ),
     path(
+        "management/planning/revisions/<uuid:pk>/withdraw/",
+        planning.planning_plan_withdraw,
+        name="planning-plan-withdraw",
+    ),
+    path(
         "management/planning/plans/<uuid:plan_pk>/history/record/",
         planning.planning_legacy_plan_register,
         name="planning-plan-history-register",

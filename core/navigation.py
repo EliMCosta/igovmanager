@@ -603,6 +603,7 @@ _routes(
         "planning-plan-revision-edit",
         "planning-plan-submit",
         "planning-plan-decide",
+        "planning-plan-withdraw",
         "planning-plan-history-register",
         "planning-clone-annual",
         "planning-artifact-upload",

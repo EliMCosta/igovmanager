@@ -3478,6 +3478,52 @@ def decide_plan_revision(
     return revision
 
 
+@transaction.atomic
+def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> ICTPlanRevision:
+    from governance.services import architecture
+
+    architecture.lock()
+    revision = (
+        ICTPlanRevision.objects.select_for_update(of=("self",))
+        .select_related("plan__cycle", "decision_recorder")
+        .get(pk=revision.pk)
+    )
+    ensure_cycle_manager(actor, revision.plan.cycle, action="publish")
+    if revision.state not in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}:
+        raise ValidationError(gettext("The draft is not in deliberation."))
+    if actor.pk != revision.submitted_by_id:
+        raise ValidationError(gettext("Only the submitter may withdraw the draft."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Please state the justification for the withdrawal."))
+    recorder, previous_state = revision.decision_recorder, revision.state
+    revision.state = ICTPlanRevisionState.DRAFT
+    # The next submission designates a recorder; clearing it drops the current one's task.
+    revision.decision_recorder = None
+    revision.save(update_fields=["state", "decision_recorder", "updated_at"])
+    if recorder != actor:
+        notify(
+            recorder,
+            key=f"planning-plan-withdraw:{revision.pk}:{revision.updated_at.isoformat()}",
+            title=format_lazy(
+                gettext_lazy("Draft withdrawn from deliberation: {value0}"), value0=f"{revision.plan.code}"
+            ),
+            message=reason,
+            link=_planning_cycle_link(revision.plan.cycle_id, "approvals", revision=revision),
+        )
+    record_transition(
+        revision,
+        actor,
+        "PLANNING_PLAN_WITHDRAW",
+        metadata={
+            "previous_state": previous_state,
+            "recorder_id": recorder.pk if recorder else None,
+            "reason": reason,
+        },
+    )
+    return revision
+
+
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
     snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
     from governance.services.planning_assurance import DIMENSIONS
