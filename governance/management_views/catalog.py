@@ -187,6 +187,8 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
                 request.user, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(service.unit_id)
             ),
             "lifecycle_targets": allowed_lifecycle_targets(service),
+            "indicators": scope_queryset(service.indicators.select_related("unit_of_measure"), request.user),
+            "plans": scope_queryset(service.continuity_plans.all(), request.user),
             "lifecycle_url": reverse("management:service-lifecycle", args=[service.pk]),
             "processes": processes,
             "supporting_products": scope_queryset(

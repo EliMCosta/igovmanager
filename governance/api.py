@@ -610,12 +610,14 @@ class LifecycleActionMixin:
 
 
 class ServiceViewSet(LifecycleActionMixin, ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     queryset = Service.objects.select_related("unit", "owner")
     serializer_class = ServiceSerializer
     write_roles = (CapabilityCode.SERVICES_MANAGE,)
 
 
 class ProductViewSet(LifecycleActionMixin, ScopedModelViewSet):
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # retire instead of delete
     from governance.models import Product
     from governance.serializers import ProductSerializer
 

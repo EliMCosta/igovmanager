@@ -57,20 +57,25 @@ def require(actor, record, action):
         raise PermissionDenied(_("You do not have permission for this action in this unit."))
 
 
+# Approvers and follow-up owners read records they act on without managing them.
+EXTRA_READERS = {
+    ChangePolicy: (CapabilityCode.CHANGES_REVIEW,),
+    ChangeReview: (CapabilityCode.CHANGES_REVIEW,),
+    ServiceAgreement: (CapabilityCode.GOVERNANCE_MANAGE,),
+    ServiceImprovement: (CapabilityCode.SERVICES_MANAGE,),
+}
+
+
+def _readers(model):
+    return (CAPABILITIES[model], *EXTRA_READERS.get(model, ()))
+
+
 def can_read(actor, model):
-    roles = (
-        (CAPABILITIES[model], CapabilityCode.CHANGES_REVIEW)
-        if model in {ChangePolicy, ChangeReview}
-        else (CAPABILITIES[model],)
-    )
-    return any(has_action_capability(actor, role, "read") for role in roles)
+    return any(has_action_capability(actor, role, "read") for role in _readers(model))
 
 
 def visible(actor, model):
-    roles = (CAPABILITIES[model],)
-    if model in {ChangePolicy, ChangeReview}:
-        roles += (CapabilityCode.CHANGES_REVIEW,)
-    return scope_queryset(model.objects.all(), actor, roles=roles)
+    return scope_queryset(model.objects.all(), actor, roles=_readers(model))
 
 
 def digest(value):

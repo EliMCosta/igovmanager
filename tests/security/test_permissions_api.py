@@ -198,7 +198,7 @@ def test_read_scope_does_not_expand_write_scope(client, unit, other_unit, user_f
 
     service.refresh_from_db()
     assert move_response.status_code == 404
-    assert delete_response.status_code == 404
+    assert delete_response.status_code == 405  # catalogue items retire instead of being deleted
     assert service.unit == other_unit
     assert create_response.status_code == 200
     assert not Service.objects.filter(name="Criação indevida").exists()

@@ -435,3 +435,44 @@ def test_service_type_change_rejects_relationships_the_new_type_cannot_hold(unit
     assert "service_type" in error.value.message_dict
     business.service_type = "TECHNICAL"
     business.save()
+
+
+def test_service_detail_lists_indicators_only_for_indicator_readers(unit, user_factory, client):
+    reader = user_factory(role=None)
+    grant(reader, unit, "portfolio.services")
+    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    PerformanceIndicator.objects.create(
+        code="SVC",
+        name="Tempo de resposta",
+        description="Tempo médio",
+        unit=unit,
+        owner=reader,
+        service=service,
+        unit_of_measure=ReferenceValue.objects.get(kind="INDICATOR_UNIT", code="COUNT"),
+        management_level="TACTICAL",
+        nature="OUTCOME",
+        direction="AT_MOST",
+        target_value=Decimal("10"),
+        periodicity="MONTHLY",
+        calculation_method="Média",
+    )
+    client.force_login(reader)
+    url = reverse("management:service-detail", args=[service.pk])
+    assert "Tempo de resposta" not in client.get(url).content.decode()
+    grant(reader, unit, "governance.indicators")
+    assert "Tempo de resposta" in client.get(url).content.decode()
+
+
+def test_catalogue_api_retires_instead_of_deleting_and_approvers_read_agreements(unit, user_factory, client):
+    from core.models import Role
+    from governance.service_management_models import ServiceAgreement, ServiceImprovement
+    from governance.services.service_management import can_read
+
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.services", "portfolio.products")
+    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    client.force_login(actor)
+    assert client.delete(reverse("service-detail", args=[service.pk])).status_code == 405
+    assert client.delete(reverse("product-detail", args=[product(unit, actor).pk])).status_code == 405
+    assert can_read(user_factory(role=Role.GOVERNANCE_MANAGER), ServiceAgreement)
+    assert can_read(user_factory(role=Role.SERVICE_ARCHITECT), ServiceImprovement)
