@@ -47,6 +47,14 @@ class Command(BaseCommand):
                 for word in ("troque-", "changeme", "example", "dev-only", "replace-with", "placeholder")
             ):
                 errors.append("Replace weak or placeholder production secrets")
+        if not settings.GOVTIC_PUBLIC_URL.startswith("https://"):
+            errors.append("GOVTIC_PUBLIC_URL must be the public HTTPS origin used in e-mail links")
+        if settings.EMAIL_BACKEND.endswith("smtp.EmailBackend") and settings.EMAIL_HOST in {
+            "localhost",
+            "127.0.0.1",
+            "::1",
+        }:
+            errors.append("SMTP_HOST must point to the institutional mail relay, not the container itself")
         if not settings.EMAIL_TIMEOUT or not 1 <= settings.EMAIL_TIMEOUT <= 60:
             errors.append("SMTP timeout must be between 1 and 60 seconds")
         try:

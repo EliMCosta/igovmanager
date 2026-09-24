@@ -45,7 +45,7 @@ These values are consumed by web, worker, and application management commands.
 | `DJANGO_TEST_SQLITE` | `false` | Explicit local demonstration database `.test.sqlite3`; never production. |
 | `DJANGO_SETTINGS_MODULE` | `config.settings` from manage.py | Alternate settings entry point; pytest defaults to `tests.settings.sqlite`. |
 
-Production checks require PostgreSQL 15+, nonadministrative runtime privileges, applied migrations, writable storage, strong secrets, secure hosts/origins, and valid telemetry. See [production_check](../../core/management/commands/production_check.py). Changing a PostgreSQL environment password does not update an already initialized role.
+Production checks require PostgreSQL 15+, nonadministrative runtime privileges, applied migrations, writable storage, strong secrets, secure hosts/origins, an HTTPS `GOVTIC_PUBLIC_URL`, a non-loopback SMTP relay, and valid telemetry. See [production_check](../../core/management/commands/production_check.py). Changing a PostgreSQL environment password does not update an already initialized role.
 
 ## LDAP
 
@@ -72,12 +72,12 @@ Web/authentication consumes these settings; workers may also initialize the same
 | Variable | Default / requirement | Consumer and purpose |
 | --- | --- | --- |
 | `EMAIL_BACKEND` | Console locally; SMTP in production Compose | Application notification delivery backend. |
-| `SMTP_HOST`, `SMTP_PORT` | `localhost`, `587` | Application SMTP destination. |
+| `SMTP_HOST`, `SMTP_PORT` | `localhost`, `587` | Application SMTP destination. `production_check` rejects a loopback host with the SMTP backend. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Empty | SMTP authentication; password is **secret**. |
 | `SMTP_USE_TLS` | `true` | SMTP StartTLS. |
 | `SMTP_TIMEOUT` | `10` seconds | Bounded delivery; production permits 1–60 seconds. |
 | `DEFAULT_FROM_EMAIL` | `govtic@localhost` | Sender address. |
-| `GOVTIC_PUBLIC_URL` | Empty keeps relative paths | Canonical public HTTPS origin prefixed to notification e-mail links; also used by the host monitor. |
+| `GOVTIC_PUBLIC_URL` | Empty keeps relative paths | Canonical public HTTPS origin prefixed to notification e-mail links; also used by the host monitor. Required by `production_check`. |
 | `JOB_POLL_SECONDS` | `1` | Worker poll interval, seconds. |
 | `JOB_LOCK_TIMEOUT_SECONDS` | `900` | Job lease/stale recovery and active worker health allowance, seconds. |
 | `JOB_MAX_ATTEMPTS` | `8` | Maximum durable-job attempts before dead state. |
