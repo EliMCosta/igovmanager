@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 21:21-0300\n"
+"POT-Creation-Date: 2026-09-23 22:14-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -14728,6 +14728,51 @@ msgid_plural "{count} contracts without an end date"
 msgstr[0] "{count} contrato sin fecha de finalización"
 msgstr[1] "{count} contratos sin fecha de finalización"
 
+msgid "Overdue decisions"
+msgstr "Decisiones vencidas"
+
+#, python-brace-format
+msgid "of {value0} open decision"
+msgid_plural "of {value0} open decisions"
+msgstr[0] "de {value0} decisión abierta"
+msgstr[1] "de {value0} decisiones abiertas"
+
+msgid "Guiding documents in attention"
+msgstr "Documentos de orientación en la atención"
+
+#, python-brace-format
+msgid "of {value0} guiding document"
+msgid_plural "of {value0} guiding documents"
+msgstr[0] "de {value0} documento rector"
+msgstr[1] "de {value0} documentos rectores"
+
+msgid "Critical or high-criticality services"
+msgstr "Servicios críticos o de alta criticidad"
+
+#, python-brace-format
+msgid "of {value0} active service"
+msgid_plural "of {value0} active services"
+msgstr[0] "de {value0} servicio activo"
+msgstr[1] "de {value0} servicios activos"
+
+msgid "Overdue process reviews"
+msgstr "Revisiones de proceso atrasadas"
+
+#, python-brace-format
+msgid "of {value0} active process"
+msgid_plural "of {value0} active processes"
+msgstr[0] "de {value0} proceso activo"
+msgstr[1] "de {value0} procesos activos"
+
+msgid "Blocked suppliers"
+msgstr "Proveedores bloqueados"
+
+#, python-brace-format
+msgid "of {value0} displayed supplier"
+msgid_plural "of {value0} displayed suppliers"
+msgstr[0] "de {value0} proveedor visualizado"
+msgstr[1] "de {value0} proveedores visualizados"
+
 msgid "Directorate and governance"
 msgstr "Dirección y gobernanza"
 
@@ -14736,9 +14781,6 @@ msgstr "Decisiones abiertas"
 
 msgid "overdue"
 msgstr "vencida(s)"
-
-msgid "Guiding documents in attention"
-msgstr "Documentos de orientación en la atención"
 
 msgid "RASCI gaps"
 msgstr "Brechas RASCI"
@@ -14796,8 +14838,26 @@ msgstr "{value0} unidades subordinadas"
 msgid "All units in my scope"
 msgstr "Todo mi alcance"
 
+msgid "Publications awaiting review"
+msgstr "Publicaciones pendientes de revisión"
+
+#, python-brace-format
+msgid "of {value0} publication"
+msgid_plural "of {value0} publications"
+msgstr[0] "de {value0} publicación"
+msgstr[1] "de {value0} publicaciones"
+
 msgid "Processing queue · all units"
 msgstr "Cola de procesamiento · todas las unidades"
+
+msgid "Jobs in error state"
+msgstr "Trabajos con error"
+
+#, python-brace-format
+msgid "of {value0} job in the queue"
+msgid_plural "of {value0} jobs in the queue"
+msgstr[0] "de {value0} trabajo en la cola"
+msgstr[1] "de {value0} trabajos en la cola"
 
 msgid "Managers"
 msgstr "Gestores"
@@ -20924,9 +20984,6 @@ msgstr "Pulso ejecutivo"
 msgid "Scope Priorities"
 msgstr "Prioridades de alcance"
 
-msgid "up to 12"
-msgstr "hasta 12"
-
 msgid "Priority records"
 msgstr "Registros prioritarios"
 
@@ -23393,6 +23450,9 @@ msgstr "No se registraron revisiones contractuales."
 
 msgid "View classified goods and services"
 msgstr "Ver bienes y servicios clasificados"
+
+msgid "No tied risk."
+msgstr "No hay riesgo atado."
 
 msgid "Durations, values, liability and portfolio risks."
 msgstr "Duración, valores, responsabilidad y riesgo de cartera."
@@ -26805,9 +26865,6 @@ msgstr "Servicios de apoyo"
 msgid "See topology"
 msgstr "Ver topología"
 
-msgid "No tied risk."
-msgstr "No hay riesgo atado."
-
 msgid "Add continuity plan"
 msgstr "Añadir plan de continuidad"
 
@@ -27428,6 +27485,9 @@ msgstr "· Dependencia pendiente:"
 
 msgid "· last editor:"
 msgstr "· último editor:"
+
+msgid "View on portal"
+msgstr "Ver en el portal"
 
 msgid "Approve and publish"
 msgstr "Aprobar y publicar"

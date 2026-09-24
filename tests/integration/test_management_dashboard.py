@@ -42,7 +42,10 @@ from governance.models import (
     ContractObligation,
     ContractStatus,
     Criticality,
+    DecisionStatus,
     EvaluationState,
+    GovernanceBody,
+    GovernanceDecision,
     GovernanceRisk,
     GovernanceSettings,
     ICTStrategicObjective,
@@ -64,9 +67,11 @@ from governance.models import (
     ServiceType,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
 )
 from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
+from governance.services.publication import prepare_draft, submit_for_review
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
 from tests.support.work import grant_work_management as grant_work_management
@@ -1614,6 +1619,169 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
         assert ITEMS[ROUTES[(match.namespace, match.url_name)].item].section == section
     sidebar = response.context["management_sidebar"]
     assert all(group["items"][0]["key"] == f"{group['key']}-overview" for group in sidebar)
+
+
+@pytest.mark.django_db
+def test_governance_overview_shows_decision_kpi_with_filtered_link(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = GovernanceBody.objects.create(
+        code="CGOV", name="Comitê de Governança", unit=unit, mandate="Dirigir o GRC.", chair=owner
+    )
+    today = timezone.localdate()
+    overdue = GovernanceDecision.objects.create(
+        reference="DEC-VENCIDA",
+        title="Decisão vencida",
+        unit=unit,
+        decision_body=body,
+        decided_on=today,
+        decision="Pendente",
+        rationale="Teste",
+        owner=owner,
+        due_date=today - timedelta(days=5),
+        status=DecisionStatus.OPEN,
+    )
+    GovernanceDecision.objects.create(
+        reference="DEC-EM-DIA",
+        title="Decisão em dia",
+        unit=unit,
+        decision_body=body,
+        decided_on=today,
+        decision="Pendente",
+        rationale="Teste",
+        owner=owner,
+        due_date=today + timedelta(days=5),
+        status=DecisionStatus.OPEN,
+    )
+    client.force_login(owner)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("management:governance-overview"))
+    assert response.status_code == 200
+
+    kpi = _kpi(response, "Decisões vencidas")
+    assert kpi["value"] == 1
+    assert kpi["detail"] == "de 2 decisões abertas"
+    assert kpi["tone"] == "attention"
+    assert kpi["format"] == "number"
+    assert "focus=overdue" in kpi["value_url"]
+
+    filtered = client.get(kpi["value_url"])
+    assert filtered.status_code == 200
+    assert {item.pk for item in filtered.context["page"]} == {overdue.pk}
+    # Governance overview query budget: existing decision/guiding-document aggregates plus one
+    # extra count() for the guiding-document KPI detail (see governance/services/dashboard.py).
+    assert len(queries) <= 60
+
+
+@pytest.mark.django_db
+def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=Role.CONTRACT_MANAGER, unit=unit)
+    Service.objects.create(
+        name="Serviço crítico",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço crítico",
+        unit=unit,
+        criticality=Criticality.CRITICAL,
+    )
+    Service.objects.create(
+        name="Serviço padrão",
+        service_type=ServiceType.BUSINESS,
+        description="Serviço padrão",
+        unit=unit,
+        criticality=Criticality.LOW,
+    )
+    today = timezone.localdate()
+    category = _reference(ReferenceValueKind.PROCESS_CATEGORY, "OPERATION")
+    ITProcess.objects.create(
+        code="PROC-ATRASADO",
+        name="Processo atrasado",
+        description="Processo",
+        purpose="Teste",
+        category=category,
+        unit=unit,
+        owner=owner,
+        lifecycle=Lifecycle.ACTIVE,
+        inputs="Entradas.",
+        outputs="Saídas.",
+        next_review=today - timedelta(days=1),
+    )
+    ITProcess.objects.create(
+        code="PROC-EM-DIA",
+        name="Processo em dia",
+        description="Processo",
+        purpose="Teste",
+        category=category,
+        unit=unit,
+        owner=owner,
+        lifecycle=Lifecycle.ACTIVE,
+        inputs="Entradas.",
+        outputs="Saídas.",
+        next_review=today + timedelta(days=90),
+    )
+    supplier = Supplier.objects.create(legal_name="Fornecedor impedido", status=SupplierStatus.BLOCKED)
+    Contract.objects.create(number="1", year=2026, object="Objeto", supplier=supplier, unit=unit)
+    client.force_login(owner)
+
+    response = client.get(reverse("management:portfolio-overview"))
+    assert response.status_code == 200
+
+    services_kpi = _kpi(response, "Serviços críticos ou de alta criticidade")
+    assert services_kpi["value"] == 1
+    assert services_kpi["detail"] == "de 2 serviços ativos"
+    assert "focus=high" in services_kpi["value_url"]
+
+    processes_kpi = _kpi(response, "Revisões de processo atrasadas")
+    assert processes_kpi["value"] == 1
+    assert "focus=overdue" in processes_kpi["value_url"]
+    filtered_processes = client.get(processes_kpi["value_url"])
+    assert filtered_processes.context["filter_total"] == 1
+
+    suppliers_kpi = _kpi(response, "Fornecedores impedidos")
+    assert suppliers_kpi["value"] == 1
+    assert "status=BLOCKED" in suppliers_kpi["value_url"]
+    filtered_suppliers = client.get(suppliers_kpi["value_url"])
+    assert filtered_suppliers.context["filter_total"] == 1
+
+
+@pytest.mark.django_db
+def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_factory):
+    owner = user_factory(role=Role.PUBLISHER, unit=None)
+    RoleAssignment.objects.create(user=owner, role=Role.AUDITOR, unit=None)
+    supplier = Supplier.objects.create(legal_name="Fornecedor")
+    contract = Contract.objects.create(number="1", year=2026, object="Objeto", supplier=supplier, unit=unit)
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publication = prepare_draft(contract, editor)
+    submit_for_review(publication, editor, owner)
+    BackgroundJob.objects.create(job_type="example.failed", status=JobStatus.DEAD)
+    client.force_login(owner)
+
+    response = client.get(reverse("management:operation-overview"))
+    assert response.status_code == 200
+
+    publications_kpi = _kpi(response, "Publicações aguardando revisão")
+    assert publications_kpi["value"] == 1
+    assert "state=REVIEW" in publications_kpi["value_url"]
+
+    jobs_kpi = _kpi(response, "Trabalhos com erro")
+    assert jobs_kpi["value"] == 1
+    assert "status=DEAD" in jobs_kpi["value_url"]
+
+
+@pytest.mark.django_db
+def test_dashboard_hides_empty_domain_overview_and_drops_priority_suffix(client, user_factory):
+    viewer = user_factory(role=None)
+    client.force_login(viewer)
+
+    response = client.get(reverse("management:governance-overview"))
+
+    assert response.status_code == 200
+    assert response.context["domain_overview"] == []
+    body = response.content.decode()
+    assert "Panorama por domínio" not in body
+    assert "Pulso executivo" not in body
+    assert '<span class="dashboard-count">0</span>' in body
+    assert "de até 12" not in body
 
 
 @pytest.mark.django_db

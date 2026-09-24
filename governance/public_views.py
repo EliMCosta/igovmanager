@@ -95,7 +95,9 @@ def home(request: HttpRequest) -> HttpResponse:
     service_count = service_snapshots.count()
     process_count = published_snapshots(PublicationResource.PROCESS).count()
     services = list(service_snapshots[:6])
-    contracts = list(published_snapshots(PublicationResource.CONTRACT)[:PUBLIC_AGGREGATE_MAX_ITEMS])
+    contract_snapshots = published_snapshots(PublicationResource.CONTRACT)
+    contract_count = contract_snapshots.count()
+    contracts = list(contract_snapshots[:PUBLIC_AGGREGATE_MAX_ITEMS])
     suppliers_count = published_snapshots(PublicationResource.SUPPLIER).count()
     institutional = published_snapshots(PublicationResource.PAGE).filter(slug="inicio").first()
     context = {
@@ -103,7 +105,7 @@ def home(request: HttpRequest) -> HttpResponse:
         "counts": {
             "services": service_count,
             "processes": process_count,
-            "contracts": len(contracts),
+            "contracts": contract_count,
             "suppliers": suppliers_count,
         },
         "portfolio_value": sum(

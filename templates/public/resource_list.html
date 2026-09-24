@@ -51,7 +51,7 @@
           <p>{% translate "Tax identifier" %} {{ snapshot.payload.cnpj }}</p>
           <p>{% translate "Situation:" %} {{ snapshot.payload.status|snapshot_status:resource_type }}</p>
         {% elif resource_type == 'PLAN' %}
-          <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
+          <span class="service-type">{% blocktranslate with kind=snapshot.payload.kind|snapshot_label:"ICTPlanKind" revision=snapshot.payload.revision %}{{ kind }} · review {{ revision }}{% endblocktranslate %}</span>
           <h2>{{ snapshot.payload.title }}</h2>
           <p>{{ snapshot.payload.code }} {% blocktranslate with start=snapshot.payload.start_date|localized_date end=snapshot.payload.end_date|localized_date %}· duration of {{ start }} to {{ end }}{% endblocktranslate %}</p>
         {% else %}

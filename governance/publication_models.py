@@ -38,6 +38,20 @@ class PublicationResource(models.TextChoices):
     PLAN = "PLAN", gettext_lazy("ICT Plan")
 
 
+# Resource kinds the public portal actually serves. INDICATOR is deliberately absent: its public
+# routes always 404 (indicator publication was removed from the public side; the enum value is
+# kept only for historical publications).
+_PUBLIC_URL_NAMES = {
+    PublicationResource.SERVICE: "public:service-detail",
+    PublicationResource.PROCESS: "public:process-detail",
+    PublicationResource.SUPPLIER: "public:supplier-detail",
+    PublicationResource.CONTRACT: "public:contract-detail",
+    PublicationResource.PAGE: "public:page-detail",
+    PublicationResource.GUIDING_DOCUMENT: "public:guiding-document-detail",
+    PublicationResource.PLAN: "public:planning-detail",
+}
+
+
 class Publication(TimeStampedUUIDModel):
     draft_semver = models.CharField(
         gettext_lazy("Semantic version"),
@@ -206,6 +220,16 @@ class PublishedSnapshot(BusinessVersionMixin, ImmutableIdentityModel):
             PublicationResource.PLAN: "public:planning-detail",
         }
         return reverse(names[self.publication.resource_type], kwargs={"slug": self.slug})
+
+    @property
+    def public_url(self) -> str | None:
+        """The live public-portal URL for this snapshot, or None if its resource kind has no public page.
+
+        Indicator publication was removed from the public side (docs/nginx already block it; the
+        resource kind is kept only so historical publications still resolve on the management side).
+        """
+        name = _PUBLIC_URL_NAMES.get(self.publication.resource_type)
+        return reverse(name, kwargs={"slug": self.slug}) if name else None
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("Published snapshots cannot be deleted."))

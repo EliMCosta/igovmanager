@@ -502,6 +502,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         current_revision__effective_to__lt=today,
     )
     guiding_documents_attention = guiding_document_queryset.filter(guiding_document_attention_filter).count()
+    guiding_document_total = guiding_document_queryset.count()
     guiding_documents = _bounded_records(
         guiding_document_queryset.annotate(
             _dashboard_due_date=Case(
@@ -1187,6 +1188,71 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "detail_url": _filtered_url("management:contract-list", focus="critical-action", status=""),
             "format": "number",
         },
+        {
+            "label": gettext("Overdue decisions"),
+            "value": decisions_overdue,
+            "detail": ngettext(
+                "of {value0} open decision", "of {value0} open decisions", decisions_open
+            ).format(value0=f"{decisions_open}"),
+            "icon": "decision",
+            "tone": "attention" if decisions_overdue else "default",
+            "url": reverse("management:decision-list"),
+            "value_url": _filtered_url("management:decision-list", focus="overdue"),
+            "detail_url": _filtered_url("management:decision-list", focus="open"),
+            "format": "number",
+        },
+        {
+            "label": gettext("Guiding documents in attention"),
+            "value": guiding_documents_attention,
+            "detail": ngettext(
+                "of {value0} guiding document", "of {value0} guiding documents", guiding_document_total
+            ).format(value0=f"{guiding_document_total}"),
+            "icon": "normative",
+            "tone": "attention" if guiding_documents_attention else "default",
+            "url": reverse("management:guiding-document-list"),
+            "value_url": _filtered_url("management:guiding-document-list", focus="attention"),
+            "detail_url": reverse("management:guiding-document-list"),
+            "format": "number",
+        },
+        {
+            "label": gettext("Critical or high-criticality services"),
+            "value": service_counts["critical"],
+            "detail": ngettext(
+                "of {value0} active service", "of {value0} active services", service_counts["active"]
+            ).format(value0=f"{service_counts['active']}"),
+            "icon": "services",
+            "tone": "attention" if service_counts["critical"] else "default",
+            "url": reverse("management:service-list"),
+            "value_url": _filtered_url("management:service-list", focus="high"),
+            "detail_url": _filtered_url("management:service-list", focus="active"),
+            "format": "number",
+        },
+        {
+            "label": gettext("Overdue process reviews"),
+            "value": process_counts["overdue"],
+            "detail": ngettext(
+                "of {value0} active process", "of {value0} active processes", process_counts["active"]
+            ).format(value0=f"{process_counts['active']}"),
+            "icon": "processes",
+            "tone": "attention" if process_counts["overdue"] else "default",
+            "url": reverse("management:process-list"),
+            "value_url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
+            "detail_url": _filtered_url("management:process-list", focus="active"),
+            "format": "number",
+        },
+        {
+            "label": gettext("Blocked suppliers"),
+            "value": blocked_supplier_count,
+            "detail": ngettext(
+                "of {value0} displayed supplier", "of {value0} displayed suppliers", supplier_count
+            ).format(value0=f"{supplier_count}"),
+            "icon": "suppliers",
+            "tone": "danger" if blocked_supplier_count else "default",
+            "url": reverse("management:supplier-list"),
+            "value_url": _filtered_url("management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED),
+            "detail_url": _filtered_url("management:supplier-list", focus="visible", status=""),
+            "format": "number",
+        },
     ]
 
     from work.models import ProjectStatus as WorkProjectStatus
@@ -1367,6 +1433,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             }
         ]
 
+    domain_overview = [domain for domain in domain_overview if domain["items"]]
+
     return {
         "filters": {
             "units": units,
@@ -1420,6 +1488,7 @@ def _operation_overview(user, raw_unit):
     availability = current_availability()
     summaries = []
     priorities = []
+    kpis = []
     if availability.route_enabled("management:publication-list"):
         publications = scoped_publications(user)
         counts = dict(publications.values_list("state").annotate(total=Count("pk")))
@@ -1436,6 +1505,22 @@ def _operation_overview(user, raw_unit):
                     }
                     for state, label in PublicationState.choices
                 ],
+            }
+        )
+        awaiting_review = counts.get(PublicationState.REVIEW, 0)
+        kpis.append(
+            {
+                "label": gettext("Publications awaiting review"),
+                "value": awaiting_review,
+                "detail": ngettext(
+                    "of {value0} publication", "of {value0} publications", sum(counts.values())
+                ).format(value0=f"{sum(counts.values())}"),
+                "icon": "publication",
+                "tone": "attention" if awaiting_review else "default",
+                "url": reverse("management:publication-list"),
+                "value_url": _filtered_url("management:publication-list", state=PublicationState.REVIEW),
+                "detail_url": reverse("management:publication-list"),
+                "format": "number",
             }
         )
         for publication in publications.filter(
@@ -1486,6 +1571,22 @@ def _operation_overview(user, raw_unit):
                 ],
             }
         )
+        dead_jobs = counts.get(JobStatus.DEAD, 0)
+        kpis.append(
+            {
+                "label": gettext("Jobs in error state"),
+                "value": dead_jobs,
+                "detail": ngettext(
+                    "of {value0} job in the queue", "of {value0} jobs in the queue", sum(counts.values())
+                ).format(value0=f"{sum(counts.values())}"),
+                "icon": "queue",
+                "tone": "danger" if dead_jobs else "default",
+                "url": reverse("management:job-list"),
+                "value_url": _filtered_url("management:job-list", status=JobStatus.DEAD),
+                "detail_url": reverse("management:job-list"),
+                "format": "number",
+            }
+        )
     return {
         "filters": {
             "units": units,
@@ -1494,7 +1595,7 @@ def _operation_overview(user, raw_unit):
             if selected
             else gettext("All units in my scope"),
         },
-        "kpis": [],
+        "kpis": kpis,
         "charts": {},
         "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
         "domain_overview": summaries,

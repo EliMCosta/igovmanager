@@ -746,7 +746,9 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
 
     assert response.status_code == 200
     content = response.content.decode()
-    assert "PDTI · review 2" in content
+    # payload.kind stores the raw enum code; the public card now routes it through
+    # snapshot_label so it renders as the current-locale display label (this test forces "en").
+    assert "IT tactical plan · review 2" in content
     assert "PDTI-2026 · duration of" in content
     assert " to " in content
 
@@ -807,3 +809,52 @@ def test_guiding_document_approval_notifies_preparer_and_owner_of_outdated_publi
         object_type="governance.publication",
         object_id=str(publication.pk),
     ).exists()
+
+
+@pytest.mark.django_db
+def test_home_contract_count_is_not_capped_by_aggregate_limit(client, unit, user_factory, monkeypatch):
+    from governance import public_views
+
+    monkeypatch.setattr(public_views, "PUBLIC_AGGREGATE_MAX_ITEMS", 1)
+    supplier = Supplier.objects.create(
+        legal_name="Empresa Pública", tax_id="11222333000181", tax_country="BR"
+    )
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    for number in ("11", "12", "13"):
+        contract = Contract.objects.create(
+            number=number,
+            year=2026,
+            object="Sustentação de serviços digitais",
+            supplier=supplier,
+            unit=unit,
+        )
+        publication = prepare_draft(contract, editor)
+        submit_for_review(publication, editor, publisher)
+        approve(publication, publisher)
+
+    response = client.get(reverse("public:home"))
+
+    assert response.status_code == 200
+    assert response.context["counts"]["contracts"] == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_publication_detail_shows_portal_link_only_once_published(client, contract, unit, user_factory):
+    editor = user_factory(role=Role.EDITOR, unit=unit)
+    publisher = user_factory(role=Role.PUBLISHER, unit=unit)
+    publication = prepare_draft(contract, editor)
+    client.force_login(publisher)
+
+    before = client.get(reverse("management:publication-detail", args=[publication.pk]))
+    assert "View on portal" not in before.content.decode()
+
+    submit_for_review(publication, editor, publisher)
+    snapshot = approve(publication, publisher)
+
+    after = client.get(reverse("management:publication-detail", args=[publication.pk]))
+    body = after.content.decode()
+    assert snapshot.public_url == reverse("public:contract-detail", kwargs={"slug": snapshot.slug})
+    assert snapshot.public_url in body
+    assert "View on portal" in body

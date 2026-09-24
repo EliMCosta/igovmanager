@@ -6,6 +6,9 @@
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span><h1>{{ publication.title }}</h1><p><span class="ui-badge ui-tone-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span> {% translate "· last editor:" %} {{ publication.updated_by }}</p></div>
   <div class="flex gap-2 flex-wrap items-center">
+    {% if publication.state == 'PUBLISHED' and current_snapshot.public_url %}
+      <a class="ui-button ui-button-secondary" href="{{ current_snapshot.public_url }}" target="_blank" rel="noopener">{% translate "View on portal" %}</a>
+    {% endif %}
     {% url 'management:publication-submit' publication.pk as submit_url %}
     {% url 'management:publication-return' publication.pk as return_url %}
     {% url 'management:publication-approve' publication.pk as approve_url %}

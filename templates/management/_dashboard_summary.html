@@ -25,7 +25,7 @@
 <div class="{% if overview_section == 'management' %}dashboard-decision-grid {% endif %}mb-6">
   <div>
     <section class="panel dashboard-priority-panel h-full" aria-labelledby="scope-priorities-title">
-      <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }} {% translate "up to 12" %}</span></div>
+      <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }}</span></div>
       {% if priorities %}
         <div data-scroll-region class="ui-table-scroll" aria-label="{% translate 'Priority records' %}">
           <table class="ui-table dashboard-priority-table align-middle">
@@ -45,6 +45,7 @@
   {% if overview_section == "management" %}{% include "management/_dashboard_risk_chart.html" %}{% endif %}
 </div>
 
+{% if domain_overview %}
 <section class="mb-4" aria-labelledby="domain-overview-title">
   <div class="dashboard-section-heading"><div><h2 id="domain-overview-title">{% translate "Overview by domain" %}</h2></div></div>
 
@@ -70,3 +71,4 @@
     {% endfor %}
   </div>
 </section>
+{% endif %}
