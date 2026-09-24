@@ -1659,3 +1659,35 @@ def test_task_dialog_keeps_access_checks(project_setup, client, user_factory, vi
     assert partial.status_code == direct.status_code
     assert partial.status_code in {403, 404}
     assert b"data-project-task-content" not in partial.content
+
+
+def test_cancelled_project_is_read_only_and_closes_pending_work(project_setup, user_factory):
+    from work.services import add_project_member, update_project
+
+    actor, project = project_setup
+    package = task_for(actor, project, "Entrega vazia", structure_type="PACKAGE")
+    change = save_resource(
+        actor=actor,
+        project=project,
+        kind="changes",
+        values={
+            "title": "Ampliar escopo",
+            "justification": "Necessidade",
+            "scope_impact": "Médio",
+            "schedule_impact": "Nenhum",
+            "cost_impact": "Nenhum",
+            "proposed_scope": "Escopo ampliado",
+        },
+    )
+    project = transition_project(
+        actor=actor, project=project, target_status="CANCELLED", justification="Sem verba"
+    )
+    change.refresh_from_db()
+    package.refresh_from_db()
+    assert change.state == "REJECTED"
+    assert package.status == "CANCELLED"
+    assert package.activities.filter(event_type="STATUS_CHANGED").exists()
+    with pytest.raises(ValidationError, match="consulta"):
+        update_project(actor=actor, project=project, title="Outro")
+    with pytest.raises(ValidationError, match="consulta"):
+        add_project_member(actor=actor, project=project, user=user_factory(role=None), unit=project.unit)

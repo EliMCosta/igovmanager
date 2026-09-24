@@ -1086,6 +1086,9 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
     require_detail(actor, project)
+    from .services import require_open_project
+
+    require_open_project(project)
     if kind in OKR_RESOURCES:
         require_okr_enabled(project)
     model = RESOURCE_MODELS[kind]
@@ -1396,6 +1399,9 @@ def baseline_visible(actor, baseline):
 def remove_resource(*, actor, project, kind, instance, justification, preview_token=None):
     lock_graph()
     require_manager(actor, project)
+    from .services import require_open_project
+
+    require_open_project(Project.objects.get(pk=project.pk))
     if kind in OKR_RESOURCES:
         require_okr_enabled(Project.objects.get(pk=project.pk))
     if kind not in {"calendar", "contributions"}:

@@ -102,6 +102,15 @@ def validate_project_scrum(project):
         raise ValidationError(gettext("The period would leave Sprints out of the project."))
 
 
+def finish_sprint(sprint, *, cancel, justification=""):
+    """Return open items to the backlog; the caller validates and saves the sprint."""
+    for entry in sprint.items.filter(allocated=True).select_related("item"):
+        snapshot(entry, "DONE" if entry.item.state == "DONE" else "RETURNED")
+    sprint.state = "CANCELLED" if cancel else "CLOSED"
+    sprint.closed_at = timezone.now()
+    sprint.cancellation_reason = justification.strip() if cancel else ""
+
+
 def editable_project(actor, project):
     lock_graph()
     project = Project.objects.select_for_update().get(pk=project.pk)
@@ -359,6 +368,8 @@ def scrum_action(
                 raise ProjectConflict(gettext("Only planned sprints can start."))
             if not sprint.goal.strip():
                 raise ValidationError(gettext("Inform the target before starting Sprint."))
+            if sprint.end_date < timezone.localdate():
+                raise ValidationError(gettext("The Sprint period has already ended; adjust the dates first."))
             if project.sprints.filter(state="ACTIVE").exists():
                 raise ProjectConflict(gettext("An active Sprint already exists in this project."))
             sprint.state = "ACTIVE"
@@ -367,11 +378,7 @@ def scrum_action(
                 raise ProjectConflict(gettext("Invalid Sprint Transition."))
             if operation == "cancel" and not justification.strip():
                 raise ValidationError(gettext("Please state the reasons for the cancellation."))
-            for entry in sprint.items.filter(allocated=True).select_related("item"):
-                snapshot(entry, "DONE" if entry.item.state == "DONE" else "RETURNED")
-            sprint.state = "CLOSED" if operation == "close" else "CANCELLED"
-            sprint.closed_at = timezone.now()
-            sprint.cancellation_reason = justification.strip() if operation == "cancel" else ""
+            finish_sprint(sprint, cancel=operation == "cancel", justification=justification)
         sprint.full_clean()
         sprint.save()
     else:

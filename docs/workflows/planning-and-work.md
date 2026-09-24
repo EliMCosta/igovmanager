@@ -69,7 +69,7 @@ flowchart LR
 
 Project managers, executors, eligible pool users, and source modules organize work. Task states are TODO, IN_PROGRESS, WAITING, BLOCKED, DONE, and CANCELLED; transitions depend on source, current state, and permissions.
 
-Project tasks respect dates, membership, and execution unit. Projects cannot close with open tasks. Comments, checklists, followers, attachments, and history support execution; formal decisions remain in the source domain. Derived assignments update only adapter-authorized fields, and source resolution determines task closure.
+Project tasks respect dates, membership, and execution unit. Projects cannot close with open tasks. Completed or cancelled projects are read-only: closing rejects pending change requests, closes empty packages and cancels planned sprints; only reopening a completed project re-enables edits. Sprints of one project cannot overlap, and programs or portfolios cannot complete while grouped work is still open. Assigning a task records a reason, and the new owner must be able to read tasks in the task unit. WAITING and BLOCKED require a reason by default. Comments, checklists, followers, attachments, and history support execution; formal decisions remain in the source domain. Derived assignments update only adapter-authorized fields, and source resolution determines task closure.
 
 PlanningActionProjectLink connects planning actions and projects without altering approved snapshots. Sources: [services](../../work/services.py), [reconciliation](../../work/reconciliation.py), [planning links](../../work/planning.py). Related stories are HU-06 and HU-07 in [user stories](../architecture/user-stories.md).
 

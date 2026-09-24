@@ -1,10 +1,8 @@
 # ruff: noqa: F811
-from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
-from django.utils import timezone
 
 from core.models import ModuleConfiguration
 from tests.support.project_workspace import project_setup as project_setup
@@ -203,7 +201,7 @@ def test_scrum_board_active_first_and_completed_allocations(scrum_setup, client)
     actor, project = scrum_setup
     item = item_for(actor, project)
     planned = sprint_for(actor, project, "Planejada")
-    active = sprint_for(actor, project, "Ativa", start_date=timezone.localdate() + timedelta(days=1))
+    active = sprint_for(actor, project, "Ativa")
     closed = sprint_for(actor, project, "Cancelada")
     act(actor, project, "cancel", sprint=closed.pk, justification="Cancelada")
     board_move(actor, project, item, active.pk)

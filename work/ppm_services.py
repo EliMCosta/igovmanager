@@ -13,6 +13,7 @@ from core.permissions import action_capability_candidates, has_action_capability
 
 from .models import (
     PROJECT_TRANSITIONS,
+    TERMINAL_PROJECT_STATUSES,
     ExecutiveReport,
     ManagementMembership,
     ManagementPortfolio,
@@ -142,13 +143,18 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
             "code": values.get("code", "").strip()
             or f"{'PRG' if kind == 'program' else 'PTF'}-{instance.pk.hex[:12].upper()}",
         }
+    status = values.get("status")
+    if instance._state.adding and status in TERMINAL_PROJECT_STATUSES:
+        raise ValidationError({"status": gettext("New groupings cannot start closed.")})
     if (
-        "status" in values
+        status is not None
         and not instance._state.adding
-        and values["status"] != instance.status
-        and values["status"] not in PROJECT_TRANSITIONS.get(instance.status, set())
+        and status != instance.status
+        and status not in PROJECT_TRANSITIONS.get(instance.status, set())
     ):
         raise ValidationError(gettext("Invalid project transition."))
+    if status == "COMPLETED" and not instance._state.adding and _has_open_children(instance):
+        raise ValidationError(gettext("Complete or cancel the grouped programs and projects first."))
     for name, value in values.items():
         setattr(instance, name, value)
     if not instance.manager.is_active or not has_action_capability(
@@ -170,6 +176,16 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
         else:
             associate(actor=actor, parent=group, child=context)
     return group
+
+
+def _has_open_children(group):
+    rows = group.memberships.all()
+    if kind_of(group) == "program":
+        rows = rows.filter(project__isnull=False)
+    return rows.filter(
+        Q(project__isnull=False) & ~Q(project__status__in=TERMINAL_PROJECT_STATUSES)
+        | Q(project__isnull=True) & ~Q(program__status__in=TERMINAL_PROJECT_STATUSES)
+    ).exists()
 
 
 def graph_key(obj):
@@ -200,6 +216,8 @@ def validate_relation_membership(program, project):
 def associate(*, actor, parent, child):
     lock_graph()
     require_manage(actor, parent)
+    if parent.status in TERMINAL_PROJECT_STATUSES:
+        raise ValidationError(gettext("Closed groupings do not accept new members."))
     if not visible(actor, kind_of(child)).filter(pk=child.pk).exists():
         raise PermissionDenied
     pair = (kind_of(parent), kind_of(child))

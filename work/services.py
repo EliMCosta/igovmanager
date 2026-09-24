@@ -358,6 +358,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="update"):
         raise PermissionDenied(gettext("You can't run this project."))
+    require_open_project(project)
     if (
         "institutional_objective" in changes
         and changes["institutional_objective"] != project.institutional_objective
@@ -487,14 +488,34 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup
+        from .scrum_services import finish_sprint
 
-        project.tasks.filter(structure_type="PACKAGE", children__isnull=True).exclude(
-            status__in=TERMINAL_TASK_STATUSES
-        ).update(
-            status="DONE" if target_status == ProjectStatus.COMPLETED else "CANCELLED",
-            closed_at=timezone.now(),
+        empty_packages = project.tasks.select_for_update().filter(
+            structure_type="PACKAGE", children__isnull=True
         )
+        for package in empty_packages.exclude(status__in=TERMINAL_TASK_STATUSES):
+            previous_status = package.status
+            package.status = "DONE" if target_status == ProjectStatus.COMPLETED else "CANCELLED"
+            package.closed_at = timezone.now()
+            package.updated_by = actor
+            package.full_clean()
+            package.save()
+            _task_activity(
+                package,
+                actor,
+                "STATUS_CHANGED",
+                gettext("Empty package closed with the project."),
+                metadata={"from": previous_status, "to": package.status},
+            )
         rollup(project)
+        for sprint in project.sprints.select_for_update().filter(state="PLANNED"):
+            finish_sprint(
+                sprint,
+                cancel=True,
+                justification=justification.strip() or gettext("Cancelled automatically: the project was closed."),
+            )
+            sprint.full_clean()
+            sprint.save()
     if (
         target_status in TERMINAL_PROJECT_STATUSES
         and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
@@ -507,10 +528,14 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
     project.updated_by = actor
     project.full_clean()
     project.save()
-    if target_status == ProjectStatus.COMPLETED:
+    if target_status in TERMINAL_PROJECT_STATUSES:
         for change in project.change_requests.select_for_update().filter(state="PENDING"):
             change.state = "REJECTED"
-            change.decision_note = gettext("Rejected automatically: the project was completed.")
+            change.decision_note = (
+                gettext("Rejected automatically: the project was completed.")
+                if target_status == ProjectStatus.COMPLETED
+                else gettext("Rejected automatically: the project was cancelled.")
+            )
             change.decided_by = actor
             change.decided_at = timezone.now()
             change.save()
@@ -545,6 +570,7 @@ def add_project_member(*, actor, project: Project, user, unit) -> ProjectMember:
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not can_manage_project(actor, project, action="assign"):
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
+    require_open_project(project)
     member = ProjectMember(project=project, user=user, unit=unit, added_by=actor)
     member.full_clean()
     try:
@@ -566,6 +592,7 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
     member = ProjectMember.objects.select_for_update().select_related("project", "user").get(pk=member.pk)
     if not can_manage_project(actor, member.project, action="assign"):
         raise PermissionDenied(gettext("You cannot manage the team of this project."))
+    require_open_project(member.project)
     project = member.project
     username = member.user.get_username()
     member.delete()
@@ -575,6 +602,11 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
         "MEMBER_REMOVED",
         gettext("{value0} has been removed from the team.").format(value0=f"{username}"),
     )
+
+
+def require_open_project(project: Project) -> None:
+    if project.status in TERMINAL_PROJECT_STATUSES:
+        raise ValidationError(gettext("Closed projects only allow consultation."))
 
 
 def _require_assignable(task: Task) -> None:

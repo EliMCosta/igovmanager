@@ -32129,3 +32129,27 @@ msgstr "Adjunto"
 
 msgid "The person responsible cannot access tasks in this unit."
 msgstr "El responsable no tiene acceso a las tareas de esta unidad."
+
+msgid "Empty package closed with the project."
+msgstr "Paquete vacío cerrado con el proyecto."
+
+msgid "Cancelled automatically: the project was closed."
+msgstr "Cancelado automáticamente: el proyecto se cerró."
+
+msgid "Rejected automatically: the project was cancelled."
+msgstr "Rechazada automáticamente: el proyecto fue cancelado."
+
+msgid "New groupings cannot start closed."
+msgstr "Las nuevas agrupaciones no pueden comenzar cerradas."
+
+msgid "Complete or cancel the grouped programs and projects first."
+msgstr "Complete o cancele primero los programas y proyectos agrupados."
+
+msgid "Closed groupings do not accept new members."
+msgstr "Las agrupaciones cerradas no aceptan nuevos miembros."
+
+msgid "Sprints of the same project cannot overlap."
+msgstr "Los sprints del mismo proyecto no pueden superponerse."
+
+msgid "The Sprint period has already ended; adjust the dates first."
+msgstr "El período del Sprint ya terminó; ajuste las fechas primero."

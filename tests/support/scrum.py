@@ -20,17 +20,24 @@ def item_for(actor, project, title="Demanda"):
 
 
 def sprint_for(actor, project, title="Sprint 1", **values):
+    # Consecutive two-week windows: sprints of one project may not overlap.
+    from datetime import date, timedelta
+
+    last_end = (
+        project.sprints.exclude(state="CANCELLED")
+        .order_by("-end_date")
+        .values_list("end_date", flat=True)
+        .first()
+    )
+    start = values.pop("start_date", None) or (
+        last_end + timedelta(days=1) if last_end else max(project.planned_start, date.today())
+    )
+    end = values.pop("end_date", None) or min(start + timedelta(days=13), project.planned_end)
     return save_scrum(
         actor=actor,
         project=project,
         kind="sprints",
-        values={
-            "title": title,
-            "goal": "Entregar valor",
-            "start_date": project.planned_start,
-            "end_date": project.planned_end,
-            **values,
-        },
+        values={"title": title, "goal": "Entregar valor", "start_date": start, "end_date": end, **values},
     )
 
 

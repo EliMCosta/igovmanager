@@ -121,6 +121,19 @@ class Sprint(TimeStampedUUIDModel):
             )
         ):
             raise ValidationError(gettext("Sprint should be within the project period."))
+        if (
+            self.project_id
+            and self.start_date
+            and self.end_date
+            and self.state != SprintState.CANCELLED
+            and Sprint.objects.filter(
+                project_id=self.project_id, start_date__lte=self.end_date, end_date__gte=self.start_date
+            )
+            .exclude(pk=self.pk)
+            .exclude(state=SprintState.CANCELLED)
+            .exists()
+        ):
+            raise ValidationError(gettext("Sprints of the same project cannot overlap."))
 
 
 class SprintItem(TimeStampedUUIDModel):

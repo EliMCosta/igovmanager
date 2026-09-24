@@ -491,7 +491,9 @@ def test_relation_api_and_unsupported_subject_types(ppm, client):
     response = client.get(f"/api/v1/portfolio/project-programs/{program.pk}/management-relationships/")
     assert len(response.json()) == 1
     assert (
-        client.get(f"/api/v1/portfolio/management-portfolios/{portfolio.pk}/management-relationships/").status_code
+        client.get(
+            f"/api/v1/portfolio/management-portfolios/{portfolio.pk}/management-relationships/"
+        ).status_code
         == 404
     )
     assert client.get(reverse("management:ppm-detail", args=["invalid", project.pk])).status_code == 404
@@ -692,7 +694,10 @@ def test_date_suggestion_banner_is_a_full_sentence(ppm, client):
     assert response.status_code == 200
     content = response.content.decode()
     assert "The period of linked projects goes from" in content
-    assert f"<strong>{project.planned_start.isoformat()}</strong> to " f"<strong>{project.planned_end.isoformat()}</strong>" in content
+    assert (
+        f"<strong>{project.planned_start.isoformat()}</strong> to "
+        f"<strong>{project.planned_end.isoformat()}</strong>" in content
+    )
 
 
 @pytest.mark.locale("en")
@@ -711,3 +716,16 @@ def test_project_heading_hides_ppm_link_without_read_access(ppm, client):
     response = client.get(detail_url)
     assert response.status_code == 200
     assert b"Executive summary and relations" not in response.content
+
+
+def test_groups_cannot_start_closed_complete_over_open_children_or_take_members_when_closed(ppm):
+    actor, project, program, portfolio, values, _ = ppm
+    with pytest.raises(ValidationError):
+        save_group(actor=actor, kind="program", values={**values, "code": "PPM-G2", "status": "COMPLETED"})
+    associate(actor=actor, parent=program, child=project)
+    program = save_group(actor=actor, kind="program", instance=program, values={"status": "ACTIVE"})
+    with pytest.raises(ValidationError, match="agrupados"):
+        save_group(actor=actor, kind="program", instance=program, values={"status": "COMPLETED"})
+    portfolio = save_group(actor=actor, kind="portfolio", instance=portfolio, values={"status": "CANCELLED"})
+    with pytest.raises(ValidationError, match="encerrados"):
+        associate(actor=actor, parent=portfolio, child=program)
