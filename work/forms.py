@@ -544,6 +544,7 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
         required=True,
         empty_label=gettext_lazy("Select the person responsible"),
     )
+    reason = forms.CharField(label=gettext_lazy("Reason"), min_length=3, max_length=500)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

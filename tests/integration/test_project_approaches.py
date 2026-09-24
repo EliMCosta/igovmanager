@@ -158,7 +158,7 @@ def test_agile_unscheduled_unassigned_execution(project_setup, client):
     task.refresh_from_db()
     for target in ("IN_PROGRESS", "WAITING", "BLOCKED", "DONE"):
         with pytest.raises(ValidationError) as error:
-            transition_task(actor=actor, task=task, target_status=target)
+            transition_task(actor=actor, task=task, target_status=target, justification="Aguardando insumo")
         assert error.value.messages == [gettext("Assign or claim this task before executing it.")]
     assert can_claim_task(actor, task)
     task = claim_task(actor=actor, task=task)

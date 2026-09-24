@@ -113,7 +113,7 @@ class ResponsibilitySourceAdapter:
             return visible_demands(user).filter(pk=task.source_object_id).exists()
         return True
 
-    def apply_assignment(self, *, task, assignee, actor) -> None:
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         if task.source_snapshot.get("functional"):
             return
         model_label = task.source_snapshot.get("model_label", "").casefold()
@@ -128,7 +128,7 @@ class ResponsibilitySourceAdapter:
         if getattr(source, f"{field}_id") == assignee.pk:
             raise ValidationError(gettext("The selected person is already responsible for this item."))
         service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
-        service(source, actor, assignee, reason=gettext("Task assigned"))
+        service(source, actor, assignee, reason=reason or gettext("Task assigned"))
 
 
 class OperationSourceAdapter:
@@ -155,7 +155,7 @@ class OperationSourceAdapter:
             return job is not None and _can_view_job(user, job)
         return True
 
-    def apply_assignment(self, *, task, assignee, actor) -> None:
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         # Operational records do not have an executor field of their own.
         return None
 
@@ -204,7 +204,7 @@ class GrcPendingAdapter:
             self.source_type, user, task.source_object_id
         )
 
-    def apply_assignment(self, *, task, assignee, actor) -> None:
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         if task.required_role_id or task.required_capability_id:
             # Pool claims are local task state; upsert_source_task keeps the claimant.
             return None

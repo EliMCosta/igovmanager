@@ -247,6 +247,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             actor=request.user,
             task=self.get_object(),
             assignee=payload.validated_data["assignee"],
+            reason=payload.validated_data.get("reason", ""),
         )
         return Response(self.get_serializer(task).data)
 

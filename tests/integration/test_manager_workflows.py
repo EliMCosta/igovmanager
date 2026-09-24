@@ -287,14 +287,18 @@ def test_compliance_finding_task_is_reassigned_through_the_task(user_factory):
     finding.refresh_from_db()
     assert finding.owner == owner
 
-    assign_task(actor=actor, task=task, assignee=replacement)
+    assign_task(actor=actor, task=task, assignee=replacement, reason="Férias do responsável")
     finding.refresh_from_db()
     task.refresh_from_db()
     assert finding.owner == replacement
     assert task.assignee == replacement and not task.is_terminal
     assert AuditEvent.objects.filter(
-        action="WORKFLOW_REASSIGN", object_id=str(finding.pk), metadata__to=replacement.pk
+        action="WORKFLOW_REASSIGN",
+        object_id=str(finding.pk),
+        metadata__to=replacement.pk,
+        metadata__reason="Férias do responsável",
     ).exists()
+    assert task.activities.filter(event_type="ASSIGNED", metadata__reason="Férias do responsável").exists()
     owner.is_active = False
     owner.save(update_fields=["is_active"])
 

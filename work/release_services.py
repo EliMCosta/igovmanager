@@ -58,13 +58,13 @@ class ReleaseTaskAdapter:
 
         return scoped(user, Release).filter(pk=task.source_object_id).exists()
 
-    def apply_assignment(self, *, task, assignee, actor):
+    def apply_assignment(self, *, task, assignee, actor, reason=""):
         from governance.services.releases import reassign_release_owner
 
         release = Release.objects.get(pk=task.source_object_id)
         if not assignee:
             raise PermissionDenied(gettext("The origin of this responsibility requires a responsible person."))
-        reassign_release_owner(release, actor, assignee, reason=gettext("Task assigned"))
+        reassign_release_owner(release, actor, assignee, reason=reason or gettext("Task assigned"))
 
 
 register_adapter(ReleaseTaskAdapter())

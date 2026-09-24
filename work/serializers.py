@@ -532,6 +532,7 @@ class ReasonInputSerializer(serializers.Serializer):
 
 class AssignmentInputSerializer(serializers.Serializer):
     assignee = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True))
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=500)
 
 
 class CommentInputSerializer(serializers.Serializer):

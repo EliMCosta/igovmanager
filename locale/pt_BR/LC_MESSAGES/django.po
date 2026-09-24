@@ -31800,3 +31800,6 @@ msgstr "Selecione a capacidade de negócio apoiada pelo serviço."
 
 msgid "The current owner is inactive; select an active owner."
 msgstr "O responsável atual está inativo; selecione um responsável ativo."
+
+msgid "Select a valid owner and state the reason."
+msgstr "Selecione um responsável válido e informe o motivo."

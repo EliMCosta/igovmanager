@@ -39,7 +39,7 @@ class SourceAdapter(Protocol):
 
     def can_view(self, *, user, task) -> bool: ...
 
-    def apply_assignment(self, *, task, assignee, actor) -> None: ...
+    def apply_assignment(self, *, task, assignee, actor, reason="") -> None: ...
 
 
 _REGISTRY: dict[str, SourceAdapter] = {}
@@ -75,7 +75,7 @@ def source_can_view(*, user, task) -> bool:
     return user.pk in participant_ids
 
 
-def apply_source_assignment(*, task, assignee, actor) -> None:
+def apply_source_assignment(*, task, assignee, actor, reason="") -> None:
     if not task.source_managed:
         return
     adapter = get_adapter(task.source_type)
@@ -85,4 +85,4 @@ def apply_source_assignment(*, task, assignee, actor) -> None:
                 "The origin of this task does not allow changing the person responsible for the central list."
             )
         )
-    adapter.apply_assignment(task=task, assignee=assignee, actor=actor)
+    adapter.apply_assignment(task=task, assignee=assignee, actor=actor, reason=reason)

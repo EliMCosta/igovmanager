@@ -39,7 +39,9 @@ def test_all_transitions_preserve_single_event(project_setup, source, target):
 def test_execution_is_preserved_and_reasons_required(project_setup):
     actor, project = project_setup
     task = task_for(actor, project, "Execution history")
-    task = transition_task(actor=actor, task=task, target_status="WAITING")
+    with pytest.raises(ValidationError):
+        transition_task(actor=actor, task=task, target_status="WAITING")
+    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Aguardando insumo")
     assert execution_start(task) is None
     task = transition_task(actor=actor, task=task, target_status="IN_PROGRESS")
     started = execution_start(task)
@@ -213,7 +215,9 @@ def test_policy_invalidates_gantt_preview_and_ambiguous_inputs(project_setup, cl
         actor=actor,
         project=project,
         version=editor_data(actor=actor, project=project)["version"],
-        operations=[{"type": "transition", "ref": str(task.pk), "target_status": "WAITING"}],
+        operations=[
+            {"type": "transition", "ref": str(task.pk), "target_status": "WAITING", "justification": "Insumo"}
+        ],
     )
     policy(actor, project, require_dependencies=True)
     with pytest.raises(ProjectConflict):
@@ -330,7 +334,7 @@ def test_manager_obeys_transition_matrix(project_setup, mode, reason, allowed):
 def test_waiting_does_not_bypass_institutional_approval(project_setup, monkeypatch):
     actor, project = project_setup
     task = task_for(actor, project, "Not started")
-    task = transition_task(actor=actor, task=task, target_status="WAITING")
+    task = transition_task(actor=actor, task=task, target_status="WAITING", justification="Aguardando insumo")
 
     def unavailable(project):
         raise ValidationError("Institutional approval unavailable")

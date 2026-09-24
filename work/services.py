@@ -813,7 +813,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
 
 
 @transaction.atomic
-def assign_task(*, actor, task: Task, assignee) -> Task:
+def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
     from .project_services import lock_graph
 
     lock_graph()
@@ -836,7 +836,8 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
     task.updated_by = actor
     task.full_clean()
     task.save()
-    apply_source_assignment(task=task, assignee=assignee, actor=actor)
+    reason = reason.strip()
+    apply_source_assignment(task=task, assignee=assignee, actor=actor, reason=reason)
     _task_activity(
         task,
         actor,
@@ -847,6 +848,7 @@ def assign_task(*, actor, task: Task, assignee) -> Task:
         metadata={
             "from": getattr(previous, "pk", None),
             "to": getattr(assignee, "pk", None),
+            "reason": reason,
         },
     )
     if assignee and assignee != previous:

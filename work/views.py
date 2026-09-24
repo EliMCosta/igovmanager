@@ -945,13 +945,18 @@ def task_assign(request: HttpRequest, pk) -> HttpResponse:
     form = TaskAssignmentForm(request.POST)
     if form.is_valid():
         try:
-            assign_task(actor=request.user, task=task, assignee=form.cleaned_data["assignee"])
+            assign_task(
+                actor=request.user,
+                task=task,
+                assignee=form.cleaned_data["assignee"],
+                reason=form.cleaned_data["reason"],
+            )
         except ValidationError as exc:
             messages.error(request, _validation_text(exc))
         else:
             messages.success(request, gettext("Responsible updated."))
     else:
-        messages.error(request, gettext("Select a valid guardian."))
+        messages.error(request, gettext("Select a valid owner and state the reason."))
     return redirect("management:task-detail", pk=task.pk)
 
 

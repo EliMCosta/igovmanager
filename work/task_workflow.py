@@ -18,7 +18,7 @@ def default_task_workflow():
     return {
         "transitions": {
             source: {
-                target: "reason" if target == "CANCELLED" or source in TERMINAL else "allow"
+                target: "reason" if target in {"CANCELLED", "WAITING", "BLOCKED"} or source in TERMINAL else "allow"
                 for target in STATUSES
                 if target != source
             }
