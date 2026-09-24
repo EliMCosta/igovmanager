@@ -100,6 +100,42 @@ class ReferenceValue(TimeStampedUUIDModel):
         return reference_label(self)
 
 
+def validate_catalogue_unit_change(item) -> None:
+    """Reject a unit change while records that must share the item's unit still point at it."""
+    if item._state.adding:
+        return
+    previous = type(item).objects.filter(pk=item.pk).values_list("unit_id", flat=True).first()
+    if previous is None or previous == item.unit_id:
+        return
+    from governance.service_management_models import ManagedRecord
+
+    labels = []
+    for relation in item._meta.related_objects:
+        model = relation.related_model
+        if relation.one_to_many and (
+            issubclass(model, ManagedRecord) or model in (PerformanceIndicator, ContinuityPlan)
+        ):
+            if model.objects.filter(**{relation.field.name: item}).exclude(unit_id=item.unit_id).exists():
+                labels.append(str(model._meta.verbose_name_plural))
+    node_field = next(f.name for f in TopologyNode._meta.fields if f.related_model is type(item))
+    node = TopologyNode.objects.filter(**{node_field: item}).first()
+    if (
+        node
+        and ChangePolicy.objects.filter(allowed_nodes=node, approved_at__isnull=False, revoked_at__isnull=True)
+        .exclude(unit_id=item.unit_id)
+        .exists()
+    ):
+        labels.append(str(ChangePolicy._meta.verbose_name_plural))
+    if labels:
+        raise ValidationError(
+            {
+                "unit": gettext(
+                    "Move or close the linked records before changing the unit: {value0}."
+                ).format(value0=", ".join(sorted(set(labels))))
+            }
+        )
+
+
 class Service(TimeStampedUUIDModel):
     name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
     slug = models.SlugField(max_length=200, unique=True, blank=True, verbose_name=gettext_lazy("URL ID"))
@@ -177,6 +213,37 @@ class Service(TimeStampedUUIDModel):
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
             raise ValidationError({"business_capability": gettext("Select a business capacity.")})
+        validate_catalogue_unit_change(self)
+        self._validate_type_change()
+
+    def _validate_type_change(self) -> None:
+        if self._state.adding:
+            return
+        previous = Service.objects.filter(pk=self.pk).values_list("service_type", flat=True).first()
+        node = TopologyNode.objects.filter(service=self).first()
+        if previous in (None, self.service_type) or node is None:
+            return
+        from governance.services.topology import validate_edge
+
+        node.kind = SERVICE_NODE_KIND[self.service_type]
+        edges = TopologyEdge.objects.filter(models.Q(source=node) | models.Q(target=node)).select_related(
+            "source", "target"
+        )
+        for edge in edges:
+            if edge.source_id == node.pk:
+                edge.source = node
+            else:
+                edge.target = node
+            try:
+                validate_edge(edge)
+            except ValidationError as exc:
+                raise ValidationError(
+                    {
+                        "service_type": gettext(
+                            "Adjust the topology relationships that do not accept the new type first."
+                        )
+                    }
+                ) from exc
 
     class Meta:
         verbose_name = gettext_lazy("Service")
@@ -281,6 +348,7 @@ class TechnicalRecord(TimeStampedUUIDModel):
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
             raise ValidationError({"business_capability": gettext("Select a business capacity.")})
+        validate_catalogue_unit_change(self)
 
     class Meta:
         ordering = ["name"]
@@ -345,6 +413,7 @@ class Product(TimeStampedUUIDModel):
     def clean(self):
         if self.owner_id and not self.owner.is_active:
             raise ValidationError({"owner": gettext("Select an active guardian.")})
+        validate_catalogue_unit_change(self)
 
     def __str__(self):
         return self.name

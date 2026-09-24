@@ -43,7 +43,9 @@ from governance.services.topology import add_edge_to_closure, rebuild_closure, v
 
 
 @receiver(post_save, sender=Service)
-def sync_service_node(sender, instance: Service, **kwargs) -> None:
+def sync_service_node(sender, instance: Service, raw=False, **kwargs) -> None:
+    if raw:
+        return
     TopologyNode.objects.update_or_create(
         service=instance,
         defaults={
@@ -78,7 +80,9 @@ def sync_portfolio_node(sender, instance, raw=False, **kwargs):
 
 
 @receiver(post_save, sender=ITProcess)
-def sync_process_node(sender, instance: ITProcess, **kwargs) -> None:
+def sync_process_node(sender, instance: ITProcess, raw=False, **kwargs) -> None:
+    if raw:
+        return
     TopologyNode.objects.update_or_create(
         process=instance,
         defaults={
@@ -91,7 +95,9 @@ def sync_process_node(sender, instance: ITProcess, **kwargs) -> None:
 
 
 @receiver(post_save, sender=Contract)
-def sync_contract_node(sender, instance: Contract, **kwargs) -> None:
+def sync_contract_node(sender, instance: Contract, raw=False, **kwargs) -> None:
+    if raw:
+        return
     TopologyNode.objects.update_or_create(
         contract=instance,
         defaults={

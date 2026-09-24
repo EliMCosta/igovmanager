@@ -31772,3 +31772,10 @@ msgstr "Desativar exige encerrar acordos, regras, melhorias, projetos e dependê
 
 msgid "Confirm change"
 msgstr "Confirmar alteração"
+
+
+msgid "Move or close the linked records before changing the unit: {value0}."
+msgstr "Mova ou encerre os registros vinculados antes de mudar a unidade: {value0}."
+
+msgid "Adjust the topology relationships that do not accept the new type first."
+msgstr "Ajuste primeiro os relacionamentos da topologia que não aceitam o novo tipo."

@@ -32091,3 +32091,10 @@ msgstr "Retirar exige cerrar acuerdos, reglas, mejoras, proyectos y dependencias
 
 msgid "Confirm change"
 msgstr "Confirmar cambio"
+
+
+msgid "Move or close the linked records before changing the unit: {value0}."
+msgstr "Mueva o cierre los registros vinculados antes de cambiar la unidad: {value0}."
+
+msgid "Adjust the topology relationships that do not accept the new type first."
+msgstr "Ajuste primero las relaciones de la topología que no aceptan el nuevo tipo."

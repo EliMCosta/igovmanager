@@ -399,3 +399,39 @@ def test_retired_items_leave_pickers_but_stay_on_existing_links(unit, user_facto
         linked,
         current,
     }
+
+
+def test_unit_change_is_blocked_while_unit_bound_records_point_at_the_item(unit, other_unit, user_factory):
+    actor = user_factory(role=None)
+    record = product(unit, actor)
+    record.unit = other_unit
+    record.full_clean()
+    record.save()
+    strategy = ReferenceValue.objects.get(kind="CONTINUITY_STRATEGY", code="RESTORE")
+    ContinuityPlan.objects.create(
+        code="MOVE",
+        title="Recuperação",
+        unit=other_unit,
+        owner=actor,
+        product=record,
+        strategy=strategy,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+    record.unit = unit
+    with pytest.raises(ValidationError) as error:
+        record.full_clean()
+    assert "unit" in error.value.message_dict
+
+
+def test_service_type_change_rejects_relationships_the_new_type_cannot_hold(unit):
+    business = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    technical = Service.objects.create(name="Infra", unit=unit, service_type="TECHNICAL")
+    TopologyEdge.objects.create(
+        source=business.topology_node, target=technical.topology_node, relation="DEPENDS_ON"
+    )
+    technical.service_type = "BUSINESS"
+    with pytest.raises(ValidationError) as error:
+        technical.save()
+    assert "service_type" in error.value.message_dict
+    business.service_type = "TECHNICAL"
+    business.save()
