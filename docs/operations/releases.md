@@ -14,6 +14,8 @@ CONFIRM_RESTORE=govtic ./deploy/rollback.sh
 
 Upgrade validates the candidate, captures a local rollback set under `BACKUP_DIR/rollback` with writers stopped, records previous/candidate images and the set path, migrates once, recreates containers, and checks image IDs before reopening the proxy. Failures remain in maintenance. Rollback restores both the previous image and the rollback set with explicit confirmation; it does not reverse migrations. The selected image is persisted to the environment file. Avoid stale shell `GOVTIC_IMAGE` overrides. Preserve the local `localhost/govtic-rollback-PROJECT:previous` tag and recoverable registry digest; do not prune images still required by retained backups.
 
+Releases from 2026-09-24 ship a consolidated migration history. A database migrated with an earlier release cannot be upgraded in place: `upgrade` stops before any backup or migration with "Fresh install required". Install on an empty database with `deploy/bootstrap.sh` and recreate the data; the earlier releases held only synthetic data.
+
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
 

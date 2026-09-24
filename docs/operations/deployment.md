@@ -18,7 +18,7 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 ./.venv/bin/python -m deploy.operations preflight
 ```
 
-Bootstrap refuses an already migrated database. It migrates as the owner, provisions minimum runtime permissions, reconciles tasks, publishes static assets, and verifies deployment. Restarting web does not apply migrations; startup rejects pending migrations. For an existing installation, first create a recovery copy using the previous version/procedure, stop proxy/web/worker, run migrations and `deploy.provision_database` through maintenance, publish static files, and run preflight before resuming runtime services.
+Bootstrap refuses an already migrated database. It migrates as the owner, provisions minimum runtime permissions, reconciles tasks, publishes static assets, and verifies deployment. Restarting web does not apply migrations; startup rejects pending migrations. Databases migrated before the 2026-09-24 consolidated history need a fresh install ([releases](releases.md)). For an existing installation, first create a recovery copy using the previous version/procedure, stop proxy/web/worker, run migrations and `deploy.provision_database` through maintenance, publish static files, and run preflight before resuming runtime services.
 
 ### Object-storage media (optional)
 

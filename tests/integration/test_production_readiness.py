@@ -324,6 +324,7 @@ def test_failed_upgrade_keeps_recovery_point_and_does_not_start_services(tmp_pat
     candidate = "registry/govtic@sha256:" + "b" * 64
     ops.image = previous
     ops.run = Mock()
+    ops.psql = Mock(return_value="")
     ops.backup = Mock(return_value="/backups/rollback/set")
     ops.start = Mock()
 
@@ -340,6 +341,23 @@ def test_failed_upgrade_keeps_recovery_point_and_does_not_start_services(tmp_pat
     assert state["previous_image"] == previous
     assert state["set"] == "/backups/rollback/set"
     assert "GOVTIC_IMAGE" not in env_file.read_text()
+
+
+def test_upgrade_refuses_database_from_before_migration_consolidation(tmp_path, monkeypatch):
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
+    env_file = tmp_path / "env"
+    env_file.write_text("COMPOSE_PROJECT_NAME=upgrade-test\n")
+    env_file.chmod(0o600)
+    ops = Operations(env_file)
+    ops.image = "registry/govtic@sha256:" + "a" * 64
+    ops.run = Mock()
+    ops.psql = Mock(return_value="1")
+    ops.backup = Mock()
+    ops.app = Mock()
+    with pytest.raises(ValueError, match="Fresh install required"):
+        ops.upgrade("registry/govtic@sha256:" + "b" * 64)
+    ops.backup.assert_not_called()
+    ops.app.assert_not_called()
 
 
 def backup_operations(tmp_path, monkeypatch, project, *, fail_dump=False):

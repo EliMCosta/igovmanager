@@ -74,6 +74,8 @@ Named volumes retain databases, GLPI objects, messages, RustFS objects (private 
 podman compose -f compose.acceptance.yml down -v
 ```
 
+Volumes migrated before the 2026-09-24 consolidated migration history fail at initialization with inconsistent migration history. Reset them once with the command above.
+
 Datasets created before private media moved to RustFS reference files in the retired `acceptance_private_media` volume, and their downloads fail with 500. Reset once with the command above.
 
 The default project is `govtic-acceptance` on `govtic-acceptance_default`, separate from production. Overrides with `-p`/`COMPOSE_PROJECT_NAME` must match for startup and teardown. Old stacks named `govtic` use `podman compose -p govtic -f compose.acceptance.yml down -v` for teardown.
