@@ -217,3 +217,14 @@ def test_scrum_board_active_first_and_completed_allocations(scrum_setup, client)
     with pytest.raises(ValidationError, match="pendente"):
         board_move(actor, project, item, planned.pk)
     assert item.sprint_entries.get(allocated=True).sprint_id == active.pk
+
+
+def test_scrum_card_move_leaves_unaffected_cards_untouched(scrum_setup):
+    actor, project = scrum_setup
+    first, second, third = (item_for(actor, project, title) for title in ("Primeira", "Segunda", "Terceira"))
+    first.refresh_from_db()
+    version = first.updated_at
+    board_move(actor, project, third, before=second.pk)
+    first.refresh_from_db()
+    assert first.updated_at == version
+    assert list(project.backlog_items.values_list("pk", flat=True)) == [first.pk, third.pk, second.pk]

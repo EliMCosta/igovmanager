@@ -516,8 +516,10 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
     if moving:
         rows.insert(index, moving)
         for position, row in enumerate(rows):
-            row.position = position
-            row.save(update_fields=["position", "updated_at"])
+            # Untouched cards keep their version, so concurrent moves elsewhere stay valid.
+            if row.position != position or row is moving:
+                row.position = position
+                row.save(update_fields=["position", "updated_at"])
     record(
         project,
         actor,

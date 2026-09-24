@@ -537,8 +537,8 @@ def schedule_snapshot(projects, *, facts=None):
         if facts is not None
         else Task.objects.filter(project__in=projects).prefetch_related("activities").order_by("pk")
     )
+    # No "today" here: apply paths recompute and compare the reviewed result instead.
     return {
-        "as_of": timezone.localdate().isoformat(),
         "projects": [
             {
                 "id": str(p.pk),

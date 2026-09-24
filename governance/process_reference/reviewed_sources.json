@@ -258,7 +258,7 @@
   },
   "scrum-delivery": {
     "work/scrum_services.py#scrum_action": "5782584ed4c4db6f16927955995fc973316d456a8d3caf154c973942ed193d55",
-    "work/scrum_services.py#move_scrum_card": "b37bfb692cd9a76c53c2cf14961fda2b8b40182a89c779cc18134399160ee33e",
+    "work/scrum_services.py#move_scrum_card": "4c8c118e35ea267b5cf6faece029bccb5bd47be72cf32ccfc0bc74c6ed8fd68e",
     "work/scrum_services.py#snapshot": "dddfc4fedec1ecb5776b5161568e888fe48627c711b00691207ed11212ec49e3"
   },
   "service-handover": {
