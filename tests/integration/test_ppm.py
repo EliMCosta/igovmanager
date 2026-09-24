@@ -693,3 +693,21 @@ def test_date_suggestion_banner_is_a_full_sentence(ppm, client):
     content = response.content.decode()
     assert "The period of linked projects goes from" in content
     assert f"<strong>{project.planned_start.isoformat()}</strong> to " f"<strong>{project.planned_end.isoformat()}</strong>" in content
+
+
+@pytest.mark.locale("en")
+def test_project_heading_hides_ppm_link_without_read_access(ppm, client):
+    from core.models import ModuleConfiguration
+
+    actor, project, _, _, _, _ = ppm
+    client.force_login(actor)
+    detail_url = reverse("management:project-detail", args=[project.pk])
+
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    assert b"Executive summary and relations" in response.content
+
+    ModuleConfiguration.objects.create(disabled_keys=["ppm"])
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    assert b"Executive summary and relations" not in response.content

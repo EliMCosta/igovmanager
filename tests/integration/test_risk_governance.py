@@ -240,3 +240,32 @@ def test_risk_create_records_initial_snapshot(client, unit, user_factory):
         GovernanceRiskAssessment.objects.filter(risk=risk, decision=RiskAssessmentDecision.INITIAL).count()
         == 1
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_risk_detail_hides_refer_button_without_planning_access(client, unit, user_factory):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    risk = create_risk(unit, owner)
+
+    # A role that can see the risk (GOVERNANCE_MANAGE) but has no planning
+    # capability must not see the "Propose planning need" referral button.
+    viewer_role = AccessRole.objects.create(code="RISK_VIEW_ONLY", name="Risk viewer")
+    viewer_role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.GOVERNANCE_MANAGE))
+    )
+    viewer = user_factory(role=viewer_role, unit=unit)
+    client.force_login(viewer)
+    response = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert response.status_code == 200
+    assert b"Propose planning need" not in response.content
+
+    # A manager who also holds planning capability sees the button.
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    client.force_login(manager)
+    response = client.get(reverse("management:risk-detail", args=[risk.pk]))
+    assert response.status_code == 200
+    assert b"Propose planning need" in response.content

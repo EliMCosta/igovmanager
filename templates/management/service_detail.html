@@ -48,6 +48,7 @@
   <div class="panel-heading"><h2>{% translate "Supported cases" %}</h2>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ service.topology_node.pk }}">{% translate "View impact" %}</a>{% endmodule_link %}</div>
   {% for item in processes %}<div class="person-row">{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' item.process.pk %}">{{ item.label }}</a>{% endmodule_link %}<span>{{ item.process.get_criticality_display }}</span></div>{% empty %}<p>{% translate "No related processes." %}</p>{% endfor %}
 </section>
+<section class="panel mt-4"><h2>{% translate "Risks" %}</h2>{% for item in service.risks.all %}<div class="person-row">{% module_link "management:risk-detail" %}<a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>{% translate "No tied risk." %}</p>{% endfor %}</section>
 {% include "management/_planning_relations.html" with planning_object=service %}
 {% if supporting_products %}<section class="panel mt-4"><h2>{% translate "Products supporting the service" %}</h2>{% for product in supporting_products %}<p>{% module_link "management:product-detail" %}<a href="{% url 'management:product-detail' product.pk %}">{{ product.name }}</a>{% endmodule_link %}</p>{% endfor %}</section>{% endif %}
 {% endblock %}

@@ -13,6 +13,7 @@
     </div>
   </div>
   <div class="page-header-actions">
-    {% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:ppm-detail' 'project' project.pk %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}
+    {% can_view_ppm request.user project as show_ppm_link %}
+    {% if show_ppm_link %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:ppm-detail' 'project' project.pk %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

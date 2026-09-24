@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
+    Prefetch,
     Q,
     Sum,
 )
@@ -50,6 +51,7 @@ from governance.models import (
     Contract,
     ContractPerformanceReview,
     ContractStatus,
+    GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
     MeasurementState,
@@ -250,6 +252,9 @@ def contract_create(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def contract_detail(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.contracts import scoped_suppliers
+
+    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
     contract = get_object_or_404(
         scope_queryset(
             Contract.objects.select_related("supplier", "unit").prefetch_related(
@@ -258,11 +263,13 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 "financial_entries",
                 "obligations",
                 "indicators",
+                Prefetch("risks", queryset=visible_risks),
             ),
             request.user,
         ),
         pk=pk,
     )
+    can_view_supplier = scoped_suppliers(request.user).filter(pk=contract.supplier_id).exists()
     performance_reviews = list(
         visible_contract_reviews(
             # The related manager reuses the prefetched contract (weighted_attainment reads its indicators).
@@ -285,6 +292,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "contract": contract,
             "performance_reviews": performance_reviews,
             "quality_issues": contract.quality_issues(),
+            "can_view_supplier": can_view_supplier,
         },
     )
 

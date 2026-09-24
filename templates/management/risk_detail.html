@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n %}
 {% load govtic static %}{% block title %}{{ risk.code }}{% endblock %}{% block content %}
-{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% url 'management:planning-value-refer' 'risk' risk.pk %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}
+{% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% url 'management:planning-value-refer' 'risk' risk.pk %}" class="mb-4">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Propose planning need" %}</button></form>{% endmodule_link %}{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">

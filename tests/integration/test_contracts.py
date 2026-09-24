@@ -330,3 +330,20 @@ def test_contract_child_form_title_is_a_full_sentence(client, contract, unit, us
     )
     assert edit_response.status_code == 200
     assert "<h1>Edit instrument</h1>" in edit_response.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_contract_heading_shows_number_and_subject(client, contract, unit, user_factory):
+    # The heading used to be the supplier's legal name; it must lead with the
+    # contract number and subject matter instead, with the supplier as a chip.
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    client.force_login(inspector)
+
+    response = client.get(reverse("management:contract-detail", args=[contract.pk]))
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert contract.display_number in content
+    assert contract.object in content
+    assert f"<h1>{contract.supplier.legal_name}</h1>" not in content

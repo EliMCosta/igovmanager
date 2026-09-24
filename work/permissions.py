@@ -102,6 +102,27 @@ def can_view_project_summary(user, project: Project) -> bool:
     return assignments.filter(unit__isnull=True).exists()
 
 
+def can_view_ppm(user, project: Project | None = None) -> bool:
+    """Whether ``user`` may open the programs/portfolios (PPM) dashboards.
+
+    Shared by the project list's Gantt/PPM toggle and the project header link.
+    The check is global (module availability + a PPM capability), not scoped
+    to ``project``; the parameter lets both call sites share one signature.
+    """
+    from core.module_access import current_availability
+
+    if not current_availability().enabled("ppm"):
+        return False
+    return any(
+        has_action_capability(user, capability, "read")
+        for capability in (
+            CapabilityCode.PROJECTS_MANAGE,
+            CapabilityCode.PROGRAMS_MANAGE,
+            CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+        )
+    )
+
+
 def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project]:
     queryset = Project.objects.select_related("unit", "manager")
     if detail and (not user.is_authenticated or not user.is_active):

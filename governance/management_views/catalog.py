@@ -159,8 +159,15 @@ def service_create(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def service_detail(request: HttpRequest, pk) -> HttpResponse:
+    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
     service = get_object_or_404(
-        scope_queryset(Service.objects.select_related("unit", "owner"), request.user), pk=pk
+        scope_queryset(
+            Service.objects.select_related("unit", "owner").prefetch_related(
+                Prefetch("risks", queryset=visible_risks)
+            ),
+            request.user,
+        ),
+        pk=pk,
     )
     from governance.catalog_versions import item_context
 

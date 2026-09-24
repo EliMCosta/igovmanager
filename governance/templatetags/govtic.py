@@ -362,6 +362,13 @@ def status_class(value: str) -> str:
 
 
 @register.simple_tag
+def can_view_ppm(user, project=None):
+    from work.permissions import can_view_ppm as _can_view_ppm
+
+    return _can_view_ppm(user, project)
+
+
+@register.simple_tag
 def planning_relations(item, user):
     from django.db.models import Q
 

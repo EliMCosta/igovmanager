@@ -470,6 +470,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         pk=pk,
     )
     from governance.services.institutional_risks import central_manager
+    from governance.services.planning_value import can_refer
     from governance.services.risks import can_manage_risk
 
     return render(
@@ -483,5 +484,6 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "risk_history": risk.assessments.all(),
             "risk_posture": risk_control_posture(risk, request.user),
             "source_findings": scoped_findings(request.user).filter(risks=risk),
+            "can_propose_need": can_refer(request.user, risk, "source_risk"),
         },
     )

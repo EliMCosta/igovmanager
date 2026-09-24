@@ -22,7 +22,6 @@ from django.views.decorators.vary import vary_on_headers
 from core.audit import audit_request_id, audit_source
 from core.list_filters import apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
-from core.module_access import availability_for_request
 from core.permissions import apply_active_unit_scope, has_action_capability
 from core.unit_scope import active_unit_scope
 
@@ -58,6 +57,7 @@ from .permissions import (
     can_manage_project,
     can_manage_task,
     can_reassign_task,
+    can_view_ppm,
     can_view_project_detail,
     can_view_project_summary,
     can_view_task,
@@ -148,17 +148,9 @@ def project_list(request: HttpRequest) -> HttpResponse:
         clear_url=reverse("management:project-list"),
     )
     selected_status = status_tabs["status_filter_selected"]
-    ppm_enabled = availability_for_request(request).enabled("ppm")
-    can_view_ppm = ppm_enabled and any(
-        has_action_capability(request.user, capability, "read")
-        for capability in (
-            CapabilityCode.PROJECTS_MANAGE,
-            CapabilityCode.PROGRAMS_MANAGE,
-            CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
-        )
-    )
+    ppm_visible = can_view_ppm(request.user)
     selected_view = request.GET.get("view", "list")
-    selected_view = selected_view if can_view_ppm and selected_view in {"list", "gantt"} else "list"
+    selected_view = selected_view if ppm_visible and selected_view in {"list", "gantt"} else "list"
     params = request.GET.copy()
     params["status"] = selected_status or ""
     if "automatic_health" not in params and params.get("health"):
@@ -171,7 +163,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
     portfolios = []
     gantt_rows = []
     gantt_relations = []
-    if can_view_ppm:
+    if ppm_visible:
         from .ppm_forms import FilterForm
         from .ppm_queries import ManagementData
 
@@ -264,7 +256,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
     )
     summaries = project_outcomes([project for project in page if project.pk in detail_ids], request.user)
     for project in page:
-        if can_view_ppm:
+        if ppm_visible:
             metrics = data.project_metrics[project.pk]
             project.list_health = metrics["automatic_health"]
             total, done = metrics["tasks_total"], metrics["tasks_done"]
@@ -327,11 +319,11 @@ def project_list(request: HttpRequest) -> HttpResponse:
         "gantt_relations": gantt_relations,
         "units": OrganizationUnit.objects.filter(active=True),
         "can_create": has_action_capability(request.user, CapabilityCode.PROJECTS_MANAGE, "create"),
-        "can_create_program": can_view_ppm
+        "can_create_program": ppm_visible
         and has_action_capability(request.user, CapabilityCode.PROGRAMS_MANAGE, "create"),
-        "can_create_portfolio": can_view_ppm
+        "can_create_portfolio": ppm_visible
         and has_action_capability(request.user, CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE, "create"),
-        "can_view_ppm": can_view_ppm,
+        "can_view_ppm": ppm_visible,
         **status_tabs,
     }
     return render(request, "management/project_list.html", context, status=400 if filter_invalid else 200)
