@@ -175,11 +175,24 @@ def test_project_actions_cannot_change_disabled_tasks(admin_client):
     for path in (
         f"/api/v1/portfolio/projects/{pk}/kanban/move/",
         f"/api/v1/portfolio/projects/{pk}/schedule/apply/",
+        f"/api/v1/portfolio/projects/{pk}/schedule/simulate/",
+        f"/api/v1/portfolio/projects/{pk}/gantt/simulate/",
         reverse("management:project-task-create", args=[pk]),
         reverse("management:project-card-move", args=[pk, uuid4()]),
     ):
         assert admin_client.post(path).status_code == 403
     assert admin_client.get(reverse("management:project-list")).status_code == 200
+    assert admin_client.get(f"/api/v1/portfolio/projects/{pk}/gantt/data/").status_code == 403
+    from work.jobs import reconcile_work, work_deadline_alerts
+
+    assert reconcile_work({}) == work_deadline_alerts({}) == {"skipped": "tasks disabled"}
+
+
+@pytest.mark.django_db
+def test_release_project_creation_requires_projects(admin_client):
+    ModuleConfiguration.objects.create(disabled_keys=["projects"])
+    path = reverse("management:release-project-create", args=[uuid4()])
+    assert admin_client.post(path).status_code == 403
 
 
 @pytest.mark.django_db

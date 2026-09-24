@@ -632,7 +632,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "projects": apply_active_unit_scope(
             project_queryset_for_user(request.user, detail=True), request.user
         ),
-        "domains": [(code, domain_label(code)) for code in accessible.exclude(domain="").values_list("domain", flat=True).distinct()],
+        "domains": [(code, domain_label(code)) for code in accessible.exclude(domain="").values_list("domain", flat=True).order_by("domain").distinct()],
         "kinds": TaskKind.choices,
         "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
         "counters": {
