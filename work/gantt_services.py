@@ -615,9 +615,16 @@ def simulate_gantt(*, actor, project, version, operations):
     }
 
 
+def apply_gantt(*, actor, project, token):
+    result = _apply_gantt(actor=actor, project=project, token=token)
+    # Built after commit, so the graph and row locks are not held while the editor renders.
+    workspace = editor_data(actor=actor, project=project)
+    return {**result, "version": workspace["version"], "workspace": workspace}
+
+
 @transaction.atomic
 @applying_schedule()
-def apply_gantt(*, actor, project, token):
+def _apply_gantt(*, actor, project, token):
     from .gantt_serializers import GanttSimulationSerializer
 
     lock_graph()
@@ -775,7 +782,5 @@ def apply_gantt(*, actor, project, token):
         "conflicts": [],
         "warnings": warnings,
         "token": None,
-        "version": _version(connected_projects(project)),
         "ids": ids,
-        "workspace": editor_data(actor=actor, project=project),
     }

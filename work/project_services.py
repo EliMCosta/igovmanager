@@ -48,6 +48,10 @@ class ProjectConflict(ValidationError):
 
 def lock_graph():
     # One transaction lock also protects cycle checks across projects.
+    # ponytail: global lock. Measured 2026-09-24 (4 board moves + 4 source saves, PostgreSQL):
+    # skipping it for source saves only moved the wait to the audit-chain lock (AuditEvent.append,
+    # also global until commit) and cut total throughput. Per-project locks pay off only once the
+    # audit chain stops serializing writes.
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [734_821_057])
