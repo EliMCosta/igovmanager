@@ -295,3 +295,14 @@ def test_reconcile_closes_stale_tasks_even_when_another_key_fails(monkeypatch):
     assert result["failures"] == 1 and result["closed"] >= 1
     assert Task.objects.get(pk=tasks[str(resolved.pk)].pk).is_terminal
     assert not Task.objects.get(pk=tasks[str(kept.pk)].pk).is_terminal
+
+
+def test_source_save_survives_sync_failure_and_queues_a_retry(monkeypatch):
+    from work import reconciliation
+
+    monkeypatch.setattr(reconciliation, "upsert_source_task", Mock(side_effect=RuntimeError("down")))
+    job = BackgroundJob.objects.create(job_type="demo.failed", status=JobStatus.DEAD, last_error="boom")
+    assert BackgroundJob.objects.filter(pk=job.pk, status=JobStatus.DEAD).exists()
+    assert BackgroundJob.objects.filter(
+        job_type="work.reconcile", unique_key__startswith="work-reconcile:retry:"
+    ).exists()

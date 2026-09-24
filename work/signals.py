@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -19,6 +22,8 @@ from .models import (
     TaskPoolPolicy,
 )
 from .permissions import pool_eligible_user_ids
+
+logger = logging.getLogger(__name__)
 
 RESPONSIBILITY_SOURCE_MODELS = {
     "governance.ictstrategicobjective",
@@ -121,6 +126,21 @@ def capture_source_users(sender, instance, raw=False, **kwargs):
     instance._work_source_user_ids = user_ids
 
 
+def _retry_reconciliation(label: str) -> None:
+    # The business record stays saved; the failing keys were logged and a full run retries them.
+    from django.utils import timezone
+
+    from core.models import BackgroundJob
+
+    logger.error("Task synchronization failed after saving %s; reconciliation queued.", label)
+    BackgroundJob.enqueue(
+        "work.reconcile",
+        unique_key=f"work-reconcile:retry:{timezone.now():%Y%m%d%H}",
+        run_at=timezone.now() + timedelta(minutes=5),
+        priority=44,
+    )
+
+
 @receiver(post_save)
 def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
     if raw:
@@ -132,11 +152,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
         if user_ids:
             from .reconciliation import reconcile_responsibilities
 
-            result = reconcile_responsibilities(user_ids)
-            if result["failures"]:
-                raise ValidationError(
-                    gettext("The responsibility was saved, but your core task could not be synchronized.")
-                )
+            if reconcile_responsibilities(user_ids)["failures"]:
+                _retry_reconciliation(label)
     elif label in OPERATION_SOURCE_MODELS:
         field, active_state = OPERATION_ACTIVE_STATES[label]
         previous_state = getattr(instance, "_work_previous_operation_state", None)
@@ -144,11 +161,8 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
             return
         from .reconciliation import reconcile_operational_tasks
 
-        result = reconcile_operational_tasks()
-        if result["failures"]:
-            raise ValidationError(
-                gettext("The operational event could not be synchronized with the task list.")
-            )
+        if reconcile_operational_tasks()["failures"]:
+            _retry_reconciliation(label)
 
 
 @receiver(post_save, sender=Project)
