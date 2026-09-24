@@ -22,7 +22,7 @@ Bootstrap refuses an already migrated database. It migrates as the owner, provis
 
 ### Object-storage media (optional)
 
-Private media defaults to the `private_media` volume. To use an S3-compatible store such as RustFS, create a private bucket with versioning enabled and a key limited to that bucket, then set the `MEDIA_S3_*` variables (see [configuration](../reference/configuration.md)). `production_check` verifies that the bucket is reachable. To switch an existing installation, stop web/worker, copy the current files, then start with the new configuration:
+Private media defaults to the `private_media` volume. To use an S3-compatible store such as RustFS, create a private bucket with versioning enabled and a key limited to that bucket, then set the `MEDIA_S3_*` variables (see [configuration](../reference/configuration.md)). For a private certificate authority, set `MEDIA_S3_CA_BUNDLE` to the host PEM path and add `compose.s3-ca.yml` to `COMPOSE_FILE`. `production_check` verifies that the bucket is reachable. To switch an existing installation, stop web/worker, copy the current files, then start with the new configuration:
 
 ```bash
 podman compose run --rm --no-deps -T --entrypoint tar web -C /app/private-media -cf - . > media.tar

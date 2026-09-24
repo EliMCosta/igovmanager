@@ -181,6 +181,9 @@ if MEDIA_S3_BUCKET := os.getenv("MEDIA_S3_BUCKET", "").strip():
     MEDIA_S3_ENDPOINT_URL = os.getenv("MEDIA_S3_ENDPOINT_URL", "").strip() or None
     if not DEBUG and MEDIA_S3_ENDPOINT_URL and urlsplit(MEDIA_S3_ENDPOINT_URL).scheme != "https":
         raise ImproperlyConfigured("MEDIA_S3_ENDPOINT_URL requires HTTPS when DJANGO_DEBUG=false")
+    MEDIA_S3_CA_BUNDLE = os.getenv("MEDIA_S3_CA_BUNDLE", "").strip()
+    if MEDIA_S3_CA_BUNDLE and not Path(MEDIA_S3_CA_BUNDLE).is_file():
+        raise ImproperlyConfigured("MEDIA_S3_CA_BUNDLE must name a readable CA bundle")
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
@@ -195,7 +198,7 @@ if MEDIA_S3_BUCKET := os.getenv("MEDIA_S3_BUCKET", "").strip():
             "default_acl": None,
             # Spill large downloads to disk instead of retaining the whole object in RAM.
             "max_memory_size": 8 * 1024 * 1024,
-            "verify": os.getenv("MEDIA_S3_CA_BUNDLE") or None,
+            "verify": MEDIA_S3_CA_BUNDLE or None,
         },
     }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

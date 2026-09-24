@@ -41,6 +41,21 @@ def test_production_media_storage_supports_local_aws_and_https(bucket, endpoint,
         assert config["BACKEND"] == "django.core.files.storage.FileSystemStorage"
 
 
+def test_s3_ca_bundle_must_be_readable(settings, monkeypatch, tmp_path):
+    monkeypatch.setenv("DJANGO_DEBUG", "false")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "test-media-database-password")
+    monkeypatch.setenv("MEDIA_S3_BUCKET", "test-media")
+    monkeypatch.setenv("MEDIA_S3_ENDPOINT_URL", "https://rustfs.example")
+    path = str(settings.BASE_DIR / "config/settings.py")
+    monkeypatch.setenv("MEDIA_S3_CA_BUNDLE", str(tmp_path / "missing.pem"))
+    with pytest.raises(ImproperlyConfigured, match="MEDIA_S3_CA_BUNDLE"):
+        runpy.run_path(path)
+    bundle = tmp_path / "ca.pem"
+    bundle.write_text("certificate")
+    monkeypatch.setenv("MEDIA_S3_CA_BUNDLE", str(bundle))
+    assert runpy.run_path(path)["STORAGES"]["default"]["OPTIONS"]["verify"] == str(bundle)
+
+
 @pytest.mark.parametrize("size", [1024 * 1024, 16 * 1024 * 1024])
 def test_configured_s3_download_bounds_memory_and_preserves_content(size, settings, monkeypatch):
     monkeypatch.setenv("MEDIA_S3_BUCKET", "review-media")

@@ -1,0 +1,28 @@
+# Add to COMPOSE_FILE when the media object store uses a private certificate authority.
+x-s3-ca-mount: &s3_ca_mount
+  type: bind
+  source: ${MEDIA_S3_CA_BUNDLE:?Set MEDIA_S3_CA_BUNDLE to an absolute host PEM file path}
+  target: /etc/govtic/s3-ca.pem
+  read_only: true
+  bind:
+    create_host_path: false
+    selinux: z
+
+services:
+  web:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount
+
+  worker:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount
+
+  maintenance:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount

@@ -31,7 +31,7 @@ These values are consumed by web, worker, and application management commands.
 | `MEDIA_S3_REGION` | `us-east-1` | Bucket region. |
 | `MEDIA_S3_ACCESS_KEY_ID` | Empty | **Secret:** access key limited to the media bucket. |
 | `MEDIA_S3_SECRET_ACCESS_KEY` | Empty | **Secret:** matching secret key. |
-| `MEDIA_S3_CA_BUNDLE` | Empty (system CAs) | PEM CA path for a private endpoint; must be mounted into the containers. |
+| `MEDIA_S3_CA_BUNDLE` | Empty (system CAs) | PEM CA file for a private endpoint; startup rejects an unreadable path. The S3 CA overlay (`compose.s3-ca.yml`) mounts the configured absolute host path. |
 | `LOG_LEVEL` | `INFO` | Root structured-log level; not forwarded by stock production Compose. |
 | `POSTGRES_DB` | `govtic` | Application database and bootstrap database name. |
 | `POSTGRES_HOST` | `127.0.0.1`; Compose fixes `postgres` | Database host as seen by the process. |
@@ -103,9 +103,9 @@ Sources: [worker](../../core/management/commands/runworker.py), [heartbeat](../.
 | `GLPI_SYNC_MAX_PAGES` | `500` | Synchronization page bound. |
 | `GLPI_SYNC_MAX_ITEMS` | `50000` | Synchronization item bound. |
 | `GLPI_SYNC_MAX_SECONDS` | `300` | Synchronization duration bound. |
-| `RELEASE_ALLOWED_ORIGINS` | Empty | Application executor origin allowlist; custom Compose forwarding required. |
-| `RELEASE_ALLOWED_PRIVATE_ORIGINS` | Empty | Additional private executor origin permission; custom forwarding required. |
-| `RELEASE_CALLBACK_BASE_URL` | Empty | Public base URL used for release callbacks/artifact links; custom forwarding required. |
+| `RELEASE_ALLOWED_ORIGINS` | Empty | Application executor origin allowlist. |
+| `RELEASE_ALLOWED_PRIVATE_ORIGINS` | Empty | Additional private executor origin permission. |
+| `RELEASE_CALLBACK_BASE_URL` | Empty | Public base URL used for release callbacks/artifact links. |
 
 Connection/executor tokens and webhook secrets live in encrypted application records, not a single global environment token. See [integration contracts](integrations.md).
 
@@ -196,4 +196,4 @@ The [performance Compose](../../compose.performance.yml) has its own fixed datab
 | `PERF_PROXY_CPU`, `PERF_PROXY_MEMORY` | `0.1`, `128m` | Proxy allocation. |
 | `GOVTIC_PERFORMANCE` | Stack sets `disposable` | Explicit performance-settings guard; requires `POSTGRES_DB=govtic_performance`. |
 
-Source files are the final authority: [application settings](../../config/settings.py), [example configuration](../../.env.example), [production Compose](../../compose.yml), [TLS](../../compose.tls.yml), [GLPI CA](../../compose.glpi-ca.yml), [acceptance Compose](../../compose.acceptance.yml), and [host operations](../../deploy/operations.py). Runtime files must not be committed.
+Source files are the final authority: [application settings](../../config/settings.py), [example configuration](../../.env.example), [production Compose](../../compose.yml), [TLS](../../compose.tls.yml), [GLPI CA](../../compose.glpi-ca.yml), [S3 CA](../../compose.s3-ca.yml), [acceptance Compose](../../compose.acceptance.yml), and [host operations](../../deploy/operations.py). Runtime files must not be committed.
