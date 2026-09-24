@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from django.core.exceptions import ValidationError
 from django.db.models import (
     Case,
+    CharField,
     DateField,
     Exists,
     F,
@@ -15,6 +16,7 @@ from django.db.models import (
     Value,
     When,
 )
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.utils.translation import gettext, gettext_lazy
 
@@ -324,48 +326,43 @@ def _with_indicator_result(queryset, user, visible_cycle_unit_ids):
         user,
         visible_cycle_unit_ids,
     ).order_by("-period_end", "-approved_at", "-pk")
-    return (
-        queryset.annotate(
-            _dashboard_actual=Subquery(latest_measurement.values("actual_value")[:1]),
-            _dashboard_period_end=Subquery(latest_measurement.values("period_end")[:1]),
-        )
-        .annotate(
-            _dashboard_result=Case(
-                When(_dashboard_actual__isnull=True, then=Value("NO_DATA")),
-                When(
-                    Q(direction=IndicatorDirection.AT_LEAST) & Q(_dashboard_actual__gte=F("target_value")),
-                    then=Value(MeasurementResult.MET),
-                ),
-                When(
-                    Q(direction=IndicatorDirection.AT_MOST) & Q(_dashboard_actual__lte=F("target_value")),
-                    then=Value(MeasurementResult.MET),
-                ),
-                When(
-                    Q(direction=IndicatorDirection.EXACT) & Q(_dashboard_actual=F("target_value")),
-                    then=Value(MeasurementResult.MET),
-                ),
-                When(
-                    Q(direction=IndicatorDirection.AT_LEAST)
-                    & Q(warning_value__isnull=False)
-                    & Q(_dashboard_actual__gte=F("warning_value")),
-                    then=Value(MeasurementResult.WARNING),
-                ),
-                When(
-                    Q(direction=IndicatorDirection.AT_MOST)
-                    & Q(warning_value__isnull=False)
-                    & Q(_dashboard_actual__lte=F("warning_value")),
-                    then=Value(MeasurementResult.WARNING),
-                ),
-                default=Value(MeasurementResult.MISSED),
-            )
-        )
-        .annotate(
-            _dashboard_urgency=Case(
-                When(_dashboard_result=MeasurementResult.MISSED, then=Value(0)),
-                When(_dashboard_result=MeasurementResult.WARNING, then=Value(1)),
-                default=Value(2),
-                output_field=IntegerField(),
-            )
+    # Decide the result inside one subquery: each reference to an annotation inlines its
+    # subquery, and a CASE over the actual value made PostgreSQL plan ~26 copies of it.
+    at_least = Q(indicator__direction=IndicatorDirection.AT_LEAST)
+    at_most = Q(indicator__direction=IndicatorDirection.AT_MOST)
+    warns = Q(indicator__warning_value__isnull=False)
+    result = Case(
+        When(at_least & Q(actual_value__gte=F("indicator__target_value")), then=Value(MeasurementResult.MET)),
+        When(at_most & Q(actual_value__lte=F("indicator__target_value")), then=Value(MeasurementResult.MET)),
+        When(
+            Q(indicator__direction=IndicatorDirection.EXACT, actual_value=F("indicator__target_value")),
+            then=Value(MeasurementResult.MET),
+        ),
+        When(
+            at_least & warns & Q(actual_value__gte=F("indicator__warning_value")),
+            then=Value(MeasurementResult.WARNING),
+        ),
+        When(
+            at_most & warns & Q(actual_value__lte=F("indicator__warning_value")),
+            then=Value(MeasurementResult.WARNING),
+        ),
+        default=Value(MeasurementResult.MISSED),
+        output_field=CharField(),
+    )
+    return queryset.annotate(
+        _dashboard_actual=Subquery(latest_measurement.values("actual_value")[:1]),
+        _dashboard_period_end=Subquery(latest_measurement.values("period_end")[:1]),
+        _dashboard_result=Coalesce(
+            Subquery(latest_measurement.annotate(_result=result).values("_result")[:1]),
+            Value("NO_DATA"),
+            output_field=CharField(),
+        ),
+    ).annotate(
+        _dashboard_urgency=Case(
+            When(_dashboard_result=MeasurementResult.MISSED, then=Value(0)),
+            When(_dashboard_result=MeasurementResult.WARNING, then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
         )
     )
 

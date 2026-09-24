@@ -59,9 +59,12 @@ def _candidate_records(users) -> tuple[dict[str, list[dict]], dict[int, set[str]
     return grouped, active_by_user
 
 
-def _existing_responsibility_by_key() -> dict[str, Task]:
+def _existing_responsibility_by_key(keys=None) -> dict[str, Task]:
     records = {}
-    for task in Task.objects.filter(source_type__in=["governance", "compliance"]):
+    tasks = Task.objects.filter(source_type__in=["governance", "compliance"])
+    if keys is not None:
+        tasks = tasks.filter(source_snapshot__responsibility_key__in=list(keys))
+    for task in tasks:
         key = task.source_snapshot.get("responsibility_key", "")
         if key:
             records[key] = task
@@ -87,7 +90,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
     users = list(users)
     affected_ids = {user.pk for user in users}
     grouped, active_by_user = _candidate_records(users)
-    existing_by_key = _existing_responsibility_by_key()
+    existing_by_key = _existing_responsibility_by_key(None if full else grouped)
     result = ReconciliationResult()
     active_source_keys: set[str] = set()
 
