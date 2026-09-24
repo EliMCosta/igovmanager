@@ -399,3 +399,14 @@ def test_portfolios_are_a_feature_of_the_projects_module():
     assert not ModuleAvailability(["ppm"]).route_enabled("management:ppm-dashboard")
     assert ModuleAvailability(["ppm"]).route_enabled("management:project-list")
     assert not ModuleAvailability(["projects"]).allows(API_MODULES["work.ppm_api.PortfolioViewSet"])
+
+
+def test_module_labels_follow_the_active_language():
+    from django.utils import translation
+
+    from core.module_access import MODULES
+
+    with translation.override("es"):
+        assert str(MODULES["ppm"].label) == "Programas y carteras"
+    with translation.override("pt-br"):
+        assert str(MODULES["ppm"].label) == "Programas e portfólios"

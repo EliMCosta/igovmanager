@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.urls import Resolver404, resolve, reverse
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 
 from core.navigation import BRANCHES, ITEMS, LOCAL_ITEMS, ROUTES, SECTIONS
 
@@ -49,9 +49,9 @@ def _catalog():
                         add(child.branch, BRANCHES[child.branch], "compliance")
                     add(child.key, child.label, child.branch or "compliance", child.url_name)
             children = {
-                "projects": (("ppm", gettext("Programs and portfolios"), "management:ppm-dashboard"),),
+                "projects": (("ppm", gettext_lazy("Programs and portfolios"), "management:ppm-dashboard"),),
                 "planning": (
-                    ("planning-cycles", gettext("Cycles and plans"), item.url_name),
+                    ("planning-cycles", gettext_lazy("Cycles and plans"), item.url_name),
                     (
                         "planning-objectives",
                         LOCAL_ITEMS["planning-objectives"].label,
@@ -59,24 +59,24 @@ def _catalog():
                     ),
                 ),
                 "contracts": (
-                    ("contracts-register", gettext("Contracts"), item.url_name),
+                    ("contracts-register", gettext_lazy("Contracts"), item.url_name),
                     (
                         "contract-reviews",
-                        gettext("Contract reviews"),
+                        gettext_lazy("Contract reviews"),
                         LOCAL_ITEMS["contract-reviews"].url_name,
                     ),
                 ),
                 "publications": (
-                    ("publications-register", gettext("Publications"), item.url_name),
+                    ("publications-register", gettext_lazy("Publications"), item.url_name),
                     (
                         "publication-sources",
-                        gettext("Prepare content"),
+                        gettext_lazy("Prepare content"),
                         LOCAL_ITEMS["publication-sources"].url_name,
                     ),
                 ),
                 "exports": (
-                    ("exports-contracts", gettext("Contracts"), item.url_name),
-                    ("compliance-reports", gettext("Compliance"), LOCAL_ITEMS["compliance-reports"].url_name),
+                    ("exports-contracts", gettext_lazy("Contracts"), item.url_name),
+                    ("compliance-reports", gettext_lazy("Compliance"), LOCAL_ITEMS["compliance-reports"].url_name),
                 ),
             }.get(item.key, ())
             for key, child_label, url_name in children:
