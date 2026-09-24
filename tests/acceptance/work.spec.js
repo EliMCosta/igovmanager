@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-const { login, paginatedResults, resetSession } = require("./helpers");
+const { login, paginatedResults, resetSession, reveal } = require("./helpers");
 
 test("projects and tasks integrate navigation, filters, and work queues", async ({
   page,
@@ -15,7 +15,7 @@ test("projects and tasks integrate navigation, filters, and work queues", async 
     "Minhas",
     "Filas disponíveis",
     "Acompanhando",
-    "Sob gestão",
+    "Sob minha gestão",
     "Operação",
   ]) {
     await expect(tabs.getByRole("link", { name, exact: true })).toBeVisible();
@@ -70,16 +70,16 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.getByLabel(/Código/).fill(`REV-${suffix}`);
   await page.getByLabel(/Título/).fill(projectTitle);
   await page.getByLabel(/Descrição/).fill("Entrega com aceite verificado.");
-  await page.locator('[name="manager"]').selectOption({ label: "operator.local" });
-  await page.locator("#id_unit").selectOption({ label: "TIC — Information and Communication Technology" });
+  await (await reveal(page.locator("#id_manager"))).selectOption({ label: "operator.local" });
+  await (await reveal(page.locator("#id_unit"))).selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
   const service = page.locator('[data-catalog-kind="services"]').filter({ hasText: "Citizen Service Portal" });
-  await service.locator('summary').click();
+  await (await reveal(service)).locator('summary').click();
   await service.locator('[data-item-only]').check();
-  await page.locator("#id_planned_start").fill(action.planned_start);
-  await page.locator("#id_planned_end").fill(action.planned_end);
+  await (await reveal(page.locator("#id_planned_start"))).fill(action.planned_start);
+  await (await reveal(page.locator("#id_planned_end"))).fill(action.planned_end);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(projectTitle);
-  const projectUrl = page.url();
+  const projectUrl = page.url().split("#")[0];
   const projectId = new URL(projectUrl).pathname.split("/").filter(Boolean).at(-1);
   await resetSession(page);
   await login(page, "bruno.governanca");
@@ -97,7 +97,7 @@ test("project workflow covers tasks, blockers, checklists, and closure in the br
   await page.goto(`${projectUrl}views/work/`);
   await page.goto(await page.locator("[data-task-create]").getAttribute("href"));
   await page.getByLabel(/Título/).fill(taskTitle);
-  await page.getByLabel(/Responsável/).selectOption({ label: "operator.local" });
+  await (await reveal(page.locator("#id_assignee"))).selectOption({ label: "operator.local" });
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(taskTitle);
   const taskUrl = page.url();

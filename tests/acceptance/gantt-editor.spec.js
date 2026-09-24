@@ -184,7 +184,7 @@ test("creation, edits, links, review, and network failure preserve the draft", a
   const arrow = page.locator(".gantt-dependency-target");
   await arrow.focus(); await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Lead / lag (working days)", {exact:true}).fill("2");
+  await page.getByLabel("Antecipação / atraso (dias úteis)", {exact:true}).fill("2");
   await page.getByLabel("Justificativa da alteração / remoção").fill("Aguardar validação");
   await page.getByRole("button", { name: "Adicionar ao rascunho", exact: true }).click();
   let request;

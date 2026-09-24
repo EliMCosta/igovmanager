@@ -3,7 +3,7 @@ const path = require("node:path");
 const OTPAuth = require("otpauth");
 const { expect, test } = require("@playwright/test");
 
-const { expectManagementHome, login } = require("./helpers");
+const { expectManagementHome, login, reveal } = require("./helpers");
 
 const secretPath = path.resolve(
   __dirname, "../../artifacts/tests/acceptance/state/contingency-totp-secret.txt",
@@ -93,7 +93,7 @@ const directoryPersonas = [
   [
     "bruno.governanca",
     "/manage/management/strategy/ict-objectives/",
-    "Objetivos Estratégicos de TIC (objetivos estratégicos de TI)",
+    "Objetivos estratégicos de TIC",
   ],
   [
     "carla.conformidade",
@@ -132,10 +132,11 @@ test("TIC and ADM roles restrict mutations to assigned scope", async ({
 }) => {
   await login(page, "katia.tic");
   await page.goto("/manage/portfolio/services/create/");
-  const unitOptions = page.getByRole("combobox", { name: /^Unidade obrigatório$/ }).locator("option");
+  const unit = await reveal(page.locator("#id_unit"));
+  const unitOptions = unit.locator("option");
   await expect(unitOptions).toHaveCount(2);
   await expect(unitOptions.nth(1)).toContainText("TIC");
-  await expect(page.getByRole("combobox", { name: /^Unidade obrigatório$/ })).not.toContainText("ADM");
+  await expect(unit).not.toContainText("ADM");
   await page.context().clearCookies();
 
   await login(page, "fabio.fiscal");

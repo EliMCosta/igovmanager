@@ -40,6 +40,16 @@ async function expectManagementHome(page) {
   ).toBeVisible();
 }
 
+// Sectioned forms show one section at a time; open the one holding `field` from the form menu.
+async function reveal(field) {
+  const id = await field.evaluate(element => {
+    const section = element.closest(".form-section[hidden]");
+    return section ? section.querySelector('[id$="_section"]').id : null;
+  });
+  if (id) await field.page().locator(`[data-form-sections-nav] a[href="#${id}"]`).click();
+  return field;
+}
+
 async function resetSession(page) {
   await page.context().clearCookies();
   await page.goto("/account/login/");
@@ -79,4 +89,5 @@ module.exports = {
   login,
   paginatedResults,
   resetSession,
+  reveal,
 };

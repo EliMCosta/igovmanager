@@ -88,7 +88,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.goto(WEB + `programs/${programId}/revisions/create/`);
   await page.locator('[name="release"]').selectOption(release.id);
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linha de base de controles r1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Linha de base de controles r0.1.0-alpha.1");
   const baselineId = page.url().split("/").at(-2);
   await expect(page.getByRole("button", { name: "Ativar revisão" })).toBeDisabled();
   const control = (await list(page, "controls"))[0];
@@ -111,7 +111,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await expect(page.getByRole("button", { name: "Ativar revisão" })).toBeDisabled();
   await mutate(page, "post", `programs/${programId}/archive/`, { reason: "" }, 400);
   await mutate(page, "post", `programs/${programId}/archive/`, { reason: "Revisão de aceitação concluída" });
-  await mutate(page, "post", `programs/${programId}/adopt/`, { release: release.id }, 400);
+  await mutate(page, "post", `programs/${programId}/adopt/`, { release: release.id, semver: "1.0.0" }, 400);
 });
 
 test("assessments require tests and valid evidence, freeze submission, and export CSV/PDF", async ({ page }) => {
@@ -310,7 +310,7 @@ test("inherited control exceptions require future validity and another manager's
   const parentBaseline = await page.request.get(API + `baselines/${parent.current_baseline}/`);
   const { release } = await parentBaseline.json();
   const program = await mutate(page, "post", "programs/", { code: `EXC-${unique()}`, name: "Exceção de aceitação", unit: seedProgram.unit, parent: parent.id }, 201);
-  const adoption = await mutate(page, "post", `programs/${program.id}/adopt/`, { release, parent_revision: parent.current_baseline }, 201);
+  const adoption = await mutate(page, "post", `programs/${program.id}/adopt/`, { release, parent_revision: parent.current_baseline, semver: "1.0.0" }, 201);
   const control = (await list(page, "program-controls")).find(item => item.baseline === adoption.baseline.id && item.inherited);
   expect(control).toBeTruthy();
   await page.goto(WEB + `program-controls/${control.id}/exceptions/create/`);

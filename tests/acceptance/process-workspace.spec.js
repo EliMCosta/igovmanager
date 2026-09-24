@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { PASSWORD } = require('./helpers');
+const { PASSWORD, reveal } = require('./helpers');
 
 for (const [language, createLabel, childLabel] of [
   ['en', 'New process', 'Add child'],
@@ -31,21 +31,22 @@ for (const [language, createLabel, childLabel] of [
       await catalogLink.click();
       await page.getByRole('link', { name: createLabel, exact: true }).click();
       const suffix = `${Date.now()}-${language}`;
+      const field = name => reveal(page.locator(`#id_${name}`));
       const fill = async (code, name) => {
-        await page.locator('[name=code]').fill(code);
-        await page.locator('[name=name]').fill(name);
-        await page.locator('[name=description]').fill('Catalog browser acceptance');
-        await page.locator('[name=purpose]').fill('Make process ownership and delivery clear');
-        await page.locator('[name=inputs]').fill('Request');
-        await page.locator('[name=outputs]').fill('Verified result');
-        await page.locator('[name=category]').selectOption({ index: 1 });
-        const owner = await page.locator('[name=owner] option').evaluateAll(options => options.find(o => o.textContent.includes('Bruno')).value);
-        await page.locator('[name=owner]').selectOption(owner);
-        await page.locator('[name=next_review]').fill('2027-12-01');
+        await (await field('code')).fill(code);
+        await (await field('name')).fill(name);
+        await (await field('description')).fill('Catalog browser acceptance');
+        await (await field('purpose')).fill('Make process ownership and delivery clear');
+        await (await field('inputs')).fill('Request');
+        await (await field('outputs')).fill('Verified result');
+        await (await field('category')).selectOption({ index: 1 });
+        const owner = await page.locator('#id_owner option').evaluateAll(options => options.find(o => o.textContent.includes('Bruno')).value);
+        await (await field('owner')).selectOption(owner);
+        await (await field('next_review')).fill('2027-12-01');
       };
       await fill(`GR-${suffix}`, `Process group ${suffix}`);
-      await page.locator('[name=classification_level]').selectOption('PROCESS_GROUP');
-      await page.locator('#id_unit').selectOption({ index: 1 });
+      await (await field('classification_level')).selectOption('PROCESS_GROUP');
+      await (await field('unit')).selectOption({ index: 1 });
       await page.locator('.form-actions-sticky button[type=submit]').click();
       await expect(page.locator('h1')).toHaveText(`Process group ${suffix}`);
       const groupUrl = page.url();

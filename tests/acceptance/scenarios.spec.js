@@ -6,6 +6,7 @@ const {
   login,
   paginatedResults,
   resetSession,
+  reveal,
 } = require("./helpers");
 
 async function apiMutation(page, method, url, data, expectedStatus = 200) {
@@ -88,9 +89,8 @@ test("architect creates and edits services within TIC scope", async ({ page }) =
   await page
     .getByLabel("Descrição")
     .fill("Criado pelo fluxo real do Playwright.");
-  await page
-    .locator("#id_unit")
-    .selectOption({ label: "TIC — Information and Communication Technology" });
+  await (await reveal(page.locator("#id_unit")))
+    .selectOption({ label: "TIC — Tecnologia da Informação e Comunicação" });
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Editar" }).click();

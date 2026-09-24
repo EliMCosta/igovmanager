@@ -8,6 +8,16 @@ async function language(page, code) {
   await expect(page.locator('html')).toHaveAttribute('lang', code);
 }
 
+// The language choice is saved on bruno's profile; restore it so later specs keep Portuguese.
+test.afterEach(async ({ page }) => {
+  const preferences = page.locator('[data-preferences]');
+  if (!(await preferences.count())) return;
+  if ((await preferences.getAttribute('open')) === null) await preferences.locator('summary').click();
+  await page.locator('#language-select').selectOption('pt-br');
+  await page.locator('.language-selector button[type=submit]').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-br');
+});
+
 test('Enter submits public search and login', async ({ page }) => {
   await page.goto('/');
   await page.locator('#home-service-search').fill('portal');
@@ -87,7 +97,7 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await page.locator('form.filter-toolbar button').click();
   await expect(page).toHaveURL(/perspective=strategy/);
   await page.getByRole('link', { name: 'Back to plan', exact: true }).click();
-  await expect(page).toHaveURL(/\/governance\/strategy\/plans\/.*tab=execution/);
+  await expect(page).toHaveURL(/\/management\/strategy\/plans\/.*tab=execution/);
 });
 
 test('catalog and notification guidance remains readable on desktop and mobile', async ({ page }) => {

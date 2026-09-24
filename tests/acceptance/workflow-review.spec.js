@@ -1,5 +1,7 @@
 const { test, expect } = require("@playwright/test");
-const { login, resetSession, apiList, csrfToken } = require("./helpers");
+const { login, resetSession, apiList, csrfToken, reveal } = require("./helpers");
+
+const TIC = "TIC — Tecnologia da Informação e Comunicação";
 
 test("risk acceptance requires rationale and validity and records the assessment", async ({ page }) => {
   const suffix = Date.now().toString(36);
@@ -8,22 +10,23 @@ test("risk acceptance requires rationale and validity and records the assessment
   await page.locator('[name="code"]').fill(`R-${suffix}`);
   await page.locator('[name="title"]').fill(`Risco ${suffix}`);
   await page.locator('[name="description"]').fill("Risco acompanhado pela gestão.");
+  const field = name => reveal(page.locator(`#id_${name}`));
   await page.locator('[name="category"]').selectOption({ label: "ICT service continuity" });
-  await page.locator('#id_unit').selectOption({ label: "TIC — Information and Communication Technology" });
-  await page.locator('[name="owner"]').selectOption({ label: "operator.local" });
-  for (const field of ["probability", "impact", "residual_probability", "residual_impact"]) {
-    await page.locator(`[name="${field}"]`).fill("2");
+  await (await field("unit")).selectOption({ label: TIC });
+  await (await field("owner")).selectOption({ label: "operator.local" });
+  for (const name of ["probability", "impact", "residual_probability", "residual_impact"]) {
+    await (await field(name)).fill("2");
   }
-  await page.locator('[name="response"]').selectOption("ACCEPT");
+  await (await field("response")).selectOption("ACCEPT");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.locator(".error-summary")).toContainText("validade");
   await expect(page.locator('[name="title"]')).toHaveValue(`Risco ${suffix}`);
-  await page.locator('[name="rationale"]').fill("Aceitação temporária dentro da tolerância aprovada.");
+  await (await field("rationale")).fill("Aceitação temporária dentro da tolerância aprovada.");
   const future = new Date();
   future.setUTCDate(future.getUTCDate() + 30);
-  await page.locator('[name="accepted_until"]').fill(future.toISOString().slice(0, 10));
-  await page.locator('[name="next_review"]').fill(future.toISOString().slice(0, 10));
-  await page.locator('[name="treatment_plan"]').fill("Reavaliar a exposição no próximo ciclo.");
+  await (await field("accepted_until")).fill(future.toISOString().slice(0, 10));
+  await (await field("next_review")).fill(future.toISOString().slice(0, 10));
+  await (await field("treatment_plan")).fill("Reavaliar a exposição no próximo ciclo.");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Risco ${suffix}`);
   await expect(page.locator("main")).toContainText("Aceitação temporária dentro da tolerância aprovada.");
@@ -38,7 +41,7 @@ test("topology accepts dependencies and supports correction of cyclic relationsh
     await page.getByLabel(/^Nome/).fill(name);
     await page.getByLabel("Tipo de serviço").selectOption("TECHNICAL");
     await page.getByLabel(/^Descrição/).fill("Dependência revisada no navegador.");
-    await page.locator('#id_unit').selectOption({ label: "TIC — Information and Communication Technology" });
+    await (await reveal(page.locator("#id_unit"))).selectOption({ label: TIC });
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   }
