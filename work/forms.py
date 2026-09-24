@@ -154,9 +154,14 @@ class ProjectForm(StyledModelForm):
                 self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
                     pk__in=permitted_unit_ids(actor, action_capabilities)
                 )
-        self.fields["manager"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
+        from .permissions import eligible_users
+
+        editing = not self.instance._state.adding
+        self.fields["manager"].queryset = eligible_users(
+            {self.instance.unit_id} if editing else self.fields["unit"].queryset.values("pk"),
+            include=[self.instance.manager_id],
         )
+        self.fields["manager"].widget.attrs["data-searchable"] = "true"
         for name in ("products", "services"):
             self.fields[name].queryset = (
                 scope_queryset(self.fields[name].queryset, actor).select_related("owner")
@@ -249,10 +254,12 @@ class ProjectMemberForm(StyledModelForm):
         labels = {"user": gettext_lazy("Contributor"), "unit": gettext_lazy("Unit represented")}
 
     def __init__(self, *args, **kwargs):
+        from .permissions import eligible_users
+
         super().__init__(*args, **kwargs)
-        self.fields["user"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
-        )
+        # Members must act in the unit they represent (ProjectMember.clean).
+        self.fields["user"].queryset = eligible_users()
+        self.fields["user"].widget.attrs["data-searchable"] = "true"
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
 
 

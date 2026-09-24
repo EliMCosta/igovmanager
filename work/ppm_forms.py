@@ -71,7 +71,16 @@ class GroupForm(forms.ModelForm):
             if not global_access and len(candidates) == 1:
                 self.initial["unit"] = candidates[0].pk
 
-        self.fields["manager"].queryset = get_user_model().objects.filter(is_active=True)
+        from .permissions import eligible_users
+        from .ppm_services import CAPABILITIES
+
+        editing = not self.instance._state.adding
+        self.fields["manager"].queryset = eligible_users(
+            {self.instance.unit_id} if editing else self.fields["unit"].queryset.values("pk"),
+            capability=CAPABILITIES[kind_of(self.instance)],
+            include=[self.instance.manager_id],
+        )
+        self.fields["manager"].widget.attrs["data-searchable"] = "true"
         if not self.instance._state.adding:
             self.fields["code"].disabled = True
             self.fields["unit"].disabled = True

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.db.models import Exists, F, OuterRef, Q, QuerySet
+from django.db.models import Exists, F, OuterRef, Q, QuerySet, Subquery
 
 from core.models import CapabilityCode, Role, RoleAssignment
 from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
@@ -297,20 +297,34 @@ def can_be_assigned(user, task: Task) -> bool:
     )
 
 
-def task_assignee_queryset(task: Task):
-    """Active users holding task read in the task unit; source rules are checked on save."""
+def eligible_users(unit_ids=None, *, capability=None, action="read", include=()):
+    """Active users with a role in the units (or globally); None means any unit.
+
+    Pickers use this to stay short; the services still validate the chosen person.
+    """
     from django.contrib.auth import get_user_model
 
-    scope = Q(unit__isnull=True) | Q(unit_id=task.unit_id) if task.unit_id else Q(unit__isnull=True)
-    readers = RoleAssignment.objects.filter(
-        scope,
-        user=OuterRef("pk"),
-        role__active=True,
-        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "read"),
-    ).exclude(role_id=Role.ADMIN)
-    users = get_user_model().objects.filter(is_active=True)
-    return users.filter(Exists(readers) | Q(pk=task.assignee_id)).order_by(
-        "first_name", "last_name", "username"
+    assignments = RoleAssignment.objects.filter(user=OuterRef("pk"), role__active=True)
+    if unit_ids is not None:
+        assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
+    if capability is not None:
+        assignments = assignments.filter(
+            role__capabilities__code__in=action_capability_candidates(capability, action)
+        ).exclude(role_id=Role.ADMIN)
+    include = [pk for pk in include if pk]
+    return (
+        get_user_model()
+        .objects.filter(Q(is_active=True, pk__in=Subquery(assignments.values("user_id"))) | Q(pk__in=include))
+        .order_by("first_name", "last_name", "username")
+    )
+
+
+def task_assignee_queryset(task: Task):
+    """Active users holding task read in the task unit; source rules are checked on save."""
+    return eligible_users(
+        {task.unit_id} if task.unit_id else set(),
+        capability=CapabilityCode.TASKS_MANAGE,
+        include=[task.assignee_id],
     )
 
 

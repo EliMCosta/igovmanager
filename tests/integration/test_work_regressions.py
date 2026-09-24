@@ -329,3 +329,32 @@ def test_assignee_must_read_tasks_in_the_unit_and_picker_lists_only_readers(unit
     choices = set(TaskAssignmentForm(task=task).fields["assignee"].queryset)
     assert {manager, local} <= choices and foreign not in choices
     assert assign_task(actor=manager, task=task, assignee=local, reason="Redistribuição").assignee == local
+
+
+def test_project_and_member_pickers_list_only_people_with_a_role(unit, other_unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from work.forms import ProjectForm, ProjectMemberForm
+    from work.services import create_project
+
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=unit)
+    foreign, roleless = user_factory(role=None), user_factory(role=None)
+    grant_work_management(foreign, unit=other_unit)
+    today = timezone.localdate()
+    project = create_project(
+        actor=manager,
+        code="PICK",
+        title="Seletores",
+        description="Seletores",
+        manager=manager,
+        unit=unit,
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
+    )
+    managers = set(ProjectForm(instance=project, actor=manager).fields["manager"].queryset)
+    assert manager in managers and foreign not in managers and roleless not in managers
+    members = set(ProjectMemberForm().fields["user"].queryset)
+    assert {manager, foreign} <= members and roleless not in members
