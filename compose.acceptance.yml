@@ -43,7 +43,11 @@ x-app-environment: &app_environment
   GUNICORN_WORKERS: "2"
   GUNICORN_THREADS: "2"
   GUNICORN_TIMEOUT: "120"
-  PRIVATE_MEDIA_ROOT: /app/private-media
+  MEDIA_S3_BUCKET: govtic-acceptance-media
+  MEDIA_S3_ENDPOINT_URL: http://rustfs:9000
+  MEDIA_S3_REGION: us-east-1
+  MEDIA_S3_ACCESS_KEY_ID: ${ACCEPTANCE_RUSTFS_ACCESS_KEY:-govtic-acceptance}
+  MEDIA_S3_SECRET_ACCESS_KEY: ${ACCEPTANCE_RUSTFS_SECRET_KEY:-govtic-rustfs-acceptance-only}
   ACCEPTANCE_ADMIN_USERNAME: admin.local
   ACCEPTANCE_ADMIN_PASSWORD: GovTicDemo!2026
   ACCEPTANCE_CONTINGENCY_USERNAME: contingencia
@@ -237,6 +241,32 @@ services:
       retries: 20
     restart: unless-stopped
 
+  rustfs:
+    cpus: 1.0
+    mem_limit: 1g
+    image: docker.io/rustfs/rustfs:1.0.0-rc.6@sha256:97171b3d72cd47dc81000f92ea84de25608bfc35a94c965501afaeb5d99f6035
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_REGION: us-east-1
+      RUSTFS_ACCESS_KEY: ${ACCEPTANCE_RUSTFS_ACCESS_KEY:-govtic-acceptance}
+      RUSTFS_SECRET_KEY: ${ACCEPTANCE_RUSTFS_SECRET_KEY:-govtic-rustfs-acceptance-only}
+    ports:
+      - "127.0.0.1:${ACCEPTANCE_RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${ACCEPTANCE_RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - acceptance_rustfs_data:/data
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
   init:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -249,7 +279,6 @@ services:
     volumes:
       - ./tests:/app/tests:ro,z
       - acceptance_static_data:/app/staticfiles
-      - acceptance_private_media:/app/private-media
       - ${ACCEPTANCE_SCF_SOURCE:-./fixtures/scf.csv}:/fixtures/scf.csv:ro,z
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
@@ -264,6 +293,8 @@ services:
       glpi-ca:
         condition: service_healthy
       mailpit:
+        condition: service_healthy
+      rustfs:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "test -f /app/staticfiles/.acceptance-initialized"]
@@ -283,7 +314,6 @@ services:
     volumes:
       - ./tests:/app/tests:ro,z
       - acceptance_static_data:/app/staticfiles
-      - acceptance_private_media:/app/private-media
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
       init:
@@ -305,7 +335,6 @@ services:
     environment: *app_environment
     volumes:
       - ./tests:/app/tests:ro,z
-      - acceptance_private_media:/app/private-media
       - acceptance_static_data:/app/staticfiles:ro
       - acceptance_glpi_ca:/etc/govtic/glpi-ca:ro
     depends_on:
@@ -380,7 +409,7 @@ volumes:
   acceptance_glpi_tls_data:
   acceptance_glpi_ca:
   acceptance_mailpit_data:
-  acceptance_private_media:
+  acceptance_rustfs_data:
   acceptance_static_data:
   acceptance_nginx_cache:
   acceptance_playwright_state:

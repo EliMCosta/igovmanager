@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 import pytest
 from django.contrib import admin
@@ -443,6 +444,7 @@ def test_guiding_document_download_requires_export_in_document_unit(
 
     from compliance.models import SCFCatalogRelease
     from core.models import Role
+    from governance.forms import GuidingDocumentRevisionForm
     from governance.models import GuidingDocument, GuidingDocumentRevision
     from tests.support.compliance import _passive_pdf_bytes
 
@@ -471,12 +473,37 @@ def test_guiding_document_download_requires_export_in_document_unit(
         created_by=owner,
     )
     client.force_login(reader)
-    url = f"/api/v1/governance/guiding-documents/revisions/{revision.pk}/download/"
+    detail_url = reverse("guidingdocumentrevision-detail", args=[revision.pk])
+    url = reverse("guidingdocumentrevision-download", args=[revision.pk])
+    form_url = reverse("management:guiding-document-revision-download", args=[revision.pk])
+    # A storage URL can be a bearer-authenticated S3 URL. Neither response nor
+    # the existing-file widget may generate it, even for an authorized editor.
+    with patch.object(revision.file.storage, "url", side_effect=AssertionError("Storage URL leaked")):
+        detail = client.get(detail_url)
+        assert detail.status_code == 200
+        assert "file" not in detail.json()
+        assert detail.json()["download_url"] == f"http://testserver{url}"
+        listed = client.get(reverse("guidingdocumentrevision-list"))
+        assert listed.status_code == 200
+        row = next(row for row in listed.json()["results"] if row["id"] == str(revision.pk))
+        assert "file" not in row
+        assert row["download_url"] == detail.json()["download_url"]
+        widget = str(GuidingDocumentRevisionForm(instance=revision)["file"])
+        assert f'href="{form_url}"' in widget
+        assert revision.file.name in widget
+        assert 'name="file-clear"' in widget
     assert client.get(url).status_code == 403
+    assert client.get(form_url).status_code == 403
     grant(reader, ["governance.guiding_documents.read", "governance.guiding_documents.export"], other_unit)
-    downloaded = client.get(url)
-    assert downloaded.status_code == 200
-    assert b"%PDF" in b"".join(downloaded.streaming_content)
+    for download_url in (url, form_url):
+        downloaded = client.get(download_url)
+        assert downloaded.status_code == 200
+        assert b"".join(downloaded.streaming_content) == content
+        downloaded.close()
+    with revision.file.open("wb") as stored:
+        stored.write(b"tampered")
+    assert client.get(url).status_code == 409
+    assert client.get(form_url).status_code == 409
 
 
 @pytest.mark.django_db

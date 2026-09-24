@@ -4,7 +4,7 @@
 
 ## Local acceptance environment
 
-`compose.acceptance.yml` is independent of production. It starts PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, initialization, web, worker, Nginx, and optional Playwright 1.62.1 under the `test` profile. Published services bind only to `127.0.0.1`.
+`compose.acceptance.yml` is independent of production. It starts PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, RustFS (S3 object storage for private media; bucket created at initialization), initialization, web, worker, Nginx, and optional Playwright 1.62.1 under the `test` profile. Published services bind only to `127.0.0.1`.
 
 ```bash
 podman compose -f compose.acceptance.yml up -d --build
@@ -26,6 +26,7 @@ An existing dataset with the same version is verified and reused. Partial data, 
 | GovTIC | <http://127.0.0.1:8084/> |
 | GLPI | <http://127.0.0.1:8081/> |
 | Mailpit | <http://127.0.0.1:8025/> |
+| RustFS console | <http://127.0.0.1:9001/> (`govtic-acceptance` / `govtic-rustfs-acceptance-only`) |
 | LDAP | `ldap://127.0.0.1:10389` |
 
 Override ports with `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT`, and `ACCEPTANCE_LDAP_PORT`. `LDAP_GROUP_ROLE_MAP_FILE` points to the in-container role JSON, normally `deploy/ldap-demo/role-map.json`. Tests accept `ACCEPTANCE_BASE_URL`.
@@ -67,11 +68,13 @@ GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
 ./.venv/bin/python -m pytest tests/acceptance/test_glpi_official_images.py --run-external
 ```
 
-Named volumes retain databases, GLPI objects, messages, private media, static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
+Named volumes retain databases, GLPI objects, messages, RustFS objects (private media), static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
 
 ```bash
 podman compose -f compose.acceptance.yml down -v
 ```
+
+Datasets created before private media moved to RustFS reference files in the retired `acceptance_private_media` volume, and their downloads fail with 500. Reset once with the command above.
 
 The default project is `govtic-acceptance` on `govtic-acceptance_default`, separate from production. Overrides with `-p`/`COMPOSE_PROJECT_NAME` must match for startup and teardown. Old stacks named `govtic` use `podman compose -p govtic -f compose.acceptance.yml down -v` for teardown.
 

@@ -193,6 +193,7 @@ def test_outbound_rejects_forbidden_answers_even_for_private_origin(address):
             resolve_destination("https://glpi.example", allowed=set(), private={"https://glpi.example"})
 
 
+@pytest.mark.locale("en")
 def test_artifact_snapshot_is_verified_and_independent(tmp_path, user_factory, unit):
     from django.core.files.base import ContentFile
 

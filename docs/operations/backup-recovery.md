@@ -14,13 +14,15 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 A `govtic-backup-v3` set contains:
 
 - a PostgreSQL custom-format dump (uncompressed, so the backup platform can deduplicate it)
-- private media
+- private media (omitted when `MEDIA_S3_BUCKET` is set; see below)
 - recovery configuration and secrets
 - a JSON manifest with checksums, image, database version/size, migrations, and audit checkpoint
 
 `BACKUP_CONFIG_PATHS` lists external recovery files/directories separated by colons. Include certificates, CAs, scheduler configuration, and overlay secret files. Symlinks are rejected.
 
 Proxy, worker, and web stop during capture so the dump, media, and audit checkpoint agree. Previously active services resume afterward.
+
+**Object-storage media.** With `MEDIA_S3_BUCKET` set, media lives in the bucket and the set omits `private-media.tar`; the manifest records `"media_storage": "s3"`. Protect the bucket on the object store itself with versioning, object lock/retention, and replication outside this host's failure domain. The database and bucket are then no longer captured at the same instant: after a restore, recover bucket versions to the set's `created_at` time. Restore refuses a set whose media storage differs from the target configuration.
 
 The set is written to `BACKUP_DIR/.partial-*`, validated, and only then moved atomically into place:
 
@@ -63,7 +65,7 @@ CONFIRM_RESTORE=govtic ./deploy/restore.sh /var/restore/govtic/SET
 The operation proceeds in this order:
 
 1. Validate the set checksums, dump format, paths, and space.
-2. Stop services and stage media.
+2. Stop services and stage media (skipped for object-storage sets).
 3. Recreate the database, restore files, and reapply permissions.
 4. Verify migrations and the audit checkpoint.
 5. Publish static files and clear the cache.

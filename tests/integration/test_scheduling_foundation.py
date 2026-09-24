@@ -238,6 +238,7 @@ def test_gantt_duration_and_constraint_survive_apply(project_setup):
     assert second.working_duration == 5 and second.earliest_start == first.start_date
 
 
+@pytest.mark.locale("en")
 def test_start_only_preserves_duration_and_replay_is_stale(project_setup):
     actor, project, first, second = pair(project_setup)
     new_start = first.start_date + timedelta(days=7)
@@ -299,6 +300,7 @@ def test_html_start_only_recalculates_finish_and_confirms_dependents(
     assert second.start_date > first.due_date
 
 
+@pytest.mark.locale("en")
 def test_standalone_automatic_edits_are_rejected_atomically(project_setup, client):
     actor, project = project_setup
     task = create_task(actor=actor, title="Standalone", assignee=actor)

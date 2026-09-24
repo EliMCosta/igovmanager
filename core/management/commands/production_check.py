@@ -6,6 +6,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core import checks
+from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -55,9 +56,15 @@ class Command(BaseCommand):
         if os.getenv("OTEL_SDK_DISABLED", "true").lower() != "false":
             errors.append("Production requires OTEL_SDK_DISABLED=false")
         if not options["offline"]:
-            for path in (settings.MEDIA_ROOT, settings.STATIC_ROOT):
+            bucket = getattr(settings, "MEDIA_S3_BUCKET", "")
+            for path in (settings.STATIC_ROOT,) if bucket else (settings.MEDIA_ROOT, settings.STATIC_ROOT):
                 if not Path(path).is_dir() or not os.access(path, os.W_OK):
                     errors.append(f"Required volume is not writable: {path}")
+            if bucket:
+                try:
+                    default_storage.connection.meta.client.head_bucket(Bucket=bucket)
+                except Exception:
+                    errors.append(f"Media bucket is not reachable: {bucket}")
             try:
                 if connection.pg_version < 150000:
                     errors.append("PostgreSQL 15 or newer is required")

@@ -20,6 +20,16 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 
 Bootstrap refuses an already migrated database. It migrates as the owner, provisions minimum runtime permissions, reconciles tasks, publishes static assets, and verifies deployment. Restarting web does not apply migrations; startup rejects pending migrations. For an existing installation, first create a recovery copy using the previous version/procedure, stop proxy/web/worker, run migrations and `deploy.provision_database` through maintenance, publish static files, and run preflight before resuming runtime services.
 
+### Object-storage media (optional)
+
+Private media defaults to the `private_media` volume. To use an S3-compatible store such as RustFS, create a private bucket with versioning enabled and a key limited to that bucket, then set the `MEDIA_S3_*` variables (see [configuration](../reference/configuration.md)). `production_check` verifies that the bucket is reachable. To switch an existing installation, stop web/worker, copy the current files, then start with the new configuration:
+
+```bash
+podman compose run --rm --no-deps -T --entrypoint tar web -C /app/private-media -cf - . > media.tar
+mkdir media && tar -C media -xf media.tar
+aws s3 sync media/ s3://BUCKET/ --endpoint-url https://rustfs.example.gov.br
+```
+
 Health endpoints `/account/live/` (process), `/account/ready/` (database), and `/account/health/` (readiness alias) bypass session/LDAP queries and HTTPS redirection. Database failure returns 503 without details. Never cache these endpoints. Compose without local TLS requires a trusted upstream HTTPS terminator and restricted access to the proxy HTTP port.
 
 
@@ -70,7 +80,7 @@ Start with **4 dedicated vCPUs, 8 GiB RAM, and SSD storage** for a single host r
 | CPU | 4 dedicated vCPUs with sustained capacity. |
 | Memory | 8 GiB host RAM: a 4 GiB application container budget plus room for the OS, container runtime, filesystem cache, and operational tasks. |
 | Storage | SSD; size for the database, growing audit history, uploaded files, PostgreSQL WAL, temporary files, and retained container images. Disk capacity and IOPS were not benchmarked. |
-| Backups and integrations | Local recovery sets (about two uncompressed dumps plus two media copies, plus rollback sets) protected by enterprise backup software; size separately for GLPI, LDAP, SMTP, and telemetry services if colocated. |
+| Backups and integrations | Local recovery sets (about two uncompressed dumps plus two media copies, plus rollback sets; no media copies when using object storage, which is sized on the object store) protected by enterprise backup software; size separately for GLPI, LDAP, SMTP, and telemetry services if colocated. |
 
 Monitor free disk space, including WAL growth, following [PostgreSQL disk usage guidance](https://www.postgresql.org/docs/current/diskusage.html). Keep backups outside the application host through the [enterprise backup platform](backup-recovery.md#enterprise-backup-requirements) and verify restores using the operations workflow.
 

@@ -25,7 +25,13 @@ These values are consumed by web, worker, and application management commands.
 | `DJANGO_SECURE_SSL_REDIRECT` | `not DEBUG`; Compose fallback `false` | Require HTTPS after correct trusted forwarding. Example production file sets true. |
 | `AUTH_TRUSTED_PROXY_CIDRS` | Empty; required by production Compose | Immediate peers trusted for authentication-throttle `X-Real-IP`; not Nginx/proto trust configuration. |
 | `TZ` | `America/Sao_Paulo` | Django timezone; host systemd schedules use the host timezone. |
-| `PRIVATE_MEDIA_ROOT` | Repository `private-media`; Compose fixes `/app/private-media` | Private evidence/report files; must be writable and backed up. |
+| `PRIVATE_MEDIA_ROOT` | Repository `private-media`; Compose fixes `/app/private-media` | Private evidence/report files; must be writable and backed up. Unused when `MEDIA_S3_BUCKET` is set. |
+| `MEDIA_S3_BUCKET` | Empty (filesystem storage) | Non-empty switches private media to S3-compatible object storage; backups then exclude media. |
+| `MEDIA_S3_ENDPOINT_URL` | Empty (AWS) | S3 endpoint for RustFS/MinIO-style stores, e.g. `https://rustfs.example.gov.br`. With S3 enabled, a custom endpoint must use HTTPS when `DJANGO_DEBUG=false`; HTTP is allowed for local development/acceptance with debug enabled. Path-style addressing is used. |
+| `MEDIA_S3_REGION` | `us-east-1` | Bucket region. |
+| `MEDIA_S3_ACCESS_KEY_ID` | Empty | **Secret:** access key limited to the media bucket. |
+| `MEDIA_S3_SECRET_ACCESS_KEY` | Empty | **Secret:** matching secret key. |
+| `MEDIA_S3_CA_BUNDLE` | Empty (system CAs) | PEM CA path for a private endpoint; must be mounted into the containers. |
 | `LOG_LEVEL` | `INFO` | Root structured-log level; not forwarded by stock production Compose. |
 | `POSTGRES_DB` | `govtic` | Application database and bootstrap database name. |
 | `POSTGRES_HOST` | `127.0.0.1`; Compose fixes `postgres` | Database host as seen by the process. |

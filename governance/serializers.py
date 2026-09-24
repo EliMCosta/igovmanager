@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -1258,9 +1259,17 @@ class GuidingDocumentSerializer(ValidatedModelSerializer):
 class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
     effective_status = serializers.CharField(read_only=True)
     review_due = serializers.BooleanField(read_only=True)
+    download_url = serializers.SerializerMethodField()
     control_codes = serializers.SlugRelatedField(
         source="controls", slug_field="code", many=True, read_only=True
     )
+
+    def get_download_url(self, obj) -> str:
+        if not obj.file:
+            return ""
+        path = reverse("guidingdocumentrevision-download", kwargs={"pk": obj.pk})
+        request = self.context.get("request")
+        return request.build_absolute_uri(path) if request else path
 
     def validate(self, attrs):
         document = attrs.get("document", getattr(self.instance, "document", None))
@@ -1286,6 +1295,7 @@ class GuidingDocumentRevisionSerializer(ValidatedModelSerializer):
     class Meta:
         model = GuidingDocumentRevision
         fields = "__all__"
+        extra_kwargs = {"file": {"write_only": True}}
         read_only_fields = [
             "id",
             "revision",

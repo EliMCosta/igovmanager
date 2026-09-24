@@ -26,6 +26,7 @@ from core.models import (
 )
 from core.permissions import missing_read_capabilities
 from core.semver_forms import SemVerField
+from core.widgets import PrivateFileInput
 from governance.models import (
     Application,
     ChangeAssessment,
@@ -1688,6 +1689,7 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             "file",
         ]
         widgets = {
+            "file": PrivateFileInput(),
             "summary": forms.Textarea(attrs={"rows": 5}),
             "mission": forms.Textarea(attrs={"rows": 3}),
             "vision": forms.Textarea(attrs={"rows": 3}),
@@ -1700,6 +1702,10 @@ class GuidingDocumentRevisionForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.file and not self.instance._state.adding:
+            self.fields["file"].widget.download_url = reverse(
+                "management:guiding-document-revision-download", kwargs={"pk": self.instance.pk}
+            )
         self.is_institutional_plan = bool(
             self.instance.document_id
             and self.instance.document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN

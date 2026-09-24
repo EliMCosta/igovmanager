@@ -14,7 +14,7 @@ flowchart LR
     N -->|HTTP| W[Django web]
     W <-->|Identity and groups| L[LDAP]
     W <-->|Data and queue| DB[(PostgreSQL)]
-    W <-->|Authorized files| F[(Private media)]
+    W <-->|Authorized files| F[(Private media: volume or S3 bucket)]
     K[Django worker] <-->|Jobs, data, and results| DB
     K <-->|Evidence and generated files| F
     K <-->|Synchronization| G[GLPI]
@@ -25,7 +25,7 @@ flowchart LR
 
 Production traffic, including authenticated requests and webhooks, enters through the proxy. The HTTPS entry point is a logical boundary: with corporate TLS termination it is the external proxy forwarding HTTP to GovTIC Nginx; with local termination it is GovTIC Nginx itself. Both paths forward HTTP to Django. See [deployment and network boundaries](README.md#deployment-and-network-boundaries).
 
-Web and worker share the database and private media but run separately. Scheduling is part of the worker. Static assets are public; evidence, attachments, and private reports are served only through authorized routes. Database and private media form one recovery set.
+Web and worker share the database and private media but run separately. Scheduling is part of the worker. Static assets are public; evidence, attachments, and private reports are served only through authorized routes. Private media uses the local volume by default, or an S3-compatible bucket when `MEDIA_S3_BUCKET` is set; files are always streamed through Django, never served from the bucket directly. With the volume, database and private media form one recovery set; with a bucket, media is protected by the object store's versioning and replication.
 
 ## Management request
 

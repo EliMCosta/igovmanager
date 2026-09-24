@@ -38,18 +38,22 @@ def checksum(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def bundle_members(media_storage):
+    # Object-storage media is protected by bucket versioning/replication, not the recovery set.
+    members = {"database.dump", "configuration.tar"}
+    return members if media_storage == "s3" else members | {"private-media.tar"}
+
+
 def validate_bundle(directory):
-    if (directory / "MANIFEST.json").is_symlink() or set(path.name for path in directory.iterdir()) != {
-        "MANIFEST.json",
-        "database.dump",
-        "private-media.tar",
-        "configuration.tar",
-    }:
+    manifest_path = directory / "MANIFEST.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("Unsafe or unexpected backup members")
-    manifest = json.loads((directory / "MANIFEST.json").read_text())
+    manifest = json.loads(manifest_path.read_text())
+    expected = bundle_members(manifest.get("media_storage", "filesystem"))
+    if set(path.name for path in directory.iterdir()) != expected | {"MANIFEST.json"}:
+        raise ValueError("Unsafe or unexpected backup members")
     if manifest.get("format") != "govtic-backup-v3":
         raise ValueError("Unsupported backup format; use a v3 recovery set")
-    expected = {"database.dump", "private-media.tar", "configuration.tar"}
     if set(manifest.get("checksums", {})) != expected:
         raise ValueError("Invalid backup member set")
     for name in expected:
@@ -73,6 +77,7 @@ class Operations:
         # Explicit process environment overrides file settings, matching Compose.
         self.env.update(os.environ)
         self.project = self.env.get("COMPOSE_PROJECT_NAME", "govtic")
+        self.media_storage = "s3" if self.env.get("MEDIA_S3_BUCKET", "").strip() else "filesystem"
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.project):
             raise ValueError("Invalid Compose project name")
         self.files = [Path(name).resolve() for name in self.env.get("COMPOSE_FILE", "compose.yml").split(":")]
@@ -280,22 +285,23 @@ class Operations:
                     self.env.get("POSTGRES_DB", "govtic"),
                     output=output,
                 )
-            with (target / "private-media.tar").open("wb") as output:
-                self.compose(
-                    "run",
-                    "--rm",
-                    "--no-deps",
-                    "-T",
-                    "--entrypoint",
-                    "tar",
-                    "web",
-                    "-C",
-                    "/app/private-media",
-                    "-cf",
-                    "-",
-                    ".",
-                    output=output,
-                )
+            if self.media_storage == "filesystem":
+                with (target / "private-media.tar").open("wb") as output:
+                    self.compose(
+                        "run",
+                        "--rm",
+                        "--no-deps",
+                        "-T",
+                        "--entrypoint",
+                        "tar",
+                        "web",
+                        "-C",
+                        "/app/private-media",
+                        "-cf",
+                        "-",
+                        ".",
+                        output=output,
+                    )
             manifest = {
                 "format": "govtic-backup-v3",
                 "created_at": datetime.now(UTC).isoformat(),
@@ -305,11 +311,9 @@ class Operations:
                 "migrations": migrations,
                 "audit": checkpoint,
                 "project": self.project,
+                "media_storage": self.media_storage,
                 "services": running,
-                "checksums": {
-                    name: checksum(target / name)
-                    for name in ("database.dump", "private-media.tar", "configuration.tar")
-                },
+                "checksums": {name: checksum(target / name) for name in bundle_members(self.media_storage)},
             }
             atomic_json(target / "MANIFEST.json", manifest)
             validate_bundle(target)
@@ -364,15 +368,22 @@ class Operations:
             )
         if source_major != target_major and self.psql("SELECT to_regclass('public.django_migrations')"):
             raise ValueError("A PostgreSQL major upgrade requires a fresh, separately provisioned target")
+        media_storage = manifest.get("media_storage", "filesystem")
+        if media_storage != self.media_storage:
+            raise ValueError(
+                f"Backup media storage ({media_storage}) does not match the target ({self.media_storage})"
+            )
+        filesystem_media = media_storage == "filesystem"
         with (bundle / "database.dump").open("rb") as stream:
             self.compose("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream)
-        self.app(
-            "deploy/restore_media.py",
-            "--validate",
-            "/restore/private-media.tar",
-            "/app/private-media",
-            mounts=[f"{bundle}:/restore:ro,Z"],
-        )
+        if filesystem_media:
+            self.app(
+                "deploy/restore_media.py",
+                "--validate",
+                "/restore/private-media.tar",
+                "/app/private-media",
+                mounts=[f"{bundle}:/restore:ro,Z"],
+            )
         # Check DB free space before destructive operations (dump compression is not a reliable size estimate).
         required = int(manifest.get("database_bytes", (bundle / "database.dump").stat().st_size * 5))
         free = int(
@@ -402,6 +413,8 @@ class Operations:
             )
             .decode()
             .strip()
+            if filesystem_media
+            else None
         )
         database = self.env.get("POSTGRES_DB", "govtic")
         owner = self.env.get("POSTGRES_USER", "govtic")
@@ -410,7 +423,8 @@ class Operations:
         with (bundle / "database.dump").open("rb") as stream:
             # subprocess stdin streaming avoids retaining a database dump in memory.
             self.restore_database(stream, owner, database)
-        self.app("deploy/restore_media.py", "--publish", staging, "/app/private-media")
+        if staging:
+            self.app("deploy/restore_media.py", "--publish", staging, "/app/private-media")
         self.app("-m", "deploy.provision_database", owner=True)
         self.app("manage.py", "migrate", "--check")
         self.app(

@@ -74,6 +74,12 @@ def release_signature(secret, body, timestamp):
 
 Use the callback schema in [release transport](../../integrations/release_transport.py), including execution/state and item preconditions. Callback digest and state validation govern replay handling; do not transfer GLPI assumptions to this protocol. Artifact access requires an active execution, membership in its payload, a valid signature, authorized source, and verified artifact integrity. See [release coverage](../../tests/integration/test_releases.py).
 
+## Object storage
+
+Optional. With `MEDIA_S3_BUCKET` set, private media is stored in an S3-compatible bucket (RustFS, MinIO, AWS S3) using path-style addressing and verified TLS (`MEDIA_S3_CA_BUNDLE` for a private CA). Web and worker read and write objects with a key scoped to that bucket; objects are never public or presigned, and downloads are authorized and streamed by Django. Existing names are never overwritten. The bucket must be private with versioning enabled; see [configuration](configuration.md) and [backup/recovery](../operations/backup-recovery.md). The acceptance stack uses a disposable RustFS container.
+
+S3 downloads buffer up to 8 MiB before spilling to a temporary file on disk. Size container temporary storage for concurrent large downloads and imports. Guiding-document API responses expose `download_url` through the authorized application endpoint; `file` is upload-only.
+
 ## Mail, telemetry, and backup services
 
 SMTP delivery uses configured TLS, credentials, and bounded timeout; the local console backend is not production delivery. OTLP requires verified HTTPS and privacy-filtered signals; configure collection and alerts using [observability](../operations/observability.md). Enterprise backup software protects local recovery sets with its own credentials; see [backup/recovery](../operations/backup-recovery.md). Use acceptance Mailpit only for disposable fixtures.

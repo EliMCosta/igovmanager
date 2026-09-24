@@ -67,7 +67,7 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 | `preflight` | Check the selected running deployment; this also invokes live runtime checks. |
 | `backup` | Stop writers, capture and publish a verified set under `BACKUP_DIR/sets`, resume previously active services. Enterprise backup pre-process. Wrapper: `deploy/backup.sh`. |
 | `verify-audit` | Verify the selected application's audit chain. |
-| `restore SET_PATH` | Replace database/media from a set directory; requires matching `CONFIRM_RESTORE` and manifest image. Wrapper: `deploy/restore.sh`. |
+| `restore SET_PATH` | Replace database/media from a set directory; requires matching `CONFIRM_RESTORE`, manifest image, and media storage type. Object-storage sets restore only the database. Wrapper: `deploy/restore.sh`. |
 | `drill [SET_PATH]` | Restore the given (default newest local) set into a separately configured isolated project. |
 | `upgrade IMAGE@sha256:DIGEST` | Back up, migrate once, recreate, verify, and persist the selected image. Wrapper: `deploy/upgrade.sh`. |
 | `rollback` | Restore previous image and pre-upgrade set from operation state; requires `CONFIRM_RESTORE`. Wrapper: `deploy/rollback.sh`. |

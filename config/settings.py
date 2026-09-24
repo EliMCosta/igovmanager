@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy
@@ -175,6 +176,28 @@ STORAGES = {
     },
 }
 MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "private-media"))
+# Optional S3-compatible object storage for private media; filesystem remains the default.
+if MEDIA_S3_BUCKET := os.getenv("MEDIA_S3_BUCKET", "").strip():
+    MEDIA_S3_ENDPOINT_URL = os.getenv("MEDIA_S3_ENDPOINT_URL", "").strip() or None
+    if not DEBUG and MEDIA_S3_ENDPOINT_URL and urlsplit(MEDIA_S3_ENDPOINT_URL).scheme != "https":
+        raise ImproperlyConfigured("MEDIA_S3_ENDPOINT_URL requires HTTPS when DJANGO_DEBUG=false")
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": MEDIA_S3_BUCKET,
+            "endpoint_url": MEDIA_S3_ENDPOINT_URL,
+            "region_name": os.getenv("MEDIA_S3_REGION", "us-east-1"),
+            "access_key": os.getenv("MEDIA_S3_ACCESS_KEY_ID", ""),
+            "secret_key": os.getenv("MEDIA_S3_SECRET_ACCESS_KEY", ""),
+            "addressing_style": "path",
+            # Match FileSystemStorage: never replace an existing object with the same name.
+            "file_overwrite": False,
+            "default_acl": None,
+            # Spill large downloads to disk instead of retaining the whole object in RAM.
+            "max_memory_size": 8 * 1024 * 1024,
+            "verify": os.getenv("MEDIA_S3_CA_BUNDLE") or None,
+        },
+    }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
@@ -341,8 +364,6 @@ except ValueError as exc:
 GLPI_CA_BUNDLE = os.getenv("GLPI_CA_BUNDLE", "")
 if GLPI_CA_BUNDLE and not Path(GLPI_CA_BUNDLE).is_file():
     raise ImproperlyConfigured("GLPI_CA_BUNDLE must name a readable CA bundle")
-from urllib.parse import urlsplit  # noqa: E402
-
 if LDAP_URI:
     _ldap = urlsplit(LDAP_URI)
     if _ldap.scheme not in {"ldap", "ldaps"} or not _ldap.hostname or _ldap.username or _ldap.password:

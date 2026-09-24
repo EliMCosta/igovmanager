@@ -36,7 +36,7 @@ Add the TLS/integration overlays actually deployed. Acceptance uses `-f compose.
 | Report/import never completes | Worker heartbeat, due time, attempts, job state | Restore worker/database connectivity; inspect failure source and retry through authorized controls. Avoid repeated enqueueing. |
 | Job becomes `DEAD` | Exhausted attempts, deterministic input/handler error | Correct the cause before an authorized retry. Handlers must tolerate replay. |
 | Worker health fails | Process identity, heartbeat path, idle age, active lease | Verify the worker and its configured heartbeat file; active work is allowed up to the lease, idle heartbeats for 120 seconds. |
-| Private download fails | Record scope, stored file, checksums, mounted private-media volume | Recover the matching database/file set; do not expose the media directory through Nginx. |
+| Private download fails | Record scope, stored file, checksums, mounted private-media volume or, with `MEDIA_S3_BUCKET`, bucket reachability (`manage.py production_check`), credentials, CA bundle, and the object's version history | Recover the matching database/file set or bucket object version; do not expose the media directory or bucket publicly. |
 | Missing CSS/JS or static manifest | Asset build, translation compile, collectstatic, selected image | Rebuild/collect in the correct deployment sequence; see [frontend](../development/frontend.md). |
 | GLPI/release endpoint rejected | Exact allowed origin, private destination permission, DNS/CA | Configure the intended destination and certificate trust; preserve URL validation. |
 | Signed webhook returns 400/401 | Exact bytes, timestamp, secret, signature order, signed routing | Compare with the correct [integration protocol](../reference/integrations.md). GLPI and release HMAC inputs differ. |
@@ -50,7 +50,7 @@ For telemetry gaps, verify process configuration, collector HTTPS/headers/CA, re
 
 A failed restore/upgrade may deliberately leave proxy/web/worker stopped. Inspect the protected `BACKUP_DIR/PROJECT-operations.json`, selected image, set manifest, and operation logs. Resume only through a verified [recovery procedure](backup-recovery.md), preserving configuration/keys. Do not manually open traffic on a partially restored combination.
 
-When disk space is low, inspect database/WAL growth, private media, `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`, retained images, and leftover `.partial-*` directories from interrupted captures. Do not delete rollback images or sets, the only recovery copy, or unrelated Podman volumes to clear space. The [backup guide](backup-recovery.md) explains local set retention and recovery custody.
+When disk space is low, inspect database/WAL growth, private media (local volume only; bucket capacity is managed on the object store), `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`, retained images, and leftover `.partial-*` directories from interrupted captures. Do not delete rollback images or sets, the only recovery copy, or unrelated Podman volumes to clear space. The [backup guide](backup-recovery.md) explains local set retention and recovery custody.
 
 ## Test infrastructure
 

@@ -239,6 +239,16 @@ def test_backup_checksums_reject_corruption_and_unsafe_member_set(tmp_path):
         validate_bundle(tmp_path)
 
 
+def test_s3_media_bundle_omits_media_archive_only_when_declared(tmp_path):
+    manifest = bundle(tmp_path)
+    (tmp_path / "private-media.tar").unlink()
+    with pytest.raises(ValueError, match="unexpected backup members"):
+        validate_bundle(tmp_path)
+    del manifest["checksums"]["private-media.tar"]
+    atomic_json(tmp_path / "MANIFEST.json", {**manifest, "media_storage": "s3"})
+    assert validate_bundle(tmp_path)["media_storage"] == "s3"
+
+
 def test_maintenance_lock_rejects_concurrent_operation(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))

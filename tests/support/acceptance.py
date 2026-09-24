@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import transaction
@@ -280,8 +282,20 @@ def _configure_glpi_connection() -> GLPIConnection:
     return connection
 
 
+def _ensure_media_bucket():
+    bucket = getattr(settings, "MEDIA_S3_BUCKET", "")
+    if not bucket:
+        return
+    client = default_storage.connection.meta.client
+    try:
+        client.create_bucket(Bucket=bucket)
+    except (client.exceptions.BucketAlreadyOwnedByYou, client.exceptions.BucketAlreadyExists):
+        pass
+
+
 def bootstrap_acceptance() -> dict[str, object]:
     require_acceptance_mode()
+    _ensure_media_bucket()
     units, admin = _bootstrap_units_and_role_admin()
     _bootstrap_operator()
     _bootstrap_contingency_admin()
