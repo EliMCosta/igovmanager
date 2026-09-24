@@ -513,6 +513,7 @@ def test_concurrent_preview_apply_has_one_winner(project_setup):
     from threading import Barrier
 
     from django.db import close_old_connections
+    from django.utils import translation
 
     if connection.vendor != "postgresql":
         pytest.skip("Requires PostgreSQL transaction graph locks")
@@ -521,9 +522,12 @@ def test_concurrent_preview_apply_has_one_winner(project_setup):
         save_dependency(actor=actor, predecessor=first, successor=second, lag=3)
     token = caught.value.preview["token"]
     barrier = Barrier(2)
+    # The review digest covers translated warnings; threads do not inherit the active language.
+    language = translation.get_language()
 
     def apply():
         close_old_connections()
+        translation.activate(language)
         try:
             barrier.wait(timeout=10)
             try:

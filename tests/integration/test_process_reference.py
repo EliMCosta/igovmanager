@@ -307,13 +307,26 @@ def test_improvement_starts_from_frozen_reference_and_approved_baseline(actors, 
 
 
 @pytest.mark.postgres
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_adoption_creates_one_hierarchy(actors, unit):
     from concurrent.futures import ThreadPoolExecutor
+    from importlib import import_module
     from threading import Barrier
 
     from django.contrib.auth import get_user_model
     from django.db import close_old_connections
+
+    from governance.models import ReferenceValue
+
+    # Earlier transactional tests flush migration-seeded rows; restore only the categories adoption reads.
+    seeded = import_module("governance.migrations.0003_seed_reference_data").REFERENCE_VALUES
+    ReferenceValue.objects.bulk_create(
+        [
+            ReferenceValue(kind="PROCESS_CATEGORY", code=code, label=label, sort_order=order, active=True)
+            for code, label, order in seeded["PROCESS_CATEGORY"]
+        ],
+        ignore_conflicts=True,
+    )
 
     barrier = Barrier(2)
     actor_id, unit_id = actors[0].pk, unit.pk
