@@ -18,7 +18,13 @@ trap 'rm -rf -- "$working_dir"' EXIT HUP INT TERM
 DJANGO_SETTINGS_MODULE=tests.settings.sqlite .venv/bin/python manage.py spectacular --validate --file "$working_dir/openapi.yaml"
 npm ci
 npm run build
+# Committed assets must match a fresh build of the frontend sources.
+git diff --exit-code -- static/
 .venv/bin/python -m tests.sast.run
 .venv/bin/python -m tests.audit.run dependencies
 .venv/bin/python -m tests.audit.run images
 .venv/bin/python -m deploy.operations preflight
+# Optional: Playwright acceptance against a running acceptance stack (see docs/development/acceptance.md).
+if [ "${RUN_ACCEPTANCE:-0}" = 1 ]; then
+  npm run test:acceptance
+fi
