@@ -31785,3 +31785,18 @@ msgstr "Nenhum registro do GLPI pôde ser sincronizado."
 
 msgid "{value0} GLPI records failed; see the mappings in error."
 msgstr "{value0} registros do GLPI falharam; veja os mapeamentos com erro."
+
+msgid "Retiring"
+msgstr "Em desativação"
+
+msgid "Service updated."
+msgstr "Serviço atualizado."
+
+msgid "Select a business capability."
+msgstr "Selecione uma capacidade de negócio."
+
+msgid "Select the business capability the service supports."
+msgstr "Selecione a capacidade de negócio apoiada pelo serviço."
+
+msgid "The current owner is inactive; select an active owner."
+msgstr "O responsável atual está inativo; selecione um responsável ativo."

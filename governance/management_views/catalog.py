@@ -204,7 +204,7 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.SERVICES_MANAGE, action="update")
 def service_edit(request: HttpRequest, pk) -> HttpResponse:
-    service = get_object_or_404(Service, pk=pk)
+    service = get_object_or_404(scope_queryset(Service.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         service.unit_id,
@@ -220,7 +220,7 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
     )
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, gettext("Service up."))
+        messages.success(request, gettext("Service updated."))
         return redirect("management:service-detail", pk=service.pk)
     return render(
         request,

@@ -117,7 +117,7 @@ def test_portfolio_screens_and_api_respect_unit_scope(
     assert client.get(reverse(f"management:{route}-create")).status_code == 200
     assert client.get(reverse(f"management:{route}-edit", args=[local.pk])).status_code == 200
     assert client.get(reverse(f"management:{route}-detail", args=[foreign.pk])).status_code == 404
-    assert client.get(reverse(f"management:{route}-edit", args=[foreign.pk])).status_code == 403
+    assert client.get(reverse(f"management:{route}-edit", args=[foreign.pk])).status_code == 404
     basename = model._meta.model_name
     assert client.get(reverse(f"{basename}-detail", args=[local.pk])).status_code == 200
     assert client.get(reverse(f"{basename}-detail", args=[foreign.pk])).status_code == 404
@@ -476,3 +476,27 @@ def test_catalogue_api_retires_instead_of_deleting_and_approvers_read_agreements
     assert client.delete(reverse("product-detail", args=[product(unit, actor).pk])).status_code == 405
     assert can_read(user_factory(role=Role.GOVERNANCE_MANAGER), ServiceAgreement)
     assert can_read(user_factory(role=Role.SERVICE_ARCHITECT), ServiceImprovement)
+
+
+def test_product_detail_links_readable_services_and_forms_require_an_active_owner(unit, user_factory, client):
+    from django.forms.models import model_to_dict
+
+    from governance.forms import ProductForm
+
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.products", "portfolio.services", "portfolio.topology")
+    owner = user_factory(role=None)
+    record = product(unit, owner)
+    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    TopologyEdge.objects.create(
+        source=service.topology_node, target=record.topology_node, relation="DEPENDS_ON"
+    )
+    client.force_login(actor)
+    page = client.get(reverse("management:product-detail", args=[record.pk])).content.decode()
+    assert reverse("management:service-detail", args=[service.pk]) in page
+    owner.is_active = False
+    owner.save()
+    form = ProductForm(instance=record)
+    assert owner in form.fields["owner"].queryset
+    form = ProductForm(model_to_dict(record), instance=record)
+    assert not form.is_valid() and "owner" in form.errors

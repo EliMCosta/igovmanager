@@ -430,7 +430,7 @@ FIELD_DESCRIPTIONS = {
         "Select the version of the SCF used to map the controls of this revision."
     ),
     "chair": gettext_lazy("Select the person who presides over the governance instance."),
-    "business_capability": gettext_lazy("Select the service-supported business capacity."),
+    "business_capability": gettext_lazy("Select the business capability the service supports."),
     "calculation_method": gettext_lazy("Explain how the indicator value should be calculated."),
     "change_type": gettext_lazy("Select the classification of the change that will be evaluated."),
     "client_id": gettext_lazy("Inform the OAuth client identifier set up in GLPI 11."),
@@ -819,9 +819,6 @@ class ServiceForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["owner"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
-        )
         self.fields["unit"].label = gettext("Unit")
         self.fields["owner"].label = gettext("Owner")
         if not self.instance._state.adding:
@@ -833,6 +830,12 @@ class ServiceForm(StyledModelForm):
                 for choice in self.fields["lifecycle"].choices
                 if choice[0] in {Lifecycle.PLANNED, Lifecycle.ACTIVE}
             ]
+
+    def clean_owner(self):
+        owner = self.cleaned_data.get("owner")
+        if owner and not owner.is_active:
+            raise forms.ValidationError(gettext("The current owner is inactive; select an active owner."))
+        return owner
 
     class Meta:
         model = Service

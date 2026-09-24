@@ -46,6 +46,14 @@ flowchart LR
 ```
 
 
+### Lifecycle of catalogue items
+
+Services, products, applications, and configuration items change stage only through the lifecycle action on their detail page or the `lifecycle` API action; edit forms and updates no longer write the stage. Allowed moves are planned → active or retired; active → suspended, retiring, or retired; suspended → active or retiring; retiring → active or retired; retired → planned. Moving to suspended, retiring, or retired, and reopening a retired item, require a reason; every change is audited. Retirement is refused while non-terminal projects, active topology dependents, or (for services) in-force agreements, enabled operational rules, open improvements, or a live publication still rely on the item. Only active services can be published. Retired items disappear from link pickers, while links a record already holds stay editable. A unit change is refused while indicators, continuity plans, service-management records, or approved change policies bound to the current unit point at the item.
+
+### Products scope (v1)
+
+Products are an internal catalogue: owner, unit, criticality, lifecycle, purpose, expected results, the services that depend on them, their technical composition, linked projects, indicators, continuity plans, and risks. Products are not published on the public portal, carry no service agreements, and are not synchronized with GLPI; those remain service features.
+
 ## 2. Guiding document lifecycle
 
 Institutional plans, policies, and other guiding sources share versioning, segregated review, integrity, alerts, and revocation. Institutional plans maintain institutional objectives; normative documents map SCF controls. Actors are document managers and designated reviewers.

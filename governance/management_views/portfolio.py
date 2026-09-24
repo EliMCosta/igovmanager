@@ -93,6 +93,7 @@ def portfolio_list(request, *, kind):
             else [],
             "create_label": create_label,
             "create_url": reverse(f"management:{kind}-create"),
+            "create_route": f"management:{kind}-create",
             "detail_route": f"management:{kind}-detail",
             "can_create": has_action_capability(request.user, capability, "create"),
             **status_tabs,
@@ -125,6 +126,8 @@ def portfolio_detail(request, pk, *, kind):
         "is_product": kind == "product",
         "edges": edges,
         "edit_url": reverse(f"management:{kind}-edit", args=[pk]),
+        "edit_route": f"management:{kind}-edit",
+        "risks": scope_queryset(record.governancerisks.all(), request.user),
         "can_edit": has_action_capability(request.user, capability, "update", unit_id=str(record.unit_id)),
         "lifecycle_targets": allowed_lifecycle_targets(record),
         "lifecycle_url": reverse(f"management:{kind}-lifecycle", args=[pk]),
@@ -143,6 +146,11 @@ def portfolio_detail(request, pk, *, kind):
             service__isnull=False,
             pk__in=TopologyReachability.objects.filter(descendant=node).values("ancestor_id"),
         )
+        context["readable_service_ids"] = set(
+            scope_queryset(
+                Service.objects.filter(topology_node__in=context["services"]), request.user
+            ).values_list("pk", flat=True)
+        )
         context["components"] = visible.filter(
             kind__in=["APPLICATION", "CI"],
             pk__in=TopologyReachability.objects.filter(ancestor=node).values("descendant_id"),
@@ -154,7 +162,7 @@ def portfolio_detail(request, pk, *, kind):
 @transaction.atomic
 def portfolio_form(request, pk=None, *, kind):
     model, form_class, capability, _, create_label = CATALOGS[kind]
-    record = get_object_or_404(model, pk=pk) if pk else None
+    record = get_object_or_404(scope_queryset(model.objects.all(), request.user), pk=pk) if pk else None
     action = "update" if record else "create"
     if record:
         _check_action_unit(request.user, record.unit_id, action, capability)

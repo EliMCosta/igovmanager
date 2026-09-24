@@ -30,7 +30,7 @@
   "catalog-topology": {
     "governance/services/topology.py": "9eb9bcb94acc2971bda7ff4dee5ca39fc7cd0fd48dcc840561609e5580a330cc",
     "governance/signals.py": "b1175269a80087d6f34f97aabd959ca598194c9610c4bf9461d7303b43ebe726",
-    "governance/management_views/portfolio.py": "fdd80f26719771c9a333d2d592c045f189e6e44526302869649ba7c4ad6b16e8"
+    "governance/management_views/portfolio.py": "e92dc2dc8e08694b8ac9c2ae624343293327de1850fa113b08e0cb0fdd0a3238"
   },
   "change-control": {
     "governance/services/oversight.py#assess_change": "6c577f55c550848edd582e1f68bf109f3ac8da9ed42f948eefe59b45aa5fd6a3",

@@ -11,7 +11,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext, gettext_lazy
@@ -46,8 +46,8 @@ class Lifecycle(models.TextChoices):
     PLANNED = "PLANNED", gettext_lazy("Planned")
     ACTIVE = "ACTIVE", gettext_lazy("Active")
     SUSPENDED = "SUSPENDED", gettext_lazy("Suspended")
-    RETIRING = "RETIRING", gettext_lazy("Withdrawal")
-    RETIRED = "RETIRED", gettext_lazy("Withdrawn")
+    RETIRING = "RETIRING", gettext_lazy("Retiring")
+    RETIRED = "RETIRED", gettext_lazy("Retired")
 
 
 class ReferenceValueKind(models.TextChoices):
@@ -212,7 +212,7 @@ class Service(TimeStampedUUIDModel):
             self.business_capability_id
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
-            raise ValidationError({"business_capability": gettext("Select a business capacity.")})
+            raise ValidationError({"business_capability": gettext("Select a business capability.")})
         validate_catalogue_unit_change(self)
         self._validate_type_change()
 
@@ -257,17 +257,29 @@ class Service(TimeStampedUUIDModel):
             )
         ]
 
+    def _free_slug(self) -> str:
+        base = slugify(self.name)[:180] or "service"
+        candidate = base
+        suffix = 1
+        while Service.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+            suffix += 1
+            candidate = f"{base[: 190 - len(str(suffix))]}-{suffix}"
+        return candidate
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.clean()
-        if not self.slug:
-            base = slugify(self.name)[:180] or "service"
-            candidate = base
-            suffix = 1
-            while Service.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
-                suffix += 1
-                candidate = f"{base[: 190 - len(str(suffix))]}-{suffix}"
-            self.slug = candidate
-        super().save(*args, **kwargs)
+        if self.slug:
+            return super().save(*args, **kwargs)
+        self.slug = self._free_slug()
+        try:
+            with transaction.atomic():
+                super().save(*args, **kwargs)
+        except IntegrityError:
+            # A concurrent save took the same generated slug; pick the next free one once.
+            if not Service.objects.exclude(pk=self.pk).filter(slug=self.slug).exists():
+                raise
+            self.slug = self._free_slug()
+            super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.name
@@ -347,7 +359,7 @@ class TechnicalRecord(TimeStampedUUIDModel):
             self.business_capability_id
             and self.business_capability.kind != ReferenceValueKind.BUSINESS_CAPABILITY
         ):
-            raise ValidationError({"business_capability": gettext("Select a business capacity.")})
+            raise ValidationError({"business_capability": gettext("Select a business capability.")})
         validate_catalogue_unit_change(self)
 
     class Meta:
