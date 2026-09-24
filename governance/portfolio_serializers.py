@@ -102,12 +102,24 @@ class CatalogueVersionsMixin:
             "application": "application",
             "configurationitem": "configuration_item",
         }[instance._meta.model_name]
-        versions = scoped(request.user, ItemVersion).filter(**{field: instance})
-        deployments = (
-            scoped(request.user, DeploymentState)
-            .filter(**{field: instance})
-            .select_related("target_environment")
-        )
+        from rest_framework.serializers import ListSerializer
+
+        # A list page loads the versions and deployments of all its rows in two queries.
+        cache = self.context.setdefault("_version_summary", {})
+        if instance.pk not in cache:
+            rows = self.parent.instance if isinstance(self.parent, ListSerializer) else [instance]
+            ids = [row.pk for row in rows]
+            cache.update({pk: ([], []) for pk in ids})
+            for version in scoped(request.user, ItemVersion).filter(**{f"{field}_id__in": ids}):
+                cache[getattr(version, f"{field}_id")][0].append(version)
+            deployments = (
+                scoped(request.user, DeploymentState)
+                .filter(**{f"{field}_id__in": ids})
+                .select_related("target_environment")
+            )
+            for row in deployments:
+                cache[getattr(row, f"{field}_id")][1].append(row)
+        versions, deployments = cache[instance.pk]
         return {
             "versions": [{"id": str(v.pk), "label": v.label, "state": v.state} for v in versions],
             "deployments": [

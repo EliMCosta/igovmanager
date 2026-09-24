@@ -335,3 +335,33 @@ def test_same_version_is_allowed_for_different_items_and_retired_stays_reserved(
         ItemVersion.objects.bulk_create([ItemVersion(product=right, unit=unit, label="1.0.0")])
     with pytest.raises(IntegrityError), transaction.atomic():
         ItemVersion.objects.bulk_create([ItemVersion(product=right, unit=unit, label="1.0")])
+
+
+def test_service_api_list_version_summary_matches_detail_with_flat_queries(client, actor, unit):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    destination = DeploymentTarget.objects.create(unit=unit, environment="TEST", audience="Audience")
+    client.force_login(actor)
+    client.get("/api/v1/portfolio/services/")
+    counts = []
+    for total in (2, 5):
+        for index in range(total - Service.objects.count()):
+            service = Service.objects.create(
+                name=f"Versioned {total}-{index}",
+                description="Description",
+                service_type="BUSINESS",
+                unit=unit,
+                owner=actor,
+            )
+            version = make_version(actor, service)
+            DeploymentState.objects.create(target_environment=destination, installed=version, service=service)
+        with CaptureQueriesContext(connection) as queries:
+            rows = client.get("/api/v1/portfolio/services/").json()["results"]
+        counts.append(len(queries))
+    assert counts[0] == counts[1]
+    assert len(rows) == 5
+    for row in rows:
+        detail = client.get(f"/api/v1/portfolio/services/{row['id']}/").json()
+        assert row["version_summary"] == detail["version_summary"]
+        assert len(row["version_summary"]["versions"]) == len(row["version_summary"]["deployments"]) == 1

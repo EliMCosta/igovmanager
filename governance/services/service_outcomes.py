@@ -128,25 +128,37 @@ def improvement_queue(actor):
 
 
 def agreement_coverage(actor, period_start, period_end):
+    from collections import defaultdict
+    from datetime import datetime, time, timedelta
+
+    from django.utils import timezone
+
     from governance.service_management_models import ServiceAgreement
 
-    rows = []
-    for agreement in visible(actor, ServiceAgreement).filter(
-        approved_at__isnull=False, valid_from__lte=period_end.date(), valid_until__gte=period_start.date()
+    agreements = list(
+        visible(actor, ServiceAgreement).filter(
+            approved_at__isnull=False, valid_from__lte=period_end.date(), valid_until__gte=period_start.date()
+        )
+    )
+    # One query for the observations of every agreement; each is clipped to its window below.
+    by_agreement = defaultdict(list)
+    for observation in (
+        visible(actor, ServiceObservation)
+        .filter(agreement__in=agreements, period_start__lt=period_end, period_end__gt=period_start)
+        .order_by("period_start")
     ):
-        from datetime import datetime, time, timedelta
-
-        from django.utils import timezone
-
+        by_agreement[observation.agreement_id].append(observation)
+    rows = []
+    for agreement in agreements:
         start = max(period_start, timezone.make_aware(datetime.combine(agreement.valid_from, time.min)))
         end = min(
             period_end,
             timezone.make_aware(datetime.combine(agreement.valid_until + timedelta(days=1), time.min)),
         )
-        observations = visible(actor, ServiceObservation).filter(
-            agreement=agreement, period_start__lt=end, period_end__gt=start
-        )
-        complete = observations.filter(quality="COMPLETE").order_by("period_start")
+        observations = [
+            item for item in by_agreement[agreement.pk] if item.period_start < end and item.period_end > start
+        ]
+        complete = [item for item in observations if item.quality == "COMPLETE"]
         covered_seconds = 0
         covered_until = start
         for observation in complete:
@@ -180,7 +192,7 @@ def agreement_coverage(actor, period_start, period_end):
                 "quality": "COMPLETE"
                 if coverage_percent == 100
                 else "INCOMPLETE"
-                if observations.exists()
+                if observations
                 else "NO_DATA",
                 "coverage_percent": coverage_percent,
                 "supplier_gaps": gaps,
