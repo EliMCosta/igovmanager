@@ -2876,8 +2876,10 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
             )
         if actions == ("done", "done"):
             scrum_action(actor=admin, project=project, operation="complete", item=item.pk)
-    scrum_action(actor=admin, project=project, operation="start", sprint=sprints[0].pk)
-    scrum_action(actor=admin, project=project, operation="close", sprint=sprints[0].pk)
+    # Sprint 1 is history: run it as of its last day.
+    with patch("work.scrum_services.timezone.localdate", return_value=sprints[0].end_date):
+        scrum_action(actor=admin, project=project, operation="start", sprint=sprints[0].pk)
+        scrum_action(actor=admin, project=project, operation="close", sprint=sprints[0].pk)
     scrum_action(actor=admin, project=project, operation="start", sprint=sprints[1].pk)
     milestone = create_task(
         actor=admin,

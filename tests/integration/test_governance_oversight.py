@@ -1101,13 +1101,24 @@ def test_continuity_exercise_rejects_negative_achieved_values(unit, user_factory
 def test_partial_exercise_sends_approved_plan_to_review_and_creates_improvement_task(
     unit, user_factory, can_manage_tasks
 ):
+    from core.models import AccessRole, RoleAssignment
     from governance.service_management_models import ServiceImprovement
     from tests.support.work import grant_work_management
 
-    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     if can_manage_tasks:
+        owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
         grant_work_management(owner, unit=unit)
+    else:
+        # Built-in governance managers take part in tasks; strip that to cover the no-task path.
+        owner = user_factory(role=None)
+        role = AccessRole.objects.create(code="GOV_NO_TASKS", name="Governance without tasks")
+        role.capabilities.set(
+            AccessRole.objects.get(code=Role.GOVERNANCE_MANAGER).capabilities.exclude(
+                code__startswith="management.tasks."
+            )
+        )
+        RoleAssignment.objects.create(user=owner, role=role, unit=unit)
     service = Service.objects.create(
         name="Serviço com exercício parcial",
         service_type=ServiceType.TECHNICAL,
