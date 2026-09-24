@@ -25,7 +25,9 @@ def test_direct_assignment_requires_exact_capability(client, unit, user_factory,
     grant_work_management(manager, unit=unit)
     reader = user_factory(role=None)
     role = AccessRole.objects.create(code="INDICATOR_READER", name="Indicator reader")
-    role.capabilities.add(Capability.objects.get(code="governance.indicators.read"))
+    role.capabilities.add(
+        *Capability.objects.filter(code__in={"governance.indicators.read", "management.tasks.read"})
+    )
     RoleAssignment.objects.create(user=reader, role=role, unit=unit)
     requirement = Capability.objects.get(code="governance.indicators.update")
     values = {
@@ -306,3 +308,24 @@ def test_pool_policy_form_offers_only_units_the_manager_can_update(client, unit,
     client.force_login(manager)
     page = client.get(reverse("management:pool-policy-create"))
     assert list(page.context["form"].fields["unit"].queryset) == [unit]
+
+
+def test_assignee_must_read_tasks_in_the_unit_and_picker_lists_only_readers(unit, other_unit, user_factory):
+    from django.core.exceptions import ValidationError
+
+    from work.forms import TaskAssignmentForm
+    from work.services import assign_task
+
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=unit)
+    local, foreign = user_factory(role=None), user_factory(role=None)
+    grant_work_management(local, unit=unit)
+    grant_work_management(foreign, unit=other_unit)
+    with pytest.raises(ValidationError, match="assignee"):
+        create_task(actor=manager, title="Fora da unidade", unit=unit, assignee=foreign)
+    task = create_task(actor=manager, title="Na unidade", unit=unit, assignee=manager)
+    with pytest.raises(ValidationError, match="assignee"):
+        assign_task(actor=manager, task=task, assignee=foreign, reason="Redistribuição")
+    choices = set(TaskAssignmentForm(task=task).fields["assignee"].queryset)
+    assert {manager, local} <= choices and foreign not in choices
+    assert assign_task(actor=manager, task=task, assignee=local, reason="Redistribuição").assignee == local

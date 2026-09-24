@@ -286,6 +286,34 @@ def can_execute_task(user, task: Task) -> bool:
     )
 
 
+def can_be_assigned(user, task: Task) -> bool:
+    """The assignee must be able to open the task once it is theirs."""
+    return bool(
+        user.is_active
+        and has_action_capability(
+            user, CapabilityCode.TASKS_MANAGE, "read", unit_id=_scope_value(task.unit_id)
+        )
+        and source_can_view(user=user, task=task)
+    )
+
+
+def task_assignee_queryset(task: Task):
+    """Active users holding task read in the task unit; source rules are checked on save."""
+    from django.contrib.auth import get_user_model
+
+    scope = Q(unit__isnull=True) | Q(unit_id=task.unit_id) if task.unit_id else Q(unit__isnull=True)
+    readers = RoleAssignment.objects.filter(
+        scope,
+        user=OuterRef("pk"),
+        role__active=True,
+        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "read"),
+    ).exclude(role_id=Role.ADMIN)
+    users = get_user_model().objects.filter(is_active=True)
+    return users.filter(Exists(readers) | Q(pk=task.assignee_id)).order_by(
+        "first_name", "last_name", "username"
+    )
+
+
 def can_reassign_task(user, task: Task) -> bool:
     if not user.is_authenticated or not user.is_active:
         return False

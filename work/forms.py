@@ -546,11 +546,12 @@ class TaskAssignmentForm(StyledFormMixin, forms.Form):
     )
     reason = forms.CharField(label=gettext_lazy("Reason"), min_length=3, max_length=500)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, task, **kwargs):
+        from .permissions import task_assignee_queryset
+
         super().__init__(*args, **kwargs)
-        self.fields["assignee"].queryset = (
-            get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
-        )
+        self.fields["assignee"].queryset = task_assignee_queryset(task)
+        self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self._style_fields()
 
 

@@ -43,6 +43,7 @@ from .models import (
     TaskStatus,
 )
 from .permissions import (
+    can_be_assigned,
     can_claim_task,
     can_execute_task,
     can_manage_project,
@@ -576,6 +577,13 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
     )
 
 
+def _require_assignable(task: Task) -> None:
+    if task.assignee and not can_be_assigned(task.assignee, task):
+        raise ValidationError(
+            {"assignee": gettext("The person responsible cannot access tasks in this unit.")}
+        )
+
+
 def _can_create_task_for(actor, *, project, unit) -> bool:
     if project and not can_view_project_detail(actor, project):
         return False
@@ -680,6 +688,7 @@ def create_task(
 
             task.start_date = date.fromisoformat(calculated[0]["start"])
             task.due_date = date.fromisoformat(calculated[0]["end"])
+    _require_assignable(task)
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", gettext("Task created."))
@@ -814,6 +823,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
     task.assignee = assignee
     task.claimed_at = None
     task.updated_by = actor
+    _require_assignable(task)
     task.full_clean()
     task.save()
     reason = reason.strip()

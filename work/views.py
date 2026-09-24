@@ -759,7 +759,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "can_claim": can_claim_task(request.user, task),
         "can_execute": can_execute_task(request.user, task),
         "is_following": task.followers.filter(user=request.user).exists(),
-        "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}),
+        "assignment_form": TaskAssignmentForm(initial={"assignee": task.assignee}, task=task),
         "transitions": transition_options(request.user, task),
         "reason_form": ReasonForm(),
         "checklist_form": ChecklistItemForm(),
@@ -942,7 +942,7 @@ def task_claim(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def task_assign(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
-    form = TaskAssignmentForm(request.POST)
+    form = TaskAssignmentForm(request.POST, task=task)
     if form.is_valid():
         try:
             assign_task(

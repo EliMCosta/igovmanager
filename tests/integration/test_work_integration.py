@@ -471,7 +471,11 @@ def test_assigned_capability_task_blocks_last_supporting_assignment_removal(
         description="Sustenta a capacidade requerida pela tarefa.",
     )
     capability = Capability.objects.get(pk="operation.jobs.execute")
-    role.capabilities.add(Capability.objects.get(pk="operation.jobs.read"), capability)
+    role.capabilities.add(
+        Capability.objects.get(pk="operation.jobs.read"),
+        Capability.objects.get(pk="management.tasks.read"),
+        capability,
+    )
     assignment = worker.role_assignments.create(role=role, unit=unit)
     create_task(
         actor=admin,

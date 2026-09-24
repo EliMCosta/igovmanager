@@ -32126,3 +32126,6 @@ msgstr "Seleccione un responsable válido e indique el motivo."
 msgid "Attachment"
 msgstr "Adjunto"
 
+
+msgid "The person responsible cannot access tasks in this unit."
+msgstr "El responsable no tiene acceso a las tareas de esta unidad."
