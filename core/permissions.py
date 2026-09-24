@@ -315,6 +315,57 @@ def has_action_capability(
     return has_any_capability(user, *candidates, unit_id=unit_id)
 
 
+class CapabilityGrants:
+    """One query of a user's grants, answering ``has_action_capability`` as SQL filters.
+
+    ``scope_q`` matches exactly the rows whose unit ``has_action_capability``
+    would accept (null units need a global grant), so list filters and
+    per-object checks cannot drift apart.
+    """
+
+    ALL = Q(pk__isnull=False)
+    NONE = Q(pk__in=[])
+
+    def __init__(self, user: AbstractBaseUser):
+        self.superuser = bool(user.is_authenticated and user.is_superuser)
+        self.all, self.business = {}, {}
+        if not user.is_authenticated:
+            return
+        for role, unit, code in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
+            "role_id", "unit_id", "role__capabilities__code"
+        ):
+            if code:
+                scope = str(unit) if unit is not None else ""
+                self.all.setdefault(code, set()).add(scope)
+                if role != Role.ADMIN:
+                    self.business.setdefault(code, set()).add(scope)
+
+    def _scopes(self, capability: str, action: str) -> set[str]:
+        candidates = action_capability_candidates(capability, action)
+        if self.superuser and any(is_configuration_capability(code) for code in candidates):
+            return {""}
+        grants = self.business if any(not is_configuration_capability(c) for c in candidates) else self.all
+        return set().union(*(grants.get(code, ()) for code in candidates))
+
+    def units(self, capability: str, action: str) -> set[str] | None:
+        """Unit ids where the action is allowed; None means every unit (a global grant)."""
+        allowed = self._scopes(capability, action)
+        read = allowed if action == "read" else self._scopes(capability, "read")
+        if "" in allowed and "" in read:
+            return None
+        if "" in read:
+            return allowed
+        if "" in allowed:
+            return read
+        return allowed & read
+
+    def scope_q(self, capability: str, action: str, field: str = "unit_id") -> Q:
+        units = self.units(capability, action)
+        if units is None:
+            return self.ALL
+        return Q(**{f"{field}__in": sorted(units)}) if units else self.NONE
+
+
 def missing_read_capabilities(capabilities: Iterable[str]) -> set[str]:
     values = {str(value) for value in capabilities}
     missing = set()

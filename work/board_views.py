@@ -17,7 +17,7 @@ from core.permissions import apply_active_unit_scope
 
 from .gantt_services import capabilities
 from .models import Task, TaskStatus
-from .permissions import task_queryset_for_user
+from .permissions import can_view_task, task_queryset_for_user
 from .project_services import ProjectConflict, lock_graph
 from .services import transition_task
 
@@ -82,7 +82,7 @@ def task_columns(request, tasks):
 def move_task(*, actor, task, version, action="", target_status=None, justification=""):
     lock_graph()
     task = Task.objects.select_for_update().get(pk=task.pk)
-    if not task_queryset_for_user(actor).filter(pk=task.pk).exists():
+    if not can_view_task(actor, task):
         raise PermissionDenied
     try:
         expected = parse_datetime(version)

@@ -6,9 +6,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Capability, Role
+from core.models import BackgroundJob, Capability, JobStatus, Role
 from tests.support.work import grant_work_management as grant_work_management
 from work.models import (
+    Project,
     ProjectMember,
     Task,
     TaskFollower,
@@ -151,9 +152,63 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         ),
         Task(title="Pool capacidade", required_capability_id="governance.strategy.execute", unit=unit),
     ]
+    # Source rows decided in SQL (domain scope) and per object (dead jobs, planning needs).
+    job = BackgroundJob.objects.create(job_type="query.fixture", status=JobStatus.DEAD)
+    for index, (domain, scope) in enumerate((("decisoes", unit), ("decisoes", other_unit), ("", unit))):
+        tasks.append(
+            Task(
+                title=f"Governança {index}",
+                assignee=executor,
+                source_managed=True,
+                source_type="governance",
+                source_key=f"query-domain-{index}",
+                unit=scope,
+                source_snapshot={"domain_key": domain},
+            )
+        )
+    tasks += [
+        Task(
+            title="Pool de governança",
+            required_role=role,
+            source_managed=True,
+            source_type="governance",
+            source_key="query-domain-pool",
+            unit=unit,
+            source_snapshot={"domain_key": "decisoes"},
+        ),
+        Task(
+            title="Necessidade restrita",
+            assignee=executor,
+            source_managed=True,
+            source_type="governance",
+            source_key="query-planning-need",
+            source_object_id="00000000-0000-0000-0000-000000000000",
+            unit=unit,
+            source_snapshot={"domain_key": "planejamento", "model_label": "governance.planningneed"},
+        ),
+    ]
+    # An active Scrum project: pools without a requirement are open to unit members.
+    agile = create_project(
+        actor=admin,
+        code="QUERY-AGILE",
+        title="Ágil",
+        description="Teste de acesso",
+        manager=owner,
+        unit=unit,
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
+    )
+    Project.objects.filter(pk=agile.pk).update(approach="SCRUM", manager_role="SCRUM_MASTER", status="ACTIVE")
+    ProjectMember.objects.create(project=agile, user=executor, unit=unit, added_by=admin)
+    agile_delivery = agile.tasks.get()
+    tasks += [
+        Task(title="Ágil livre", unit=unit, project=agile, parent=agile_delivery),
+        Task(title="Ágil com papel", required_role=role, unit=unit, project=agile, parent=agile_delivery),
+        Task(title="Ágil outra unidade", unit=other_unit, project=agile, parent=agile_delivery),
+    ]
     delivery = project.tasks.get()
     for task in tasks:
-        if task.project_id:
+        if task.project_id == project.pk:
             task.parent = delivery
     Task.objects.bulk_create(tasks)
     TaskFollower.objects.bulk_create([TaskFollower(task=task, user=follower) for task in tasks])
@@ -164,16 +219,21 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         self_claim_enabled=True,
         configured_by=admin,
     )
-    tasks.append(delivery)
+    # Saving the dead job already opened its alert task.
+    tasks += [delivery, agile_delivery, Task.objects.get(source_key=f"operation:{job.pk}:dead-job")]
+    tasks = Task.objects.filter(pk__in=[task.pk for task in tasks])  # fresh rows, as the views load them
+
+    def titles(queryset):
+        return set(queryset.values_list("title", flat=True))
+
     for user in (admin, owner, follower, executor, outsider, auditor):
-        expected = {task.pk for task in tasks if can_view_task(user, task)}
-        assert set(task_queryset_for_user(user).values_list("pk", flat=True)) == expected
-        assert set(task_queryset_for_user(user, managed_only=True).values_list("pk", flat=True)) == {
-            task.pk for task in tasks if can_manage_task(user, task)
-        }
-        assert set(task_queryset_for_user(user, claimable_only=True).values_list("pk", flat=True)) == {
-            task.pk for task in tasks if can_claim_task(user, task) and can_view_task(user, task)
-        }
+        assert titles(task_queryset_for_user(user)) == {t.title for t in tasks if can_view_task(user, t)}, user
+        assert titles(task_queryset_for_user(user, managed_only=True)) == {
+            t.title for t in tasks if can_manage_task(user, t)
+        }, user
+        assert titles(task_queryset_for_user(user, claimable_only=True)) == {
+            t.title for t in tasks if can_claim_task(user, t) and can_view_task(user, t)
+        }, user
     assert not task_queryset_for_user(AnonymousUser()).exists()
     owner.is_active = False
     assert not task_queryset_for_user(owner).exists()

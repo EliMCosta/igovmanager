@@ -75,6 +75,24 @@ def source_can_view(*, user, task) -> bool:
     return user.pk in participant_ids
 
 
+def source_visibility_q(user, grants):
+    """SQL twin of ``source_can_view`` for source-managed rows: ``(visible, undecided)``.
+
+    Adapters may expose ``visibility_q(user, grants)``; rows of any other type,
+    or rows an adapter leaves undecided, still need ``adapter.can_view``.
+    """
+    from django.db.models import Q
+
+    visible, undecided, decided_types = Q(pk__in=[]), Q(pk__in=[]), []
+    for source_type, adapter in _REGISTRY.items():
+        if hasattr(adapter, "visibility_q"):
+            shown, unknown = adapter.visibility_q(user=user, grants=grants)
+            visible |= Q(source_type=source_type) & shown & ~unknown
+            undecided |= Q(source_type=source_type) & unknown
+            decided_types.append(source_type)
+    return visible, undecided | ~Q(source_type__in=decided_types)
+
+
 def apply_source_assignment(*, task, assignee, actor, reason="") -> None:
     if not task.source_managed:
         return

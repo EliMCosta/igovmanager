@@ -3,9 +3,14 @@ from __future__ import annotations
 from django.db.models import Exists, F, OuterRef, Q, QuerySet, Subquery
 
 from core.models import CapabilityCode, Role, RoleAssignment
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    scope_queryset,
+)
 
-from .adapters import source_can_view
+from .adapters import source_can_view, source_visibility_q
 from .models import (
     TERMINAL_TASK_STATUSES,
     Project,
@@ -370,6 +375,63 @@ def can_view_task(user, task: Task) -> bool:
     return can_claim_task(user, task)
 
 
+def _unit_match(model_queryset, field="unit_id"):
+    """Exists() twin of ``filter(unit_id=task.unit_id)``, where a null unit matches null."""
+    return (Q(unit__isnull=False) & Exists(model_queryset.filter(**{field: OuterRef("unit_id")}))) | (
+        Q(unit__isnull=True) & Exists(model_queryset.filter(**{f"{field.removesuffix('_id')}__isnull": True}))
+    )
+
+
+def _claim_q(user, grants) -> Q:
+    """SQL twin of can_claim_task."""
+    from .models import ProjectApproach, ProjectMember
+
+    policies = TaskPoolPolicy.objects.filter(self_claim_enabled=True)
+    role_holder = RoleAssignment.objects.filter(
+        Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
+        user=user,
+        role_id=OuterRef("required_role_id"),
+        role__active=True,
+    )
+    by_role = (
+        Q(required_role__isnull=False)
+        & _unit_match(policies.filter(required_role_id=OuterRef("required_role_id")))
+        & Exists(role_holder)
+    )
+    by_capability = CapabilityGrants.NONE
+    for capability in (
+        policies.filter(required_capability__isnull=False)
+        .order_by()
+        .values_list("required_capability_id", flat=True)
+        .distinct()
+    ):
+        by_capability |= Q(required_capability_id=capability) & grants.scope_q(
+            capability, required_capability_action(capability)
+        )
+    by_capability = (
+        Q(required_role__isnull=True, required_capability__isnull=False)
+        & _unit_match(policies.filter(required_capability_id=OuterRef("required_capability_id")))
+        & by_capability
+    )
+    agile = Q(
+        project__approach=ProjectApproach.SCRUM,
+        source_managed=False,
+        required_role__isnull=True,
+        required_capability__isnull=True,
+    )
+    member = Q(project__isnull=True) | _unit_match(
+        ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user)
+    )
+    return (
+        Q(structure_type="ACTIVITY", assignee__isnull=True)
+        & ~Q(status__in=TERMINAL_TASK_STATUSES)
+        & (Q(project__isnull=True) | Q(project__status=ProjectStatus.ACTIVE))
+        & grants.scope_q(CapabilityCode.TASKS_MANAGE, "assign")
+        & (by_role | by_capability | agile)
+        & member
+    )
+
+
 def task_queryset_for_user(
     user,
     queryset: QuerySet[Task] | None = None,
@@ -377,7 +439,15 @@ def task_queryset_for_user(
     claimable_only: bool = False,
     managed_only: bool = False,
 ) -> QuerySet[Task]:
-    """Filter ordinary access in SQL; keep pool and source rules with their owners."""
+    """Filter access in SQL, mirroring can_view/can_manage/can_claim_task row by row.
+
+    Only source rows whose adapter cannot express its rule in SQL are checked
+    one by one (restricted planning records, dead-job alerts, GRC/release
+    sources); the parity test in tests/integration/test_task_queries.py keeps
+    both paths equal.
+    """
+    from .models import ProjectMember, TaskFollower
+
     if queryset is None:
         queryset = Task.objects.all()
     queryset = queryset.select_related(
@@ -390,92 +460,47 @@ def task_queryset_for_user(
     ).prefetch_related("project__memberships", "followers")
     if not user.is_authenticated or not user.is_active:
         return queryset.none()
-    if not has_action_capability(
-        user, CapabilityCode.TASKS_MANAGE, "read", unit_id=""
-    ) and not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "read"):
+    grants = CapabilityGrants(user)
+    readable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "read")
+    if readable is CapabilityGrants.NONE:
         return queryset.none()
-    if not claimable_only and has_action_capability(user, CapabilityCode.TASKS_MANAGE, "update", unit_id=""):
-        # Global read/update authority proves access to every manual task.
-        # Avoid participation joins and nested ID subqueries for this common
-        # management view; source-owned tasks still require their adapter.
-        allowed_ids = [
-            task.pk
-            for task in queryset.filter(source_managed=True).iterator(chunk_size=200)
-            if source_can_view(user=user, task=task)
-        ]
-        return queryset.filter(Q(source_managed=False) | Q(pk__in=allowed_ids))
-    managed = Q(project__manager=user) | Q(project__created_by=user)
-    management_assignments = RoleAssignment.objects.filter(
-        Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
-        user=user,
-        role__active=True,
-        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update"),
-    ).exclude(role_id=Role.ADMIN)
-    managed |= Q(Exists(management_assignments))
-    direct = (
-        Q(assignee=user)
-        | Q(followers__user=user)
-        | Q(project__memberships__user=user)
-        | Q(project__products__owner=user)
-        | Q(project__services__owner=user)
-        | Q(origin=TaskOrigin.OPERATION)
-        | managed
-    )
-    pools = Q(assignee__isnull=True) & ~Q(status__in=TERMINAL_TASK_STATUSES)
+    manageable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "update")
+    source_visible, source_undecided = source_visibility_q(user, grants)
+    source_ok = Q(source_managed=False) | (Q(source_managed=True) & source_visible)
+    undecided = Q(source_managed=True) & source_undecided
     if claimable_only:
-        candidates = queryset.filter(pools, structure_type="ACTIVITY").distinct()
-        direct = Q(pk__in=[])
+        eligible = readable & _claim_q(user, grants)
+        check = lambda task: can_claim_task(user, task) and can_view_task(user, task)  # noqa: E731
     elif managed_only:
-        candidates = queryset.filter(managed).distinct()
-        direct = managed
+        eligible = manageable
+        check = lambda task: can_manage_task(user, task)  # noqa: E731
     else:
-        candidates = queryset.filter(direct | pools).distinct()
-
-    # Manual tasks with direct participation can be authorized entirely in SQL.
-    # Keep the explicit task-read scope in the query so assignment, followership,
-    # or project participation never grants data access by itself.
-    read_assignments = RoleAssignment.objects.filter(
-        user=user,
-        role__active=True,
-        role__capabilities__code__in=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "read"),
-    ).exclude(role_id=Role.ADMIN)
-    if read_assignments.filter(unit__isnull=True).exists():
-        authorized_scope = Q()
-    else:
-        authorized_scope = Q(unit_id__in=read_assignments.filter(unit__isnull=False).values("unit_id"))
-    manual_management = Q(source_managed=False) & authorized_scope & Q(Exists(management_assignments))
-    if claimable_only:
-        automatic_access = Q(pk__in=[])
-    elif managed_only:
-        automatic_access = manual_management
-    else:
-        automatic_access = (
-            Q(source_managed=False)
-            & authorized_scope
-            & (
-                Q(assignee=user)
-                | Q(followers__user=user)
-                | Q(project__manager=user)
-                | Q(project__created_by=user)
-                | Q(project__memberships__user=user)
-                | Q(project__products__owner=user)
-                | Q(project__services__owner=user)
+        participant = (
+            Q(origin=TaskOrigin.OPERATION)
+            | Q(assignee=user)
+            | manageable
+            | Exists(TaskFollower.objects.filter(task_id=OuterRef("pk"), user=user))
+            | Q(project__manager=user)
+            | Exists(ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user))
+            | Exists(
+                Project.products.through.objects.filter(
+                    project_id=OuterRef("project_id"), product__owner=user
+                )
             )
+            | Exists(
+                Project.services.through.objects.filter(
+                    project_id=OuterRef("project_id"), service__owner=user
+                )
+            )
+            | _claim_q(user, grants)
         )
-        # Manual tasks have no additional source authorization. An explicit
-        # read/update assignment therefore proves management access in SQL,
-        # just as can_view_task -> can_manage_task does for a single object.
-        automatic_access |= manual_management
-    automatic_ids = candidates.filter(automatic_access).values("pk")
-    checked = candidates.exclude(pk__in=automatic_ids)
-    allowed_ids = []
-    for task in checked.iterator(chunk_size=200):
-        if claimable_only:
-            allowed = can_claim_task(user, task) and source_can_view(user=user, task=task)
-        elif managed_only:
-            allowed = can_manage_task(user, task)
-        else:
-            allowed = can_view_task(user, task)
-        if allowed:
-            allowed_ids.append(task.pk)
-    return candidates.filter(Q(pk__in=automatic_ids) | Q(pk__in=allowed_ids))
+        eligible = readable & participant
+        check = lambda task: can_view_task(user, task)  # noqa: E731
+    # ponytail: the undecided rows are checked per object; give their adapter a
+    # visibility_q if one source type grows large.
+    allowed_ids = [
+        task.pk
+        for task in queryset.filter(eligible & undecided).order_by().iterator(chunk_size=200)
+        if check(task)
+    ]
+    return queryset.filter((eligible & source_ok) | Q(pk__in=allowed_ids))

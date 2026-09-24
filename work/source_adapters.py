@@ -113,6 +113,21 @@ class ResponsibilitySourceAdapter:
             return visible_demands(user).filter(pk=task.source_object_id).exists()
         return True
 
+    def visibility_q(self, *, user, grants):
+        from django.db.models import Q
+
+        visible = Q(pk__in=[])
+        for domain, capabilities in DOMAIN_CAPABILITIES.items():
+            for capability in capabilities:
+                visible |= Q(source_snapshot__domain_key=domain) & grants.scope_q(capability, "read")
+        # Restricted planning records keep their object-level rules in can_view.
+        # has_key keeps the negation in source_visibility_q NULL-safe.
+        return visible, Q(
+            source_snapshot__has_key="model_label", source_snapshot__model_label__in=self.OBJECT_CHECKED
+        )
+
+    OBJECT_CHECKED = ("governance.planningneed", "governance.planningdemand")
+
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         if task.source_snapshot.get("functional"):
             return
@@ -154,6 +169,25 @@ class OperationSourceAdapter:
             job = BackgroundJob.objects.filter(pk=task.source_object_id).first()
             return job is not None and _can_view_job(user, job)
         return True
+
+    def visibility_q(self, *, user, grants):
+        from django.db.models import Q
+
+        from .models import Task
+
+        visible = Q(pk__in=[])
+        for capability in (
+            Task.objects.filter(source_type=self.source_type)
+            .order_by()
+            .values_list("source_snapshot__access_capability", flat=True)
+            .distinct()
+        ):
+            if capability:
+                visible |= Q(source_snapshot__access_capability=capability) & grants.scope_q(
+                    capability, "read"
+                )
+        # Dead-job alerts copy the job error and inherit the job detail rules.
+        return visible, visible & Q(source_key__endswith=":dead-job")
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         # Operational records do not have an executor field of their own.
