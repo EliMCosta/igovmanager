@@ -7,7 +7,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 @pytest.mark.django_db(transaction=True)
 def test_scheduling_migration_preserves_dates_policy_and_baselines(user_factory):
-    actor = user_factory(role="ADMIN")
+    actor = user_factory(role=None)
     previous = ("work", "0019_project_task_workflow")
     executor = MigrationExecutor(connection)
     leaves = executor.loader.graph.leaf_nodes()

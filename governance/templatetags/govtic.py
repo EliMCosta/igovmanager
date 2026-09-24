@@ -519,7 +519,7 @@ def portfolio_relations(context, record):
 
 @register.filter
 def snapshot_label(value, kind):
-    from core.localization import snapshot_choice_label
+    from governance.snapshot_choices import snapshot_choice_label
 
     return snapshot_choice_label(value, kind)
 

@@ -45,7 +45,7 @@ def verify_money_downgrade(apps, schema_editor):
 def verify_tax_downgrade(apps, schema_editor):
     from django.core.exceptions import ValidationError
 
-    from governance.models import validate_cnpj
+    from core.localization import validate_cnpj
 
     suppliers = apps.get_model("governance", "Supplier")
     for supplier in suppliers.objects.using(schema_editor.connection.alias).exclude(tax_id="").iterator():

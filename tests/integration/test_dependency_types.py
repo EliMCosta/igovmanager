@@ -185,7 +185,7 @@ def test_unknown_execution_is_not_replaced_by_planned_start(project_setup):
     _, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [task, successor]}, dependencies=[dep], changes={}
     )
-    assert any("insufficient execution history" in conflict for conflict in warnings)
+    assert any("histórico de execução insuficiente" in conflict for conflict in warnings)
 
 
 def test_finish_constraints_use_successor_holidays_and_fixed_tasks_conflict(project_setup):
@@ -209,7 +209,7 @@ def test_finish_constraints_use_successor_holidays_and_fixed_tasks_conflict(proj
     _, conflicts, warnings = calculate_schedule(
         projects=[project], tasks={str(t.pk): t for t in [first, second]}, dependencies=[dep], changes={}
     )
-    assert any("fixed or manual" in conflict for conflict in warnings)
+    assert any("datas fixas ou manuais" in conflict for conflict in warnings)
 
 
 def test_api_create_default_and_patch_preserves_type(project_setup, client):

@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.jobs import job_handler
+from integrations import release_transport  # noqa: F401  registers release transport handlers
 from integrations.glpi import GLPIError, client_for, close_client
 from integrations.models import (
     ExternalMapping,

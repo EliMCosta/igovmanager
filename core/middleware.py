@@ -194,8 +194,7 @@ class OrganizationLocaleMiddleware:
         from django.utils.translation.trans_real import parse_accept_lang_header
 
         from core.localization import organization_locale
-        from core.models import UserIdentity
-        from governance.models import GovernanceSettings
+        from core.models import GovernanceSettings, UserIdentity
 
         if request.path in {reverse("health"), "/favicon.ico"}:
             return self.get_response(request)

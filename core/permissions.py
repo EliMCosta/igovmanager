@@ -43,22 +43,7 @@ def invalidate_capability_snapshot(instance):
         snapshot["grants"] = None
 
 
-def _snapshot_has_capability(user, capabilities, unit_id):
-    snapshot = _read_capability_snapshot.get()
-    if snapshot is None or snapshot["user_id"] != user.pk:
-        return None
-    if connection.needs_rollback:
-        return None
-    transaction_state = (connection.in_atomic_block, tuple(connection.savepoint_ids))
-    if snapshot.get("transaction_state") != transaction_state:
-        snapshot["grants"] = None
-        snapshot["transaction_state"] = transaction_state
-    key = (tuple(capabilities), unit_id)
-    if snapshot["grants"] is not None and key in snapshot.get("decisions", {}):
-        return snapshot["decisions"][key]
-    if unit_id not in (None, ""):
-        # Preserve the ORM's UUID normalization and invalid-scope errors.
-        unit_id = str(RoleAssignment._meta.get_field("unit").target_field.get_prep_value(unit_id))
+def _load_snapshot_grants(snapshot, user, capabilities):
     if snapshot["grants"] is None:
         snapshot["decisions"] = {}
         all_grants, business_grants = {}, {}
@@ -71,7 +56,41 @@ def _snapshot_has_capability(user, capabilities, unit_id):
                 if role != Role.ADMIN:
                     business_grants.setdefault(code, set()).add(scope)
         snapshot["grants"] = (all_grants, business_grants)
-    grants = snapshot["grants"][any(not is_configuration_capability(code) for code in capabilities)]
+    return snapshot["grants"][any(not is_configuration_capability(code) for code in capabilities)]
+
+
+def _active_snapshot(user):
+    snapshot = _read_capability_snapshot.get()
+    if snapshot is None or snapshot["user_id"] != user.pk:
+        return None
+    if connection.needs_rollback:
+        return None
+    transaction_state = (connection.in_atomic_block, tuple(connection.savepoint_ids))
+    if snapshot.get("transaction_state") != transaction_state:
+        snapshot["grants"] = None
+        snapshot["transaction_state"] = transaction_state
+    return snapshot
+
+
+def _snapshot_unit_ids(user, capabilities):
+    snapshot = _active_snapshot(user)
+    if snapshot is None:
+        return None
+    grants = _load_snapshot_grants(snapshot, user, capabilities)
+    return {unit for code in capabilities for unit in grants.get(code, ()) if unit}
+
+
+def _snapshot_has_capability(user, capabilities, unit_id):
+    snapshot = _active_snapshot(user)
+    if snapshot is None:
+        return None
+    key = (tuple(capabilities), unit_id)
+    if snapshot["grants"] is not None and key in snapshot.get("decisions", {}):
+        return snapshot["decisions"][key]
+    if unit_id not in (None, ""):
+        # Preserve the ORM's UUID normalization and invalid-scope errors.
+        unit_id = str(RoleAssignment._meta.get_field("unit").target_field.get_prep_value(unit_id))
+    grants = _load_snapshot_grants(snapshot, user, capabilities)
     result = any(
         code in grants and (unit_id is None or "" in grants[code] or str(unit_id) in grants[code])
         for code in capabilities
@@ -387,6 +406,9 @@ def permitted_unit_ids(
         capability_values = set(action_capability_candidates(capability, "read"))
         if any(not is_configuration_capability(value) for value in capability_values):
             queryset = queryset.exclude(role_id=Role.ADMIN)
+        cached = _snapshot_unit_ids(user, capability_values)
+        if cached is not None:
+            return cached
         queryset = queryset.filter(role__capabilities__code__in=capability_values)
     elif role_values is not None:
         if role_values and all(role in CapabilityCode.values or "." in str(role) for role in role_values):

@@ -7,7 +7,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 @pytest.mark.django_db(transaction=True)
 def test_approach_migration_only_changes_view_availability(user_factory):
-    actor = user_factory(role="ADMIN")
+    actor = user_factory(role=None)
     previous = ("work", "0020_scheduling_foundation")
     executor = MigrationExecutor(connection)
     leaves = executor.loader.graph.leaf_nodes()

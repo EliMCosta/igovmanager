@@ -10,10 +10,10 @@ from governance.acquisition_models import AcquisitionConsumption, AcquisitionIte
 from governance.models import ContractInstrument
 from governance.services import acquisition_execution as service
 from governance.services import acquisitions as catalog_service
-from tests.integration.test_acquisitions import actor as actor_fixture
-from tests.integration.test_acquisitions import catalog as catalog_fixture
-from tests.integration.test_acquisitions import private_media as private_media_fixture
-from tests.integration.test_acquisitions import publish_rows, row
+from tests.support.acquisitions import actor as actor_fixture
+from tests.support.acquisitions import catalog as catalog_fixture
+from tests.support.acquisitions import private_media as private_media_fixture
+from tests.support.acquisitions import publish_rows, row
 
 actor = actor_fixture
 catalog = catalog_fixture

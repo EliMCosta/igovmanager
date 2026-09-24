@@ -21,7 +21,7 @@ def test_every_domain_record_has_an_automatic_unique_identifier(model):
     if model._meta.label_lower in {
         "core.authenticationthrottle",
         "core.moduleconfiguration",
-        "governance.governancesettings",
+        "core.governancesettings",
     }:
         # Throttling keys are derived from the login context; settings are a singleton.
         assert not model._meta.pk.editable

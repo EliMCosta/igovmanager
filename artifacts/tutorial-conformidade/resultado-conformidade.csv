@@ -1,9 +1,0 @@
-﻿Programa;Versão SCF;Baseline;Campanha;Controle;Título;Classificação;Execução;Resultado;Maturidade atual;Maturidade alvo;Executor;Aprovador;Aprovado em;Justificativa
-Conformidade de TIC — tutorial;tutorial-1;1;Reavaliação — DEMO-ACESSO;DEMO-ACESSO;Revisão de acessos (controle didático);DSR;Próprio;Conforme;3;3;diego.arquiteto;carla.conformidade;2026-09-09T15:15:40.573308+00:00;Nova amostra: dez contas autorizadas, sem permissões excedentes.
-
-ACHADOS
-Origem;Referência;Campanha;Baseline;Título;Severidade;Registro de riscos;Responsável;Prazo da resposta;Situação da resposta;Prazo das providências;Providências;Riscos vinculados
-
-MANIFESTO DE EVIDÊNCIAS
-Controle;Título;Tipo;Nome original;MIME;Tamanho;ERL;Sucede evidência;SHA-256;URL
-DEMO-ACESSO;Nova amostra após correção;FILE;evidencia-didatica.txt;text/plain;60;;;7a4923695cd59a0b6f8e4365197bd49dfe3b05e8f7f9f8f53420799ecb59c8d9;

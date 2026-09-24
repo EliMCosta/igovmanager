@@ -45,7 +45,7 @@ The supplied Nginx configuration preserves `X-Forwarded-Proto: https` but does n
 | Module | Responsibility |
 | --- | --- |
 | `config` | Django settings, URLs, WSGI, and ASGI. |
-| `core` | Organizational units, RBAC, LDAP/local authentication, audit, notifications, and jobs. |
+| `core` | Organization settings, organizational units, RBAC, LDAP/local authentication, audit, notifications, and jobs. |
 | `governance` | Services, guiding documents, PETI/PDTI planning, institutional and ICT objectives, decisions, risks, indicators, changes, continuity, suppliers, contracts, topology, publication, imports, and exports. |
 | `compliance` | SCF catalog, programs, baselines, controls, campaigns, assessments, evidence, findings, external audits, diligences, and reports. |
 | `work` | Projects, teams, manual and derived tasks, role/capability task pools, collaboration, and planning execution links. |
@@ -65,6 +65,18 @@ its support app. Deployment definitions remain in `deploy/` and the root Compose
 Governance retains its public model facade while topology, publication, and import/export models
 live in focused sibling modules. Compliance catalog/import views share presentation helpers with
 the remaining views. These boundaries preserve application labels, schema history, and URL names.
+
+Module dependencies follow [ADR 0001](../adr/0001-modular-django-postgresql-monolith.md):
+`core` does not import domain apps except from its app-shell modules, and domain-to-domain edges
+are pinned by `tests/architecture/test_structure.py`. Job handlers register by defining a
+`jobs` module in their app; the worker discovers them automatically.
+
+New domain areas inside an app use flat, prefixed sibling modules (`<area>_models.py`,
+`<area>_views.py`, `<area>_api.py`, `<area>_forms.py`) with business logic in the app's
+existing service layout (`services/<area>.py` in governance and compliance,
+`<area>_services.py` in work). New models are re-exported from the app's `models.py` facade. Older
+governance areas under `management_views/` stay where they are; move them only when a change
+already touches them.
 
 Implementation proposals belong in separately identified plans or ADRs. The historical [UI redesign proposal](../archive/ui-ux-redesign-plan.md) is not a current architecture specification.
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
@@ -18,37 +17,17 @@ from django.utils.text import slugify
 from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
-from core.identity import ImmutableIdentityModel
-from core.languages import language_choices
-from core.localization import default_time_zone, format_date
-from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
+from core.localization import format_date, normalize_cnpj, validate_cnpj  # noqa: F401  re-exported
+from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
+    CapabilityCode,
+    GovernanceSettings,
+    OrganizationUnit,
+    TimeStampedUUIDModel,
+    default_alert_days,
+)
 from core.permissions import has_action_capability
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
-
-
-def default_alert_days() -> list[int]:
-    return [180, 120, 90, 60, 30]
-
-
-def normalize_cnpj(value: str) -> str:
-    return re.sub(r"\D", "", value or "")
-
-
-def validate_cnpj(value: str) -> None:
-    digits = normalize_cnpj(value)
-    if len(digits) != 14 or len(set(digits)) == 1:
-        raise ValidationError(gettext_lazy("Enter a valid 14-digit CNPJ."))
-
-    def check_digit(base: str, weights: list[int]) -> str:
-        total = sum(int(number) * weight for number, weight in zip(base, weights, strict=True))
-        remainder = total % 11
-        return "0" if remainder < 2 else str(11 - remainder)
-
-    first = check_digit(digits[:12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
-    second = check_digit(digits[:12] + first, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
-    if digits[-2:] != first + second:
-        raise ValidationError(gettext_lazy("The CNPJ check digit is invalid."))
 
 
 class ServiceType(models.TextChoices):
@@ -1055,72 +1034,6 @@ class FinancialEntry(TimeStampedUUIDModel):
         ]
 
 
-class GovernanceSettings(ImmutableIdentityModel):
-    singleton = models.PositiveSmallIntegerField(
-        primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Singleton")
-    )
-    organization_name = models.CharField(
-        max_length=255, default=gettext_lazy("Organization"), verbose_name=gettext_lazy("Organization name")
-    )
-    institutional_description = models.TextField(
-        blank=True, verbose_name=gettext_lazy("Institutional description")
-    )
-    default_language = models.CharField(
-        max_length=35, choices=language_choices, default="en", verbose_name=gettext_lazy("Default language")
-    )
-    time_zone = models.CharField(
-        max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
-    )
-    currency = models.CharField(max_length=3, default="BRL", verbose_name=gettext_lazy("Currency"))
-    require_tax_id = models.BooleanField(default=False, verbose_name=gettext_lazy("Require tax id"))
-    require_procurement_reference = models.BooleanField(
-        default=False, verbose_name=gettext_lazy("Require procurement reference")
-    )
-    require_technical_reviewer = models.BooleanField(
-        default=False, verbose_name=gettext_lazy("Require technical reviewer")
-    )
-    require_administrative_reviewer = models.BooleanField(
-        default=False, verbose_name=gettext_lazy("Require administrative reviewer")
-    )
-    start_renewal_days = models.PositiveSmallIntegerField(
-        default=180, verbose_name=gettext_lazy("Start renewal days")
-    )
-    urgent_renewal_days = models.PositiveSmallIntegerField(
-        default=120, verbose_name=gettext_lazy("Urgent renewal days")
-    )
-    alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
-    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
-
-    def clean(self) -> None:
-        from core.localization import validate_organization_settings
-
-        validate_organization_settings(self)
-        if self.urgent_renewal_days > self.start_renewal_days:
-            raise ValidationError(
-                gettext("The urgent time limit shall be less than or equal to the recommended start.")
-            )
-        if not isinstance(self.alert_days, list) or not all(
-            isinstance(value, int) and value > 0 for value in self.alert_days
-        ):
-            raise ValidationError({"alert_days": gettext("Please provide a list of whole positive days.")})
-
-    def save(self, *args, **kwargs):
-        with transaction.atomic():
-            if not self._state.adding:
-                type(self).objects.select_for_update().get(pk=self.pk)
-            self.full_clean()
-            return super().save(*args, **kwargs)
-
-    @classmethod
-    def load(cls) -> GovernanceSettings:
-        instance, _ = cls.objects.get_or_create(singleton=1)
-        return instance
-
-    class Meta:
-        verbose_name = gettext_lazy("Organization settings")
-        verbose_name_plural = gettext_lazy("Organization settings")
-
-
 class GovernanceBody(TimeStampedUUIDModel):
     code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
     name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
@@ -1434,9 +1347,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.reference = self.reference.strip().upper()
         if not self._state.adding:
-            previous_status = (
-                type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
-            )
+            previous_status = type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
             if (
                 previous_status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
                 and self.status != previous_status
@@ -2079,9 +1990,7 @@ class PlanningFoundationContent(TimeStampedUUIDModel):
             PlanningFoundationState.DIAGNOSIS_DRAFT,
             PlanningFoundationState.INVENTORY_RETURNED,
         }:
-            raise ValidationError(
-                gettext("The preparation has already been approved and cannot be deleted.")
-            )
+            raise ValidationError(gettext("The preparation has already been approved and cannot be deleted."))
         return super().delete(*args, **kwargs)
 
 
@@ -4783,7 +4692,9 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
                 {"budget_item": gettext("The budget doesn't belong to the monitored plan.")}
             )
         if self.executed_amount > self.committed_amount:
-            raise ValidationError({"executed_amount": gettext("The executed amount cannot exceed the committed amount.")})
+            raise ValidationError(
+                {"executed_amount": gettext("The executed amount cannot exceed the committed amount.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
@@ -5769,7 +5680,9 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
         if self.appetite_limit > self.tolerance_limit:
             raise ValidationError({"tolerance_limit": gettext("Tolerance cannot be less than appetite.")})
         if self.escalation_threshold < self.tolerance_limit:
-            raise ValidationError({"escalation_threshold": gettext("Escalation cannot occur below tolerance.")})
+            raise ValidationError(
+                {"escalation_threshold": gettext("Escalation cannot occur below tolerance.")}
+            )
         if self.next_review < self.effective_from:
             raise ValidationError({"next_review": gettext("The review should take place after expiry.")})
         if self.state == RiskPolicyState.APPROVED and not self.approved_by_id and self.version != 1:
@@ -7657,9 +7570,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
                 }
             )
         if self.outcome not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED} and not self.occurred_on:
-            raise ValidationError(
-                {"occurred_on": gettext("Report the date the exercise was carried out.")}
-            )
+            raise ValidationError({"occurred_on": gettext("Report the date the exercise was carried out.")})
         if self.outcome == ExerciseOutcome.CANCELLED and not self.cancellation_reason:
             raise ValidationError({"cancellation_reason": gettext("Inform the reason for the cancellation.")})
         if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:

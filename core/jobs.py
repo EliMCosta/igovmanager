@@ -4,6 +4,7 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Any
 
+from django.utils.module_loading import autodiscover_modules
 from django.utils.translation import gettext
 
 JobHandler = Callable[[dict[str, Any]], dict[str, Any] | None]
@@ -30,8 +31,4 @@ def job_handler(name: str):
 
 
 def load_handlers() -> None:
-    from compliance import jobs as compliance_jobs  # noqa: F401
-    from governance import jobs as governance_jobs  # noqa: F401
-    from integrations import jobs as integration_jobs  # noqa: F401
-    from integrations import release_transport  # noqa: F401
-    from work import jobs as work_jobs  # noqa: F401
+    autodiscover_modules("jobs")

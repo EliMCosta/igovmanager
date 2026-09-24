@@ -1,4 +1,4 @@
-"""Guard test isolation without prescribing additional domain architecture."""
+"""Guard test isolation and the module dependency boundaries recorded in ADR 0001."""
 
 import ast
 from importlib.util import resolve_name
@@ -69,3 +69,39 @@ def test_test_imports_resolve_to_existing_modules():
                 if not target.with_suffix(".py").is_file() and not (target / "__init__.py").is_file():
                     violations.append(f"{path.relative_to(REPO_ROOT)}: {module}")
     assert not violations, violations
+
+
+APPS = ("core", "work", "governance", "compliance", "integrations")
+# core is the base layer; only these app-shell modules may reach into the domain apps.
+CORE_SHELL = {"core/context_processors.py", "core/navigation.py", "core/scheduler.py"}
+# Existing domain-to-domain dependencies. Adding a pair is an architecture decision, not a drive-by.
+DOMAIN_EDGES = {
+    ("governance", "work"),
+    ("governance", "compliance"),
+    ("governance", "integrations"),
+    ("work", "governance"),
+    ("work", "compliance"),
+    ("work", "integrations"),
+    ("compliance", "governance"),
+    ("compliance", "work"),
+    ("integrations", "governance"),
+}
+
+
+def test_app_imports_follow_module_boundaries():
+    violations = set()
+    for source in APPS:
+        for path in (REPO_ROOT / source).rglob("*.py"):
+            relative = path.relative_to(REPO_ROOT)
+            if "migrations" in relative.parts:
+                continue
+            for module in imports(path):
+                target = module.split(".")[0]
+                if target not in APPS or target in {source, "core"}:
+                    continue
+                allowed = (
+                    str(relative) in CORE_SHELL if source == "core" else (source, target) in DOMAIN_EDGES
+                )
+                if not allowed:
+                    violations.add(f"{relative}: {module}")
+    assert not violations, sorted(violations)

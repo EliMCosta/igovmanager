@@ -17,7 +17,8 @@ from django.utils.translation import gettext, gettext_lazy
 
 from .encryption import EncryptedTextField
 from .identity import ImmutableIdentityModel
-from .languages import preferred_language_choices
+from .languages import language_choices, preferred_language_choices
+from .localization import default_time_zone
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -65,8 +66,6 @@ class TimeStampedUUIDModel(ImmutableIdentityModel):
         if not monetary_fields(type(self)):
             return super().save(*args, **kwargs)
         from django.utils.translation import get_language
-
-        from governance.models import GovernanceSettings
 
         with transaction.atomic():
             GovernanceSettings.load()
@@ -1331,3 +1330,75 @@ class BackgroundJob(ImmutableIdentityModel):
                 "updated_at",
             ]
         )
+
+
+def default_alert_days() -> list[int]:
+    return [180, 120, 90, 60, 30]
+
+
+class GovernanceSettings(ImmutableIdentityModel):
+    singleton = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Singleton")
+    )
+    organization_name = models.CharField(
+        max_length=255, default=gettext_lazy("Organization"), verbose_name=gettext_lazy("Organization name")
+    )
+    institutional_description = models.TextField(
+        blank=True, verbose_name=gettext_lazy("Institutional description")
+    )
+    default_language = models.CharField(
+        max_length=35, choices=language_choices, default="en", verbose_name=gettext_lazy("Default language")
+    )
+    time_zone = models.CharField(
+        max_length=64, default=default_time_zone, verbose_name=gettext_lazy("Time zone")
+    )
+    currency = models.CharField(max_length=3, default="BRL", verbose_name=gettext_lazy("Currency"))
+    require_tax_id = models.BooleanField(default=False, verbose_name=gettext_lazy("Require tax id"))
+    require_procurement_reference = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require procurement reference")
+    )
+    require_technical_reviewer = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require technical reviewer")
+    )
+    require_administrative_reviewer = models.BooleanField(
+        default=False, verbose_name=gettext_lazy("Require administrative reviewer")
+    )
+    start_renewal_days = models.PositiveSmallIntegerField(
+        default=180, verbose_name=gettext_lazy("Start renewal days")
+    )
+    urgent_renewal_days = models.PositiveSmallIntegerField(
+        default=120, verbose_name=gettext_lazy("Urgent renewal days")
+    )
+    alert_days = models.JSONField(default=default_alert_days, verbose_name=gettext_lazy("Alert days"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
+
+    def clean(self) -> None:
+        from core.localization import validate_organization_settings
+
+        validate_organization_settings(self)
+        if self.urgent_renewal_days > self.start_renewal_days:
+            raise ValidationError(
+                gettext("The urgent time limit shall be less than or equal to the recommended start.")
+            )
+        if not isinstance(self.alert_days, list) or not all(
+            isinstance(value, int) and value > 0 for value in self.alert_days
+        ):
+            raise ValidationError({"alert_days": gettext("Please provide a list of whole positive days.")})
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if not self._state.adding:
+                type(self).objects.select_for_update().get(pk=self.pk)
+            self.full_clean()
+            return super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls) -> GovernanceSettings:
+        instance, _ = cls.objects.get_or_create(singleton=1)
+        return instance
+
+    class Meta:
+        # Created by governance; the table keeps its name so identity triggers and data stay intact.
+        db_table = "governance_governancesettings"
+        verbose_name = gettext_lazy("Organization settings")
+        verbose_name_plural = gettext_lazy("Organization settings")

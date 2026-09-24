@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
-from functools import cache, lru_cache
+from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from babel import Locale
@@ -28,9 +29,29 @@ def organization_settings():
     profile = _active_profile.get()
     if profile is not None:
         return profile
-    from governance.models import GovernanceSettings
+    from core.models import GovernanceSettings
 
     return GovernanceSettings.load()
+
+
+def normalize_cnpj(value: str) -> str:
+    return re.sub(r"\D", "", value or "")
+
+
+def validate_cnpj(value: str) -> None:
+    digits = normalize_cnpj(value)
+    if len(digits) != 14 or len(set(digits)) == 1:
+        raise ValidationError(_("Enter a valid 14-digit CNPJ."))
+
+    def check_digit(base: str, weights: list[int]) -> str:
+        total = sum(int(number) * weight for number, weight in zip(base, weights, strict=True))
+        remainder = total % 11
+        return "0" if remainder < 2 else str(11 - remainder)
+
+    first = check_digit(digits[:12], [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
+    second = check_digit(digits[:12] + first, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
+    if digits[-2:] != first + second:
+        raise ValidationError(_("The CNPJ check digit is invalid."))
 
 
 def validate_tax_identity(tax_id, country):
@@ -189,107 +210,6 @@ def format_date(value):
 
 
 localized_date = lazy(format_date, str)
-
-
-# Original system labels are read without altering published snapshot content.
-HISTORICAL_CHOICE_CODES = {
-    "ServiceType": {"Serviço de negócio": "BUSINESS", "Serviço técnico": "TECHNICAL"},
-    "Criticality": {"Baixa": "LOW", "Média": "MEDIUM", "Alta": "HIGH", "Crítica": "CRITICAL"},
-    "Lifecycle": {
-        "Planejado": "PLANNED",
-        "Ativo": "ACTIVE",
-        "Suspenso": "SUSPENDED",
-        "Em retirada": "RETIRING",
-        "Retirado": "RETIRED",
-    },
-    "SupplierStatus": {"Ativo": "ACTIVE", "Inativo": "INACTIVE", "Impedido": "BLOCKED"},
-    "ContractStatus": {
-        "Andamento normal": "NORMAL",
-        "Em renovação": "RENEWING",
-        "Nova contratação": "NEW_PROCUREMENT",
-        "Não irá renovar": "WILL_NOT_RENEW",
-        "Encerrado": "CLOSED",
-        "Suspenso": "SUSPENDED",
-    },
-    "RenewalState": {
-        "Em dia": "ON_TRACK",
-        "Iniciar renovação": "START",
-        "Renovação urgente": "URGENT",
-        "Em renovação": "RENEWING",
-        "Vencido": "EXPIRED",
-        "Sem data": "NO_DATE",
-        "Sem renovação": "NO_RENEWAL",
-    },
-    "ICTPlanKind": {"PETI": "PETI", "PDTI": "PDTI", "PETI/PDTI consolidado": "CONSOLIDATED"},
-    "GuidingDocumentKind": {
-        "Plano institucional": "INSTITUTIONAL_PLAN",
-        "Política": "POLICY",
-        "Padrão": "STANDARD",
-        "Procedimento": "PROCEDURE",
-        "Diretriz": "GUIDELINE",
-        "Lei": "LAW",
-        "Regulamento": "REGULATION",
-        "Framework": "FRAMEWORK",
-        "Obrigação contratual": "CONTRACTUAL",
-    },
-    "IndicatorDirection": {
-        "Quanto maior, melhor": "AT_LEAST",
-        "Quanto menor, melhor": "AT_MOST",
-        "Valor exato": "EXACT",
-    },
-    "IndicatorPeriodicity": {
-        "Mensal": "MONTHLY",
-        "Bimestral": "BIMONTHLY",
-        "Trimestral": "QUARTERLY",
-        "Semestral": "SEMIANNUAL",
-        "Anual": "ANNUAL",
-        "Sob demanda": "ON_DEMAND",
-    },
-    "IndicatorManagementLevel": {
-        "Estratégico": "STRATEGIC",
-        "Tático": "TACTICAL",
-        "Operacional": "OPERATIONAL",
-    },
-    "IndicatorNature": {
-        "Insumo": "INPUT",
-        "Processo": "PROCESS",
-        "Produto": "OUTPUT",
-        "Resultado": "OUTCOME",
-        "Impacto": "IMPACT",
-    },
-    "MeasurementResult": {
-        "Meta atendida": "MET",
-        "Faixa de atenção": "WARNING",
-        "Meta não atendida": "MISSED",
-    },
-}
-
-
-@cache
-def snapshot_choice_codes(kind):
-    from governance import models
-
-    enum = getattr(models, kind) if kind in HISTORICAL_CHOICE_CODES else None
-    if enum is None:
-        raise ValueError(f"Unknown snapshot choice kind: {kind}")
-    codes = dict(HISTORICAL_CHOICE_CODES[kind])
-    for language, _label in settings.LANGUAGES:
-        with translation.override(language):
-            for value in enum:
-                codes[str(value.label)] = value.value
-                codes[value.value] = value.value
-    return codes
-
-
-def snapshot_choice_code(value, kind):
-    return snapshot_choice_codes(kind).get(value)
-
-
-def snapshot_choice_label(value, kind):
-    from governance import models
-
-    code = snapshot_choice_code(value, kind)
-    return getattr(models, kind)(code).label if code is not None else value
 
 
 BUILTIN_REFERENCE_LABELS = {

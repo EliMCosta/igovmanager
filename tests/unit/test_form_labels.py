@@ -98,6 +98,7 @@ def test_management_forms_keep_useful_guidance_without_repeating_labels() -> Non
     assert field_presentation(ServiceForm()["availability_target"])["description"]
 
 
+@pytest.mark.django_db
 def test_checkbox_choice_list_is_not_styled_as_a_single_checkbox() -> None:
     widget = PlanningCycleForm().fields["covered_units"].widget
 

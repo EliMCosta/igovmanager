@@ -498,8 +498,8 @@ def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
     restricted_entry = next(item for item in objectives if item.get("redacted"))
     assert restricted_entry["marker"]
 
-    indicator_payload = prepare_draft(indicator, editor).draft_payload
-    assert indicator_payload["scope"].startswith("Objetivo organizacional:")
+    with pytest.raises(ValidationError, match="publicação de indicadores"):
+        prepare_draft(indicator, editor)
 
 
 @pytest.mark.django_db

@@ -22,3 +22,7 @@ The same image serves independently scalable web and worker processes. Asynchron
 - Web and worker share code and schema versions.
 - PostgreSQL is an architectural component, not an interchangeable production dependency.
 - Any future service extraction must demonstrate the operational limit and record a new ADR first.
+
+## Amendment (2026-09-24)
+
+The monolith now has five apps: `core`, `governance`, `work`, `compliance`, and `integrations`. `core` is the base layer and owns organization settings; outside its app-shell modules (navigation, scheduler, context processors) it does not import domain apps. Domain apps may depend on each other only through the edges listed in `tests/architecture/test_structure.py`; adding an edge is an architecture decision reviewed with that change.

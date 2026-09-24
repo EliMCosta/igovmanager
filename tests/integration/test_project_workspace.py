@@ -376,7 +376,7 @@ def test_simulate_apply_atomic_and_stale_proposal(project_setup):
     )
     with pytest.raises(ValidationError, match="imutáveis"):
         baseline.save()
-    with pytest.raises(ValidationError, match="Review the schedule"):
+    with pytest.raises(ValidationError, match="Revise as alterações do cronograma"):
         update_task(actor=actor, task=a, due_date=start + timedelta(days=10))
 
 
