@@ -11,13 +11,18 @@
         <bpmn:flowNodeRef>Activity_prepare</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Decision recorder">
-        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="GovTIC">
+        <bpmn:flowNodeRef>Gateway_reuse</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_freeze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Appraisal recorder">
+        <bpmn:flowNodeRef>Activity_appraise</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_appraised</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Final decision recorder">
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Plan draft ready for preparation">
@@ -28,7 +33,8 @@
       <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution.
 Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:userTask id="Activity_submit" name="Submit plan revision">
@@ -36,47 +42,73 @@ Maintain the strategic scope, goals, indicators and resources required by the se
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_review" name="Record plan decision">
-      <bpmn:documentation>Record the governing-body decision, including evidence and any reason for return.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_reuse" name="Equivalent approved content?">
+      <bpmn:documentation>Equivalent approved content?</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_appraise" name="Record committee appraisal">
+      <bpmn:documentation>Record committee appraisal of this exact revision and its evidence, or return it for correction.</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_appraised" name="Committee approves?">
+      <bpmn:documentation>Committee approves?</bpmn:documentation>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_review" name="Record final plan decision">
+      <bpmn:documentation>After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.</bpmn:documentation>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="Gateway_decision" name="Approve or return?">
       <bpmn:documentation>Approve or return?</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:serviceTask id="Activity_freeze" name="Freeze revision and queue artifacts">
       <bpmn:documentation>Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:endEvent id="Event_end" name="Approved plan revision">
       <bpmn:documentation>Approved plan revision</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_prepare" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_prepare" targetRef="Activity_submit" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Activity_review" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_review" targetRef="Gateway_decision" />
-    <bpmn:sequenceFlow id="Flow_5" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
-    <bpmn:sequenceFlow id="Flow_6" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_freeze" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_submit" targetRef="Gateway_reuse" />
+    <bpmn:sequenceFlow id="Flow_4" name="Yes; both decisions match" sourceRef="Gateway_reuse" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_5" name="No" sourceRef="Gateway_reuse" targetRef="Activity_appraise" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_appraise" targetRef="Gateway_appraised" />
+    <bpmn:sequenceFlow id="Flow_7" name="Return" sourceRef="Gateway_appraised" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_8" name="Approve" sourceRef="Gateway_appraised" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_review" targetRef="Gateway_decision" />
+    <bpmn:sequenceFlow id="Flow_10" name="Return with reason" sourceRef="Gateway_decision" targetRef="Activity_prepare" />
+    <bpmn:sequenceFlow id="Flow_11" name="Approve" sourceRef="Gateway_decision" targetRef="Activity_freeze" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_freeze" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_peti">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1475" height="840" />
+        <dc:Bounds x="40" y="40" width="2030" height="1120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+        <dc:Bounds x="70" y="880" width="2000" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1445" height="280" />
+        <dc:Bounds x="70" y="600" width="2000" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1445" height="280" />
+        <dc:Bounds x="70" y="320" width="2000" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1445" height="280" />
+        <dc:Bounds x="70" y="40" width="2000" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="147" y="152" width="36" height="36" />
@@ -92,24 +124,40 @@ Maintain the strategic scope, goals, indicators and resources required by the se
         <dc:Bounds x="464" y="128" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_reuse_di" bpmnElement="Gateway_reuse" isMarkerVisible="true">
+        <dc:Bounds x="695" y="425" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="732" y="499" width="130" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_appraise_di" bpmnElement="Activity_appraise">
+        <dc:Bounds x="834" y="688" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_appraised_di" bpmnElement="Gateway_appraised" isMarkerVisible="true">
+        <dc:Bounds x="1065" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1102" y="779" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
-        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <dc:Bounds x="1204" y="968" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision" isMarkerVisible="true">
-        <dc:Bounds x="880" y="425" width="50" height="50" />
+        <dc:Bounds x="1435" y="985" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="917" y="499" width="130" height="14" />
+          <dc:Bounds x="1472" y="1059" width="130" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_freeze_di" bpmnElement="Activity_freeze">
-        <dc:Bounds x="1019" y="688" width="142" height="84" />
+        <dc:Bounds x="1574" y="408" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1257" y="712" width="36" height="36" />
+        <dc:Bounds x="1812" y="432" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1240" y="755" width="71" height="27" />
+          <dc:Bounds x="1795" y="475" width="71" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -122,34 +170,71 @@ Maintain the strategic scope, goals, indicators and resources required by the se
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
         <di:waypoint x="606" y="170" />
-        <di:waypoint x="630" y="170" />
-        <di:waypoint x="630" y="450" />
-        <di:waypoint x="649" y="450" />
+        <di:waypoint x="720" y="170" />
+        <di:waypoint x="720" y="425" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="450" />
-        <di:waypoint x="880" y="450" />
+        <di:waypoint x="720" y="425" />
+        <di:waypoint x="720" y="346" />
+        <di:waypoint x="1645" y="346" />
+        <di:waypoint x="1645" y="408" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1095" y="322" width="175" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="905" y="475" />
-        <di:waypoint x="905" y="550" />
-        <di:waypoint x="350" y="550" />
-        <di:waypoint x="350" y="212" />
+        <di:waypoint x="720" y="475" />
+        <di:waypoint x="720" y="730" />
+        <di:waypoint x="834" y="730" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="564.5" y="526" width="126" height="14" />
+          <dc:Bounds x="737" y="706" width="80" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="905" y="475" />
-        <di:waypoint x="905" y="730" />
-        <di:waypoint x="1019" y="730" />
-        <bpmndi:BPMNLabel>
-          <dc:Bounds x="922" y="706" width="80" height="14" />
-        </bpmndi:BPMNLabel>
+        <di:waypoint x="976" y="730" />
+        <di:waypoint x="1065" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1161" y="730" />
-        <di:waypoint x="1257" y="730" />
+        <di:waypoint x="1090" y="755" />
+        <di:waypoint x="1090" y="830" />
+        <di:waypoint x="350" y="830" />
+        <di:waypoint x="350" y="212" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="680" y="806" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1090" y="755" />
+        <di:waypoint x="1090" y="1010" />
+        <di:waypoint x="1204" y="1010" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1107" y="986" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1346" y="1010" />
+        <di:waypoint x="1435" y="1010" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1460" y="1035" />
+        <di:waypoint x="1460" y="1110" />
+        <di:waypoint x="350" y="1110" />
+        <di:waypoint x="350" y="212" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="842" y="1086" width="126" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1460" y="985" />
+        <di:waypoint x="1460" y="450" />
+        <di:waypoint x="1574" y="450" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1477" y="426" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1716" y="450" />
+        <di:waypoint x="1812" y="450" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

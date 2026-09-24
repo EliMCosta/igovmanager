@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import close_old_connections, connection
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from core.models import Capability, Role, RoleAssignment
 from tests.support.paths import REPO_ROOT as REPO_ROOT
@@ -706,7 +707,7 @@ def test_completing_project_rejects_pending_changes_and_notifies(project_setup):
     change.refresh_from_db()
     assert change.state == "REJECTED"
     assert change.decided_by_id == actor.pk
-    assert "completed" in change.decision_note.lower()
+    assert change.decision_note == gettext("Rejected automatically: the project was completed.")
     assert Notification.objects.filter(
         recipient=actor, dedup_key=f"work:change:{change.pk}:decided"
     ).exists()

@@ -140,13 +140,7 @@ Exporter timeouts/queues and privacy filtering are implementation-controlled. Do
 | `HTTP_PORT` | Compose `8084`; example file `80` | Host HTTP port → proxy 8080; base mapping is not loopback-only. |
 | `HTTPS_PORT` | `443` | TLS-overlay host port → proxy 8443. |
 | `TLS_CERT_PATH`, `TLS_KEY_PATH` | Required by TLS overlay | Host certificate and **secret key** mounts; unused for corporate termination. |
-| `BACKUP_DIR` | Repository `backups` | Restricted local staging and operation state. |
-| `RESTIC_REPOSITORY` | Required external `s3:https://...` | Remote repository destination outside the application host. |
-| `RESTIC_IMAGE` | Required immutable digest | Temporary Restic container used by host operations. |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Required for repository access | Repository-scoped credentials; secret key is **secret**. |
-| `AWS_DEFAULT_REGION` | `us-east-1` | Repository S3 region. |
-| `RESTIC_PASSWORD_FILE` | Required readable mode-0600 file | **Secret:** repository password; excluded from configuration backups, independent recovery custody required. |
-| `RESTIC_CACERT` | Unset | Custom CA for host-side Restic container; no verification bypass. |
+| `BACKUP_DIR` | Repository `backups` | Restricted recovery sets (`sets/`, `rollback/`) protected by enterprise backup software, plus operation state. |
 | `BACKUP_CONFIG_PATHS` | Required for production recovery | Colon-separated extra configuration/certificate/secret paths; symlinks rejected. |
 | `GOVTIC_PUBLIC_URL` | Required by host monitor | Public HTTPS endpoint for checks; the application also uses it for e-mail links. |
 | `GOVTIC_DRILL_ENV_FILE` | Required for drill | Separate isolated destination's protected configuration. |
@@ -172,8 +166,6 @@ These are disposable fixture settings, not production defaults. See [acceptance]
 | `GOVTIC_PLAYWRIGHT_IMAGE` | `localhost/govtic-playwright:1.62.1` | Acceptance browser runner image. |
 | `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT` | `8084`, `8081` | Loopback application/GLPI ports. |
 | `ACCEPTANCE_LDAP_PORT`, `ACCEPTANCE_MAILPIT_PORT` | `10389`, `8025` | Loopback directory/mail UI ports. |
-| `ACCEPTANCE_RUSTFS_PORT`, `ACCEPTANCE_RUSTFS_CONSOLE_PORT` | `9000`, `9001` | Loopback S3/console ports. |
-| `ACCEPTANCE_RUSTFS_ACCESS_KEY`, `ACCEPTANCE_RUSTFS_SECRET_KEY` | Public fixture values in acceptance.yml | Disposable S3 credentials; never protect real data. |
 | `ACCEPTANCE_SCF_SOURCE` | `./fixtures/scf.csv` | Host CSV mounted for version/hash/structural validation. |
 | `LOAD_SYNTHETIC_DATA` | `true` | Initializer loads or verifies the synthetic scenario. |
 | `ACCEPTANCE_BASE_URL` | Compose runner `http://proxy:8080` | Browser target as seen from runner; host tests need a host-reachable URL. |

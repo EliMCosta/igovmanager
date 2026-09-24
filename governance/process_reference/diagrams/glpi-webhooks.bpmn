@@ -24,13 +24,13 @@
       <bpmn:documentation>GLPI webhook received</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:serviceTask id="Activity_validate" name="Validate signature and timestamp">
-      <bpmn:documentation>Validate the body HMAC and the five-minute timestamp window before accepting the event.</bpmn:documentation>
+    <bpmn:serviceTask id="Activity_validate" name="Validate signed request and routing">
+      <bpmn:documentation>Validate HMAC over body plus timestamp within five minutes, the JSON object and supported signed item type or configured subscription; reject unsigned routing overrides.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Gateway_valid" name="Authentication valid?">
-      <bpmn:documentation>Authentication valid?</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_valid" name="Request valid?">
+      <bpmn:documentation>Request valid?</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
@@ -55,12 +55,12 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="Activity_process" name="Process supported event">
-      <bpmn:documentation>Synchronize the supported received item and record event outcome.</bpmn:documentation>
+      <bpmn:documentation>Fetch the authoritative external item, synchronize supported mappings or configured operational projections, and record the event outcome. Failures are recorded and follow durable-job retries.</bpmn:documentation>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Event_end" name="Acknowledged webhook or validation rejection">
-      <bpmn:documentation>Acknowledged webhook or validation rejection</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Webhook processing recorded">
+      <bpmn:documentation>Webhook processing recorded</bpmn:documentation>
       <bpmn:incoming>Flow_8</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_validate" />
@@ -128,7 +128,7 @@
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="1627" y="432" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1609" y="475" width="72" height="53" />
+          <dc:Bounds x="1618" y="475" width="54" height="40" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">

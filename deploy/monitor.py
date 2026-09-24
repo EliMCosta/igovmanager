@@ -34,7 +34,7 @@ def main():
     initialize("operations")
     meter = metrics.get_meter("govtic.operations")
     try:
-        for operation in ("backup", "audit", "drill", "repository"):
+        for operation in ("backup", "audit", "drill"):
             meter.create_gauge(f"govtic.{operation}.age", unit="s").set(
                 status_age(ops.directory / f"{ops.project}-{operation}-status.json")
             )

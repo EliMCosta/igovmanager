@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import subprocess
 import tarfile
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -279,7 +278,7 @@ def test_restore_failure_never_restarts_inconsistent_data(tmp_path, monkeypatch,
         postgres_version=150000, database_bytes=1, migrations=[], audit={"head_id": 0, "head_hash": ""}
     )
     ops.image = manifest["image"]
-    ops.fetch = Mock(return_value=(data, manifest))
+    ops.load = Mock(return_value=(data, manifest))
     ops.run = Mock(return_value=b"[]")
     ops.psql = Mock(return_value="150000")
     ops.compose = Mock(return_value=b"999999999")
@@ -298,7 +297,7 @@ def test_restore_failure_never_restarts_inconsistent_data(tmp_path, monkeypatch,
     if failure == "database":
         ops.restore_database.side_effect = RuntimeError("Database restore failed")
     with pytest.raises((ValueError, RuntimeError, OSError)):
-        ops.restore("a" * 64)
+        ops.restore(str(data))
     ops.start.assert_not_called()
     assert ops.stop.call_count == (0 if failure == "validate" else 1)
     if failure == "publish":
@@ -315,7 +314,7 @@ def test_failed_upgrade_keeps_recovery_point_and_does_not_start_services(tmp_pat
     candidate = "registry/govtic@sha256:" + "b" * 64
     ops.image = previous
     ops.run = Mock()
-    ops.backup = Mock(return_value="c" * 64)
+    ops.backup = Mock(return_value="/backups/rollback/set")
     ops.start = Mock()
 
     def app(*args, **kwargs):
@@ -329,33 +328,14 @@ def test_failed_upgrade_keeps_recovery_point_and_does_not_start_services(tmp_pat
     ops.start.assert_not_called()
     state = json.loads(ops.state.read_text())
     assert state["previous_image"] == previous
-    assert state["snapshot"] == "c" * 64
+    assert state["set"] == "/backups/rollback/set"
     assert "GOVTIC_IMAGE" not in env_file.read_text()
 
 
-def test_interrupted_restic_client_terminates_its_upload_container(tmp_path, monkeypatch):
+def backup_operations(tmp_path, monkeypatch, project, *, fail_dump=False):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
     env_file = tmp_path / "env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=interruption-test\n")
-    env_file.chmod(0o600)
-    ops = Operations(env_file)
-    ops.env.update(
-        RESTIC_REPOSITORY="s3:https://backup.example/bucket",
-        RESTIC_IMAGE="registry/restic@sha256:" + "a" * 64,
-        RESTIC_PASSWORD_FILE=str(tmp_path / "password"),
-    )
-    ops.run = Mock(side_effect=[subprocess.TimeoutExpired("podman", 1), b""])
-    with pytest.raises(subprocess.TimeoutExpired):
-        ops.restic("backup", "/backup")
-    upload = ops.run.call_args_list[0].args[0]
-    name = upload[upload.index("--name") + 1]
-    assert ops.run.call_args_list[1].args[0] == ["podman", "rm", "--force", "--ignore", name]
-
-
-def test_failed_upload_resumes_original_services_but_does_not_report_backup_success(tmp_path, monkeypatch):
-    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "work"))
-    env_file = tmp_path / "env"
-    env_file.write_text("COMPOSE_PROJECT_NAME=upload-test\n")
+    env_file.write_text(f"COMPOSE_PROJECT_NAME={project}\n")
     env_file.chmod(0o600)
     ops = Operations(env_file)
     ops.image = "registry/govtic@sha256:" + "a" * 64
@@ -366,16 +346,40 @@ def test_failed_upload_resumes_original_services_but_does_not_report_backup_succ
     ops.stop = Mock()
     ops.start = Mock()
     ops.app = Mock(return_value=b'{"head_id": 0, "head_hash": ""}')
-    ops.psql = Mock(side_effect=["[]", "150000", "1024"])
-    ops.compose = lambda *args, **kwargs: kwargs["output"].write(b"captured data")
-    ops.restic = Mock(side_effect=RuntimeError("Interrupted upload"))
-    with pytest.raises(RuntimeError, match="Interrupted upload"):
+    ops.psql = lambda query: "[]" if "json_agg" in query else "150000"
+
+    def compose(*args, **kwargs):
+        if fail_dump and "pg_dump" in args:
+            raise RuntimeError("Dump failed")
+        kwargs["output"].write(b"captured data")
+
+    ops.compose = Mock(side_effect=compose)
+    return ops
+
+
+def test_failed_capture_resumes_services_and_leaves_no_set(tmp_path, monkeypatch):
+    ops = backup_operations(tmp_path, monkeypatch, "capture-test", fail_dump=True)
+    with pytest.raises(RuntimeError, match="Dump failed"):
         ops.backup()
     ops.start.assert_called_once_with(["web"])
-    assert not (ops.directory / "upload-test-backup-status.json").exists()
-    retained = list(ops.directory.iterdir())
-    assert len(retained) == 1
-    assert retained[0].stat().st_mode & 0o777 == 0o700
+    assert not (ops.directory / "capture-test-backup-status.json").exists()
+    assert list(ops.directory.iterdir()) == []
+
+
+def test_backup_publishes_sealed_sets_and_keeps_rollback_points(tmp_path, monkeypatch):
+    ops = backup_operations(tmp_path, monkeypatch, "publish-test")
+    rollback = ops.backup(rollback=True)
+    published = [ops.backup() for _ in range(3)]
+    sets = sorted((ops.directory / "sets").iterdir())
+    assert [str(path) for path in sets] == published[1:]
+    for path in sets:
+        validate_bundle(path)
+    assert [str(path) for path in (ops.directory / "rollback").iterdir()] == [rollback]
+    assert not list(ops.directory.glob(".partial-*"))
+    status = json.loads((ops.directory / "publish-test-backup-status.json").read_text())
+    assert status["set"] == published[-1]
+    dump = next(call.args for call in ops.compose.call_args_list if "pg_dump" in call.args)
+    assert "-Z0" in dump
 
 
 @pytest.mark.parametrize("actual_image", ["selected-image", "stale-image"])

@@ -12,16 +12,16 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 CONFIRM_RESTORE=govtic ./deploy/rollback.sh
 ```
 
-Upgrade validates the candidate, captures a remote backup with writers stopped, records previous/candidate images and snapshot, migrates once, recreates containers, and checks image IDs before reopening the proxy. Failures remain in maintenance. Rollback restores both the previous image and snapshot with explicit confirmation; it does not reverse migrations. The selected image is persisted to the environment file. Avoid stale shell `GOVTIC_IMAGE` overrides. Preserve the local `localhost/govtic-rollback-PROJECT:previous` tag and recoverable registry digest; do not prune images still required by retained backups.
+Upgrade validates the candidate, captures a local rollback set under `BACKUP_DIR/rollback` with writers stopped, records previous/candidate images and the set path, migrates once, recreates containers, and checks image IDs before reopening the proxy. Failures remain in maintenance. Rollback restores both the previous image and the rollback set with explicit confirmation; it does not reverse migrations. The selected image is persisted to the environment file. Avoid stale shell `GOVTIC_IMAGE` overrides. Preserve the local `localhost/govtic-rollback-PROJECT:previous` tag and recoverable registry digest; do not prune images still required by retained backups.
 
-For PostgreSQL major upgrades, create another project and empty volume, then use `restore ID --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
+For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
 
 ## Credential rotation and production release
 
-Rotate runtime passwords in maintenance: update protected configuration, run `python -m deploy.provision_database` through maintenance, recreate web/worker, and run preflight. Existing owner passwords must be changed in PostgreSQL as well as configuration; updating `POSTGRES_PASSWORD` alone does not alter an initialized cluster. Update recovery custody and create a fresh backup after rotation. Rotate OTLP/RustFS tokens through their providers, validate connectivity, and then revoke old tokens. Changing `DJANGO_SECRET_KEY` invalidates sessions and requires login/TOTP again. Do not expose credentials in logged commands.
+Rotate runtime passwords in maintenance: update protected configuration, run `python -m deploy.provision_database` through maintenance, recreate web/worker, and run preflight. Existing owner passwords must be changed in PostgreSQL as well as configuration; updating `POSTGRES_PASSWORD` alone does not alter an initialized cluster. Update recovery custody and create a fresh backup after rotation. Rotate OTLP tokens through their providers, validate connectivity, and then revoke old tokens. Changing `DJANGO_SECRET_KEY` invalidates sessions and requires login/TOTP again. Do not expose credentials in logged commands.
 
-Before release, run `deploy/release_check.sh`, PostgreSQL tests, and a representative-volume restore drill. Verify HTTPS/hosts/CSRF, least privilege, recoverable snapshots, timers, backend telemetry, an external probe, and delivered alerts. Record RPO/RTO and upgrade/rollback evidence. Local test success alone does not approve production: real endpoints, certificates, alert recipients, and data require operator validation.
+Before release, run `deploy/release_check.sh`, PostgreSQL tests, and a representative-volume restore drill. Verify HTTPS/hosts/CSRF, least privilege, recoverable sets in the backup platform, timers, backend telemetry, an external probe, and delivered alerts. Record RPO/RTO and upgrade/rollback evidence. Local test success alone does not approve production: real endpoints, certificates, alert recipients, and data require operator validation.
 
 ## English URL and API cutover
 

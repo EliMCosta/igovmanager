@@ -11,7 +11,7 @@
         <bpmn:flowNodeRef>Activity_analyze</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_hasbaseline</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_design</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Activity_measure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_adopt</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_followup</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_follow</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
@@ -21,12 +21,10 @@
         <bpmn:flowNodeRef>Gateway_baseline_decision</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_approve</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_design_decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_measure</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="Lane_2" name="Delivery owners">
         <bpmn:flowNodeRef>Activity_implement</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Authorized actor">
-        <bpmn:flowNodeRef>Activity_adopt</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Event_start" name="Improvement opportunity or approved deviation">
@@ -80,12 +78,12 @@
       <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_adopt" name="Adopt implemented baseline">
-      <bpmn:documentation>Adopt the approved model after delivery and scope checks pass.</bpmn:documentation>
+      <bpmn:documentation>The process owner accepts the approved model only after readiness and approved-scope checks pass; adoption moves the cycle to MEASURE.</bpmn:documentation>
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_measure" name="Measure and verify effectiveness">
-      <bpmn:documentation>Use an eligible approved measurement and record effective, partial or ineffective results.</bpmn:documentation>
+    <bpmn:userTask id="Activity_measure" name="Verify effectiveness">
+      <bpmn:documentation>A reviewer different from both the cycle owner and creator records EFFECTIVE, PARTIAL or INEFFECTIVE. Use an approved measurement covering adoption when an indicator is agreed; otherwise use qualitative evidence.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:userTask>
@@ -126,10 +124,7 @@
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_process-improvement">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="2770" height="1120" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="2740" height="280" />
+        <dc:Bounds x="40" y="40" width="2770" height="840" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
         <dc:Bounds x="70" y="600" width="2740" height="280" />
@@ -185,11 +180,11 @@
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_adopt_di" bpmnElement="Activity_adopt">
-        <dc:Bounds x="1759" y="968" width="142" height="84" />
+        <dc:Bounds x="1759" y="128" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_measure_di" bpmnElement="Activity_measure">
-        <dc:Bounds x="1944" y="128" width="142" height="84" />
+        <dc:Bounds x="1944" y="408" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_followup_di" bpmnElement="Gateway_followup" isMarkerVisible="true">
@@ -284,18 +279,19 @@
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
         <di:waypoint x="1716" y="730" />
         <di:waypoint x="1740" y="730" />
-        <di:waypoint x="1740" y="1010" />
-        <di:waypoint x="1759" y="1010" />
+        <di:waypoint x="1740" y="170" />
+        <di:waypoint x="1759" y="170" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="1901" y="1010" />
-        <di:waypoint x="1920" y="1010" />
+        <di:waypoint x="1901" y="170" />
         <di:waypoint x="1920" y="170" />
-        <di:waypoint x="1944" y="170" />
+        <di:waypoint x="1920" y="450" />
+        <di:waypoint x="1944" y="450" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="2086" y="170" />
-        <di:waypoint x="2175" y="170" />
+        <di:waypoint x="2086" y="450" />
+        <di:waypoint x="2200" y="450" />
+        <di:waypoint x="2200" y="195" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
         <di:waypoint x="2200" y="145" />

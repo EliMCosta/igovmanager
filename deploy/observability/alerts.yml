@@ -40,7 +40,7 @@ groups:
       - alert: GovTICBackupOverdue
         expr: govtic_backup_age_seconds > 86400
         labels: {severity: critical}
-        annotations: {summary: "GovTIC encrypted off-host backup failed or exceeded the 24-hour RPO"}
+        annotations: {summary: "GovTIC recovery set capture failed or exceeded the 24-hour RPO; check the enterprise backup pre-process job"}
       - alert: GovTICAuditVerificationOverdue
         expr: govtic_audit_age_seconds > 90000
         labels: {severity: critical}
@@ -49,10 +49,6 @@ groups:
         expr: govtic_drill_age_seconds > 2764800
         labels: {severity: warning}
         annotations: {summary: "GovTIC isolated recovery drill failed or is older than 32 days"}
-      - alert: GovTICRepositoryCheckOverdue
-        expr: govtic_repository_age_seconds > 691200
-        labels: {severity: critical}
-        annotations: {summary: "GovTIC repository integrity check failed or is older than eight days"}
       - alert: GovTICDiskSpaceLow
         expr: govtic_volume_free_ratio < 0.15
         for: 5m

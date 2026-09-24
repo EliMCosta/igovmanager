@@ -17,15 +17,14 @@ Assign operational owners and alert recipients, configure an HTTPS probe outside
 
 ## Scheduling
 
-Supplied systemd units are user units run by the container-owning account. Adjust `WorkingDirectory`, `ExecStart`, and `GOVTIC_ENV_FILE` when needed, and enable user-manager linger according to host policy.
+Supplied systemd units are user units run by the container-owning account. Adjust `WorkingDirectory`, `ExecStart`, and `GOVTIC_ENV_FILE` when needed, and enable user-manager linger (`loginctl enable-linger ACCOUNT`); the enterprise backup pre-process reaches the backup unit through that user manager.
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now govtic-backup.timer govtic-repository.timer \
-  govtic-audit.timer govtic-drill.timer govtic-monitor.timer
+systemctl --user enable --now govtic-audit.timer govtic-drill.timer govtic-monitor.timer
 systemctl --user list-timers 'govtic-*'
 ```
 
-Schedules use the host timezone: daily backup at 02:00, Sunday repository integrity at 04:00, daily audit at 05:00, isolated restore on day 1 at 06:00, and monitoring every minute. Calendar timers are persistent. All maintenance shares `~/.local/state/govtic/maintenance.lock`; do not operate the same host through independent accounts. Overlaps fail explicitly and must be rescheduled. Monitor exit codes and `journalctl --user -u 'govtic-operation@*'`.
+Backups are scheduled by the enterprise backup platform through `govtic-operation@backup.service` (see [backup and recovery](backup-recovery.md#enterprise-backup-requirements)). Timers use the host timezone: daily audit at 05:00, isolated restore on day 1 at 06:00, and monitoring every minute. Calendar timers are persistent. All maintenance shares `~/.local/state/govtic/maintenance.lock`; do not operate the same host through independent accounts. Overlaps fail explicitly and must be rescheduled. Monitor exit codes and `journalctl --user -u 'govtic-operation@*'`.

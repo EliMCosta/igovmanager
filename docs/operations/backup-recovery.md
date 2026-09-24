@@ -2,45 +2,104 @@
 
 [Index](README.md) · [Documentation](../README.md)
 
-## Backup
+GovTIC produces consistent, verified recovery sets on the host. Enterprise backup software (Commvault, Veeam, NetBackup, Bacula, or equivalent) protects them off-host. GovTIC owns application consistency and restoration. The backup platform owns transport, encryption, retention, immutability, verification, and credentials.
 
-Use a dedicated RustFS bucket outside the host, with HTTPS and repository-scoped credentials. Configure `RESTIC_REPOSITORY=s3:https://rustfs.example.gov.br/bucket`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `RESTIC_PASSWORD_FILE`. Keep the password file at mode 0600 with independent recovery custody; it is excluded from configuration backups. `RESTIC_CACERT` supports custom CAs without disabling verification. Restic runs in a temporary digest-pinned container using host networking.
+## Recovery sets
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
 ./deploy/backup.sh
-./.venv/bin/python -m deploy.operations check-repository
 ```
 
-The `govtic-backup-v3` set contains a PostgreSQL dump, private media, recovery configuration/secrets, and a JSON manifest with checksums, image, database version/size, migrations, and audit checkpoint. `BACKUP_CONFIG_PATHS` lists external recovery files/directories separated by colons. Symlinks are rejected. Include certificates, CAs, scheduler configuration, and overlay secret files.
+A `govtic-backup-v3` set contains:
 
-Proxy, worker, and web stop for consistent capture; previously active services resume afterward. Success requires the remote snapshot to reach RustFS. Failed upload preserves restricted local files under `BACKUP_DIR`; remove them only after securing a valid remote copy. Protect and monitor the local filesystem.
+- a PostgreSQL custom-format dump (uncompressed, so the backup platform can deduplicate it)
+- private media
+- recovery configuration and secrets
+- a JSON manifest with checksums, image, database version/size, migrations, and audit checkpoint
 
-Retention is 14 daily, eight weekly, and 12 monthly snapshots. Upgrade snapshots tagged `govtic-rollback` are preserved independently; remove the tag only after accepting the release and explicitly retiring that recovery point. Weekly checking reads repository data and prunes. Checksums detect corruption, while Restic authenticates and encrypts remote data. Do not reuse bucket credentials in the application. Infrastructure owns RustFS, IAM, storage redundancy, and key custody.
+`BACKUP_CONFIG_PATHS` lists external recovery files/directories separated by colons. Include certificates, CAs, scheduler configuration, and overlay secret files. Symlinks are rejected.
 
+Proxy, worker, and web stop during capture so the dump, media, and audit checkpoint agree. Previously active services resume afterward.
+
+The set is written to `BACKUP_DIR/.partial-*`, validated, and only then moved atomically into place:
+
+| Path | Content | Local retention |
+| --- | --- | --- |
+| `BACKUP_DIR/sets/` | Routine sets | Newest two |
+| `BACKUP_DIR/rollback/` | Pre-upgrade sets | Never pruned; remove only after accepting the release and retiring that recovery point in the backup platform |
+
+A failed capture removes its partial directory, resumes services, and reports failure. `BACKUP_DIR` is mode 0700 and holds plaintext secrets; protect and monitor that filesystem.
+
+## Enterprise backup requirements
+
+Configure a file-system subclient/job on the host:
+
+- **Content:** `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`. Exclude `BACKUP_DIR/.partial-*`.
+- **Pre-process script:** run as root by the backup agent, so a failed capture fails the backup job:
+
+  ```bash
+  systemctl --user -M govtic@ start govtic-operation@backup.service
+  ```
+
+  Replace `govtic` with the container-owning account. `start` blocks until the one-shot unit ends and exits non-zero on failure. Set the pre-process timeout to at least the unit's four hours.
+- **Schedule:** daily. The 24-hour RPO alert (`govtic_backup_age_seconds`) fires when the job stops invoking the pre-process.
+- **Encryption** in transit and at rest; sets contain configuration secrets.
+- **Immutable/WORM storage** and a secondary copy outside the host's failure domain, so a compromised application host cannot delete recovery points.
+- **Retention** of at least 14 daily, eight weekly, and 12 monthly copies. Keep rollback sets until explicitly retired.
+- **Periodic data verification** jobs on the backup storage.
+- **Credentials and key custody** held by the backup platform, never on the application host or in GovTIC configuration.
 
 ## Restore
 
-Restore replaces the confirmed project's database and media. Select an explicit snapshot ID, and recover its manifest image, configuration, and credentials first. Configuration files are retained for manual recovery and never applied automatically to the host.
+Restore replaces the confirmed project's database and media. First restore the chosen set directory with the backup platform (for example to `/var/restore/govtic/<set>`). Then recover its manifest image, configuration, and credentials. Configuration files are retained for manual recovery and never applied automatically to the host.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
 # GOVTIC_IMAGE must exactly match the manifest image.
-CONFIRM_RESTORE=govtic ./deploy/restore.sh SNAPSHOT_ID
+CONFIRM_RESTORE=govtic ./deploy/restore.sh /var/restore/govtic/SET
 ```
 
-The operation downloads and validates the set, checks dump format, paths, and space, stops services, and stages media. It then recreates the database, restores files, reapplies permissions, verifies migrations and audit checkpoint, publishes static files, and clears cache. Any failure after replacement begins leaves services stopped. Inspect `BACKUP_DIR/PROJECT-operations.json` and restore a validated copy; do not manually start an incomplete combination.
+The operation proceeds in this order:
 
-Older `govtic-backup-v2` sets lack sufficient configuration/image/checkpoint metadata. Preserve their original image/procedure and create a v3 snapshot before adopting automated upgrades. Never discard the only old recovery copy.
+1. Validate the set checksums, dump format, paths, and space.
+2. Stop services and stage media.
+3. Recreate the database, restore files, and reapply permissions.
+4. Verify migrations and the audit checkpoint.
+5. Publish static files and clear the cache.
+
+Any failure after replacement begins leaves services stopped. Inspect `BACKUP_DIR/PROJECT-operations.json` and restore a validated copy; do not manually start an incomplete combination.
+
+**Legacy Restic sets.** v3 sets created before this change live in the old Restic repository. Extract one with `restic restore SNAPSHOT_ID --target DIR`, then restore `DIR/backup` by path. Older `govtic-backup-v2` sets lack sufficient configuration/image/checkpoint metadata; preserve their original image/procedure. Never discard the only old recovery copy.
 
 ## Isolated restore drills
 
-Create `/etc/govtic/drill.env` with a distinct project ending in `-drill`, ports bound only to `127.0.0.1`, exclusive named volumes, and `COMPOSE_FILE=compose.yml:compose.tls.yml:compose.drill.yml`. Its internal network blocks restored jobs from reaching production LDAP/SMTP/GLPI. Set `GOVTIC_DRILL_ENV_FILE` in the primary environment and provide sufficient capacity, images, and certificates.
+Create `/etc/govtic/drill.env` with:
+
+- a distinct project ending in `-drill`
+- ports bound only to `127.0.0.1`
+- exclusive named volumes
+- `COMPOSE_FILE=compose.yml:compose.tls.yml:compose.drill.yml`
+
+Its internal network blocks restored jobs from reaching production LDAP/SMTP/GLPI. Set `GOVTIC_DRILL_ENV_FILE` in the primary environment and provide sufficient capacity, images, and certificates.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
-./.venv/bin/python -m deploy.operations drill
+./.venv/bin/python -m deploy.operations drill              # newest local set
+./.venv/bin/python -m deploy.operations drill /var/restore/govtic/SET
 ./.venv/bin/python -m deploy.operations verify-audit
 ```
 
-Drills require a backup younger than 24 hours, use destination database credentials, verify recovery/permissions/health/audit, measure against four hours, and stop test services afterward. Volumes remain for inspection. Also validate login/TOTP, authorization, private downloads, public pages, API, and representative jobs. Small synthetic datasets cannot establish production-volume RTO.
+The monthly timer drills the newest local set. At least quarterly, the backup team should restore a set from the backup platform into a scratch path and drill that path, which tests the whole chain.
+
+Drills:
+
+- require a set younger than 24 hours
+- use destination database credentials
+- verify recovery, permissions, health, and audit
+- measure recovery time against four hours
+- stop test services afterward; volumes remain for inspection
+
+Also validate login/TOTP, authorization, private downloads, public pages, API, and representative jobs. Small synthetic datasets cannot establish production-volume RTO.
+
+After adopting this procedure, run a backup, a backup-platform restore, and a drill of that path on staging before relying on it in production.

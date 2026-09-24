@@ -4,7 +4,7 @@
 
 ## Local acceptance environment
 
-`compose.acceptance.yml` is independent of production. It starts PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, RustFS, initialization, web, worker, Nginx, and optional Playwright 1.62.1 under the `test` profile. Published services bind only to `127.0.0.1`.
+`compose.acceptance.yml` is independent of production. It starts PostgreSQL 15, OpenLDAP, MariaDB 10.11, GLPI 10.0.26, Mailpit 1.31.0, initialization, web, worker, Nginx, and optional Playwright 1.62.1 under the `test` profile. Published services bind only to `127.0.0.1`.
 
 ```bash
 podman compose -f compose.acceptance.yml up -d --build
@@ -26,13 +26,9 @@ An existing dataset with the same version is verified and reused. Partial data, 
 | GovTIC | <http://127.0.0.1:8084/> |
 | GLPI | <http://127.0.0.1:8081/> |
 | Mailpit | <http://127.0.0.1:8025/> |
-| RustFS S3 | <http://127.0.0.1:9000/> |
-| RustFS console | <http://127.0.0.1:9001/rustfs/console/> |
 | LDAP | `ldap://127.0.0.1:10389` |
 
-Override ports with `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT`, `ACCEPTANCE_LDAP_PORT`, `ACCEPTANCE_RUSTFS_PORT`, and `ACCEPTANCE_RUSTFS_CONSOLE_PORT`. `LDAP_GROUP_ROLE_MAP_FILE` points to the in-container role JSON, normally `deploy/ldap-demo/role-map.json`. Tests accept `ACCEPTANCE_BASE_URL`.
-
-Inside Compose, RustFS is at `http://rustfs:9000`, region `us-east-1`, using path-style addressing. Create test buckets through the console; objects persist in `acceptance_rustfs_data`. HTTP is only for local acceptance; production backups require external RustFS with HTTPS. Add RustFS to an existing stack using `podman compose -f compose.acceptance.yml up -d --no-deps rustfs`.
+Override ports with `ACCEPTANCE_HTTP_PORT`, `ACCEPTANCE_GLPI_PORT`, `ACCEPTANCE_MAILPIT_PORT`, and `ACCEPTANCE_LDAP_PORT`. `LDAP_GROUP_ROLE_MAP_FILE` points to the in-container role JSON, normally `deploy/ldap-demo/role-map.json`. Tests accept `ACCEPTANCE_BASE_URL`.
 
 ### Public test credentials
 
@@ -47,9 +43,8 @@ These values are public fixtures and must never protect real deployments or data
 | GLPI interface | `glpi` / `glpi` |
 | GLPI App-Token | `govtic-e2e-app-token` |
 | GLPI User-Token | `govtic-e2e-user-token` |
-| RustFS console/S3 | `govtic-acceptance` / `govtic-rustfs-acceptance-only` |
 
-Override GLPI tokens through `GLPI10_E2E_APP_TOKEN`/`GLPI10_E2E_USER_TOKEN` consistently in provisioning and tests. Override RustFS credentials through `ACCEPTANCE_RUSTFS_ACCESS_KEY`/`ACCEPTANCE_RUSTFS_SECRET_KEY`.
+Override GLPI tokens through `GLPI10_E2E_APP_TOKEN`/`GLPI10_E2E_USER_TOKEN` consistently in provisioning and tests.
 
 ### Browser and official GLPI tests
 
@@ -72,7 +67,7 @@ GLPI10_E2E_USER_TOKEN=govtic-e2e-user-token \
 ./.venv/bin/python -m pytest tests/acceptance/test_glpi_official_images.py --run-external
 ```
 
-Named volumes retain databases, GLPI objects, messages, RustFS objects, private media, static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
+Named volumes retain databases, GLPI objects, messages, private media, static files, cache, and the runner's enrolled TOTP key. The destructive local reset is:
 
 ```bash
 podman compose -f compose.acceptance.yml down -v

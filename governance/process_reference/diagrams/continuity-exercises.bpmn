@@ -47,12 +47,12 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_deviation" name="Record deviation and improvement">
-      <bpmn:documentation>Record failed targets or historical inconsistency and the required PDCA deviation decision.</bpmn:documentation>
+      <bpmn:documentation>Record findings, corrective actions and their deadline for partial or failed outcomes; retain required PDCA deviation decisions for inconsistent historical results.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_complete" name="Complete exercise outcome">
-      <bpmn:documentation>Complete with a consistent outcome; cancel explicitly if the planned exercise will not be performed.</bpmn:documentation>
+      <bpmn:documentation>Complete with SUCCESS, PARTIAL or FAILED. Partial or failed exercises mark an approved plan REVIEW_REQUIRED and create improvement follow-up.</bpmn:documentation>
       <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>

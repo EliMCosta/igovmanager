@@ -12,7 +12,7 @@
         <bpmn:flowNodeRef>Activity_monitor</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="Authorized reviewer">
+      <bpmn:lane id="Lane_1" name="Independent global reviewer">
         <bpmn:flowNodeRef>Activity_assess</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_decide</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -27,7 +27,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_assess" name="Check mandatory requirement boundary">
-      <bpmn:documentation>Determine whether the request concerns a mandatory requirement and retain its assessment obligation.</bpmn:documentation>
+      <bpmn:documentation>Reject approval of exceptions for mandatory requirements (MCR). Approval of eligible nonmandatory controls requires unexpired validity.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

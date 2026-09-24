@@ -48,9 +48,9 @@ Readiness checks a database query only. Verify migrations, runtime permissions, 
 
 For telemetry gaps, verify process configuration, collector HTTPS/headers/CA, resource labels, and actual backend metric names. Bounded exporters can drop data during outages. Confirm the external probe and alert delivery; a host-local monitor cannot detect its own host disappearing.
 
-A failed restore/upgrade may deliberately leave proxy/web/worker stopped. Inspect the protected `BACKUP_DIR/PROJECT-operations.json`, selected image, snapshot manifest, and operation logs. Resume only through a verified [recovery procedure](backup-recovery.md), preserving configuration/keys. Do not manually open traffic on a partially restored combination.
+A failed restore/upgrade may deliberately leave proxy/web/worker stopped. Inspect the protected `BACKUP_DIR/PROJECT-operations.json`, selected image, set manifest, and operation logs. Resume only through a verified [recovery procedure](backup-recovery.md), preserving configuration/keys. Do not manually open traffic on a partially restored combination.
 
-When disk space is low, inspect database/WAL growth, private media, failed-upload staging, retained images, and backup retention. Do not delete rollback images, the only recovery copy, or unrelated Podman volumes to clear space. The [backup guide](backup-recovery.md) explains failed-upload retention and recovery custody.
+When disk space is low, inspect database/WAL growth, private media, `BACKUP_DIR/sets` and `BACKUP_DIR/rollback`, retained images, and leftover `.partial-*` directories from interrupted captures. Do not delete rollback images or sets, the only recovery copy, or unrelated Podman volumes to clear space. The [backup guide](backup-recovery.md) explains local set retention and recovery custody.
 
 ## Test infrastructure
 

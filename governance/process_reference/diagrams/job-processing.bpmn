@@ -67,8 +67,8 @@
       <bpmn:documentation>Job exhausted</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="Event_end" name="Succeeded or exhausted job">
-      <bpmn:documentation>Succeeded or exhausted job</bpmn:documentation>
+    <bpmn:endEvent id="Event_end" name="Job succeeded">
+      <bpmn:documentation>Job succeeded</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_queue" />
@@ -140,7 +140,7 @@
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
         <dc:Bounds x="1812" y="432" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1796" y="475" width="69" height="27" />
+          <dc:Bounds x="1793" y="475" width="74" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">

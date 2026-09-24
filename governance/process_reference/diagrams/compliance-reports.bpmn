@@ -9,18 +9,26 @@
       <bpmn:lane id="Lane_0" name="Authorized manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Activity_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_kind</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_1" name="GovTIC">
+      <bpmn:lane id="Lane_1" name="Report drafter">
+        <bpmn:flowNodeRef>Activity_submit</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Designated reviewer">
+        <bpmn:flowNodeRef>Activity_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="GovTIC">
         <bpmn:flowNodeRef>Activity_queue</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2" name="Worker">
+      <bpmn:lane id="Lane_4" name="Worker">
         <bpmn:flowNodeRef>Activity_generate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Gateway_result</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_3" name="Authorized operator">
+      <bpmn:lane id="Lane_5" name="Authorized operator">
         <bpmn:flowNodeRef>Activity_retry</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_4" name="Authorized reader">
+      <bpmn:lane id="Lane_6" name="Authorized reader">
         <bpmn:flowNodeRef>Activity_download</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
@@ -32,67 +40,103 @@
     <bpmn:userTask id="Activity_request" name="Request report">
       <bpmn:documentation>Choose report scope and parameters using the reporting interface.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:serviceTask id="Activity_queue" name="Queue report generation">
-      <bpmn:documentation>Persist the request and enqueue background generation.</bpmn:documentation>
+    <bpmn:exclusiveGateway id="Gateway_kind" name="Periodic GRC report?">
+      <bpmn:documentation>Periodic GRC report?</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_submit" name="Submit report snapshot">
+      <bpmn:documentation>The drafter submits a draft or returned GRC report to another active authorized reviewer, freezing its snapshot and hash.</bpmn:documentation>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Activity_review" name="Review report snapshot">
+      <bpmn:documentation>The designated independent reviewer validates the intact snapshot or returns it with a reason.</bpmn:documentation>
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_decision" name="Report validated?">
+      <bpmn:documentation>Report validated?</bpmn:documentation>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_queue" name="Queue report generation">
+      <bpmn:documentation>Persist the request and enqueue background generation.</bpmn:documentation>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:serviceTask id="Activity_generate" name="Generate scoped artifact">
       <bpmn:documentation>Collect authorized report content and render the selected format.</bpmn:documentation>
-      <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:exclusiveGateway id="Gateway_result" name="Generation succeeded?">
       <bpmn:documentation>Generation succeeded?</bpmn:documentation>
-      <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_5</bpmn:outgoing>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="Activity_retry" name="Handle failed generation">
       <bpmn:documentation>Inspect the failed job and use permitted retry actions after resolving the cause.</bpmn:documentation>
-      <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_download" name="Access completed report">
       <bpmn:documentation>Download the ready report within its access and retention rules.</bpmn:documentation>
-      <bpmn:incoming>Flow_7</bpmn:incoming>
-      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:endEvent id="Event_end" name="Ready report artifact">
       <bpmn:documentation>Ready report artifact</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Event_start" targetRef="Activity_request" />
-    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_request" targetRef="Activity_queue" />
-    <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_queue" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_generate" targetRef="Gateway_result" />
-    <bpmn:sequenceFlow id="Flow_5" name="No" sourceRef="Gateway_result" targetRef="Activity_retry" />
-    <bpmn:sequenceFlow id="Flow_6" name="Retry" sourceRef="Activity_retry" targetRef="Activity_generate" />
-    <bpmn:sequenceFlow id="Flow_7" name="Yes" sourceRef="Gateway_result" targetRef="Activity_download" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Activity_download" targetRef="Event_end" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_request" targetRef="Gateway_kind" />
+    <bpmn:sequenceFlow id="Flow_3" name="Yes" sourceRef="Gateway_kind" targetRef="Activity_submit" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_submit" targetRef="Activity_review" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_review" targetRef="Gateway_decision" />
+    <bpmn:sequenceFlow id="Flow_6" name="Return" sourceRef="Gateway_decision" targetRef="Activity_request" />
+    <bpmn:sequenceFlow id="Flow_7" name="Validate" sourceRef="Gateway_decision" targetRef="Activity_queue" />
+    <bpmn:sequenceFlow id="Flow_8" name="Compliance export or approved RTA" sourceRef="Gateway_kind" targetRef="Activity_queue" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Activity_queue" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Activity_generate" targetRef="Gateway_result" />
+    <bpmn:sequenceFlow id="Flow_11" name="No" sourceRef="Gateway_result" targetRef="Activity_retry" />
+    <bpmn:sequenceFlow id="Flow_12" name="Retry" sourceRef="Activity_retry" targetRef="Activity_generate" />
+    <bpmn:sequenceFlow id="Flow_13" name="Yes" sourceRef="Gateway_result" targetRef="Activity_download" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Activity_download" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
     <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_compliance-reports">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="1660" height="1400" />
+        <dc:Bounds x="40" y="40" width="2400" height="1960" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_6_di" bpmnElement="Lane_6" isHorizontal="true">
+        <dc:Bounds x="70" y="1720" width="2370" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
+        <dc:Bounds x="70" y="1440" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
-        <dc:Bounds x="70" y="1160" width="1630" height="280" />
+        <dc:Bounds x="70" y="1160" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
-        <dc:Bounds x="70" y="880" width="1630" height="280" />
+        <dc:Bounds x="70" y="880" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
-        <dc:Bounds x="70" y="600" width="1630" height="280" />
+        <dc:Bounds x="70" y="600" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
-        <dc:Bounds x="70" y="320" width="1630" height="280" />
+        <dc:Bounds x="70" y="320" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_0_di" bpmnElement="Lane_0" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="1630" height="280" />
+        <dc:Bounds x="70" y="40" width="2370" height="280" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="147" y="152" width="36" height="36" />
@@ -104,32 +148,52 @@
         <dc:Bounds x="279" y="128" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_kind_di" bpmnElement="Gateway_kind" isMarkerVisible="true">
+        <dc:Bounds x="510" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="547" y="219" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_submit_di" bpmnElement="Activity_submit">
+        <dc:Bounds x="649" y="408" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_review_di" bpmnElement="Activity_review">
+        <dc:Bounds x="834" y="688" width="142" height="84" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_decision_di" bpmnElement="Gateway_decision" isMarkerVisible="true">
+        <dc:Bounds x="1065" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1102" y="779" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_queue_di" bpmnElement="Activity_queue">
-        <dc:Bounds x="464" y="408" width="142" height="84" />
+        <dc:Bounds x="1204" y="968" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_generate_di" bpmnElement="Activity_generate">
-        <dc:Bounds x="649" y="688" width="142" height="84" />
+        <dc:Bounds x="1389" y="1248" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_result_di" bpmnElement="Gateway_result" isMarkerVisible="true">
-        <dc:Bounds x="880" y="705" width="50" height="50" />
+        <dc:Bounds x="1620" y="1265" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="917" y="779" width="130" height="14" />
+          <dc:Bounds x="1657" y="1339" width="130" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_retry_di" bpmnElement="Activity_retry">
-        <dc:Bounds x="1019" y="968" width="142" height="84" />
+        <dc:Bounds x="1759" y="1528" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_download_di" bpmnElement="Activity_download">
-        <dc:Bounds x="1204" y="1248" width="142" height="84" />
+        <dc:Bounds x="1944" y="1808" width="142" height="84" />
         <bpmndi:BPMNLabel />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_end_di" bpmnElement="Event_end">
-        <dc:Bounds x="1442" y="1272" width="36" height="36" />
+        <dc:Bounds x="2182" y="1832" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1428" y="1315" width="64" height="27" />
+          <dc:Bounds x="2168" y="1875" width="64" height="27" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
@@ -138,49 +202,91 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
         <di:waypoint x="421" y="170" />
-        <di:waypoint x="440" y="170" />
-        <di:waypoint x="440" y="450" />
-        <di:waypoint x="464" y="450" />
+        <di:waypoint x="510" y="170" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="606" y="450" />
-        <di:waypoint x="630" y="450" />
-        <di:waypoint x="630" y="730" />
-        <di:waypoint x="649" y="730" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="791" y="730" />
-        <di:waypoint x="880" y="730" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="905" y="755" />
-        <di:waypoint x="905" y="1010" />
-        <di:waypoint x="1019" y="1010" />
+        <di:waypoint x="535" y="195" />
+        <di:waypoint x="535" y="450" />
+        <di:waypoint x="649" y="450" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="922" y="986" width="80" height="14" />
+          <dc:Bounds x="552" y="426" width="80" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="791" y="450" />
+        <di:waypoint x="810" y="450" />
+        <di:waypoint x="810" y="730" />
+        <di:waypoint x="834" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="976" y="730" />
+        <di:waypoint x="1065" y="730" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1090" y="1052" />
-        <di:waypoint x="1090" y="1110" />
-        <di:waypoint x="720" y="1110" />
-        <di:waypoint x="720" y="772" />
+        <di:waypoint x="1090" y="755" />
+        <di:waypoint x="1090" y="830" />
+        <di:waypoint x="350" y="830" />
+        <di:waypoint x="350" y="212" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="865" y="1086" width="80" height="14" />
+          <dc:Bounds x="680" y="806" width="80" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="905" y="705" />
-        <di:waypoint x="905" y="626" />
-        <di:waypoint x="1275" y="626" />
-        <di:waypoint x="1275" y="1248" />
+        <di:waypoint x="1090" y="755" />
+        <di:waypoint x="1090" y="1010" />
+        <di:waypoint x="1204" y="1010" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1050" y="602" width="80" height="14" />
+          <dc:Bounds x="1107" y="986" width="80" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1346" y="1290" />
-        <di:waypoint x="1442" y="1290" />
+        <di:waypoint x="535" y="145" />
+        <di:waypoint x="535" y="66" />
+        <di:waypoint x="1275" y="66" />
+        <di:waypoint x="1275" y="968" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="789.5" y="42" width="231" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1346" y="1010" />
+        <di:waypoint x="1370" y="1010" />
+        <di:waypoint x="1370" y="1290" />
+        <di:waypoint x="1389" y="1290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1531" y="1290" />
+        <di:waypoint x="1620" y="1290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1645" y="1315" />
+        <di:waypoint x="1645" y="1570" />
+        <di:waypoint x="1759" y="1570" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1662" y="1546" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1830" y="1612" />
+        <di:waypoint x="1830" y="1670" />
+        <di:waypoint x="1460" y="1670" />
+        <di:waypoint x="1460" y="1332" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1605" y="1646" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1645" y="1265" />
+        <di:waypoint x="1645" y="1186" />
+        <di:waypoint x="2015" y="1186" />
+        <di:waypoint x="2015" y="1808" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1790" y="1162" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="2086" y="1850" />
+        <di:waypoint x="2182" y="1850" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

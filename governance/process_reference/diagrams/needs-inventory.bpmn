@@ -34,8 +34,8 @@ Accept, reject or merge needs with the required rationale and traceability.</bpm
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:callActivity id="Activity_submit" name="Score and consolidate inventory" calledElement="Process_needs-inventory-submit">
-      <bpmn:documentation>Score accepted needs on the configured criteria, validate weights and justify manual ranking changes.
-Close and consolidate the campaign, then submit the inventory gate.</bpmn:documentation>
+      <bpmn:documentation>Close the campaign before scoring accepted needs; validate criterion weights, complete scores and justify manual ranking changes.
+Consolidate the closed campaign, then submit the inventory gate.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:callActivity>

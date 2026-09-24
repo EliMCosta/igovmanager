@@ -12,7 +12,6 @@ from deploy.operations import DIGEST, ROOT, Operations
 ops = Operations(os.getenv("GOVTIC_ENV_FILE", str(ROOT / ".env")))
 config = yaml.safe_load(ops.compose("config"))
 images = {service["image"] for service in config["services"].values()}
-images.add(ops.env["RESTIC_IMAGE"])
 for image in sorted(images):
     if not DIGEST.fullmatch(image):
         raise ValueError("All production images must use immutable digests")

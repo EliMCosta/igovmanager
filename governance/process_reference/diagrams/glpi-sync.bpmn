@@ -29,7 +29,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_fetch" name="Fetch and normalize supported records">
-      <bpmn:documentation>Read configuration items, suppliers, contracts and supported links.</bpmn:documentation>
+      <bpmn:documentation>Read configuration items, suppliers, contracts and supported links; with operational scope configured also read tickets, problems and changes.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -1716,7 +1716,6 @@ def _seed_publications(context: SyntheticContext) -> None:
         page,
         context.guiding_document,
         context.institutional_plan_revision.document,
-        context.indicator,
     )
     for resource in resources:
         publication = prepare_draft(resource, editor)

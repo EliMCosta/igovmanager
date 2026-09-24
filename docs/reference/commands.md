@@ -63,15 +63,13 @@ export GOVTIC_ENV_FILE=/etc/govtic/production.env
 
 | Action | Preconditions and effect |
 | --- | --- |
-| `init-repository` | Initialize the configured external Restic repository. |
 | `bootstrap` | First installation only; reject an already migrated database. Wrapper: `deploy/bootstrap.sh`. |
 | `preflight` | Check the selected running deployment; this also invokes live runtime checks. |
-| `backup` | Stop writers, capture and upload a consistent set, resume previously active services. Wrapper: `deploy/backup.sh`. |
-| `check-repository` | Verify remote repository data and apply retention/pruning rules. |
+| `backup` | Stop writers, capture and publish a verified set under `BACKUP_DIR/sets`, resume previously active services. Enterprise backup pre-process. Wrapper: `deploy/backup.sh`. |
 | `verify-audit` | Verify the selected application's audit chain. |
-| `restore SNAPSHOT_ID` | Replace database/media; requires matching `CONFIRM_RESTORE` and manifest image. Wrapper: `deploy/restore.sh`. |
-| `drill` | Restore into a separately configured isolated project. |
+| `restore SET_PATH` | Replace database/media from a set directory; requires matching `CONFIRM_RESTORE` and manifest image. Wrapper: `deploy/restore.sh`. |
+| `drill [SET_PATH]` | Restore the given (default newest local) set into a separately configured isolated project. |
 | `upgrade IMAGE@sha256:DIGEST` | Back up, migrate once, recreate, verify, and persist the selected image. Wrapper: `deploy/upgrade.sh`. |
-| `rollback` | Restore previous image and snapshot from operation state; requires `CONFIRM_RESTORE`. Wrapper: `deploy/rollback.sh`. |
+| `rollback` | Restore previous image and pre-upgrade set from operation state; requires `CONFIRM_RESTORE`. Wrapper: `deploy/rollback.sh`. |
 
 `--env-file PATH` overrides the host CLI's default file. `--allow-major-upgrade` is for the documented PostgreSQL logical restore into a new project; it does not authorize attaching an old volume to a new major image. These are side-effectful operations, not dry-run commands. Follow [recovery](../operations/backup-recovery.md) and [releases](../operations/releases.md) before running them.

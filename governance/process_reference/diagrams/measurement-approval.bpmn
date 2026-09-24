@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Record and approve indicator measurements" processRef="Process_measurement-approval" />
   </bpmn:collaboration>
   <bpmn:process id="Process_measurement-approval" isExecutable="false">
-    <bpmn:documentation>Maintain indicators and obtain independent approval of period evidence before using it for governed monitoring.</bpmn:documentation>
+    <bpmn:documentation>Record and independently approve individual indicator measurements; measurements originating in planning are governed by their monitoring period.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Measurement recorder">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -20,8 +20,8 @@
         <bpmn:flowNodeRef>Event_end</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
-    <bpmn:startEvent id="Event_start" name="Indicator measurement due">
-      <bpmn:documentation>Indicator measurement due</bpmn:documentation>
+    <bpmn:startEvent id="Event_start" name="Individual indicator measurement due">
+      <bpmn:documentation>Individual indicator measurement due</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Define indicator and record value" calledElement="Process_measurement-approval-prepare">
@@ -81,7 +81,7 @@ Record the period value and supporting evidence.</bpmn:documentation>
       <bpmndi:BPMNShape id="Event_start_di" bpmnElement="Event_start">
         <dc:Bounds x="147" y="152" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="121" y="195" width="89" height="27" />
+          <dc:Bounds x="121" y="195" width="89" height="40" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_prepare_di" bpmnElement="Activity_prepare">

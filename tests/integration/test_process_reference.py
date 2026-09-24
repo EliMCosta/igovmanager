@@ -103,7 +103,7 @@ def test_reference_coverage_and_renderable_bpmn_contract():
 def test_adoption_creates_complete_hierarchy_without_approvals(actors, unit):
     process, created = adoption(actors[0], unit)
     assert created
-    assert process.reference_version == "1.0.0"
+    assert process.reference_version == reference.catalog()["version"]
     assert process.reference_snapshot["xml"] == reference.diagram("measurement-approval")
     assert process.classification_level == "PROCESS"
     assert not process.apqc_element_id
@@ -127,6 +127,7 @@ def test_adoption_creates_complete_hierarchy_without_approvals(actors, unit):
 def test_adoption_reuses_ancestors_and_preserves_local_edits(actors, unit, monkeypatch):
     process, _ = adoption(actors[0], unit)
     frozen = deepcopy(process.reference_snapshot)
+    adopted_version = process.reference_version
     process.description = "Institutional interpretation"
     process.save()
     data = deepcopy(reference.catalog())
@@ -134,12 +135,12 @@ def test_adoption_reuses_ancestors_and_preserves_local_edits(actors, unit, monke
     monkeypatch.setattr(reference, "catalog", lambda: data)
     same, created = adoption(actors[0], unit)
     assert not created and same.description == "Institutional interpretation"
-    assert same.reference_snapshot == frozen and same.reference_version == "1.0.0"
+    assert same.reference_snapshot == frozen and same.reference_version == adopted_version
     sibling, _ = adoption(actors[0], unit, "planning-monitoring")
     assert sibling.parent_id == process.parent_id
     assert sibling.reference_version == "2.0.0"
     assert ITProcess.objects.filter(reference_key="performance").count() == 1
-    assert process.parent.reference_version == "1.0.0"
+    assert process.parent.reference_version == adopted_version
     process.reference_snapshot = {"xml": "replacement"}
     with pytest.raises(ValidationError, match="immutable"):
         process.save()

@@ -14,11 +14,9 @@ import signal
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
 
@@ -28,7 +26,10 @@ DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 
 def atomic_json(path, value):
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(value, indent=2))
+    with temporary.open("w") as stream:
+        stream.write(json.dumps(value, indent=2))
+        stream.flush()
+        os.fsync(stream.fileno())
     temporary.replace(path)
 
 
@@ -200,82 +201,13 @@ class Operations:
             time.sleep(2)
         raise RuntimeError(f"{service} did not become healthy")
 
-    def restic(self, *args, work=None):
-        if not self.env.get("RESTIC_REPOSITORY", "").startswith("s3:https://"):
-            raise ValueError("RustFS repository must use verified HTTPS")
-        image = self.env.get("RESTIC_IMAGE", "")
-        if not DIGEST.fullmatch(image):
-            raise ValueError("RESTIC_IMAGE must use an immutable digest")
-        # Avoid S3 region discovery retrying bad credentials before authentication
-        # can fail. RustFS uses us-east-1 unless the operator selects another region.
-        self.env["AWS_DEFAULT_REGION"] = self.env.get("AWS_DEFAULT_REGION") or "us-east-1"
-        container = f"govtic-restic-{self.project}-{os.urandom(6).hex()}"
-        command = [
-            "podman",
-            "run",
-            "--rm",
-            "--name",
-            container,
-            "--userns=keep-id",
-            "--network=host",
-            "--security-opt=no-new-privileges",
-            "--cap-drop=all",
-        ]
-        for key in (
-            "RESTIC_REPOSITORY",
-            "AWS_ACCESS_KEY_ID",
-            "AWS_SECRET_ACCESS_KEY",
-            "AWS_DEFAULT_REGION",
-            "AWS_SESSION_TOKEN",
-        ):
-            if self.env.get(key):
-                command += ["-e", key]
-        password = Path(self.env["RESTIC_PASSWORD_FILE"]).resolve()
-        command += [
-            "-v",
-            f"{password}:/run/secrets/restic:ro,Z",
-            "-e",
-            "RESTIC_PASSWORD_FILE=/run/secrets/restic",
-        ]
-        if work:
-            command += ["-v", f"{work}:/backup:Z"]
-        ca = self.env.get("RESTIC_CACERT")
-        if ca:
-            command += ["-v", f"{Path(ca).resolve()}:/run/secrets/ca.pem:ro,Z"]
-        command += [image, "--no-cache", "-o", "s3.retries=2", "--stuck-request-timeout", "1m"]
-        if ca:
-            command += ["--cacert", "/run/secrets/ca.pem"]
-        try:
-            return self.run([*command, *args], timeout=10800)
-        finally:
-            # Killing a Podman client does not terminate its container. Never
-            # leave an upload running after releasing the host maintenance lock.
-            self.run(["podman", "rm", "--force", "--ignore", container], timeout=30)
-
     def preflight(self, *, offline=False):
         if not DIGEST.fullmatch(self.image):
             raise ValueError("GOVTIC_IMAGE must use an immutable digest")
-        repository = self.env.get("RESTIC_REPOSITORY", "")
-        endpoint = urlsplit(repository.removeprefix("s3:"))
-        if (
-            not repository.startswith("s3:https://")
-            or not endpoint.hostname
-            or endpoint.username
-            or endpoint.password
-            or endpoint.query
-        ):
-            raise ValueError("Use a RustFS repository of the form s3:https://host/bucket")
-        for key in ("RESTIC_PASSWORD_FILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
-            if not self.env.get(key):
-                raise ValueError(f"Missing {key}")
-        key = Path(self.env["RESTIC_PASSWORD_FILE"])
-        if not key.is_file() or key.stat().st_mode & 0o077:
-            raise ValueError("Restic password file must exist and have mode 0600")
         if not self.env.get("BACKUP_CONFIG_PATHS"):
             raise ValueError("BACKUP_CONFIG_PATHS must list the external recovery configuration")
         self.run(["podman", "image", "inspect", self.image])
         self.app("manage.py", "production_check", *(["--offline"] if offline else []))
-        self.restic("snapshots", "--json")
 
     @contextlib.contextmanager
     def lock(self):
@@ -292,13 +224,12 @@ class Operations:
     def configuration(self, destination):
         paths = [self.env_file, *self.files, ROOT / "nginx", ROOT / "deploy"]
         paths += [Path(value).resolve() for value in self.env["BACKUP_CONFIG_PATHS"].split(os.pathsep)]
-        excluded = Path(self.env["RESTIC_PASSWORD_FILE"]).resolve()
         with tarfile.open(destination, "w") as archive:
             for index, path in enumerate(paths):
                 if not path.exists():
                     raise ValueError(f"Recovery configuration path is missing: {path}")
                 for item in [path] if path.is_file() else sorted(path.rglob("*")):
-                    if item.resolve() == excluded or item.is_dir():
+                    if item.is_dir():
                         continue
                     if item.is_symlink() or not item.is_file():
                         raise ValueError("Recovery configuration must contain regular files, not symlinks")
@@ -317,7 +248,8 @@ class Operations:
             and actual["Image"] != json.loads(self.run(["podman", "image", "inspect", self.image]))[0]["Id"]
         ):
             raise ValueError("Configured image does not match the installed release")
-        target = self.directory / (datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(3).hex())
+        name = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "-" + os.urandom(3).hex()
+        target = self.directory / f".partial-{name}"
         target.mkdir(mode=0o700)
         stopped = False
         try:
@@ -338,6 +270,8 @@ class Operations:
                     "postgres",
                     "pg_dump",
                     "-Fc",
+                    # Uncompressed so the enterprise backup software can deduplicate it.
+                    "-Z0",
                     "--no-owner",
                     "--no-acl",
                     "-U",
@@ -379,143 +313,126 @@ class Operations:
             }
             atomic_json(target / "MANIFEST.json", manifest)
             validate_bundle(target)
+        except BaseException:
+            shutil.rmtree(target, ignore_errors=True)
+            raise
         finally:
             if stopped and resume:
                 self.start(running)
-        tags = ["--tag", "govtic-v3"]
-        if rollback:
-            tags += ["--tag", "govtic-rollback"]
-        result = self.restic("backup", "/backup", "--host", self.project, *tags, "--json", work=target)
-        summaries = [json.loads(line) for line in result.splitlines() if line.strip()]
-        snapshot = next(row["snapshot_id"] for row in summaries if row.get("message_type") == "summary")
+        # Publish atomically: the backup software only ever sees complete sets.
+        # Rollback sets are retired by operators after release acceptance.
+        published = self.directory / ("rollback" if rollback else "sets") / name
+        published.parent.mkdir(mode=0o700, exist_ok=True)
+        target.replace(published)
+        if not rollback:
+            # Names sort chronologically; the backup software keeps history.
+            for old in sorted(published.parent.iterdir())[:-2]:
+                shutil.rmtree(old)
         atomic_json(
             self.directory / f"{self.project}-backup-status.json",
             {
                 "status": "ok",
                 "timestamp": datetime.fromisoformat(manifest["created_at"]).timestamp(),
-                "snapshot": snapshot,
+                "set": str(published),
             },
         )
-        shutil.rmtree(target)
-        self.restic(
-            "forget",
-            "--host",
-            self.project,
-            "--tag",
-            "govtic-v3",
-            "--group-by",
-            "host",
-            "--keep-daily",
-            "14",
-            "--keep-weekly",
-            "8",
-            "--keep-monthly",
-            "12",
-            "--keep-tag",
-            "govtic-rollback",
-        )
-        return snapshot
+        return str(published)
 
-    def fetch(self, snapshot, target):
-        if not re.fullmatch(r"[0-9a-f]{8,64}", snapshot):
-            raise ValueError("Supply an explicit Restic snapshot ID")
-        self.restic("restore", snapshot, "--target", "/backup", work=target)
-        bundle = target / "backup"
+    def load(self, reference):
+        bundle = Path(reference).resolve()
+        if not reference or not bundle.is_dir():
+            raise ValueError("Supply the path of a recovery set directory")
         manifest = validate_bundle(bundle)
-        # Parent temporary directory stays 0700 on the host. The bind-mounted
-        # subtree must be readable by the non-root application container UID.
+        # The bind-mounted set must be readable by the non-root application container UID.
         bundle.chmod(0o755)
         for member in bundle.iterdir():
             member.chmod(0o644)
         return bundle, manifest
 
-    def restore(self, snapshot, *, allow_major_upgrade=False):
+    def restore(self, reference, *, allow_major_upgrade=False):
         if self.env.get("CONFIRM_RESTORE") != self.project:
             raise ValueError("Set CONFIRM_RESTORE to the exact target Compose project name")
-        with tempfile.TemporaryDirectory(prefix="restore-", dir=self.directory) as temporary:
-            bundle, manifest = self.fetch(snapshot, Path(temporary))
-            if self.image != manifest["image"]:
-                raise ValueError("Set GOVTIC_IMAGE to the backup's immutable image before restoration")
-            self.run(["podman", "image", "inspect", self.image])
-            target_version = int(self.psql("SHOW server_version_num"))
-            source_major, target_major = manifest["postgres_version"] // 10000, target_version // 10000
-            if source_major != target_major and (not allow_major_upgrade or target_major < source_major):
-                raise ValueError(
-                    "Database major mismatch; use a separate target and --allow-major-upgrade for a supported forward migration"
-                )
-            if source_major != target_major and self.psql("SELECT to_regclass('public.django_migrations')"):
-                raise ValueError("A PostgreSQL major upgrade requires a fresh, separately provisioned target")
-            with (bundle / "database.dump").open("rb") as stream:
-                self.compose("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream)
+        bundle, manifest = self.load(reference)
+        if self.image != manifest["image"]:
+            raise ValueError("Set GOVTIC_IMAGE to the backup's immutable image before restoration")
+        self.run(["podman", "image", "inspect", self.image])
+        target_version = int(self.psql("SHOW server_version_num"))
+        source_major, target_major = manifest["postgres_version"] // 10000, target_version // 10000
+        if source_major != target_major and (not allow_major_upgrade or target_major < source_major):
+            raise ValueError(
+                "Database major mismatch; use a separate target and --allow-major-upgrade for a supported forward migration"
+            )
+        if source_major != target_major and self.psql("SELECT to_regclass('public.django_migrations')"):
+            raise ValueError("A PostgreSQL major upgrade requires a fresh, separately provisioned target")
+        with (bundle / "database.dump").open("rb") as stream:
+            self.compose("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream)
+        self.app(
+            "deploy/restore_media.py",
+            "--validate",
+            "/restore/private-media.tar",
+            "/app/private-media",
+            mounts=[f"{bundle}:/restore:ro,Z"],
+        )
+        # Check DB free space before destructive operations (dump compression is not a reliable size estimate).
+        required = int(manifest.get("database_bytes", (bundle / "database.dump").stat().st_size * 5))
+        free = int(
+            self.compose(
+                "exec",
+                "-T",
+                "postgres",
+                "sh",
+                "-c",
+                "df -Pk /var/lib/postgresql/data | awk 'NR==2 {printf \"%.0f\", $4 * 1024}'",
+            )
+            .decode()
+            .strip()
+        )
+        if free < required:
+            raise ValueError("Insufficient PostgreSQL volume space for restoration")
+        self.stop()
+        atomic_json(self.state, {"status": "restore_in_progress", "set": str(bundle), "image": self.image})
+        # No restart handler from this point: database and media must agree.
+        staging = (
             self.app(
                 "deploy/restore_media.py",
-                "--validate",
+                "--stage",
                 "/restore/private-media.tar",
                 "/app/private-media",
                 mounts=[f"{bundle}:/restore:ro,Z"],
             )
-            # Check DB free space before destructive operations (dump compression is not a reliable size estimate).
-            required = int(manifest.get("database_bytes", (bundle / "database.dump").stat().st_size * 5))
-            free = int(
-                self.compose(
-                    "exec",
-                    "-T",
-                    "postgres",
-                    "sh",
-                    "-c",
-                    "df -Pk /var/lib/postgresql/data | awk 'NR==2 {printf \"%.0f\", $4 * 1024}'",
-                )
-                .decode()
-                .strip()
+            .decode()
+            .strip()
+        )
+        database = self.env.get("POSTGRES_DB", "govtic")
+        owner = self.env.get("POSTGRES_USER", "govtic")
+        self.compose("exec", "-T", "postgres", "dropdb", "--if-exists", "--force", "-U", owner, database)
+        self.compose("exec", "-T", "postgres", "createdb", "-U", owner, "-O", owner, database)
+        with (bundle / "database.dump").open("rb") as stream:
+            # subprocess stdin streaming avoids retaining a database dump in memory.
+            self.restore_database(stream, owner, database)
+        self.app("deploy/restore_media.py", "--publish", staging, "/app/private-media")
+        self.app("-m", "deploy.provision_database", owner=True)
+        self.app("manage.py", "migrate", "--check")
+        self.app(
+            "manage.py",
+            "verify_audit",
+            "--expected-id",
+            str(manifest["audit"]["head_id"]),
+            "--expected-hash",
+            manifest["audit"]["head_hash"],
+        )
+        restored = json.loads(
+            self.psql(
+                "SELECT coalesce(json_agg(t ORDER BY app,name),'[]') FROM (SELECT app,name FROM django_migrations) t"
             )
-            if free < required:
-                raise ValueError("Insufficient PostgreSQL volume space for restoration")
-            self.stop()
-            atomic_json(
-                self.state, {"status": "restore_in_progress", "snapshot": snapshot, "image": self.image}
-            )
-            # No restart handler from this point: database and media must agree.
-            staging = (
-                self.app(
-                    "deploy/restore_media.py",
-                    "--stage",
-                    "/restore/private-media.tar",
-                    "/app/private-media",
-                    mounts=[f"{bundle}:/restore:ro,Z"],
-                )
-                .decode()
-                .strip()
-            )
-            database = self.env.get("POSTGRES_DB", "govtic")
-            owner = self.env.get("POSTGRES_USER", "govtic")
-            self.compose("exec", "-T", "postgres", "dropdb", "--if-exists", "--force", "-U", owner, database)
-            self.compose("exec", "-T", "postgres", "createdb", "-U", owner, "-O", owner, database)
-            with (bundle / "database.dump").open("rb") as stream:
-                # subprocess stdin streaming avoids retaining a database dump in memory.
-                self.restore_database(stream, owner, database)
-            self.app("deploy/restore_media.py", "--publish", staging, "/app/private-media")
-            self.app("-m", "deploy.provision_database", owner=True)
-            self.app("manage.py", "migrate", "--check")
-            self.app(
-                "manage.py",
-                "verify_audit",
-                "--expected-id",
-                str(manifest["audit"]["head_id"]),
-                "--expected-hash",
-                manifest["audit"]["head_hash"],
-            )
-            restored = json.loads(
-                self.psql(
-                    "SELECT coalesce(json_agg(t ORDER BY app,name),'[]') FROM (SELECT app,name FROM django_migrations) t"
-                )
-            )
-            if restored != manifest["migrations"]:
-                raise ValueError("Restored migration state does not match the backup")
-            self.app("manage.py", "collectreleaseassets", owner=False)
-            self.app("manage.py", "production_check")
-            self.clear_cache()
-            self.start(["web", "worker", "proxy"])
-            atomic_json(self.state, {"status": "restored", "snapshot": snapshot, "image": self.image})
+        )
+        if restored != manifest["migrations"]:
+            raise ValueError("Restored migration state does not match the backup")
+        self.app("manage.py", "collectreleaseassets", owner=False)
+        self.app("manage.py", "production_check")
+        self.clear_cache()
+        self.start(["web", "worker", "proxy"])
+        atomic_json(self.state, {"status": "restored", "set": str(bundle), "image": self.image})
 
     def restore_database(self, stream, owner, database):
         command = [
@@ -589,14 +506,14 @@ class Operations:
         # Keep a named local reference and a retention-exempt recovery set.
         # Operators retire older rollback points explicitly after acceptance.
         self.run(["podman", "tag", previous, f"localhost/govtic-rollback-{self.project}:previous"])
-        snapshot = self.backup(resume=False, rollback=True)
+        recovery = self.backup(resume=False, rollback=True)
         atomic_json(
             self.state,
             {
                 "status": "upgrade_in_progress",
                 "previous_image": previous,
                 "candidate_image": candidate,
-                "snapshot": snapshot,
+                "set": recovery,
             },
         )
         self.env["GOVTIC_IMAGE"] = candidate
@@ -609,14 +526,14 @@ class Operations:
         self.start(["web", "worker", "proxy"])
         atomic_json(
             self.state,
-            {"status": "upgraded", "previous_image": previous, "image": candidate, "snapshot": snapshot},
+            {"status": "upgraded", "previous_image": previous, "image": candidate, "set": recovery},
         )
         # Persist only the selected release; retain comments and unrelated settings.
         from dotenv import set_key
 
         set_key(self.env_file, "GOVTIC_IMAGE", candidate)
 
-    def drill(self):
+    def drill(self, reference=None):
         import yaml
 
         target_file = self.env.get("GOVTIC_DRILL_ENV_FILE")
@@ -648,36 +565,22 @@ class Operations:
                 binding = port.get("host_ip", "") if isinstance(port, dict) else str(port).split(":")[0]
                 if binding != "127.0.0.1":
                     raise ValueError("Drill ports must bind only to 127.0.0.1")
-        snapshots = json.loads(
-            self.restic("snapshots", "--host", self.project, "--tag", "govtic-v3", "--json")
-        )
-        if not snapshots:
-            raise ValueError("No off-host recovery snapshot")
-        latest = max(snapshots, key=lambda row: row["time"])
-        manifest = json.loads(self.restic("dump", latest["id"], "/backup/MANIFEST.json"))
+        if not reference:
+            sets = sorted((self.directory / "sets").glob("*"))
+            if not sets:
+                raise ValueError("No local recovery set")
+            reference = sets[-1]
+        manifest = validate_bundle(Path(reference))
         if time.time() - datetime.fromisoformat(manifest["created_at"]).timestamp() > 86400:
             raise ValueError("Latest recovery point exceeds the 24-hour RPO")
         target.image = manifest["image"]
         target.env["GOVTIC_IMAGE"] = target.image
         target.env["CONFIRM_RESTORE"] = target.project
-        # Restore from the source repository while keeping target DB/runtime credentials.
-        for key in (
-            "RESTIC_REPOSITORY",
-            "RESTIC_PASSWORD_FILE",
-            "RESTIC_IMAGE",
-            "RESTIC_CACERT",
-            "AWS_ACCESS_KEY_ID",
-            "AWS_SECRET_ACCESS_KEY",
-            "AWS_DEFAULT_REGION",
-            "AWS_SESSION_TOKEN",
-        ):
-            if key in self.env:
-                target.env[key] = self.env[key]
         started = time.monotonic()
         try:
             target.compose("up", "-d", "postgres")
             target.wait_healthy("postgres")
-            target.restore(latest["id"])
+            target.restore(reference)
             # Check app-level delivery and queue processing without contacting production.
             target.app("manage.py", "check")
             elapsed = time.monotonic() - started
@@ -688,7 +591,7 @@ class Operations:
                 {
                     "status": "ok",
                     "timestamp": time.time(),
-                    "snapshot": latest["id"],
+                    "set": str(reference),
                     "elapsed_seconds": elapsed,
                 },
             )
@@ -708,8 +611,6 @@ def main():
             "restore",
             "upgrade",
             "rollback",
-            "check-repository",
-            "init-repository",
             "verify-audit",
             "drill",
         ],
@@ -722,7 +623,7 @@ def main():
     try:
         with ops.lock():
             if args.action == "backup":
-                print(json.dumps({"snapshot": ops.backup()}))
+                print(json.dumps({"set": ops.backup()}))
             elif args.action == "preflight":
                 ops.preflight()
             elif args.action == "bootstrap":
@@ -735,17 +636,10 @@ def main():
                 state = json.loads(ops.state.read_text())
                 ops.image = state["previous_image"]
                 ops.env["GOVTIC_IMAGE"] = ops.image
-                ops.restore(state["snapshot"])
+                ops.restore(state["set"])
                 from dotenv import set_key
 
                 set_key(ops.env_file, "GOVTIC_IMAGE", ops.image)
-            elif args.action == "check-repository":
-                ops.restic("check", "--read-data")
-                ops.restic("prune")
-                atomic_json(
-                    ops.directory / f"{ops.project}-repository-status.json",
-                    {"status": "ok", "timestamp": time.time()},
-                )
             elif args.action == "verify-audit":
                 checkpoint = json.loads(ops.app("manage.py", "verify_audit"))
                 atomic_json(
@@ -753,13 +647,9 @@ def main():
                     {**checkpoint, "timestamp": time.time()},
                 )
             elif args.action == "drill":
-                ops.drill()
-            elif args.action == "init-repository":
-                ops.restic("init")
+                ops.drill(args.reference)
     except BaseException:
-        status_name = {"check-repository": "repository", "verify-audit": "audit"}.get(
-            args.action, args.action
-        )
+        status_name = {"verify-audit": "audit"}.get(args.action, args.action)
         atomic_json(
             ops.directory / f"{ops.project}-{status_name}-status.json",
             {"status": "failed", "timestamp": time.time()},

@@ -76,4 +76,4 @@ Use the callback schema in [release transport](../../integrations/release_transp
 
 ## Mail, telemetry, and backup services
 
-SMTP delivery uses configured TLS, credentials, and bounded timeout; the local console backend is not production delivery. OTLP requires verified HTTPS and privacy-filtered signals; configure collection and alerts using [observability](../operations/observability.md). Restic talks to external HTTPS RustFS using separate repository credentials; see [backup/recovery](../operations/backup-recovery.md). Use acceptance Mailpit/RustFS only for disposable fixtures.
+SMTP delivery uses configured TLS, credentials, and bounded timeout; the local console backend is not production delivery. OTLP requires verified HTTPS and privacy-filtered signals; configure collection and alerts using [observability](../operations/observability.md). Enterprise backup software protects local recovery sets with its own credentials; see [backup/recovery](../operations/backup-recovery.md). Use acceptance Mailpit only for disposable fixtures.

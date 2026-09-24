@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Score and consolidate inventory" processRef="Process_needs-inventory-submit" />
   </bpmn:collaboration>
   <bpmn:process id="Process_needs-inventory-submit" isExecutable="false">
-    <bpmn:documentation>Score accepted needs on the configured criteria, validate weights and justify manual ranking changes. Close and consolidate the campaign, then submit the inventory gate.</bpmn:documentation>
+    <bpmn:documentation>Close the campaign before scoring accepted needs; validate criterion weights, complete scores and justify manual ranking changes. Consolidate the closed campaign, then submit the inventory gate.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,13 +17,13 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_task_1" name="Score accepted needs on the configured criteria, validate weights and…">
-      <bpmn:documentation>Score accepted needs on the configured criteria, validate weights and justify manual ranking changes.</bpmn:documentation>
+    <bpmn:userTask id="Activity_task_1" name="Close the campaign before scoring accepted needs; validate criterion weights,…">
+      <bpmn:documentation>Close the campaign before scoring accepted needs; validate criterion weights, complete scores and justify manual ranking changes.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_task_2" name="Close and consolidate the campaign, then submit the inventory gate.">
-      <bpmn:documentation>Close and consolidate the campaign, then submit the inventory gate.</bpmn:documentation>
+    <bpmn:userTask id="Activity_task_2" name="Consolidate the closed campaign, then submit the inventory gate.">
+      <bpmn:documentation>Consolidate the closed campaign, then submit the inventory gate.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

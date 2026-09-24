@@ -8,13 +8,12 @@ Copy `.env.example` into a protected environment file, restrict it to mode 0600,
 
 Use one Podman service account on the host and install the checkout at `/opt/govtic`, or adjust the supplied unit paths. The host requires Podman, podman-compose, and the project virtual environment (`uv sync --frozen`). The account must be able to read `/etc/govtic/production.env`.
 
-Set `GOVTIC_IMAGE` and `RESTIC_IMAGE` to verified, downloaded `repository@sha256:...` references. `POSTGRES_USER`/`POSTGRES_PASSWORD` identify the database owner; distinct `POSTGRES_RUNTIME_USER`/`POSTGRES_RUNTIME_PASSWORD` are used exclusively by web/worker. Only the one-shot `maintenance` service receives owner credentials.
+Set `GOVTIC_IMAGE` to a verified, downloaded `repository@sha256:...` reference. `POSTGRES_USER`/`POSTGRES_PASSWORD` identify the database owner; distinct `POSTGRES_RUNTIME_USER`/`POSTGRES_RUNTIME_PASSWORD` are used exclusively by web/worker. Only the one-shot `maintenance` service receives owner credentials.
 
 Set `COMPOSE_PROJECT_NAME` and `COMPOSE_FILE` in that file: use `COMPOSE_FILE=compose.yml` behind a corporate HTTPS proxy, or `COMPOSE_FILE=compose.yml:compose.tls.yml` for TLS in GovTIC Nginx. Preserve any additional integration overlays required by the installation. All operations use the same project and overlays. Do not load the file with shell `source`.
 
 ```bash
 export GOVTIC_ENV_FILE=/etc/govtic/production.env
-./.venv/bin/python -m deploy.operations init-repository
 ./deploy/bootstrap.sh
 ./.venv/bin/python -m deploy.operations preflight
 ```
@@ -71,9 +70,9 @@ Start with **4 dedicated vCPUs, 8 GiB RAM, and SSD storage** for a single host r
 | CPU | 4 dedicated vCPUs with sustained capacity. |
 | Memory | 8 GiB host RAM: a 4 GiB application container budget plus room for the OS, container runtime, filesystem cache, and operational tasks. |
 | Storage | SSD; size for the database, growing audit history, uploaded files, PostgreSQL WAL, temporary files, and retained container images. Disk capacity and IOPS were not benchmarked. |
-| Backups and integrations | External backup storage; size separately for GLPI, LDAP, SMTP, and telemetry services if colocated. |
+| Backups and integrations | Local recovery sets (about two uncompressed dumps plus two media copies, plus rollback sets) protected by enterprise backup software; size separately for GLPI, LDAP, SMTP, and telemetry services if colocated. |
 
-Monitor free disk space, including WAL growth, following [PostgreSQL disk usage guidance](https://www.postgresql.org/docs/current/diskusage.html). Keep backups outside the application host and verify restores using the operations workflow.
+Monitor free disk space, including WAL growth, following [PostgreSQL disk usage guidance](https://www.postgresql.org/docs/current/diskusage.html). Keep backups outside the application host through the [enterprise backup platform](backup-recovery.md#enterprise-backup-requirements) and verify restores using the operations workflow.
 
 The tested application allocation was:
 
