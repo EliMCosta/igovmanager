@@ -3,7 +3,6 @@
 {% block title %}{{ project.code }}{% endblock %}
 {% load release_links %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_project_schedule_summary.html" %}

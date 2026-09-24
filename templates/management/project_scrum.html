@@ -35,6 +35,6 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if board_view %}<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}"><script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if board_view %}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  // Firefox/VoiceOver ignores role="alert" in initial HTML; focus ensures announcement.
+  // app.js loads without defer, right before </body>, so this still runs immediately
+  // after the flash-messages markup above it in the document has been parsed.
+  document.getElementById("flash-messages")?.focus();
+
   document.querySelectorAll("form[data-csrf-url]").forEach(form => {
     let loading = false;
     form.addEventListener("submit", async event => {

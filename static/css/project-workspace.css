@@ -89,9 +89,6 @@
 .project-column.is-drag-over { box-shadow: inset 0 0 0 2px var(--project-color); }
 .project-card.is-drop-before { box-shadow: 0 -4px 0 var(--project-color); }
 .project-card.is-drop-after { box-shadow: 0 4px 0 var(--project-color); }
-.project-move-dialog { border: 1px solid var(--gov-border); border-radius: var(--gov-radius); padding: 1.5rem; width: min(90vw, 32rem); box-shadow: 0 20px 70px #14283d40; }
-.project-move-dialog::backdrop { background: #152b4666; }
-.project-move-dialog p { color: var(--gov-muted); font-size: .875rem; }
 
 .project-timeline { background: var(--gov-surface); border: 1px solid var(--gov-border); border-radius: var(--gov-radius); overflow: hidden; box-shadow: var(--gov-shadow-sm); }
 .project-timeline .project-view-toolbar { padding: 1rem 1.2rem; margin: 0; border-bottom: 1px solid var(--gov-border); }

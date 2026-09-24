@@ -6,7 +6,6 @@
 {% load release_links %}
 {% block content %}
 {% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
-<link rel="stylesheet" href="{% static 'css/project-workspace.css' %}">
 <div class="workspace-compact-header">
 {% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

@@ -2,7 +2,6 @@
 {% load i18n static %}
 {% block title %}{% translate "Projects" %}{% endblock %}
 {% block content %}
-{% if can_view_ppm %}<link rel="stylesheet" href="{% static 'css/ppm.css' %}">{% endif %}
 <header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{% translate "Projects" %}</h1><p class="page-header-description">{% translate "Consolidated vision of execution, health and portfolio progress." %}</p></div>
   <div class="page-header-actions">{% if can_create %}{% module_link "management:project-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:project-create' %}">{% translate "New Project" %}</a>{% endmodule_link %}{% endif %}</div>

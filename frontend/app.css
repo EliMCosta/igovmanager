@@ -9,6 +9,9 @@
 @import "./tokens.css";
 @import "./components.css";
 @import "./layouts.css" layer(components);
+/* Unlayered so these keep winning the cascade, same as when linked mid-body. */
+@import "../static/css/project-workspace.css";
+@import "../static/css/ppm.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 @theme inline {

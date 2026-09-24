@@ -125,6 +125,12 @@ def test_directory_subject_cannot_rebind_a_local_privileged_alias(user_factory):
     assert rebound != local_admin
 
 
+@pytest.mark.django_db
+def test_content_security_policy_carries_no_inline_script_hash(client):
+    response = client.get("/account/login/")
+    assert "sha256-" not in response["Content-Security-Policy"]
+
+
 def test_starttls_is_applied_before_every_ldap_bind(settings):
     settings.LDAP_START_TLS = True
     connection = Mock()
