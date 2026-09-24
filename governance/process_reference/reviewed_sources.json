@@ -226,7 +226,7 @@
     "work/project_services.py#simulate_schedule": "d60a148f9096a6bd9dd959a8f5ef97a76cc030e530c9fc161f2e4082b9832732",
     "work/project_services.py#apply_schedule": "dab41a06e3c1c8954949289f76f671cd5ebc20f5bfb6e585c9f78b4fb3a1f66e",
     "work/project_services.py#create_baseline": "beab61b7c51a0070dc903f5ca6069f771ff18ba70a91d5cc8c110d1cfdd0c738",
-    "work/gantt_services.py#apply_gantt": "85e066d4e564e5b047ce30bdcd6a6fbc3dc58f291138ccc10d1d7a225e8305c5"
+    "work/gantt_services.py#apply_gantt": "da01381c8b98dc202e11a6f45a5fa784b692cb62bba143b2b5f31bf53cdc58af"
   },
   "publication": {
     "governance/services/publication.py#prepare_draft": "0c8d90f2117417106858e69567957f85a8cef607ad6124075075695a37477da9",
@@ -275,7 +275,7 @@
     "governance/services/service_management.py#ingest_observation": "104225c15fc4c04aa406d4427abab6db274d21ad1fbeb11d59e4065835de5304",
     "governance/services/service_management.py#collect_execution_evidence": "80b7aff2b48ec9d9b7ff00b2a87259af23b8aa583cc1e287673b0dad3b00942b",
     "governance/services/service_management.py#prepare_contract_review": "53438c708e41eb47a0ef7c3d62d3db149e78a0a9be4c07e845ba0970fcae9de0",
-    "governance/services/service_outcomes.py#agreement_coverage": "1b505115e85074977400b792ddf7938529cf03ec12552d8d0b78798689a1674d",
+    "governance/services/service_outcomes.py#agreement_coverage": "1f9433ba7285cb19ea7602495e6037f9273fe9bfa6e5b51d1e88623c4651cb6f",
     "governance/services/service_management.py#approve_record": "afdad28f62794912cf16ea66dd2ec90623bdca560f48f096cd9eff84d437716c",
     "governance/services/service_management.py#queue_execution_evidence": "e2ccfb48bf449f04eba9974f79992e51f62c964fd13cfe87f2613f9d3ec07e22",
     "governance/services/oversight.py#approve_measurement": "f78158c7c639762b75ebc84ebda6a6c17de0a5f181095083625764fd0934c30d"
