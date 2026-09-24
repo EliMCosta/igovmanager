@@ -117,6 +117,30 @@ def test_model_submit_notifies_independent_reviewers_and_opens_pool_task(actors,
     assert task.required_capability_id == "portfolio.processes.approve"
 
 
+def test_model_review_pool_task_visible_in_process_scope_and_claimable(actors, process, user_factory, unit):
+    from work.models import Task, TaskPoolPolicy
+    from work.permissions import can_claim_task, can_view_task, task_queryset_for_user
+
+    author, reviewer = actors
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    bpm.model_decision(author, revision, "submit", "", revision.version)
+    task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
+    outsider = user_factory(role=Role.EDITOR, unit=unit)
+    TaskPoolPolicy.objects.create(
+        unit=unit, required_capability_id=task.required_capability_id, self_claim_enabled=True, configured_by=author
+    )
+    assert can_view_task(reviewer, task)
+    assert not can_view_task(outsider, task)
+    assert task in task_queryset_for_user(reviewer)
+    assert task not in task_queryset_for_user(outsider)
+    assert can_claim_task(reviewer, task)
+    claimed = work.claim_task(actor=reviewer, task=task)
+    assert claimed.assignee_id == reviewer.pk
+    with pytest.raises(ValidationError):
+        work.assign_task(actor=reviewer, task=Task.objects.get(source_type="governance.processcycle"), assignee=reviewer)
+
+
 def test_model_approve_and_return_notify_submitter_and_close_review_task(actors, process):
     from core.models import Notification
     from work.models import Task, TaskStatus

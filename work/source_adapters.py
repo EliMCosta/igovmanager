@@ -163,3 +163,59 @@ class OperationSourceAdapter:
 register_adapter(ResponsibilitySourceAdapter("governance"))
 register_adapter(ResponsibilitySourceAdapter("compliance"))
 register_adapter(OperationSourceAdapter())
+
+
+def _grc_source_visible(source_type: str, user, pk) -> bool:
+    """Mirror each GRC module's detail-page access rule for its pending item."""
+    from compliance.permissions import scoped_findings, scoped_programs
+    from governance.services import bpm, grc_reports, planning
+    from governance.services.institutional_risks import visible_risks
+
+    rows = apps.get_model(source_type).objects.filter(pk=pk)
+    if source_type == "governance.grcreport":
+        report = rows.first()
+        return report is not None and grc_reports.can_report(user, kind=report.kind, unit_id=report.unit_id)
+    if source_type == "governance.planningexecutionauthorization":
+        item = rows.select_related("action__plan_revision__plan__cycle").first()
+        return item is not None and planning.can_view_cycle(user, item.action.plan_revision.plan.cycle)
+    scope = {
+        "governance.processcycle": lambda: {"pk__in": bpm.visible(user).values("pk")},
+        "governance.processmodelrevision": lambda: {"cycle__in": bpm.visible(user).values("pk")},
+        "compliance.controlexception": lambda: {
+            "program_control__baseline__program__in": scoped_programs(user)
+        },
+        "compliance.controltestrevision": lambda: {
+            "test__program_control__baseline__program__in": scoped_programs(user)
+        },
+        "compliance.findingdisposition": lambda: {"finding__in": scoped_findings(user).values("pk")},
+        "governance.risktreatmentreferral": lambda: {"risk__in": visible_risks(user).values("pk")},
+    }[source_type]()
+    return rows.filter(**scope).exists()
+
+
+class GrcPendingAdapter:
+    """Tasks opened by governance.services.grc_work for GRC workflow states."""
+
+    def __init__(self, source_type: str):
+        self.source_type = source_type
+
+    def can_view(self, *, user, task) -> bool:
+        return task.assignee_id == user.pk or _grc_source_visible(
+            self.source_type, user, task.source_object_id
+        )
+
+    def apply_assignment(self, *, task, assignee, actor) -> None:
+        if task.required_role_id or task.required_capability_id:
+            # Pool claims are local task state; upsert_source_task keeps the claimant.
+            return None
+        raise ValidationError(gettext("Change the responsible person in the source record."))
+
+
+def _register_grc_adapters():
+    from governance.services.grc_work import PENDING
+
+    for source_type in PENDING:
+        register_adapter(GrcPendingAdapter(source_type))
+
+
+_register_grc_adapters()

@@ -915,3 +915,10 @@ def test_responsibility_source_survives_presentation_changes(unit, user_factory,
         assign_task(actor=admin, task=task, assignee=replacement)
     change.refresh_from_db()
     assert change.owner == owner
+
+
+def test_every_grc_pending_type_has_adapter():
+    from governance.services.grc_work import PENDING
+    from work.adapters import get_adapter
+
+    assert all(get_adapter(source_type) for source_type in PENDING)

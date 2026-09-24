@@ -1219,6 +1219,19 @@ def test_request_exception_notifies_global_deciders_and_supports_withdrawal(
     assert task.assignee_id is None
     assert task.required_capability_id
     assert task.status not in TERMINAL_TASK_STATUSES
+    from work.models import TaskPoolPolicy
+    from work.permissions import can_view_task
+    from work.services import claim_task, return_task_to_pool
+
+    assert not can_view_task(decider, task)
+    TaskPoolPolicy.objects.create(
+        required_capability_id=task.required_capability_id, self_claim_enabled=True, configured_by=decider
+    )
+    assert can_view_task(decider, task)
+    task = claim_task(actor=decider, task=task)
+    assert task.assignee_id == decider.pk
+    task = return_task_to_pool(actor=decider, task=task, justification="Sem disponibilidade.")
+    assert task.assignee_id is None
 
     with pytest.raises(ValidationError, match="solicitante"):
         revoke_exception(exception, decider, reason="Não posso retirar por outra pessoa.")
