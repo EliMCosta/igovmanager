@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import tempfile
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -53,7 +54,8 @@ def seed(*, projects=100, tasks=10000, catalog=1000, history=100000, users=150):
         codes = [
             c
             for c in Capability.objects.values_list("code", flat=True)
-            if c.startswith(resources) and c.rsplit(".", 1)[-1] in {"read", "create", "update", "export"}
+            if c.startswith(resources)
+            and c.rsplit(".", 1)[-1] in {"read", "create", "update", "export", "assign", "delete", "execute"}
         ]
         role = AccessRole.objects.create(code="PERF_MANAGER", name="Performance manager")
         role.capabilities.add(*codes)
@@ -163,6 +165,7 @@ def seed(*, projects=100, tasks=10000, catalog=1000, history=100000, users=150):
                     "project_url": reverse("management:project-detail", args=[project.pk]),
                 }
             )
+        manifest["work"] = _seed_work(people, units, project_rows, role, reader, start)
         manifest["counts"] = {
             "projects": projects,
             "tasks": Task.objects.count(),
@@ -173,6 +176,191 @@ def seed(*, projects=100, tasks=10000, catalog=1000, history=100000, users=150):
         }
     manifest["audit"] = verify_chain()
     return manifest
+
+
+def _seed_work(people, units, project_rows, role, reader, start):
+    """Unit-scoped users, source/pool tasks, dependency chains, PPM groupings and Scrum."""
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from core.models import BackgroundJob, JobStatus, ModuleConfiguration, RoleAssignment
+    from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision, Service
+    from work.models import ProjectMember
+    from work.ppm_services import associate, save_group
+    from work.project_services import save_dependency
+    from work.reconciliation import reconcile_operational_tasks
+    from work.scrum_services import save_scrum
+    from work.services import create_project, create_task, transition_project, update_project
+
+    actor, today = people[0], timezone.localdate()
+    # Projects start without the planning gate (a supported install mode) so tasks can move.
+    configuration = ModuleConfiguration(pk=1, disabled_keys=["planning"])
+    configuration.full_clean()
+    configuration.save()
+    for project in project_rows:
+        project.services.add(Service.objects.filter(unit=project.unit).order_by("name").first())
+        transition_project(actor=actor, project=project, target_status="ACTIVE")
+    scoped = []
+    # Unit-scoped managers and plain participants exercise the non-global access path.
+    for i in range(10):
+        manager = get_user_model().objects.create_user(
+            username=f"perfs{i:03d}", password="GovticPerformance!2026", first_name="Scoped", last_name=str(i)
+        )
+        RoleAssignment.objects.create(user=manager, role=role, unit=units[i % 5])
+        participant = get_user_model().objects.create_user(
+            username=f"perfr{i:03d}", password="GovticPerformance!2026", first_name="Reader", last_name=str(i)
+        )
+        RoleAssignment.objects.create(user=participant, role=reader, unit=units[i % 5])
+        scoped += [manager, participant]
+    for i, person in enumerate(scoped):
+        unit = units[(i // 2) % 5]
+        own = [p for p in project_rows if p.unit_id == unit.pk][:5]
+        for project in own:
+            ProjectMember.objects.create(project=project, user=person, unit=unit, added_by=actor)
+        for n in range(10):
+            create_task(
+                actor=actor,
+                title=f"Scoped task {i:03d}-{n}",
+                assignee=person,
+                project=own[n % len(own)],
+                scheduling_mode="MANUAL",
+                start_date=start,
+                due_date=start + timedelta(days=30),
+            )
+    # Unassigned open tasks reach the per-task pool checks for non-global users.
+    for i in range(500):
+        create_task(
+            actor=actor,
+            title=f"Pool task {i:04d}",
+            required_role=role,
+            project=project_rows[i % len(project_rows)],
+            scheduling_mode="MANUAL",
+            start_date=start,
+            due_date=start + timedelta(days=30),
+        )
+    # Source-managed responsibility tasks (open and closed history) and operation alerts.
+    bodies = [
+        GovernanceBody.objects.create(
+            code=f"PERF-{i}", name=f"Body {i}", unit=unit, mandate="Fixture", chair=actor
+        )
+        for i, unit in enumerate(units)
+    ]
+    decisions, owners = [], (scoped + people)[: len(scoped) + 60]
+    started = time.perf_counter()
+    for i in range(600):
+        decisions.append(
+            GovernanceDecision.objects.create(
+                reference=f"PERF-DEC-{i:04d}",
+                title=f"Performance decision {i:04d}",
+                unit=units[i % 5],
+                decision_body=bodies[i % 5],
+                decided_on=today,
+                decision="Fixture",
+                rationale="Fixture",
+                owner=owners[i % len(owners)],
+                due_date=today + timedelta(days=30),
+                status=DecisionStatus.OPEN,
+            )
+        )
+        if i % 100 == 0:
+            print(f"decisions: {i}", flush=True)
+    for decision in decisions[::3]:
+        decision.status = DecisionStatus.IMPLEMENTED
+        decision.save()
+    source_seconds = time.perf_counter() - started
+    BackgroundJob.objects.bulk_create(
+        BackgroundJob(job_type="performance.fixture", payload={"n": i}, status=JobStatus.DEAD)
+        for i in range(20)
+    )
+    reconcile_operational_tasks()
+    # Cross-project finish-to-start chains of five projects each.
+    dependencies = 0
+    for chain in range(10):
+        previous = None
+        for step in range(5):
+            project = project_rows[(chain * 5 + step) % len(project_rows)]
+            task = create_task(
+                actor=actor,
+                title=f"Chain {chain}-{step}",
+                required_role=role,
+                project=project,
+                scheduling_mode="MANUAL",
+                start_date=start + timedelta(days=35 * step),
+                due_date=start + timedelta(days=35 * step + 30),
+            )
+            if previous:
+                save_dependency(actor=actor, predecessor=previous, successor=task)
+                dependencies += 1
+            previous = task
+    # Programs of five projects, grouped into two portfolios.
+    period = {"planned_start": start, "planned_end": start + timedelta(days=365)}
+    portfolios = [
+        save_group(
+            actor=actor,
+            kind="portfolio",
+            values={
+                "code": f"PERF-PF-{i}",
+                "title": f"Performance portfolio {i}",
+                "description": "Fixture",
+                "objective": "Fixture",
+                "manager": actor,
+                **period,
+            },
+        )
+        for i in range(2)
+    ]
+    for i in range(10):
+        unit = units[i % 5]
+        program = save_group(
+            actor=actor,
+            kind="program",
+            values={
+                "code": f"PERF-PG-{i}",
+                "title": f"Performance program {i}",
+                "description": "Fixture",
+                "objective": "Fixture",
+                "unit": unit,
+                "manager": actor,
+                **period,
+            },
+        )
+        associate(actor=actor, parent=portfolios[i % 2], child=program)
+        for project in [p for p in project_rows if p.unit_id == unit.pk][i // 5 * 5 : i // 5 * 5 + 5]:
+            associate(actor=actor, parent=program, child=project)
+    # Scrum projects with a backlog and consecutive sprints.
+    for i in range(5):
+        project = create_project(
+            actor=actor,
+            manager=actor,
+            unit=units[i],
+            code=f"PERF-SCRUM-{i}",
+            title=f"Performance scrum {i}",
+            description="Reproducible performance fixture",
+            planned_start=today,
+            planned_end=today + timedelta(days=365),
+        )
+        project = update_project(
+            actor=actor, project=project, approach="SCRUM", manager_role="SCRUM_MASTER", scrum_enabled=True
+        )
+        for n in range(40):
+            save_scrum(actor=actor, project=project, kind="backlog", values={"title": f"Item {n}"})
+        for n in range(3):
+            save_scrum(
+                actor=actor,
+                project=project,
+                kind="sprints",
+                values={
+                    "title": f"Sprint {n}",
+                    "goal": "Fixture",
+                    "start_date": today + timedelta(days=14 * n),
+                    "end_date": today + timedelta(days=14 * n + 13),
+                },
+            )
+    return {
+        "scoped_users": [u.username for u in scoped],
+        "dependencies": dependencies,
+        "source_save_seconds": round(source_seconds, 1),
+    }
 
 
 if __name__ == "__main__":
