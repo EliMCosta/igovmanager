@@ -213,14 +213,21 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
         raise ValidationError(gettext("External tasks may only be predecessors."))
     if not all((predecessor.start_date, predecessor.due_date, successor.start_date, successor.due_date)):
         raise ValidationError(gettext("Both tasks need full dates."))
+    if dependencies is None:
+        # Walk forward from the successor one level per query instead of loading every edge.
+        edges = TaskDependency.objects.exclude(pk=dependency.pk)
+        frontier, visited = {successor.pk}, set()
+        while frontier:
+            if predecessor.pk in frontier:
+                raise ValidationError(gettext("Dependency would create a cycle."))
+            visited |= frontier
+            successors = edges.filter(predecessor_id__in=frontier).values_list("successor_id", flat=True)
+            frontier = set(successors) - visited
+        return
     graph = defaultdict(list)
-    edges = (
-        TaskDependency.objects.exclude(pk=dependency.pk).values_list("predecessor_id", "successor_id")
-        if dependencies is None
-        else [(dep.predecessor_id, dep.successor_id) for dep in dependencies if dep.pk != dependency.pk]
-    )
-    for left, right in edges:
-        graph[left].append(right)
+    for dep in dependencies:
+        if dep.pk != dependency.pk:
+            graph[dep.predecessor_id].append(dep.successor_id)
     pending, visited = [successor.pk], set()
     while pending:
         node = pending.pop()
@@ -614,19 +621,24 @@ def fingerprint(snapshot):
     return sha256(json.dumps(canonical(snapshot), sort_keys=True).encode()).hexdigest()
 
 
+def connected_project_ids(project_ids):
+    """Projects linked to these through task dependencies, loaded one level per query."""
+    ids = frontier = set(project_ids)
+    while frontier:
+        # Two index lookups per level; an OR across both endpoints scans every task.
+        tasks = Task.objects.filter(project_id__in=frontier).values("pk")
+        forward = TaskDependency.objects.filter(predecessor_id__in=tasks)
+        backward = TaskDependency.objects.filter(successor_id__in=tasks)
+        neighbors = forward.values_list("successor__project_id", flat=True).union(
+            backward.values_list("predecessor__project_id", flat=True)
+        )
+        frontier = {pk for pk in neighbors if pk} - ids
+        ids = ids | frontier
+    return ids
+
+
 def connected_projects(project):
-    edges = defaultdict(set)
-    for predecessor, successor in TaskDependency.objects.values_list(
-        "predecessor__project_id", "successor__project_id"
-    ):
-        edges[predecessor].add(successor)
-        edges[successor].add(predecessor)
-    ids, pending = {project.pk}, deque([project.pk])
-    while pending:
-        for neighbor in edges[pending.popleft()] - ids:
-            ids.add(neighbor)
-            pending.append(neighbor)
-    return list(Project.objects.filter(pk__in=ids).order_by("pk"))
+    return list(Project.objects.filter(pk__in=connected_project_ids({project.pk})).order_by("pk"))
 
 
 def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=None):

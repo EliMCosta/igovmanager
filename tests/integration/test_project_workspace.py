@@ -334,6 +334,33 @@ def test_dependency_cycle_date_validation_and_execution_guard(project_setup):
         transition_task(actor=actor, task=b, action="done")
 
 
+def test_dependency_component_and_cross_project_cycle(project_setup):
+    from work.project_services import connected_project_ids
+
+    actor, project = project_setup
+    others = [
+        create_project(
+            actor=actor,
+            manager=actor,
+            code=f"LINK-{index}",
+            title=f"Linked {index}",
+            description="Test",
+            planned_start=project.planned_start,
+            planned_end=project.planned_end,
+        )
+        for index in range(3)
+    ]
+    a, b, c = task_for(actor, project, "A"), task_for(actor, others[0], "B"), task_for(actor, others[1], "C")
+    save_dependency(actor=actor, predecessor=a, successor=b)
+    save_dependency(actor=actor, predecessor=b, successor=c)
+    lone = [task_for(actor, others[2], title) for title in "XY"]
+    save_dependency(actor=actor, predecessor=lone[0], successor=lone[1])
+    assert connected_project_ids({project.pk}) == {project.pk, others[0].pk, others[1].pk}
+    assert connected_project_ids({others[2].pk}) == {others[2].pk}
+    with pytest.raises(ValidationError, match="ciclo"):
+        save_dependency(actor=actor, predecessor=c, successor=a)
+
+
 def test_dependency_respects_actual_completion_and_business_calendar(project_setup):
     actor, project = project_setup
     friday = date(2026, 9, 4)

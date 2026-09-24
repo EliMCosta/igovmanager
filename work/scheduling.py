@@ -105,7 +105,7 @@ def review_mutation(
     from .project_services import (
         ProjectConflict,
         calculate_schedule,
-        connected_projects,
+        connected_project_ids,
         fingerprint,
         require_manager,
         schedule_snapshot,
@@ -113,9 +113,9 @@ def review_mutation(
 
     if _applying.get():
         return None
-    project_ids = {p.pk for p in connected_projects(project)}
-    if dependency:
-        project_ids.update(p.pk for p in connected_projects(dependency.predecessor.project))
+    project_ids = connected_project_ids(
+        {project.pk, dependency.predecessor.project_id} if dependency else {project.pk}
+    )
     projects = list(Project.objects.filter(pk__in=project_ids).order_by("pk"))
     for item in projects:
         closed = item.status in {"COMPLETED", "CANCELLED"}
@@ -289,8 +289,8 @@ def mark_schedule_dirty(task):
         and not task.outgoing_dependencies.exists()
     ):
         return
-    from .project_services import connected_projects
+    from .project_services import connected_project_ids
 
-    Project.objects.filter(pk__in=[p.pk for p in connected_projects(task.project)]).update(
+    Project.objects.filter(pk__in=connected_project_ids({task.project_id})).update(
         schedule_needs_recalculation=True
     )
