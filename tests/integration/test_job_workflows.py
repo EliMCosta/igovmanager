@@ -110,6 +110,30 @@ def test_worker_persists_failure_and_retries_successfully(monkeypatch):
     assert job.attempts == 2
 
 
+def test_release_scheduling_failure_keeps_daily_jobs_and_worker_running(monkeypatch):
+    from core.management.commands.runworker import Command
+
+    handler = Mock(return_value={})
+    monkeypatch.setattr(
+        "governance.services.releases.schedule_releases", Mock(side_effect=RuntimeError("bug"))
+    )
+    monkeypatch.setattr("core.management.commands.runworker.load_handlers", lambda: None)
+    monkeypatch.setattr("core.management.commands.runworker.handlers", {"review.retry": handler})
+    job, _ = BackgroundJob.enqueue("review.retry", {"id": 1}, priority=1)
+    Command().handle(once=True)
+    assert BackgroundJob.objects.filter(job_type="work.reconcile").exists()
+    job.refresh_from_db()
+    assert job.status == JobStatus.SUCCEEDED
+
+    monkeypatch.setattr(
+        "core.management.commands.runworker.schedule_periodic_jobs", Mock(side_effect=RuntimeError("bug"))
+    )
+    job, _ = BackgroundJob.enqueue("review.retry", {"id": 2}, priority=1)
+    Command().handle(once=True)
+    job.refresh_from_db()
+    assert job.status == JobStatus.SUCCEEDED
+
+
 def test_worker_survives_database_failure_while_recording_handler_error(monkeypatch):
     from django.db import OperationalError
 

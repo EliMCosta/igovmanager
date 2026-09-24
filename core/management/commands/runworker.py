@@ -67,14 +67,22 @@ class Command(BaseCommand):
             heartbeat.set(time.time())
             try:
                 if time.monotonic() - last_schedule >= 60:
-                    schedule_periodic_jobs()
-                    BackgroundJob.recover_stale()
-                    for state in ("PENDING", "RUNNING", "RETRY", "DEAD", "SUCCEEDED"):
-                        queue.set(BackgroundJob.objects.filter(status=state).count(), {"job.state": state})
-                    oldest = BackgroundJob.objects.filter(
-                        status__in=["PENDING", "RETRY"], run_at__lte=timezone.now()
-                    ).aggregate(oldest=Min("run_at"))["oldest"]
-                    age.set(max(0, (timezone.now() - oldest).total_seconds()) if oldest else 0)
+                    try:
+                        schedule_periodic_jobs()
+                        BackgroundJob.recover_stale()
+                        for state in ("PENDING", "RUNNING", "RETRY", "DEAD", "SUCCEEDED"):
+                            queue.set(
+                                BackgroundJob.objects.filter(status=state).count(), {"job.state": state}
+                            )
+                        oldest = BackgroundJob.objects.filter(
+                            status__in=["PENDING", "RETRY"], run_at__lte=timezone.now()
+                        ).aggregate(oldest=Min("run_at"))["oldest"]
+                        age.set(max(0, (timezone.now() - oldest).total_seconds()) if oldest else 0)
+                    except DatabaseError:
+                        raise
+                    except Exception:
+                        # A scheduling bug must not stop queued jobs or restart-loop the worker.
+                        logger.exception("Periodic scheduling failed; retrying in a minute.")
                     last_schedule = time.monotonic()
                 job = BackgroundJob.claim(worker_id)
             except DatabaseError:

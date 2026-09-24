@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.db import connection, transaction
 from django.utils import timezone
 
 from core.models import BackgroundJob
+
+logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
@@ -17,7 +20,12 @@ def schedule_periodic_jobs() -> int:
                 return 0
     from governance.services.releases import schedule_releases
 
-    schedule_releases()
+    try:
+        with transaction.atomic():
+            schedule_releases()
+    except Exception:
+        # Release scheduling must not block the other daily jobs.
+        logger.exception("Release scheduling failed.")
     today = timezone.localdate().isoformat()
     created = 0
     _, was_created = BackgroundJob.enqueue(
