@@ -76,7 +76,11 @@ def _catalog():
                 ),
                 "exports": (
                     ("exports-contracts", gettext_lazy("Contracts"), item.url_name),
-                    ("compliance-reports", gettext_lazy("Compliance"), LOCAL_ITEMS["compliance-reports"].url_name),
+                    (
+                        "compliance-reports",
+                        gettext_lazy("Compliance"),
+                        LOCAL_ITEMS["compliance-reports"].url_name,
+                    ),
                 ),
             }.get(item.key, ())
             for key, child_label, url_name in children:

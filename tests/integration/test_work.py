@@ -59,7 +59,9 @@ def test_builtin_roles_enable_work_and_products_out_of_the_box(unit, user_factor
         assert has_action_capability(project_manager, capability, "create", unit_id=unit_id)
     assert has_action_capability(project_manager, CapabilityCode.TASKS_MANAGE, "reassign", unit_id=unit_id)
     assert has_capability(project_manager, CapabilityCode.PRODUCTS_MANAGE, unit_id=unit_id)
-    assert not has_action_capability(project_manager, CapabilityCode.PRODUCTS_MANAGE, "create", unit_id=unit_id)
+    assert not has_action_capability(
+        project_manager, CapabilityCode.PRODUCTS_MANAGE, "create", unit_id=unit_id
+    )
     assert has_action_capability(architect, CapabilityCode.PRODUCTS_MANAGE, "create", unit_id=unit_id)
     assert has_capability(viewer, CapabilityCode.PRODUCTS_MANAGE, unit_id=unit_id)
 

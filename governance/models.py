@@ -121,7 +121,9 @@ def validate_catalogue_unit_change(item) -> None:
     node = TopologyNode.objects.filter(**{node_field: item}).first()
     if (
         node
-        and ChangePolicy.objects.filter(allowed_nodes=node, approved_at__isnull=False, revoked_at__isnull=True)
+        and ChangePolicy.objects.filter(
+            allowed_nodes=node, approved_at__isnull=False, revoked_at__isnull=True
+        )
         .exclude(unit_id=item.unit_id)
         .exists()
     ):
