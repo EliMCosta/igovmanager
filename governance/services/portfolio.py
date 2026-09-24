@@ -1,6 +1,99 @@
 from uuid import UUID
 
-from governance.models import Application, ConfigurationItem, Product, Service
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+from governance.models import Application, ConfigurationItem, Lifecycle, Product, Service
+
+LIFECYCLE_TRANSITIONS = {
+    Lifecycle.PLANNED: (Lifecycle.ACTIVE, Lifecycle.RETIRED),
+    Lifecycle.ACTIVE: (Lifecycle.SUSPENDED, Lifecycle.RETIRING, Lifecycle.RETIRED),
+    Lifecycle.SUSPENDED: (Lifecycle.ACTIVE, Lifecycle.RETIRING),
+    Lifecycle.RETIRING: (Lifecycle.ACTIVE, Lifecycle.RETIRED),
+    Lifecycle.RETIRED: (Lifecycle.PLANNED,),
+}
+LIFECYCLE_CAPABILITIES = {
+    Service: CapabilityCode.SERVICES_MANAGE,
+    Product: CapabilityCode.PRODUCTS_MANAGE,
+    Application: CapabilityCode.APPLICATIONS_MANAGE,
+    ConfigurationItem: CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
+}
+
+
+def lifecycle_reason_required(current, target) -> bool:
+    return target in {Lifecycle.SUSPENDED, Lifecycle.RETIRING, Lifecycle.RETIRED} or (
+        current == Lifecycle.RETIRED
+    )
+
+
+def retirement_blockers(item) -> list[str]:
+    """Records that still depend on a catalogue item and must end before it retires."""
+    from governance.models import Publication, TopologyEdge
+    from work.models import TERMINAL_PROJECT_STATUSES
+
+    blockers = []
+    projects = getattr(item, "projects", None)
+    if projects is not None and projects.exclude(status__in=TERMINAL_PROJECT_STATUSES).exists():
+        blockers.append(gettext("projects in progress"))
+    node = getattr(item, "topology_node", None)
+    if node and TopologyEdge.objects.filter(target=node, source__active=True).exclude(source=node).exists():
+        blockers.append(gettext("active items that depend on it in the topology"))
+    if isinstance(item, Service):
+        from integrations.operational_models import OperationalRule
+
+        if item.agreements.filter(approved_at__isnull=False, valid_until__gte=timezone.localdate()).exists():
+            blockers.append(gettext("service agreements in force"))
+        if OperationalRule.objects.filter(service=item, enabled=True).exists():
+            blockers.append(gettext("enabled operational rules"))
+        if item.serviceimprovement_set.exclude(effective=True).exists():
+            blockers.append(gettext("open service improvements"))
+        if Publication.objects.filter(
+            resource_type="SERVICE", resource_id=str(item.pk), state="PUBLISHED"
+        ).exists():
+            blockers.append(gettext("a published catalog page (withdraw the publication first)"))
+    return blockers
+
+
+def allowed_lifecycle_targets(item) -> list[tuple[str, str, bool]]:
+    """(value, label, reason required) for each transition offered from the current stage."""
+    labels = dict(Lifecycle.choices)
+    return [
+        (target, labels[target], lifecycle_reason_required(item.lifecycle, target))
+        for target in LIFECYCLE_TRANSITIONS.get(item.lifecycle, ())
+    ]
+
+
+@transaction.atomic
+def transition_lifecycle(item, actor, target: str, *, reason: str = ""):
+    from governance.services.review_support import record_transition
+
+    model = type(item)
+    item = model.objects.select_for_update(of=("self",)).get(pk=item.pk)
+    if not has_action_capability(actor, LIFECYCLE_CAPABILITIES[model], "update", unit_id=str(item.unit_id)):
+        raise PermissionDenied(gettext("The record is beyond your scope of unity."))
+    if target not in LIFECYCLE_TRANSITIONS.get(item.lifecycle, ()):
+        raise ValidationError(
+            gettext("{value0} cannot move to {value1}.").format(
+                value0=item.get_lifecycle_display(), value1=dict(Lifecycle.choices).get(target, target)
+            )
+        )
+    reason = (reason or "").strip()
+    if lifecycle_reason_required(item.lifecycle, target) and not reason:
+        raise ValidationError(gettext("Report the reason for the lifecycle change."))
+    if target == Lifecycle.RETIRED and (blockers := retirement_blockers(item)):
+        raise ValidationError(
+            gettext("Resolve before retiring: {value0}.").format(value0=", ".join(blockers))
+        )
+    previous = item.lifecycle
+    item.lifecycle = target
+    item.save(update_fields=["lifecycle", "updated_at"])
+    record_transition(item, actor, "LIFECYCLE", metadata={"from": previous, "to": target, "reason": reason})
+    return item
 
 
 def resolve_portfolio_record(object_type, object_id):
@@ -32,3 +125,34 @@ def preserve_hidden_portfolio_links(instance, values, querysets):
         if name in values and name in querysets:
             hidden = getattr(instance, name).exclude(pk__in=querysets[name].values("pk"))
             values[name] = [*values[name], *hidden]
+
+
+CATALOGUE_LINK_FIELDS = (
+    "product",
+    "products",
+    "service",
+    "services",
+    "application",
+    "applications",
+    "configuration_item",
+    "configuration_items",
+    "process",
+    "processes",
+)
+
+
+def hide_retired_choices(form, names=CATALOGUE_LINK_FIELDS):
+    """Stop offering retired catalogue items while keeping the ones a record already links."""
+    for name in names:
+        if name not in form.fields or "lifecycle" not in {
+            f.name for f in form.fields[name].queryset.model._meta.fields
+        }:
+            continue
+        initial = form.initial.get(name, form.fields[name].initial) or []
+        current = [
+            getattr(value, "pk", value)
+            for value in (initial if isinstance(initial, (list, tuple, set)) else [initial])
+        ]
+        form.fields[name].queryset = form.fields[name].queryset.filter(
+            ~Q(lifecycle=Lifecycle.RETIRED) | Q(pk__in=current)
+        )

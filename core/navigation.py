@@ -1102,6 +1102,14 @@ for _item, _route_prefix, _singular, _source in (
         label_source="title",
     )
 
+for _item, _route_prefix in (
+    ("services", "service"),
+    ("products", "product"),
+    ("applications", "application"),
+    ("configuration-items", "configuration-item"),
+):
+    _route("management", f"{_route_prefix}-lifecycle", _item)
+
 _contract_parent = BreadcrumbSpec(
     gettext_lazy("Contract"),
     "management:contract-detail",

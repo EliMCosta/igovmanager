@@ -49,6 +49,7 @@ from governance.models import (
 )
 from governance.services.contracts import scoped_suppliers
 from governance.services.objectives import objective_catalog
+from governance.services.portfolio import allowed_lifecycle_targets, hide_retired_choices
 from governance.services.topology import (
     impacted_it_processes,
     process_services,
@@ -182,6 +183,11 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
         {
             **catalog_context,
             "service": service,
+            "can_edit": has_action_capability(
+                request.user, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(service.unit_id)
+            ),
+            "lifecycle_targets": allowed_lifecycle_targets(service),
+            "lifecycle_url": reverse("management:service-lifecycle", args=[service.pk]),
             "processes": processes,
             "supporting_products": scope_queryset(
                 Product.objects.filter(
@@ -240,6 +246,7 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
         CapabilityCode.PROCESSES_MANAGE,
         action="update" if instance else "create",
     )
+    hide_retired_choices(form, ("services", "parent"))
     return form
 
 

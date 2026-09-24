@@ -364,6 +364,9 @@ class ProgramControlForm(ComplianceStyledForm):
             self.fields["services"].queryset = self.fields["services"].queryset.filter(unit_id=unit_id)
             self.fields["processes"].queryset = self.fields["processes"].queryset.filter(unit_id=unit_id)
             self.fields["contracts"].queryset = self.fields["contracts"].queryset.filter(unit_id=unit_id)
+        from governance.services.portfolio import hide_retired_choices
+
+        hide_retired_choices(self)
 
 
 class BaselineDefaultsForm(forms.Form):

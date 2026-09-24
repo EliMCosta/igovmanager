@@ -1183,6 +1183,9 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
     ):
         form.fields[field].queryset = _scoped(model.objects.filter(unit__in=allowed_units), request)
     form.fields["processes"].queryset = ITProcess.objects.filter(unit__in=allowed_units)
+    from governance.services.portfolio import hide_retired_choices
+
+    hide_retired_choices(form)
     form.fields["contracts"].queryset = Contract.objects.filter(unit__in=allowed_units)
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)

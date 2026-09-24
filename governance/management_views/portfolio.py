@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.http import require_POST
 
 from core.list_filters import list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode
@@ -16,9 +18,11 @@ from governance.models import (
     ConfigurationItem,
     Lifecycle,
     Product,
+    Service,
     TopologyEdge,
     TopologyReachability,
 )
+from governance.services.portfolio import allowed_lifecycle_targets, transition_lifecycle
 from governance.services.topology import scoped_topology_nodes
 
 CATALOGS = {
@@ -122,6 +126,8 @@ def portfolio_detail(request, pk, *, kind):
         "edges": edges,
         "edit_url": reverse(f"management:{kind}-edit", args=[pk]),
         "can_edit": has_action_capability(request.user, capability, "update", unit_id=str(record.unit_id)),
+        "lifecycle_targets": allowed_lifecycle_targets(record),
+        "lifecycle_url": reverse(f"management:{kind}-lifecycle", args=[pk]),
         "indicators": scope_queryset(record.indicators.all(), request.user),
         "plans": scope_queryset(record.continuity_plans.all(), request.user),
     }
@@ -173,3 +179,18 @@ def portfolio_form(request, pk=None, *, kind):
             else reverse(f"management:{kind}-list"),
         },
     )
+
+
+@login_required
+@require_POST
+def catalog_lifecycle(request, pk, *, kind):
+    model = Service if kind == "service" else CATALOGS[kind][0]
+    item = get_object_or_404(scope_queryset(model.objects.all(), request.user), pk=pk)
+    try:
+        transition_lifecycle(
+            item, request.user, request.POST.get("target", ""), reason=request.POST.get("reason", "")
+        )
+        messages.success(request, gettext("Lifecycle updated."))
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    return redirect(f"management:{kind}-detail", pk=pk)

@@ -73,6 +73,7 @@ from governance.models import (
     InstitutionalPage,
     InstitutionalTheme,
     ITProcess,
+    Lifecycle,
     MeasurementState,
     PerformanceIndicator,
     PlanningAction,
@@ -328,6 +329,7 @@ ACTION_PERMISSION_NAMES = {
     "add_mitigation": "create",
     "submit": "update",
     "retire": "update",
+    "lifecycle": "update",
     "cancel": "delete",
     "replan": "update",
     "reassess": "update",
@@ -581,13 +583,39 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
-class ServiceViewSet(ScopedModelViewSet):
+class LifecycleActionMixin:
+    @extend_schema(
+        request=inline_serializer(
+            "LifecycleTransition",
+            {
+                "target": serializers.ChoiceField(Lifecycle.choices),
+                "reason": serializers.CharField(required=False),
+            },
+        )
+    )
+    @decorators.action(detail=True, methods=["post"])
+    def lifecycle(self, request, pk=None):
+        from governance.services.portfolio import transition_lifecycle
+
+        try:
+            item = transition_lifecycle(
+                self.get_object(),
+                request.user,
+                str(request.data.get("target", "")),
+                reason=str(request.data.get("reason", "")),
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return response.Response(self.get_serializer(item).data)
+
+
+class ServiceViewSet(LifecycleActionMixin, ScopedModelViewSet):
     queryset = Service.objects.select_related("unit", "owner")
     serializer_class = ServiceSerializer
     write_roles = (CapabilityCode.SERVICES_MANAGE,)
 
 
-class ProductViewSet(ScopedModelViewSet):
+class ProductViewSet(LifecycleActionMixin, ScopedModelViewSet):
     from governance.models import Product
     from governance.serializers import ProductSerializer
 
@@ -596,7 +624,7 @@ class ProductViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.PRODUCTS_MANAGE,)
 
 
-class ApplicationViewSet(ScopedModelViewSet):
+class ApplicationViewSet(LifecycleActionMixin, ScopedModelViewSet):
     from governance.models import Application
     from governance.serializers import ApplicationSerializer
 
@@ -605,7 +633,7 @@ class ApplicationViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.APPLICATIONS_MANAGE,)
 
 
-class ConfigurationItemViewSet(ScopedModelViewSet):
+class ConfigurationItemViewSet(LifecycleActionMixin, ScopedModelViewSet):
     from governance.models import ConfigurationItem
     from governance.serializers import ConfigurationItemSerializer
 

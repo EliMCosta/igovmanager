@@ -51,6 +51,7 @@ from governance.models import (
     InstitutionalObjectiveVersion,
     InstitutionalTheme,
     ITProcess,
+    Lifecycle,
     PerformanceIndicator,
     PlanningAction,
     PlanningActionUpdate,
@@ -611,14 +612,24 @@ class ScopedProcessesRepresentationMixin:
         return data
 
 
-class ServiceSerializer(CatalogueVersionsMixin, ValidatedModelSerializer):
+class LifecycleFieldMixin:
+    def validate_lifecycle(self, value):
+        if self.instance is not None:
+            if value != self.instance.lifecycle:
+                raise serializers.ValidationError(gettext("Use the lifecycle action to change the stage."))
+        elif value not in {Lifecycle.PLANNED, Lifecycle.ACTIVE}:
+            raise serializers.ValidationError(gettext("New records start as planned or active."))
+        return value
+
+
+class ServiceSerializer(LifecycleFieldMixin, CatalogueVersionsMixin, ValidatedModelSerializer):
     class Meta:
         model = Service
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at", "slug"]
 
 
-class ProductSerializer(CatalogueVersionsMixin, ValidatedModelSerializer):
+class ProductSerializer(LifecycleFieldMixin, CatalogueVersionsMixin, ValidatedModelSerializer):
     class Meta:
         model = Product
         fields = "__all__"

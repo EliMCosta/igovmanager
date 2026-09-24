@@ -59,6 +59,7 @@ from governance.models import (
     InstitutionalPage,
     InstitutionalTheme,
     ITProcess,
+    Lifecycle,
     PerformanceIndicator,
     PlanningActionUpdate,
     PlanningArtifactKind,
@@ -823,6 +824,15 @@ class ServiceForm(StyledModelForm):
         )
         self.fields["unit"].label = gettext("Unit")
         self.fields["owner"].label = gettext("Owner")
+        if not self.instance._state.adding:
+            # Stage changes go through transition_lifecycle, which checks reasons and dependents.
+            del self.fields["lifecycle"]
+        else:
+            self.fields["lifecycle"].choices = [
+                choice
+                for choice in self.fields["lifecycle"].choices
+                if choice[0] in {Lifecycle.PLANNED, Lifecycle.ACTIVE}
+            ]
 
     class Meta:
         model = Service

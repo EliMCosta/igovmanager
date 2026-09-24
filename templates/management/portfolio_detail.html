@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{{ record.name }}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><span class="eyebrow text-primary">{{ title }}</span><h1>{{ record.name }}</h1><p>{{ record.unit }}</p></div>{% if can_edit %}<a class="ui-button ui-button-secondary" href="{{ edit_url }}">{% translate "Edit" %}</a>{% endif %}</div>
+<div class="content-heading"><div><span class="eyebrow text-primary">{{ title }}</span><h1>{{ record.name }}</h1><p>{{ record.unit }}</p></div>{% if can_edit %}<div class="flex gap-2">{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url %}<a class="ui-button ui-button-secondary" href="{{ edit_url }}">{% translate "Edit" %}</a></div>{% endif %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 {% include "management/_catalog_availability.html" %}

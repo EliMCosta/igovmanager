@@ -1330,3 +1330,18 @@ urlpatterns += [
     path("acquisition-items/new/", acquisitions.item_edit, name="acquisition-item-edit"),
     path("acquisition-items/<uuid:pk>/edit/", acquisitions.item_edit, name="acquisition-item-edit"),
 ]
+
+urlpatterns += [
+    path(
+        f"portfolio/{segment}/<uuid:pk>/lifecycle/",
+        portfolio.catalog_lifecycle,
+        {"kind": kind},
+        name=f"{kind}-lifecycle",
+    )
+    for kind, segment in (
+        ("service", "services"),
+        ("product", "products"),
+        ("application", "applications"),
+        ("configuration-item", "configuration-items"),
+    )
+]

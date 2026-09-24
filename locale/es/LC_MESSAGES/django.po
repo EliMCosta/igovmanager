@@ -32034,3 +32034,60 @@ msgstr "Antes de iniciar el proyecto"
 
 msgid "Link the project to a planning action in its execution window, from the planning cycle."
 msgstr "Vincule el proyecto a una acción de planificación dentro de su ventana de ejecución, desde el ciclo de planificación."
+
+msgid "Change the responsible person in the source record."
+msgstr "Cambie el responsable en el registro de origen."
+
+msgid "projects in progress"
+msgstr "proyectos en curso"
+
+msgid "active items that depend on it in the topology"
+msgstr "elementos activos que dependen de él en la topología"
+
+msgid "service agreements in force"
+msgstr "acuerdos de servicio vigentes"
+
+msgid "enabled operational rules"
+msgstr "reglas operativas habilitadas"
+
+msgid "open service improvements"
+msgstr "mejoras de servicio abiertas"
+
+msgid "a published catalog page (withdraw the publication first)"
+msgstr "una página publicada en el catálogo (retire la publicación primero)"
+
+msgid "{value0} cannot move to {value1}."
+msgstr "{value0} no puede pasar a {value1}."
+
+msgid "Report the reason for the lifecycle change."
+msgstr "Indique el motivo del cambio de ciclo de vida."
+
+msgid "Resolve before retiring: {value0}."
+msgstr "Resuelva antes de retirar: {value0}."
+
+msgid "Use the lifecycle action to change the stage."
+msgstr "Use la acción de ciclo de vida para cambiar la etapa."
+
+msgid "New records start as planned or active."
+msgstr "Los nuevos registros comienzan como planificados o activos."
+
+msgid "Lifecycle updated."
+msgstr "Ciclo de vida actualizado."
+
+msgid "Only active services can be published."
+msgstr "Solo se pueden publicar servicios activos."
+
+msgid "Change lifecycle"
+msgstr "Cambiar ciclo de vida"
+
+msgid "New stage"
+msgstr "Nueva etapa"
+
+msgid "reason required"
+msgstr "motivo obligatorio"
+
+msgid "Retiring requires ending agreements, rules, improvements, projects and dependencies that still rely on this item."
+msgstr "Retirar exige cerrar acuerdos, reglas, mejoras, proyectos y dependencias que aún dependen de este elemento."
+
+msgid "Confirm change"
+msgstr "Confirmar cambio"

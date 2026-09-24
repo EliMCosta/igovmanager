@@ -292,3 +292,110 @@ def test_historical_technical_publication_stays_readable_but_cannot_be_resubmitt
     assert publication_unit_ids([publication])[publication.pk] == str(unit.pk)
     with pytest.raises(ValidationError, match="internos"):
         _validate_portfolio_publication(publication)
+
+
+def test_lifecycle_transitions_follow_matrix_require_reasons_and_are_audited(unit, user_factory):
+    from governance.services.portfolio import transition_lifecycle
+
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.products")
+    record = product(unit, actor)
+    assert record.lifecycle == "PLANNED"
+    record = transition_lifecycle(record, actor, "ACTIVE")
+    with pytest.raises(ValidationError):
+        transition_lifecycle(record, actor, "SUSPENDED")
+    record = transition_lifecycle(record, actor, "SUSPENDED", reason="Manutenção prolongada")
+    with pytest.raises(ValidationError):
+        transition_lifecycle(record, actor, "RETIRED", reason="Pula a retirada")
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_LIFECYCLE", object_id=str(record.pk), metadata__to="SUSPENDED"
+    ).exists()
+    outsider = user_factory(role=None)
+    with pytest.raises(PermissionDenied):
+        transition_lifecycle(record, outsider, "ACTIVE")
+
+
+def test_retirement_is_blocked_while_projects_or_dependents_rely_on_the_item(unit, user_factory):
+    from core.models import CapabilityCode
+    from governance.services.portfolio import transition_lifecycle
+
+    actor = user_factory(role=None)
+    grant(
+        actor,
+        unit,
+        "portfolio.products",
+        "portfolio.services",
+        CapabilityCode.PROJECTS_MANAGE.rsplit(".", 1)[0],
+    )
+    record = transition_lifecycle(product(unit, actor), actor, "ACTIVE")
+    service = Service.objects.create(name="Atendimento", unit=unit, service_type="BUSINESS")
+    edge = TopologyEdge.objects.create(
+        source=service.topology_node, target=record.topology_node, relation="DEPENDS_ON"
+    )
+    project = create_project(
+        actor=actor,
+        code="RET",
+        title="Evolução",
+        description="Escopo",
+        unit=unit,
+        manager=actor,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=10),
+        products=[record],
+    )
+    with pytest.raises(ValidationError) as error:
+        transition_lifecycle(record, actor, "RETIRED", reason="Substituído")
+    assert len(error.value.messages) == 1 and "," in error.value.messages[0]
+    edge.delete()
+    project.products.clear()
+    record = transition_lifecycle(record, actor, "RETIRED", reason="Substituído")
+    assert not TopologyNode.objects.get(product=record).active
+
+
+def test_lifecycle_changes_only_through_transition_in_forms_and_api(unit, user_factory, client):
+    from governance.forms import ProductForm
+
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.products")
+    record = product(unit, actor)
+    assert "lifecycle" not in ProductForm(instance=record).fields
+    assert {value for value, _ in ProductForm().fields["lifecycle"].choices} <= {"", "PLANNED", "ACTIVE"}
+    client.force_login(actor)
+    url = reverse("product-detail", args=[record.pk])
+    assert client.patch(url, {"lifecycle": "ACTIVE"}, content_type="application/json").status_code == 400
+    response = client.post(reverse("product-lifecycle", args=[record.pk]), {"target": "ACTIVE"})
+    assert response.status_code == 200 and response.json()["lifecycle"] == "ACTIVE"
+    response = client.post(
+        reverse("management:product-lifecycle", args=[record.pk]), {"target": "SUSPENDED", "reason": "Pausa"}
+    )
+    assert response.status_code == 302
+    record.refresh_from_db()
+    assert record.lifecycle == "SUSPENDED"
+    page = client.get(reverse("management:product-detail", args=[record.pk]))
+    assert reverse("management:product-lifecycle", args=[record.pk]) in page.content.decode()
+
+
+def test_retired_items_leave_pickers_but_stay_on_existing_links(unit, user_factory):
+    from core.models import CapabilityCode
+    from work.forms import ProjectForm
+
+    actor = user_factory(role=None)
+    grant(actor, unit, "portfolio.products", CapabilityCode.PROJECTS_MANAGE.rsplit(".", 1)[0])
+    linked, other, current = product(unit, actor), product(unit, actor), product(unit, actor)
+    project = create_project(
+        actor=actor,
+        code="PICK",
+        title="Evolução",
+        description="Escopo",
+        unit=unit,
+        manager=actor,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=10),
+        products=[linked],
+    )
+    Product.objects.filter(pk__in=[linked.pk, other.pk]).update(lifecycle="RETIRED")
+    assert set(ProjectForm(actor=actor).catalog_item_fields["products"].queryset) == {current}
+    assert set(ProjectForm(instance=project, actor=actor).catalog_item_fields["products"].queryset) == {
+        linked,
+        current,
+    }

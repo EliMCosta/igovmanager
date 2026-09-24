@@ -31,6 +31,7 @@ from governance.models import (
     ICTPlanRevisionState,
     InstitutionalPage,
     ITProcess,
+    Lifecycle,
     PerformanceIndicator,
     PlanningVisibility,
     Product,
@@ -630,6 +631,8 @@ def _validate_portfolio_publication(publication):
                     "Applications and configuration items are internal; the published history remains available."
                 )
             )
+        if Service.objects.filter(pk=publication.resource_id).exclude(lifecycle=Lifecycle.ACTIVE).exists():
+            raise ValidationError(gettext("Only active services can be published."))
     if (
         publication.resource_type == PublicationResource.INDICATOR
         and PerformanceIndicator.objects.filter(pk=publication.resource_id)

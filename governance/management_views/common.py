@@ -250,6 +250,9 @@ def _limit_linked_choices(form, request: HttpRequest, *roles: str) -> None:
         form.fields["processes"].queryset = scope_queryset(ITProcess.objects.all(), request.user)
     if "process" in form.fields:
         form.fields["process"].queryset = scope_queryset(ITProcess.objects.all(), request.user)
+    from governance.services.portfolio import hide_retired_choices
+
+    hide_retired_choices(form)
     if "contracts" in form.fields:
         form.fields["contracts"].queryset = scope_queryset(Contract.objects.all(), request.user)
     if "contract" in form.fields:

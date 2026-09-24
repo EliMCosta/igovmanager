@@ -167,6 +167,9 @@ class ProjectForm(StyledModelForm):
             self.fields[name].help_text = gettext(
                 "Select the items developed or evolved by this project. Their owners come from the portfolio."
             )
+        from governance.services.portfolio import hide_retired_choices
+
+        hide_retired_choices(self, ("products", "services"))
         self.fields["default_scheduling_mode"].required = False
         if self.instance._state.adding:
             # View customization belongs in Settings after the project exists.

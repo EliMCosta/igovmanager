@@ -31715,3 +31715,60 @@ msgstr "Antes de iniciar o projeto"
 
 msgid "Link the project to a planning action in its execution window, from the planning cycle."
 msgstr "Vincule o projeto a uma ação de planejamento em sua janela de execução, a partir do ciclo de planejamento."
+
+msgid "Change the responsible person in the source record."
+msgstr "Altere o responsável no registro de origem."
+
+msgid "projects in progress"
+msgstr "projetos em andamento"
+
+msgid "active items that depend on it in the topology"
+msgstr "itens ativos que dependem dele na topologia"
+
+msgid "service agreements in force"
+msgstr "acordos de serviço vigentes"
+
+msgid "enabled operational rules"
+msgstr "regras operacionais habilitadas"
+
+msgid "open service improvements"
+msgstr "melhorias de serviço em aberto"
+
+msgid "a published catalog page (withdraw the publication first)"
+msgstr "uma página publicada no catálogo (retire a publicação primeiro)"
+
+msgid "{value0} cannot move to {value1}."
+msgstr "{value0} não pode passar para {value1}."
+
+msgid "Report the reason for the lifecycle change."
+msgstr "Informe o motivo da mudança de ciclo de vida."
+
+msgid "Resolve before retiring: {value0}."
+msgstr "Resolva antes de desativar: {value0}."
+
+msgid "Use the lifecycle action to change the stage."
+msgstr "Use a ação de ciclo de vida para mudar o estágio."
+
+msgid "New records start as planned or active."
+msgstr "Novos registros começam como planejados ou ativos."
+
+msgid "Lifecycle updated."
+msgstr "Ciclo de vida atualizado."
+
+msgid "Only active services can be published."
+msgstr "Somente serviços ativos podem ser publicados."
+
+msgid "Change lifecycle"
+msgstr "Alterar ciclo de vida"
+
+msgid "New stage"
+msgstr "Novo estágio"
+
+msgid "reason required"
+msgstr "motivo obrigatório"
+
+msgid "Retiring requires ending agreements, rules, improvements, projects and dependencies that still rely on this item."
+msgstr "Desativar exige encerrar acordos, regras, melhorias, projetos e dependências que ainda contam com este item."
+
+msgid "Confirm change"
+msgstr "Confirmar alteração"
