@@ -227,7 +227,8 @@ def test_task_query_matches_object_permissions(unit, other_unit, user_factory):
         return set(queryset.values_list("title", flat=True))
 
     for user in (admin, owner, follower, executor, outsider, auditor):
-        assert titles(task_queryset_for_user(user)) == {t.title for t in tasks if can_view_task(user, t)}, user
+        visible = {t.title for t in tasks if can_view_task(user, t)}
+        assert titles(task_queryset_for_user(user)) == visible, user
         assert titles(task_queryset_for_user(user, managed_only=True)) == {
             t.title for t in tasks if can_manage_task(user, t)
         }, user
@@ -343,3 +344,53 @@ def test_sql_manager_path_does_not_use_legacy_admin_business_grants(unit, other_
     foreign = Task.objects.create(title="Outside managed unit", assignee=other, unit=other_unit)
     assert not can_manage_task(viewer, foreign)
     assert not task_queryset_for_user(viewer, managed_only=True).filter(pk=foreign.pk).exists()
+
+
+@pytest.mark.django_db
+def test_task_api_list_rows_match_detail_with_flat_queries(client, user_factory):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from work.project_services import save_dependency
+    from work.services import create_task
+
+    manager = user_factory()
+    grant_work_management(manager)
+    today = timezone.localdate()
+    project = create_project(
+        actor=manager,
+        code="API-LIST",
+        title="Lista",
+        description="Teste",
+        manager=manager,
+        planned_start=today,
+        planned_end=today + timedelta(days=90),
+    )
+
+    def add(count):
+        previous = None
+        for index in range(count):
+            task = create_task(
+                actor=manager,
+                title=f"Tarefa {Task.objects.count()}",
+                assignee=manager,
+                project=project,
+                start_date=today + timedelta(days=index * 3),
+                due_date=today + timedelta(days=index * 3 + 1),
+            )
+            if previous:
+                save_dependency(actor=manager, predecessor=previous, successor=task)
+            previous = task
+
+    client.force_login(manager)
+    client.get("/api/v1/tasks/")  # creates the settings singleton once
+    counts = []
+    for batch in (3, 9):
+        add(batch)
+        with CaptureQueriesContext(connection) as queries:
+            rows = client.get("/api/v1/tasks/").json()["results"]
+        counts.append(len(queries))
+    assert counts[0] == counts[1]
+    assert len(rows) == 12
+    for row in rows:
+        assert row == client.get(f"/api/v1/tasks/{row['id']}/").json()

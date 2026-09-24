@@ -329,6 +329,37 @@ class ProjectListSerializer(ProjectSerializer):
         ]
 
 
+class TaskBatch:
+    """What TaskSerializer would query for each row, loaded once for a list page."""
+
+    def __init__(self, user, tasks):
+        from collections import defaultdict
+
+        from .models import KRContribution
+        from .permissions import task_queryset_for_user
+        from .workspace_facts import WorkspaceFacts
+
+        ids = [task.pk for task in tasks]
+        projects = {task.project_id: task.project for task in tasks if task.project_id}
+        self.detail = {pk: can_view_project_detail(user, project) for pk, project in projects.items()}
+        self.grouped = set(
+            Task.objects.filter(parent_id__in=ids).order_by().values_list("parent_id", flat=True)
+        )
+        self.contributions = defaultdict(list)
+        for task_id, key_result_id in KRContribution.objects.filter(
+            task_id__in=[task.pk for task in tasks if self.detail.get(task.project_id)]
+        ).values_list("task_id", "key_result_id"):
+            self.contributions[task_id].append(str(key_result_id))
+        parents = Task.objects.filter(pk__in={task.parent_id for task in tasks if task.parent_id})
+        self.visible_parents = set(task_queryset_for_user(user, parents).values_list("pk", flat=True))
+        self.facts = WorkspaceFacts(projects.values(), task_ids=ids) if projects else None
+        for task in tasks:
+            if task.project_id:
+                # One project instance (with its calendar) and the loaded dependencies per row.
+                task.project = projects[task.project_id]
+                task._schedule_dependencies = self.facts.incoming[task.pk]
+
+
 class TaskSerializer(serializers.ModelSerializer):
     preview_token = serializers.CharField(required=False, write_only=True)
     schedule_warnings = serializers.ReadOnlyField()
@@ -340,7 +371,12 @@ class TaskSerializer(serializers.ModelSerializer):
         from .task_workflow import transition_options
 
         request = self.context.get("request")
-        return transition_options(request.user, obj) if request else []
+        if not request:
+            return []
+        batch = self.context.get("task_batch")
+        if batch is not None:
+            return transition_options(request.user, obj, batch.grouped, facts=batch.facts)
+        return transition_options(request.user, obj)
 
     def get_warnings(self, obj) -> list[str]:
         return getattr(obj, "transition_warnings", [])
@@ -349,6 +385,9 @@ class TaskSerializer(serializers.ModelSerializer):
     contributions = serializers.SerializerMethodField()
 
     def get_contributions(self, obj) -> list[str]:
+        batch = self.context.get("task_batch")
+        if batch is not None:
+            return batch.contributions.get(obj.pk, []) if batch.detail.get(obj.project_id) else []
         request = self.context.get("request")
         if not request or not obj.project_id or not can_view_project_detail(request.user, obj.project):
             return []
@@ -357,11 +396,16 @@ class TaskSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
+        batch = self.context.get("task_batch")
         if (
             request
             and instance.project_id
-            and instance.children.exists()
-            and can_view_project_detail(request.user, instance.project)
+            and (instance.pk in batch.grouped if batch else instance.children.exists())
+            and (
+                batch.detail[instance.project_id]
+                if batch
+                else can_view_project_detail(request.user, instance.project)
+            )
         ):
             from .project_queries import workspace_data
 
@@ -376,7 +420,15 @@ class TaskSerializer(serializers.ModelSerializer):
                 status=row["status"],
                 status_label=row["status_label"],
             )
-        if request and instance.parent_id and not can_view_task(request.user, instance.parent):
+        if (
+            request
+            and instance.parent_id
+            and not (
+                instance.parent_id in batch.visible_parents
+                if batch
+                else can_view_task(request.user, instance.parent)
+            )
+        ):
             data["parent"] = None
         return data
 

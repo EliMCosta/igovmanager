@@ -38,6 +38,7 @@ from .serializers import (
     ProjectMemberSerializer,
     ProjectSerializer,
     ReasonInputSerializer,
+    TaskBatch,
     TaskPoolPolicySerializer,
     TaskSerializer,
 )
@@ -220,6 +221,13 @@ class TaskViewSet(viewsets.ModelViewSet):
             "comments__author",
             "attachments",
         )
+
+    def list(self, request, *args, **kwargs):
+        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
+        if page is None:
+            return super().list(request, *args, **kwargs)
+        context = {**self.get_serializer_context(), "task_batch": TaskBatch(request.user, page)}
+        return self.get_paginated_response(TaskSerializer(page, many=True, context=context).data)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
