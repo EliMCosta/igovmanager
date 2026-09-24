@@ -130,7 +130,7 @@ def main(selected=()):
         for repetition in range(REPEAT + 1):
             queries, sql_seconds = 0, {}
 
-            def count(execute, sql, params, many, context):
+            def count(execute, sql, params, many, context, sql_seconds=sql_seconds):
                 nonlocal queries
                 queries += 1
                 started = time.perf_counter()

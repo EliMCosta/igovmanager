@@ -347,8 +347,8 @@ def test_installed_catalogs_have_complete_translations():
 
 
 def test_snapshot_labels_and_custom_reference_values_are_preserved():
-    from governance.snapshot_choices import snapshot_choice_label
     from governance.models import ReferenceValue
+    from governance.snapshot_choices import snapshot_choice_label
 
     original = {"status": "Andamento normal"}
     for language in ["en", "es", "pt-br"]:

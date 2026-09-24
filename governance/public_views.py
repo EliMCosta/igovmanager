@@ -11,7 +11,6 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.http import content_disposition_header, http_date
 from django.utils.translation import get_language, gettext
 
-from governance.snapshot_choices import snapshot_choice_code
 from core.spreadsheets import CsvEcho, safe_csv_writer
 from governance.models import (
     GuidingDocument,
@@ -26,6 +25,7 @@ from governance.models import (
     PublishedSnapshot,
 )
 from governance.services.publication import published_snapshots
+from governance.snapshot_choices import snapshot_choice_code
 
 PUBLIC_SEARCH_MAX_LENGTH = 100
 PUBLIC_SEARCH_MAX_RESULTS = 500
