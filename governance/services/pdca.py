@@ -238,6 +238,13 @@ def same_action_definition(snapshot, definition):
     return original == current
 
 
+def planning_enforced():
+    """Execution gates require approved planning only while the Planning module is in use."""
+    from core.module_access import current_availability
+
+    return current_availability().enabled("planning")
+
+
 def action_authorized(action, *, on_date=None):
     today = timezone.localdate()
     on_date = on_date or today
@@ -258,6 +265,8 @@ def action_authorized(action, *, on_date=None):
 
 
 def require_actions(actions, *, on_date=None):
+    if not planning_enforced():
+        return None
     for action in actions.select_related("plan_revision__plan"):
         if action_authorized(action, on_date=on_date):
             return action
@@ -287,6 +296,8 @@ def action_coverage(action):
 
 
 def require_baseline(baseline, *, on_date=None):
+    if not planning_enforced():
+        return None
     commitments = m.PlanningManagementCommitment.objects.filter(baseline=baseline).select_related(
         "action__plan_revision__plan"
     )
@@ -316,6 +327,8 @@ def require_project(project):
 
 
 def require_continuity(plan, *, on_date=None):
+    if not planning_enforced():
+        return None
     for commitment in plan.planning_commitments.select_related("action__plan_revision__plan"):
         if not action_authorized(commitment.action, on_date=on_date):
             continue
@@ -350,6 +363,8 @@ def require_risk(risk):
 
 
 def require_indicator(indicator, *, monitoring_period=None):
+    if not planning_enforced():
+        return None
     if monitoring_period is not None:
         from governance.services.planning import applicable_indicator_commitments
 

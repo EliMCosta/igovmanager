@@ -64,7 +64,13 @@ from .permissions import (
     project_queryset_for_user,
     task_queryset_for_user,
 )
-from .project_configuration import portfolio_issues, portfolio_rows, project_product_managers, project_team
+from .project_configuration import (
+    planning_issues,
+    portfolio_issues,
+    portfolio_rows,
+    project_product_managers,
+    project_team,
+)
 from .services import (
     add_attachment,
     add_checklist_item,
@@ -456,6 +462,7 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
             "member_form": ProjectMemberForm(auto_id="id_project_member_%s"),
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),
+            "planning_issues": planning_issues(project),
             "title": format_lazy(gettext_lazy("Edit {value0}"), value0=f"{project.code}"),
             "eyebrow": gettext("Project"),
             "cancel_url": reverse("management:project-detail", args=[project.pk]),

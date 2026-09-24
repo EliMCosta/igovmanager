@@ -322,6 +322,7 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
         name == "Project"
         and instance.status == "ACTIVE"
         and (previous is None or previous.status not in {"ACTIVE", "PAUSED"})
+        and not instance.legacy_unplanned
     ):
         pdca.require_project(instance)
     elif (

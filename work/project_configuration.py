@@ -123,10 +123,15 @@ def portfolio_rows(project, actor):
 
 
 def portfolio_issues(project, actor):
-    if not project.products.exists() and not project.services.exists():
+    from work.catalog_links import module_enabled
+
+    names = [name for name in ("products", "services") if module_enabled(name)]
+    if not names:
+        return []
+    if not any(getattr(project, name).exists() for name in names):
         return [gettext("Select at least one product or service before starting or resuming the project.")]
     issues = []
-    for name in ("products", "services"):
+    for name in names:
         invalid = getattr(project, name).filter(Q(owner__isnull=True) | Q(owner__is_active=False))
         visible = scope_queryset(invalid, actor)
         issues.extend(
@@ -138,6 +143,19 @@ def portfolio_issues(project, actor):
                 gettext("A restricted portfolio item needs an active owner. Contact its administrator.")
             )
     return issues
+
+
+def planning_issues(project):
+    """Why starting (or reopening) the project would fail the planning gate, if it would."""
+    if project.status not in {"PLANNED", "COMPLETED"} or project.legacy_unplanned or not project.pk:
+        return []
+    from governance.services import pdca
+
+    try:
+        pdca.require_project(project)
+    except ValidationError as exc:
+        return exc.messages
+    return []
 
 
 def require_portfolio_ready(project, actor):

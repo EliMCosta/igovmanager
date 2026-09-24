@@ -5,6 +5,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 
+from core.models import ModuleConfiguration
 from governance.models import Service
 from tests.support.planning_helpers import link_project_product as link_project_product
 from tests.support.planning_helpers import plan_execution as plan_execution
@@ -12,7 +13,7 @@ from tests.support.work import grant_work_management as grant_work_management
 from work.forms import ProjectForm
 from work.models import OKRCycle, ProjectMember
 from work.permissions import can_manage_project, can_view_project_detail, project_queryset_for_user
-from work.project_configuration import portfolio_issues
+from work.project_configuration import planning_issues, portfolio_issues
 from work.project_services import save_resource, transition_cycle
 from work.services import create_project, transition_project, update_project
 
@@ -414,3 +415,31 @@ def test_remove_person_returns_to_settings(setup_project, client, user_factory):
     assert response.status_code == 302
     assert response.url == reverse("management:project-edit", args=[project.pk])
     assert not ProjectMember.objects.filter(pk=member.pk).exists()
+
+
+def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_project, client):
+    actor, project = setup_project
+    project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
+    assert portfolio_issues(project, actor) == []
+    assert planning_issues(project)
+    client.force_login(actor)
+    body = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    assert 'id="project-activation-issues"' in body
+    assert 'disabled aria-describedby="project-activation-issues"' in body
+    with pytest.raises(ValidationError):
+        transition_project(actor=actor, project=project, target_status="ACTIVE")
+
+    ModuleConfiguration.objects.create(disabled_keys=["planning"])
+    assert planning_issues(project) == []
+    body = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    assert 'id="project-activation-issues"' not in body
+    project = transition_project(actor=actor, project=project, target_status="ACTIVE")
+    assert project.status == "ACTIVE"
+
+
+def test_portfolio_requirement_follows_enabled_catalog_modules(setup_project):
+    actor, project = setup_project
+    project.products.clear()
+    assert portfolio_issues(project, actor)
+    ModuleConfiguration.objects.create(disabled_keys=["products", "services"])
+    assert portfolio_issues(project, actor) == []

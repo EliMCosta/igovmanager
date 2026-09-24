@@ -31709,3 +31709,9 @@ msgstr "Coordena projetos, programas, portfólios de gestão e tarefas."
 
 msgid "Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission."
 msgstr "Tarefas sem responsável no pool não podem ser assumidas até que uma política permita a atribuição voluntária para a unidade e o papel ou a permissão."
+
+msgid "Before starting the project"
+msgstr "Antes de iniciar o projeto"
+
+msgid "Link the project to a planning action in its execution window, from the planning cycle."
+msgstr "Vincule o projeto a uma ação de planejamento em sua janela de execução, a partir do ciclo de planejamento."
