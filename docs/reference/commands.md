@@ -20,8 +20,6 @@ Do not run administrative work against an unintended project. The production run
 | `production_check [--offline]` | Fail closed on production settings; offline omits live database/volume checks, not configuration requirements. |
 | `collectstatic --noinput` | Populate static output after assets/translations are built. |
 | `collectreleaseassets` | Build static files in fresh staging, publish the manifest last, and retain historical hashed assets for rollback. |
-| `check_semver_migration [--database ALIAS]` | Verify semantic-version migration integrity. |
-| `check_portfolio_migration` | Verify portfolio migration coverage. |
 | `spectacular --validate --file PATH` | Generate and validate OpenAPI outside tracked docs. |
 | `makemessages` / `compilemessages` | Maintain localized catalogs; see [frontend](../development/frontend.md). |
 

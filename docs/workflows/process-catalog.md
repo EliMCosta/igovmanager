@@ -85,7 +85,7 @@ The diagrams are workflow overviews, not exhaustive state-machine specifications
 
 ## Adoption and monitoring
 
-The catalog is packaged with the application and requires no seed command or external documentation server. Migration `0056_process_reference_catalog` adds optional provenance to managed processes; it does not populate institutional records.
+The catalog is packaged with the application and requires no seed command or external documentation server. The `reference_key`, `reference_version` and `reference_snapshot` fields on managed processes record optional provenance; migrations do not populate institutional records.
 
 Adoption creates the selected process and its activity/task descendants and reuses or creates classification ancestors in one unit. Ownership and next review are chosen at adoption. The frozen reference copy is preserved across later software updates and local process edits. A conflicting code aborts the whole adoption, and repeated adoption returns the existing managed process.
 

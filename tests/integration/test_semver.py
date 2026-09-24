@@ -67,10 +67,21 @@ def test_policy_identity_and_database_guards():
 def test_all_business_tables_have_format_and_scope_constraints():
     from django.db import connection
 
-    from core.semver_migration import SPECS
-
+    scopes = {
+        "governance_planningfoundationrevision": ("cycle_id",),
+        "governance_ictplanrevision": ("plan_id",),
+        "governance_guidingdocumentrevision": ("document_id",),
+        "governance_riskpolicy": (),
+        "governance_processmodelrevision": ("version_process_id",),
+        "governance_grcreport": ("version_series",),
+        "governance_publishedsnapshot": ("publication_id",),
+        "compliance_baselinerevision": ("program_id",),
+        "compliance_controltestrevision": ("test_id",),
+        "compliance_externalauditdiligenceresponse": ("diligence_id",),
+        "compliance_findingresponse": ("finding_id",),
+    }
     with connection.cursor() as cursor:
-        for table, scope, *_ in SPECS:
+        for table, scope in scopes.items():
             constraints = connection.introspection.get_constraints(cursor, table)
             assert any(
                 name.endswith("semver_format") and data["check"] for name, data in constraints.items()

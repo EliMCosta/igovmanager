@@ -1,5 +1,4 @@
 from datetime import date
-from importlib import import_module
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -174,17 +173,6 @@ def test_focus_does_not_select_another_plans_revision(client, separate_case, use
     assert client.get(cycle_url(cycle, plan=plan)).status_code in {403, 404}
 
 
-def test_frozen_navigation_mapping_preserves_context():
-    migrate = import_module("governance.migrations.0051_planning_navigation_links")
-    source = "/manage/governance/planning/value/needs/?cycle=abc#results"
-    assert migrate.current_link(source) == "/manage/management/planning/value/needs/?cycle=abc#results"
-    assert (
-        migrate.current_link("/manage/governance/planning/cycles/abc/")
-        == "/manage/governance/planning/cycles/abc/"
-    )
-    assert migrate.current_link("https://example.org" + source) == "https://example.org" + source
-
-
 def test_hashed_planning_evidence_uses_current_access_link(django_assert_num_queries):
     import hashlib
 
@@ -355,53 +343,6 @@ def test_plan_api_commands_keep_the_cycle_and_return_revision(separate_case):
     result = api.post(reverse("ictplan-revise", args=[plan.pk]), {"semver": "0.1.0-alpha.2"}, format="json")
     assert result.status_code == 201, result.data
     assert str(result.data["predecessor"]) == str(first.pk)
-
-
-def test_data_migrations_preserve_custom_policy_and_source_history(separate_case):
-    from types import SimpleNamespace
-
-    from django.apps import apps
-    from django.db import connection
-
-    from core.models import Notification
-    from work.models import Task
-
-    manager, cycle, _ = separate_case
-    template = cycle.template
-    template.minimum_pdti_months = 24
-    template.save()
-    custom = PlanningTemplate.objects.create(code="CUSTOM", name="Custom policy", minimum_pdti_months=24)
-    source = "/manage/governance/planning/value/needs/?cycle=abc#results"
-    notice = Notification.objects.create(
-        recipient=manager,
-        title="Planning",
-        message="Review",
-        link=source,
-        dedup_key="planning-migration-test",
-    )
-    task = Task.objects.create(
-        title="Review planning",
-        created_by=manager,
-        assignee=manager,
-        source_url=source,
-        source_key="planning-migration-test",
-        source_snapshot={"url": source},
-    )
-    editor = SimpleNamespace(connection=connection)
-    import_module("governance.migrations.0050_planning_horizons").standard_template_defaults(apps, editor)
-    migrate = import_module("governance.migrations.0051_planning_navigation_links").migrate_links
-    migrate(apps, editor)
-    migrate(apps, editor)
-    template.refresh_from_db()
-    custom.refresh_from_db()
-    task.refresh_from_db()
-    notice.refresh_from_db()
-    cycle.refresh_from_db()
-    assert template.minimum_pdti_months is None
-    assert custom.minimum_pdti_months == 24
-    assert cycle.mode == "SEPARATE"
-    assert task.source_url == notice.link == "/manage/management/planning/value/needs/?cycle=abc#results"
-    assert task.source_snapshot == {"url": source}
 
 
 @pytest.mark.parametrize("route", ["planning-list", "planning-tactical-list"])
@@ -580,9 +521,6 @@ def test_strategy_cutover_preserves_immutable_evidence_and_link_context(source, 
 
     from compliance.models import EvidenceArtifact, EvidenceKind
 
-    migration = import_module("governance.migrations.0054_strategy_management_links")
-    assert migration.current_link(source) == target
-    assert migration.current_link(target) == target
     digest = hashlib.sha256(source.encode()).hexdigest()
     artifact = EvidenceArtifact(kind=EvidenceKind.LINK, url=source, sha256=digest)
     artifact._prefetched_objects_cache = {"collectedexecutionevidence_set": []}

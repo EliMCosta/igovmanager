@@ -1,10 +1,8 @@
 from datetime import timedelta
 from decimal import Decimal
-from io import StringIO
 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -244,32 +242,6 @@ def test_historical_audit_identifier_resolves_without_mutating_event(unit):
     assert resolve_portfolio_record(event.object_type, event.object_id) == application
     event.refresh_from_db()
     assert (event.entry_hash, event.after) == before
-    output = StringIO()
-    call_command("check_portfolio_migration", stdout=output)
-    assert "APPLICATION: 0" in output.getvalue()
-
-
-def test_new_permissions_preserve_existing_grants_without_granting_products(unit, user_factory):
-    from importlib import import_module
-    from types import SimpleNamespace
-
-    from django.apps import apps
-    from django.db import connection
-
-    actor = user_factory(role=None)
-    grant(actor, unit, "portfolio.services")
-    role = actor.role_assignments.get().role
-    assert not role.capabilities.filter(code__startswith="portfolio.products.").exists()
-    import_module("core.migrations.0010_portfolio_permissions").forward(
-        apps, SimpleNamespace(connection=connection)
-    )
-    codes = set(role.capabilities.values_list("code", flat=True))
-    for resource in ("applications", "configuration_items"):
-        assert {
-            f"portfolio.{resource}.{action}" for action in ("read", "create", "update", "delete")
-        } <= codes
-    assert not any(code.startswith("portfolio.products.") for code in codes)
-    assert actor.role_assignments.get().unit_id == unit.pk
 
 
 def test_objective_product_links_are_scoped_and_frozen_after_submission(unit, other_unit, user_factory):

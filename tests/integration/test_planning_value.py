@@ -406,39 +406,6 @@ def test_new_plan_evidence_clones_without_changing_history(planning_case):
     assert revision.snapshot_sha256 == frozen_hash
 
 
-def test_inventory_migration_preserves_approved_snapshots(planning_case):
-    import importlib
-
-    from django.apps import apps
-    from django.db import connection
-
-    from governance.services.planning import clone_annual_cycle, submit_plan_revision
-    from tests.support.planning import _decision
-
-    actor, approver, cycle, foundation, need, revision, _ = planning_case
-    submit_plan_revision(revision, actor, approver)
-    _approve_plan(revision, approver, **_decision("VALUE-MIGRATION"))
-    revision.refresh_from_db()
-    previous_snapshot, previous_hash = revision.snapshot, revision.snapshot_sha256
-    m.PlanningNeed.objects.filter(pk=need.pk).update(inventory_item=None)
-    latest_foundation, _ = clone_annual_cycle(cycle, actor)
-    latest_need = latest_foundation.need_campaign.needs.get(code=need.code)
-    # Seed the latest legacy description before exercising the data migration.
-    m.PlanningNeed.objects.filter(pk=latest_need.pk).update(title="Current business need")
-    migration = importlib.import_module("governance.migrations.0026_existing_needs_inventory")
-    from types import SimpleNamespace
-
-    migration.backfill_inventory(apps, SimpleNamespace(connection=connection))
-    need.refresh_from_db()
-    assert need.inventory_item.state == "PLANNED"
-    assert need.inventory_item.title == "Current business need"
-    latest_need.refresh_from_db()
-    assert latest_need.inventory_item_id == need.inventory_item_id
-    assert need.inventory_item.requester_id == need.requester_id
-    revision.refresh_from_db()
-    assert revision.snapshot == previous_snapshot and revision.snapshot_sha256 == previous_hash
-
-
 def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, other_unit, user_factory):
     from core.models import AccessRole, CapabilityCode, Role, RoleAssignment
     from tests.support.planning import _grant_legacy_capability

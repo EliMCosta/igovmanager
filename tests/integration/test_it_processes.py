@@ -855,30 +855,3 @@ def test_process_related_creation_context(client, unit, other_unit, user_factory
     assert client.get(reverse("management:" + route), {"process": hidden.pk}).status_code == 404
 
 
-@pytest.mark.django_db
-def test_governance_process_migration_is_additive():
-    from importlib import import_module
-    from types import SimpleNamespace
-
-    from django.apps import apps
-
-    from core.models import AccessRole, Capability
-
-    role = AccessRole.objects.get(code=Role.GOVERNANCE_MANAGER)
-    role.capabilities.remove(*Capability.objects.filter(code__startswith="portfolio.processes."))
-    before = set(role.capabilities.values_list("code", flat=True))
-    custom = AccessRole.objects.create(code="CUSTOM_PROCESS", name="Custom process role")
-    custom.capabilities.add(Capability.objects.get(code="portfolio.processes.read"))
-    seed = import_module("core.migrations.0023_governance_process_permissions").seed
-    editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
-    seed(apps, editor)
-    seed(apps, editor)
-    after = set(role.capabilities.values_list("code", flat=True))
-    assert before <= after
-    assert {
-        "portfolio.processes.create",
-        "portfolio.processes.update",
-        "portfolio.processes.review",
-        "portfolio.processes.approve",
-    } <= after
-    assert set(custom.capabilities.values_list("code", flat=True)) == {"portfolio.processes.read"}
