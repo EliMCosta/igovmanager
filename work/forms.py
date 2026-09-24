@@ -13,7 +13,7 @@ from .permissions import project_objective_queryset, project_queryset_for_user, 
 
 
 class StyledFormMixin:
-    def _style_fields(self):
+    def _style_fields(self, *, aria_label=False):
         for field in self.fields.values():
             if isinstance(field.widget, forms.DateInput) and field.widget.input_type == "date":
                 field.widget.format = "%Y-%m-%d"
@@ -23,9 +23,9 @@ class StyledFormMixin:
                 field.widget.attrs.setdefault("class", "ui-select")
             else:
                 field.widget.attrs.setdefault("class", "ui-input")
-            # Several of these forms render a bare widget with no visible <label>
-            # (task comment, checklist and file inputs); give it an accessible name.
-            if field.label and not getattr(field.widget, "use_fieldset", False):
+            # Forms rendered as a bare widget with no visible <label> (task comment,
+            # checklist and file inputs) opt in to an accessible name.
+            if aria_label and field.label:
                 field.widget.attrs.setdefault("aria-label", str(field.label))
 
 
@@ -567,7 +567,7 @@ class ChecklistItemForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._style_fields()
+        self._style_fields(aria_label=True)
 
 
 class CommentForm(StyledFormMixin, forms.Form):
@@ -580,7 +580,7 @@ class CommentForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._style_fields()
+        self._style_fields(aria_label=True)
 
 
 class AttachmentForm(StyledFormMixin, forms.Form):
@@ -588,7 +588,7 @@ class AttachmentForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._style_fields()
+        self._style_fields(aria_label=True)
 
 
 class TaskPoolPolicyForm(StyledModelForm):

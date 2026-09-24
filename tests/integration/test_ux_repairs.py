@@ -435,3 +435,12 @@ def test_field_labels_do_not_leak_generic_keys_across_forms():
     # GLPIConnection.version is the one form that actually is about a GLPI version;
     # moving the generic key into its own field_labels must not drop the label.
     assert GLPIConnectionForm().fields["version"].label == "GLPI Version"
+
+
+@pytest.mark.locale("en")
+def test_only_bare_task_widgets_get_an_aria_label():
+    from work.forms import AttachmentForm, ChecklistItemForm, CommentForm, ReasonForm
+
+    for form, name in ((CommentForm(), "body"), (ChecklistItemForm(), "title"), (AttachmentForm(), "file")):
+        assert form.fields[name].widget.attrs["aria-label"] == str(form.fields[name].label)
+    assert all("aria-label" not in field.widget.attrs for field in ReasonForm().fields.values())
