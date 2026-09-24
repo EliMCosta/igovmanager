@@ -693,17 +693,16 @@
   });
 })();
 
-// Filter a native permission select without changing its submitted value.
-document.querySelectorAll("select[data-permission-select]").forEach(select => {
-  const search = select.closest("[data-field-name]").querySelector("[data-permission-search]");
+// Filter a native select without changing its submitted value(s).
+document.querySelectorAll("select[data-searchable]").forEach(select => {
+  const search = select.closest("[data-field-name]").querySelector("[data-searchable-search]");
   if (!search) return;
   search.hidden = false;
   const query = search.querySelector("input");
   const options = Array.from(select.options);
   query.addEventListener("input", () => {
     const term = query.value.trim().toLocaleLowerCase();
-    const selected = select.value;
-    select.replaceChildren(...options.filter(option => !option.value || option.value === selected || option.textContent.toLocaleLowerCase().includes(term)));
-    select.value = selected;
+    // Keep already-selected options so multi-selects don't drop hidden selections.
+    select.replaceChildren(...options.filter(option => !option.value || option.selected || option.textContent.toLocaleLowerCase().includes(term)));
   });
 });

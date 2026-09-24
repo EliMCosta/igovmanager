@@ -753,6 +753,10 @@ class StyledModelForm(forms.ModelForm):
                     "first_name", "last_name", "username"
                 )
                 field.label_from_instance = lambda item: item.get_full_name() or item.username
+            if model in (OrganizationUnit, get_user_model()) and not isinstance(
+                field.widget, (forms.CheckboxSelectMultiple, forms.RadioSelect)
+            ):
+                field.widget.attrs["data-searchable"] = "true"
 
 
 class ReviewerAssignmentForm(forms.Form):

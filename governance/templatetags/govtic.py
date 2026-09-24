@@ -57,6 +57,11 @@ def action_icon(name):
 
 
 @register.filter
+def is_searchable_select(bound_field) -> bool:
+    return bool(bound_field.field.widget.attrs.get("data-searchable"))
+
+
+@register.filter
 def form_field_anchor(bound_field) -> str:
     picker = getattr(bound_field.form, "control_picker", None)
     if picker and picker["field_name"] == bound_field.name:

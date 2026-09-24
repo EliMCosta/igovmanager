@@ -748,9 +748,12 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             Task.objects.filter(pk=task.parent_id, structure_type="ACTIVITY").values_list("pk", flat=True)
         ),
     )
+    checklist_items = list(task.checklist.all())
     context = {
         "task": task,
         "task_structure_label": structure_label,
+        "checklist_done": sum(item.completed for item in checklist_items),
+        "checklist_total": len(checklist_items),
         "can_manage": can_manage_task(request.user, task),
         "can_assign": can_reassign_task(request.user, task),
         "can_cancel": can_manage_task(request.user, task, action="delete"),

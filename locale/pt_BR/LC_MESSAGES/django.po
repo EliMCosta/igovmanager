@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 20:44-0300\n"
+"POT-Creation-Date: 2026-09-23 21:21-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -19230,6 +19230,9 @@ msgstr "Submeter à revisão da 2ª linha"
 msgid "Confirmation or reason for closure"
 msgstr "Confirmação ou motivo do encerramento"
 
+msgid "Do you confirm the closure of this diligence?"
+msgstr "Confirma o encerramento desta diligência?"
+
 msgid "Close diligence"
 msgstr "Encerrar diligência"
 
@@ -19642,6 +19645,9 @@ msgid ""
 msgstr ""
 "É obrigatório manter ao menos um R e exatamente um A. O responsável "
 "operacional é sempre um R."
+
+msgid "Do you confirm the removal of this responsibility?"
+msgstr "Confirma a remoção desta responsabilidade?"
 
 msgid "No responsibility assigned."
 msgstr "Nenhuma responsabilidade atribuída."
@@ -20680,6 +20686,10 @@ msgstr "Revise os campos indicados antes de continuar."
 
 msgid "Search permissions"
 msgstr "Pesquisar permissões"
+
+#, python-format
+msgid "Search %(label)s"
+msgstr "Buscar %(label)s"
 
 #, python-format
 msgid "About %(label)s"
@@ -27584,6 +27594,9 @@ msgstr "Incompatível com"
 #, python-format
 msgid "Edit incompatibility between %(value0)s and %(value1)s"
 msgstr "Editar incompatibilidade entre %(value0)s e %(value1)s"
+
+msgid "Do you confirm the removal of this incompatibility rule?"
+msgstr "Confirma a remoção desta regra de incompatibilidade?"
 
 msgid "No incompatibilities configured."
 msgstr "Nenhuma incompatibilidade configurada."

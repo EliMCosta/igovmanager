@@ -13,7 +13,7 @@
     {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve and publish") csrf_token=csrf_token only %}
     {% if current_snapshot %}
       {% if 'publication.content.publish' in capabilities %}
-        {% module_link "management:publication-withdraw" hide %}<form method="post" action="{% url 'management:publication-withdraw' publication.pk %}" class="sensitive-action-form">{% csrf_token %}<input class="ui-input" name="reason" placeholder="{% translate "Justification of withdrawal" %}" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this publication from the portal?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}
+        {% module_link "management:publication-withdraw" hide %}<form method="post" action="{% url 'management:publication-withdraw' publication.pk %}" class="sensitive-action-form">{% csrf_token %}<input class="ui-input" name="reason" placeholder="{% translate "Justification of withdrawal" %}" aria-label="{% translate "Justification of withdrawal" %}" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this publication from the portal?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}
       {% endif %}
     {% endif %}
   </div>

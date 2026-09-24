@@ -23,6 +23,10 @@ class StyledFormMixin:
                 field.widget.attrs.setdefault("class", "ui-select")
             else:
                 field.widget.attrs.setdefault("class", "ui-input")
+            # Several of these forms render a bare widget with no visible <label>
+            # (task comment, checklist and file inputs); give it an accessible name.
+            if field.label and not getattr(field.widget, "use_fieldset", False):
+                field.widget.attrs.setdefault("aria-label", str(field.label))
 
 
 class StyledModelForm(StyledFormMixin, forms.ModelForm):
@@ -397,6 +401,7 @@ class TaskForm(StyledModelForm):
             except forms.ValidationError:
                 pass  # Multiple deliveries require an explicit selection when submitting.
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        self.fields["unit"].widget.attrs["data-searchable"] = "true"
         if actor:
             action = "update" if self.instance and not self.instance._state.adding else "create"
             action_capabilities = action_capability_candidates(CapabilityCode.TASKS_MANAGE, action)
@@ -407,9 +412,11 @@ class TaskForm(StyledModelForm):
         self.fields["assignee"].queryset = (
             get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")
         )
+        self.fields["assignee"].widget.attrs["data-searchable"] = "true"
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         self.fields["required_capability"].queryset = Capability.objects.all()
         self.fields["required_capability"].widget.attrs["data-permission-select"] = "true"
+        self.fields["required_capability"].widget.attrs["data-searchable"] = "true"
         if project:
             self.fields["project"].initial = project
             self.fields["project"].disabled = True

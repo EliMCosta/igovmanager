@@ -42,7 +42,7 @@ for (const code of ['en', 'pt-br', 'es']) {
       const option = select.locator('option[value="governance.release_execution.approve"]');
       const label = await option.textContent();
       expect(label).not.toContain('governance.');
-      const query = requirement.locator('[data-permission-query]');
+      const query = requirement.locator('[data-searchable-query]');
       await query.fill(label);
       expect(await select.locator('option').count()).toBeLessThan(choices);
       await select.focus();

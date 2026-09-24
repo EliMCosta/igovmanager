@@ -156,6 +156,20 @@ def test_task_requirements_are_optional_searchable_and_validated(user_factory):
     )
     assert group["secondary"] and not group["open"]
     assert form.fields["required_capability"].widget.attrs["data-permission-select"] == "true"
+    assert form.fields["required_capability"].widget.attrs["data-searchable"] == "true"
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_risk_owner_select_renders_searchable():
+    from django.template.loader import render_to_string
+
+    from governance.forms import GovernanceRiskForm
+
+    form = GovernanceRiskForm()
+    assert form.fields["owner"].widget.attrs.get("data-searchable") == "true"
+    html = render_to_string("management/_form_field.html", {"field": form["owner"]})
+    assert "data-searchable-query" in html
 
 
 @pytest.mark.django_db
