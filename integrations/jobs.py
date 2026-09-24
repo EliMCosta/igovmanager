@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 
 from django.conf import settings
@@ -26,6 +27,8 @@ from integrations.sync import (
     webhook_entity,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @job_handler("glpi.sync_connection")
 def sync_connection(payload: dict) -> dict:
@@ -33,6 +36,7 @@ def sync_connection(payload: dict) -> dict:
     client = None
     processed = 0
     pushed = 0
+    failed = 0
     pages = 0
     deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
     seen_pages = set()
@@ -63,12 +67,16 @@ def sync_connection(payload: dict) -> dict:
                         )
                     )
                 seen_pages.add(fingerprint)
-                if processed + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
+                if processed + failed + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
                     raise GLPIError(gettext("GLPI synchronization exceeded the total limit of items."))
                 for item in items:
                     try:
-                        sync_external_item(connection, client, entity_type, item_type, item)
+                        with transaction.atomic():
+                            sync_external_item(connection, client, entity_type, item_type, item)
                     except Exception as exc:
+                        # One bad record must not block the rest; it stays in ERROR until it syncs.
+                        logger.warning("GLPI %s %s failed to sync", item_type, item.get("id"), exc_info=True)
+                        failed += 1
                         external_id = str(item.get("id") or "")
                         if external_id:
                             mapping, _ = ExternalMapping.objects.get_or_create(
@@ -80,11 +88,13 @@ def sync_connection(payload: dict) -> dict:
                             mapping.state = SyncState.ERROR
                             mapping.last_error = str(exc)[:8000]
                             mapping.save(update_fields=["state", "last_error", "updated_at"])
-                        raise
+                        continue
                     processed += 1
                 if len(items) < 200:
                     break
                 start += len(items)
+        if failed and not processed:
+            raise GLPIError(gettext("No GLPI record could be synchronized."))
         if time.monotonic() >= deadline:
             raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
         pushed = push_unmapped(
@@ -94,7 +104,11 @@ def sync_connection(payload: dict) -> dict:
             max_items=settings.GLPI_SYNC_MAX_ITEMS - processed,
         )
         connection.last_sync_at = timezone.now()
-        connection.last_error = ""
+        connection.last_error = (
+            gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)
+            if failed
+            else ""
+        )
         connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])
     except Exception as exc:
         connection.last_error = str(exc)[:8000]
@@ -103,7 +117,7 @@ def sync_connection(payload: dict) -> dict:
     finally:
         if client is not None:
             close_client(client)
-    return {"processed": processed, "pushed": pushed}
+    return {"processed": processed, "pushed": pushed, "failed": failed}
 
 
 @job_handler("glpi.governance_update")

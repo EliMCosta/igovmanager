@@ -103,7 +103,7 @@
   "glpi-sync": {
     "integrations/services.py#request_connection_sync": "bfc686a15b29cbdd32a1b93f9ba4dda163cf95a576f98486ca3c8c863ca43678",
     "integrations/services.py#request_mapping_reconciliation": "cdf56597380e17e74059f7b20118ddecb5e232eeebb1cc8aec8658cd004ef72b",
-    "integrations/jobs.py": "6c31662588c144e55fce0a14fc2b17caeb2123f62f2b199a37e59d24ea2a4410",
+    "integrations/jobs.py": "fbf982b1cde61d53161d5c6eef9738b96f25210279a00827c2d01f83887a2181",
     "integrations/sync.py#sync_external_item": "42b244849c5c83ff7560b1436924fe3a199f487bdc6266a8b3fcfabb3452c288",
     "integrations/operations.py#import_record": "42ba6d146b85f1a09e05aefb267d65a0a4b880314da8a4f50bb4d3e0d53594f6",
     "integrations/operations.py#evaluate_rules": "65372a53307f620f0a27f9adbb6ff4e7a78b9693c42c8732e2ddaee27646f4bf",
@@ -111,7 +111,7 @@
   },
   "glpi-webhooks": {
     "integrations/views.py": "b8ccbbdd0c22be89ac4bd5674210a8d3d51a9bdcc85147d4ae6a212193ccf473",
-    "integrations/jobs.py": "6c31662588c144e55fce0a14fc2b17caeb2123f62f2b199a37e59d24ea2a4410",
+    "integrations/jobs.py": "fbf982b1cde61d53161d5c6eef9738b96f25210279a00827c2d01f83887a2181",
     "integrations/sync.py#sync_external_item": "42b244849c5c83ff7560b1436924fe3a199f487bdc6266a8b3fcfabb3452c288",
     "integrations/operations.py#import_record": "42ba6d146b85f1a09e05aefb267d65a0a4b880314da8a4f50bb4d3e0d53594f6",
     "integrations/operations.py#evaluate_rules": "65372a53307f620f0a27f9adbb6ff4e7a78b9693c42c8732e2ddaee27646f4bf",

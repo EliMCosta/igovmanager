@@ -73,6 +73,32 @@ def test_sync_pagination_failure_is_recorded_and_client_closed(glpi_connection, 
     client.close.assert_called_once()
 
 
+def test_sync_contains_one_bad_record_and_keeps_the_rest(glpi_connection, monkeypatch):
+    from integrations import jobs
+    from integrations.models import ExternalMapping, SyncState
+
+    client = Mock()
+    client.list.side_effect = lambda item_type, **_: [{"id": 1}, {"id": 2}] if item_type == "Computer" else []
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: 0)
+
+    def sync(connection, client, entity_type, item_type, item):
+        if item["id"] == 1:
+            raise ValueError("period outside the agreement")
+
+    monkeypatch.setattr(jobs, "sync_external_item", sync)
+    result = jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+    assert result["processed"] == 1 and result["failed"] == 1
+    mapping = ExternalMapping.objects.get(connection=glpi_connection, external_id="1")
+    assert mapping.state == SyncState.ERROR and "agreement" in mapping.last_error
+    glpi_connection.refresh_from_db()
+    assert glpi_connection.last_sync_at and glpi_connection.last_error
+
+    monkeypatch.setattr(jobs, "sync_external_item", Mock(side_effect=ValueError("broken")))
+    with pytest.raises(GLPIError):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+
 def test_work_handlers_reconcile_and_deduplicate_deadline_notifications(user_factory):
     from core.models import Notification
     from work.jobs import reconcile_work, work_deadline_alerts

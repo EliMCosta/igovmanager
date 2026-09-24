@@ -31779,3 +31779,9 @@ msgstr "Mova ou encerre os registros vinculados antes de mudar a unidade: {value
 
 msgid "Adjust the topology relationships that do not accept the new type first."
 msgstr "Ajuste primeiro os relacionamentos da topologia que não aceitam o novo tipo."
+
+msgid "No GLPI record could be synchronized."
+msgstr "Nenhum registro do GLPI pôde ser sincronizado."
+
+msgid "{value0} GLPI records failed; see the mappings in error."
+msgstr "{value0} registros do GLPI falharam; veja os mapeamentos com erro."
