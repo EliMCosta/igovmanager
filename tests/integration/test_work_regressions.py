@@ -294,3 +294,15 @@ def test_project_api_requires_completed_tasks_and_preserves_failed_transition(cl
         client.post(f"/api/v1/tasks/{task.pk}/reopen/", {"justification": "Tentar novamente"}).status_code
         == 400
     )
+
+
+def test_pool_policy_form_offers_only_units_the_manager_can_update(client, unit, other_unit, user_factory):
+    from django.urls import reverse
+
+    from tests.support.work import grant_work_management
+
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=unit)
+    client.force_login(manager)
+    page = client.get(reverse("management:pool-policy-create"))
+    assert list(page.context["form"].fields["unit"].queryset) == [unit]

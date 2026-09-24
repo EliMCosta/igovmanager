@@ -606,9 +606,16 @@ class TaskPoolPolicyForm(StyledModelForm):
             "self_claim_enabled": gettext_lazy("Allow to take on tasks"),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        # Policies are configured with update rights in the unit (configure_pool_policy).
+        capabilities = action_capability_candidates(CapabilityCode.TASKS_MANAGE, "update")
+        if actor is not None and not globally_scoped(actor, capabilities):
+            self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
+                pk__in=permitted_unit_ids(actor, capabilities)
+            )
+            self.fields["unit"].required = True
         self.fields["required_role"].queryset = AccessRole.objects.filter(active=True)
         if self.instance and self.instance.pk:
             for field in ("unit", "required_role", "required_capability"):

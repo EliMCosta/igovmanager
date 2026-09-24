@@ -31803,3 +31803,7 @@ msgstr "O responsável atual está inativo; selecione um responsável ativo."
 
 msgid "Select a valid owner and state the reason."
 msgstr "Selecione um responsável válido e informe o motivo."
+
+msgid "Attachment"
+msgstr "Anexo"
+

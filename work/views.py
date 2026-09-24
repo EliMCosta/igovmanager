@@ -1156,12 +1156,12 @@ def pool_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied
     if policy is None and not has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"):
         raise PermissionDenied
-    form = TaskPoolPolicyForm(request.POST or None, instance=policy)
+    form = TaskPoolPolicyForm(request.POST or None, instance=policy, actor=request.user)
     if request.method == "POST" and form.is_valid():
         try:
             policy = configure_pool_policy(actor=request.user, **form.cleaned_data)
-        except ValidationError as exc:
-            _add_form_error(form, exc)
+        except (ValidationError, PermissionDenied) as exc:
+            _add_form_error(form, exc if isinstance(exc, ValidationError) else ValidationError(str(exc)))
         else:
             messages.success(request, gettext("Task pool policy saved."))
             return redirect("management:pool-policy-list")

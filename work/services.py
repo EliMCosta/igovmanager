@@ -576,27 +576,14 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
     )
 
 
-def _can_create_task_for(actor, *, project, unit, assignee, pooled: bool) -> bool:
+def _can_create_task_for(actor, *, project, unit) -> bool:
     if project and not can_view_project_detail(actor, project):
         return False
-    if has_action_capability(
+    return has_action_capability(
         actor,
         CapabilityCode.TASKS_MANAGE,
         "create",
         unit_id=_scope_value(getattr(unit, "pk", unit)),
-    ):
-        return True
-    return bool(
-        not project
-        and not pooled
-        and assignee
-        and assignee.pk == actor.pk
-        and has_action_capability(
-            actor,
-            CapabilityCode.TASKS_MANAGE,
-            "create",
-            unit_id=_scope_value(getattr(unit, "pk", unit)),
-        )
     )
 
 
@@ -634,8 +621,7 @@ def create_task(
             raise ValidationError(gettext("Tasks cannot be created in a closed project."))
         if unit is None:
             unit = project.unit
-    pooled = assignee is None
-    if not _can_create_task_for(actor, project=project, unit=unit, assignee=assignee, pooled=pooled):
+    if not _can_create_task_for(actor, project=project, unit=unit):
         raise PermissionDenied(gettext("You can't create this task."))
     task = Task(
         project=project,
@@ -767,13 +753,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if (task.project_id, task.unit_id) != (
         previous_project_id,
         previous_unit_id,
-    ) and not _can_create_task_for(
-        actor,
-        project=task.project,
-        unit=task.unit,
-        assignee=task.assignee,
-        pooled=task.assignee_id is None,
-    ):
+    ) and not _can_create_task_for(actor, project=task.project, unit=task.unit):
         raise PermissionDenied(gettext("You cannot move this task to that scope."))
     from .project_services import is_group, rollup
 

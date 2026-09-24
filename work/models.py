@@ -677,6 +677,7 @@ class Task(TimeStampedUUIDModel):
             models.Index(fields=["unit", "status", "due_date"], name="work_task_unit_state_idx"),
             models.Index(fields=["project", "status"], name="work_task_project_state_idx"),
             models.Index(fields=["origin", "status"], name="work_task_origin_state_idx"),
+            models.Index(fields=["source_type", "status"], name="work_task_source_state_idx"),
         ]
 
     def __str__(self) -> str:
@@ -993,7 +994,7 @@ class TaskAttachment(TimeStampedUUIDModel):
         upload_to=task_attachment_upload_path,
         max_length=500,
         blank=True,
-        verbose_name=gettext_lazy("CSV File"),
+        verbose_name=gettext_lazy("Attachment"),
     )
     original_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Original name"))
     mime_type = models.CharField(max_length=120, verbose_name=gettext_lazy("Mime type"))

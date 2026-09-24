@@ -32122,3 +32122,7 @@ msgstr "El responsable actual está inactivo; seleccione un responsable activo."
 
 msgid "Select a valid owner and state the reason."
 msgstr "Seleccione un responsable válido e indique el motivo."
+
+msgid "Attachment"
+msgstr "Adjunto"
+

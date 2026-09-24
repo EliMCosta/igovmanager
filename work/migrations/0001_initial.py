@@ -2103,7 +2103,7 @@ class Migration(migrations.Migration):
                         blank=True,
                         max_length=500,
                         upload_to=work.models.task_attachment_upload_path,
-                        verbose_name="CSV File",
+                        verbose_name="Attachment",
                     ),
                 ),
                 (
@@ -3011,6 +3011,12 @@ class Migration(migrations.Migration):
             model_name="task",
             index=models.Index(
                 fields=["origin", "status"], name="work_task_origin_state_idx"
+            ),
+        ),
+        migrations.AddIndex(
+            model_name="task",
+            index=models.Index(
+                fields=["source_type", "status"], name="work_task_source_state_idx"
             ),
         ),
         migrations.AddConstraint(
