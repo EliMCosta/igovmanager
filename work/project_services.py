@@ -18,6 +18,7 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 
 from .models import (
+    TERMINAL_PROJECT_STATUSES,
     CalendarException,
     KeyResult,
     KRContribution,
@@ -447,10 +448,17 @@ def save_dependency(
     preview_token=None,
 ):
     lock_graph()
+
+    def require_endpoint_manager(tasks):
+        # Unlinking from a closed project needs only the open side's manager.
+        closed = [task.project.status in TERMINAL_PROJECT_STATUSES for task in tasks]
+        for task, is_closed in zip(tasks, closed, strict=True):
+            if not (remove and is_closed and not all(closed)):
+                require_manager(actor, task.project)
+
     if instance is not None:
         instance = TaskDependency.objects.select_for_update().get(pk=instance.pk)
-        require_manager(actor, instance.predecessor.project)
-        require_manager(actor, instance.successor.project)
+        require_endpoint_manager((instance.predecessor, instance.successor))
         if not can_view_task(actor, instance.predecessor) or not can_view_task(actor, instance.successor):
             raise PermissionDenied(gettext("Restricted dependence."))
         if not justification.strip():
@@ -460,9 +468,9 @@ def save_dependency(
     for task in (predecessor, successor):
         if not task.project_id:
             raise ValidationError(gettext("Dependencies require project tasks."))
-        require_manager(actor, task.project)
         if not can_view_task(actor, task):
             raise PermissionDenied(gettext("Restricted assignment."))
+    require_endpoint_manager((predecessor, successor))
     dependency = instance or TaskDependency(created_by=actor)
     old = (
         {

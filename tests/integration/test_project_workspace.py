@@ -1691,3 +1691,31 @@ def test_cancelled_project_is_read_only_and_closes_pending_work(project_setup, u
         update_project(actor=actor, project=project, title="Outro")
     with pytest.raises(ValidationError, match="consulta"):
         add_project_member(actor=actor, project=project, user=user_factory(role=None), unit=project.unit)
+
+
+def test_closed_linked_project_is_an_anchor_and_can_be_unlinked(project_setup):
+    actor, project = project_setup
+    other = create_project(
+        actor=actor,
+        code="ANCORA",
+        title="Projeto encerrado",
+        description="Projeto encerrado",
+        manager=actor,
+        planned_start=project.planned_start,
+        planned_end=project.planned_end,
+    )
+    a = task_for(actor, other, "Predecessora")
+    b = task_for(actor, project, "Sucessora")
+    dependency = save_dependency(actor=actor, predecessor=a, successor=b)
+    transition_task(actor=actor, task=a, action="cancel", justification="Fora de escopo")
+    transition_project(actor=actor, project=other, target_status="CANCELLED", justification="Encerrado")
+    assert simulate_schedule(actor=actor, project=project, changes={})["conflicts"] == []
+    save_dependency(
+        actor=actor,
+        predecessor=a,
+        successor=b,
+        instance=dependency,
+        remove=True,
+        justification="Projeto de origem encerrado",
+    )
+    assert not TaskDependency.objects.filter(pk=dependency.pk).exists()

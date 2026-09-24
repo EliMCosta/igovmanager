@@ -118,8 +118,12 @@ def review_mutation(
         project_ids.update(p.pk for p in connected_projects(dependency.predecessor.project))
     projects = list(Project.objects.filter(pk__in=project_ids).order_by("pk"))
     for item in projects:
+        closed = item.status in {"COMPLETED", "CANCELLED"}
+        if closed and item.pk != project.pk:
+            # Closed projects only hold terminal tasks, which calculate_schedule keeps fixed.
+            continue
         require_manager(actor, item)
-        if item.status in {"COMPLETED", "CANCELLED"}:
+        if closed and not remove:
             raise ValidationError(gettext("A connected project is closed."))
     tasks = {
         str(t.pk): t
