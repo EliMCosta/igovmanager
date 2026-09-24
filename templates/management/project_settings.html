@@ -60,7 +60,7 @@
       </details>
       {% module_link "management:project-transition" hide %}<form method="post" action="{% url 'management:project-transition' project.pk 'complete' %}">
         {% csrf_token %}
-        <button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Can you confirm the completion of the project? This action closes the project and cannot be undone." %}">{% translate "Conclude project" %}</button>
+        <button class="ui-button ui-button-primary" type="submit" data-confirm="{% translate "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification." %}">{% translate "Conclude project" %}</button>
       </form>{% endmodule_link %}
       {% endif %}
       {% if project.status == 'COMPLETED' %}

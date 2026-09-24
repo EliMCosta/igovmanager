@@ -31834,3 +31834,12 @@ msgstr "Sprints do mesmo projeto não podem se sobrepor."
 
 msgid "The Sprint period has already ended; adjust the dates first."
 msgstr "O período da Sprint já terminou; ajuste as datas primeiro."
+
+msgid "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification."
+msgstr "Confirmar a conclusão do projeto? Ele passa a ser somente leitura e as solicitações de mudança pendentes são rejeitadas; pode ser reaberto com justificativa."
+
+msgid "%(start)s to %(end)s"
+msgstr "%(start)s a %(end)s"
+
+msgid "Q%(value0)s"
+msgstr "T%(value0)s"
