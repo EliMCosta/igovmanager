@@ -49,14 +49,7 @@ class PortfolioReferencesMixin:
             field = instance._meta.get_field(name)
             related = getattr(instance, name)
             if field.many_to_many:
-                data[name] = (
-                    [
-                        str(pk)
-                        for pk in scope_queryset(related.all(), request.user).values_list("pk", flat=True)
-                    ]
-                    if request
-                    else []
-                )
+                data[name] = self._visible_ids(instance, name, request) if request else []
             elif related is not None and (
                 request is None
                 or not scope_queryset(
@@ -65,6 +58,27 @@ class PortfolioReferencesMixin:
             ):
                 data[name] = None
         return data
+
+    def _visible_ids(self, instance, name, request):
+        related = getattr(instance, name)
+        if name not in getattr(instance, "_prefetched_objects_cache", {}):
+            return [
+                str(pk) for pk in scope_queryset(related.all(), request.user).values_list("pk", flat=True)
+            ]
+        # Prefetched rows of a list page are scoped together in one query.
+        from rest_framework.serializers import ListSerializer
+
+        cache = self.context.setdefault("_portfolio_scope", {})
+        key = (type(instance), name)
+        if key not in cache:
+            rows = self.parent.instance if isinstance(self.parent, ListSerializer) else [instance]
+            ids = {item.pk for row in rows for item in getattr(row, name).all()}
+            cache[key] = set(
+                scope_queryset(related.model.objects.filter(pk__in=ids), request.user).values_list(
+                    "pk", flat=True
+                )
+            )
+        return [str(item.pk) for item in related.all() if item.pk in cache[key]]
 
 
 class CatalogueVersionsMixin:

@@ -281,6 +281,7 @@ SPECTACULAR_SETTINGS = {
         "AcquisitionCompatibilityResultEnum": "governance.acquisition_models.ACQUISITION_COMPATIBILITY_RESULTS",
         "SchedulingModeEnum": "work.models.SchedulingMode.choices",
         "ProjectStatusEnum": "work.models.ProjectStatus.choices",
+        "ProjectApproachEnum": "work.models.ProjectApproach.choices",
         "LifecycleEnum": "governance.models.Lifecycle.choices",
         "ManagementReferenceKindEnum": [("project", "project"), ("program", "program")],
         "SprintStateEnum": "work.scrum_models.SprintState.choices",

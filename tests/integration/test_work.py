@@ -201,3 +201,48 @@ def test_work_routes_and_api_are_authenticated(client, unit, user_factory):
     assert client.get("/api/v1/portfolio/projects/").status_code == 200
     assert client.get("/api/v1/tasks/").status_code == 200
     assert client.get("/api/v1/tasks/pool-policies/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_factory):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    manager = user_factory()
+    grant_work_management(manager)
+    today = timezone.localdate()
+
+    def add(count):
+        for _ in range(count):
+            project = create_project(
+                actor=manager,
+                code=f"LIST-{Task.objects.count()}",
+                title="Lista",
+                description="Teste",
+                manager=manager,
+                planned_start=today,
+                planned_end=today + timedelta(days=30),
+            )
+            create_task(
+                actor=manager,
+                title="Entrega",
+                assignee=manager,
+                project=project,
+                start_date=today,
+                due_date=today + timedelta(days=40),
+            )
+
+    client.force_login(manager)
+    counts = []
+    for batch in (2, 4):
+        add(batch)
+        with CaptureQueriesContext(connection) as queries:
+            rows = client.get("/api/v1/portfolio/projects/").json()["results"]
+        counts.append(len(queries))
+    assert counts[0] == counts[1]
+    assert len(rows) == 6 and not {"tasks", "outcomes", "release_summary"} & set(rows[0])
+    detail = client.get(f"/api/v1/portfolio/projects/{rows[0]['id']}/").json()
+    assert detail["tasks"]
+    for field in ("forecast_finish", "forecast_variance", "progress", "health"):
+        assert detail[field] == rows[0][field]
+    assert rows[0]["forecast_variance"] == 10

@@ -14,7 +14,15 @@ from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
 
-from .models import Project, Task, TaskAttachment, TaskChecklistItem, TaskComment, TaskPoolPolicy
+from .models import (
+    Project,
+    Task,
+    TaskAttachment,
+    TaskChecklistItem,
+    TaskComment,
+    TaskPoolPolicy,
+    with_schedule_rollups,
+)
 from .permissions import (
     can_manage_project,
     project_queryset_for_user,
@@ -26,6 +34,7 @@ from .serializers import (
     ChecklistInputSerializer,
     CommentInputSerializer,
     FollowInputSerializer,
+    ProjectListSerializer,
     ProjectMemberSerializer,
     ProjectSerializer,
     ReasonInputSerializer,
@@ -100,9 +109,16 @@ class ProjectViewSet(
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Project.objects.none()
-        return project_queryset_for_user(self.request.user).prefetch_related(
-            "memberships__user", "memberships__unit", "tasks__assignee"
+        queryset = project_queryset_for_user(self.request.user).prefetch_related(
+            "memberships__user", "memberships__unit", "products", "services"
         )
+        if self.action == "list":
+            # Health reads the project tasks; only the detail lists them with assignees.
+            return with_schedule_rollups(queryset).prefetch_related("tasks")
+        return queryset.prefetch_related("tasks__assignee")
+
+    def get_serializer_class(self):
+        return ProjectListSerializer if self.action == "list" else ProjectSerializer
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)

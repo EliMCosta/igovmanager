@@ -85,7 +85,8 @@ def can_view_project_detail(user, project: Project) -> bool:
         )
         and (
             user.pk in {project.created_by_id, project.manager_id}
-            or project.memberships.filter(user=user).exists()
+            # .all() reuses a list's prefetch; a project has few members.
+            or any(member.user_id == user.pk for member in project.memberships.all())
             or is_portfolio_participant(user, project)
         )
     )

@@ -65,6 +65,8 @@ Standard list endpoints use page-number pagination with a configured page size o
 {"count": 0, "next": null, "previous": null, "results": []}
 ```
 
+List rows can be lighter than the detail of the same record. Since 2026-09-24 the project list (`/api/v1/portfolio/projects/`) leaves out `tasks`, `outcomes` and `release_summary`; read them from the project detail.
+
 Follow `next` until null; individual custom actions can return different response types. Filtering, sorting, writable fields, enums, action bodies, file uploads, and optimistic state preconditions are endpoint-specific and defined by the schema and service. Do not assume a universal `page_size`, search, or ordering override. Download filenames come from response headers.
 
 ## Errors and retries

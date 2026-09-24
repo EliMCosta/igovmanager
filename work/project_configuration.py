@@ -59,9 +59,9 @@ def project_product_managers(project, actor=None):
 
 
 def is_portfolio_participant(user, project):
-    return user.is_active and (
-        project.products.filter(owner_id=user.pk).exists()
-        or project.services.filter(owner_id=user.pk).exists()
+    # .all() reuses a list's prefetch; a project links few portfolio items.
+    return user.is_active and any(
+        item.owner_id == user.pk for item in (*project.products.all(), *project.services.all())
     )
 
 

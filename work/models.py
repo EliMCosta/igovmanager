@@ -221,6 +221,8 @@ class Project(TimeStampedUUIDModel):
 
     @property
     def forecast_finish(self):
+        if "_forecast_finish" in self.__dict__:  # with_schedule_rollups
+            return self._forecast_finish
         return self.tasks.exclude(status="CANCELLED").aggregate(value=models.Max("due_date"))["value"]
 
     @property
@@ -368,13 +370,17 @@ class Project(TimeStampedUUIDModel):
 
     @property
     def progress_percent(self) -> int:
-        tasks = self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
-            status=TaskStatus.CANCELLED
-        )
-        total = tasks.count()
+        if "_leaf_total" in self.__dict__:  # with_schedule_rollups
+            total, done = self._leaf_total, self._leaf_done
+        else:
+            tasks = self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
+                status=TaskStatus.CANCELLED
+            )
+            total = tasks.count()
+            done = tasks.filter(status=TaskStatus.DONE).count() if total else 0
         if not total:
             return 100 if self.status == ProjectStatus.COMPLETED else 0
-        return round(tasks.filter(status=TaskStatus.DONE).count() * 100 / total)
+        return round(done * 100 / total)
 
     @property
     def health(self) -> str:
@@ -1151,3 +1157,23 @@ from .release_models import (  # noqa: E402, F401
     VersionProject,
 )
 from .scrum_models import BacklogItem, Sprint, SprintItem  # noqa: E402, F401
+
+
+def with_schedule_rollups(queryset):
+    """Annotate what forecast_finish and progress_percent would otherwise query per project."""
+    from django.db.models import Count, Max, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+
+    tasks = Task.objects.filter(project=OuterRef("pk")).order_by().values("project")
+    leaves = tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
+        status=TaskStatus.CANCELLED
+    )
+    return queryset.annotate(
+        _forecast_finish=Subquery(
+            tasks.exclude(status="CANCELLED").annotate(value=Max("due_date")).values("value")
+        ),
+        _leaf_total=Coalesce(Subquery(leaves.annotate(n=Count("pk")).values("n")), 0),
+        _leaf_done=Coalesce(
+            Subquery(leaves.filter(status=TaskStatus.DONE).annotate(n=Count("pk")).values("n")), 0
+        ),
+    )

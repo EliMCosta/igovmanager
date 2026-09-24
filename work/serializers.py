@@ -151,11 +151,7 @@ class ProjectVersionLinksField(serializers.Field):
         from .catalog_links import configuration_links
 
         request = self.context.get("request")
-        return (
-            configuration_links(instance, request.user)
-            if request and can_view_project_detail(request.user, instance)
-            else []
-        )
+        return configuration_links(instance, request.user) if self.parent._detail(instance) else []
 
     def to_internal_value(self, data):
         serializer = ProjectVersionLinkSerializer(data=data, many=True)
@@ -173,11 +169,19 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
     portfolio_fields = (*PORTFOLIO_FIELDS, "services")
     product_managers = serializers.SerializerMethodField()
 
+    def _detail(self, obj) -> bool:
+        """can_view_project_detail once per project; the list context is shared by its rows."""
+        cache = self.context.setdefault("_project_detail", {})
+        if obj.pk not in cache:
+            request = self.context.get("request")
+            cache[obj.pk] = bool(request and can_view_project_detail(request.user, obj))
+        return cache[obj.pk]
+
     def get_product_managers(self, obj) -> list[dict]:
         from .project_configuration import project_product_managers
 
         request = self.context.get("request")
-        if not request or not can_view_project_detail(request.user, obj):
+        if not self._detail(obj):
             return []
         return [
             {"id": owner.pk, "name": owner.get_full_name() or owner.username}
@@ -208,7 +212,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
 
     def get_release_summary(self, obj) -> list[dict]:
         request = self.context.get("request")
-        if not request or not can_view_project_detail(request.user, obj):
+        if not self._detail(obj):
             return []
         from .release_services import project_release_rows
 
@@ -218,7 +222,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
 
     def get_outcomes(self, obj) -> dict | None:
         request = self.context.get("request")
-        if not request or not can_view_project_detail(request.user, obj):
+        if not self._detail(obj):
             return None
         from .project_queries import outcomes
 
@@ -296,11 +300,11 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        request = self.context.get("request")
-        if request and not can_view_project_detail(request.user, instance):
+        if self.context.get("request") and not self._detail(instance):
             data["description"] = ""
             data["team"] = []
-            data["tasks"] = []
+            if "tasks" in data:
+                data["tasks"] = []
         return data
 
     def validate(self, attrs):
@@ -312,6 +316,17 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
                     {"unit": gettext("The project's leading unit is immutable.")}
                 )
         return attrs
+
+
+class ProjectListSerializer(ProjectSerializer):
+    """List rows leave out tasks, outcomes and releases; the project detail returns them."""
+
+    class Meta(ProjectSerializer.Meta):
+        fields = [
+            field
+            for field in ProjectSerializer.Meta.fields
+            if field not in {"tasks", "outcomes", "release_summary"}
+        ]
 
 
 class TaskSerializer(serializers.ModelSerializer):
