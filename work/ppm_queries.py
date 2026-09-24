@@ -174,6 +174,7 @@ class ManagementData:
         self.visible_task_ids = set()
         self.project_metrics = {}
         self.loaded_project_ids = set()
+        self.loaded_dependency_ids = set()
         self.relations = []
         self.pending = defaultdict(int)
         for relation in relation_rows():
@@ -228,11 +229,23 @@ class ManagementData:
         ):
             task = _SummaryTask(*values)
             self.tasks[task.project_id].append(task)
-        visible_ids = set(
-            task_queryset_for_user(
-                actor, Task.objects.filter(project_id__in=project_ids & self.detail_ids)
-            ).values_list("pk", flat=True)
+        # One access check covers the loaded tasks and the far ends of their dependencies,
+        # in either direction, so partial loads keep the edges that cross into other projects.
+        detail = project_ids & self.detail_ids
+        touching = TaskDependency.objects.filter(
+            Q(successor__project_id__in=detail) | Q(predecessor__project_id__in=detail)
         )
+        visible = dict(
+            task_queryset_for_user(
+                actor,
+                Task.objects.filter(project_id__in=self.detail_ids).filter(
+                    Q(project_id__in=detail)
+                    | Q(pk__in=touching.values("successor_id"))
+                    | Q(pk__in=touching.values("predecessor_id"))
+                ),
+            ).values_list("pk", "project_id")
+        )
+        visible_ids = {pk for pk, project_id in visible.items() if project_id in detail}
         today = timezone.localdate()
         for pk in project_ids:
             project = self.objects["project"][pk]
@@ -259,19 +272,13 @@ class ManagementData:
                 "automatic_health": health,
             }
         self.visible_task_ids.update(visible_ids)
-        predecessor_ids = TaskDependency.objects.filter(successor_id__in=visible_ids).values_list(
-            "predecessor_id", flat=True
-        )
-        visible_predecessors = task_queryset_for_user(
-            actor, Task.objects.filter(pk__in=predecessor_ids, project_id__in=self.detail_ids)
-        ).values_list("pk", flat=True)
         for dep in (
-            TaskDependency.objects.filter(
-                successor_id__in=visible_ids, predecessor_id__in=visible_predecessors
-            )
+            touching.filter(successor_id__in=list(visible), predecessor_id__in=list(visible))
+            .exclude(pk__in=self.loaded_dependency_ids)
             .select_related("predecessor", "successor__project")
             .prefetch_related("predecessor__activities", "successor__project__calendar_exceptions")
         ):
+            self.loaded_dependency_ids.add(dep.pk)
             pending = not dependency_ready(dep)
             self.pending[f"project:{dep.successor.project_id}"] += int(pending)
             self.operational.append(
@@ -568,10 +575,14 @@ def dashboard_data(actor, params, subject=None):
     form = FilterForm(params, actor=actor)
     if not form.is_valid():
         raise ValidationError(form.errors)
-    data = ManagementData(actor)
+    data = ManagementData(actor, defer_task_facts=True)
+    if form.cleaned_data.get("automatic_health"):
+        data.load_task_facts(data.objects["project"])
     ids = data.filter_ids(form.cleaned_data)
     if subject:
         ids &= data.project_ids(subject)
+    # Summary, rows and timeline read only the filtered projects.
+    data.load_task_facts(ids)
     ordered = sorted(ids, key=lambda pk: (data.objects["project"][pk].code, str(pk)))
     page = Paginator(ordered, 25).get_page(params.get("page"))
     page_ids = set(page.object_list)

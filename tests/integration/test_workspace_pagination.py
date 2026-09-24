@@ -145,6 +145,13 @@ def test_ppm_page_keeps_dependencies_from_other_pages(project_setup):
     assert other.pk not in paged.tasks
     assert paged.pending[f"project:{project.pk}"] == expected.pending[f"project:{project.pk}"] == 1
     assert paged.operational == expected.operational
+    # Loading only the predecessor's project keeps the edge, and reloading never counts it twice.
+    reverse = ManagementData(actor, defer_task_facts=True)
+    reverse.load_task_facts([other.pk])
+    assert reverse.operational == expected.operational
+    reverse.load_task_facts([project.pk])
+    assert reverse.operational == expected.operational
+    assert reverse.pending[f"project:{project.pk}"] == 1
 
 
 def test_hidden_source_predecessor_remains_anonymous_on_page(project_setup, user_factory):

@@ -154,7 +154,7 @@ class ManagementRelationsMixin:
         from .ppm_services import graph_key
 
         key = graph_key(subject)
-        data = ManagementData(request.user)
+        data = ManagementData(request.user, defer_task_facts=True)
         return Response([row for row in data.relations if key in (row["source"], row["target"])])
 
     @extend_schema(request=RecordIDSerializer, responses=None)
@@ -215,7 +215,7 @@ class GroupViewSet(
             child = resolve(request.user, values["child_kind"], values["child_id"])
             link = run(associate, actor=request.user, parent=subject, child=child)
             return Response({"id": str(link.pk)}, status=201)
-        data = ManagementData(request.user)
+        data = ManagementData(request.user, defer_task_facts=True)
         return Response(
             [
                 {"id": str(link.pk), "child_kind": kind_of(link.child), "child_id": str(link.child.pk)}
