@@ -1255,3 +1255,30 @@ def test_plan_submission_controls_require_publish_rights(client, planning_case, 
     type(revision).objects.filter(pk=revision.pk).update(submitted_by=editor)
     withdraw_url = reverse("management:planning-plan-withdraw", args=[revision.pk])
     assert withdraw_url not in client.get(approvals, params).content.decode()
+
+
+@pytest.mark.django_db
+def test_plan_revision_task_requires_cycle_visibility(planning_case, user_factory, unit, other_unit):
+    from work.models import Task
+    from work.permissions import can_view_task, task_queryset_for_user
+    from work.reconciliation import reconcile_responsibilities
+
+    manager, _, cycle, _, _, revision, _ = planning_case
+    type(cycle).objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
+    through = type(cycle).covered_units.through
+    through.objects.bulk_create([through(planningcycle_id=cycle.pk, organizationunit_id=unit.pk)])
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="TASK_OTHER_PLANNING_READER", name="Other unit planning reader")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in={"management.tasks.read", "management.tasks.update", "governance.planning.read"}
+        )
+    )
+    RoleAssignment.objects.create(user=reader, role=role, unit=other_unit)
+    assert reconcile_responsibilities({manager.pk})["failures"] == 0
+    tasks = Task.objects.filter(source_type="governance", source_object_id=str(revision.pk))
+    assert tasks.exists()
+    for task in tasks:
+        assert not can_view_task(reader, task)
+        assert not task_queryset_for_user(reader).filter(pk=task.pk).exists()
+        assert can_view_task(manager, task)
