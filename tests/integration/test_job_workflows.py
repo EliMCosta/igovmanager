@@ -269,3 +269,29 @@ def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypa
     notification.refresh_from_db()
     assert notification.email_state == EmailState.SKIPPED
     send.assert_not_called()
+
+
+def test_reconcile_closes_stale_tasks_even_when_another_key_fails(monkeypatch):
+    from work import reconciliation
+    from work.jobs import reconcile_work
+    from work.models import Task
+
+    def dead(name):
+        return BackgroundJob.objects.create(job_type=name, status=JobStatus.DEAD, last_error="boom")
+
+    kept, resolved = dead("demo.kept"), dead("demo.resolved")
+    reconciliation.reconcile_operational_tasks()
+    tasks = {task.source_object_id: task for task in Task.objects.filter(source_type="operation")}
+    BackgroundJob.objects.filter(pk=resolved.pk).update(status=JobStatus.SUCCEEDED)
+    real_upsert = reconciliation.upsert_source_task
+
+    def flaky(spec):
+        if spec.source_object_id == str(kept.pk):
+            raise RuntimeError("source unavailable")
+        return real_upsert(spec)
+
+    monkeypatch.setattr(reconciliation, "upsert_source_task", flaky)
+    result = reconcile_work({})
+    assert result["failures"] == 1 and result["closed"] >= 1
+    assert Task.objects.get(pk=tasks[str(resolved.pk)].pk).is_terminal
+    assert not Task.objects.get(pk=tasks[str(kept.pk)].pk).is_terminal

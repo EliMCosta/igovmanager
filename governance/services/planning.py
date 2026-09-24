@@ -2981,7 +2981,8 @@ def _supersede_approved_plan_revisions(plan: ICTPlan) -> None:
     # reconciliation job so they catch up without waiting for the daily schedule.
     BackgroundJob.enqueue(
         "work.reconcile",
-        unique_key=f"work-reconcile:{timezone.localdate().isoformat()}",
+        # Keyed per superseded revision: the daily key may already be spent.
+        unique_key=f"work-reconcile:supersede:{revision_ids[0]}",
         priority=44,
     )
 

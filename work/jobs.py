@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from django.utils.translation import gettext
+import logging
 
 from core.jobs import job_handler
 from core.module_access import current_availability
 
 from .reconciliation import reconcile_all_tasks
 from .services import emit_deadline_alerts
+
+logger = logging.getLogger(__name__)
 
 
 @job_handler("work.reconcile")
@@ -15,7 +17,8 @@ def reconcile_work(payload: dict) -> dict:
         return {"skipped": "tasks disabled"}
     result = reconcile_all_tasks()
     if result["failures"]:
-        raise RuntimeError(gettext("Reconciliation of failed tasks: {value0}").format(value0=f"{result}"))
+        # Each failing key is logged with its traceback; the rest of the run stays applied.
+        logger.error("Task reconciliation finished with failures: %s", result)
     return result
 
 

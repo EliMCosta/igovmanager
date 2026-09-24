@@ -174,9 +174,7 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
             logger.exception(gettext("Failure to reconcile responsibility %s."), key)
             result.failures += 1
 
-    if result.failures:
-        return result.as_dict()
-
+    # Failed keys stay in active_source_keys, so their tasks are never closed as stale.
     open_tasks = Task.objects.filter(source_type__in=["governance", "compliance"]).exclude(
         status__in=TERMINAL_TASK_STATUSES
     )
@@ -331,8 +329,6 @@ def reconcile_operational_tasks() -> dict[str, int]:
         except Exception:
             logger.exception(gettext("Failed to reconcile operational task %s."), spec.source_key)
             result.failures += 1
-    if result.failures:
-        return result.as_dict()
     stale = Task.objects.filter(source_type="operation").exclude(status__in=TERMINAL_TASK_STATUSES)
     if active_keys:
         stale = stale.exclude(source_key__in=active_keys)

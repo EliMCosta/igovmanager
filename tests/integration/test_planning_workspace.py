@@ -1094,8 +1094,14 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
     revision1.refresh_from_db()
     assert revision1.state == ICTPlanRevisionState.APPROVED
 
-    reconcile_key = f"work-reconcile:{timezone.localdate().isoformat()}"
+    reconcile_key = f"work-reconcile:supersede:{revision1.pk}"
     assert not BackgroundJob.objects.filter(job_type="work.reconcile", unique_key=reconcile_key).exists()
+    # Today's daily reconciliation has already run; the supersede job must not collide with it.
+    BackgroundJob.objects.create(
+        job_type="work.reconcile",
+        unique_key=f"work-reconcile:{timezone.localdate().isoformat()}",
+        status="SUCCEEDED",
+    )
 
     revision2 = _revision(plan, foundation, manager, predecessor=revision1)
     objective2, indicator2 = _strategic_content(revision2, manager, changed=True)
