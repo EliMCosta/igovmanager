@@ -17,6 +17,7 @@
     "role": "CONTRACT_INSPECTOR",
     "unit": "ADM"
   },
+  "cn=govtic-gestores-projeto,ou=groups,dc=govtic,dc=local": "PROJECT_MANAGER",
   "cn=govtic-editores,ou=groups,dc=govtic,dc=local": "EDITOR",
   "cn=govtic-publicadores,ou=groups,dc=govtic,dc=local": "PUBLISHER",
   "cn=govtic-auditores,ou=groups,dc=govtic,dc=local": "AUDITOR",

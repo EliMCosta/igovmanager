@@ -105,6 +105,7 @@ All persona passwords are `GovTicDemo!2026`. Directory bind is `cn=admin,dc=govt
 | `gina.editorial` | `EDITOR`, `PUBLISHER` |
 | `hugo.auditor` | `AUDITOR`, `SERVICE_ARCHITECT` |
 | `iris.leitora` | `VIEWER` |
+| `marta.projetos` | `PROJECT_MANAGER` |
 | `joao.multifuncao` | `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR` |
 | `katia.tic` | `SERVICE_ARCHITECT` and `CONTRACT_MANAGER` in `TIC`, `EDITOR` |
 | `lucia.inconsistente` | Incompatible `AUDITOR` + `COMPLIANCE_MANAGER`; login must fail |

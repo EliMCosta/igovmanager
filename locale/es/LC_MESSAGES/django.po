@@ -26507,7 +26507,7 @@ msgstr "Rol:"
 msgid "Permission:"
 msgstr "Permiso:"
 
-msgid "No politics set up."
+msgid "No policies set up."
 msgstr "No hay política establecida."
 
 msgid "Operation and support"
@@ -32022,3 +32022,9 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+msgid "Coordinates projects, programs, management portfolios and tasks."
+msgstr "Coordina proyectos, programas, portafolios de gestión y tareas."
+
+msgid "Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission."
+msgstr "Las tareas del pool sin responsable no pueden asumirse hasta que una política permita la asignación voluntaria para su unidad y rol o permiso."

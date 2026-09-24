@@ -119,6 +119,7 @@ class Role(models.TextChoices):
     SERVICE_ARCHITECT = "SERVICE_ARCHITECT", gettext_lazy("Service Architect")
     CONTRACT_MANAGER = "CONTRACT_MANAGER", gettext_lazy("Contract manager")
     CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", gettext_lazy("Contract reviewer")
+    PROJECT_MANAGER = "PROJECT_MANAGER", gettext_lazy("Project manager")
     EDITOR = "EDITOR", gettext_lazy("Editor")
     PUBLISHER = "PUBLISHER", gettext_lazy("Publisher")
     AUDITOR = "AUDITOR", gettext_lazy("Auditor")

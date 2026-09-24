@@ -149,6 +149,19 @@ gidNumber: 500
 homeDirectory: /home/katia.tic
 userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
 
+dn: uid=marta.projetos,ou=users,dc=govtic,dc=local
+objectClass: inetOrgPerson
+objectClass: posixAccount
+uid: marta.projetos
+cn: Marta Projetos
+sn: Projetos
+givenName: Marta
+mail: marta.projetos@govtic.local
+uidNumber: 10013
+gidNumber: 500
+homeDirectory: /home/marta.projetos
+userPassword: {SSHA}b8Xax6ceE57TbuxFZXYDrAdS0jlndGMx
+
 dn: uid=lucia.inconsistente,ou=users,dc=govtic,dc=local
 objectClass: inetOrgPerson
 objectClass: posixAccount
@@ -221,6 +234,11 @@ objectClass: groupOfNames
 cn: govtic-auditores
 member: uid=hugo.auditor,ou=users,dc=govtic,dc=local
 member: uid=lucia.inconsistente,ou=users,dc=govtic,dc=local
+
+dn: cn=govtic-gestores-projeto,ou=groups,dc=govtic,dc=local
+objectClass: groupOfNames
+cn: govtic-gestores-projeto
+member: uid=marta.projetos,ou=users,dc=govtic,dc=local
 
 dn: cn=govtic-leitores,ou=groups,dc=govtic,dc=local
 objectClass: groupOfNames

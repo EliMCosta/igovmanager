@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import CapabilityCode, Role
-from core.permissions import has_capability
+from core.permissions import has_action_capability, has_capability
 from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.work import grant_work_management as grant_work_management
@@ -33,8 +33,48 @@ def test_admin_has_no_work_capabilities_by_default(unit, user_factory):
 
     assert not has_capability(admin, CapabilityCode.PROJECTS_MANAGE, unit_id="")
     assert not has_capability(admin, CapabilityCode.TASKS_MANAGE, unit_id="")
-    assert not has_capability(manager, CapabilityCode.PROJECTS_MANAGE, unit_id=str(unit.pk))
-    assert not has_capability(manager, CapabilityCode.TASKS_MANAGE, unit_id=str(unit.pk))
+    # Business roles participate in tasks and see projects; they do not manage them.
+    unit_id = str(unit.pk)
+    assert has_capability(manager, CapabilityCode.PROJECTS_MANAGE, unit_id=unit_id)
+    assert not has_action_capability(manager, CapabilityCode.PROJECTS_MANAGE, "create", unit_id=unit_id)
+    for action in ("read", "create", "execute", "assign"):
+        assert has_action_capability(manager, CapabilityCode.TASKS_MANAGE, action, unit_id=unit_id)
+    for action in ("update", "delete", "reassign"):
+        assert not has_action_capability(manager, CapabilityCode.TASKS_MANAGE, action, unit_id=unit_id)
+
+
+@pytest.mark.django_db
+def test_builtin_roles_enable_work_and_products_out_of_the_box(unit, user_factory):
+    project_manager = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    unit_id = str(unit.pk)
+
+    for capability in (
+        CapabilityCode.PROJECTS_MANAGE,
+        CapabilityCode.PROGRAMS_MANAGE,
+        CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+        CapabilityCode.TASKS_MANAGE,
+    ):
+        assert has_action_capability(project_manager, capability, "create", unit_id=unit_id)
+    assert has_action_capability(project_manager, CapabilityCode.TASKS_MANAGE, "reassign", unit_id=unit_id)
+    assert has_capability(project_manager, CapabilityCode.PRODUCTS_MANAGE, unit_id=unit_id)
+    assert not has_action_capability(project_manager, CapabilityCode.PRODUCTS_MANAGE, "create", unit_id=unit_id)
+    assert has_action_capability(architect, CapabilityCode.PRODUCTS_MANAGE, "create", unit_id=unit_id)
+    assert has_capability(viewer, CapabilityCode.PRODUCTS_MANAGE, unit_id=unit_id)
+
+    today = timezone.localdate()
+    project = create_project(
+        actor=project_manager,
+        code="PM-1",
+        title="Built-in role project",
+        description="Created without custom grants.",
+        manager=project_manager,
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
+        unit=unit,
+    )
+    assert project.created_by == project_manager
 
 
 @pytest.mark.django_db

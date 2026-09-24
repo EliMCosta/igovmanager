@@ -126,7 +126,7 @@
     "governance/services/guiding_documents.py#revoke_revision": "71a971267ff72c2183cfbc8f86b7aa7e20b9718f8c8471f628f504bd81a9c5a9"
   },
   "identity-access": {
-    "core/access_control.py": "451bd57673d1be9352509ac1f066c4f80bfef064fb26b1a3111b28c9d933ca45",
+    "core/access_control.py": "2e5247abc67052f7d5067a31705cd065d58d2277725fc9b4b3009c49d7c875be",
     "core/permissions.py": "2f913ddfecafe8ba3bdc18d46c74bf2e9b0bd2195099d1d685e678af966cd065",
     "core/mfa.py": "7f5243d50027e176312ade0695e518c0828ffb573cbf74441ca42c125e0dd0e5",
     "governance/management_views/settings.py": "210374d830d2d8340f87c6170ecf29af27eeb7d997c43d31e3f785b20d9d873a"

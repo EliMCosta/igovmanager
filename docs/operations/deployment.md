@@ -33,6 +33,16 @@ aws s3 sync media/ s3://BUCKET/ --endpoint-url https://rustfs.example.gov.br
 Health endpoints `/account/live/` (process), `/account/ready/` (database), and `/account/health/` (readiness alias) bypass session/LDAP queries and HTTPS redirection. Database failure returns 503 without details. Never cache these endpoints. Compose without local TLS requires a trusted upstream HTTPS terminator and restricted access to the proxy HTTP port.
 
 
+### Go-live access
+
+A fresh installation has no users. After `bootstrap.sh`, create the first administrator with `manage.py bootstrap_admin` (see [commands](../reference/commands.md)), create the organizational units, and assign built-in roles, locally or through `LDAP_GROUP_ROLE_MAP`:
+
+- `PROJECT_MANAGER` creates and manages projects, programs, management portfolios and tasks.
+- `SERVICE_ARCHITECT` maintains services and products; `VIEWER` reads them.
+- Other business roles participate in tasks assigned to them or claimed from pools.
+
+Tasks created without an assignee (reconciliation pools, GRC decisions, failed jobs) can be claimed only after an administrator of tasks configures a pool policy for the unit and role or permission under Tasks → Pool policies. `ADMIN` manages access configuration only and holds no business capability.
+
 ## Production ingress and proxy trust
 
 ### Corporate HTTPS proxy with internal HTTP

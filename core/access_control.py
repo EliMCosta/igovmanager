@@ -35,6 +35,8 @@ LEGACY_ACTIONS = {
     "retry": ("read", "execute"),
     "access": ("read",),
     "read": ("read",),
+    # Task participants act on their own work; "update" would make them task managers.
+    "participate": ("read", "create", "execute", "assign"),
 }
 
 LEGACY_CAPABILITY_ACTIONS = {
@@ -178,11 +180,12 @@ VIEWER_READ_CAPABILITIES = {
     and code
     not in {
         CapabilityCode.COMPLIANCE_ASSURANCE_READ,
-        CapabilityCode.PRODUCTS_MANAGE,
         CapabilityCode.ARCHITECTURE_MANAGE,
         CapabilityCode.ARCHITECTURE_REVIEW,
     }
 }
+
+TASK_PARTICIPATION = "management.tasks.participate"
 
 PROTECTED_ROLE_DEFINITIONS = {
     Role.ADMIN: (
@@ -223,6 +226,8 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
             CapabilityCode.SCF_CATALOG_IMPORT,
+            TASK_PARTICIPATION,
+            "portfolio.projects.read",
             "portfolio.versions.manage",
             "portfolio.versions.review",
             "portfolio.technical_documents.manage",
@@ -243,6 +248,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
             CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            TASK_PARTICIPATION,
         },
     ),
     Role.SERVICE_ARCHITECT: (
@@ -252,6 +258,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.ARCHITECTURE_MANAGE,
             CapabilityCode.ARCHITECTURE_REVIEW,
             CapabilityCode.SERVICES_MANAGE,
+            CapabilityCode.PRODUCTS_MANAGE,
             CapabilityCode.APPLICATIONS_MANAGE,
             CapabilityCode.CONFIGURATION_ITEMS_MANAGE,
             CapabilityCode.PROCESSES_MANAGE,
@@ -265,6 +272,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.INDICATORS_REVIEW,
             CapabilityCode.CHANGES_MANAGE,
             CapabilityCode.CONTINUITY_MANAGE,
+            TASK_PARTICIPATION,
         },
     ),
     Role.CONTRACT_MANAGER: (
@@ -281,6 +289,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
             CapabilityCode.CONTRACT_IMPORT_VIEW,
             CapabilityCode.CONTRACT_IMPORT_MANAGE,
+            TASK_PARTICIPATION,
         },
     ),
     Role.CONTRACT_INSPECTOR: (
@@ -291,17 +300,30 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.CONTRACTS_INSPECT_REVIEW,
             CapabilityCode.INDICATORS_MANAGE,
             CapabilityCode.INDICATORS_REVIEW,
+            TASK_PARTICIPATION,
+        },
+    ),
+    Role.PROJECT_MANAGER: (
+        gettext_lazy("Project manager"),
+        gettext_lazy("Coordinates projects, programs, management portfolios and tasks."),
+        {
+            CapabilityCode.PROJECTS_MANAGE,
+            CapabilityCode.PROGRAMS_MANAGE,
+            CapabilityCode.MANAGEMENT_PORTFOLIOS_MANAGE,
+            CapabilityCode.TASKS_MANAGE,
+            "portfolio.products.read",
+            "portfolio.services.read",
         },
     ),
     Role.EDITOR: (
         gettext_lazy("Editor"),
         gettext_lazy("Prepares content for publication."),
-        {CapabilityCode.PAGES_MANAGE, CapabilityCode.PUBLICATIONS_PREPARE},
+        {CapabilityCode.PAGES_MANAGE, CapabilityCode.PUBLICATIONS_PREPARE, TASK_PARTICIPATION},
     ),
     Role.PUBLISHER: (
         gettext_lazy("Publisher"),
         gettext_lazy("Review, publish and remove content from the portal."),
-        {CapabilityCode.PUBLICATIONS_REVIEW},
+        {CapabilityCode.PUBLICATIONS_REVIEW, TASK_PARTICIPATION},
     ),
     Role.AUDITOR: (
         gettext_lazy("Auditor"),
@@ -399,6 +421,7 @@ ORIGINAL_ROLE_LABELS = {
         "Fiscal de contrato",
         "Registra fiscalizações, instrumentos e medições contratuais.",
     ),
+    "PROJECT_MANAGER": ("Gestor de projeto", "Coordena projetos, programas, portfólios de gestão e tarefas."),
     "EDITOR": ("Editor", "Prepara conteúdo para publicação."),
     "PUBLISHER": ("Publicador", "Revisa, publica e retira conteúdo do portal."),
     "AUDITOR": ("Auditor", "Consulta trilhas e evidências operacionais com independência da conformidade."),

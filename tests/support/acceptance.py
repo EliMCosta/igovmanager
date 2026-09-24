@@ -77,6 +77,7 @@ DIRECTORY_IDENTITIES = (
         frozenset({(Role.AUDITOR, None)}),
     ),
     DirectoryIdentity("iris.leitora", frozenset({(Role.VIEWER, None)})),
+    DirectoryIdentity("marta.projetos", frozenset({(Role.PROJECT_MANAGER, None)})),
     DirectoryIdentity(
         "joao.multifuncao",
         frozenset(

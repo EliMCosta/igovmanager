@@ -106,7 +106,7 @@ Most entities use UUIDs. Audit events, import rows, and webhook deliveries use s
 
 ## Access scope
 
-Protected built-in roles include `ADMIN`, `GOVERNANCE_MANAGER`, `COMPLIANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `EDITOR`, `PUBLISHER`, `AUDITOR`, and `VIEWER`. Custom roles compose protected capabilities. Incompatible audit/compliance-management combinations are rejected.
+Protected built-in roles include `ADMIN`, `GOVERNANCE_MANAGER`, `COMPLIANCE_MANAGER`, `SERVICE_ARCHITECT`, `CONTRACT_MANAGER`, `CONTRACT_INSPECTOR`, `PROJECT_MANAGER`, `EDITOR`, `PUBLISHER`, `AUDITOR`, and `VIEWER`. `PROJECT_MANAGER` manages projects, programs, management portfolios and tasks; the other business roles participate in tasks (read, create, execute, claim) without managing them, and `VIEWER` reads. Custom roles compose protected capabilities. Incompatible audit/compliance-management combinations are rejected.
 
 Assignments without a unit are global. Unit-scoped assignments follow the capability's unit-scope rules. Read and write scopes are calculated separately: read access in one unit must not extend write authority assigned elsewhere. Administration of configuration does not itself grant business workflow permissions.
 
