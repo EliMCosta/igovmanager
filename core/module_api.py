@@ -45,6 +45,8 @@ API_MODULES = {
             "ChangeReview",
             "ServiceAgreement",
             "ServiceObservation",
+            "CapacityMetric",
+            "CapacityObservation",
             "ServiceImprovement",
             "ProcessCapabilityAssessment",
             "OperationalRecord",

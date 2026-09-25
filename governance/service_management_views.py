@@ -301,11 +301,28 @@ def detail(request, kind, pk):
     for field in model._meta.many_to_many:
         values = getattr(obj, field.name).filter(pk__in=related_queryset(request.user, field.related_model))
         fields.append((field.verbose_name, ", ".join(str(value) for value in values), ""))
+    if kind == "capacity-metrics":
+        latest = obj.observations.order_by("-measured_at").first()
+        if latest:
+            fields.append(
+                (_("Latest utilization (%)"), f"{latest.utilization} ({latest.measured_at:%Y-%m-%d})", "")
+            )
+        reached = services.forecast_capacity(obj)
+        fields.append(
+            (_("Warning threshold forecast"), f"{reached:%Y-%m-%d}" if reached else _("No rising trend"), "")
+        )
     operational_context = None
     if kind == "operations":
         operational_context = serializer_for(model)(obj, context={"request": request}).data
     can_edit = (
-        kind not in {"reviews", "observations", "capability", "configuration-observations"}
+        kind
+        not in {
+            "reviews",
+            "observations",
+            "capacity-observations",
+            "capability",
+            "configuration-observations",
+        }
         and not getattr(obj, "approved_at", None)
         and not getattr(obj, "effective", False)
         and has_action_capability(

@@ -2,7 +2,8 @@
 
 import hashlib
 import json
-from datetime import timedelta
+import statistics
+from datetime import datetime, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -13,6 +14,8 @@ from django.utils.translation import gettext as _
 from core.models import CapabilityCode
 from core.permissions import has_action_capability, scope_queryset
 from governance.service_management_models import (
+    CapacityMetric,
+    CapacityObservation,
     ChangePolicy,
     ChangeReview,
     ConfigurationObservation,
@@ -39,6 +42,8 @@ CAPABILITIES = {
     ChangeReview: CapabilityCode.CHANGES_MANAGE,
     ServiceAgreement: CapabilityCode.SERVICES_MANAGE,
     ServiceObservation: CapabilityCode.INDICATORS_MANAGE,
+    CapacityMetric: CapabilityCode.SERVICES_MANAGE,
+    CapacityObservation: CapabilityCode.INDICATORS_MANAGE,
     ServiceImprovement: CapabilityCode.GOVERNANCE_MANAGE,
 }
 
@@ -63,6 +68,8 @@ EXTRA_READERS = {
     ChangeReview: (CapabilityCode.CHANGES_REVIEW,),
     ServiceAgreement: (CapabilityCode.GOVERNANCE_MANAGE,),
     ServiceImprovement: (CapabilityCode.SERVICES_MANAGE,),
+    CapacityMetric: (CapabilityCode.INDICATORS_MANAGE,),
+    CapacityObservation: (CapabilityCode.SERVICES_MANAGE,),
 }
 
 
@@ -441,6 +448,83 @@ def ingest_observation(*, actor, values):
                 "expected_result": _("Restore the agreed service level and verify effectiveness."),
             },
         )
+    record_transition(record, actor, "RECEIVE", metadata={"source": record.source, "digest": record.digest})
+    return record
+
+
+def forecast_capacity(metric):
+    """Date the warning threshold is reached on the recent trend, or None without a rising trend."""
+    latest = metric.observations.order_by("-measured_at").values_list("measured_at", flat=True).first()
+    if not latest:
+        return None
+    points = list(
+        metric.observations.filter(
+            measured_at__gte=latest - timedelta(days=metric.forecast_days)
+        ).values_list("measured_at", "value")
+    )
+    if len(points) < 3:
+        return None
+    # ponytail: straight-line trend; model seasonality when real series show it.
+    try:
+        slope, intercept = statistics.linear_regression(
+            [moment.timestamp() / 86400 for moment, _value in points],
+            [float(value) for _moment, value in points],
+        )
+    except statistics.StatisticsError:
+        return None
+    if slope <= 0:
+        return None
+    threshold = float(metric.capacity * metric.warning_percent / 100)
+    return datetime.fromtimestamp((threshold - intercept) / slope * 86400, tz=latest.tzinfo)
+
+
+@transaction.atomic
+def ingest_capacity(*, actor, values):
+    metric = CapacityMetric.objects.select_for_update().get(pk=values["metric"].pk)
+    record = CapacityObservation(**values)
+    require(actor, record, "create")
+    record.digest = digest({k: getattr(v, "pk", v) for k, v in values.items()})
+    prior = CapacityObservation.objects.filter(
+        unit=record.unit, source=record.source, external_id=record.external_id
+    ).first()
+    if prior:
+        if prior.digest != record.digest:
+            raise ValidationError(_("This source event was already received with different content."))
+        return prior
+    record.capacity = metric.capacity
+    record.utilization = round(record.value / metric.capacity * 100, 2)
+    record.save()
+    if record.utilization >= metric.critical_percent:
+        title, priority = _("Capacity at critical level"), "HIGH"
+    elif record.utilization >= metric.warning_percent:
+        title, priority = _("Capacity above the warning threshold"), "NORMAL"
+    else:
+        reached = forecast_capacity(metric)
+        if reached and reached <= record.measured_at + timedelta(days=metric.forecast_days):
+            title, priority = _("Capacity forecast to exceed the warning threshold"), "NORMAL"
+        else:
+            title = None
+    if title:
+        open_item = ServiceImprovement.objects.filter(
+            capacity_observation__metric=metric, effective__isnull=True
+        ).first()
+        if not open_item:
+            ServiceImprovement.objects.get_or_create(
+                source_key=f"capacity:{record.pk}",
+                defaults={
+                    "title": title,
+                    "unit": record.unit,
+                    "owner": metric.owner,
+                    "service": metric.service,
+                    "capacity_observation": record,
+                    "priority": priority,
+                    "due_date": timezone.localdate() + timedelta(days=7),
+                    "expected_result": _("Restore capacity headroom and verify effectiveness."),
+                },
+            )
+        elif priority == "HIGH" and open_item.priority != "HIGH":
+            open_item.priority = "HIGH"
+            open_item.save()
     record_transition(record, actor, "RECEIVE", metadata={"source": record.source, "digest": record.digest})
     return record
 

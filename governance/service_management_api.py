@@ -24,6 +24,8 @@ RESOURCES = {
     "reviews": (m.ChangeReview, _("Post-change reviews")),
     "agreements": (m.ServiceAgreement, _("Service agreements")),
     "observations": (m.ServiceObservation, _("Service measurements")),
+    "capacity-metrics": (m.CapacityMetric, _("Capacity metrics")),
+    "capacity-observations": (m.CapacityObservation, _("Capacity measurements")),
     "improvements": (m.ServiceImprovement, _("Continual improvement")),
     "capability": (m.ProcessCapabilityAssessment, _("Process capability")),
     "operations": (OperationalRecord, _("GLPI operations")),
@@ -119,7 +121,13 @@ class ManagementSerializer(serializers.ModelSerializer):
         services.require(actor, instance, "update" if self.instance else "create")
         if self.instance and isinstance(
             instance,
-            (m.ChangeReview, m.ServiceObservation, m.ProcessCapabilityAssessment, m.ConfigurationObservation),
+            (
+                m.ChangeReview,
+                m.ServiceObservation,
+                m.CapacityObservation,
+                m.ProcessCapabilityAssessment,
+                m.ConfigurationObservation,
+            ),
         ):
             raise serializers.ValidationError(
                 _("This record is immutable; use its review action or create a new assessment.")
@@ -148,6 +156,8 @@ class ManagementSerializer(serializers.ModelSerializer):
             )
         if self.Meta.model is m.ServiceObservation:
             return run(services.ingest_observation, actor=self.context["request"].user, values=validated_data)
+        if self.Meta.model is m.CapacityObservation:
+            return run(services.ingest_capacity, actor=self.context["request"].user, values=validated_data)
         return run(super().create, validated_data=validated_data)
 
     @transaction.atomic
@@ -196,7 +206,7 @@ def serializer_for(model):
             "source_url",
         ]
     meta = {"model": model, "fields": "__all__", "read_only_fields": read_only}
-    if model in {m.ServiceObservation, m.ConfigurationObservation}:
+    if model in {m.ServiceObservation, m.CapacityObservation, m.ConfigurationObservation}:
         meta["validators"] = []  # The ingestion service reconciles duplicate source events.
     return type(
         f"{model.__name__}Serializer",

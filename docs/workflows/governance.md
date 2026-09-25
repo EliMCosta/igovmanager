@@ -54,6 +54,10 @@ Services, products, applications, and configuration items change stage only thro
 
 Products are an internal catalogue: owner, unit, criticality, lifecycle, purpose, expected results, the services that depend on them, their technical composition, linked projects, indicators, continuity plans, and risks. Products are not published on the public portal, carry no service agreements, and are not synchronized with GLPI; those remain service features.
 
+### Service capacity
+
+A capacity metric records what a service (optionally one topology component) can sustain: technical or human resource, unit of measure, installed capacity, warning and critical thresholds (80% and 95% by default), and a forecast horizon (90 days). Capacity measurements arrive through `POST /api/v1/management/service-management/capacity-observations/` or the management form. Each measurement is immutable and keeps the capacity in force when it was taken. A replay with the same source and event identifier returns the stored measurement; different content is refused. A measurement at or above the warning threshold, or a straight-line trend (at least three measurements within the horizon) that reaches it within the horizon, opens one continual improvement for the metric. A critical measurement raises that improvement to high priority. Until the improvement is verified, further measurements do not open another. From the improvement, "Propose planning need" feeds the planning demand inventory.
+
 ## 2. Guiding document lifecycle
 
 Institutional plans, policies, and other guiding sources share versioning, segregated review, integrity, alerts, and revocation. Institutional plans maintain institutional objectives; normative documents map SCF controls. Actors are document managers and designated reviewers.

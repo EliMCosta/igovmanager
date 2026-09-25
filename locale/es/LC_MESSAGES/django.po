@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-23 22:14-0300\n"
+"POT-Creation-Date: 2026-09-25 18:37-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -3694,6 +3694,12 @@ msgid ""
 msgstr ""
 "Registra exámenes contractuales, instrumentos y mediciones contractuales."
 
+msgid "Project manager"
+msgstr "Gestor de proyecto"
+
+msgid "Coordinates projects, programs, management portfolios and tasks."
+msgstr "Coordina proyectos, programas, portafolios de gestión y tareas."
+
 msgid "Editor"
 msgstr "Editor"
 
@@ -4743,6 +4749,59 @@ msgstr "Cerradura caducada; trabajo recuperado automáticamente."
 msgid "Result discarded for expired attempt of work %s."
 msgstr "Resultado descartado por intento caducado de trabajo %s."
 
+msgid "Singleton"
+msgstr "Registro único"
+
+msgid "Organization"
+msgstr "Organización"
+
+msgid "Organization name"
+msgstr "Nombre de la Organización"
+
+msgid "Institutional description"
+msgstr "Descripción institucional"
+
+msgid "Default language"
+msgstr "Idioma predeterminado"
+
+msgid "Time zone"
+msgstr "Zona horaria"
+
+msgid "Require tax id"
+msgstr "Require impuesto id"
+
+msgid "Require procurement reference"
+msgstr "Solicitud de referencia sobre adquisiciones"
+
+msgid "Require technical reviewer"
+msgstr "Requiere el revisor técnico"
+
+msgid "Require administrative reviewer"
+msgstr "Requiere el revisor administrativo"
+
+msgid "Require procurement planning documents"
+msgstr "Exigir documentos de planificación de la contratación"
+
+msgid "Start renewal days"
+msgstr "Días de renovación"
+
+msgid "Urgent renewal days"
+msgstr "Días de renovación urgente"
+
+msgid "Alert days"
+msgstr "Días de alerta"
+
+msgid ""
+"The urgent time limit shall be less than or equal to the recommended start."
+msgstr ""
+"El límite de tiempo urgente será inferior o igual al comienzo recomendado."
+
+msgid "Please provide a list of whole positive days."
+msgstr "Por favor, proporcione una lista de días positivos enteros."
+
+msgid "Organization settings"
+msgstr "Ajustes de las organizaciones"
+
 msgid "Programs and portfolios"
 msgstr "Programas y carteras"
 
@@ -4797,9 +4856,6 @@ msgstr "Área de gestión"
 
 msgid "Decisions and supervision"
 msgstr "Decisiones y supervisión"
-
-msgid "Organization"
-msgstr "Organización"
 
 msgid "Indicators and IMR"
 msgstr "Indicadores e IMR"
@@ -5621,6 +5677,9 @@ msgstr "Un estado de origen no puede ser seleccionable e inactivo a la vez."
 msgid "Reload the form to obtain a valid confirmation key."
 msgstr "Recargue el formulario para obtener una clave de confirmación válida."
 
+msgid "Also record the definitive acceptance"
+msgstr "Registrar también la aceptación definitiva"
+
 msgid "Supply a valid uppercase currency code."
 msgstr "Proporcione un código de moneda válido en mayúsculas."
 
@@ -5681,14 +5740,52 @@ msgstr "Se requiere una unidad para las cantidades."
 msgid "Supply a three-letter uppercase currency code."
 msgstr "Proporcione un código de moneda de tres letras en mayúsculas."
 
-msgid "The contents of this plan cannot be changed in this state."
-msgstr "El contenido de este plan no se puede cambiar en este estado."
+msgid "Specification and requirements"
+msgstr "Especificación y requisitos"
+
+msgid "Quantity rationale"
+msgstr "Justificación de la cantidad"
+
+msgid "Estimated unit price"
+msgstr "Precio unitario estimado"
+
+msgid "Delivery location, schedule and conditions"
+msgstr "Lugar, plazo y condiciones de entrega"
+
+msgid "Warranty terms"
+msgstr "Condiciones de garantía"
+
+msgid "Expense classification"
+msgstr "Clasificación del gasto"
+
+msgid "Sustainability criteria"
+msgstr "Criterios de sostenibilidad"
+
+msgid "Select exactly one need, action, lot or contract."
+msgstr "Seleccione exactamente una necesidad, acción, lote o contrato."
 
 msgid "An action source must be a need item."
 msgstr "El origen de una acción debe ser un artículo de necesidad."
 
+msgid "The source must be a planning or lot acquisition item."
+msgstr ""
+"El origen debe ser un artículo de adquisición de planificación o de lote."
+
+msgid "The source lot must be awarded to this contract."
+msgstr "El lote de origen debe estar adjudicado a este contrato."
+
 msgid "Acquisition provenance is immutable."
 msgstr "La procedencia de la adquisición es inmutable."
+
+msgid "The contents of this plan cannot be changed in this state."
+msgstr "El contenido de este plan no se puede cambiar en este estado."
+
+msgid "Organize lot items before supplier selection."
+msgstr "Organice los artículos del lote antes de la selección del proveedor."
+
+msgid "Lot items consolidate planned action items."
+msgstr ""
+"Los artículos del lote consolidan artículos planificados de las acciones."
 
 msgid "Automatic"
 msgstr "Automático"
@@ -5735,6 +5832,18 @@ msgstr "El consumo requiere un artículo contractual."
 msgid "Invalid reversal reference."
 msgstr "Referencia de reversión no válida."
 
+msgid "Provisional receipt"
+msgstr "Recepción provisional"
+
+msgid "Acceptance evidence"
+msgstr "Evidencia de la aceptación"
+
+msgid "Accept a receipt, not its reversal."
+msgstr "Acepte una recepción, no su reversión."
+
+msgid "The acceptance cannot precede the provisional receipt."
+msgstr "La aceptación no puede ser anterior a la recepción provisional."
+
 msgid "Acquisition catalog"
 msgstr "Catálogo de adquisiciones"
 
@@ -5753,11 +5862,23 @@ msgstr "Clasificación de ejemplo"
 msgid "In planning"
 msgstr "En planificación"
 
+msgid "In procurement"
+msgstr "En contratación"
+
 msgid "Contracted"
 msgstr "Contratada"
 
 msgid "Consumed"
 msgstr "Consumido"
+
+msgid "With definitive acceptance"
+msgstr "Con recepción definitiva"
+
+msgid "Supplied"
+msgstr "Suministrado"
+
+msgid "Supply a positive quantity for each planned item."
+msgstr "Indique una cantidad positiva para cada artículo planificado."
 
 msgid "Compatibility decisions recorded."
 msgstr "Decisiones de compatibilidad registradas."
@@ -5771,6 +5892,15 @@ msgstr "Formalizar / revisar condiciones de suministro"
 msgid "Declare / revise shared contract ceiling"
 msgstr "Declarar / revisar tope compartido del contrato"
 
+msgid "Record provisional receipt"
+msgstr "Registrar recepción provisional"
+
+msgid "Provisional receipts"
+msgstr "Recepciones provisionales"
+
+msgid "Definitive acceptances"
+msgstr "Recepciones definitivas"
+
 msgid "Operational events"
 msgstr "Eventos operativos"
 
@@ -5779,6 +5909,12 @@ msgstr "Condiciones de suministro"
 
 msgid "Shared contract ceiling"
 msgstr "Tope compartido del contrato"
+
+msgid "Reverse provisional receipt"
+msgstr "Revertir recepción provisional"
+
+msgid "Record definitive acceptance"
+msgstr "Registrar recepción definitiva"
 
 msgid "Select a responsible reviewer."
 msgstr "Seleccione un revisor responsable."
@@ -6107,6 +6243,9 @@ msgstr "Capacidad institucional"
 msgid "Business process"
 msgstr "Proceso de negocio"
 
+msgid "Public service (Service Charter)"
+msgstr "Servicio público (Carta de Servicios)"
+
 msgid "Data entity or dataset"
 msgstr "Entidad o conjunto de datos"
 
@@ -6169,6 +6308,10 @@ msgstr "El flujo de valor pertenece a otra unidad."
 msgid "Data records require classification and an authoritative source."
 msgstr "Los registros de datos requieren clasificación y fuente oficial."
 
+msgid "Link the Service Charter entry for this public service."
+msgstr ""
+"Indique el enlace de la entrada de este servicio en la Carta de Servicios."
+
 msgid "Link the guiding document for this principle."
 msgstr "Vincule el documento rector de este principio."
 
@@ -6203,6 +6346,9 @@ msgstr "Se integra con"
 
 msgid "Value stream includes process"
 msgstr "Flujo de valor incluye proceso"
+
+msgid "Enabled by capability"
+msgstr "Habilitado por capacidad"
 
 msgid "Governed by principle"
 msgstr "Regido por principio"
@@ -6846,6 +6992,9 @@ msgstr "Objetivo estratégico de TIC"
 msgid "Model section"
 msgstr "Sección modelo"
 
+msgid "Monitoring indicators (KPI)"
+msgstr "Indicadores de seguimiento (KPI)"
+
 msgid "Indicator targets"
 msgstr "Metas de indicadores"
 
@@ -7395,6 +7544,13 @@ msgstr "Elija la sección de la plantilla a la que pertenece este contenido."
 msgid "Describe the measures envisaged to address this risk."
 msgstr "Describir las medidas previstas para hacer frente a este riesgo."
 
+msgid ""
+"Operational indicators that track the action. Key results are chosen "
+"separately."
+msgstr ""
+"Indicadores operativos que acompañan la acción. Los resultados clave se "
+"eligen por separado."
+
 msgid "Select the indicator commitments associated with this goal."
 msgstr "Seleccione los compromisos del indicador asociados con este objetivo."
 
@@ -7495,8 +7651,8 @@ msgstr ""
 msgid "Select the person who presides over the governance instance."
 msgstr "Seleccione a la persona que preside la instancia de gobernanza."
 
-msgid "Select the service-supported business capacity."
-msgstr "Seleccione la capacidad de negocio apoyada por el servicio."
+msgid "Select the business capability the service supports."
+msgstr "Seleccione la capacidad de negocio que respalda el servicio."
 
 msgid "Explain how the indicator value should be calculated."
 msgstr "Explicar cómo debe calcularse el valor del indicador."
@@ -7520,7 +7676,9 @@ msgid "Country that issued the supplier’s tax identifier."
 msgstr "País que emitió el identificador de impuestos del proveedor."
 
 msgid "Issuing country to use when importing a new tax identifier from GLPI."
-msgstr "País emisor que se usará al importar un nuevo identificador fiscal desde GLPI."
+msgstr ""
+"País emisor que se usará al importar un nuevo identificador fiscal desde "
+"GLPI."
 
 msgid "Language used when no account or browser preference is available."
 msgstr ""
@@ -7556,6 +7714,13 @@ msgid "Mark contracts incomplete when no administrative reviewer is assigned."
 msgstr ""
 "Marca contratos incompletos cuando no se asigna ningún revisor "
 "administrativo."
+
+msgid ""
+"Require the demand request for every procurement, and the business case and "
+"terms of reference before supplier selection."
+msgstr ""
+"Exige la solicitud de la necesidad en toda contratación, y el estudio de "
+"viabilidad y los términos de referencia antes de seleccionar al proveedor."
 
 msgid "Enter the supplier’s tax identifier, if available."
 msgstr ""
@@ -8227,6 +8392,9 @@ msgstr "Alcance y responsabilidad"
 msgid "Access and support"
 msgstr "Acceso y soporte"
 
+msgid "The current owner is inactive; select an active owner."
+msgstr "El responsable actual está inactivo; seleccione un responsable activo."
+
 msgid ""
 "Describe the need met by the product and the expected value for your "
 "audience."
@@ -8242,6 +8410,9 @@ msgstr "Operación del proceso"
 
 msgid "Continuity and review"
 msgstr "Continuidad y revisión"
+
+msgid "Services used"
+msgstr "Servicios utilizados"
 
 msgid "Parent process"
 msgstr "Proceso padre"
@@ -8305,8 +8476,19 @@ msgstr "Informar la pérdida máxima de datos tolerada por el proceso en horas."
 msgid "Inform the maximum tolerated time to restore the process in hours."
 msgstr "Informar el tiempo máximo tolerado para restaurar el proceso en horas."
 
-msgid "Select the services this process depends on. Their outages appear in its impact analysis."
-msgstr "Seleccione los servicios de los que depende este proceso. Sus interrupciones aparecen en el análisis de impacto del proceso."
+msgid ""
+"Select the services this process depends on. Their outages appear in its "
+"impact analysis."
+msgstr ""
+"Seleccione los servicios de los que depende este proceso. Sus interrupciones "
+"aparecen en el análisis de impacto del proceso."
+
+msgid ""
+"Select the services this process governs or operates, such as change or "
+"incident management. This does not create a dependency."
+msgstr ""
+"Seleccione los servicios que este proceso gobierna u opera, como la gestión "
+"de cambios o de incidentes. Esto no crea una dependencia."
 
 msgid "Write a short page presentation for listings and search results."
 msgstr ""
@@ -8471,12 +8653,6 @@ msgstr "Idioma y configuración regional"
 msgid "Governance requirements"
 msgstr "Requisitos de gobernanza"
 
-msgid "Time zone"
-msgstr "Zona horaria"
-
-msgid "Default language"
-msgstr "Idioma predeterminado"
-
 msgid "Require a supplier tax identifier"
 msgstr "Requiere un identificador de impuestos del proveedor"
 
@@ -8488,9 +8664,6 @@ msgstr "Solicitar a un revisor técnico"
 
 msgid "Require an administrative reviewer"
 msgstr "Exigir a un revisor administrativo"
-
-msgid "Organization name"
-msgstr "Nombre de la Organización"
 
 msgid "Organizational description"
 msgstr "Descripción de la organización"
@@ -9212,8 +9385,8 @@ msgstr "Servicio creado."
 msgid "New service"
 msgstr "Nuevo servicio"
 
-msgid "Service up."
-msgstr "Servicio arriba."
+msgid "Service updated."
+msgstr "Servicio actualizado."
 
 msgid "Unclassified"
 msgstr "Sin clasificar"
@@ -9872,6 +10045,9 @@ msgstr "Factor de éxito crítico"
 msgid "The narrative section of the plan"
 msgstr "La sección narrativa del plan"
 
+msgid "Choose only key results of the selected goal."
+msgstr "Elija solo resultados clave de la meta seleccionada."
+
 #, python-brace-format
 msgid "{value0} saved."
 msgstr "{value0} guardado."
@@ -10041,6 +10217,13 @@ msgstr "Medición de indicadores"
 msgid "Delivery evidence for review:"
 msgstr "Evidencias de entrega para revisión:"
 
+#, python-format
+msgid ""
+"Calculated from key results: %(value)s%%. Confirm or explain the difference."
+msgstr ""
+"Calculado a partir de los resultados clave: %(value)s%%. Confirme o "
+"justifique la diferencia."
+
 msgid "Provisional update recorded."
 msgstr "Actualización provisional registrada."
 
@@ -10067,6 +10250,9 @@ msgstr "Nuevo elemento de configuración"
 
 msgid "Register saved."
 msgstr "Registro guardado."
+
+msgid "Lifecycle updated."
+msgstr "Ciclo de vida actualizado."
 
 msgid "Title, slug or content"
 msgstr "Título, babón o contenido"
@@ -10474,11 +10660,8 @@ msgstr "Servicio de negocios"
 msgid "Technical service"
 msgstr "Servicio técnico"
 
-msgid "Withdrawal"
-msgstr "Retiro"
-
-msgid "Withdrawn"
-msgstr "Retirada"
+msgid "Retiring"
+msgstr "En retiro"
 
 msgid "Service category"
 msgstr "Cuadro de servicios"
@@ -10505,6 +10688,11 @@ msgid "The list and code are stable identifiers; change only the label."
 msgstr ""
 "La lista y el código son identificadores estables; cambiar sólo la etiqueta."
 
+#, python-brace-format
+msgid "Move or close the linked records before changing the unit: {value0}."
+msgstr ""
+"Mueva o cierre los registros vinculados antes de cambiar la unidad: {value0}."
+
 msgid "Disclosure percentage."
 msgstr "Porcentaje de divulgación."
 
@@ -10520,8 +10708,13 @@ msgstr "Seleccione un servicio técnico o de negocios."
 msgid "Select a service category."
 msgstr "Seleccione una categoría de servicio."
 
-msgid "Select a business capacity."
+msgid "Select a business capability."
 msgstr "Seleccione una capacidad de negocio."
+
+msgid ""
+"Adjust the topology relationships that do not accept the new type first."
+msgstr ""
+"Ajuste primero las relaciones de la topología que no aceptan el nuevo tipo."
 
 msgid "applications"
 msgstr "Aplicaciones"
@@ -10555,6 +10748,9 @@ msgstr "ID del elemento APQC"
 
 msgid "Enter the five-digit APQC element ID."
 msgstr "Introduzca el ID del elemento APQC de cinco dígitos."
+
+msgid "Managed services"
+msgstr "Servicios gestionados"
 
 msgid "IT process"
 msgstr "Proceso de TI"
@@ -10648,6 +10844,9 @@ msgstr "Valor actual"
 msgid "Current end date"
 msgstr "Fecha final actual"
 
+msgid "No number"
+msgstr "Sin número"
+
 msgid "Contract number"
 msgstr "Número de contrato"
 
@@ -10702,9 +10901,6 @@ msgstr "Adenda"
 msgid "Administrative change"
 msgstr "Modificación administrativa"
 
-msgid "No number"
-msgstr "Sin número"
-
 msgid "Contract instrument"
 msgstr "Instrumento contractual"
 
@@ -10731,44 +10927,6 @@ msgstr "Ajuste"
 
 msgid "Financial entries"
 msgstr "Registros financieros"
-
-msgid "Singleton"
-msgstr "Registro único"
-
-msgid "Institutional description"
-msgstr "Descripción institucional"
-
-msgid "Require tax id"
-msgstr "Require impuesto id"
-
-msgid "Require procurement reference"
-msgstr "Solicitud de referencia sobre adquisiciones"
-
-msgid "Require technical reviewer"
-msgstr "Requiere el revisor técnico"
-
-msgid "Require administrative reviewer"
-msgstr "Requiere el revisor administrativo"
-
-msgid "Start renewal days"
-msgstr "Días de renovación"
-
-msgid "Urgent renewal days"
-msgstr "Días de renovación urgente"
-
-msgid "Alert days"
-msgstr "Días de alerta"
-
-msgid ""
-"The urgent time limit shall be less than or equal to the recommended start."
-msgstr ""
-"El límite de tiempo urgente será inferior o igual al comienzo recomendado."
-
-msgid "Please provide a list of whole positive days."
-msgstr "Por favor, proporcione una lista de días positivos enteros."
-
-msgid "Organization settings"
-msgstr "Ajustes de las organizaciones"
 
 msgid "Chair"
 msgstr "Presidente"
@@ -10858,6 +11016,12 @@ msgstr "Unidades seleccionadas"
 
 msgid "Bimonthly"
 msgstr "Bimestral"
+
+msgid "Committed (100%)"
+msgstr "Comprometido (100 %)"
+
+msgid "Aspirational (70%)"
+msgstr "Aspiracional (70 %)"
 
 msgid "IT strategic plan"
 msgstr "Plan estratégico de TI"
@@ -11448,6 +11612,15 @@ msgstr ""
 msgid "The strategic IT objective of alignment is unchangeable."
 msgstr "El objetivo estratégico de alineación de la TI es invariable."
 
+msgid "Ambition"
+msgstr "Ambición"
+
+msgid ""
+"Committed key results are expected in full; aspirational ones succeed at 70%."
+msgstr ""
+"Los resultados clave comprometidos deben alcanzarse por completo; los "
+"aspiracionales tienen éxito a partir del 70 %."
+
 msgid "Definition snapshot"
 msgstr "Definición instantánea"
 
@@ -11509,6 +11682,14 @@ msgstr "Requisitos de responsabilidad operativa, soporte y recuperación"
 
 msgid "Predecessor action"
 msgstr "Acción preventiva"
+
+msgid "Key results pursued"
+msgstr "Resultados clave perseguidos"
+
+msgid "Leave empty when the action serves every key result of its goal."
+msgstr ""
+"Déjelo vacío cuando la acción atiende a todos los resultados clave de su "
+"meta."
 
 msgid "Planning actions"
 msgstr "Medidas de planificación"
@@ -11655,6 +11836,9 @@ msgstr "PDF interno generado"
 msgid "Public PDF generated"
 msgstr "PDF público generado"
 
+msgid "Withdrawn"
+msgstr "Retirada"
+
 msgid "Withdrawn by"
 msgstr "Retirada por"
 
@@ -11715,6 +11899,12 @@ msgstr "El informe presentado no se modificará durante la decisión."
 msgid "Objective version"
 msgstr "Versión objetiva"
 
+msgid "Progress calculated from key results (%)"
+msgstr "Progreso calculado por los resultados clave (%)"
+
+msgid "Reason for differing from the calculated progress"
+msgstr "Justificación de la diferencia con el progreso calculado"
+
 msgid "Updated by"
 msgstr "Actualizado por"
 
@@ -11726,6 +11916,14 @@ msgstr "Actualizaciones objetivas de planificación"
 
 msgid "The objective does not belong to the monitored plan."
 msgstr "El objetivo no pertenece al plan supervisado."
+
+#, python-format
+msgid ""
+"Explain why the reported progress differs from the %(value)s%% calculated "
+"from key results."
+msgstr ""
+"Explique por qué el progreso informado difiere del %(value)s%% calculado a "
+"partir de los resultados clave."
 
 msgid "The period does not accept updates."
 msgstr "El período no acepta actualizaciones."
@@ -12172,7 +12370,9 @@ msgstr "Impacto"
 
 msgid ""
 "Organizational objective for which this indicator measures a key result."
-msgstr "Objetivo organizativo del plan institucional al que el indicador sirve de resultado clave."
+msgstr ""
+"Objetivo organizativo del plan institucional al que el indicador sirve de "
+"resultado clave."
 
 msgid "Contractual rule of deduction, where applicable."
 msgstr "Regla contractual de deducción, cuando proceda."
@@ -12731,6 +12931,9 @@ msgstr "Para corrección o mejora"
 msgid "Check result of improvement"
 msgstr "Resultado de la mejora"
 
+msgid "Off track"
+msgstr "Atrasado"
+
 #, python-format
 msgid "Applicable: %(dimension)s"
 msgstr "Aplicable: %(dimension)s"
@@ -12788,6 +12991,9 @@ msgstr "Valor público y resultado esperado"
 
 msgid "Activities and handoffs"
 msgstr "Actividades y transferencias de responsabilidad"
+
+msgid "Enabling capabilities"
+msgstr "Capacidades habilitadoras"
 
 msgid "Operational outcome commitment"
 msgstr "Compromiso de resultado operativo"
@@ -12914,14 +13120,86 @@ msgstr "Términos de referencia o pliego de especificaciones"
 msgid "Authoritative procurement record"
 msgstr "Registro oficial de la contratación"
 
+msgid "Price registration system"
+msgstr "Sistema de registro de precios"
+
+msgid "Participating needs"
+msgstr "Necesidades participantes"
+
 msgid "Supplier selection"
 msgstr "Selección del proveedor"
+
+msgid "Record the demand request document."
+msgstr "Registre el documento de solicitud de la necesidad."
 
 msgid ""
 "Record the business case and terms of reference before supplier selection."
 msgstr ""
 "Registre el estudio de viabilidad y los términos de referencia antes de "
 "seleccionar al proveedor."
+
+msgid "Register at least one lot before supplier selection."
+msgstr "Registre al menos un lote antes de la selección del proveedor."
+
+msgid "Conclude every lot and award at least one before contracting."
+msgstr "Concluya todos los lotes y adjudique al menos uno antes de contratar."
+
+msgid "A procurement with an awarded lot cannot be cancelled."
+msgstr "Una contratación con un lote adjudicado no puede cancelarse."
+
+msgid "Awarded"
+msgstr "Adjudicado"
+
+msgid "No acceptable bid"
+msgstr "Fracasado"
+
+msgid "No bids received"
+msgstr "Desierto"
+
+msgid "Lot number"
+msgstr "Número del lote"
+
+msgid "Lot"
+msgstr "Lote"
+
+msgid "Lot requirements"
+msgstr "Requisitos del lote"
+
+msgid "Award criterion"
+msgstr "Criterio de adjudicación"
+
+msgid "Lowest price"
+msgstr "Menor precio"
+
+msgid "Highest discount"
+msgstr "Mayor descuento"
+
+msgid "Best technique"
+msgstr "Mejor técnica"
+
+msgid "Technique and price"
+msgstr "Técnica y precio"
+
+msgid "Small business treatment"
+msgstr "Tratamiento a micro y pequeñas empresas"
+
+msgid "No differentiated treatment"
+msgstr "Sin tratamiento diferenciado"
+
+msgid "Exclusive participation"
+msgstr "Participación exclusiva"
+
+msgid "Reserved quota"
+msgstr "Cuota reservada"
+
+msgid "Award date"
+msgstr "Fecha de adjudicación"
+
+msgid "An awarded lot must name its contract."
+msgstr "Un lote adjudicado debe indicar su contrato."
+
+msgid "The parent procurement is immutable."
+msgstr "La adquisición de origen es inmutable."
 
 msgid "Funding and capacity assumptions"
 msgstr "Supuestos de financiación y capacidad"
@@ -13012,6 +13290,15 @@ msgstr "Retirar"
 
 msgid "Decision recorded."
 msgstr "Decisión registrada."
+
+msgid "Award the lot"
+msgstr "Adjudicar el lote"
+
+msgid "Conclude the lot without an award"
+msgstr "Concluir el lote sin adjudicación"
+
+msgid "Outcome"
+msgstr "Resultado"
 
 msgid "Verified outcome"
 msgstr "Resultado verificado"
@@ -13577,6 +13864,12 @@ msgstr "El código y el alcance de la identidad son inmutables."
 msgid "Report an existing goal or exactly a new code."
 msgstr "Informe un objetivo existente o exactamente un nuevo código."
 
+msgid "Use the lifecycle action to change the stage."
+msgstr "Use la acción de ciclo de vida para cambiar la etapa."
+
+msgid "New records start as planned or active."
+msgstr "Los nuevos registros comienzan como planificados o activos."
+
 msgid "Please provide a list of service identifiers."
 msgstr "Por favor, proporcione una lista de identificadores de servicio."
 
@@ -13619,6 +13912,12 @@ msgstr "Acuerdos de servicio"
 
 msgid "Service measurements"
 msgstr "Mediciones de servicio"
+
+msgid "Capacity metrics"
+msgstr "Métricas de capacidad"
+
+msgid "Capacity measurements"
+msgstr "Mediciones de capacidad"
 
 msgid "Continual improvement"
 msgstr "Mejora continua"
@@ -13843,6 +14142,48 @@ msgstr "Las observaciones completas requieren las tres mediciones."
 msgid "Observations are immutable; submit a new source event."
 msgstr "Las observaciones son inmutables; envíe un nuevo evento de origen."
 
+msgid "Component"
+msgstr "Componente"
+
+msgid "Resource kind"
+msgstr "Tipo de recurso"
+
+msgid "Technical"
+msgstr "Técnico"
+
+msgid "Human"
+msgstr "Humano"
+
+msgid "Unit of measure"
+msgstr "Unidad de medida"
+
+msgid "Installed capacity"
+msgstr "Capacidad instalada"
+
+msgid "Warning threshold (%)"
+msgstr "Umbral de alerta (%)"
+
+msgid "Critical threshold (%)"
+msgstr "Umbral crítico (%)"
+
+msgid "Forecast horizon (days)"
+msgstr "Horizonte de proyección (días)"
+
+msgid "The warning threshold must be below the critical threshold."
+msgstr "El umbral de alerta debe ser menor que el umbral crítico."
+
+msgid "Capacity metric"
+msgstr "Métrica de capacidad"
+
+msgid "Measured at"
+msgstr "Medido el"
+
+msgid "Used"
+msgstr "Utilizado"
+
+msgid "Utilization (%)"
+msgstr "Utilización (%)"
+
 msgid "Due date"
 msgstr "Plazo"
 
@@ -13944,6 +14285,15 @@ msgstr "Requiere mejora adicional"
 msgid "Action recorded."
 msgstr "Acción registrada."
 
+msgid "Latest utilization (%)"
+msgstr "Última utilización (%)"
+
+msgid "Warning threshold forecast"
+msgstr "Proyección del umbral de alerta"
+
+msgid "No rising trend"
+msgstr "Sin tendencia al alza"
+
 msgid "Declare the contract ceiling, including when no ceiling is stipulated."
 msgstr ""
 "Declare el tope del contrato, incluso cuando no se haya estipulado ninguno."
@@ -14011,6 +14361,12 @@ msgstr "El contrato no está abierto al consumo."
 
 msgid "Formalize the supply conditions before recording consumption."
 msgstr "Formalice las condiciones de suministro antes de registrar el consumo."
+
+msgid "Only a standing receipt of this item can be accepted."
+msgstr "Solo una recepción vigente de este artículo puede aceptarse."
+
+msgid "This receipt was already accepted."
+msgstr "Esta recepción ya fue aceptada."
 
 msgid "Invalid consumption reference."
 msgstr "Referencia de consumo no válida."
@@ -14135,6 +14491,9 @@ msgstr "Espere a que termine el trabajo actual de compatibilidad automática."
 msgid "The target catalog version is no longer current."
 msgstr "La versión de destino del catálogo ya no es la actual."
 
+msgid "Only lot items consolidate planned items."
+msgstr "Solo los artículos del lote consolidan artículos planificados."
+
 msgid "Select an eligible item from the current catalog version."
 msgstr "Seleccione un artículo elegible de la versión actual del catálogo."
 
@@ -14151,6 +14510,27 @@ msgstr ""
 msgid "Record contractual limits through supply conditions."
 msgstr ""
 "Registre los límites contractuales mediante las condiciones de suministro."
+
+msgid "Contract items keep the qualification of their planned source."
+msgstr ""
+"Los artículos del contrato conservan la calificación de su origen "
+"planificado."
+
+msgid "Link at least one planned item to the lot item."
+msgstr "Vincule al menos un artículo planificado al artículo del lote."
+
+msgid ""
+"The planned item must belong to an approved action allocated to this "
+"procurement."
+msgstr ""
+"El artículo planificado debe pertenecer a una acción aprobada asignada a "
+"esta contratación."
+
+msgid "Consolidate only items with the same current classification and unit."
+msgstr "Consolide solo artículos con la misma clasificación actual y unidad."
+
+msgid "The lots exceed the planned maximum quantity of this item."
+msgstr "Los lotes superan la cantidad máxima planificada de este artículo."
 
 msgid "Provide a reason and between one and 1000 acquisition items."
 msgstr "Proporcione un motivo y entre uno y 1000 artículos de adquisición."
@@ -15489,11 +15869,13 @@ msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
 
 msgid "A review with deductions cannot recommend full acceptance."
-msgstr ""
-"Una revisión con deducciones no puede recomendar la aceptación total."
+msgstr "Una revisión con deducciones no puede recomendar la aceptación total."
 
-msgid "The recommendation to accept with deduction requires a deduction amount."
-msgstr "La recomendación de aceptar con deducción requiere el importe de la deducción."
+msgid ""
+"The recommendation to accept with deduction requires a deduction amount."
+msgstr ""
+"La recomendación de aceptar con deducción requiere el importe de la "
+"deducción."
 
 msgid "Only an editable contractual review can be submitted."
 msgstr "Sólo se puede presentar una revisión contractual editable."
@@ -16140,6 +16522,11 @@ msgstr ""
 msgid "Each IT strategic objective shall have at least one indicator."
 msgstr "Cada objetivo estratégico de TI tendrá por lo menos un indicador."
 
+#, python-format
+msgid "Record the reference value of indicator %(code)s to measure progress."
+msgstr ""
+"Informe el valor de referencia del indicador %(code)s para medir el progreso."
+
 msgid "List goals and actions for the IT tactical plan."
 msgstr "Listar objetivos y acciones para el plan táctico IT."
 
@@ -16169,6 +16556,10 @@ msgstr ""
 #, python-format
 msgid "Select the executing unit for action %(code)s."
 msgstr "Seleccione la unidad ejecutora de la acción %(code)s."
+
+#, python-format
+msgid "Action %(code)s may only pursue key results of its goal."
+msgstr "La acción %(code)s solo puede perseguir resultados clave de su meta."
 
 #, python-brace-format
 msgid "Action {value0} is not linked to a need."
@@ -16709,14 +17100,14 @@ msgid "Procurement allocations exceed the action's annual authorization."
 msgstr ""
 "Las asignaciones de adquisiciones superan la autorización anual de la acción."
 
+msgid "Every participating need requires an authorized allocation."
+msgstr "Toda necesidad participante requiere una asignación autorizada."
+
 msgid "Preserve the authorized allocation after supplier selection."
 msgstr "Conserve la asignación autorizada después de seleccionar al proveedor."
 
 msgid "Unsupported fields."
 msgstr "Campos no admitidos."
-
-msgid "The parent procurement is immutable."
-msgstr "La adquisición de origen es inmutable."
 
 msgid "Select a disposition and explain the triage decision."
 msgstr "Seleccione una derivación y justifique la decisión de clasificación."
@@ -16752,8 +17143,14 @@ msgstr "Opciones de solución"
 msgid "Procurement references"
 msgstr "Referencias de contratación"
 
+msgid "Procurement lots"
+msgstr "Lotes de la contratación"
+
 msgid "You cannot manage needs in this unit."
 msgstr "No puede gestionar necesidades en esta unidad."
+
+msgid "Organize lots before supplier selection."
+msgstr "Organice los lotes antes de la selección del proveedor."
 
 msgid ""
 "Preserve concluded procurement as history; register new work separately."
@@ -16764,8 +17161,23 @@ msgstr ""
 msgid "Reopen the need before changing its proposed work."
 msgstr "Reabra la necesidad antes de modificar el trabajo propuesto."
 
+msgid "Preserve concluded lots as history."
+msgstr "Conserve los lotes concluidos como historial."
+
+#, python-format
+msgid "Select only allowed values for %(field)s."
+msgstr "Seleccione solo valores permitidos para %(field)s."
+
 msgid "A linked record is outside your access."
 msgstr "Un registro vinculado está fuera de su acceso."
+
+msgid "Change participating needs before supplier selection."
+msgstr ""
+"Modifique las necesidades participantes antes de la selección del proveedor."
+
+msgid "The lead need cannot also be a participating need."
+msgstr ""
+"La necesidad principal no puede ser también una necesidad participante."
 
 msgid "Select an option of this open need."
 msgstr "Seleccione una opción de esta necesidad abierta."
@@ -16827,6 +17239,24 @@ msgstr "Programe una nueva evaluación para un resultado no alcanzado."
 
 msgid "The next review must be in the future."
 msgstr "La próxima evaluación debe ser futura."
+
+msgid "Award lots during supplier selection."
+msgstr "Adjudique lotes durante la selección del proveedor."
+
+msgid "Select an active contract."
+msgstr "Seleccione un contrato activo."
+
+msgid "Resolve the current classification of every lot item before the award."
+msgstr ""
+"Resuelva la clasificación actual de todos los artículos del lote antes de la "
+"adjudicación."
+
+msgid "Select how the lot was concluded."
+msgstr "Seleccione cómo se concluyó el lote."
+
+msgid "Only a lot under supplier selection can end without an award."
+msgstr ""
+"Solo un lote en selección del proveedor puede terminar sin adjudicación."
 
 msgid "Needs"
 msgstr "Necesidades"
@@ -16968,6 +17398,35 @@ msgstr "Combinar"
 msgid "Links and additional information"
 msgstr "Enlaces e información adicional"
 
+msgid "projects in progress"
+msgstr "proyectos en curso"
+
+msgid "active items that depend on it in the topology"
+msgstr "elementos activos que dependen de él en la topología"
+
+msgid "service agreements in force"
+msgstr "acuerdos de servicio vigentes"
+
+msgid "enabled operational rules"
+msgstr "reglas operativas habilitadas"
+
+msgid "open service improvements"
+msgstr "mejoras de servicio abiertas"
+
+msgid "a published catalog page (withdraw the publication first)"
+msgstr "una página publicada en el catálogo (retire la publicación primero)"
+
+#, python-brace-format
+msgid "{value0} cannot move to {value1}."
+msgstr "{value0} no puede pasar a {value1}."
+
+msgid "Report the reason for the lifecycle change."
+msgstr "Indique el motivo del cambio de ciclo de vida."
+
+#, python-brace-format
+msgid "Resolve before retiring: {value0}."
+msgstr "Resuelva antes de retirar: {value0}."
+
 msgid "Not enough measurements"
 msgstr "Mediciones insuficientes"
 
@@ -17082,6 +17541,9 @@ msgid ""
 msgstr ""
 "Las aplicaciones y los elementos de configuración son internos; la historia "
 "publicada sigue disponible."
+
+msgid "Only active services can be published."
+msgstr "Solo se pueden publicar servicios activos."
 
 msgid "Product indicators and technical components are internal."
 msgstr "Los indicadores de producto y los componentes técnicos son internos."
@@ -17656,6 +18118,18 @@ msgstr "Investigar incumplimiento del nivel de servicio"
 msgid "Restore the agreed service level and verify effectiveness."
 msgstr "Restablezca el nivel de servicio acordado y verifique la eficacia."
 
+msgid "Capacity at critical level"
+msgstr "Capacidad en nivel crítico"
+
+msgid "Capacity above the warning threshold"
+msgstr "Capacidad por encima del umbral de alerta"
+
+msgid "Capacity forecast to exceed the warning threshold"
+msgstr "Proyección de capacidad por encima del umbral de alerta"
+
+msgid "Restore capacity headroom and verify effectiveness."
+msgstr "Restablecer el margen de capacidad y verificar la eficacia."
+
 msgid "Service governance review due"
 msgstr "Revisión pendiente de gobernanza de servicios"
 
@@ -17998,6 +18472,13 @@ msgstr "La paginación GLPI de {value0} no avanzaba."
 
 msgid "GLPI synchronization exceeded the total limit of items."
 msgstr "La sincronización GLPI superó el límite total de los elementos."
+
+msgid "No GLPI record could be synchronized."
+msgstr "Ningún registro de GLPI pudo sincronizarse."
+
+#, python-brace-format
+msgid "{value0} GLPI records failed; see the mappings in error."
+msgstr "{value0} registros de GLPI fallaron; consulte los mapeos con error."
 
 msgid "Payload without recognized external type or identifier."
 msgstr "Carga sin tipo externo reconocido o identificador."
@@ -20990,6 +21471,37 @@ msgstr "Buscar %(label)s"
 msgid "About %(label)s"
 msgstr "Acerca de %(label)s"
 
+msgid "Progress"
+msgstr "Progresos"
+
+msgid "Record the reference value to measure progress."
+msgstr "Informe el valor de referencia para medir el progreso."
+
+msgid "No progress measured yet."
+msgstr "Progreso aún no medido."
+
+msgid "Aspirational"
+msgstr "Aspiracional"
+
+msgid "Change lifecycle"
+msgstr "Cambiar ciclo de vida"
+
+msgid "New stage"
+msgstr "Nueva etapa"
+
+msgid "reason required"
+msgstr "motivo obligatorio"
+
+msgid ""
+"Retiring requires ending agreements, rules, improvements, projects and "
+"dependencies that still rely on this item."
+msgstr ""
+"Retirar exige cerrar acuerdos, reglas, mejoras, proyectos y dependencias que "
+"aún dependen de este elemento."
+
+msgid "Confirm change"
+msgstr "Confirmar cambio"
+
 msgid "Apply Filters"
 msgstr "Aplicar filtros"
 
@@ -21273,6 +21785,16 @@ msgstr ""
 msgid "Remove IT strategic goal"
 msgstr "Eliminar el objetivo estratégico de TI"
 
+msgid "Service health (KPI guardrails)"
+msgstr "Salud de los servicios (KPI de control)"
+
+msgid "Key results of this objective must not degrade these indicators."
+msgstr ""
+"Los resultados clave de este objetivo no deben degradar estos indicadores."
+
+msgid "No approved measurement"
+msgstr "Sin medición aprobada"
+
 msgid "Edit link"
 msgstr "Editar vínculo"
 
@@ -21285,6 +21807,9 @@ msgstr "La alineación de la organización está pendiente."
 msgid "Add Meta"
 msgstr "Añadir Meta"
 
+msgid "Key results pursued:"
+msgstr "Resultados clave perseguidos:"
+
 msgid "No registered goals."
 msgstr "No hay metas registradas."
 
@@ -21293,6 +21818,13 @@ msgstr "Indicadores y metas contextuales"
 
 msgid "Add indicator"
 msgstr "Indicador"
+
+msgid ""
+"This indicator measures inputs or deliveries; a key result should measure an "
+"outcome."
+msgstr ""
+"Este indicador mide insumos o entregas; un resultado clave debe medir un "
+"resultado."
 
 msgid "Definition updated in the catalog. Check before accepting."
 msgstr "Definición actualizada en el catálogo. Check before accepting."
@@ -21626,9 +22158,6 @@ msgstr ""
 msgid "Trigger"
 msgstr "Evento inicial"
 
-msgid "Outcome"
-msgstr "Resultado"
-
 msgid "Responsibilities and controls"
 msgstr "Responsabilidades y controles"
 
@@ -21772,9 +22301,6 @@ msgstr "Temas del programa"
 
 msgid "Schedule item / responsible"
 msgstr "Elemento del cronograma / responsable"
-
-msgid "Progress"
-msgstr "Progresos"
 
 msgid "Late ·"
 msgstr "Tarde ·"
@@ -22393,11 +22919,17 @@ msgstr "Clasificación original"
 msgid "Current classification"
 msgstr "Clasificación actual"
 
+msgid "Consolidated planned item"
+msgstr "Artículo planificado consolidado"
+
 msgid "Source acquisition"
 msgstr "Adquisición de origen"
 
 msgid "View source acquisition"
 msgstr "Ver adquisición de origen"
+
+msgid "Qualification"
+msgstr "Calificación"
 
 msgid "Conditions and execution"
 msgstr "Condiciones y ejecución"
@@ -22410,6 +22942,15 @@ msgstr "Suministro formalizado"
 
 msgid "Supply conditions have not been formalized."
 msgstr "Las condiciones de suministro no se han formalizado."
+
+msgid "Received quantity (provisional)"
+msgstr "Cantidad recibida (provisional)"
+
+msgid "Accepted quantity"
+msgstr "Cantidad aceptada"
+
+msgid "Pending acceptance"
+msgstr "Pendiente de aceptación"
 
 msgid "Available quantity"
 msgstr "Cantidad disponible"
@@ -22463,6 +23004,12 @@ msgstr "Reversión"
 msgid "Reversed"
 msgstr "Revertido"
 
+msgid "Definitive acceptance"
+msgstr "Recepción definitiva"
+
+msgid "Record acceptance"
+msgstr "Registrar aceptación"
+
 msgid "Reverse"
 msgstr "Revertir"
 
@@ -22474,6 +23021,26 @@ msgstr "Volver a los artículos"
 
 msgid "Selected classification"
 msgstr "Clasificación seleccionada"
+
+msgid "Consolidated planned items"
+msgstr "Artículos planificados consolidados"
+
+msgid ""
+"Inform the quantity each approved planned item contributes to this lot item. "
+"The maximum quantity is their sum."
+msgstr ""
+"Indique la cantidad con la que cada artículo planificado aprobado contribuye "
+"a este artículo del lote. La cantidad máxima es su suma."
+
+msgid "Planned maximum"
+msgstr "Máximo planificado"
+
+msgid ""
+"No approved planned item with this classification is allocated to the "
+"procurement."
+msgstr ""
+"Ningún artículo planificado aprobado con esta clasificación está asignado a "
+"la contratación."
 
 msgid "Planned source"
 msgstr "Origen planificado"
@@ -22774,6 +23341,15 @@ msgstr "Recursos de apoyo"
 
 msgid "No verified coverage in the visible scope."
 msgstr "No hay cobertura verificada en el alcance visible."
+
+msgid "Public service–process–application coverage"
+msgstr "Cobertura servicio público–proceso–aplicación"
+
+msgid "Public service coverage matrix"
+msgstr "Matriz de cobertura de servicios públicos"
+
+msgid "Public service"
+msgstr "Servicio público"
 
 msgid "Applications and data"
 msgstr "Aplicaciones y datos"
@@ -23409,6 +23985,9 @@ msgstr "pruebas"
 
 msgid "No contractual revisions registered."
 msgstr "No se registraron revisiones contractuales."
+
+msgid "This contract comprises the lots awarded to it."
+msgstr "Este contrato comprende los lotes que se le adjudicaron."
 
 msgid "View classified goods and services"
 msgstr "Ver bienes y servicios clasificados"
@@ -26149,6 +26728,9 @@ msgstr "· P"
 msgid "× I"
 msgstr "× I"
 
+msgid "calculated from key results"
+msgstr "calculado por los resultados clave"
+
 msgid "Update pending."
 msgstr "Actualización pendiente."
 
@@ -26419,8 +27001,38 @@ msgstr ""
 msgid "No approved allocation linked."
 msgstr "No hay asignaciones aprobadas vinculadas."
 
+msgid "Lots"
+msgstr "Lotes"
+
+msgid "Add lot"
+msgstr "Añadir lote"
+
+msgid ""
+"Every lot ended without an award. Cancel the procurement or register a new "
+"procurement for the remaining scope."
+msgstr ""
+"Todos los lotes terminaron sin adjudicación. Cancele la contratación o "
+"registre una nueva contratación para el alcance restante."
+
+msgid ""
+"Group similar or related items into lots. Each awarded lot belongs to one "
+"contract, and a contract may comprise several lots."
+msgstr ""
+"Agrupe artículos similares o relacionados en lotes. Cada lote adjudicado "
+"pertenece a un contrato, y un contrato puede comprender varios lotes."
+
+msgid "No lots. Register at least one lot before supplier selection."
+msgstr ""
+"Ningún lote. Registre al menos un lote antes de la selección del proveedor."
+
+msgid "Lot items"
+msgstr "Artículos del lote"
+
 msgid "Processes and services"
 msgstr "Procesos y servicios"
+
+msgid "No enabling capabilities linked."
+msgstr "Ninguna capacidad habilitadora vinculada."
 
 msgid "Needs and outcomes"
 msgstr "Necesidades y resultados"
@@ -26472,6 +27084,13 @@ msgstr "Permiso:"
 msgid "No policies set up."
 msgstr "No hay política establecida."
 
+msgid ""
+"Unassigned pool tasks cannot be claimed until a policy allows voluntary "
+"assignment for their unit and role or permission."
+msgstr ""
+"Las tareas del pool sin responsable no pueden asumirse hasta que una "
+"política permita la asignación voluntaria para su unidad y rol o permiso."
+
 msgid "Operation and support"
 msgstr "Operación y apoyo"
 
@@ -26505,9 +27124,6 @@ msgstr "Ver topología y gestionar relaciones"
 
 msgid "No visible relationship."
 msgstr "No hay relación visible."
-
-msgid "· Meta"
-msgstr "· Meta"
 
 msgid "No visible indicators."
 msgstr "No hay indicadores visibles."
@@ -26826,6 +27442,16 @@ msgstr "Servicios de apoyo"
 
 msgid "See topology"
 msgstr "Ver topología"
+
+msgid ""
+"Services this process governs or operates. Their outages do not impact the "
+"process."
+msgstr ""
+"Servicios que este proceso gobierna u opera. Sus interrupciones no afectan "
+"al proceso."
+
+msgid "No managed services."
+msgstr "Ningún servicio gestionado."
 
 msgid "Add continuity plan"
 msgstr "Añadir plan de continuidad"
@@ -27235,6 +27861,16 @@ msgstr "Situación del cambio"
 msgid "Current situation:"
 msgstr "Situación actual:"
 
+msgid "Before starting the project"
+msgstr "Antes de iniciar el proyecto"
+
+msgid ""
+"Link the project to a planning action in its execution window, from the "
+"planning cycle."
+msgstr ""
+"Vincule el proyecto a una acción de planificación dentro de su ventana de "
+"ejecución, desde el ciclo de planificación."
+
 msgid "Resume Project"
 msgstr "Proyecto de reagrupación"
 
@@ -27254,11 +27890,12 @@ msgid "Confirm pause"
 msgstr "Confirme la pausa"
 
 msgid ""
-"Can you confirm the completion of the project? This action closes the "
-"project and cannot be undone."
+"Confirm the completion of the project? It becomes read-only and pending "
+"change requests are rejected; it can be reopened with a justification."
 msgstr ""
-"¿Puede confirmar la terminación del proyecto? Esta acción cierra el proyecto "
-"y no se puede deshacer."
+"¿Confirmar la conclusión del proyecto? Pasa a ser de solo lectura y las "
+"solicitudes de cambio pendientes se rechazan; puede reabrirse con una "
+"justificación."
 
 msgid "Conclude project"
 msgstr "Proyecto de conclusión"
@@ -27396,6 +28033,19 @@ msgstr "Registros y pruebas"
 msgid "Contributions"
 msgstr "Contribuciones"
 
+msgid "Plan key results this project supports"
+msgstr "Resultados clave del plan apoyados por este proyecto"
+
+msgid ""
+"Derived from the plan actions linked to this project; measured by official "
+"indicator measurements."
+msgstr ""
+"Derivados de las acciones del plan vinculadas a este proyecto; medidos por "
+"las mediciones oficiales de los indicadores."
+
+msgid "Through actions"
+msgstr "A través de las acciones"
+
 msgid "Final assessment:"
 msgstr "Evaluación final:"
 
@@ -27407,6 +28057,12 @@ msgstr "No hay resultados"
 
 msgid "Initial"
 msgstr "Inicial"
+
+msgid "Confidence"
+msgstr "Confianza"
+
+msgid "Official measurements of"
+msgstr "Mediciones oficiales de"
 
 msgid "Transport to"
 msgstr "Transporte a"
@@ -27924,6 +28580,12 @@ msgstr "Casos respaldados"
 
 msgid "View impact"
 msgstr "Ver impacto"
+
+msgid "Managing processes"
+msgstr "Procesos gestores"
+
+msgid "No managing processes."
+msgstr "Ningún proceso gestor."
 
 msgid "Products supporting the service"
 msgstr "Productos que apoyan el servicio"
@@ -28823,6 +29485,9 @@ msgstr "Participante añadido."
 msgid "Review the participant's data."
 msgstr "Revisa los datos del participante."
 
+msgid "Rejected automatically: the project was completed."
+msgstr "Rechazada automáticamente: el proyecto fue completado."
+
 msgid "GLPI 10 — Accept Local"
 msgstr "GLPI 10 — Aceptar local"
 
@@ -29298,10 +29963,6 @@ msgstr "Paquete de trabajo"
 msgid "Subtask"
 msgstr "Subtarea"
 
-#, python-brace-format
-msgid "Reconciliation of failed tasks: {value0}"
-msgstr "Reconciliación de tareas fallidas: {value0}"
-
 msgid "Urgent"
 msgstr "Urgente"
 
@@ -29310,9 +29971,6 @@ msgstr "Tradicional"
 
 msgid "Agile"
 msgstr "Ágil"
-
-msgid "Project manager"
-msgstr "Gestor de proyecto"
 
 msgid "Scrum Master"
 msgstr "Scrum Master"
@@ -29545,6 +30203,9 @@ msgstr "Escribe el comentario."
 msgid "Comments belong to the history and cannot be deleted."
 msgstr "Los comentarios pertenecen a la historia y no pueden ser eliminados."
 
+msgid "Attachment"
+msgstr "Adjunto"
+
 msgid "Removed at"
 msgstr "Retirada"
 
@@ -29750,8 +30411,14 @@ msgstr "El código de agrupación es invariable."
 msgid "Select the unit responsible for the registration."
 msgstr "Seleccione la unidad responsable del registro."
 
+msgid "New groupings cannot start closed."
+msgstr "Las nuevas agrupaciones no pueden comenzar cerradas."
+
 msgid "Invalid project transition."
 msgstr "Transición inválida del proyecto."
+
+msgid "Complete or cancel the grouped programs and projects first."
+msgstr "Complete o cancele primero los programas y proyectos agrupados."
 
 msgid "The person responsible must be active and have reading in this scope."
 msgstr "La persona responsable debe ser activa y tener lectura en este ámbito."
@@ -29763,6 +30430,9 @@ msgid ""
 "Remove the dependency between program and project before associating them."
 msgstr ""
 "Eliminar la dependencia entre el programa y el proyecto antes de asociarlos."
+
+msgid "Closed groupings do not accept new members."
+msgstr "Las agrupaciones cerradas no aceptan nuevos miembros."
 
 msgid "Invalid association."
 msgstr "Asociación inválida."
@@ -30024,11 +30694,17 @@ msgstr "El objetivo debe diferir del valor inicial en la dirección elegida."
 msgid "The deadline should be within the cycle."
 msgstr "El plazo debería estar dentro del ciclo."
 
+msgid "Use the unit of measurement and direction of the reference indicator."
+msgstr "Use la unidad de medida y la dirección del indicador de referencia."
+
 msgid "Key results"
 msgstr "Principales resultados"
 
 msgid "Observed value"
 msgstr "Valor observado"
+
+msgid "How likely the target is to be reached by its deadline."
+msgstr "Qué probabilidad hay de alcanzar la meta en el plazo."
 
 msgid "Evidence reference"
 msgstr "Referencia sobre pruebas"
@@ -30044,6 +30720,11 @@ msgstr "Seguimiento de OKR"
 
 msgid "Okr check ins"
 msgstr "Seguimientos de OKR"
+
+msgid ""
+"This key result is measured by the approved measurements of its indicator."
+msgstr ""
+"Este resultado clave se mide con las mediciones aprobadas de su indicador."
 
 msgid "Check-ins require active cycle."
 msgstr "Los check-ins requieren ciclo activo."
@@ -30642,6 +31323,9 @@ msgstr "Backlog requiere la entrega del mismo proyecto."
 msgid "Sprint should be within the project period."
 msgstr "Sprint debe estar dentro del período del proyecto."
 
+msgid "Sprints of the same project cannot overlap."
+msgstr "Los sprints del mismo proyecto no pueden superponerse."
+
 msgid "Allocated"
 msgstr "Asignado"
 
@@ -30777,6 +31461,9 @@ msgstr "Sólo pueden empezar las sprints planificados."
 msgid "Inform the target before starting Sprint."
 msgstr "Informar al objetivo antes de iniciar Sprint."
 
+msgid "The Sprint period has already ended; adjust the dates first."
+msgstr "El período del Sprint ya terminó; ajuste las fechas primero."
+
 msgid "An active Sprint already exists in this project."
 msgstr "Un Sprint activo ya existe en este proyecto."
 
@@ -30904,6 +31591,13 @@ msgstr "Un nuevo flujo de tareas debe comenzar en la versión 1."
 msgid "Project created."
 msgstr "Proyecto creado."
 
+msgid ""
+"The organizational objective must match the alignment of the plan actions of "
+"this project."
+msgstr ""
+"El objetivo organizativo debe corresponder a la alineación de las acciones "
+"del plan de este proyecto."
+
 msgid "Supply the workflow with its version."
 msgstr "Indique el flujo con su versión."
 
@@ -30923,11 +31617,17 @@ msgstr "Cerrar los ciclos activos de OKR antes de completar el proyecto."
 msgid "Please state the justification for this transition."
 msgstr "Por favor, indique la justificación de esta transición."
 
+msgid "Empty package closed with the project."
+msgstr "Paquete vacío cerrado con el proyecto."
+
+msgid "Cancelled automatically: the project was closed."
+msgstr "Cancelado automáticamente: el proyecto se cerró."
+
 msgid "Close all tasks before closing the project."
 msgstr "Cierre todas las tareas antes de cerrar el proyecto."
 
-msgid "Rejected automatically: the project was completed."
-msgstr "Rechazada automáticamente: el proyecto fue completado."
+msgid "Rejected automatically: the project was cancelled."
+msgstr "Rechazada automáticamente: el proyecto fue cancelado."
 
 #, python-brace-format
 msgid "Situation changed from {value0} to {value1}."
@@ -30946,6 +31646,9 @@ msgstr "{value0} fueron incluidos en el equipo."
 #, python-brace-format
 msgid "{value0} has been removed from the team."
 msgstr "Se han eliminado {value0} del equipo."
+
+msgid "The person responsible cannot access tasks in this unit."
+msgstr "El responsable no tiene acceso a las tareas de esta unidad."
 
 msgid "Tasks cannot be created in a closed project."
 msgstr "No se pueden crear tareas en un proyecto cerrado."
@@ -31180,9 +31883,6 @@ msgstr "El plazo de trabajo expira hoy"
 msgid "Delayed task"
 msgstr "Tareas retrasadas"
 
-msgid "The operational event could not be synchronized with the task list."
-msgstr "El evento operativo no se puede sincronizar con la lista de tareas."
-
 msgid "The role is required by open tasks and cannot be disabled."
 msgstr ""
 "El papel es requerido por tareas abiertas y no puede ser deshabilitado."
@@ -31252,6 +31952,9 @@ msgstr ""
 msgid "The selected person is already responsible for this item."
 msgstr "La persona seleccionada ya es responsable de este elemento."
 
+msgid "Change the responsible person in the source record."
+msgstr "Cambie el responsable en el registro de origen."
+
 msgid ""
 "Invalid task workflow: provide every transition and all four boolean "
 "restrictions."
@@ -31319,8 +32022,8 @@ msgstr "Se ha llevado el trabajo."
 msgid "Responsible updated."
 msgstr "Actualización responsable."
 
-msgid "Select a valid guardian."
-msgstr "Seleccione un tutor válido."
+msgid "Select a valid owner and state the reason."
+msgstr "Seleccione un responsable válido e indique el motivo."
 
 msgid "Monitoring updated."
 msgstr "Seguimiento actualizado."
@@ -31786,6 +32489,10 @@ msgstr "Filas %(start)s–%(end)s de %(total)s"
 msgid "Expand or collapse %(value0)s"
 msgstr "Ampliar o recoger %(value0)s"
 
+#, python-format
+msgid "%(start)s to %(end)s"
+msgstr "%(start)s a %(end)s"
+
 msgid "No Dates"
 msgstr "No Fechas"
 
@@ -31794,6 +32501,10 @@ msgstr "· Fuera del período seleccionado"
 
 msgid "· No dates"
 msgstr "· No hay fechas"
+
+#, python-format
+msgid "Q%(value0)s"
+msgstr "T%(value0)s"
 
 #, python-format
 msgid ""
@@ -31979,590 +32690,3 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
-
-msgid "Coordinates projects, programs, management portfolios and tasks."
-msgstr "Coordina proyectos, programas, portafolios de gestión y tareas."
-
-msgid "Unassigned pool tasks cannot be claimed until a policy allows voluntary assignment for their unit and role or permission."
-msgstr "Las tareas del pool sin responsable no pueden asumirse hasta que una política permita la asignación voluntaria para su unidad y rol o permiso."
-
-msgid "Before starting the project"
-msgstr "Antes de iniciar el proyecto"
-
-msgid "Link the project to a planning action in its execution window, from the planning cycle."
-msgstr "Vincule el proyecto a una acción de planificación dentro de su ventana de ejecución, desde el ciclo de planificación."
-
-msgid "Change the responsible person in the source record."
-msgstr "Cambie el responsable en el registro de origen."
-
-msgid "projects in progress"
-msgstr "proyectos en curso"
-
-msgid "active items that depend on it in the topology"
-msgstr "elementos activos que dependen de él en la topología"
-
-msgid "service agreements in force"
-msgstr "acuerdos de servicio vigentes"
-
-msgid "enabled operational rules"
-msgstr "reglas operativas habilitadas"
-
-msgid "open service improvements"
-msgstr "mejoras de servicio abiertas"
-
-msgid "a published catalog page (withdraw the publication first)"
-msgstr "una página publicada en el catálogo (retire la publicación primero)"
-
-msgid "{value0} cannot move to {value1}."
-msgstr "{value0} no puede pasar a {value1}."
-
-msgid "Report the reason for the lifecycle change."
-msgstr "Indique el motivo del cambio de ciclo de vida."
-
-msgid "Resolve before retiring: {value0}."
-msgstr "Resuelva antes de retirar: {value0}."
-
-msgid "Use the lifecycle action to change the stage."
-msgstr "Use la acción de ciclo de vida para cambiar la etapa."
-
-msgid "New records start as planned or active."
-msgstr "Los nuevos registros comienzan como planificados o activos."
-
-msgid "Lifecycle updated."
-msgstr "Ciclo de vida actualizado."
-
-msgid "Only active services can be published."
-msgstr "Solo se pueden publicar servicios activos."
-
-msgid "Change lifecycle"
-msgstr "Cambiar ciclo de vida"
-
-msgid "New stage"
-msgstr "Nueva etapa"
-
-msgid "reason required"
-msgstr "motivo obligatorio"
-
-msgid "Retiring requires ending agreements, rules, improvements, projects and dependencies that still rely on this item."
-msgstr "Retirar exige cerrar acuerdos, reglas, mejoras, proyectos y dependencias que aún dependen de este elemento."
-
-msgid "Confirm change"
-msgstr "Confirmar cambio"
-
-msgid "Move or close the linked records before changing the unit: {value0}."
-msgstr "Mueva o cierre los registros vinculados antes de cambiar la unidad: {value0}."
-
-msgid "Adjust the topology relationships that do not accept the new type first."
-msgstr "Ajuste primero las relaciones de la topología que no aceptan el nuevo tipo."
-
-msgid "No GLPI record could be synchronized."
-msgstr "Ningún registro de GLPI pudo sincronizarse."
-
-msgid "{value0} GLPI records failed; see the mappings in error."
-msgstr "{value0} registros de GLPI fallaron; consulte los mapeos con error."
-
-msgid "Retiring"
-msgstr "En retiro"
-
-msgid "Service updated."
-msgstr "Servicio actualizado."
-
-msgid "Select a business capability."
-msgstr "Seleccione una capacidad de negocio."
-
-msgid "Select the business capability the service supports."
-msgstr "Seleccione la capacidad de negocio que respalda el servicio."
-
-msgid "The current owner is inactive; select an active owner."
-msgstr "El responsable actual está inactivo; seleccione un responsable activo."
-
-msgid "Select a valid owner and state the reason."
-msgstr "Seleccione un responsable válido e indique el motivo."
-
-msgid "Attachment"
-msgstr "Adjunto"
-
-msgid "The person responsible cannot access tasks in this unit."
-msgstr "El responsable no tiene acceso a las tareas de esta unidad."
-
-msgid "Empty package closed with the project."
-msgstr "Paquete vacío cerrado con el proyecto."
-
-msgid "Cancelled automatically: the project was closed."
-msgstr "Cancelado automáticamente: el proyecto se cerró."
-
-msgid "Rejected automatically: the project was cancelled."
-msgstr "Rechazada automáticamente: el proyecto fue cancelado."
-
-msgid "New groupings cannot start closed."
-msgstr "Las nuevas agrupaciones no pueden comenzar cerradas."
-
-msgid "Complete or cancel the grouped programs and projects first."
-msgstr "Complete o cancele primero los programas y proyectos agrupados."
-
-msgid "Closed groupings do not accept new members."
-msgstr "Las agrupaciones cerradas no aceptan nuevos miembros."
-
-msgid "Sprints of the same project cannot overlap."
-msgstr "Los sprints del mismo proyecto no pueden superponerse."
-
-msgid "The Sprint period has already ended; adjust the dates first."
-msgstr "El período del Sprint ya terminó; ajuste las fechas primero."
-
-msgid "Confirm the completion of the project? It becomes read-only and pending change requests are rejected; it can be reopened with a justification."
-msgstr "¿Confirmar la conclusión del proyecto? Pasa a ser de solo lectura y las solicitudes de cambio pendientes se rechazan; puede reabrirse con una justificación."
-
-msgid "%(start)s to %(end)s"
-msgstr "%(start)s a %(end)s"
-
-msgid "Q%(value0)s"
-msgstr "T%(value0)s"
-
-#, python-format
-msgid "Action %(code)s may only pursue key results of its goal."
-msgstr "La acción %(code)s solo puede perseguir resultados clave de su meta."
-
-msgid "Ambition"
-msgstr "Ambición"
-
-msgid "Aspirational"
-msgstr "Aspiracional"
-
-msgid "Committed (100%)"
-msgstr "Comprometido (100 %)"
-
-msgid "Aspirational (70%)"
-msgstr "Aspiracional (70 %)"
-
-#, python-format
-msgid "Calculated from key results: %(value)s%%. Confirm or explain the difference."
-msgstr "Calculado a partir de los resultados clave: %(value)s%%. Confirme o justifique la diferencia."
-
-msgid "Committed key results are expected in full; aspirational ones succeed at 70%."
-msgstr "Los resultados clave comprometidos deben alcanzarse por completo; los aspiracionales tienen éxito a partir del 70 %."
-
-msgid "Confidence"
-msgstr "Confianza"
-
-msgid "Derived from the plan actions linked to this project; measured by official indicator measurements."
-msgstr "Derivados de las acciones del plan vinculadas a este proyecto; medidos por las mediciones oficiales de los indicadores."
-
-#, python-format
-msgid "Explain why the reported progress differs from the %(value)s%% calculated from key results."
-msgstr "Explique por qué el progreso informado difiere del %(value)s%% calculado a partir de los resultados clave."
-
-msgid "How likely the target is to be reached by its deadline."
-msgstr "Qué probabilidad hay de alcanzar la meta en el plazo."
-
-msgid "Key results of this objective must not degrade these indicators."
-msgstr "Los resultados clave de este objetivo no deben degradar estos indicadores."
-
-msgid "Key results pursued"
-msgstr "Resultados clave perseguidos"
-
-msgid "Key results pursued:"
-msgstr "Resultados clave perseguidos:"
-
-msgid "Leave empty when the action serves every key result of its goal."
-msgstr "Déjelo vacío cuando la acción atiende a todos los resultados clave de su meta."
-
-msgid "Monitoring indicators (KPI)"
-msgstr "Indicadores de seguimiento (KPI)"
-
-msgid "No approved measurement"
-msgstr "Sin medición aprobada"
-
-msgid "No progress measured yet."
-msgstr "Progreso aún no medido."
-
-msgid "Off track"
-msgstr "Atrasado"
-
-msgid "Official measurements of"
-msgstr "Mediciones oficiales de"
-
-msgid "Operational indicators that track the action. Key results are chosen separately."
-msgstr "Indicadores operativos que acompañan la acción. Los resultados clave se eligen por separado."
-
-msgid "Plan key results this project supports"
-msgstr "Resultados clave del plan apoyados por este proyecto"
-
-msgid "Progress calculated from key results (%)"
-msgstr "Progreso calculado por los resultados clave (%)"
-
-msgid "Reason for differing from the calculated progress"
-msgstr "Justificación de la diferencia con el progreso calculado"
-
-#, python-format
-msgid "Record the reference value of indicator %(code)s to measure progress."
-msgstr "Informe el valor de referencia del indicador %(code)s para medir el progreso."
-
-msgid "Choose only key results of the selected goal."
-msgstr "Elija solo resultados clave de la meta seleccionada."
-
-msgid "Record the reference value to measure progress."
-msgstr "Informe el valor de referencia para medir el progreso."
-
-msgid "Service health (KPI guardrails)"
-msgstr "Salud de los servicios (KPI de control)"
-
-msgid "The organizational objective must match the alignment of the plan actions of this project."
-msgstr "El objetivo organizativo debe corresponder a la alineación de las acciones del plan de este proyecto."
-
-msgid "This indicator measures inputs or deliveries; a key result should measure an outcome."
-msgstr "Este indicador mide insumos o entregas; un resultado clave debe medir un resultado."
-
-msgid "This key result is measured by the approved measurements of its indicator."
-msgstr "Este resultado clave se mide con las mediciones aprobadas de su indicador."
-
-msgid "Through actions"
-msgstr "A través de las acciones"
-
-msgid "Use the unit of measurement and direction of the reference indicator."
-msgstr "Use la unidad de medida y la dirección del indicador de referencia."
-
-msgid "calculated from key results"
-msgstr "calculado por los resultados clave"
-
-msgid "Record the demand request document."
-msgstr "Registre el documento de solicitud de la necesidad."
-
-msgid "Require procurement planning documents"
-msgstr "Exigir documentos de planificación de la contratación"
-
-msgid "Require the demand request for every procurement, and the business case and terms of reference before supplier selection."
-msgstr "Exige la solicitud de la necesidad en toda contratación, y el estudio de viabilidad y los términos de referencia antes de seleccionar al proveedor."
-
-msgid "A procurement with an awarded lot cannot be cancelled."
-msgstr "Una contratación con un lote adjudicado no puede cancelarse."
-
-msgid "Accept a receipt, not its reversal."
-msgstr "Acepte una recepción, no su reversión."
-
-msgid "Acceptance evidence"
-msgstr "Evidencia de la aceptación"
-
-msgid "Accepted quantity"
-msgstr "Cantidad aceptada"
-
-msgid "Add lot"
-msgstr "Añadir lote"
-
-msgid "Also record the definitive acceptance"
-msgstr "Registrar también la aceptación definitiva"
-
-msgid "An awarded lot must name its contract."
-msgstr "Un lote adjudicado debe indicar su contrato."
-
-msgid "Award criterion"
-msgstr "Criterio de adjudicación"
-
-msgid "Award date"
-msgstr "Fecha de adjudicación"
-
-msgid "Award lots during supplier selection."
-msgstr "Adjudique lotes durante la selección del proveedor."
-
-msgid "Award the lot"
-msgstr "Adjudicar el lote"
-
-msgid "Awarded"
-msgstr "Adjudicado"
-
-msgid "Best technique"
-msgstr "Mejor técnica"
-
-msgid "Change participating needs before supplier selection."
-msgstr "Modifique las necesidades participantes antes de la selección del proveedor."
-
-msgid "Conclude every lot and award at least one before contracting."
-msgstr "Concluya todos los lotes y adjudique al menos uno antes de contratar."
-
-msgid "Conclude the lot without an award"
-msgstr "Concluir el lote sin adjudicación"
-
-msgid "Consolidate only items with the same current classification and unit."
-msgstr "Consolide solo artículos con la misma clasificación actual y unidad."
-
-msgid "Consolidated planned item"
-msgstr "Artículo planificado consolidado"
-
-msgid "Consolidated planned items"
-msgstr "Artículos planificados consolidados"
-
-msgid "Contract items keep the qualification of their planned source."
-msgstr ""
-"Los artículos del contrato conservan la calificación de su origen "
-"planificado."
-
-msgid "Definitive acceptance"
-msgstr "Recepción definitiva"
-
-msgid "Definitive acceptances"
-msgstr "Recepciones definitivas"
-
-msgid "Delivery location, schedule and conditions"
-msgstr "Lugar, plazo y condiciones de entrega"
-
-msgid "Estimated unit price"
-msgstr "Precio unitario estimado"
-
-msgid ""
-"Every lot ended without an award. Cancel the procurement or register a new "
-"procurement for the remaining scope."
-msgstr ""
-"Todos los lotes terminaron sin adjudicación. Cancele la contratación o "
-"registre una nueva contratación para el alcance restante."
-
-msgid "Every participating need requires an authorized allocation."
-msgstr "Toda necesidad participante requiere una asignación autorizada."
-
-msgid "Exclusive participation"
-msgstr "Participación exclusiva"
-
-msgid "Expense classification"
-msgstr "Clasificación del gasto"
-
-msgid ""
-"Group similar or related items into lots. Each awarded lot belongs to one "
-"contract, and a contract may comprise several lots."
-msgstr ""
-"Agrupe artículos similares o relacionados en lotes. Cada lote adjudicado "
-"pertenece a un contrato, y un contrato puede comprender varios lotes."
-
-msgid "Highest discount"
-msgstr "Mayor descuento"
-
-msgid "In procurement"
-msgstr "En contratación"
-
-msgid ""
-"Inform the quantity each approved planned item contributes to this lot item."
-" The maximum quantity is their sum."
-msgstr ""
-"Indique la cantidad con la que cada artículo planificado aprobado contribuye"
-" a este artículo del lote. La cantidad máxima es su suma."
-
-msgid "Link at least one planned item to the lot item."
-msgstr "Vincule al menos un artículo planificado al artículo del lote."
-
-msgid "Lot items consolidate planned action items."
-msgstr "Los artículos del lote consolidan artículos planificados de las acciones."
-
-msgid "Lot items"
-msgstr "Artículos del lote"
-
-msgid "Lot number"
-msgstr "Número del lote"
-
-msgid "Lot requirements"
-msgstr "Requisitos del lote"
-
-msgid "Lot"
-msgstr "Lote"
-
-msgid "Lots"
-msgstr "Lotes"
-
-msgid "Lowest price"
-msgstr "Menor precio"
-
-msgid "No acceptable bid"
-msgstr "Fracasado"
-
-msgid ""
-"No approved planned item with this classification is allocated to the "
-"procurement."
-msgstr ""
-"Ningún artículo planificado aprobado con esta clasificación está asignado a "
-"la contratación."
-
-msgid "No bids received"
-msgstr "Desierto"
-
-msgid "No differentiated treatment"
-msgstr "Sin tratamiento diferenciado"
-
-msgid "No lots. Register at least one lot before supplier selection."
-msgstr "Ningún lote. Registre al menos un lote antes de la selección del proveedor."
-
-msgid "Only a lot under supplier selection can end without an award."
-msgstr "Solo un lote en selección del proveedor puede terminar sin adjudicación."
-
-msgid "Only a standing receipt of this item can be accepted."
-msgstr "Solo una recepción vigente de este artículo puede aceptarse."
-
-msgid "Only lot items consolidate planned items."
-msgstr "Solo los artículos del lote consolidan artículos planificados."
-
-msgid "Organize lot items before supplier selection."
-msgstr "Organice los artículos del lote antes de la selección del proveedor."
-
-msgid "Organize lots before supplier selection."
-msgstr "Organice los lotes antes de la selección del proveedor."
-
-msgid "Participating needs"
-msgstr "Necesidades participantes"
-
-msgid "Pending acceptance"
-msgstr "Pendiente de aceptación"
-
-msgid "Planned maximum"
-msgstr "Máximo planificado"
-
-msgid "Preserve concluded lots as history."
-msgstr "Conserve los lotes concluidos como historial."
-
-msgid "Price registration system"
-msgstr "Sistema de registro de precios"
-
-msgid "Procurement lots"
-msgstr "Lotes de la contratación"
-
-msgid "Provisional receipt"
-msgstr "Recepción provisional"
-
-msgid "Provisional receipts"
-msgstr "Recepciones provisionales"
-
-msgid "Qualification"
-msgstr "Calificación"
-
-msgid "Quantity rationale"
-msgstr "Justificación de la cantidad"
-
-msgid "Received quantity (provisional)"
-msgstr "Cantidad recibida (provisional)"
-
-msgid "Record definitive acceptance"
-msgstr "Registrar recepción definitiva"
-
-msgid "Record provisional receipt"
-msgstr "Registrar recepción provisional"
-
-msgid "Record acceptance"
-msgstr "Registrar aceptación"
-
-msgid "Register at least one lot before supplier selection."
-msgstr "Registre al menos un lote antes de la selección del proveedor."
-
-msgid "Reserved quota"
-msgstr "Cuota reservada"
-
-msgid "Resolve the current classification of every lot item before the award."
-msgstr ""
-"Resuelva la clasificación actual de todos los artículos del lote antes de la"
-" adjudicación."
-
-msgid "Reverse provisional receipt"
-msgstr "Revertir recepción provisional"
-
-msgid "Select an active contract."
-msgstr "Seleccione un contrato activo."
-
-msgid "Select exactly one need, action, lot or contract."
-msgstr "Seleccione exactamente una necesidad, acción, lote o contrato."
-
-msgid "Select how the lot was concluded."
-msgstr "Seleccione cómo se concluyó el lote."
-
-msgid "Small business treatment"
-msgstr "Tratamiento a micro y pequeñas empresas"
-
-msgid "Specification and requirements"
-msgstr "Especificación y requisitos"
-
-msgid "Supplied"
-msgstr "Suministrado"
-
-msgid "Supply a positive quantity for each planned item."
-msgstr "Indique una cantidad positiva para cada artículo planificado."
-
-msgid "Sustainability criteria"
-msgstr "Criterios de sostenibilidad"
-
-msgid "Technique and price"
-msgstr "Técnica y precio"
-
-msgid "The acceptance cannot precede the provisional receipt."
-msgstr "La aceptación no puede ser anterior a la recepción provisional."
-
-msgid "The lead need cannot also be a participating need."
-msgstr "La necesidad principal no puede ser también una necesidad participante."
-
-msgid "The lots exceed the planned maximum quantity of this item."
-msgstr "Los lotes superan la cantidad máxima planificada de este artículo."
-
-msgid ""
-"The planned item must belong to an approved action allocated to this "
-"procurement."
-msgstr ""
-"El artículo planificado debe pertenecer a una acción aprobada asignada a "
-"esta contratación."
-
-msgid "The source lot must be awarded to this contract."
-msgstr "El lote de origen debe estar adjudicado a este contrato."
-
-msgid "The source must be a planning or lot acquisition item."
-msgstr "El origen debe ser un artículo de adquisición de planificación o de lote."
-
-msgid "This contract comprises the lots awarded to it."
-msgstr "Este contrato comprende los lotes que se le adjudicaron."
-
-msgid "This receipt was already accepted."
-msgstr "Esta recepción ya fue aceptada."
-
-msgid "Warranty terms"
-msgstr "Condiciones de garantía"
-
-msgid "With definitive acceptance"
-msgstr "Con recepción definitiva"
-
-msgid "Public service (Service Charter)"
-msgstr "Servicio público (Carta de Servicios)"
-
-msgid "Link the Service Charter entry for this public service."
-msgstr "Indique el enlace de la entrada de este servicio en la Carta de Servicios."
-
-msgid "Public service–process–application coverage"
-msgstr "Cobertura servicio público–proceso–aplicación"
-
-msgid "Public service coverage matrix"
-msgstr "Matriz de cobertura de servicios públicos"
-
-msgid "Public service"
-msgstr "Servicio público"
-
-msgid "Select the services this process governs or operates, such as change or incident management. This does not create a dependency."
-msgstr "Seleccione los servicios que este proceso gobierna u opera, como la gestión de cambios o de incidentes. Esto no crea una dependencia."
-
-msgid "Managed services"
-msgstr "Servicios gestionados"
-
-msgid "Services used"
-msgstr "Servicios utilizados"
-
-msgid "Services this process governs or operates. Their outages do not impact the process."
-msgstr "Servicios que este proceso gobierna u opera. Sus interrupciones no afectan al proceso."
-
-msgid "No managed services."
-msgstr "Ningún servicio gestionado."
-
-msgid "Managing processes"
-msgstr "Procesos gestores"
-
-msgid "No managing processes."
-msgstr "Ningún proceso gestor."
-
-msgid "Enabled by capability"
-msgstr "Habilitado por capacidad"
-
-msgid "Enabling capabilities"
-msgstr "Capacidades habilitadoras"
-
-msgid "No enabling capabilities linked."
-msgstr "Ninguna capacidad habilitadora vinculada."
-
-#, python-format
-msgid "Select only allowed values for %(field)s."
-msgstr "Seleccione solo valores permitidos para %(field)s."

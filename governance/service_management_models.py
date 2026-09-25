@@ -328,11 +328,95 @@ class ServiceObservation(ManagedRecord):
                 raise ValidationError(_("Observations are immutable; submit a new source event."))
 
 
+class CapacityMetric(ManagedRecord):
+    service = models.ForeignKey(
+        "governance.Service",
+        on_delete=models.PROTECT,
+        related_name="capacity_metrics",
+        verbose_name=_("Service"),
+    )
+    component = models.ForeignKey(
+        "governance.TopologyNode",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name=_("Component"),
+    )
+    resource_kind = models.CharField(
+        _("Resource kind"),
+        max_length=12,
+        choices=[("TECHNICAL", _("Technical")), ("HUMAN", _("Human"))],
+    )
+    unit_of_measure = models.CharField(_("Unit of measure"), max_length=40)
+    capacity = models.DecimalField(
+        _("Installed capacity"), max_digits=20, decimal_places=4, validators=[MinValueValidator(0.0001)]
+    )
+    warning_percent = models.DecimalField(
+        _("Warning threshold (%)"),
+        max_digits=5,
+        decimal_places=2,
+        default=80,
+        validators=[MinValueValidator(0.01), MaxValueValidator(100)],
+    )
+    critical_percent = models.DecimalField(
+        _("Critical threshold (%)"),
+        max_digits=5,
+        decimal_places=2,
+        default=95,
+        validators=[MinValueValidator(0.01), MaxValueValidator(100)],
+    )
+    forecast_days = models.PositiveIntegerField(
+        _("Forecast horizon (days)"), default=90, validators=[MinValueValidator(1)]
+    )
+
+    def clean(self):
+        super().clean()
+        if (
+            self.warning_percent is not None
+            and self.critical_percent is not None
+            and self.warning_percent >= self.critical_percent
+        ):
+            raise ValidationError(_("The warning threshold must be below the critical threshold."))
+
+
+class CapacityObservation(ManagedRecord):
+    metric = models.ForeignKey(
+        CapacityMetric,
+        on_delete=models.PROTECT,
+        related_name="observations",
+        verbose_name=_("Capacity metric"),
+    )
+    source = models.CharField(_("Source"), max_length=120)
+    external_id = models.CharField(_("Source event identifier"), max_length=180)
+    measured_at = models.DateTimeField(_("Measured at"))
+    value = models.DecimalField(_("Used"), max_digits=20, decimal_places=4, validators=[MinValueValidator(0)])
+    evidence = models.TextField(_("Evidence"), blank=True)
+    capacity = models.DecimalField(_("Installed capacity"), max_digits=20, decimal_places=4, editable=False)
+    utilization = models.DecimalField(_("Utilization (%)"), max_digits=9, decimal_places=2, editable=False)
+    digest = models.CharField(max_length=64, editable=False)
+
+    class Meta(ManagedRecord.Meta):
+        ordering = ["-measured_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit", "source", "external_id"], name="capacity_observation_event"
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self._state.adding:
+            raise ValidationError(_("Observations are immutable; submit a new source event."))
+
+
 class ServiceImprovement(ManagedRecord):
     source_key = models.CharField(max_length=240, unique=True, editable=False)
     service = models.ForeignKey("governance.Service", on_delete=models.PROTECT, null=True, blank=True)
     process = models.ForeignKey("governance.ITProcess", on_delete=models.PROTECT, null=True, blank=True)
     observation = models.ForeignKey(ServiceObservation, on_delete=models.PROTECT, null=True, blank=True)
+    capacity_observation = models.ForeignKey(
+        CapacityObservation, on_delete=models.PROTECT, null=True, blank=True, editable=False
+    )
     change = models.ForeignKey("governance.ChangeAssessment", on_delete=models.PROTECT, null=True, blank=True)
     risk = models.ForeignKey("governance.GovernanceRisk", on_delete=models.PROTECT, null=True, blank=True)
     continuity_exercise = models.ForeignKey(

@@ -8086,6 +8086,8 @@ from .release_models import (  # noqa: E402, F401
     VersionDependency,
 )
 from .service_management_models import (  # noqa: E402, F401
+    CapacityMetric,
+    CapacityObservation,
     ChangeAuthorization,
     ChangePolicy,
     ChangeReview,

@@ -13,10 +13,10 @@ from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as items
 from governance.services import planning_value as value
-from tests.integration.test_planning_assurance import investment, lot, procurement
 from tests.support.acquisitions import private_media as _private_media
 from tests.support.acquisitions import publish_rows, row
 from tests.support.planning_value import english_messages as _english_messages
+from tests.support.planning_value import investment, lot, procurement
 from tests.support.planning_workspace import planning_case as _planning_case
 
 planning_case = _planning_case

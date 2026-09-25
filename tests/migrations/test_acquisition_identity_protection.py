@@ -4,7 +4,7 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 
-pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
+pytestmark = pytest.mark.django_db(transaction=True)
 
 AFFECTED_TABLES = {
     "governance_acquisitionacceptance",
@@ -99,5 +99,7 @@ def test_existing_installation_keeps_identity_guards_on_upgrade_repair_and_rollb
             "0010_restore_acquisition_identity_protection",
         ):
             assert_protected(migrate(target), procurement.pk)
+        # Tables added after the repair migration must be guarded on the upgrade path too.
+        assert_protected(migrate(dict(leaves)["governance"]), procurement.pk)
     finally:
         MigrationExecutor(connection).migrate(leaves)

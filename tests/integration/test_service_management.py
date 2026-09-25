@@ -976,3 +976,106 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
     assert response.status_code == 200, response.content
     record.refresh_from_db()
     assert record.correlation_confirmed is False
+
+
+def make_capacity_metric(s, unit, **extra):
+    from governance.service_management_models import CapacityMetric
+
+    return CapacityMetric.objects.create(
+        **{
+            "title": "Storage",
+            "unit": unit,
+            "owner": s["actor"],
+            "service": s["service"].service,
+            "resource_kind": "TECHNICAL",
+            "unit_of_measure": "GB",
+            "capacity": 1000,
+            **extra,
+        }
+    )
+
+
+def capacity_values(s, unit, metric, value, event, days_ago=0):
+    return dict(
+        title="Storage usage",
+        unit=unit,
+        owner=s["actor"],
+        metric=metric,
+        source="monitor",
+        external_id=event,
+        measured_at=timezone.now() - timedelta(days=days_ago),
+        value=value,
+    )
+
+
+def test_capacity_metric_thresholds_are_ordered(release_setup, unit):
+    with pytest.raises(ValidationError):
+        make_capacity_metric(release_setup, unit, warning_percent=95, critical_percent=80)
+
+
+def test_capacity_replay_and_threshold_improvements(release_setup, unit):
+    from decimal import Decimal
+
+    s = release_setup
+    metric = make_capacity_metric(s, unit)
+    values = capacity_values(s, unit, metric, 850, "e1")
+    record = services.ingest_capacity(actor=s["actor"], values=values)
+    assert record.utilization == Decimal("85.00") and record.capacity == 1000
+    assert services.ingest_capacity(actor=s["actor"], values=values).pk == record.pk
+    with pytest.raises(ValidationError):
+        services.ingest_capacity(actor=s["actor"], values={**values, "value": 860})
+    improvement = ServiceImprovement.objects.get(capacity_observation__metric=metric)
+    assert improvement.priority == "NORMAL" and improvement.service == metric.service
+    services.ingest_capacity(actor=s["actor"], values=capacity_values(s, unit, metric, 870, "e2"))
+    assert ServiceImprovement.objects.filter(capacity_observation__metric=metric).count() == 1
+    services.ingest_capacity(actor=s["actor"], values=capacity_values(s, unit, metric, 960, "e3"))
+    improvement.refresh_from_db()
+    assert improvement.priority == "HIGH"
+    assert ServiceImprovement.objects.filter(capacity_observation__metric=metric).count() == 1
+
+
+def test_capacity_forecast_opens_improvement_before_threshold(release_setup, unit):
+    s = release_setup
+    metric = make_capacity_metric(s, unit)
+    for value, event, days_ago in ((600, "f1", 20), (650, "f2", 10)):
+        services.ingest_capacity(
+            actor=s["actor"], values=capacity_values(s, unit, metric, value, event, days_ago)
+        )
+    assert services.forecast_capacity(metric) is None
+    assert not ServiceImprovement.objects.filter(capacity_observation__metric=metric).exists()
+    services.ingest_capacity(actor=s["actor"], values=capacity_values(s, unit, metric, 700, "f3"))
+    reached = services.forecast_capacity(metric)
+    assert abs((reached - timezone.now()).days - 20) <= 1  # +50 GB every 10 days, 100 GB to go.
+    assert ServiceImprovement.objects.get(capacity_observation__metric=metric).priority == "NORMAL"
+
+
+def test_capacity_api_is_unit_scoped(client, release_setup, unit, other_unit, user_factory):
+    s = release_setup
+    metric = make_capacity_metric(s, unit)
+    data = {
+        key: str(value.pk)
+        if hasattr(value, "pk")
+        else value.isoformat()
+        if hasattr(value, "isoformat")
+        else value
+        for key, value in capacity_values(s, unit, metric, 100, "api-1").items()
+    }
+    url = "/api/v1/management/service-management/capacity-observations/"
+    client.force_login(s["actor"])
+    first = client.post(url, data, content_type="application/json")
+    assert first.status_code == 201, first.content
+    assert client.post(url, data, content_type="application/json").json()["id"] == first.json()["id"]
+    for page in ("capacity-metrics/", "capacity-metrics/create/", "capacity-observations/create/"):
+        assert client.get(f"/manage/management/service-management/{page}").status_code == 200
+    detail = client.get(f"/manage/management/service-management/capacity-metrics/{metric.pk}/")
+    assert detail.status_code == 200 and "Sem tendência de alta" in detail.content.decode()
+    other = user_factory(role=None)
+    RoleAssignment.objects.create(user=other, role=s["actor"].role_assignments.first().role, unit=other_unit)
+    client.force_login(other)
+    assert client.post(
+        url, {**data, "external_id": "api-2"}, content_type="application/json"
+    ).status_code in {
+        400,
+        403,
+    }
+    assert client.get(f"{url}{first.json()['id']}/").status_code == 404

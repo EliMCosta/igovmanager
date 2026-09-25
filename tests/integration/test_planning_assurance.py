@@ -9,6 +9,7 @@ from governance.services import planning_value as value
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.planning import _decision as _decision
 from tests.support.planning_value import demand as demand
+from tests.support.planning_value import investment, lot, prepared, procurement
 from tests.support.planning_value import option as option
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -24,56 +25,6 @@ def english_messages():
 
     with override("en"):
         yield
-
-
-def prepared(case):
-    manager, approver, cycle, foundation, need, revision, action = case
-    cycle.appraisal_body = cycle.final_body
-    cycle.save()
-    assurance.configure_authority(manager, revision.plan, cycle.final_body)
-    action.monitoring_method = "Owner reviews approved indicator monthly; evaluate after 90 days."
-    action.handover_requirements = "Service owner accepts support, knowledge, monitoring and recovery."
-    action.estimated_person_days = 2
-    action.save()
-    m.PlanningResourceEnvelope.objects.get_or_create(
-        plan_revision=revision,
-        unit=need.unit,
-        fiscal_year=revision.start_date.year,
-        defaults={
-            "available_budget": 100000,
-            "available_person_days": 100,
-            "operating_person_days": 20,
-            "assumptions": "Confirmed annual team capacity and funding",
-        },
-    )
-    need.refresh_from_db()
-    chosen = option(manager, need.inventory_item, approach="NO_CHANGE")
-    value.select_option(
-        manager, need.inventory_item, chosen, "All alternatives considered; retain for this cycle."
-    )
-    assessment = assurance.save_assessment(
-        manager,
-        revision.solution_assessments.get(demand=need.inventory_item),
-        {
-            "plan_revision": revision,
-            "demand": need.inventory_item,
-            "option": chosen,
-            "requirements": "Existing turnaround and essential availability remain adequate.",
-            "catalog_analysis": "Reuse and all transformation alternatives evaluated with the service owner.",
-            "conclusion": "GAP",
-            "dimensions": {
-                key: {
-                    "applicable": True,
-                    "conclusion": "Evaluated",
-                    "evidence": "Owner evidence and baseline",
-                }
-                for key in assurance.DIMENSIONS
-            },
-        },
-    )
-    assurance.complete_assessment(manager, assessment)
-    revision.refresh_from_db()
-    return revision, assessment
 
 
 def test_negative_allocation_cannot_offset_authorized_spending(planning_case):
@@ -141,99 +92,6 @@ def test_changed_evidence_invalidates_assessment_without_mutating_snapshot(plann
     assert assessment.snapshot == original
 
 
-def investment(case, *, approach="BUY", conclusion="GAP", complementary="", approve=True):
-    from core.models import Role, RoleAssignment
-    from governance.services import architecture as arch
-    from tests.support.architecture import element
-
-    manager, approver, _, _, need, _, action = case
-    RoleAssignment.objects.get_or_create(user=manager, role_id=Role.SERVICE_ARCHITECT, unit=need.unit)
-    revision, assessment = prepared(case)
-    existing = arch.verify(manager, element(manager, need.unit), "Process verified")
-    if conclusion in {"EXISTING", "ADAPT"}:
-        service = m.Service.objects.create(
-            service_type="BUSINESS",
-            name="Reusable service",
-            slug="reusable",
-            unit=need.unit,
-            owner=manager,
-            description="Existing capacity",
-        )
-        existing = element(
-            manager,
-            need.unit,
-            "RESOURCE",
-            kind="RESOURCE",
-            resource=m.TopologyNode.objects.get(service=service),
-        )
-    existing = arch.verify(manager, existing, "Verified current capacity")
-    baseline = arch.capture(manager, need.unit, "Decision baseline")
-    scenario = arch.save_record(
-        manager,
-        m.ArchitectureScenario(),
-        {
-            "unit": need.unit,
-            "owner": manager,
-            "title": "Transition scenario",
-            "baseline": baseline,
-            "plan_revision": revision,
-            "target_description": "Better case handling",
-            "gaps": "Turnaround",
-            "transition_strategy": "Pilot, accept, then operate",
-        },
-    )
-    transition = arch.save_record(
-        manager,
-        m.ArchitectureTransition(),
-        {
-            "unit": need.unit,
-            "owner": manager,
-            "title": "Process transition",
-            "scenario": scenario,
-            "element": existing,
-            "action": action,
-            "kind": "CHANGE",
-            "target_definition": "Approved process improvement",
-            "target_attributes": {"description": "Approved future process"},
-        },
-    )
-    chosen = option(
-        manager,
-        need.inventory_item,
-        approach=approach,
-        **(
-            {
-                "partner": "Partner agency",
-                "partnership_reference": "Agreement 1",
-                "partnership_commitments": "Shared delivery",
-            }
-            if approach == "PARTNER"
-            else {}
-        ),
-    )
-    assessment = assurance.save_assessment(
-        manager,
-        assessment,
-        {
-            "option": chosen,
-            "scenario": scenario,
-            "elements": [existing],
-            "conclusion": conclusion,
-            "procurement_scope": "Approved implementation",
-            "complementary_scope": complementary,
-        },
-    )
-    assurance.complete_assessment(manager, assessment)
-    if approve:
-        planning.submit_plan_revision(revision, manager, approver)
-        from tests.support.planning import _approve_plan
-
-        _approve_plan(revision, approver, **_decision("INVESTMENT"))
-    revision.refresh_from_db()
-    assessment.refresh_from_db()
-    return revision, assessment, transition, existing, baseline
-
-
 def test_transition_form_changes_proposal_and_invalidates_assessment(planning_case, client):
     from django.urls import reverse
 
@@ -259,44 +117,6 @@ def test_transition_form_changes_proposal_and_invalidates_assessment(planning_ca
     assert response.status_code == 200 and response.context["form"].errors
     transition.refresh_from_db()
     assert transition.target_attributes == {"description": "Revised target process"}
-
-
-def procurement(case, assessment, *, amount=60000, scope="Approved implementation"):
-    actor, _, _, _, need, _, action = case
-    record = value.save_record(
-        actor,
-        m.PlanningProcurement(),
-        {
-            "demand": need.inventory_item,
-            "title": "Authorized procurement",
-            "fiscal_year": action.planned_start.year,
-            "pca_reference": f"PCA-{m.PlanningProcurement.objects.count() + 1}",
-            "dfd_url": "https://example.org/dfd",
-            "external_url": "https://example.org/procurement",
-            "etp_url": "https://example.org/etp",
-            "tr_url": "https://example.org/tr",
-        },
-    )
-    assurance.save_allocation(
-        actor,
-        m.PlanningProcurementAllocation(),
-        {
-            "procurement": record,
-            "assessment": assessment,
-            "action": action,
-            "fiscal_year": record.fiscal_year,
-            "amount": amount,
-            "scope": scope,
-        },
-    )
-    lot(actor, record)
-    return record
-
-
-def lot(actor, record, number=1):
-    return value.save_record(
-        actor, m.ProcurementLot(), {"procurement": record, "number": number, "title": f"Lot {number}"}
-    )
 
 
 def test_lots_gate_selection_and_follow_cancellation(planning_case, client, user_factory):
