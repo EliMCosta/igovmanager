@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0003_database_protection"),
     ]
@@ -13,8 +12,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="governancesettings",
             name="require_procurement_documents",
-            field=models.BooleanField(
-                default=True, verbose_name="Require procurement planning documents"
-            ),
+            field=models.BooleanField(default=True, verbose_name="Require procurement planning documents"),
         ),
     ]

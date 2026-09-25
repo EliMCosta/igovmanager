@@ -162,16 +162,19 @@ def grc_report_schedule(payload):
 @job_handler("acquisition.import")
 def acquisition_import(payload):
     from governance.services.acquisitions import import_version
+
     return import_version(payload["version_id"])
 
 
 @job_handler("acquisition.compatibility")
 def acquisition_compatibility(payload):
     from governance.services.acquisitions import reconcile
+
     return reconcile(payload["version_id"])
 
 
 @job_handler("acquisition.item_compatibility")
 def acquisition_item_compatibility(payload):
     from governance.services.acquisitions import reconcile_item
+
     return reconcile_item(payload["item_id"])

@@ -79,4 +79,3 @@ def assignment_conflicts(user_id: int, *, include_role: str | None = None) -> li
     if include_role:
         role_ids.add(str(include_role))
     return conflicting_pairs(role_ids)
-

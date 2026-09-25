@@ -13,7 +13,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -154,9 +153,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "final_assessment",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Final assessment"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Final assessment"),
                 ),
                 (
                     "created_by",
@@ -253,15 +250,11 @@ class Migration(migrations.Migration):
                 ("title", models.CharField(max_length=220, verbose_name="Key result")),
                 (
                     "initial_value",
-                    models.DecimalField(
-                        decimal_places=4, max_digits=20, verbose_name="Initial value"
-                    ),
+                    models.DecimalField(decimal_places=4, max_digits=20, verbose_name="Initial value"),
                 ),
                 (
                     "target_value",
-                    models.DecimalField(
-                        decimal_places=4, max_digits=20, verbose_name="Target"
-                    ),
+                    models.DecimalField(decimal_places=4, max_digits=20, verbose_name="Target"),
                 ),
                 (
                     "direction",
@@ -422,9 +415,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "kanban_enabled",
-                    models.BooleanField(
-                        default=False, verbose_name="Enable Kanban view"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Enable Kanban view"),
                 ),
                 (
                     "task_workflow",
@@ -443,9 +434,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "scrum_enabled",
-                    models.BooleanField(
-                        default=False, verbose_name="Enable Scrum resources"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Enable Scrum resources"),
                 ),
                 (
                     "approach",
@@ -458,9 +447,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "legacy_unplanned",
-                    models.BooleanField(
-                        default=False, editable=False, verbose_name="Legacy unplanned"
-                    ),
+                    models.BooleanField(default=False, editable=False, verbose_name="Legacy unplanned"),
                 ),
                 ("code", models.CharField(max_length=40, verbose_name="Code")),
                 ("title", models.CharField(max_length=220, verbose_name="Title")),
@@ -527,9 +514,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
                 (
                     "created_by",
@@ -1212,15 +1197,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "planned_start",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="New start of project"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="New start of project"),
                 ),
                 (
                     "planned_end",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="New project ending"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="New project ending"),
                 ),
                 (
                     "proposed_estimated",
@@ -1255,9 +1236,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "decided_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Decided at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Decided at"),
                 ),
                 (
                     "created_by",
@@ -1553,9 +1532,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "closed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Closing date"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Closing date"),
                 ),
                 (
                     "cancellation_reason",
@@ -1671,15 +1648,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "position",
-                    models.PositiveIntegerField(
-                        default=0, verbose_name="Order in hierarchy"
-                    ),
+                    models.PositiveIntegerField(default=0, verbose_name="Order in hierarchy"),
                 ),
                 (
                     "board_position",
-                    models.PositiveIntegerField(
-                        default=0, editable=False, verbose_name="Board position"
-                    ),
+                    models.PositiveIntegerField(default=0, editable=False, verbose_name="Board position"),
                 ),
                 (
                     "acceptance_criteria",
@@ -1770,9 +1743,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "earliest_start",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Start no earlier than"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Start no earlier than"),
                 ),
                 (
                     "deadline",
@@ -1780,15 +1751,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "start_date",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Scheduled start"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Scheduled start"),
                 ),
                 (
                     "due_date",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Scheduled finish"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Scheduled finish"),
                 ),
                 (
                     "status_note",
@@ -1796,27 +1763,19 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "claimed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Claimed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Claimed at"),
                 ),
                 (
                     "closed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Closing date"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Closing date"),
                 ),
                 (
                     "source_type",
-                    models.CharField(
-                        blank=True, max_length=120, verbose_name="Source type"
-                    ),
+                    models.CharField(blank=True, max_length=120, verbose_name="Source type"),
                 ),
                 (
                     "source_object_id",
-                    models.CharField(
-                        blank=True, max_length=80, verbose_name="Source object id"
-                    ),
+                    models.CharField(blank=True, max_length=80, verbose_name="Source object id"),
                 ),
                 (
                     "source_key",
@@ -1830,9 +1789,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "source_url",
-                    models.CharField(
-                        blank=True, max_length=500, verbose_name="Source url"
-                    ),
+                    models.CharField(blank=True, max_length=500, verbose_name="Source url"),
                 ),
                 (
                     "source_managed",
@@ -1840,9 +1797,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "source_snapshot",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Source snapshot"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Source snapshot"),
                 ),
                 (
                     "assignee",
@@ -2118,9 +2073,7 @@ class Migration(migrations.Migration):
                 ("sha256", models.CharField(max_length=64, verbose_name="Sha256")),
                 (
                     "removed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Removed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Removed at"),
                 ),
                 (
                     "removed_by",
@@ -2181,22 +2134,16 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "date",
-                    models.DateField(
-                        default=django.utils.timezone.localdate, verbose_name="Date"
-                    ),
+                    models.DateField(default=django.utils.timezone.localdate, verbose_name="Date"),
                 ),
                 (
                     "value",
-                    models.DecimalField(
-                        decimal_places=4, max_digits=20, verbose_name="Observed value"
-                    ),
+                    models.DecimalField(decimal_places=4, max_digits=20, verbose_name="Observed value"),
                 ),
                 ("comment", models.TextField(verbose_name="Comment")),
                 (
                     "evidence_reference",
-                    models.CharField(
-                        blank=True, max_length=500, verbose_name="Evidence reference"
-                    ),
+                    models.CharField(blank=True, max_length=500, verbose_name="Evidence reference"),
                 ),
                 (
                     "corrects",
@@ -2267,15 +2214,11 @@ class Migration(migrations.Migration):
                 ("title", models.CharField(max_length=240, verbose_name="Title")),
                 (
                     "position",
-                    models.PositiveSmallIntegerField(
-                        default=0, verbose_name="Position"
-                    ),
+                    models.PositiveSmallIntegerField(default=0, verbose_name="Position"),
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
                 (
                     "completed_by",
@@ -2509,9 +2452,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "self_claim_enabled",
-                    models.BooleanField(
-                        default=False, verbose_name="Self claim enabled"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Self claim enabled"),
                 ),
                 (
                     "configured_by",
@@ -2638,9 +2579,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "accepted_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Accepted at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Accepted at"),
                 ),
                 (
                     "acceptance_notes",
@@ -2648,9 +2587,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "accepted_task_snapshot",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Accepted task snapshot"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Accepted task snapshot"),
                 ),
                 (
                     "accepted_by",
@@ -2752,15 +2689,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="project",
-            index=models.Index(
-                fields=["unit", "status"], name="work_project_unit_state_idx"
-            ),
+            index=models.Index(fields=["unit", "status"], name="work_project_unit_state_idx"),
         ),
         migrations.AddIndex(
             model_name="project",
-            index=models.Index(
-                fields=["manager", "status"], name="work_project_mgr_state_idx"
-            ),
+            index=models.Index(fields=["manager", "status"], name="work_project_mgr_state_idx"),
         ),
         migrations.AddConstraint(
             model_name="project",
@@ -2789,9 +2722,7 @@ class Migration(migrations.Migration):
             model_name="project",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(
-                        ("approach", "TRADITIONAL"), ("manager_role", "PROJECT_MANAGER")
-                    ),
+                    models.Q(("approach", "TRADITIONAL"), ("manager_role", "PROJECT_MANAGER")),
                     models.Q(
                         ("approach", "SCRUM"),
                         ("manager_role__in", ["SCRUM_MASTER", "TECHNICAL_LEAD"]),
@@ -2950,15 +2881,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="calendarexception",
-            constraint=models.UniqueConstraint(
-                fields=("project", "date"), name="work_calendar_date_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("project", "date"), name="work_calendar_date_unique"),
         ),
         migrations.AddConstraint(
             model_name="projectmember",
-            constraint=models.UniqueConstraint(
-                fields=("project", "user"), name="uniq_work_project_member"
-            ),
+            constraint=models.UniqueConstraint(fields=("project", "user"), name="uniq_work_project_member"),
         ),
         migrations.AddConstraint(
             model_name="sprint",
@@ -2977,9 +2904,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="sprintitem",
-            constraint=models.UniqueConstraint(
-                fields=("sprint", "item"), name="work_sprint_item_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("sprint", "item"), name="work_sprint_item_unique"),
         ),
         migrations.AddConstraint(
             model_name="sprintitem",
@@ -2991,33 +2916,23 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="task",
-            index=models.Index(
-                fields=["assignee", "status", "due_date"], name="work_task_assignee_idx"
-            ),
+            index=models.Index(fields=["assignee", "status", "due_date"], name="work_task_assignee_idx"),
         ),
         migrations.AddIndex(
             model_name="task",
-            index=models.Index(
-                fields=["unit", "status", "due_date"], name="work_task_unit_state_idx"
-            ),
+            index=models.Index(fields=["unit", "status", "due_date"], name="work_task_unit_state_idx"),
         ),
         migrations.AddIndex(
             model_name="task",
-            index=models.Index(
-                fields=["project", "status"], name="work_task_project_state_idx"
-            ),
+            index=models.Index(fields=["project", "status"], name="work_task_project_state_idx"),
         ),
         migrations.AddIndex(
             model_name="task",
-            index=models.Index(
-                fields=["origin", "status"], name="work_task_origin_state_idx"
-            ),
+            index=models.Index(fields=["origin", "status"], name="work_task_origin_state_idx"),
         ),
         migrations.AddIndex(
             model_name="task",
-            index=models.Index(
-                fields=["source_type", "status"], name="work_task_source_state_idx"
-            ),
+            index=models.Index(fields=["source_type", "status"], name="work_task_source_state_idx"),
         ),
         migrations.AddConstraint(
             model_name="task",
@@ -3063,9 +2978,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="taskchecklistitem",
-            constraint=models.UniqueConstraint(
-                fields=("task", "position"), name="uniq_task_check_position"
-            ),
+            constraint=models.UniqueConstraint(fields=("task", "position"), name="uniq_task_check_position"),
         ),
         migrations.AddConstraint(
             model_name="taskdependency",
@@ -3084,17 +2997,13 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taskdependency",
             constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("predecessor", models.F("successor")), _negated=True
-                ),
+                condition=models.Q(("predecessor", models.F("successor")), _negated=True),
                 name="work_dependency_not_self",
             ),
         ),
         migrations.AddConstraint(
             model_name="taskfollower",
-            constraint=models.UniqueConstraint(
-                fields=("task", "user"), name="uniq_work_task_follower"
-            ),
+            constraint=models.UniqueConstraint(fields=("task", "user"), name="uniq_work_task_follower"),
         ),
         migrations.AddConstraint(
             model_name="taskpoolpolicy",
@@ -3116,9 +3025,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taskpoolpolicy",
             constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("required_role__isnull", False), ("unit__isnull", False)
-                ),
+                condition=models.Q(("required_role__isnull", False), ("unit__isnull", False)),
                 fields=("unit", "required_role"),
                 name="uniq_unit_role_work_pool",
             ),
@@ -3126,9 +3033,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taskpoolpolicy",
             constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("required_role__isnull", False), ("unit__isnull", True)
-                ),
+                condition=models.Q(("required_role__isnull", False), ("unit__isnull", True)),
                 fields=("required_role",),
                 name="uniq_global_role_work_pool",
             ),
@@ -3136,9 +3041,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taskpoolpolicy",
             constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("required_capability__isnull", False), ("unit__isnull", False)
-                ),
+                condition=models.Q(("required_capability__isnull", False), ("unit__isnull", False)),
                 fields=("unit", "required_capability"),
                 name="uniq_unit_cap_work_pool",
             ),
@@ -3146,18 +3049,14 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="taskpoolpolicy",
             constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("required_capability__isnull", False), ("unit__isnull", True)
-                ),
+                condition=models.Q(("required_capability__isnull", False), ("unit__isnull", True)),
                 fields=("required_capability",),
                 name="uniq_global_cap_work_pool",
             ),
         ),
         migrations.AddConstraint(
             model_name="versionproject",
-            constraint=models.UniqueConstraint(
-                fields=("version", "project"), name="version_project_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("version", "project"), name="version_project_unique"),
         ),
         migrations.AddConstraint(
             model_name="releasedelivery",

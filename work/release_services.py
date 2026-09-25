@@ -63,7 +63,9 @@ class ReleaseTaskAdapter:
 
         release = Release.objects.get(pk=task.source_object_id)
         if not assignee:
-            raise PermissionDenied(gettext("The origin of this responsibility requires a responsible person."))
+            raise PermissionDenied(
+                gettext("The origin of this responsibility requires a responsible person.")
+            )
         reassign_release_owner(release, actor, assignee, reason=reason or gettext("Task assigned"))
 
 

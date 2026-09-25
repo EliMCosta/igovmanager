@@ -101,7 +101,9 @@ def validate_structure(task, *, dependencies=None):
             ):
                 raise ValidationError(gettext("Cannot insert items into a closed parent task."))
             if connected(current):
-                raise ValidationError(gettext("Remove dependencies before turning a task into a parent task."))
+                raise ValidationError(
+                    gettext("Remove dependencies before turning a task into a parent task.")
+                )
             current = current.parent
     if task.structure_type == TaskStructure.MILESTONE:
         if not task.start_date or task.start_date != task.due_date:
@@ -1264,7 +1266,9 @@ def transition_cycle(*, actor, cycle, action, justification=""):
                 {
                     "id": str(obj.pk),
                     "title": obj.title,
-                    "progress": float(round(sum(value or 0 for value in progress_values) / len(progress_values), 2))
+                    "progress": float(
+                        round(sum(value or 0 for value in progress_values) / len(progress_values), 2)
+                    )
                     if progress_values
                     else None,
                     "coverage": round(

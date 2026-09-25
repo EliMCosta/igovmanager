@@ -511,8 +511,14 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
         ("/manage/governance/strategy/?tab=plan#details", "/manage/management/strategy/?tab=plan#details"),
         ("/manage/governance/planning/", "/manage/management/strategy/"),
         ("/manage/governance/planning/cycles/abc/", "/manage/management/planning/cycles/abc/"),
-        ("/manage/governance/planning/ict-objectives/abc/", "/manage/management/strategy/ict-objectives/abc/"),
-        ("https://example.org/manage/governance/strategy/", "https://example.org/manage/governance/strategy/"),
+        (
+            "/manage/governance/planning/ict-objectives/abc/",
+            "/manage/management/strategy/ict-objectives/abc/",
+        ),
+        (
+            "https://example.org/manage/governance/strategy/",
+            "https://example.org/manage/governance/strategy/",
+        ),
         ("//example.org/manage/governance/strategy/", "//example.org/manage/governance/strategy/"),
     ],
 )
@@ -560,7 +566,9 @@ def test_management_overview_includes_both_planning_horizons(
     assert metrics["Planos aprovados"]["value"] == 2
     assert metrics["Autorizações pendentes"]["value"] == 2
     expected_links = {reverse("management:planning-pdca", args=[r.pk]) for r in (strategy, tactical)}
-    assert {item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"} == expected_links
+    assert {
+        item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"
+    } == expected_links
     body = response.content.decode()
     assert 'id="planning-overview-title"' in body
     assert 'id="objectives-chart-title"' in body

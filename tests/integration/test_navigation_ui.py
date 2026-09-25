@@ -1110,9 +1110,9 @@ def test_every_generic_form_render_declares_a_deterministic_cancel_destination()
 )
 def test_governance_navigation_starts_with_documents_and_has_one_current_item(route):
     sidebar = _sidebar(_render_management_base(route))
-    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split(
-        "</details>", 1
-    )[0]
+    branch = sidebar[sidebar.index('<span class="sidebar-label">Governança</span>') :].split("</details>", 1)[
+        0
+    ]
     labels = re.findall(r"<span>([^<]+)</span>", branch)
     assert labels == [
         "Visão geral",

@@ -10,6 +10,7 @@ Rows are validated as one batch before anything is written: a duplicate
 `old` equal to an earlier row's `new`) is rejected too -- run the tool twice
 to chain renames.
 """
+
 import fnmatch
 import re
 from functools import partial
@@ -160,10 +161,14 @@ class Command(BaseCommand):
 
         for old, new, pt, es, glob in rows:
             self._apply_catalog_row(catalogs, old, new, pt, es)
-            keep = (lambda rel, glob=glob: fnmatch.fnmatch(rel.as_posix(), glob)) if glob else (lambda rel: True)
+            keep = (
+                (lambda rel, glob=glob: fnmatch.fnmatch(rel.as_posix(), glob)) if glob else (lambda rel: True)
+            )
             rewritten, report = set(), {"tests": [], "labels": [], "blocktranslate": []}
             if old != new:
-                _process(py_files + js_files, keep, partial(_code_body, old=old, new=new, report=report), rewritten)
+                _process(
+                    py_files + js_files, keep, partial(_code_body, old=old, new=new, report=report), rewritten
+                )
                 _process(tpl_files, keep, partial(_tpl_body, old=old, new=new, report=report), rewritten)
                 _process(test_files, keep, partial(_tests_body, old=old, report=report), rewritten)
             self._report(old, new, rewritten, report)
@@ -223,6 +228,10 @@ class Command(BaseCommand):
 
     def _report(self, old, new, rewritten, report):
         self.stdout.write(f"{old!r} -> {new!r}: {len(rewritten)} file(s) rewritten, catalogs updated")
-        for label, key in (("tests", "tests"), ("model labels", "labels"), ("blocktranslate", "blocktranslate")):
+        for label, key in (
+            ("tests", "tests"),
+            ("model labels", "labels"),
+            ("blocktranslate", "blocktranslate"),
+        ):
             for hit in report[key]:
                 self.stdout.write(f"  needs manual review ({label}): {hit}")

@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -1201,9 +1200,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="controltestrevision",
-            constraint=models.UniqueConstraint(
-                fields=("test", "semver"), name="controltest_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("test", "semver"), name="controltest_semver_unique"),
         ),
         migrations.AddConstraint(
             model_name="externalauditdiligenceextension",
@@ -1248,9 +1245,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="externalauditdiligence",
-            index=models.Index(
-                fields=["status", "response_due_date"], name="audit_diligence_due_idx"
-            ),
+            index=models.Index(fields=["status", "response_due_date"], name="audit_diligence_due_idx"),
         ),
         migrations.AddConstraint(
             model_name="externalauditdiligence",
@@ -1268,20 +1263,14 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="compliancefinding",
-            index=models.Index(
-                fields=["response_due_date"], name="finding_response_due_idx"
-            ),
+            index=models.Index(fields=["response_due_date"], name="finding_response_due_idx"),
         ),
         migrations.AddConstraint(
             model_name="compliancefinding",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(
-                        ("assessment__isnull", False), ("external_report__isnull", True)
-                    ),
-                    models.Q(
-                        ("assessment__isnull", True), ("external_report__isnull", False)
-                    ),
+                    models.Q(("assessment__isnull", False), ("external_report__isnull", True)),
+                    models.Q(("assessment__isnull", True), ("external_report__isnull", False)),
                     _connector="OR",
                 ),
                 name="finding_exactly_one_source",
@@ -1305,9 +1294,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="findingaction",
-            index=models.Index(
-                fields=["status", "due_date"], name="finding_action_due_idx"
-            ),
+            index=models.Index(fields=["status", "due_date"], name="finding_action_due_idx"),
         ),
         migrations.AddConstraint(
             model_name="findingdeadlineextension",
@@ -1338,9 +1325,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="findingresponse",
-            constraint=models.UniqueConstraint(
-                fields=("finding", "semver"), name="finding_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("finding", "semver"), name="finding_semver_unique"),
         ),
         migrations.AddIndex(
             model_name="controlresponsibility",
@@ -1366,21 +1351,15 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="controlexception",
-            index=models.Index(
-                fields=["status", "valid_until"], name="control_exception_due_idx"
-            ),
+            index=models.Index(fields=["status", "valid_until"], name="control_exception_due_idx"),
         ),
         migrations.AddIndex(
             model_name="controlassessment",
-            index=models.Index(
-                fields=["state", "due_date"], name="control_assessment_due_idx"
-            ),
+            index=models.Index(fields=["state", "due_date"], name="control_assessment_due_idx"),
         ),
         migrations.AddIndex(
             model_name="controlassessment",
-            index=models.Index(
-                fields=["executor", "state"], name="control_assessment_exec_idx"
-            ),
+            index=models.Index(fields=["executor", "state"], name="control_assessment_exec_idx"),
         ),
         migrations.AddConstraint(
             model_name="controlassessment",
@@ -1410,21 +1389,15 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="baselinerevision",
-            constraint=models.UniqueConstraint(
-                fields=("program", "semver"), name="baseline_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("program", "semver"), name="baseline_semver_unique"),
         ),
         migrations.AddIndex(
             model_name="programcontrol",
-            index=models.Index(
-                fields=["baseline", "classification"], name="program_control_class_idx"
-            ),
+            index=models.Index(fields=["baseline", "classification"], name="program_control_class_idx"),
         ),
         migrations.AddIndex(
             model_name="programcontrol",
-            index=models.Index(
-                fields=["next_due", "execution_mode"], name="program_control_due_idx"
-            ),
+            index=models.Index(fields=["next_due", "execution_mode"], name="program_control_due_idx"),
         ),
         migrations.AddConstraint(
             model_name="programcontrol",
@@ -1461,9 +1434,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="scfcontrol",
-            index=models.Index(
-                fields=["release", "weight"], name="scf_control_weight_idx"
-            ),
+            index=models.Index(fields=["release", "weight"], name="scf_control_weight_idx"),
         ),
         migrations.AddConstraint(
             model_name="scfcontrol",
@@ -1473,15 +1444,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="scfevidencerequest",
-            constraint=models.UniqueConstraint(
-                fields=("release", "code"), name="uniq_scf_erl_release_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("release", "code"), name="uniq_scf_erl_release_code"),
         ),
         migrations.AddIndex(
             model_name="scfcontrolreferencemapping",
-            index=models.Index(
-                fields=["reference", "control"], name="scf_reference_control_idx"
-            ),
+            index=models.Index(fields=["reference", "control"], name="scf_reference_control_idx"),
         ),
         migrations.AddConstraint(
             model_name="scfcontrolreferencemapping",
@@ -1491,9 +1458,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="scfreferencesource",
-            constraint=models.UniqueConstraint(
-                fields=("release", "key"), name="uniq_scf_source_release_key"
-            ),
+            constraint=models.UniqueConstraint(fields=("release", "key"), name="uniq_scf_source_release_key"),
         ),
         migrations.AddConstraint(
             model_name="scfreference",
@@ -1503,9 +1468,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="scfriskreference",
-            constraint=models.UniqueConstraint(
-                fields=("release", "code"), name="uniq_scf_risk_release_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("release", "code"), name="uniq_scf_risk_release_code"),
         ),
         migrations.AddConstraint(
             model_name="scfthreatreference",

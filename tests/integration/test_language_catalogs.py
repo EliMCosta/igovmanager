@@ -80,13 +80,19 @@ def test_one_new_catalog_registers_language_for_web_browser_and_preferences(
         clear_translation_cache()
 
 
-def test_makemessages_updates_one_catalog_without_losing_browser_translations(tmp_path, settings, monkeypatch):
+def test_makemessages_updates_one_catalog_without_losing_browser_translations(
+    tmp_path, settings, monkeypatch
+):
     root = tmp_path / "locale"
     path = write_catalog(root, "fr", [("Server message", "Serveur"), ("Browser message", "Navigateur")])
-    (tmp_path / "sample.py").write_text('from django.utils.translation import gettext\ngettext("Server message")\n')
+    (tmp_path / "sample.py").write_text(
+        'from django.utils.translation import gettext\ngettext("Server message")\n'
+    )
     javascript = tmp_path / "static" / "js"
     javascript.mkdir(parents=True)
-    (javascript / "sample.js").write_text('gettext("Browser message");\nngettext("One item", "Many items", count);')
+    (javascript / "sample.js").write_text(
+        'gettext("Browser message");\nngettext("One item", "Many items", count);'
+    )
     settings.BASE_DIR = tmp_path
     settings.LOCALE_PATHS = [root]
     monkeypatch.chdir(tmp_path)
@@ -165,14 +171,18 @@ def test_rename_messages_rewrites_literals_updates_catalogs_and_guards_collision
     call_command("rename_messages", str(tsv), root=root)
 
     assert 'gettext_lazy("New term")' in (root / "app" / "views.py").read_text()
-    assert 'gettext_lazy("Old term")' in (root / "app" / "models.py").read_text()  # field label: reported, not rewritten
+    assert (
+        'gettext_lazy("Old term")' in (root / "app" / "models.py").read_text()
+    )  # field label: reported, not rewritten
     assert 'gettext("New term")' in (js_dir / "app.js").read_text()
     page = (templates_dir / "page.html").read_text()
     assert '{% translate "New term" %}' in page
     assert "Old term stays here" in page  # blocktranslate body: reported, not rewritten
     assert '"Old term"' in (tests_dir / "test_sample.py").read_text()  # tests/: reported, not rewritten
     assert 'gettext_lazy("Globbed term")' in (root / "app" / "included.py").read_text()
-    assert 'gettext_lazy("Glob term")' in (root / "app" / "excluded.py").read_text()  # outside the glob: untouched
+    assert (
+        'gettext_lazy("Glob term")' in (root / "app" / "excluded.py").read_text()
+    )  # outside the glob: untouched
 
     pt_path = root / "locale" / "pt_BR" / "LC_MESSAGES" / "django.po"
     es_path = root / "locale" / "es" / "LC_MESSAGES" / "django.po"

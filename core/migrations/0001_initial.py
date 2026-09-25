@@ -12,7 +12,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -90,9 +89,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "institutional_description",
-                    models.TextField(
-                        blank=True, verbose_name="Institutional description"
-                    ),
+                    models.TextField(blank=True, verbose_name="Institutional description"),
                 ),
                 (
                     "default_language",
@@ -113,9 +110,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "currency",
-                    models.CharField(
-                        default="BRL", max_length=3, verbose_name="Currency"
-                    ),
+                    models.CharField(default="BRL", max_length=3, verbose_name="Currency"),
                 ),
                 (
                     "require_tax_id",
@@ -123,33 +118,23 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "require_procurement_reference",
-                    models.BooleanField(
-                        default=False, verbose_name="Require procurement reference"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Require procurement reference"),
                 ),
                 (
                     "require_technical_reviewer",
-                    models.BooleanField(
-                        default=False, verbose_name="Require technical reviewer"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Require technical reviewer"),
                 ),
                 (
                     "require_administrative_reviewer",
-                    models.BooleanField(
-                        default=False, verbose_name="Require administrative reviewer"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Require administrative reviewer"),
                 ),
                 (
                     "start_renewal_days",
-                    models.PositiveSmallIntegerField(
-                        default=180, verbose_name="Start renewal days"
-                    ),
+                    models.PositiveSmallIntegerField(default=180, verbose_name="Start renewal days"),
                 ),
                 (
                     "urgent_renewal_days",
-                    models.PositiveSmallIntegerField(
-                        default=120, verbose_name="Urgent renewal days"
-                    ),
+                    models.PositiveSmallIntegerField(default=120, verbose_name="Urgent renewal days"),
                 ),
                 (
                     "alert_days",
@@ -174,9 +159,7 @@ class Migration(migrations.Migration):
             fields=[
                 (
                     "id",
-                    models.BigAutoField(
-                        primary_key=True, serialize=False, verbose_name="Id"
-                    ),
+                    models.BigAutoField(primary_key=True, serialize=False, verbose_name="Id"),
                 ),
                 (
                     "occurred_at",
@@ -245,15 +228,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "before",
-                    models.JSONField(
-                        blank=True, default=dict, editable=False, verbose_name="Before"
-                    ),
+                    models.JSONField(blank=True, default=dict, editable=False, verbose_name="Before"),
                 ),
                 (
                     "after",
-                    models.JSONField(
-                        blank=True, default=dict, editable=False, verbose_name="After"
-                    ),
+                    models.JSONField(blank=True, default=dict, editable=False, verbose_name="After"),
                 ),
                 (
                     "metadata",
@@ -324,9 +303,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "blocked_until",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Blocked until"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Blocked until"),
                 ),
                 (
                     "updated_at",
@@ -336,11 +313,7 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Authentication throttle",
                 "verbose_name_plural": "Authentication throttles",
-                "indexes": [
-                    models.Index(
-                        fields=["blocked_until"], name="auth_throttle_block_idx"
-                    )
-                ],
+                "indexes": [models.Index(fields=["blocked_until"], name="auth_throttle_block_idx")],
             },
         ),
         migrations.CreateModel(
@@ -367,16 +340,12 @@ class Migration(migrations.Migration):
                 ("request_id", models.UUIDField(blank=True, editable=False, null=True)),
                 (
                     "job_type",
-                    models.CharField(
-                        db_index=True, max_length=100, verbose_name="Job type"
-                    ),
+                    models.CharField(db_index=True, max_length=100, verbose_name="Job type"),
                 ),
                 ("payload", models.JSONField(default=dict, verbose_name="Payload")),
                 (
                     "priority",
-                    models.SmallIntegerField(
-                        db_index=True, default=100, verbose_name="Priority"
-                    ),
+                    models.SmallIntegerField(db_index=True, default=100, verbose_name="Priority"),
                 ),
                 (
                     "status",
@@ -404,27 +373,19 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "attempts",
-                    models.PositiveSmallIntegerField(
-                        default=0, verbose_name="Attempts"
-                    ),
+                    models.PositiveSmallIntegerField(default=0, verbose_name="Attempts"),
                 ),
                 (
                     "max_attempts",
-                    models.PositiveSmallIntegerField(
-                        default=8, verbose_name="Max attempts"
-                    ),
+                    models.PositiveSmallIntegerField(default=8, verbose_name="Max attempts"),
                 ),
                 (
                     "locked_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Locked at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Locked at"),
                 ),
                 (
                     "locked_by",
-                    models.CharField(
-                        blank=True, max_length=120, verbose_name="Locked by"
-                    ),
+                    models.CharField(blank=True, max_length=120, verbose_name="Locked by"),
                 ),
                 ("last_error", models.TextField(blank=True, verbose_name="Last error")),
                 (
@@ -433,9 +394,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "unique_key",
-                    models.CharField(
-                        blank=True, max_length=255, null=True, verbose_name="Unique key"
-                    ),
+                    models.CharField(blank=True, max_length=255, null=True, verbose_name="Unique key"),
                 ),
                 (
                     "created_at",
@@ -447,20 +406,14 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "finished_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Finished at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Finished at"),
                 ),
             ],
             options={
                 "verbose_name": "Background job",
                 "verbose_name_plural": "Background jobs",
                 "ordering": ["priority", "run_at", "created_at"],
-                "indexes": [
-                    models.Index(
-                        fields=["status", "run_at", "priority"], name="job_ready_idx"
-                    )
-                ],
+                "indexes": [models.Index(fields=["status", "run_at", "priority"], name="job_ready_idx")],
                 "constraints": [
                     models.UniqueConstraint(
                         condition=models.Q(("unique_key__isnull", False)),
@@ -540,9 +493,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "disabled_keys",
-                    models.JSONField(
-                        blank=True, default=list, verbose_name="Disabled keys"
-                    ),
+                    models.JSONField(blank=True, default=list, verbose_name="Disabled keys"),
                 ),
             ],
             options={
@@ -598,9 +549,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "dedup_key",
-                    models.CharField(
-                        max_length=255, unique=True, verbose_name="Dedup key"
-                    ),
+                    models.CharField(max_length=255, unique=True, verbose_name="Dedup key"),
                 ),
                 (
                     "read_at",
@@ -708,9 +657,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "secret",
-                    core.encryption.EncryptedTextField(
-                        editable=False, max_length=64, verbose_name="Secret"
-                    ),
+                    core.encryption.EncryptedTextField(editable=False, max_length=64, verbose_name="Secret"),
                 ),
                 (
                     "confirmed_at",
@@ -718,9 +665,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "last_counter",
-                    models.BigIntegerField(
-                        default=-1, editable=False, verbose_name="Last counter"
-                    ),
+                    models.BigIntegerField(default=-1, editable=False, verbose_name="Last counter"),
                 ),
                 (
                     "user",
@@ -907,9 +852,7 @@ class Migration(migrations.Migration):
                 "verbose_name_plural": "Segregation rules",
                 "ordering": ["role_a__name", "role_b__name"],
                 "constraints": [
-                    models.UniqueConstraint(
-                        fields=("role_a", "role_b"), name="uniq_segregation_role_pair"
-                    )
+                    models.UniqueConstraint(fields=("role_a", "role_b"), name="uniq_segregation_role_pair")
                 ],
             },
         ),
@@ -948,21 +891,15 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "provider",
-                    models.CharField(
-                        blank=True, max_length=255, verbose_name="Provider"
-                    ),
+                    models.CharField(blank=True, max_length=255, verbose_name="Provider"),
                 ),
                 (
                     "subject",
-                    models.CharField(
-                        blank=True, max_length=255, verbose_name="Subject"
-                    ),
+                    models.CharField(blank=True, max_length=255, verbose_name="Subject"),
                 ),
                 (
                     "last_directory_sync_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Last directory sync at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Last directory sync at"),
                 ),
                 (
                     "preferred_language",

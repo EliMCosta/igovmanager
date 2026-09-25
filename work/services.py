@@ -522,7 +522,8 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
             finish_sprint(
                 sprint,
                 cancel=True,
-                justification=justification.strip() or gettext("Cancelled automatically: the project was closed."),
+                justification=justification.strip()
+                or gettext("Cancelled automatically: the project was closed."),
             )
             sprint.full_clean()
             sprint.save()
@@ -554,7 +555,11 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
                 actor,
                 "CHANGE_DECIDED",
                 gettext("Request for a decided change."),
-                metadata={"change": str(change.pk), "state": change.state, "justification": change.decision_note},
+                metadata={
+                    "change": str(change.pk),
+                    "state": change.state,
+                    "justification": change.decision_note,
+                },
             )
             _notify(
                 change.created_by,
@@ -858,9 +863,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
     if not can_reassign_task(actor, task):
         raise PermissionDenied(gettext("You can't assign this task."))
     if assignee is None:
-        raise ValidationError(
-            gettext("Use the return-to-pool action and state the justification.")
-        )
+        raise ValidationError(gettext("Use the return-to-pool action and state the justification."))
     previous = task.assignee
     task.assignee = assignee
     task.claimed_at = None

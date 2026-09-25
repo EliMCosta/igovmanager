@@ -1644,9 +1644,7 @@ class ExternalAuditEngagement(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Status"),
     )
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
-    closure_justification = models.TextField(
-        blank=True, verbose_name=gettext_lazy("Closure justification")
-    )
+    closure_justification = models.TextField(blank=True, verbose_name=gettext_lazy("Closure justification"))
     registered_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -2246,7 +2244,9 @@ class ComplianceFinding(TimeStampedUUIDModel):
                     {"reference": gettext("Report the reference to the finding in the report.")}
                 )
             if not self.response_due_date:
-                raise ValidationError({"response_due_date": gettext("Report the response deadline for the finding.")})
+                raise ValidationError(
+                    {"response_due_date": gettext("Report the response deadline for the finding.")}
+                )
             if self.response_due_date and self.response_due_date < self.external_report.received_on:
                 raise ValidationError(
                     {
@@ -2285,9 +2285,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
             raise ValidationError(
                 {
                     "remediation_due_date": (
-                        gettext(
-                            "The finding deadline cannot precede the deadline of an existing action."
-                        )
+                        gettext("The finding deadline cannot precede the deadline of an existing action.")
                     )
                 }
             )

@@ -144,7 +144,10 @@ def should_audit(instance) -> bool:
         return False
     # Catalog source rows are immutable after publication and audited by file hash
     # and atomic import batches, rather than hundreds of thousands of events.
-    if instance._meta.label_lower in {"governance.acquisitioncatalogitem", "governance.acquisitionclassification"}:
+    if instance._meta.label_lower in {
+        "governance.acquisitioncatalogitem",
+        "governance.acquisitionclassification",
+    }:
         return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:
         return False

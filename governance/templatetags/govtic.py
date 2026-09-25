@@ -154,7 +154,9 @@ def sort_header(context, key: str, label, css_class: str = ""):
     for stale in [name for name in query if name.startswith("page")]:
         query.pop(stale, None)
     # css_class/direction are call-site literals, never user input; safe to splice as raw attrs.
-    attrs = (f' class="{css_class}"' if css_class else "") + (f' aria-sort="{direction}"' if direction else "")
+    attrs = (f' class="{css_class}"' if css_class else "") + (
+        f' aria-sort="{direction}"' if direction else ""
+    )
     return format_html(
         '<th{}><a class="ui-sort-link" href="?{}">{}</a></th>',
         mark_safe(attrs),

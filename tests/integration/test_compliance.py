@@ -1572,7 +1572,9 @@ def _submitted_assessment(catalog_factory, user_factory, code):
 
 
 @pytest.mark.django_db
-def test_assessment_executor_task_and_late_alert_stop_on_submission(catalog_factory, user_factory, monkeypatch):
+def test_assessment_executor_task_and_late_alert_stop_on_submission(
+    catalog_factory, user_factory, monkeypatch
+):
     release, control, _ = catalog_factory()
     executor = user_factory(role=Role.GOVERNANCE_MANAGER)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)

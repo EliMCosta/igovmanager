@@ -278,7 +278,9 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
     data = {"result": assessment.result, "actual_maturity": 0, "risks": [str(r.pk) for r in risks]}
     if api:
         response = client.patch(
-            f"/api/v1/management/compliance/assessments/{assessment.pk}/", data, content_type="application/json"
+            f"/api/v1/management/compliance/assessments/{assessment.pk}/",
+            data,
+            content_type="application/json",
         )
         assert response.status_code == 200
     else:

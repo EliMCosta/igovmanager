@@ -11,7 +11,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -106,9 +105,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "ends_on",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="End of campaign"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="End of campaign"),
                 ),
                 (
                     "content_hash",
@@ -158,9 +155,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "legacy_unplanned",
-                    models.BooleanField(
-                        default=False, editable=False, verbose_name="Legacy unplanned"
-                    ),
+                    models.BooleanField(default=False, editable=False, verbose_name="Legacy unplanned"),
                 ),
                 ("revision", models.PositiveIntegerField(verbose_name="Revision")),
                 (
@@ -179,15 +174,11 @@ class Migration(migrations.Migration):
                 ("notes", models.TextField(blank=True, verbose_name="Notes")),
                 (
                     "activated_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Activated at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Activated at"),
                 ),
                 (
                     "snapshot_hash",
-                    models.CharField(
-                        blank=True, max_length=64, verbose_name="Snapshot hash"
-                    ),
+                    models.CharField(blank=True, max_length=64, verbose_name="Snapshot hash"),
                 ),
             ],
             options={
@@ -220,17 +211,13 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "reference",
-                    models.CharField(
-                        blank=True, max_length=120, verbose_name="Reference"
-                    ),
+                    models.CharField(blank=True, max_length=120, verbose_name="Reference"),
                 ),
                 ("title", models.CharField(max_length=240, verbose_name="Title")),
                 ("description", models.TextField(verbose_name="Description")),
                 (
                     "recommendation",
-                    models.TextField(
-                        blank=True, verbose_name="Recommendation for acceptance"
-                    ),
+                    models.TextField(blank=True, verbose_name="Recommendation for acceptance"),
                 ),
                 (
                     "severity",
@@ -249,15 +236,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "response_due_date",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Response due date"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Response due date"),
                 ),
                 (
                     "remediation_due_date",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Remediation due date"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Remediation due date"),
                 ),
                 (
                     "legacy_workflow",
@@ -334,9 +317,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "archived_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Archived at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Archived at"),
                 ),
                 (
                     "archive_reason",
@@ -407,9 +388,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "filename",
-                    models.CharField(
-                        blank=True, max_length=255, verbose_name="Filename"
-                    ),
+                    models.CharField(blank=True, max_length=255, verbose_name="Filename"),
                 ),
                 (
                     "sha256",
@@ -417,9 +396,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "generated_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Generated at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Generated at"),
                 ),
                 ("error", models.TextField(blank=True, verbose_name="Error")),
             ],
@@ -495,21 +472,15 @@ class Migration(migrations.Migration):
                 ("justification", models.TextField(blank=True, verbose_name="Reason")),
                 (
                     "snapshot",
-                    models.JSONField(
-                        default=dict, editable=False, verbose_name="Snapshot"
-                    ),
+                    models.JSONField(default=dict, editable=False, verbose_name="Snapshot"),
                 ),
                 (
                     "submitted_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Submitted at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Submitted at"),
                 ),
                 (
                     "approved_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Approved at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Approved at"),
                 ),
                 (
                     "review_notes",
@@ -566,15 +537,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "requested_at",
-                    models.DateTimeField(
-                        default=django.utils.timezone.now, verbose_name="Requested at"
-                    ),
+                    models.DateTimeField(default=django.utils.timezone.now, verbose_name="Requested at"),
                 ),
                 (
                     "decided_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Decided at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Decided at"),
                 ),
                 (
                     "decision_notes",
@@ -661,9 +628,7 @@ class Migration(migrations.Migration):
                 ("active", models.BooleanField(default=True, verbose_name="Active")),
                 (
                     "sort_order",
-                    models.PositiveSmallIntegerField(
-                        default=0, verbose_name="Display order"
-                    ),
+                    models.PositiveSmallIntegerField(default=0, verbose_name="Display order"),
                 ),
             ],
             options={
@@ -785,15 +750,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "original_name",
-                    models.CharField(
-                        blank=True, max_length=255, verbose_name="Original name"
-                    ),
+                    models.CharField(blank=True, max_length=255, verbose_name="Original name"),
                 ),
                 (
                     "mime_type",
-                    models.CharField(
-                        blank=True, max_length=120, verbose_name="Mime type"
-                    ),
+                    models.CharField(blank=True, max_length=120, verbose_name="Mime type"),
                 ),
                 (
                     "size",
@@ -805,15 +766,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "erl_code",
-                    models.CharField(
-                        blank=True, max_length=40, verbose_name="Erl code"
-                    ),
+                    models.CharField(blank=True, max_length=40, verbose_name="Erl code"),
                 ),
                 (
                     "shared_with_descendants",
-                    models.BooleanField(
-                        default=False, verbose_name="Shared with descendants"
-                    ),
+                    models.BooleanField(default=False, verbose_name="Shared with descendants"),
                 ),
             ],
             options={
@@ -875,9 +832,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "closed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Closing date"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Closing date"),
                 ),
             ],
             options={
@@ -954,15 +909,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "size",
-                    models.PositiveBigIntegerField(
-                        default=0, editable=False, verbose_name="Size"
-                    ),
+                    models.PositiveBigIntegerField(default=0, editable=False, verbose_name="Size"),
                 ),
                 (
                     "sha256",
-                    models.CharField(
-                        editable=False, max_length=64, verbose_name="Sha256"
-                    ),
+                    models.CharField(editable=False, max_length=64, verbose_name="Sha256"),
                 ),
             ],
             options={
@@ -1016,9 +967,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "decided_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Decided at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Decided at"),
                 ),
                 (
                     "decision_notes",
@@ -1086,9 +1035,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "reviewed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Reviewed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Reviewed at"),
                 ),
                 (
                     "sent_at",
@@ -1096,9 +1043,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "delivery_reference",
-                    models.CharField(
-                        blank=True, max_length=240, verbose_name="Delivery reference"
-                    ),
+                    models.CharField(blank=True, max_length=240, verbose_name="Delivery reference"),
                 ),
             ],
             options={
@@ -1142,9 +1087,7 @@ class Migration(migrations.Migration):
                 ("starts_on", models.DateField(verbose_name="Start date")),
                 (
                     "expected_report_on",
-                    models.DateField(
-                        blank=True, null=True, verbose_name="Expected report on"
-                    ),
+                    models.DateField(blank=True, null=True, verbose_name="Expected report on"),
                 ),
                 (
                     "status",
@@ -1215,27 +1158,19 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "original_name",
-                    models.CharField(
-                        editable=False, max_length=255, verbose_name="Original name"
-                    ),
+                    models.CharField(editable=False, max_length=255, verbose_name="Original name"),
                 ),
                 (
                     "mime_type",
-                    models.CharField(
-                        editable=False, max_length=120, verbose_name="Mime type"
-                    ),
+                    models.CharField(editable=False, max_length=120, verbose_name="Mime type"),
                 ),
                 (
                     "size",
-                    models.PositiveBigIntegerField(
-                        default=0, editable=False, verbose_name="Size"
-                    ),
+                    models.PositiveBigIntegerField(default=0, editable=False, verbose_name="Size"),
                 ),
                 (
                     "sha256",
-                    models.CharField(
-                        editable=False, max_length=64, verbose_name="Sha256"
-                    ),
+                    models.CharField(editable=False, max_length=64, verbose_name="Sha256"),
                 ),
                 ("notes", models.TextField(blank=True, verbose_name="Notes")),
             ],
@@ -1289,9 +1224,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
             ],
             options={
@@ -1356,9 +1289,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "decided_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Decided at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Decided at"),
                 ),
                 (
                     "decision_notes",
@@ -1468,9 +1399,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "reviewed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Reviewed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Reviewed at"),
                 ),
                 (
                     "sent_at",
@@ -1478,9 +1407,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "delivery_reference",
-                    models.CharField(
-                        blank=True, max_length=240, verbose_name="Delivery reference"
-                    ),
+                    models.CharField(blank=True, max_length=240, verbose_name="Delivery reference"),
                 ),
             ],
             options={
@@ -1570,15 +1497,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "local_title",
-                    models.CharField(
-                        blank=True, max_length=500, verbose_name="Local title"
-                    ),
+                    models.CharField(blank=True, max_length=500, verbose_name="Local title"),
                 ),
                 (
                     "implementation_guidance",
-                    models.TextField(
-                        blank=True, verbose_name="Implementation guidance"
-                    ),
+                    models.TextField(blank=True, verbose_name="Implementation guidance"),
                 ),
             ],
             options={
@@ -1614,15 +1537,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "source_hash",
-                    models.CharField(
-                        max_length=64, unique=True, verbose_name="Source hash"
-                    ),
+                    models.CharField(max_length=64, unique=True, verbose_name="Source hash"),
                 ),
                 (
                     "source_content",
-                    models.BinaryField(
-                        blank=True, null=True, verbose_name="Source content"
-                    ),
+                    models.BinaryField(blank=True, null=True, verbose_name="Source content"),
                 ),
                 (
                     "status",
@@ -1642,9 +1561,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "detected_version",
-                    models.CharField(
-                        blank=True, max_length=32, verbose_name="Detected version"
-                    ),
+                    models.CharField(blank=True, max_length=32, verbose_name="Detected version"),
                 ),
                 (
                     "summary",
@@ -1661,15 +1578,11 @@ class Migration(migrations.Migration):
                 ("error", models.TextField(blank=True, verbose_name="Error")),
                 (
                     "confirmed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Confirmed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Confirmed at"),
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
             ],
             options={
@@ -1701,15 +1614,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "version",
-                    models.CharField(
-                        max_length=32, unique=True, verbose_name="Version"
-                    ),
+                    models.CharField(max_length=32, unique=True, verbose_name="Version"),
                 ),
                 (
                     "source_hash",
-                    models.CharField(
-                        max_length=64, unique=True, verbose_name="Source hash"
-                    ),
+                    models.CharField(max_length=64, unique=True, verbose_name="Source hash"),
                 ),
                 (
                     "source_name",
@@ -1769,9 +1678,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "source_cadence",
-                    models.CharField(
-                        blank=True, max_length=80, verbose_name="Source cadence"
-                    ),
+                    models.CharField(blank=True, max_length=80, verbose_name="Source cadence"),
                 ),
                 ("question", models.TextField(blank=True, verbose_name="Question")),
                 (
@@ -1790,33 +1697,23 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "nist_function",
-                    models.CharField(
-                        blank=True, max_length=40, verbose_name="Nist function"
-                    ),
+                    models.CharField(blank=True, max_length=40, verbose_name="Nist function"),
                 ),
                 (
                     "scrm_tiers",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Scrm tiers"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Scrm tiers"),
                 ),
                 (
                     "solutions",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Solutions"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Solutions"),
                 ),
                 (
                     "maturity_criteria",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Maturity criteria"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Maturity criteria"),
                 ),
                 (
                     "community_reference",
-                    models.CharField(
-                        blank=True, max_length=80, verbose_name="Community reference"
-                    ),
+                    models.CharField(blank=True, max_length=80, verbose_name="Community reference"),
                 ),
                 ("errata", models.TextField(blank=True, verbose_name="Errata")),
                 (
@@ -1843,9 +1740,7 @@ class Migration(migrations.Migration):
             fields=[
                 (
                     "id",
-                    models.BigAutoField(
-                        primary_key=True, serialize=False, verbose_name="Id"
-                    ),
+                    models.BigAutoField(primary_key=True, serialize=False, verbose_name="Id"),
                 ),
             ],
             options={
@@ -1878,9 +1773,7 @@ class Migration(migrations.Migration):
                 ("name", models.CharField(max_length=220, verbose_name="Name")),
                 (
                     "sort_order",
-                    models.PositiveSmallIntegerField(
-                        default=0, verbose_name="Display order"
-                    ),
+                    models.PositiveSmallIntegerField(default=0, verbose_name="Display order"),
                 ),
             ],
             options={
@@ -1992,9 +1885,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "mapping_count",
-                    models.PositiveIntegerField(
-                        default=0, verbose_name="Mapping count"
-                    ),
+                    models.PositiveIntegerField(default=0, verbose_name="Mapping count"),
                 ),
             ],
             options={
@@ -2084,9 +1975,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "test_snapshot",
-                    models.JSONField(
-                        default=dict, editable=False, verbose_name="Test snapshot"
-                    ),
+                    models.JSONField(default=dict, editable=False, verbose_name="Test snapshot"),
                 ),
                 (
                     "result",
@@ -2145,15 +2034,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
                 (
                     "cancelled_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Cancelled at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Cancelled at"),
                 ),
                 (
                     "cancellation_reason",

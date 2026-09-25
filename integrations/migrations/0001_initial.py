@@ -10,7 +10,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -48,9 +47,7 @@ class Migration(migrations.Migration):
                 ("base_url", models.URLField(verbose_name="GLPI Base Address")),
                 (
                     "supplier_tax_country",
-                    models.CharField(
-                        default="BR", max_length=2, verbose_name="Supplier tax country"
-                    ),
+                    models.CharField(default="BR", max_length=2, verbose_name="Supplier tax country"),
                 ),
                 (
                     "version",
@@ -65,9 +62,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "api_version",
-                    models.CharField(
-                        default="v2.3", max_length=12, verbose_name="API Version"
-                    ),
+                    models.CharField(default="v2.3", max_length=12, verbose_name="API Version"),
                 ),
                 (
                     "direction",
@@ -84,9 +79,7 @@ class Migration(migrations.Migration):
                 ("enabled", models.BooleanField(default=True, verbose_name="Active")),
                 (
                     "verify_tls",
-                    models.BooleanField(
-                        default=True, verbose_name="Validate TLS certificate"
-                    ),
+                    models.BooleanField(default=True, verbose_name="Validate TLS certificate"),
                 ),
                 (
                     "sync_interval_minutes",
@@ -104,9 +97,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "user_token",
-                    core.encryption.EncryptedTextField(
-                        blank=True, max_length=255, verbose_name="User Token"
-                    ),
+                    core.encryption.EncryptedTextField(blank=True, max_length=255, verbose_name="User Token"),
                 ),
                 (
                     "client_id",
@@ -124,9 +115,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "oauth_username",
-                    models.CharField(
-                        blank=True, max_length=255, verbose_name="OAuth User"
-                    ),
+                    models.CharField(blank=True, max_length=255, verbose_name="OAuth User"),
                 ),
                 (
                     "oauth_password",
@@ -136,21 +125,15 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "access_token",
-                    core.encryption.EncryptedTextField(
-                        blank=True, verbose_name="Access token"
-                    ),
+                    core.encryption.EncryptedTextField(blank=True, verbose_name="Access token"),
                 ),
                 (
                     "refresh_token",
-                    core.encryption.EncryptedTextField(
-                        blank=True, verbose_name="Refresh token"
-                    ),
+                    core.encryption.EncryptedTextField(blank=True, verbose_name="Refresh token"),
                 ),
                 (
                     "token_expires_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Token expires at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Token expires at"),
                 ),
                 (
                     "webhook_secret",
@@ -160,9 +143,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "last_sync_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Last sync at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Last sync at"),
                 ),
                 ("last_error", models.TextField(blank=True, verbose_name="Last error")),
                 (
@@ -261,15 +242,11 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "baseline_local",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Baseline local"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Baseline local"),
                 ),
                 (
                     "baseline_external",
-                    models.JSONField(
-                        blank=True, default=dict, verbose_name="Baseline external"
-                    ),
+                    models.JSONField(blank=True, default=dict, verbose_name="Baseline external"),
                 ),
                 (
                     "conflict",
@@ -278,9 +255,7 @@ class Migration(migrations.Migration):
                 ("last_error", models.TextField(blank=True, verbose_name="Last error")),
                 (
                     "last_synced_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Last synced at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Last synced at"),
                 ),
                 (
                     "connection",
@@ -420,9 +395,7 @@ class Migration(migrations.Migration):
                 ("correlation_notes", models.TextField(blank=True, editable=False)),
                 (
                     "knowledge_url",
-                    models.URLField(
-                        blank=True, verbose_name="Knowledge or known error URL"
-                    ),
+                    models.URLField(blank=True, verbose_name="Knowledge or known error URL"),
                 ),
                 ("observation_digest", models.CharField(editable=False, max_length=64)),
                 (
@@ -806,27 +779,19 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "dispatched_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Dispatched at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Dispatched at"),
                 ),
                 (
                     "deadline",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Deadline"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Deadline"),
                 ),
                 (
                     "completed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Completed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Completed at"),
                 ),
                 (
                     "last_sequence",
-                    models.PositiveBigIntegerField(
-                        default=0, verbose_name="Last sequence"
-                    ),
+                    models.PositiveBigIntegerField(default=0, verbose_name="Last sequence"),
                 ),
                 ("error", models.TextField(blank=True, verbose_name="Error")),
                 (
@@ -932,16 +897,12 @@ class Migration(migrations.Migration):
                 ("endpoint", models.URLField(verbose_name="Endpoint HTTPS")),
                 (
                     "secret",
-                    core.encryption.EncryptedTextField(
-                        max_length=255, verbose_name="Secret"
-                    ),
+                    core.encryption.EncryptedTextField(max_length=255, verbose_name="Secret"),
                 ),
                 ("enabled", models.BooleanField(default=True, verbose_name="Active")),
                 (
                     "timeout_minutes",
-                    models.PositiveIntegerField(
-                        default=60, verbose_name="Confirmation deadline (minutes)"
-                    ),
+                    models.PositiveIntegerField(default=60, verbose_name="Confirmation deadline (minutes)"),
                 ),
                 (
                     "unit",
@@ -973,9 +934,7 @@ class Migration(migrations.Migration):
             fields=[
                 (
                     "id",
-                    models.BigAutoField(
-                        primary_key=True, serialize=False, verbose_name="Id"
-                    ),
+                    models.BigAutoField(primary_key=True, serialize=False, verbose_name="Id"),
                 ),
                 (
                     "delivery_id",
@@ -1001,9 +960,7 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "processed_at",
-                    models.DateTimeField(
-                        blank=True, null=True, verbose_name="Processed at"
-                    ),
+                    models.DateTimeField(blank=True, null=True, verbose_name="Processed at"),
                 ),
                 ("error", models.TextField(blank=True, verbose_name="Error")),
                 (
@@ -1031,9 +988,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="externalmapping",
-            index=models.Index(
-                fields=["connection", "state"], name="mapping_connection_state_idx"
-            ),
+            index=models.Index(fields=["connection", "state"], name="mapping_connection_state_idx"),
         ),
         migrations.AddConstraint(
             model_name="externalmapping",
@@ -1073,9 +1028,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="operationalreferral",
-            constraint=models.UniqueConstraint(
-                fields=("record", "rule"), name="operational_referral_once"
-            ),
+            constraint=models.UniqueConstraint(fields=("record", "rule"), name="operational_referral_once"),
         ),
         migrations.AddConstraint(
             model_name="releasecallback",
@@ -1091,9 +1044,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="releaseexecutor",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "name"), name="release_executor_name"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "name"), name="release_executor_name"),
         ),
         migrations.AddConstraint(
             model_name="releaseexecutor",

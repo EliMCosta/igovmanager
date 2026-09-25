@@ -70,7 +70,9 @@ class ScrumActionSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if attrs["operation"] == "unlink_task" and "destination_parent" not in attrs:
-            raise serializers.ValidationError({"destination_parent": gettext("Select the destination parent task.")})
+            raise serializers.ValidationError(
+                {"destination_parent": gettext("Select the destination parent task.")}
+            )
         if attrs["operation"] == "move":
             for field in ("item", "source", "destination", "version"):
                 if field not in attrs:

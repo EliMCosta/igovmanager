@@ -11,7 +11,10 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     components = schema["components"]["schemas"]
     assert "/api/v1/management/strategy/ict-objectives/" in schema["paths"]
     assert "/api/v1/management/planning/" in schema["paths"]
-    assert not any(path.startswith(("/api/v1/governance/strategy/", "/api/v1/governance/planning/")) for path in schema["paths"])
+    assert not any(
+        path.startswith(("/api/v1/governance/strategy/", "/api/v1/governance/planning/"))
+        for path in schema["paths"]
+    )
     for resource in ("elements", "relations", "snapshots", "scenarios", "transitions"):
         assert f"/api/v1/governance/architecture/{resource}/" in schema["paths"]
     assert not any(path.startswith("/api/v1/management/architecture/") for path in schema["paths"])

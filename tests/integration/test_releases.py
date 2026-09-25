@@ -1085,7 +1085,9 @@ def test_version_comparison_keeps_selected_version(release_setup, client):
     assert response.status_code == 200
     assert response.context["compared"].pk == other.pk
     html = response.content.decode().split('id="compare-version"', 1)[1].split("</select>", 1)[0]
-    selected = [attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs]
+    selected = [
+        attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs
+    ]
     assert selected == [str(other.pk)]
 
 
@@ -1111,18 +1113,14 @@ def test_release_event_notifies_owner_and_acceptance_owner_skips_actor(release_s
     event(release, deployer, "DEPLOY", "", stage=stage)
     deploy_event = ReleaseEvent.objects.get(release=release, action="DEPLOY")
     assert Notification.objects.filter(dedup_key=f"release-event:{deploy_event.pk}:{owner.pk}").count() == 1
-    assert Notification.objects.filter(
-        dedup_key__startswith=f"release-event:{deploy_event.pk}:"
-    ).count() == 1
+    assert Notification.objects.filter(dedup_key__startswith=f"release-event:{deploy_event.pk}:").count() == 1
 
 
 def stall_dispatch(operation):
     """Drive dispatch into VERIFYING, as a lost executor callback would."""
     with (
         patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
-        patch(
-            "httpx.HTTPTransport.handle_request", autospec=True, side_effect=httpx.ReadTimeout("timeout")
-        ),
+        patch("httpx.HTTPTransport.handle_request", autospec=True, side_effect=httpx.ReadTimeout("timeout")),
     ):
         dispatch_release({"execution_id": str(operation.pk)})
     operation.refresh_from_db()
@@ -1256,12 +1254,16 @@ def test_reassign_release_owner_notifies_and_records_transition(release_setup, u
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
     new_owner = user_factory(role=None)
-    RoleAssignment.objects.create(user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit)
+    RoleAssignment.objects.create(
+        user=new_owner, role=AccessRole.objects.get(pk="RELEASE_TEST"), unit=s["target"].unit
+    )
 
     result = reassign_release_owner(s["release"], s["actor"], new_owner, reason="Titular saiu de licença")
 
     assert result.owner_id == new_owner.pk
-    assert Notification.objects.filter(recipient=new_owner, dedup_key__startswith=f"release-owner-reassigned:{s['release'].pk}:").exists()
+    assert Notification.objects.filter(
+        recipient=new_owner, dedup_key__startswith=f"release-owner-reassigned:{s['release'].pk}:"
+    ).exists()
     assert AuditEvent.objects.filter(
         action="WORKFLOW_REASSIGN", object_id=str(s["release"].pk), metadata__to=new_owner.pk
     ).exists()

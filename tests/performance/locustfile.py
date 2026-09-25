@@ -33,7 +33,10 @@ class GovticUser(HttpUser):
             raise StopUser() from None
         self.client.cookies.update(self.account["cookies"])
         self.client.headers.update(
-            {"Referer": self.host + "/manage/governance/overview/", "X-CSRFToken": self.account["cookies"]["csrftoken"]}
+            {
+                "Referer": self.host + "/manage/governance/overview/",
+                "X-CSRFToken": self.account["cookies"]["csrftoken"],
+            }
         )
         self.public = HttpSession(self.host, self.environment.events.request, self)
         self.sequence = itertools.count()

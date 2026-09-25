@@ -281,8 +281,10 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     need = demand(owner, unit)
     type(need).objects.filter(pk=need.pk).update(state=state)
-    actor = owner if access == "owner" else user_factory(
-        role=Role.GOVERNANCE_MANAGER if access == "manager" else Role.VIEWER, unit=unit
+    actor = (
+        owner
+        if access == "owner"
+        else user_factory(role=Role.GOVERNANCE_MANAGER if access == "manager" else Role.VIEWER, unit=unit)
     )
     client.force_login(actor)
     detail_url = reverse("management:planning-value-detail", args=["needs", need.pk])

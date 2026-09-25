@@ -334,14 +334,28 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             "/manage/",
             {"form": review_form(), "title": "Avaliação de controles", "cancel_url": "/public.html"},
         ),
-        ("dashboard", "management/dashboard.html", "/manage/management/overview/", {
-            "overview_section": "management", "overview_label": "Gestão",
-            "kpis": context["kpis"][1:5], "domain_overview": [context["domain_overview"][2]],
-        }),
-        ("dashboard-planning", "management/dashboard.html", "/manage/management/overview/", {
-            "overview_section": "management", "overview_label": "Gestão",
-            "kpis": context["kpis"][:1], "domain_overview": [context["domain_overview"][2]],
-        }),
+        (
+            "dashboard",
+            "management/dashboard.html",
+            "/manage/management/overview/",
+            {
+                "overview_section": "management",
+                "overview_label": "Gestão",
+                "kpis": context["kpis"][1:5],
+                "domain_overview": [context["domain_overview"][2]],
+            },
+        ),
+        (
+            "dashboard-planning",
+            "management/dashboard.html",
+            "/manage/management/overview/",
+            {
+                "overview_section": "management",
+                "overview_label": "Gestão",
+                "kpis": context["kpis"][:1],
+                "domain_overview": [context["domain_overview"][2]],
+            },
+        ),
         ("help", "management/help.html", "/manage/help/", {}),
         (
             "settings",

@@ -204,8 +204,12 @@ def download(request, key):
 class AdoptionForm(CommandForm):
     layout_navigation = False
     unit = forms.ModelChoiceField(label=gettext_lazy("Unit"), queryset=OrganizationUnit.objects.all())
-    owner = forms.ModelChoiceField(label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True))
-    next_review = forms.DateField(label=gettext_lazy("Next revision"), widget=forms.DateInput(attrs={"type": "date"}))
+    owner = forms.ModelChoiceField(
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.filter(is_active=True)
+    )
+    next_review = forms.DateField(
+        label=gettext_lazy("Next revision"), widget=forms.DateInput(attrs={"type": "date"})
+    )
 
 
 @login_required

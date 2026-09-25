@@ -109,9 +109,13 @@ def test_model_submit_notifies_independent_reviewers_and_opens_pool_task(actors,
     cycle = start(author, process)
     revision = cycle.revisions.get()
     bpm.model_decision(author, revision, "submit", "", revision.version)
-    notification = Notification.objects.get(dedup_key__startswith=f"bpm-model-submitted:{revision.pk}:", recipient=reviewer)
+    notification = Notification.objects.get(
+        dedup_key__startswith=f"bpm-model-submitted:{revision.pk}:", recipient=reviewer
+    )
     assert notification.recipient_id == reviewer.pk
-    assert not Notification.objects.filter(dedup_key__startswith="bpm-model-submitted:", recipient=author).exists()
+    assert not Notification.objects.filter(
+        dedup_key__startswith="bpm-model-submitted:", recipient=author
+    ).exists()
     task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
     assert task.assignee_id is None
     assert task.required_capability_id == "portfolio.processes.approve"
@@ -128,7 +132,10 @@ def test_model_review_pool_task_visible_in_process_scope_and_claimable(actors, p
     task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
     outsider = user_factory(role=Role.EDITOR, unit=unit)
     TaskPoolPolicy.objects.create(
-        unit=unit, required_capability_id=task.required_capability_id, self_claim_enabled=True, configured_by=author
+        unit=unit,
+        required_capability_id=task.required_capability_id,
+        self_claim_enabled=True,
+        configured_by=author,
     )
     assert can_view_task(reviewer, task)
     assert not can_view_task(outsider, task)
@@ -138,7 +145,9 @@ def test_model_review_pool_task_visible_in_process_scope_and_claimable(actors, p
     claimed = work.claim_task(actor=reviewer, task=task)
     assert claimed.assignee_id == reviewer.pk
     with pytest.raises(ValidationError):
-        work.assign_task(actor=reviewer, task=Task.objects.get(source_type="governance.processcycle"), assignee=reviewer)
+        work.assign_task(
+            actor=reviewer, task=Task.objects.get(source_type="governance.processcycle"), assignee=reviewer
+        )
 
 
 def test_model_approve_and_return_notify_submitter_and_close_review_task(actors, process):
@@ -151,7 +160,9 @@ def test_model_approve_and_return_notify_submitter_and_close_review_task(actors,
     bpm.model_decision(author, revision, "submit", "", revision.version)
     revision.refresh_from_db()
     bpm.model_decision(reviewer, revision, "return", "Needs more detail", revision.version)
-    returned = Notification.objects.get(dedup_key__startswith=f"bpm-model-return:{revision.pk}:", recipient=author)
+    returned = Notification.objects.get(
+        dedup_key__startswith=f"bpm-model-return:{revision.pk}:", recipient=author
+    )
     assert returned.recipient_id == author.pk
     assert returned.message == "Needs more detail"
     task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(revision.pk))
@@ -164,7 +175,9 @@ def test_model_approve_and_return_notify_submitter_and_close_review_task(actors,
     assert submitted.filter(recipient=reviewer).count() == 2
     revision.refresh_from_db()
     bpm.model_decision(reviewer, revision, "approve", "Looks good", revision.version)
-    approved = Notification.objects.get(dedup_key__startswith=f"bpm-model-approve:{revision.pk}:", recipient=author)
+    approved = Notification.objects.get(
+        dedup_key__startswith=f"bpm-model-approve:{revision.pk}:", recipient=author
+    )
     assert approved.recipient_id == author.pk
     assert approved.message == "Looks good"
 
@@ -187,7 +200,9 @@ def test_referral_reset_notifies_submitter_and_closes_review_task(actors, proces
     )
     to_be.refresh_from_db()
     assert to_be.state == "DRAFT"
-    notification = Notification.objects.get(dedup_key__startswith=f"bpm-model-reset:{to_be.pk}:", recipient=author)
+    notification = Notification.objects.get(
+        dedup_key__startswith=f"bpm-model-reset:{to_be.pk}:", recipient=author
+    )
     assert notification.recipient_id == author.pk
     task = Task.objects.get(source_type="governance.processmodelrevision", source_object_id=str(to_be.pk))
     assert task.status == TaskStatus.DONE

@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -1253,9 +1252,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="architectureelement",
             name="objectives",
-            field=models.ManyToManyField(
-                blank=True, to="governance.institutionalobjective"
-            ),
+            field=models.ManyToManyField(blank=True, to="governance.institutionalobjective"),
         ),
         migrations.AddField(
             model_name="institutionalobjectiveversion",
@@ -2176,9 +2173,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningdemand",
             name="unit",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"),
         ),
         migrations.AddField(
             model_name="planningexecutionauthorization",
@@ -2998,9 +2993,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningoperationalhandover",
             name="owner",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name="planningoperationalhandover",
@@ -3132,9 +3125,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningresourceenvelope",
             name="unit",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"),
         ),
         migrations.AddField(
             model_name="planningresultreview",
@@ -3299,9 +3290,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="planningsolutionassessment",
             name="elements",
-            field=models.ManyToManyField(
-                blank=True, to="governance.architectureelement"
-            ),
+            field=models.ManyToManyField(blank=True, to="governance.architectureelement"),
         ),
         migrations.AddField(
             model_name="planningsolutionassessment",
@@ -3522,9 +3511,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="processbaselineadoption",
             name="accepted_by",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name="processbaselineadoption",
@@ -3648,9 +3635,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="processcycle",
             name="unit",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"),
         ),
         migrations.AddField(
             model_name="processdelivery",
@@ -3699,9 +3684,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="processdelivery",
             name="created_by",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name="processdelivery",
@@ -4192,9 +4175,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="referencevalue",
-            constraint=models.UniqueConstraint(
-                fields=("kind", "code"), name="uniq_reference_kind_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("kind", "code"), name="uniq_reference_kind_code"),
         ),
         migrations.AddField(
             model_name="performanceindicator",
@@ -4361,9 +4342,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="release",
             name="contracts",
-            field=models.ManyToManyField(
-                blank=True, to="governance.contract", verbose_name="Contracts"
-            ),
+            field=models.ManyToManyField(blank=True, to="governance.contract", verbose_name="Contracts"),
         ),
         migrations.AddField(
             model_name="release",
@@ -4384,9 +4363,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="release",
             name="risks",
-            field=models.ManyToManyField(
-                blank=True, to="governance.governancerisk", verbose_name="Risks"
-            ),
+            field=models.ManyToManyField(blank=True, to="governance.governancerisk", verbose_name="Risks"),
         ),
         migrations.AddField(
             model_name="release",
@@ -5506,9 +5483,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="changepolicy",
             name="allowed_nodes",
-            field=models.ManyToManyField(
-                to="governance.topologynode", verbose_name="Allowed scope"
-            ),
+            field=models.ManyToManyField(to="governance.topologynode", verbose_name="Allowed scope"),
         ),
         migrations.AddField(
             model_name="changeassessment",
@@ -5552,30 +5527,22 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="valuestream",
             name="owner",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to=settings.AUTH_USER_MODEL),
         ),
         migrations.AddField(
             model_name="valuestream",
             name="processes",
-            field=models.ManyToManyField(
-                blank=True, related_name="value_streams", to="governance.itprocess"
-            ),
+            field=models.ManyToManyField(blank=True, related_name="value_streams", to="governance.itprocess"),
         ),
         migrations.AddField(
             model_name="valuestream",
             name="services",
-            field=models.ManyToManyField(
-                blank=True, related_name="value_streams", to="governance.service"
-            ),
+            field=models.ManyToManyField(blank=True, related_name="value_streams", to="governance.service"),
         ),
         migrations.AddField(
             model_name="valuestream",
             name="unit",
-            field=models.ForeignKey(
-                on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"
-            ),
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to="core.organizationunit"),
         ),
         migrations.AddField(
             model_name="processcycle",
@@ -5638,9 +5605,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="acquisitionclassification",
-            constraint=models.UniqueConstraint(
-                fields=("version", "path_hash"), name="acq_class_path_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("version", "path_hash"), name="acq_class_path_unique"),
         ),
         migrations.AddConstraint(
             model_name="acquisitionclassification",
@@ -5725,15 +5690,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="guidingdocumentrevision",
-            index=models.Index(
-                fields=["state", "next_review"], name="guiding_doc_review_idx"
-            ),
+            index=models.Index(fields=["state", "next_review"], name="guiding_doc_review_idx"),
         ),
         migrations.AddIndex(
             model_name="guidingdocumentrevision",
-            index=models.Index(
-                fields=["state", "effective_to"], name="guiding_doc_expiry_idx"
-            ),
+            index=models.Index(fields=["state", "effective_to"], name="guiding_doc_expiry_idx"),
         ),
         migrations.AddConstraint(
             model_name="guidingdocumentrevision",
@@ -5772,9 +5733,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="guidingdocumentrevision",
-            constraint=models.UniqueConstraint(
-                fields=("document", "semver"), name="guiding_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("document", "semver"), name="guiding_semver_unique"),
         ),
         migrations.AddConstraint(
             model_name="guidingdocument",
@@ -5800,9 +5759,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="importrow",
-            constraint=models.UniqueConstraint(
-                fields=("batch", "row_number"), name="uniq_import_row"
-            ),
+            constraint=models.UniqueConstraint(fields=("batch", "row_number"), name="uniq_import_row"),
         ),
         migrations.AddConstraint(
             model_name="contractperformancereview",
@@ -5899,9 +5856,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="ictplan",
-            constraint=models.UniqueConstraint(
-                fields=("cycle", "code"), name="uniq_cycle_plan_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("cycle", "code"), name="uniq_cycle_plan_code"),
         ),
         migrations.AddConstraint(
             model_name="planningfoundationrevision",
@@ -5944,22 +5899,16 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="planningfoundationrevision",
-            constraint=models.UniqueConstraint(
-                fields=("cycle", "semver"), name="foundation_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("cycle", "semver"), name="foundation_semver_unique"),
+        ),
+        migrations.AddConstraint(
+            model_name="ictplanrevision",
+            constraint=models.UniqueConstraint(fields=("plan", "revision"), name="uniq_ict_plan_revision"),
         ),
         migrations.AddConstraint(
             model_name="ictplanrevision",
             constraint=models.UniqueConstraint(
-                fields=("plan", "revision"), name="uniq_ict_plan_revision"
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="ictplanrevision",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(
-                    ("state__in", ["DRAFT", "APPRAISAL", "REVIEW", "RETURNED"])
-                ),
+                condition=models.Q(("state__in", ["DRAFT", "APPRAISAL", "REVIEW", "RETURNED"])),
                 fields=("plan",),
                 name="uniq_open_ict_plan_revision",
             ),
@@ -5987,9 +5936,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="ictplanrevision",
-            constraint=models.UniqueConstraint(
-                fields=("plan", "semver"), name="ictplan_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("plan", "semver"), name="ictplan_semver_unique"),
         ),
         migrations.AddConstraint(
             model_name="planningguidingdocument",
@@ -6015,12 +5962,8 @@ class Migration(migrations.Migration):
             model_name="planningmanagementcommitment",
             constraint=models.CheckConstraint(
                 condition=models.Q(
-                    models.Q(
-                        ("baseline__isnull", False), ("continuity_plan__isnull", True)
-                    ),
-                    models.Q(
-                        ("baseline__isnull", True), ("continuity_plan__isnull", False)
-                    ),
+                    models.Q(("baseline__isnull", False), ("continuity_plan__isnull", True)),
+                    models.Q(("baseline__isnull", True), ("continuity_plan__isnull", False)),
                     _connector="OR",
                 ),
                 name="planning_commitment_one_target",
@@ -6336,15 +6279,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="publishedsnapshot",
-            index=models.Index(
-                fields=["publication", "withdrawn_at"], name="snapshot_current_idx"
-            ),
+            index=models.Index(fields=["publication", "withdrawn_at"], name="snapshot_current_idx"),
         ),
         migrations.AddIndex(
             model_name="publishedsnapshot",
-            index=models.Index(
-                fields=["slug", "withdrawn_at"], name="snapshot_slug_current_idx"
-            ),
+            index=models.Index(fields=["slug", "withdrawn_at"], name="snapshot_slug_current_idx"),
         ),
         migrations.AddConstraint(
             model_name="publishedsnapshot",
@@ -6373,15 +6312,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="itprocess",
-            index=models.Index(
-                fields=["unit", "lifecycle"], name="process_unit_life_idx"
-            ),
+            index=models.Index(fields=["unit", "lifecycle"], name="process_unit_life_idx"),
         ),
         migrations.AddIndex(
             model_name="itprocess",
-            index=models.Index(
-                fields=["unit", "next_review"], name="process_unit_review_idx"
-            ),
+            index=models.Index(fields=["unit", "next_review"], name="process_unit_review_idx"),
         ),
         migrations.AddConstraint(
             model_name="itprocess",
@@ -6424,9 +6359,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="itprocess",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="uniq_it_process_unit_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="uniq_it_process_unit_code"),
         ),
         migrations.AddConstraint(
             model_name="itprocess",
@@ -6501,15 +6434,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="releaseitem",
-            constraint=models.UniqueConstraint(
-                fields=("release", "version"), name="release_item_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("release", "version"), name="release_item_unique"),
         ),
         migrations.AddConstraint(
             model_name="release",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="release_code_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="release_code_unique"),
         ),
         migrations.AddConstraint(
             model_name="riskinstitutionalorigin",
@@ -6558,15 +6487,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="riskpolicy",
-            constraint=models.UniqueConstraint(
-                fields=("semver",), name="riskpolicy_semver_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("semver",), name="riskpolicy_semver_unique"),
         ),
         migrations.AddIndex(
             model_name="service",
-            index=models.Index(
-                fields=["unit", "lifecycle"], name="service_unit_life_idx"
-            ),
+            index=models.Index(fields=["unit", "lifecycle"], name="service_unit_life_idx"),
         ),
         migrations.AddConstraint(
             model_name="service",
@@ -6708,15 +6633,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="governancerisk",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="uniq_risk_unit_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="uniq_risk_unit_code"),
         ),
         migrations.AddConstraint(
             model_name="continuityplan",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="uniq_continuity_unit_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="uniq_continuity_unit_code"),
         ),
         migrations.AddConstraint(
             model_name="continuityplan",
@@ -6782,9 +6703,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="processdelivery",
-            constraint=models.UniqueConstraint(
-                fields=("cycle", "key"), name="unique_bpm_referral"
-            ),
+            constraint=models.UniqueConstraint(fields=("cycle", "key"), name="unique_bpm_referral"),
         ),
         migrations.AddConstraint(
             model_name="serviceobservation",
@@ -6795,15 +6714,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="stageitem",
-            constraint=models.UniqueConstraint(
-                fields=("stage", "item"), name="release_stage_item_unique"
-            ),
+            constraint=models.UniqueConstraint(fields=("stage", "item"), name="release_stage_item_unique"),
         ),
         migrations.AddConstraint(
             model_name="releasestage",
-            constraint=models.UniqueConstraint(
-                fields=("release", "position"), name="release_stage_order"
-            ),
+            constraint=models.UniqueConstraint(fields=("release", "position"), name="release_stage_order"),
         ),
         migrations.AddConstraint(
             model_name="releasestage",
@@ -6822,15 +6737,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="contract",
-            index=models.Index(
-                fields=["unit", "current_end_date"], name="contract_unit_end_idx"
-            ),
+            index=models.Index(fields=["unit", "current_end_date"], name="contract_unit_end_idx"),
         ),
         migrations.AddIndex(
             model_name="contract",
-            index=models.Index(
-                fields=["status", "current_end_date"], name="contract_status_end_idx"
-            ),
+            index=models.Index(fields=["status", "current_end_date"], name="contract_status_end_idx"),
         ),
         migrations.AddConstraint(
             model_name="contract",
@@ -6849,9 +6760,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="technicaldocument",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="release_document_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="release_document_code"),
         ),
         migrations.AddConstraint(
             model_name="itemversion",
@@ -7093,15 +7002,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="topologyedge",
-            index=models.Index(
-                fields=["source", "relation"], name="edge_source_relation_idx"
-            ),
+            index=models.Index(fields=["source", "relation"], name="edge_source_relation_idx"),
         ),
         migrations.AddIndex(
             model_name="topologyedge",
-            index=models.Index(
-                fields=["target", "relation"], name="edge_target_relation_idx"
-            ),
+            index=models.Index(fields=["target", "relation"], name="edge_target_relation_idx"),
         ),
         migrations.AddConstraint(
             model_name="topologyedge",
@@ -7137,15 +7042,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="topologyreachability",
-            index=models.Index(
-                fields=["ancestor", "depth"], name="reach_ancestor_depth_idx"
-            ),
+            index=models.Index(fields=["ancestor", "depth"], name="reach_ancestor_depth_idx"),
         ),
         migrations.AddIndex(
             model_name="topologyreachability",
-            index=models.Index(
-                fields=["descendant", "depth"], name="reach_desc_depth_idx"
-            ),
+            index=models.Index(fields=["descendant", "depth"], name="reach_desc_depth_idx"),
         ),
         migrations.AddConstraint(
             model_name="topologyreachability",
@@ -7161,9 +7062,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name="architectureelement",
-            constraint=models.UniqueConstraint(
-                fields=("unit", "code"), name="architecture_element_code"
-            ),
+            constraint=models.UniqueConstraint(fields=("unit", "code"), name="architecture_element_code"),
         ),
         migrations.AddConstraint(
             model_name="versiondependency",
@@ -7175,9 +7074,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="versiondependency",
             constraint=models.CheckConstraint(
-                condition=models.Q(
-                    ("source", models.F("accepted_version")), _negated=True
-                ),
+                condition=models.Q(("source", models.F("accepted_version")), _negated=True),
                 name="version_dependency_not_self",
             ),
         ),

@@ -506,9 +506,13 @@ def test_observation_http_replay_is_idempotent(client, release_setup, unit):
         for key, value in values.items()
     }
     client.force_login(s["actor"])
-    first = client.post("/api/v1/management/service-management/observations/", data, content_type="application/json")
+    first = client.post(
+        "/api/v1/management/service-management/observations/", data, content_type="application/json"
+    )
     assert first.status_code == 201, first.content
-    repeated = client.post("/api/v1/management/service-management/observations/", data, content_type="application/json")
+    repeated = client.post(
+        "/api/v1/management/service-management/observations/", data, content_type="application/json"
+    )
     assert repeated.status_code == 201, repeated.content
     assert repeated.json()["id"] == first.json()["id"]
 

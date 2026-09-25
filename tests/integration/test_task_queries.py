@@ -47,7 +47,12 @@ def test_task_list_sort_orders_by_due_date_and_ignores_unknown_keys(client, user
     today = timezone.localdate()
     tasks = Task.objects.bulk_create(
         [
-            Task(title=f"Sortable {offset}", assignee=user, priority=WorkPriority.NORMAL, due_date=today + timedelta(days=offset))
+            Task(
+                title=f"Sortable {offset}",
+                assignee=user,
+                priority=WorkPriority.NORMAL,
+                due_date=today + timedelta(days=offset),
+            )
             for offset in (3, 1, 2)
         ]
     )

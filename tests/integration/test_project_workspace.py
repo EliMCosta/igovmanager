@@ -695,9 +695,7 @@ def test_change_decision_notifies_requester(project_setup):
         },
     )
     decide_change(actor=actor, change=change, approve=False, justification="Sem orçamento")
-    assert Notification.objects.filter(
-        recipient=actor, dedup_key=f"work:change:{change.pk}:decided"
-    ).exists()
+    assert Notification.objects.filter(recipient=actor, dedup_key=f"work:change:{change.pk}:decided").exists()
 
 
 def test_project_reopen_requires_justification(project_setup):
@@ -735,9 +733,7 @@ def test_completing_project_rejects_pending_changes_and_notifies(project_setup):
     assert change.state == "REJECTED"
     assert change.decided_by_id == actor.pk
     assert change.decision_note == gettext("Rejected automatically: the project was completed.")
-    assert Notification.objects.filter(
-        recipient=actor, dedup_key=f"work:change:{change.pk}:decided"
-    ).exists()
+    assert Notification.objects.filter(recipient=actor, dedup_key=f"work:change:{change.pk}:decided").exists()
 
 
 def test_project_change_rejects_effective_end_before_start(project_setup):

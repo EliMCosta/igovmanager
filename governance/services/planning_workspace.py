@@ -477,8 +477,7 @@ def workspace(request, cycle):
             (
                 r
                 for r in revisions
-                if r.plan_id == focused_plan.pk
-                and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
+                if r.plan_id == focused_plan.pk and r.state in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}
             ),
             None,
         )
@@ -520,9 +519,7 @@ def workspace(request, cycle):
         current_phase = "execution"
     else:
         current_phase = "plan"
-    tab = request.GET.get(
-        "tab", "overview" if revision and revision.state == "APPROVED" else current_phase
-    )
+    tab = request.GET.get("tab", "overview" if revision and revision.state == "APPROVED" else current_phase)
     if tab not in dict(TABS):
         tab = "overview"
     section = request.GET.get("section", "actions" if perspective == "tactical" else "strategy")

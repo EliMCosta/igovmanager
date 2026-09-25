@@ -271,7 +271,10 @@ def test_restricted_release_is_preserved_without_exposure(catalog_project, other
     with pytest.raises(ValidationError):
         save_links(s, project, [{"version": str(s["new"].pk), "releases": [str(hidden.pk)]}])
     client.force_login(s["actor"])
-    for url in (reverse("management:project-edit", args=[project.pk]), f"/api/v1/portfolio/projects/{project.pk}/"):
+    for url in (
+        reverse("management:project-edit", args=[project.pk]),
+        f"/api/v1/portfolio/projects/{project.pk}/",
+    ):
         response = client.get(url)
         assert response.status_code == 200
         assert str(hidden.pk) not in response.content.decode()

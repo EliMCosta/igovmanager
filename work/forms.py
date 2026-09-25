@@ -283,7 +283,11 @@ class TaskForm(StyledModelForm):
                 "deadline",
             ),
         },
-        {"title": gettext_lazy("Assignment requirements"), "fields": ("required_role", "required_capability"), "secondary": True},
+        {
+            "title": gettext_lazy("Assignment requirements"),
+            "fields": ("required_role", "required_capability"),
+            "secondary": True,
+        },
         {"title": gettext_lazy("Acceptance"), "fields": ("acceptance_criteria",)},
     )
     field_presentation = {

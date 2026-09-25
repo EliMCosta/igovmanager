@@ -627,7 +627,7 @@ def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_
     assert response.status_code == 200
     body = response.content.decode()
     assert 'ui-tone-danger">Crítico' in body
-    assert "ui-tone-secondary\">Não avaliado" in body
+    assert 'ui-tone-secondary">Não avaliado' in body
 
 
 @pytest.mark.django_db

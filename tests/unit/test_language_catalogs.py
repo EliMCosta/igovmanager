@@ -14,7 +14,12 @@ def test_languages_are_discovered_from_source_and_compiled_catalogs(tmp_path):
         (messages / f"django.{extension}").touch()
     (tmp_path / "unrelated").mkdir()
     languages = dict(discover_languages(tmp_path))
-    assert languages == {"en": "English", "es": "Español", "pt-br": "Português (Brasil)", "zh-hant": "中文 (繁體)"}
+    assert languages == {
+        "en": "English",
+        "es": "Español",
+        "pt-br": "Português (Brasil)",
+        "zh-hant": "中文 (繁體)",
+    }
 
 
 @pytest.mark.parametrize("locale", ["unknown", "pt-br", "pt_br"])

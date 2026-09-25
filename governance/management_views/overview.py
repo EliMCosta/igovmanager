@@ -161,7 +161,9 @@ def notification_list(request: HttpRequest) -> HttpResponse:
 @require_POST
 def notification_read_all(request: HttpRequest) -> HttpResponse:
     now = timezone.now()
-    Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(read_at=now, updated_at=now)
+    Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(
+        read_at=now, updated_at=now
+    )
     return redirect("management:notification-list")
 
 

@@ -127,8 +127,7 @@ def test_language_account_cookie_header_and_reset(client, user_factory):
     assert client.get(reverse("management:index")).headers["Content-Language"] == "en"
     client.post(reverse("set-language"), {"language": "default"})
     assert (
-        client.get(reverse("management:index"), HTTP_ACCEPT_LANGUAGE="es").headers["Content-Language"]
-        == "en"
+        client.get(reverse("management:index"), HTTP_ACCEPT_LANGUAGE="es").headers["Content-Language"] == "en"
     )
     assert translation.get_language() == settings.LANGUAGE_CODE
 
@@ -411,7 +410,10 @@ def test_supplier_api_accepts_international_and_optional_identification(client, 
     duplicate = client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json")
     assert duplicate.status_code == 400
     payload["tax_country"] = "ES"
-    assert client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json").status_code == 201
+    assert (
+        client.post("/api/v1/portfolio/suppliers/", payload, content_type="application/json").status_code
+        == 201
+    )
     assert (
         client.post(
             "/api/v1/portfolio/suppliers/",

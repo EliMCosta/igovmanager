@@ -218,7 +218,9 @@ def test_inactive_portfolio_owner_blocks_api_activation(setup_project, user_fact
     owner.save()
     assert owner not in project.product_managers
     client.force_login(actor)
-    response = client.post(f"/api/v1/portfolio/projects/{project.pk}/activate/", {}, content_type="application/json")
+    response = client.post(
+        f"/api/v1/portfolio/projects/{project.pk}/activate/", {}, content_type="application/json"
+    )
     assert response.status_code == 400 and service.name in str(response.json())
     project.refresh_from_db()
     assert project.status == "PLANNED"

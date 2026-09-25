@@ -306,9 +306,7 @@ def test_monitoring_rollup_rechecks_after_indicator_link_is_added(project_setup)
 
 
 @pytest.mark.parametrize("can_read_measurement", [False, True])
-def test_project_aggregates_filter_measurements_for_the_reader(
-    project_setup, client, can_read_measurement
-):
+def test_project_aggregates_filter_measurements_for_the_reader(project_setup, client, can_read_measurement):
     actor, project = project_setup
     _action, _commitment, indicator = _plan_key_result(project)
     cycle, objective, local = okr_for(actor, project)

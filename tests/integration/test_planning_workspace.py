@@ -1000,8 +1000,12 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
         actor=manager,
         kind="portfolio",
         values=dict(
-            title="Portfolio navigation", description="Execution", objective="Deliver",
-            manager=manager, planned_start=revision.start_date, planned_end=revision.end_date,
+            title="Portfolio navigation",
+            description="Execution",
+            objective="Deliver",
+            manager=manager,
+            planned_start=revision.start_date,
+            planned_end=revision.end_date,
         ),
         planning_plan=plan,
     )

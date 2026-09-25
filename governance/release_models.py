@@ -452,9 +452,7 @@ class ReleaseItem(ValidatedRecord):
     release = models.ForeignKey(
         Release, on_delete=models.PROTECT, related_name="items", verbose_name=gettext_lazy("Release")
     )
-    version = models.ForeignKey(
-        ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("Version")
-    )
+    version = models.ForeignKey(ItemVersion, on_delete=models.PROTECT, verbose_name=gettext_lazy("Version"))
 
     class Meta:
         verbose_name = gettext_lazy("Release item")
@@ -588,9 +586,7 @@ class ReleaseStage(ValidatedRecord):
         if not all((self.target_id, self.release_id, self.executor_id)):
             return
         if self.target.unit_id != self.release.unit_id or self.executor.unit_id != self.release.unit_id:
-            raise ValidationError(
-                gettext("Destination, executor and release must belong to the same unit.")
-            )
+            raise ValidationError(gettext("Destination, executor and release must belong to the same unit."))
         if self.change_id and self.change.unit_id != self.release.unit_id:
             raise ValidationError(gettext("The change must belong to the release unit."))
         old = type(self).objects.filter(pk=self.pk).first()

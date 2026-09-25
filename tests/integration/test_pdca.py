@@ -1036,7 +1036,12 @@ def test_executive_planning_totals_match_cycle_lists(planning_case, client):
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
         next_review=timezone.localdate() + timedelta(days=31)
     )
-    assert _executive_metrics(client.get(reverse("management:management-overview")))["Ciclos que requerem atenção"]["value"] == 0
+    assert (
+        _executive_metrics(client.get(reverse("management:management-overview")))[
+            "Ciclos que requerem atenção"
+        ]["value"]
+        == 0
+    )
 
 
 def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case, client):
@@ -1124,7 +1129,9 @@ def test_executive_pdca_does_not_disclose_restricted_work(
     assert not any(item["domain"] == "PDCA" for item in response.context["priorities"])
     client.force_login(manager)
     assert (
-        _executive_metrics(client.get(reverse("management:management-overview")))["Autorizações pendentes"]["value"]
+        _executive_metrics(client.get(reverse("management:management-overview")))["Autorizações pendentes"][
+            "value"
+        ]
         == 1
     )
 

@@ -138,8 +138,16 @@ def test_database_enforces_single_global_row():
         ("services", "management:service-list", "/api/v1/portfolio/services/"),
         ("projects", "management:project-list", "/api/v1/portfolio/projects/"),
         ("section-management", "management:risk-list", "/api/v1/management/risks/"),
-        ("contract-reviews", "management:contract-review-list", "/api/v1/portfolio/contract-performance-reviews/"),
-        ("compliance-assessments", "compliance:assessment-list", "/api/v1/management/compliance/assessments/"),
+        (
+            "contract-reviews",
+            "management:contract-review-list",
+            "/api/v1/portfolio/contract-performance-reviews/",
+        ),
+        (
+            "compliance-assessments",
+            "compliance:assessment-list",
+            "/api/v1/management/compliance/assessments/",
+        ),
         ("compliance", "compliance:report-list", "/api/v1/management/compliance/reports/"),
     ],
 )
@@ -248,7 +256,8 @@ def test_dashboard_objective_bars_remain_visible_when_destination_disabled(disab
         ],
     }
     body = render_to_string(
-        "management/_dashboard_planning.html", {"request": request, "charts": {"objectives": chart}, "overview_section": "management"}
+        "management/_dashboard_planning.html",
+        {"request": request, "charts": {"objectives": chart}, "overview_section": "management"},
     )
     html = SimpleTestCase()
     for segment in chart["segments"]:

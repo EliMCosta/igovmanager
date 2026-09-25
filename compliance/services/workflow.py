@@ -918,7 +918,9 @@ def schedule_compliance_work() -> dict:
                 f"external-audit-report-overdue:{engagement.pk}:overdue:"
                 f"{engagement.expected_report_on}:{milestone}:{engagement.registered_by_id}"
             ),
-            title=format_lazy(gettext_lazy("Expected report overdue: {value0}"), value0=f"{engagement.reference}"),
+            title=format_lazy(
+                gettext_lazy("Expected report overdue: {value0}"), value0=f"{engagement.reference}"
+            ),
             message=gettext("The deadline has expired at {value0}.").format(
                 value0=localized_date(engagement.expected_report_on)
             ),

@@ -2675,9 +2675,13 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         }
         for report in eligible_reports
     ]
-    findings = scoped_findings(request.user).prefetch_related("responses").annotate(
-        actions_done=Count("actions", filter=Q(actions__status=FindingActionStatus.COMPLETED)),
-        actions_total=Count("actions", filter=~Q(actions__status=FindingActionStatus.CANCELLED)),
+    findings = (
+        scoped_findings(request.user)
+        .prefetch_related("responses")
+        .annotate(
+            actions_done=Count("actions", filter=Q(actions__status=FindingActionStatus.COMPLETED)),
+            actions_total=Count("actions", filter=~Q(actions__status=FindingActionStatus.CANCELLED)),
+        )
     )
     query = request.GET.get("q", "").strip()
     origin = request.GET.get("origin", "").strip()
