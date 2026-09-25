@@ -299,6 +299,32 @@ def relation_links(item, user, cycle):
     return links
 
 
+def health_indicators(objective, user, cycle):
+    """KPIs of the assets an objective touches: guardrails its key results must not degrade."""
+    scope = Q()
+    for field, fk in (
+        ("services", "service"),
+        ("products", "product"),
+        ("applications", "application"),
+        ("configuration_items", "configuration_item"),
+        ("processes", "process"),
+    ):
+        ids = [item.pk for item in related_items(objective, field, user, cycle)]
+        if ids:
+            scope |= Q(**{f"{fk}__in": ids})
+    if not scope:
+        return []
+    measurements = domain.visible_indicator_measurements(
+        m.IndicatorMeasurement.objects.filter(state=m.MeasurementState.APPROVED), user
+    ).order_by("-period_end", "-approved_at", "-pk")
+    return [
+        {"indicator": indicator, "measurement": measurements.filter(indicator=indicator).first()}
+        for indicator in scope_queryset(
+            m.PerformanceIndicator.objects.filter(scope, active=True), user
+        ).order_by("code")
+    ]
+
+
 def content_groups(key, parent, user, cycle, editable):
     result = []
     if not parent:
@@ -592,9 +618,12 @@ def workspace(request, cycle):
     indicators = (
         list(visible(domain.applicable_indicator_commitments(revision), user, cycle)) if revision else []
     )
+    for indicator in indicators:
+        indicator.ui_key_result = indicator.key_result(user=user)
     for objective in objectives:
         objective.ui_links = relation_links(objective, user, cycle)
         objective.ui_alignments = visible(objective.institutional_alignments.all(), user, cycle)
+        objective.ui_health = health_indicators(objective, user, cycle)
         objective.ui_goals = list(
             visible(
                 m.PlanningGoal.objects.filter(plan_revision=revision, strategic_objective=objective),
@@ -603,9 +632,14 @@ def workspace(request, cycle):
             )
         )
         for goal in objective.ui_goals:
-            goal.ui_actions = list(visible(goal.actions.prefetch_related("needs"), user, cycle))
+            goal.ui_actions = list(
+                visible(goal.actions.select_related("goal").prefetch_related("needs"), user, cycle)
+            )
             for action in goal.ui_actions:
                 action.ui_needs = related_items(action, "needs", user, cycle)
+                action.ui_key_results = list(
+                    domain.visible_indicator_commitments(action.served_key_results(), user)
+                )
     dispositions = (
         {d.need_id: d for d in m.PlanningNeedDisposition.objects.filter(plan_revision=revision)}
         if revision
@@ -998,6 +1032,11 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     "url": url,
                     "projects": project_references(item, user) if kind == "action" else [],
                     "delivery_evidence": execution_evidence(user, item) if kind == "action" else [],
+                    "kr": (
+                        item.key_result(update.measurement, today=period.period_end)
+                        if kind == "indicator" and update
+                        else None
+                    ),
                 }
             )
         groups.append(

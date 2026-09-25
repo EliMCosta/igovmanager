@@ -21,7 +21,7 @@ from .project_services import RESOURCE_FIELDS, RESOURCE_MODELS, can_reference
 
 class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
     adjustment_reason = forms.CharField(
-        label=gettext_lazy("Asset cycle adjustment justification"),
+        label=gettext_lazy("Justification for adjusting an active cycle"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 2}),
     )

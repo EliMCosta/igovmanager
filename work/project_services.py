@@ -16,6 +16,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from governance import performance
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
@@ -1033,8 +1034,18 @@ RESOURCE_FIELDS = {
         "direction",
         "due_date",
         "indicator",
+        "ambition",
     ],
-    "check-ins": ["key_result", "date", "value", "comment", "evidence_reference", "attachment", "corrects"],
+    "check-ins": [
+        "key_result",
+        "date",
+        "value",
+        "confidence",
+        "comment",
+        "evidence_reference",
+        "attachment",
+        "corrects",
+    ],
     "contributions": ["key_result", "task"],
     "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
     "stakeholders": ["name", "role", "expectations"],
@@ -1230,29 +1241,45 @@ def transition_cycle(*, actor, cycle, action, justification=""):
         if not justification.strip():
             raise ValidationError(gettext("Record the final cycle evaluation."))
         cycle.state = OKRCycle.State.CLOSED
+        objective_rows = []
+        for obj in cycle.objectives.all():
+            result_rows = []
+            progress_values = []
+            for kr in obj.key_results.all():
+                progress = kr.progress_for(actor)
+                progress_values.append(progress)
+                result_rows.append(
+                    {
+                        "id": str(kr.pk),
+                        "title": kr.title,
+                        "initial": str(kr.initial_value),
+                        "target": str(kr.target_value),
+                        "progress": float(progress) if progress is not None else None,
+                        "ambition": kr.ambition,
+                        "score": float(performance.score(progress)) if progress is not None else None,
+                        "achieved": performance.achieved(progress, kr.ambition),
+                    }
+                )
+            objective_rows.append(
+                {
+                    "id": str(obj.pk),
+                    "title": obj.title,
+                    "progress": float(round(sum(value or 0 for value in progress_values) / len(progress_values), 2))
+                    if progress_values
+                    else None,
+                    "coverage": round(
+                        sum(value is not None for value in progress_values) * 100 / len(progress_values)
+                    )
+                    if progress_values
+                    else 0,
+                    "key_results": result_rows,
+                }
+            )
         cycle.final_assessment = {
             "assessment": justification,
             "date": timezone.now().isoformat(),
             "actor": actor.pk,
-            "objectives": [
-                {
-                    "id": str(obj.pk),
-                    "title": obj.title,
-                    "progress": float(obj.progress) if obj.progress is not None else None,
-                    "coverage": obj.measurement_coverage,
-                    "key_results": [
-                        {
-                            "id": str(kr.pk),
-                            "title": kr.title,
-                            "initial": str(kr.initial_value),
-                            "target": str(kr.target_value),
-                            "progress": float(kr.progress) if kr.progress is not None else None,
-                        }
-                        for kr in obj.key_results.all()
-                    ],
-                }
-                for obj in cycle.objectives.all()
-            ],
+            "objectives": objective_rows,
         }
     else:
         raise ValidationError(gettext("Invalid cycle transition."))
@@ -1296,6 +1323,7 @@ def carry_objective(*, actor, objective, target_cycle):
             direction=source.direction,
             due_date=target_cycle.end_date,
             indicator=source.indicator,
+            ambition=source.ambition,
         )
         result.full_clean()
         result.save()

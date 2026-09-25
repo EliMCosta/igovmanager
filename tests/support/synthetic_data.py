@@ -3019,6 +3019,7 @@ def _seed_monitoring(context: SyntheticContext) -> None:
         status=ObjectiveStatus.AT_RISK,
         progress_percent=62,
         narrative="Availability of 99.7%, below the 99.9% target; redundancy still being deployed.",
+        deviation_reason="Redundancy work delivered but not yet reflected in the approved measurement.",
         updated_by=bruno,
     )
     _checked(

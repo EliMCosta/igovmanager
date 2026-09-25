@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy
 from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
+from governance.performance import MET, evaluate
 from governance.services import planning
 from governance.services.review_support import record_transition
 from governance.services.scoped_records import apply_scoped_values
@@ -468,13 +469,7 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
             )
         target, direction = targets.pop()
     actual = measurement.actual_value
-    met = (
-        actual >= target
-        if direction == "AT_LEAST"
-        else actual <= target
-        if direction == "AT_MOST"
-        else actual == target
-    )
+    met = evaluate(direction, actual, target) == MET
     if outcome == "MET" and not met:
         raise ValidationError(_("The approved measurement has not reached the committed target."))
     if outcome != "MET" and not next_review:

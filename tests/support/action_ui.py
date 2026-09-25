@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.paginator import Paginator
 from django.template import Context, Template
@@ -11,6 +13,7 @@ from django.test import RequestFactory
 from django.urls import resolve
 
 from tests.support.paths import REPO_ROOT as REPO_ROOT
+from work.forms import TaskAssignmentForm
 
 
 @pytest.fixture
@@ -32,7 +35,14 @@ def action_pages():
         activities=SimpleNamespace(all=[]),
     )
     task_base_context = common | {"task": task, "task_structure_label": "Tarefa"}
-    task_context = task_base_context | {"can_execute": True, "can_assign": True, "can_cancel": True}
+    with mock.patch("work.permissions.task_assignee_queryset", return_value=get_user_model().objects.none()):
+        assignment_form = TaskAssignmentForm(task=task)
+    task_context = task_base_context | {
+        "can_execute": True,
+        "can_assign": True,
+        "can_cancel": True,
+        "assignment_form": assignment_form,
+    }
     notification = SimpleNamespace(
         pk=key, title="Contrato de infraestrutura próximo ao vencimento", severity="INFO", read_at=None
     )

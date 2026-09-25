@@ -31,6 +31,7 @@ from .models import (
     WorkPriority,
 )
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
+from .planning import supported_key_results
 from .project_configuration import OKR_RESOURCES, portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
 from .project_queries import (
@@ -246,6 +247,23 @@ def workspace(request, pk, tab):
         }
         for row in (scheduled_rows if tab == "gantt" else [])
     ]
+    cycles = project.okr_cycles.prefetch_related("objectives__key_results__checkins")
+    if tab == "okrs":
+        for cycle in cycles:
+            for objective in cycle.objectives.all():
+                results = list(objective.key_results.all())
+                progress = []
+                for result in results:
+                    result.ui_summary = result.summary_for(request.user)
+                    progress.append(result.ui_summary["progress"])
+                objective.ui_progress = (
+                    round(sum(value or 0 for value in progress) / len(progress), 2) if progress else None
+                )
+                objective.ui_measurement_coverage = (
+                    round(sum(value is not None for value in progress) * 100 / len(progress))
+                    if progress
+                    else 0
+                )
     context = {
         "project": project,
         "tab": tab,
@@ -331,9 +349,10 @@ def workspace(request, pk, tab):
         "members": project.memberships.select_related("user", "unit"),
         "priorities": WorkPriority.choices,
         "deliveries": [row for row in data["tasks"] if row["group"]],
-        "cycles": project.okr_cycles.prefetch_related("objectives__key_results__checkins"),
+        "cycles": cycles,
         "objectives": OKRObjective.objects.filter(cycle__project=project),
         "key_results": KeyResult.objects.filter(objective__cycle__project=project),
+        "plan_key_results": supported_key_results(project, request.user) if tab == "okrs" else [],
         "resources": [
             (kind, label)
             for kind, label in RESOURCE_LABELS.items()

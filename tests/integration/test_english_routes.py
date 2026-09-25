@@ -271,19 +271,20 @@ def test_language_selection_keeps_canonical_login_links(client, language):
 @pytest.mark.parametrize(
     ("language", "message", "product_label"),
     [
-        ("en", "Enter a valid 14-digit CNPJ.", "Product"),
-        ("pt-br", "Informe um CNPJ válido com 14 dígitos.", "Produto"),
-        ("es", "Introduzca un CNPJ válido de 14 dígitos.", "Producto"),
+        ("en", "Select the country issuing the tax identifier.", "Product"),
+        ("pt-br", "Selecione o país que emite o identificador fiscal.", "Produto"),
+        ("es", "Seleccione el país emisor del identificador fiscal.", "Producto"),
     ],
 )
 def test_english_model_sources_have_translated_validation_and_labels(language, message, product_label):
     from django.core.exceptions import ValidationError
 
-    from governance.models import Product, validate_cnpj
+    from core.localization import validate_tax_identity
+    from governance.models import Product
 
     with translation.override(language):
         with pytest.raises(ValidationError) as error:
-            validate_cnpj("invalid")
+            validate_tax_identity("123", "")
         assert error.value.messages == [message]
         assert str(Product._meta.verbose_name) == product_label
 

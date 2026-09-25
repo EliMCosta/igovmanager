@@ -24,6 +24,7 @@ from governance.bpm_models import (
     ProcessDelivery,
     ProcessModelRevision,
 )
+from governance.performance import MET, evaluate
 from governance.services import architecture, planning_value, service_management
 from governance.services.review_support import notify, record_transition, reviewer_queryset
 
@@ -917,18 +918,12 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
             if (
                 measurement.state != "APPROVED"
                 or measurement.indicator_id != cycle.indicator_id
-                or measurement.period_end < adopted.created_at.date()
+                or measurement.period_end < timezone.localdate(adopted.created_at)
             ):
                 raise ValidationError(_("Use an approved measurement covering the adopted process."))
             actual, target = measurement.actual_value, cycle.target_value
             direction = cycle.approval_snapshot["direction"]
-            met = (
-                actual >= target
-                if direction == "AT_LEAST"
-                else actual <= target
-                if direction == "AT_MOST"
-                else actual == target
-            )
+            met = evaluate(direction, actual, target) == MET
             if outcome == "EFFECTIVE" and not met:
                 raise ValidationError(
                     _("The agreed target was not met. Record a partial or ineffective outcome.")

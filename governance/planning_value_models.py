@@ -8,7 +8,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.fields import MoneyField
-from core.models import TimeStampedUUIDModel
+from core.models import GovernanceSettings, TimeStampedUUIDModel
 from governance.models import ICTPlanRevisionContent, PlanningNeedCategory, PlanningVisibility
 from governance.release_models import ValidatedRecord
 
@@ -285,10 +285,10 @@ class PlanningProcurement(ValidatedRecord):
     demand = models.ForeignKey(PlanningDemand, on_delete=models.PROTECT, related_name="procurements")
     title = models.CharField(gettext_lazy("Procurement"), max_length=220)
     fiscal_year = models.PositiveSmallIntegerField()
-    pca_reference = models.CharField(gettext_lazy("PCA item identifier"), max_length=160)
-    dfd_url = models.URLField(gettext_lazy("Demand formalization document (DFD)"))
-    etp_url = models.URLField(gettext_lazy("Preliminary technical study (ETP)"), blank=True)
-    tr_url = models.URLField(gettext_lazy("Terms of reference (TR)"), blank=True)
+    pca_reference = models.CharField(gettext_lazy("Procurement plan item"), max_length=160)
+    dfd_url = models.URLField(gettext_lazy("Demand request document"), blank=True)
+    etp_url = models.URLField(gettext_lazy("Business case or feasibility study"), blank=True)
+    tr_url = models.URLField(gettext_lazy("Terms of reference or statement of work"), blank=True)
     external_url = models.URLField(gettext_lazy("Authoritative procurement record"))
     contract = models.ForeignKey("governance.Contract", on_delete=models.PROTECT, null=True, blank=True)
     state = models.CharField(
@@ -317,10 +317,13 @@ class PlanningProcurement(ValidatedRecord):
     def clean(self):
         if not self.demand_id:
             return
-        if self.state in {"SELECTION", "CONTRACTED"} and (not self.etp_url or not self.tr_url):
-            raise ValidationError(
-                _("Record the technical study and terms of reference before supplier selection.")
-            )
+        if GovernanceSettings.load().require_procurement_documents:
+            if not self.dfd_url:
+                raise ValidationError({"dfd_url": _("Record the demand request document.")})
+            if self.state in {"SELECTION", "CONTRACTED"} and (not self.etp_url or not self.tr_url):
+                raise ValidationError(
+                    _("Record the business case and terms of reference before supplier selection.")
+                )
         if self.state == "CONTRACTED" and not self.contract_id:
             raise ValidationError(_("Link the resulting contract."))
         if not self._state.adding and type(self).objects.get(pk=self.pk).demand_id != self.demand_id:

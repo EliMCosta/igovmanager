@@ -350,6 +350,7 @@ def resource_payload(
                                     "indicator": target.indicator.code,
                                     "indicator_name": target.indicator.name,
                                     "fiscal_year": target.fiscal_year,
+                                    "baseline_value": _json_value(target.baseline_value),
                                     "target_value": _json_value(target.target_value),
                                     "unit": target.indicator.unit_of_measure.display_label,
                                 }
@@ -430,11 +431,14 @@ def resource_payload(
                 "legal_name": resource.legal_name,
                 "trade_name": resource.trade_name,
                 "cnpj": resource.tax_id,
+                "tax_country": resource.tax_country,
                 "status": resource.get_status_display(),
             },
         )
     if isinstance(resource, Contract):
         slug = f"contract-{slugify(resource.number)}-{resource.year}"
+        if not (resource.number and resource.year):
+            slug = f"contract-{slugify(resource.number) or 'unnumbered'}-{resource.pk}"
         return (
             PublicationResource.CONTRACT,
             slug,
@@ -443,6 +447,7 @@ def resource_payload(
                 "object": resource.object,
                 "supplier": resource.supplier.legal_name,
                 "supplier_cnpj": resource.supplier.tax_id,
+                "supplier_tax_country": resource.supplier.tax_country,
                 "start_date": _json_value(
                     resource.instruments.filter(start_date__isnull=False)
                     .order_by("start_date")

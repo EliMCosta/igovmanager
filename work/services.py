@@ -364,6 +364,16 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         and changes["institutional_objective"] != project.institutional_objective
     ):
         _validate_project_objective(actor, changes["institutional_objective"])
+        from .planning import aligned_objective_ids
+
+        allowed = aligned_objective_ids(project)
+        chosen = changes["institutional_objective"]
+        if allowed and chosen is not None and chosen.pk not in allowed:
+            raise ValidationError(
+                gettext(
+                    "The organizational objective must match the alignment of the plan actions of this project."
+                )
+            )
     controlled = {
         "gantt_enabled",
         "kanban_enabled",

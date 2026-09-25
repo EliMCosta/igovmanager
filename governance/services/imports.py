@@ -87,7 +87,10 @@ def bounded_import(fn):
 
 STATUS_MAP = {code: code for code in ContractStatus.values}
 PHASE_MAP = {code: code for code in ContractPhase.values}
-REQUIRED_HEADERS = {"number", "year", "supplier_name", "object"}
+REQUIRED_HEADERS = {"number", "supplier_name", "object"}
+# Spreadsheet placeholders meaning "no contract number yet".
+UNNUMBERED_ALIASES = {"SEM", "S/N", "SEM NÚMERO", "N/A", "TBD"}
+UNASSIGNED_UNIT = "UNASSIGNED"
 
 
 def _json_value(value: Any) -> Any:
@@ -167,22 +170,25 @@ def _normalize_row(raw: dict[str, Any]) -> tuple[dict[str, Any], list[str], bool
     except ValidationError as exc:
         messages.extend(exc.messages)
         fatal = True
-    number = _text(raw.get("number")) or "SEM"
-    if number.upper() == "SEM":
-        number = "SEM"
+    number = _text(raw.get("number"))
+    if number.upper() in UNNUMBERED_ALIASES:
+        number = ""
+    if not number:
         messages.append(gettext("Contract number pending"))
-    try:
-        year = int(raw.get("year"))
-    except (TypeError, ValueError):
-        year = 0
-        messages.append(gettext("Invalid year"))
-        fatal = True
+    year = None
+    if _text(raw.get("year")):
+        try:
+            year = int(raw.get("year"))
+        except (TypeError, ValueError):
+            messages.append(gettext("Invalid year"))
+            fatal = True
     company = _text(raw.get("supplier_name"))
     if not company:
         messages.append(gettext("Absent company"))
         fatal = True
-    unit = _text(raw.get("unit")).upper() or "SEM-AREA"
-    if unit == "SEM-AREA":
+    unit = _text(raw.get("unit")).upper()
+    if unit in {"", "SEM-AREA", UNASSIGNED_UNIT}:
+        unit = UNASSIGNED_UNIT
         messages.append(gettext("Pending unit"))
     object_text = _text(raw.get("object"))
     if not object_text:
@@ -433,7 +439,7 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
             defaults={"legal_name": data["company"]},
         )
         lookup = {"number": data["number"], "year": data["year"]}
-        if data["number"].upper() == "SEM":
+        if not data["number"]:
             lookup["supplier"] = supplier
         contract, _ = Contract.objects.update_or_create(
             **lookup,

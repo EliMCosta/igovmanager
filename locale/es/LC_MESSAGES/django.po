@@ -3854,7 +3854,7 @@ msgid "Organization default"
 msgstr "Predeterminado de la organización"
 
 msgid "Select the country issuing the tax identifier."
-msgstr "Seleccione el país emitiendo el identificador de impuestos."
+msgstr "Seleccione el país emisor del identificador fiscal."
 
 msgid "Select a valid country."
 msgstr "Seleccione un país válido."
@@ -5004,23 +5004,23 @@ msgstr "Editar Objetivo Estratégico Organizacional"
 msgid "Delete Organizational Strategic Goal"
 msgstr "Suprímase el objetivo estratégico de organización"
 
-msgid "New PEI strategic theme"
-msgstr "Nuevo tema estratégico del PEI"
+msgid "New organizational strategic theme"
+msgstr "Nuevo tema estratégico institucional"
 
 msgid "Edit organizational strategic theme"
-msgstr "Editar el tema estratégico de la PEI"
+msgstr "Editar tema estratégico institucional"
 
-msgid "Delete PEI strategic theme"
-msgstr "Eliminar tema estratégico del PEI"
+msgid "Delete organizational strategic theme"
+msgstr "Eliminar tema estratégico institucional"
 
 msgid "New annual organizational indicator target"
-msgstr "Nuevo objetivo anual de indicadores de PEI"
+msgstr "Nueva meta anual de indicador institucional"
 
 msgid "Edit annual organizational indicator target"
-msgstr "Editar el objetivo anual del indicador de PEI"
+msgstr "Editar meta anual de indicador institucional"
 
-msgid "Delete annual PEI indicator target"
-msgstr "Eliminar meta anual de indicador del PEI"
+msgid "Delete annual organizational indicator target"
+msgstr "Eliminar meta anual de indicador institucional"
 
 msgid "New risk"
 msgstr "Nuevo riesgo"
@@ -6861,9 +6861,6 @@ msgstr "Objetivo estratégico de TIC"
 msgid "Model section"
 msgstr "Sección modelo"
 
-msgid "Related indicators"
-msgstr "Indicadores relacionados"
-
 msgid "Indicator targets"
 msgstr "Metas de indicadores"
 
@@ -6955,7 +6952,7 @@ msgid "Decision-making body"
 msgstr "Órgano de adopción de decisiones"
 
 msgid "Deduction value"
-msgstr "Valor de brillo"
+msgstr "Valor de la deducción"
 
 msgid "Rule of Deduction"
 msgstr "Regla de Gloss"
@@ -7096,7 +7093,7 @@ msgid "Inherent probability (1–5)"
 msgstr "Probabilidad hereditaria (1–5)"
 
 msgid "Case reference"
-msgstr "Caso de referencia"
+msgstr "Referencia del expediente"
 
 msgid "Procurement reference"
 msgstr "Referencia de contratación"
@@ -7413,9 +7410,6 @@ msgstr "Elija la sección de la plantilla a la que pertenece este contenido."
 msgid "Describe the measures envisaged to address this risk."
 msgstr "Describir las medidas previstas para hacer frente a este riesgo."
 
-msgid "Link existing indicators that help track the action."
-msgstr "Vincular los indicadores existentes que ayudan a rastrear la acción."
-
 msgid "Select the indicator commitments associated with this goal."
 msgstr "Seleccione los compromisos del indicador asociados con este objetivo."
 
@@ -7541,7 +7535,7 @@ msgid "Country that issued the supplier’s tax identifier."
 msgstr "País que emitió el identificador de impuestos del proveedor."
 
 msgid "Issuing country to use when importing a new tax identifier from GLPI."
-msgstr "Issuing country to use when importing a new tax identifier from GLPI."
+msgstr "País emisor que se usará al importar un nuevo identificador fiscal desde GLPI."
 
 msgid "Language used when no account or browser preference is available."
 msgstr ""
@@ -7704,11 +7698,11 @@ msgstr ""
 "proceso."
 
 msgid ""
-"Select whether the instrument is the original contract, an amendment or an "
-"apostille."
+"Select whether the instrument is the original contract, an addendum or an "
+"administrative change."
 msgstr ""
-"Seleccione si el instrumento es el contrato original, una enmienda o un "
-"apostillamiento."
+"Seleccione si el instrumento es el contrato original, una adenda o una "
+"modificación administrativa."
 
 msgid "Describe the mission and organizational context of the organization."
 msgstr "Describir la misión y el contexto organizativo de la organización."
@@ -8393,11 +8387,11 @@ msgid "Period and value"
 msgstr "Período e importe"
 
 msgid ""
-"The term of validity is defined by the original contract and its amendments. "
-"Apostilles do not change it."
+"The term of validity is defined by the original contract and its addenda. "
+"Administrative changes do not change it."
 msgstr ""
-"La vigencia se define por el contrato original y sus enmiendas. Los "
-"apostillamientos no la modifican."
+"La vigencia se define por el contrato original y sus adendas. Las "
+"modificaciones administrativas no la alteran."
 
 msgid ""
 "Please provide the financial value defined by the contractual instrument."
@@ -8765,8 +8759,8 @@ msgstr "Organización de los planes"
 msgid "Integrated document"
 msgstr "Documento integrado"
 
-msgid "Separate PETI and PDTI"
-msgstr "PETI y PDTI separados"
+msgid "Separate IT strategic and tactical plans"
+msgstr "Planes estratégico y táctico de TI separados"
 
 msgid ""
 "Choose one integrated document or separate strategic and tactical plans. "
@@ -9561,8 +9555,8 @@ msgstr "Los temas de esta revisión son inmutables."
 msgid "Strategic theme saved."
 msgstr "Tema estratégico ahorrado."
 
-msgid "PEI strategic theme or axis"
-msgstr "Tema o eje estratégico del PEI"
+msgid "Organizational strategic theme or axis"
+msgstr "Tema o eje estratégico institucional"
 
 msgid ""
 "The theme has linked organizational objectives; unlink them before deleting."
@@ -10489,12 +10483,6 @@ msgstr ""
 "La relación se eliminará de la topología y el impacto transitivo será "
 "recalculado."
 
-msgid "Enter a valid 14-digit CNPJ."
-msgstr "Introduzca un CNPJ válido de 14 dígitos."
-
-msgid "The CNPJ check digit is invalid."
-msgstr "El dígito de control del CNPJ no es válido."
-
 msgid "Business service"
 msgstr "Servicio de negocios"
 
@@ -10726,8 +10714,11 @@ msgstr "Contrato original"
 msgid "Addendum"
 msgstr "Adenda"
 
-msgid "Amendment"
-msgstr "Modificación contractual"
+msgid "Administrative change"
+msgstr "Modificación administrativa"
+
+msgid "No number"
+msgstr "Sin número"
 
 msgid "Contract instrument"
 msgstr "Instrumento contractual"
@@ -10898,8 +10889,8 @@ msgstr "Exigir límites anuales de presupuesto y capacidad"
 msgid "Is default"
 msgstr "Es predeterminado"
 
-msgid "Minimum pdti months"
-msgstr "Meses mínimos de dti"
+msgid "Minimum tactical plan months"
+msgstr "Duración mínima del plan táctico (meses)"
 
 msgid "Maximum review interval months"
 msgstr "Intervalo de examen máximo meses"
@@ -11874,19 +11865,19 @@ msgid "The current revision must belong to the document."
 msgstr "La revisión actual debe pertenecer al documento."
 
 msgid "Organizational plan mission."
-msgstr "Misión del plan de organización (IEP)."
+msgstr "Misión del plan institucional."
 
 msgid "Mission"
 msgstr "Misión"
 
 msgid "Organizational plan vision."
-msgstr "Visión futura del plan de organización (IEP)."
+msgstr "Visión de futuro del plan institucional."
 
 msgid "Vision"
 msgstr "Visión"
 
-msgid "Organizational values, one per line (PIS)."
-msgstr "Valores organizativos, uno por línea (PIS)."
+msgid "Organizational values, one per line."
+msgstr "Valores organizativos, uno por línea."
 
 msgid "Values"
 msgstr "Valores"
@@ -12196,9 +12187,7 @@ msgstr "Impacto"
 
 msgid ""
 "Organizational objective for which this indicator measures a key result."
-msgstr ""
-"Objetivo de organización del plan de organización (IEP) al que el indicador "
-"constituye un resultado clave."
+msgstr "Objetivo organizativo del plan institucional al que el indicador sirve de resultado clave."
 
 msgid "Contractual rule of deduction, where applicable."
 msgstr "Regla contractual de deducción, cuando proceda."
@@ -12310,8 +12299,8 @@ msgstr "Examen del desempeño de los contratos"
 msgid "Use the first day of the reference month."
 msgstr "Utilice el primer día del mes de referencia."
 
-msgid "The glosa cannot exceed the gross value."
-msgstr "La glosa no puede exceder el valor bruto."
+msgid "The deduction cannot exceed the gross value."
+msgstr "La deducción no puede superar el valor bruto."
 
 msgid "An approved contractual review shall record the approval holder."
 msgstr "Un examen contractual aprobado registrará al titular de la aprobación."
@@ -12925,17 +12914,17 @@ msgstr ""
 msgid "Result reviews are immutable."
 msgstr "Las evaluaciones de resultados son inmutables."
 
-msgid "PCA item identifier"
-msgstr "Identificador de la partida en el PCA"
+msgid "Procurement plan item"
+msgstr "Partida del plan de contrataciones"
 
-msgid "Demand formalization document (DFD)"
-msgstr "Documento de Formalización de la Demanda (DFD)"
+msgid "Demand request document"
+msgstr "Documento de solicitud de la necesidad"
 
-msgid "Preliminary technical study (ETP)"
-msgstr "Estudio Técnico Preliminar (ETP)"
+msgid "Business case or feasibility study"
+msgstr "Estudio de viabilidad o caso de negocio"
 
-msgid "Terms of reference (TR)"
-msgstr "Términos de Referencia (TR)"
+msgid "Terms of reference or statement of work"
+msgstr "Términos de referencia o pliego de especificaciones"
 
 msgid "Authoritative procurement record"
 msgstr "Registro oficial de la contratación"
@@ -12944,9 +12933,9 @@ msgid "Supplier selection"
 msgstr "Selección del proveedor"
 
 msgid ""
-"Record the technical study and terms of reference before supplier selection."
+"Record the business case and terms of reference before supplier selection."
 msgstr ""
-"Registre el estudio técnico y los términos de referencia antes de "
+"Registre el estudio de viabilidad y los términos de referencia antes de "
 "seleccionar al proveedor."
 
 msgid "Link the resulting contract."
@@ -15517,12 +15506,12 @@ msgstr ""
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
 
-msgid "A contractual glosa review cannot recommend full acceptance."
+msgid "A review with deductions cannot recommend full acceptance."
 msgstr ""
-"Una revisión contractual de glosa no puede recomendar la aceptación plena."
+"Una revisión con deducciones no puede recomendar la aceptación total."
 
-msgid "The recommendation to accept with glosa requires a clear deduction."
-msgstr "La recomendación de aceptar con glosa requiere una deducción clara."
+msgid "The recommendation to accept with deduction requires a deduction amount."
+msgstr "La recomendación de aceptar con deducción requiere el importe de la deducción."
 
 msgid "Only an editable contractual review can be submitted."
 msgstr "Sólo se puede presentar una revisión contractual editable."
@@ -23738,7 +23727,7 @@ msgid "Services, processes and topology"
 msgstr "Servicios, procesos y topología"
 
 msgid "Guiding documents and organizational planning"
-msgstr "Documentos directivos y PEI"
+msgstr "Documentos directivos y planificación institucional"
 
 msgid "Strategic/Tactic IT Planning and OKRs"
 msgstr "Planificación Estratégica/Tactica de la TI y OKRs"
@@ -25080,7 +25069,7 @@ msgstr "Notificaciones abiertas"
 
 msgid ""
 "Organizational plan, organizational objective and strategic IT objective"
-msgstr "PEI, objetivo organizativo y objetivo estratégico de TI"
+msgstr "Plan institucional, objetivo organizativo y objetivo estratégico de TI"
 
 msgid ""
 "Strategic Organizational Plan, Strategic Organizational Objective and "
@@ -27446,9 +27435,6 @@ msgstr "No hay resultados"
 msgid "Initial"
 msgstr "Inicial"
 
-msgid "Range"
-msgstr "Rango"
-
 msgid "Transport to"
 msgstr "Transporte a"
 
@@ -28988,7 +28974,7 @@ msgid "Lead owner"
 msgstr "Responsable principal"
 
 msgid "Primary organizational objective"
-msgstr "preponderante objetivo organizativo (IEP)"
+msgstr "Objetivo organizativo preponderante"
 
 msgid "Scheduling anchor for automatic tasks."
 msgstr "Fecha de referencia para programar tareas automáticas."
@@ -29392,9 +29378,7 @@ msgid "Status note"
 msgstr "Nota de Estado"
 
 msgid "The main organizational objective supported by the project."
-msgstr ""
-"el principal objetivo de organización alcanzado por el proyecto (portafolio "
-"estratégico del IEP)."
+msgstr "Objetivo organizativo principal atendido por el proyecto."
 
 msgid "Select Scrum Master or Technical Leader for Agile."
 msgstr "Seleccione Scrum Master o Líder Técnico para Agile."
@@ -29952,8 +29936,8 @@ msgid "Enable OKRs in project settings to edit these records."
 msgstr ""
 "Habilite OKR en la configuración del proyecto para editar estos registros."
 
-msgid "Asset cycle adjustment justification"
-msgstr "Justificación del ajuste del ciclo del activo"
+msgid "Justification for adjusting an active cycle"
+msgstr "Justificación del ajuste en un ciclo activo"
 
 msgid "Estimated value for this cost item."
 msgstr "Valor estimado para este elemento de costo."
@@ -32162,3 +32146,118 @@ msgstr "%(start)s a %(end)s"
 
 msgid "Q%(value0)s"
 msgstr "T%(value0)s"
+
+#, python-format
+msgid "Action %(code)s may only pursue key results of its goal."
+msgstr "La acción %(code)s solo puede perseguir resultados clave de su meta."
+
+msgid "Ambition"
+msgstr "Ambición"
+
+msgid "Aspirational"
+msgstr "Aspiracional"
+
+msgid "Committed (100%)"
+msgstr "Comprometido (100 %)"
+
+msgid "Aspirational (70%)"
+msgstr "Aspiracional (70 %)"
+
+#, python-format
+msgid "Calculated from key results: %(value)s%%. Confirm or explain the difference."
+msgstr "Calculado a partir de los resultados clave: %(value)s%%. Confirme o justifique la diferencia."
+
+msgid "Committed key results are expected in full; aspirational ones succeed at 70%."
+msgstr "Los resultados clave comprometidos deben alcanzarse por completo; los aspiracionales tienen éxito a partir del 70 %."
+
+msgid "Confidence"
+msgstr "Confianza"
+
+msgid "Derived from the plan actions linked to this project; measured by official indicator measurements."
+msgstr "Derivados de las acciones del plan vinculadas a este proyecto; medidos por las mediciones oficiales de los indicadores."
+
+#, python-format
+msgid "Explain why the reported progress differs from the %(value)s%% calculated from key results."
+msgstr "Explique por qué el progreso informado difiere del %(value)s%% calculado a partir de los resultados clave."
+
+msgid "How likely the target is to be reached by its deadline."
+msgstr "Qué probabilidad hay de alcanzar la meta en el plazo."
+
+msgid "Key results of this objective must not degrade these indicators."
+msgstr "Los resultados clave de este objetivo no deben degradar estos indicadores."
+
+msgid "Key results pursued"
+msgstr "Resultados clave perseguidos"
+
+msgid "Key results pursued:"
+msgstr "Resultados clave perseguidos:"
+
+msgid "Leave empty when the action serves every key result of its goal."
+msgstr "Déjelo vacío cuando la acción atiende a todos los resultados clave de su meta."
+
+msgid "Monitoring indicators (KPI)"
+msgstr "Indicadores de seguimiento (KPI)"
+
+msgid "No approved measurement"
+msgstr "Sin medición aprobada"
+
+msgid "No progress measured yet."
+msgstr "Progreso aún no medido."
+
+msgid "Off track"
+msgstr "Atrasado"
+
+msgid "Official measurements of"
+msgstr "Mediciones oficiales de"
+
+msgid "Operational indicators that track the action. Key results are chosen separately."
+msgstr "Indicadores operativos que acompañan la acción. Los resultados clave se eligen por separado."
+
+msgid "Plan key results this project supports"
+msgstr "Resultados clave del plan apoyados por este proyecto"
+
+msgid "Progress calculated from key results (%)"
+msgstr "Progreso calculado por los resultados clave (%)"
+
+msgid "Reason for differing from the calculated progress"
+msgstr "Justificación de la diferencia con el progreso calculado"
+
+#, python-format
+msgid "Record the reference value of indicator %(code)s to measure progress."
+msgstr "Informe el valor de referencia del indicador %(code)s para medir el progreso."
+
+msgid "Choose only key results of the selected goal."
+msgstr "Elija solo resultados clave de la meta seleccionada."
+
+msgid "Record the reference value to measure progress."
+msgstr "Informe el valor de referencia para medir el progreso."
+
+msgid "Service health (KPI guardrails)"
+msgstr "Salud de los servicios (KPI de control)"
+
+msgid "The organizational objective must match the alignment of the plan actions of this project."
+msgstr "El objetivo organizativo debe corresponder a la alineación de las acciones del plan de este proyecto."
+
+msgid "This indicator measures inputs or deliveries; a key result should measure an outcome."
+msgstr "Este indicador mide insumos o entregas; un resultado clave debe medir un resultado."
+
+msgid "This key result is measured by the approved measurements of its indicator."
+msgstr "Este resultado clave se mide con las mediciones aprobadas de su indicador."
+
+msgid "Through actions"
+msgstr "A través de las acciones"
+
+msgid "Use the unit of measurement and direction of the reference indicator."
+msgstr "Use la unidad de medida y la dirección del indicador de referencia."
+
+msgid "calculated from key results"
+msgstr "calculado por los resultados clave"
+
+msgid "Record the demand request document."
+msgstr "Registre el documento de solicitud de la necesidad."
+
+msgid "Require procurement planning documents"
+msgstr "Exigir documentos de planificación de la contratación"
+
+msgid "Require the demand request for every procurement, and the business case and terms of reference before supplier selection."
+msgstr "Exige la solicitud de la necesidad en toda contratación, y el estudio de viabilidad y los términos de referencia antes de seleccionar al proveedor."

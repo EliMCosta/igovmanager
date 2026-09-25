@@ -135,7 +135,8 @@ def test_monitoring_recorder_reassignment_allows_new_recorder_to_decide(
             period=period,
             objective_version=objective,
             status="ACTIVE",
-            progress_percent=25,
+            # Matches the key-result rollup: the measurement below stays at the 99.0 baseline.
+            progress_percent=0,
             narrative="Em andamento",
             updated_by=manager,
         )

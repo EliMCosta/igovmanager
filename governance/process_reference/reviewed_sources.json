@@ -85,7 +85,7 @@
   "demand-solutions": {
     "governance/services/planning_value.py#select_option": "01d2dbf9c47f5a097b8507b857307135b6b6897ec621abf98eca1cd3ec2bd454",
     "governance/services/planning_value.py#adopt_demand": "1ccd9c545fb2e6634ac7a3c0e9b713c2b6c62e6b3222e31037344d71990e4030",
-    "governance/services/planning_value.py#review_result": "1d5f929414fcaee0ac1ba3c75e887f33d740f5911dd8e523f5d6e2eb67647fb1",
+    "governance/services/planning_value.py#review_result": "a341a4251e560f44b08608f8012934e1a3990fc30119086463a53c5e316c930c",
     "governance/services/planning_assurance.py#triage": "966560e362b1f6f789e11fc5c554e8eb9aa528aaf2a46fea7565fcd6b5a8fba9"
   },
   "execution-authorization": {
@@ -201,7 +201,7 @@
     "governance/services/bpm.py#start": "35e94793f9135d60c6e086a35f219e6fe57f731468c2e56abbc295d391361cad",
     "governance/services/bpm.py#model_decision": "970cb07486296645b24a1e96ce8f6411c03bfa7b0d5833517543abf3ffb30f4c",
     "governance/services/bpm.py#readiness": "1b4ce107f711d12660229115b1a32b82c501274c0ad90115a554e9a896ecc81f",
-    "governance/services/bpm.py#transition": "77fad5631f1db8f3db7a1dad329c956420609922b46f2c332ab1e1641a710102"
+    "governance/services/bpm.py#transition": "c7628c17c13d4028f5bcb26e2f18c050be6d665c7455d1b4d50e1ea39f2c2559"
   },
   "process-reference-adoption": {
     "governance/services/process_reference.py#adopt": "d0d5c86e91a74c0f187d99ee41c49494853f5f886a080e5a1d3bb450a550ffc7",
@@ -214,12 +214,12 @@
   },
   "project-delivery": {
     "work/services.py#create_project": "cb7c400a1ca18ec77fd5402af309c2e58add3311e6e226fa292cf87c4bda23eb",
-    "work/services.py#transition_project": "b5b753c73ba16576e99fb3d06a95177ed71c0469b0e9aad7d951f8d0dd1704e4",
+    "work/services.py#transition_project": "d2672f104ef01a1ef094cbe44ac2eccbe1795cb05a341b0472527a459080e5e1",
     "governance/services/pdca.py#require_project": "884b939fd0fdb4ea98d15a8bd003f5473d2c678c77673a43fb040221e4b796bd"
   },
   "project-objectives": {
-    "work/project_services.py#transition_cycle": "3ab06fd3242bb07e3b370c86c807c44012738ab40413c980d635f015b6c3fa2f",
-    "work/project_services.py#carry_objective": "dfce64e1c2cc299875cf0b45eef17b0ec37eec695f1a067b67cb27391f5ef5f0",
+    "work/project_services.py#transition_cycle": "4ce0485daf16e2e3a67d05da64812448b15dc7a4cdd74e43fe511dff2967b202",
+    "work/project_services.py#carry_objective": "36b8faa0183a140a15a2de7ecbdfe5ff5e97c634064251e1486901fce508114f",
     "work/project_services.py#save_resource": "a207955f8687bed1c951d91367515d138e9bda41bd76759ac11060c0b2d00276"
   },
   "project-scheduling": {
@@ -283,7 +283,7 @@
   "service-practices": {
     "governance/services/service_management.py#approve_record": "afdad28f62794912cf16ea66dd2ec90623bdca560f48f096cd9eff84d437716c",
     "governance/services/service_management.py#revoke_policy": "d4b208bd0f9ca999f1976399bf1a7bfbe62a7f34f2c76089b1e7024ff076dae0",
-    "governance/services/service_management.py#schedule_reviews": "e2067d5999f2faf79fcbfe9fc7bd223b06db2f97342c34f45b73c081d71cda20"
+    "governance/services/service_management.py#schedule_reviews": "cf24492beb803375d3acfcf2ea8dc3997ce5e3cf802ee2a7a8dcf8958b60880e"
   },
   "supplier-evaluation": {
     "governance/services/oversight.py#submit_supplier_evaluation": "07700a7656c7035e70807c10fca6b38d5016f4e36e65421054216230b84c3caa",

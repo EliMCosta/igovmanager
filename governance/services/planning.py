@@ -417,6 +417,31 @@ def visible_indicator_commitments(queryset, user):
     )
 
 
+def reusable_indicator_measurements(queryset, commitment):
+    """Apply the same source visibility rules as an explicit monitoring measurement link."""
+    visibility = [PlanningVisibility.PUBLIC]
+    if commitment.visibility in {PlanningVisibility.INTERNAL, PlanningVisibility.RESTRICTED}:
+        visibility.append(PlanningVisibility.INTERNAL)
+    if commitment.visibility == PlanningVisibility.RESTRICTED:
+        visibility.append(PlanningVisibility.RESTRICTED)
+    return queryset.filter(
+        Q(source_monitoring_period__isnull=True)
+        | (
+            Q(
+                source_monitoring_period__state=PlanningMonitoringState.APPROVED,
+                planning_links__period_id=F("source_monitoring_period_id"),
+            )
+            & (
+                Q(planning_links__commitment__visibility=PlanningVisibility.PUBLIC)
+                | Q(
+                    source_monitoring_period__plan_revision__plan__cycle_id=commitment.plan_revision.plan.cycle_id,
+                    planning_links__commitment__visibility__in=visibility,
+                )
+            )
+        )
+    ).distinct()
+
+
 def visible_indicator_measurements(queryset, user):
     if not user.is_authenticated:
         return queryset.none()
@@ -702,7 +727,9 @@ def _validate_decision_recorder(recorder, actor, cycle: PlanningCycle, body) -> 
     if cycle.external_decisions:
         if not _has_cycle_capability(recorder, cycle, CapabilityCode.PLANNING_MANAGE):
             raise ValidationError(
-                gettext("The external decision recorder must have planning management permission in this scope.")
+                gettext(
+                    "The external decision recorder must have planning management permission in this scope."
+                )
             )
         return
     if recorder.pk == actor.pk:
@@ -747,9 +774,9 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
 
 def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
     expected = (
-        ((ICTPlanKind.PETI, "PETI"), (ICTPlanKind.PDTI, "PDTI"))
+        ((ICTPlanKind.PETI, "STRAT"), (ICTPlanKind.PDTI, "TACT"))
         if cycle.mode == PlanningMode.SEPARATE
-        else ((ICTPlanKind.CONSOLIDATED, "PETI-PDTI"),)
+        else ((ICTPlanKind.CONSOLIDATED, "STRAT-TACT"),)
     )
     for kind, suffix in expected:
         if ICTPlan.objects.filter(cycle=cycle, kind=kind).exists():
@@ -1322,6 +1349,7 @@ def plan_payload(
             "contracts",
             "governance_risks",
             "linked_indicators",
+            "key_results",
             Prefetch(
                 "acquisition_items",
                 queryset=AcquisitionItem.objects.select_related("original_item__version__catalog").order_by(
@@ -1512,6 +1540,7 @@ def plan_payload(
                 "baseline": item.baseline_value,
                 "target": item.target_value,
                 "target_date": item.target_date,
+                "ambition": item.ambition,
                 "owner": item.definition_snapshot["owner"],
                 "definition_hash": item.definition_hash,
                 "visibility": item.visibility,
@@ -1595,6 +1624,9 @@ def plan_payload(
                 "contracts": list(item.contracts.order_by("number").values_list("number", flat=True)),
                 "risk_ids": sorted(str(pk) for pk in item.governance_risks.values_list("pk", flat=True)),
                 "indicator_ids": sorted(str(pk) for pk in item.linked_indicators.values_list("pk", flat=True))
+                if not public
+                else [],
+                "key_result_ids": sorted(str(pk) for pk in item.key_results.values_list("pk", flat=True))
                 if not public
                 else [],
                 "visibility": item.visibility,
@@ -1731,6 +1763,8 @@ def monitoring_payload(
                 "code": item.objective_version.code,
                 "status": item.status,
                 "progress_percent": item.progress_percent,
+                "computed_progress_percent": item.computed_progress_percent,
+                "deviation_reason": item.deviation_reason,
                 "narrative": item.narrative,
                 "evidence_url": item.evidence_url,
                 "updated_by": _user_name(item.updated_by),
@@ -2713,6 +2747,13 @@ def plan_content_issues(
             _validate_objective_version_overlaps(revision, lock=lock_objectives)
         except ValidationError as exc:
             errors.extend(exc.messages)
+    for item in PlanningIndicatorCommitment.objects.filter(
+        plan_revision=revision, baseline_value__isnull=True
+    ).select_related("indicator"):
+        errors.append(
+            gettext("Record the reference value of indicator %(code)s to measure progress.")
+            % {"code": item.indicator.code}
+        )
     if tactical:
         goals = PlanningGoal.objects.filter(plan_revision=revision).select_related("strategic_objective")
         actions = PlanningAction.objects.filter(plan_revision=revision)
@@ -2768,6 +2809,11 @@ def plan_content_issues(
             if not action.execution_unit_id:
                 errors.append(
                     gettext("Select the executing unit for action %(code)s.") % {"code": action.code}
+                )
+            if action.key_results.exclude(pk__in=action.goal.indicator_commitments.values("pk")).exists():
+                errors.append(
+                    gettext("Action %(code)s may only pursue key results of its goal.")
+                    % {"code": action.code}
                 )
             if not action.needs.exists():
                 errors.extend(
@@ -3149,6 +3195,17 @@ def _retarget_dependent_pdti(
                 for item in goal.indicator_commitments.all()
             ]
             goal.indicator_commitments.set(remapped_indicators)
+        for action in PlanningAction.objects.filter(plan_revision=pdti_revision).prefetch_related(
+            "key_results"
+        ):
+            action.key_results.set(
+                (
+                    indicator_by_id.get(item.indicator_id, item)
+                    if item.plan_revision_id == revision.predecessor_id
+                    else item
+                )
+                for item in action.key_results.all()
+            )
 
     invalidated_plan_ids: list = []
     dependent_plans = ICTPlan.objects.filter(
@@ -3874,6 +3931,12 @@ def set_planning_indicator_measurement(
     return link
 
 
+def refresh_objective_progress(period: PlanningMonitoringPeriod) -> None:
+    """Validate and store the rollup after all indicator links are in place."""
+    for update in period.objective_updates.select_related("objective_version"):
+        update.save(update_fields=["computed_progress_percent", "updated_at"])
+
+
 @transaction.atomic
 def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
     period = (
@@ -3911,6 +3974,7 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
                 value0=f"{codes}"
             )
         )
+    refresh_objective_progress(period)
     _validate_decision_recorder(
         recorder, actor, period.plan_revision.plan.cycle, period.plan_revision.plan.cycle.final_body
     )
@@ -4417,6 +4481,7 @@ def _clone_plan_contents(
         action.contracts.set(item.contracts.all())
         action.governance_risks.set(item.governance_risks.all())
         action.linked_indicators.set(item.linked_indicators.all())
+        action.key_results.set(indicator_map.get(value.pk, value) for value in item.key_results.all())
         clone_action_items(item, action)
         action_map[item.pk] = action
 
@@ -4629,7 +4694,7 @@ def next_tactical_defaults(plan):
     start = plan.current_revision.end_date + timedelta(days=1)
     end = planning_period_end(start, 12)
     return {
-        "code": f"{plan.cycle.code}-PDTI-{start.year}",
+        "code": f"{plan.cycle.code}-TACT-{start.year}",
         "title": f"{plan.cycle.title} — {start.year}",
         "start_date": start,
         "end_date": end,
@@ -4789,7 +4854,12 @@ def schedule_planning_alerts() -> dict[str, int]:
         notify(
             campaign.foundation.cycle.owner,
             key=f"planning-campaign-due:{campaign.pk}:{campaign.ends_on}",
-            title=format_lazy(ngettext_lazy("Need collection closes in {days} day", "Need collection closes in {days} days", days), days=days),
+            title=format_lazy(
+                ngettext_lazy(
+                    "Need collection closes in {days} day", "Need collection closes in {days} days", days
+                ),
+                days=days,
+            ),
             message=campaign.title,
             link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
             severity=NotificationSeverity.WARNING,

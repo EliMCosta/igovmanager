@@ -1027,6 +1027,9 @@ class TaskAttachment(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Task attachments")
         ordering = ["created_at"]
 
+    def __str__(self) -> str:
+        return self.original_name
+
     @property
     def available(self) -> bool:
         return bool(self.file and not self.removed_at)

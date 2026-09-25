@@ -10,7 +10,9 @@ from .project_services import require_detail
 
 
 def checkin_results(project, actor):
-    results = KeyResult.objects.filter(objective__cycle__project=project, objective__cycle__state="ACTIVE")
+    results = KeyResult.objects.filter(
+        objective__cycle__project=project, objective__cycle__state="ACTIVE", indicator__isnull=True
+    )
     if not can_manage_project(actor, project):
         results = results.filter(Q(owner=actor) | Q(objective__owner=actor))
     return results
@@ -23,10 +25,10 @@ def outcomes(project, actor, rows=None):
     objectives = OKRObjective.objects.filter(cycle__project=project, cycle__state="ACTIVE").prefetch_related(
         "key_results__checkins"
     )
-    return _outcomes(project, rows, list(objectives))
+    return _outcomes(project, rows, list(objectives), actor)
 
 
-def _outcomes(project, rows, objectives):
+def _outcomes(project, rows, objectives, actor):
     leaves = [
         row
         for row in rows
@@ -34,16 +36,21 @@ def _outcomes(project, rows, objectives):
         and not row["group"]
         and row["status"] != TaskStatus.CANCELLED
     ]
-    results = [result for obj in objectives for result in obj.key_results.all()]
-    measured = sum(result.progress is not None for result in results)
+    progress_by_objective = [
+        [result.progress_for(actor) for result in obj.key_results.all()] for obj in objectives
+    ]
+    values = [value for progress in progress_by_objective for value in progress]
+    measured = sum(value is not None for value in values)
+    objective_progress = [
+        round(sum(value or 0 for value in progress) / len(progress), 2) if progress else 0
+        for progress in progress_by_objective
+    ]
     return {
         "execution": round(sum(row["status"] == TaskStatus.DONE for row in leaves) * 100 / len(leaves))
         if leaves
         else (100 if project.status == "COMPLETED" else 0),
-        "okr_progress": float(sum(o.progress or 0 for o in objectives) / len(objectives))
-        if objectives
-        else None,
-        "measurement_coverage": round(measured * 100 / len(results)) if results else 0,
+        "okr_progress": float(sum(objective_progress) / len(objectives)) if objectives else None,
+        "measurement_coverage": round(measured * 100 / len(values)) if values else 0,
         "dependency_conflict": any(
             row["blocked_by_dependency"] for row in rows if row["status"] != TaskStatus.CANCELLED
         ),
@@ -111,7 +118,7 @@ def project_outcomes(projects, actor):
         .prefetch_related("key_results__checkins")
     ):
         objectives[objective.cycle.project_id].append(objective)
-    return {pk: _outcomes(project, by_project[pk], objectives[pk]) for pk, project in projects.items()}
+    return {pk: _outcomes(project, by_project[pk], objectives[pk], actor) for pk, project in projects.items()}
 
 
 def _summary_rows(projects, actor, *, unit_scope=None):

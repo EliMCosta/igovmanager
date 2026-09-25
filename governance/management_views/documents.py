@@ -442,13 +442,12 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             theme_groups.append((None, unthemed))
         revision.ui_theme_groups = theme_groups
         for version in versions:
-            version.ui_krs = [
-                {
-                    "target": target,
-                    "measurement": approved_measurements.get((target.indicator_id, target.fiscal_year)),
-                }
-                for target in version.indicator_targets.all()
-            ]
+            version.ui_krs = []
+            for target in version.indicator_targets.all():
+                measurement = approved_measurements.get((target.indicator_id, target.fiscal_year))
+                version.ui_krs.append(
+                    {"target": target, "measurement": measurement, "summary": target.key_result(measurement)}
+                )
             version.ui_projects = projects_by_objective.get(version.objective_id, [])
         revision.workflow = _workflow_actions(
             request.user,
@@ -898,7 +897,7 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("PEI strategic theme or axis"),
+            "title": gettext_lazy("Organizational strategic theme or axis"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )

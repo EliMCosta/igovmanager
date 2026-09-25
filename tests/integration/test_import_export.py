@@ -82,6 +82,26 @@ def test_import_reuses_unit_code_case_insensitively(unit, user_factory):
 
 
 @pytest.mark.django_db
+def test_import_stores_unnumbered_placeholders_as_blank_number(unit, user_factory):
+    content = (
+        "number;year;supplier_name;object;unit\n"
+        "S/N;2026;Fornecedor A;Serviço;TIC\n"
+        ";2026;Fornecedor B;Serviço;TIC\n"
+        "47QTCA22D0001;;Fornecedor C;Serviço;\n"
+    ).encode()
+    confirm_import(stage_csv(content, "unnumbered.csv", user_factory(role=Role.ADMIN)))
+    contracts = list(Contract.objects.order_by("supplier__legal_name").select_related("unit"))
+    assert [contract.number for contract in contracts] == ["", "", "47QTCA22D0001"]
+    assert [contract.display_number for contract in contracts] == [
+        "Sem número/2026",
+        "Sem número/2026",
+        "47QTCA22D0001",
+    ]
+    assert contracts[2].year is None
+    assert contracts[2].unit.code == "UNASSIGNED"
+
+
+@pytest.mark.django_db
 def test_export_distinguishes_zero_value_from_missing_value(unit, user_factory):
     from decimal import Decimal
 
@@ -321,19 +341,28 @@ def test_export_only_includes_units_with_export_grant(unit, other_unit, user_fac
 
 
 @pytest.mark.django_db
-def test_unit_scoped_audit_export_grant_cannot_open_other_users_exports(client, unit, other_unit, user_factory):
+def test_unit_scoped_audit_export_grant_cannot_open_other_users_exports(
+    client, unit, other_unit, user_factory
+):
     owner = user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit)
     auditor = user_factory(role=None)
     _grant(
         auditor,
         "UNIT_AUDITOR",
-        ["contracts.records.read", "contracts.records.export", "operation.audit.read", "operation.audit.export"],
+        [
+            "contracts.records.read",
+            "contracts.records.export",
+            "operation.audit.read",
+            "operation.audit.export",
+        ],
         unit,
     )
     export = generate_export(ExportRequest.objects.create(requested_by=owner, format=ExportFormat.CSV))
     client.force_login(auditor)
 
-    assert export.pk not in {item.pk for item in client.get(reverse("management:export-list")).context["page"]}
+    assert export.pk not in {
+        item.pk for item in client.get(reverse("management:export-list")).context["page"]
+    }
     assert client.get(reverse("management:export-detail", args=[export.pk])).status_code == 403
     assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
 

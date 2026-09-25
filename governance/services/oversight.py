@@ -691,9 +691,9 @@ def _contract_review_totals(review):
     if deduction > review.gross_amount:
         raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
     if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
-        raise ValidationError(gettext("A contractual glosa review cannot recommend full acceptance."))
+        raise ValidationError(gettext("A review with deductions cannot recommend full acceptance."))
     if not deduction and review.recommendation == AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION:
-        raise ValidationError(gettext("The recommendation to accept with glosa requires a clear deduction."))
+        raise ValidationError(gettext("The recommendation to accept with deduction requires a deduction amount."))
     return measurements, deduction
 
 

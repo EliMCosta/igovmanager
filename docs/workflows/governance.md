@@ -117,6 +117,8 @@ Objectives and decisions organize planning. Risks retain institutional policy, i
 
 ICT objectives do not require evidence. ACHIEVED requires 100% progress, but 100% does not automatically change status. Formal monitoring updates stable objective identities; risks and decisions are optional.
 
+Objective progress is calculated from the plan key results (average progress from the baseline to the target, using the period's measurement or the latest approved one; unmeasured KRs count as zero) and attested by the reporter. The monitoring form is prefilled with the calculated value, which is stored on the update. A reported value more than 5 points away from it requires a deviation reason. Plan submission requires a reference value on every KR, and an action may pursue only key results of its goal (none selected means all of them).
+
 Risks have no direct foreign key to ICT objectives; links pass through planning actions. Acceptance requires future validity and review before expiration, within tolerance and below escalation thresholds. Otherwise treatment or formal institutional policy revision is required. Material planning risks must link to the central register; non-material omissions require justification. Monitoring may link risks that become material after plan approval.
 
 Decisions reference a governing body and require governance management authority; ICT objective linkage is optional. IMPLEMENTED closes UI editing. Daily scheduling alerts risk owners about reviews/invalid acceptance and escalates threshold breaches. Objective and decision pending items are calculated on read.
@@ -177,6 +179,8 @@ flowchart LR
 Measurement and monthly contract review use designated independent reviewers, return for correction, and immutable APPROVED records. Actors are measurement recorders, contract inspectors, and designated reviewers.
 
 Target results are calculated as MET, WARNING, or MISSED. Indicators may target services, processes, contracts, ICT objectives, or institutional objectives. Only the designated reviewer decides.
+
+The same indicator serves as a KPI (its standing target and warning level) and as the measure of key results (dated targets with a baseline). See KPI, Key result, Ambition, and Guardrail in the [glossary](../architecture/glossary.md).
 
 Approved contract reviews use APPROVED measurements from the same contract. Empty measurement lists are allowed; inconsistent deductions keep the review pending.
 

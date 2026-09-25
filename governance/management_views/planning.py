@@ -763,6 +763,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         "indicator_commitments": PlanningIndicatorCommitment.objects.filter(
             plan_revision__in=[parent, strategic_revision]
         ),
+        "key_results": PlanningIndicatorCommitment.objects.filter(
+            plan_revision__in=[parent, strategic_revision]
+        ),
         "template_section": parent.plan.cycle.template.optional_sections.filter(
             active=True, phase__in=["STRATEGY", "PLANNING"]
         ).filter(Q(applies_to=parent.plan.kind) | Q(applies_to__isnull=True)),
@@ -892,6 +895,10 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["existing_objective"].queryset = ICTStrategicObjective.objects.filter(
                 pk__in=[objective.pk for objective in available]
             ).exclude(pk__in=linked_ids)
+    if request.method == "POST" and model is PlanningAction and form.is_valid():
+        goal, chosen = form.cleaned_data.get("goal"), form.cleaned_data.get("key_results")
+        if goal and chosen and chosen.exclude(pk__in=goal.indicator_commitments.values("pk")).exists():
+            form.add_error("key_results", gettext("Choose only key results of the selected goal."))
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         setattr(saved, parent_field, parent)
@@ -2025,6 +2032,27 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                         for row in evidence
                     )
                 )
+    if kind == "objective":
+        objective = item.objective_version if item else None
+        selected = request.POST.get("objective_version") or request.GET.get("target")
+        if objective is None and selected:
+            try:
+                objective = (
+                    monitoring_targets(
+                        period, kind, request.user, editable_only=True, action=permission_action
+                    )
+                    .filter(pk=selected)
+                    .first()
+                )
+            except ValidationError:
+                objective = None
+        computed = objective.key_result_progress(period) if objective else None
+        if computed is not None:
+            form.fields["progress_percent"].help_text = gettext(
+                "Calculated from key results: %(value)s%%. Confirm or explain the difference."
+            ) % {"value": computed}
+            if item is None and request.method == "GET":
+                form.initial["progress_percent"] = computed
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     form.fields[target_field].queryset = monitoring_targets(

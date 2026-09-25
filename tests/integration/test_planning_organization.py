@@ -153,4 +153,4 @@ def test_plan_codes_do_not_depend_on_interface_language(organization_case, langu
     manager, approver, _ = organization_case
     with override(language):
         cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, suffix=language.upper())
-    assert set(cycle.plans.values_list("code", flat=True)) == {f"{cycle.code}-PETI", f"{cycle.code}-PDTI"}
+    assert set(cycle.plans.values_list("code", flat=True)) == {f"{cycle.code}-STRAT", f"{cycle.code}-TACT"}

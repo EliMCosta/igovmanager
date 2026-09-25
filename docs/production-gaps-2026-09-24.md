@@ -189,6 +189,13 @@ Tradeoffs: the task API adds a fixed batch of about 3 queries for small global p
   - `bootstrap_admin` is missing from `deployment.md`.
   - `RELEASE_*` variables are not forwarded by `compose.yml`.
 
+## KPI and OKR follow-ups (out of scope for the first delivery)
+
+- "Promote KPI to KR" shortcut: create a plan or project KR from an indicator with the current level as baseline.
+- Unify `ServiceAgreement.availability_target` with the indicator target; indicators for SLA response/resolution times; link `ContractObligation` to indicators.
+- Version indicator targets once approved measurements exist (today a target change re-evaluates history).
+- Weighted KRs in objective progress (currently a simple average).
+
 ## Decisions needed
 
 | ID | Question | Options |

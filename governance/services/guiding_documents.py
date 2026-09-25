@@ -201,6 +201,7 @@ def clone_institutional_content(
                 institutional_objective_version=clone,
                 indicator=target_row.indicator,
                 fiscal_year=target_row.fiscal_year,
+                baseline_value=target_row.baseline_value,
                 target_value=target_row.target_value,
             )
 
@@ -459,9 +460,7 @@ def revoke_revision(revision: GuidingDocumentRevision, actor, *, reason: str) ->
         publication.state = PublicationState.WITHDRAWN
         publication.withdrawn_by = actor
         publication.withdrawn_at = now
-        publication.withdraw_reason = gettext("Guiding document revoked: {value0}").format(
-            value0=f"{reason}"
-        )
+        publication.withdraw_reason = gettext("Guiding document revoked: {value0}").format(value0=f"{reason}")
         publication.save(
             update_fields=[
                 "state",

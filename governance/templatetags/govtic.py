@@ -291,6 +291,7 @@ _STATUS_CLASS_EXACT = {
     "HIGH": "warning",
     "MEDIUM": "info",
     "LOW": "success",
+    "OFF_TRACK": "danger",
 }
 
 

@@ -17,7 +17,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
-from core.localization import format_date, normalize_cnpj, validate_cnpj  # noqa: F401  re-exported
+from core.localization import format_date
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -28,6 +28,8 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
 from core.permissions import has_action_capability
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
+from governance import performance
+from governance.performance import evaluate
 
 
 class ServiceType(models.TextChoices):
@@ -798,9 +800,12 @@ class RenewalState(models.TextChoices):
 
 
 class Contract(TimeStampedUUIDModel):
-    number = models.CharField(max_length=60, verbose_name=gettext_lazy("Number"))
+    number = models.CharField(max_length=60, blank=True, verbose_name=gettext_lazy("Number"))
     year = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1900), MaxValueValidator(2200)], verbose_name=gettext_lazy("Year")
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1900), MaxValueValidator(2200)],
+        verbose_name=gettext_lazy("Year"),
     )
     object = models.TextField(verbose_name=gettext_lazy("Subject matter of the contract"))
     supplier = models.ForeignKey(
@@ -855,9 +860,14 @@ class Contract(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["number", "year"],
-                condition=~models.Q(number__iexact="SEM"),
+                condition=~models.Q(number=""),
                 name="uniq_contract_number_year",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["number"],
+                condition=models.Q(year__isnull=True) & ~models.Q(number=""),
+                name="uniq_contract_number_without_year",
+            ),
         ]
         indexes = [
             models.Index(fields=["unit", "current_end_date"], name="contract_unit_end_idx"),
@@ -866,7 +876,8 @@ class Contract(TimeStampedUUIDModel):
 
     @property
     def display_number(self) -> str:
-        return f"{self.number}/{self.year}"
+        number = self.number or gettext("No number")
+        return f"{number}/{self.year}" if self.year else number
 
     @property
     def days_to_expiry(self) -> int | None:
@@ -937,7 +948,7 @@ class Contract(TimeStampedUUIDModel):
     def quality_issues(self) -> list[str]:
         profile = GovernanceSettings.load()
         issues: list[str] = []
-        if not self.number or self.number.upper() in {"SEM", "S/N", "SEM NÚMERO"}:
+        if not self.number:
             issues.append(gettext("Contract number"))
         if not self.supplier_id:
             issues.append(gettext("supplier"))
@@ -1039,7 +1050,7 @@ class ContractAssignment(TimeStampedUUIDModel):
 class InstrumentType(models.TextChoices):
     ORIGINAL = "ORIGINAL", gettext_lazy("Original contract")
     ADDENDUM = "ADDENDUM", gettext_lazy("Addendum")
-    APOSTILLE = "APOSTILLE", gettext_lazy("Amendment")
+    APOSTILLE = "APOSTILLE", gettext_lazy("Administrative change")
 
 
 class ContractInstrument(TimeStampedUUIDModel):
@@ -1504,6 +1515,11 @@ class PlanningVisibility(models.TextChoices):
     RESTRICTED = "RESTRICTED", gettext_lazy("Restricted")
 
 
+class KeyResultAmbition(models.TextChoices):
+    COMMITTED = "COMMITTED", gettext_lazy("Committed (100%)")
+    ASPIRATIONAL = "ASPIRATIONAL", gettext_lazy("Aspirational (70%)")
+
+
 class ICTPlanKind(models.TextChoices):
     PETI = "PETI", gettext_lazy("IT strategic plan")
     PDTI = "PDTI", gettext_lazy("IT tactical plan")
@@ -1523,7 +1539,7 @@ class PlanningTemplate(TimeStampedUUIDModel):
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     is_default = models.BooleanField(default=False, verbose_name=gettext_lazy("Is default"))
     minimum_pdti_months = models.PositiveSmallIntegerField(
-        null=True, blank=True, default=None, verbose_name=gettext_lazy("Minimum pdti months")
+        null=True, blank=True, default=None, verbose_name=gettext_lazy("Minimum tactical plan months")
     )
     maximum_review_interval_months = models.PositiveSmallIntegerField(
         default=12, verbose_name=gettext_lazy("Maximum review interval months")
@@ -3380,6 +3396,23 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             and self.target_date < timezone.localdate()
         )
 
+    def key_result_progress(self, period):
+        """Average key-result progress at the period end; unmeasured key results count as zero."""
+        linked = {
+            row.commitment_id: row.measurement
+            for row in period.indicator_measurements.select_related("measurement")
+        }
+        values = [
+            commitment.key_result(
+                linked.get(commitment.pk) or commitment.latest_measurement(period.period_end),
+                today=period.period_end,
+            )["progress"]
+            for commitment in self.indicator_commitments.filter(plan_revision_id=period.plan_revision_id)
+        ]
+        if all(value is None for value in values):
+            return None
+        return round(sum(value or 0 for value in values) / len(values))
+
     def __str__(self) -> str:
         return f"{self.objective.code} — {self.title}"
 
@@ -3495,6 +3528,15 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
         max_digits=18, decimal_places=4, verbose_name=gettext_lazy("Target value")
     )
     target_date = models.DateField(verbose_name=gettext_lazy("Target date"))
+    ambition = models.CharField(
+        max_length=12,
+        choices=KeyResultAmbition.choices,
+        default=KeyResultAmbition.COMMITTED,
+        verbose_name=gettext_lazy("Ambition"),
+        help_text=gettext_lazy(
+            "Committed key results are expected in full; aspirational ones succeed at 70%."
+        ),
+    )
     definition_snapshot = models.JSONField(
         default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Definition snapshot")
     )
@@ -3580,6 +3622,36 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
     @property
     def definition_stale(self) -> bool:
         return bool(self.definition_hash and self.definition_hash != self.indicator.definition_hash)
+
+    def latest_measurement(self, on=None, *, user=None):
+        from governance.services.planning import (
+            reusable_indicator_measurements,
+            visible_indicator_measurements,
+        )
+
+        measurements = reusable_indicator_measurements(self.indicator.measurements.all(), self)
+        if user is not None:
+            measurements = visible_indicator_measurements(measurements, user)
+        return (
+            measurements.filter(state=MeasurementState.APPROVED, period_end__lte=on or timezone.localdate())
+            .order_by("-period_end", "-approved_at", "-pk")
+            .first()
+        )
+
+    def key_result(self, measurement=None, today=None, *, user=None):
+        today = today or timezone.localdate()
+        if measurement is None:
+            measurement = self.latest_measurement(today, user=user)
+        return performance.key_result(
+            direction=self.definition_snapshot["direction"]["code"],
+            baseline=self.baseline_value,
+            target=self.target_value,
+            value=measurement.actual_value if measurement else None,
+            ambition=self.ambition,
+            start=self.plan_revision.start_date,
+            end=self.target_date,
+            today=today,
+        )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.indicator_id and (
@@ -3776,7 +3848,14 @@ class PlanningAction(ICTPlanRevisionContent):
         "PerformanceIndicator",
         blank=True,
         related_name="planning_actions",
-        verbose_name=gettext_lazy("Related indicators"),
+        verbose_name=gettext_lazy("Monitoring indicators (KPI)"),
+    )
+    key_results = models.ManyToManyField(
+        PlanningIndicatorCommitment,
+        blank=True,
+        related_name="actions",
+        verbose_name=gettext_lazy("Key results pursued"),
+        help_text=gettext_lazy("Leave empty when the action serves every key result of its goal."),
     )
 
     class Meta(ICTPlanRevisionContent.Meta):
@@ -3839,9 +3918,21 @@ class PlanningAction(ICTPlanRevisionContent):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         self.full_clean(
-            exclude=["needs", "services", "processes", "contracts", "governance_risks", "linked_indicators"]
+            exclude=[
+                "needs",
+                "services",
+                "processes",
+                "contracts",
+                "governance_risks",
+                "linked_indicators",
+                "key_results",
+            ]
         )
         super().save(*args, **kwargs)
+
+    def served_key_results(self):
+        chosen = self.key_results.all()
+        return chosen if chosen.exists() else self.goal.indicator_commitments.all()
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
@@ -4471,6 +4562,16 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
     progress_percent = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(100)], verbose_name=gettext_lazy("Progress (%)")
     )
+    computed_progress_percent = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("Progress calculated from key results (%)"),
+    )
+    deviation_reason = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Reason for differing from the calculated progress"),
+    )
     narrative = models.TextField(verbose_name=gettext_lazy("Period report"))
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     updated_by = models.ForeignKey(
@@ -4501,6 +4602,23 @@ class PlanningObjectiveUpdate(TimeStampedUUIDModel):
             )
         if self.status == ObjectiveStatus.ACHIEVED and self.progress_percent != 100:
             raise ValidationError({"progress_percent": gettext("A goal achieved must be at 100%.")})
+        if self.objective_version_id and self.period_id:
+            self.computed_progress_percent = self.objective_version.key_result_progress(self.period)
+        computed = self.computed_progress_percent
+        if (
+            computed is not None
+            and self.progress_percent is not None
+            and abs(self.progress_percent - computed) > 5
+            and not self.deviation_reason.strip()
+        ):
+            raise ValidationError(
+                {
+                    "deviation_reason": gettext(
+                        "Explain why the reported progress differs from the %(value)s%% calculated from key results."
+                    )
+                    % {"value": computed}
+                }
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.period.state not in {
@@ -4702,14 +4820,8 @@ class PlanningIndicatorMeasurement(TimeStampedUUIDModel):
 
     @property
     def result(self) -> str:
-        actual = self.measurement.actual_value
-        target = self.commitment.target_value
         direction = self.commitment.definition_snapshot["direction"]["code"]
-        if direction == IndicatorDirection.AT_LEAST:
-            return MeasurementResult.MET if actual >= target else MeasurementResult.MISSED
-        if direction == IndicatorDirection.AT_MOST:
-            return MeasurementResult.MET if actual <= target else MeasurementResult.MISSED
-        return MeasurementResult.MET if actual == target else MeasurementResult.MISSED
+        return evaluate(direction, self.measurement.actual_value, self.commitment.target_value)
 
     @property
     def result_label(self) -> str:
@@ -5090,7 +5202,7 @@ class GuidingDocumentRevision(BusinessVersionMixin, TimeStampedUUIDModel):
     )
     values = models.TextField(
         blank=True,
-        help_text=gettext_lazy("Organizational values, one per line (PIS)."),
+        help_text=gettext_lazy("Organizational values, one per line."),
         verbose_name=gettext_lazy("Values"),
     )
     issuer = models.CharField(max_length=255, verbose_name=gettext_lazy("Issuer"))
@@ -5590,6 +5702,9 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Plan indicator"),
     )
     fiscal_year = models.PositiveSmallIntegerField(verbose_name=gettext_lazy("Fiscal year"))
+    baseline_value = models.DecimalField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Reference value")
+    )
     target_value = models.DecimalField(
         max_digits=20, decimal_places=4, verbose_name=gettext_lazy("Target value")
     )
@@ -5652,6 +5767,17 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
         }:
             raise ValidationError(gettext("Targets can only be deleted from an editable review."))
         return super().delete(*args, **kwargs)
+
+    def key_result(self, measurement, today=None):
+        return performance.key_result(
+            direction=self.indicator.direction,
+            baseline=self.baseline_value,
+            target=self.target_value,
+            value=measurement.actual_value if measurement else None,
+            start=date(self.fiscal_year, 1, 1),
+            end=date(self.fiscal_year, 12, 31),
+            today=today or timezone.localdate(),
+        )
 
     def __str__(self) -> str:
         return f"{self.indicator.code} {self.fiscal_year} — {self.target_value}"
@@ -6830,25 +6956,10 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
 
     @property
     def result(self) -> str:
-        target = self.indicator.target_value
-        warning = self.indicator.warning_value
-        if self.indicator.direction == IndicatorDirection.AT_LEAST:
-            if self.actual_value >= target:
-                return MeasurementResult.MET
-            if warning is not None and self.actual_value >= warning:
-                return MeasurementResult.WARNING
-            return MeasurementResult.MISSED
-        if self.indicator.direction == IndicatorDirection.AT_MOST and self.actual_value <= target:
-            return MeasurementResult.MET
-        if (
-            self.indicator.direction == IndicatorDirection.AT_MOST
-            and warning is not None
-            and self.actual_value <= warning
-        ):
-            return MeasurementResult.WARNING
-        if self.indicator.direction == IndicatorDirection.EXACT and self.actual_value == target:
-            return MeasurementResult.MET
-        return MeasurementResult.MISSED
+        indicator = self.indicator
+        return evaluate(
+            indicator.direction, self.actual_value, indicator.target_value, indicator.warning_value
+        )
 
     @property
     def result_label(self) -> str:
@@ -6972,7 +7083,9 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         if self.reference_month and self.reference_month.day != 1:
             raise ValidationError({"reference_month": gettext("Use the first day of the reference month.")})
         if self.deduction_amount > self.gross_amount:
-            raise ValidationError({"deduction_amount": gettext("The glosa cannot exceed the gross value.")})
+            raise ValidationError(
+                {"deduction_amount": gettext("The deduction cannot exceed the gross value.")}
+            )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved contractual review shall record the approval holder.")}

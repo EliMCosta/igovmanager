@@ -2,6 +2,7 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
@@ -84,6 +85,48 @@ def create_linked_project(*, actor, action, **values):
 def project_references(action, user):
     return Project.objects.filter(
         planning_action_links__action=action, pk__in=project_queryset_for_user(user).values("pk")
+    )
+
+
+def supported_key_results(project, user):
+    """Plan key results the project pursues through its linked actions (initiative -> key result)."""
+    from governance.services.planning import visible_indicator_commitments
+
+    rows = {}
+    for link in _current_action_links(project).select_related(
+        "action__goal", "action__plan_revision__plan__cycle"
+    ):
+        action = link.action
+        if action.visibility == "RESTRICTED" and not can_view_cycle(
+            user, action.plan_revision.plan.cycle, restricted=True
+        ):
+            continue
+        commitments = visible_indicator_commitments(action.served_key_results(), user).select_related(
+            "indicator", "plan_revision"
+        )
+        for commitment in commitments:
+            row = rows.setdefault(
+                commitment.pk,
+                {"commitment": commitment, "summary": commitment.key_result(user=user), "actions": []},
+            )
+            row["actions"].append(action)
+    return list(rows.values())
+
+
+def _current_action_links(project):
+    """Links to actions of each plan's current revision; draft copies do not commit the project."""
+    return project.planning_action_links.filter(
+        action__plan_revision=F("action__plan_revision__plan__current_revision")
+    )
+
+
+def aligned_objective_ids(project):
+    from governance.models import ICTObjectiveAlignment
+
+    return set(
+        ICTObjectiveAlignment.objects.filter(
+            ict_objective_version__goals__actions__in=_current_action_links(project).values("action")
+        ).values_list("institutional_objective_version__objective_id", flat=True)
     )
 
 

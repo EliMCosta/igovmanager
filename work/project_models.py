@@ -1,16 +1,17 @@
 """Project planning, measurable outcomes and management records."""
 
-from decimal import Decimal
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.fields import MoneyField
 from core.models import TimeStampedUUIDModel
+from governance import performance
+from governance.models import KeyResultAmbition, MeasurementState
 
 
 class CalendarException(TimeStampedUUIDModel):
@@ -187,6 +188,15 @@ class OKRObjective(TimeStampedUUIDModel):
     def clean(self):
         validate_owner(self.cycle.project, self.owner_id)
 
+    def summary_for(self, user):
+        values = [result.progress_for(user) for result in self.key_results.all()]
+        return {
+            "progress": round(sum(value or 0 for value in values) / len(values), 2) if values else None,
+            "coverage": round(sum(value is not None for value in values) * 100 / len(values))
+            if values
+            else 0,
+        }
+
     @property
     def progress(self):
         values = [result.progress for result in self.key_results.all()]
@@ -239,6 +249,15 @@ class KeyResult(TimeStampedUUIDModel):
         blank=True,
         verbose_name=gettext_lazy("Reference indicator"),
     )
+    ambition = models.CharField(
+        max_length=12,
+        choices=KeyResultAmbition.choices,
+        default=KeyResultAmbition.COMMITTED,
+        verbose_name=gettext_lazy("Ambition"),
+        help_text=gettext_lazy(
+            "Committed key results are expected in full; aspirational ones succeed at 70%."
+        ),
+    )
 
     def __str__(self):
         return self.title
@@ -254,19 +273,77 @@ class KeyResult(TimeStampedUUIDModel):
                 )
         if self.due_date and not cycle.start_date <= self.due_date <= cycle.end_date:
             raise ValidationError(gettext("The deadline should be within the cycle."))
+        if self.indicator_id:
+            expected = {"AT_LEAST": self.Direction.INCREASE, "AT_MOST": self.Direction.DECREASE}
+            if self.unit_of_measure_id != self.indicator.unit_of_measure_id or (
+                self.indicator.direction in expected and self.direction != expected[self.indicator.direction]
+            ):
+                raise ValidationError(
+                    gettext("Use the unit of measurement and direction of the reference indicator.")
+                )
+
+    def latest_value_for(self, user=None):
+        if self.indicator_id:
+            from governance.services.planning import visible_indicator_measurements
+
+            cycle = self.objective.cycle
+            measurements = self.indicator.measurements.filter(
+                state=MeasurementState.APPROVED,
+                period_end__gte=cycle.start_date,
+                period_end__lte=min(timezone.localdate(), cycle.end_date),
+            ).filter(Q(source_monitoring_period__isnull=True) | Q(source_monitoring_period__state="APPROVED"))
+            if user is not None:
+                measurements = visible_indicator_measurements(measurements, user)
+            measurement = measurements.order_by("-period_end", "-approved_at", "-pk").first()
+            return measurement.actual_value if measurement else None
+        checkin = self.latest_checkin
+        return checkin.value if checkin else None
+
+    @property
+    def latest_value(self):
+        return self.latest_value_for()
+
+    @property
+    def latest_checkin(self):
+        cached = getattr(self, "_prefetched_objects_cache", {}).get("checkins")
+        if cached is not None:
+            return max(cached, key=lambda row: (row.date, row.created_at, str(row.pk)), default=None)
+        return self.checkins.order_by("-date", "-created_at", "-pk").first()
+
+    def progress_for(self, user=None):
+        return performance.progress(
+            self.initial_value,
+            self.target_value,
+            self.latest_value_for(user),
+            direction=self.performance_direction,
+        )
+
+    @property
+    def performance_direction(self):
+        if self.indicator_id:
+            return self.indicator.direction
+        return "AT_LEAST" if self.direction == self.Direction.INCREASE else "AT_MOST"
 
     @property
     def progress(self):
-        cached = getattr(self, "_prefetched_objects_cache", {}).get("checkins")
-        checkin = (
-            max(cached, key=lambda row: (row.date, row.created_at, str(row.pk)), default=None)
-            if cached is not None
-            else self.checkins.order_by("-date", "-created_at", "-pk").first()
+        return self.progress_for()
+
+    def summary_for(self, user=None):
+        cycle = self.objective.cycle
+        return performance.key_result(
+            direction=self.performance_direction,
+            baseline=self.initial_value,
+            target=self.target_value,
+            value=self.latest_value_for(user),
+            ambition=self.ambition,
+            start=cycle.start_date,
+            end=self.due_date,
+            today=timezone.localdate(),
         )
-        if checkin is None:
-            return None
-        value = (checkin.value - self.initial_value) * 100 / (self.target_value - self.initial_value)
-        return round(max(Decimal(0), min(Decimal(100), value)), 2)
+
+    @property
+    def summary(self):
+        return self.summary_for()
 
     class Meta:
         verbose_name = gettext_lazy("Key result")
@@ -280,6 +357,13 @@ class OKRCheckIn(TimeStampedUUIDModel):
     date = models.DateField(gettext_lazy("Date"), default=timezone.localdate)
     value = models.DecimalField(gettext_lazy("Observed value"), max_digits=20, decimal_places=4)
     comment = models.TextField(gettext_lazy("Comment"))
+    confidence = models.CharField(
+        gettext_lazy("Confidence"),
+        max_length=10,
+        choices=list(performance.PACE_LABELS.items()),
+        blank=True,
+        help_text=gettext_lazy("How likely the target is to be reached by its deadline."),
+    )
     evidence_reference = models.CharField(gettext_lazy("Evidence reference"), max_length=500, blank=True)
     attachment = models.ForeignKey(
         "work.TaskAttachment",
@@ -306,6 +390,10 @@ class OKRCheckIn(TimeStampedUUIDModel):
         ordering = ["-date", "-created_at"]
 
     def clean(self):
+        if self.key_result.indicator_id:
+            raise ValidationError(
+                gettext("This key result is measured by the approved measurements of its indicator.")
+            )
         cycle = self.key_result.objective.cycle
         if cycle.state != OKRCycle.State.ACTIVE:
             raise ValidationError(gettext("Check-ins require active cycle."))

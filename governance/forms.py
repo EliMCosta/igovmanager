@@ -124,7 +124,7 @@ FIELD_LABELS = {
     "strategic_objective": gettext_lazy("Strategic ICT target"),
     "template_section": gettext_lazy("Model section"),
     "treatment": gettext_lazy("Risk treatment"),
-    "linked_indicators": gettext_lazy("Related indicators"),
+    "linked_indicators": gettext_lazy("Monitoring indicators (KPI)"),
     "indicator_commitments": gettext_lazy("Indicator targets"),
     "needs": gettext_lazy("Needs met"),
     "governance_risks": gettext_lazy("Related corporate risks"),
@@ -389,7 +389,7 @@ FIELD_DESCRIPTIONS = {
     "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
     "template_section": gettext_lazy("Choose the section of the template to which this content belongs."),
     "treatment": gettext_lazy("Describe the measures envisaged to address this risk."),
-    "linked_indicators": gettext_lazy("Link existing indicators that help track the action."),
+    "linked_indicators": gettext_lazy("Operational indicators that track the action. Key results are chosen separately."),
     "indicator_commitments": gettext_lazy("Select the indicator commitments associated with this goal."),
     "needs": gettext_lazy("Select the accepted needs that will be met by this action."),
     "governance_risks": gettext_lazy("Select existing risks to maintain traceability of the action."),
@@ -457,6 +457,10 @@ FIELD_DESCRIPTIONS = {
     "require_administrative_reviewer": gettext_lazy(
         "Mark contracts incomplete when no administrative reviewer is assigned."
     ),
+    "require_procurement_documents": gettext_lazy(
+        "Require the demand request for every procurement, and the business case and terms of reference "
+        "before supplier selection."
+    ),
     "tax_id": gettext_lazy("Enter the supplier’s tax identifier, if available."),
     "communication_plan": gettext_lazy("Describe how stakeholders will be reported during the contingency."),
     "compliance_score": gettext_lazy(
@@ -501,7 +505,7 @@ FIELD_DESCRIPTIONS = {
     ),
     "inputs": gettext_lazy("Describe the information, events or resources needed to start the process."),
     "instrument_type": gettext_lazy(
-        "Select whether the instrument is the original contract, an amendment or an apostille."
+        "Select whether the instrument is the original contract, an addendum or an administrative change."
     ),
     "institutional_description": gettext_lazy(
         "Describe the mission and organizational context of the organization."
@@ -540,9 +544,7 @@ FIELD_DESCRIPTIONS = {
     "planned_end": gettext_lazy("Please provide the date and time for the completion of the change."),
     "planned_start": gettext_lazy("Please provide the date and time for the start of the change."),
     "probability": gettext_lazy("Evaluate the chance of risk occurring before controls, from 1 to 5."),
-    "process_reference": gettext_lazy(
-        "Enter the administrative process number for this financial entry."
-    ),
+    "process_reference": gettext_lazy("Enter the administrative process number for this financial entry."),
     "processes": gettext_lazy("Select the IT processes related to this record."),
     "procurement_process": gettext_lazy(
         "Please provide the number of the administrative procurement process."
@@ -1294,7 +1296,7 @@ class ContractInstrumentForm(StyledModelForm):
     field_labels = {"value": gettext_lazy("Amount")}
     field_descriptions = {
         "end_date": gettext_lazy(
-            "The term of validity is defined by the original contract and its amendments. Apostilles do not change it."
+            "The term of validity is defined by the original contract and its addenda. Administrative changes do not change it."
         ),
         "value": gettext_lazy("Please provide the financial value defined by the contractual instrument."),
     }
@@ -1426,9 +1428,7 @@ class ICTStrategicObjectiveVersionForm(StyledModelForm):
     )
 
     field_descriptions = {
-        "existing_objective": gettext_lazy(
-            "Reuse the identity of a goal already registered in the catalog."
-        ),
+        "existing_objective": gettext_lazy("Reuse the identity of a goal already registered in the catalog."),
         "new_code": gettext_lazy("Please enter a unique code only if you are creating a new goal."),
         "new_unit": gettext_lazy(
             "Select the unit of the new goal or leave empty for organizational coverage."
@@ -1544,6 +1544,7 @@ class GovernanceProfileForm(StyledModelForm):
                 "require_procurement_reference",
                 "require_technical_reviewer",
                 "require_administrative_reviewer",
+                "require_procurement_documents",
             ),
         },
     )
@@ -1573,6 +1574,7 @@ class GovernanceProfileForm(StyledModelForm):
             "require_procurement_reference": gettext("Require a procurement reference"),
             "require_technical_reviewer": gettext("Require a technical reviewer"),
             "require_administrative_reviewer": gettext("Require an administrative reviewer"),
+            "require_procurement_documents": gettext("Require procurement planning documents"),
         }
         for name, label in labels.items():
             self.fields[name].label = label
@@ -1592,6 +1594,7 @@ class GovernanceProfileForm(StyledModelForm):
             "require_procurement_reference",
             "require_technical_reviewer",
             "require_administrative_reviewer",
+            "require_procurement_documents",
         ]
         labels = {
             "organization_name": gettext_lazy("Organization name"),
@@ -1910,10 +1913,11 @@ class InstitutionalThemeForm(StyledModelForm):
 class InstitutionalIndicatorTargetForm(StyledModelForm):
     class Meta:
         model = InstitutionalIndicatorTarget
-        fields = ["indicator", "fiscal_year", "target_value"]
+        fields = ["indicator", "fiscal_year", "baseline_value", "target_value"]
         labels = {
             "indicator": gettext_lazy("Indicator (key result)"),
             "fiscal_year": gettext_lazy("Fiscal year"),
+            "baseline_value": gettext_lazy("Reference value"),
             "target_value": gettext_lazy("Target"),
         }
 
@@ -2729,7 +2733,7 @@ class PlanningCycleForm(StyledModelForm):
         label=gettext_lazy("Plan organization"),
         choices=[
             ("CONSOLIDATED", gettext_lazy("Integrated document")),
-            ("SEPARATE", gettext_lazy("Separate PETI and PDTI")),
+            ("SEPARATE", gettext_lazy("Separate IT strategic and tactical plans")),
         ],
         required=False,
         help_text=gettext_lazy(
@@ -2763,9 +2767,9 @@ class PlanningCycleForm(StyledModelForm):
         template_field.queryset = template_queryset.order_by("name")
         if self.instance._state.adding:
             self.initial.setdefault("external_decisions", True)
-            default_template_id = PlanningTemplate.objects.filter(is_default=True).values_list(
-                "pk", flat=True
-            ).first()
+            default_template_id = (
+                PlanningTemplate.objects.filter(is_default=True).values_list("pk", flat=True).first()
+            )
             if default_template_id:
                 self.initial.setdefault("template", default_template_id)
             self.fields.pop("plan_organization")
@@ -3155,16 +3159,22 @@ class PlanningObjectiveUpdateForm(StyledModelForm):
             "objective_version",
             "status",
             "progress_percent",
+            "deviation_reason",
             "narrative",
             "evidence_url",
         ]
-        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+        widgets = {
+            "narrative": forms.Textarea(attrs={"rows": 3}),
+            "deviation_reason": forms.Textarea(attrs={"rows": 2}),
+        }
 
 
 class PlanningActionUpdateForm(StyledModelForm):
     field_labels = {"action": gettext_lazy("Plan action")}
     field_descriptions = {
-        "action": gettext_lazy("Select the action of the plan whose execution will be updated in this period.")
+        "action": gettext_lazy(
+            "Select the action of the plan whose execution will be updated in this period."
+        )
     }
 
     class Meta:

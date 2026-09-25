@@ -1364,6 +1364,9 @@ class GovernanceSettings(ImmutableIdentityModel):
     require_administrative_reviewer = models.BooleanField(
         default=False, verbose_name=gettext_lazy("Require administrative reviewer")
     )
+    require_procurement_documents = models.BooleanField(
+        default=True, verbose_name=gettext_lazy("Require procurement planning documents")
+    )
     start_renewal_days = models.PositiveSmallIntegerField(
         default=180, verbose_name=gettext_lazy("Start renewal days")
     )

@@ -478,7 +478,9 @@ def schedule_reviews():
         assessed_on = (
             practice.assessments.order_by("-assessed_on").values_list("assessed_on", flat=True).first()
         )
-        due = (assessed_on or practice.created_at.date()) + timedelta(days=practice.review_interval_days)
+        due = (assessed_on or timezone.localdate(practice.created_at)) + timedelta(
+            days=practice.review_interval_days
+        )
         if due <= today:
             notify(
                 practice.owner,

@@ -106,7 +106,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     async function newRevision(kind) {
       if (kind === 'PDTI') await page.locator('main a[href*="/management/planning/plans/"]').first().click();
       await area('Visão geral');
-      const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'PETI' ? data.code+'-PETI' : kind === 'PDTI' ? data.code+'-PDTI' : data.code+'-PETI-PDTI',exact:true})});
+      const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'PETI' ? data.code+'-STRAT' : kind === 'PDTI' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
       await card.getByRole('link',{name:'Revisar este plano',exact:true}).click();
       if (kind === 'PDTI') await page.locator('[name="strategic_plan_revision"]').selectOption({index:1});
       await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Plano orientado a resultados',introduction:'Estratégia e execução integradas',narrative_visibility:'PUBLIC',no_personnel_reason:kind==='PETI'?'':'Equipe existente suficiente',no_budget_reason:kind==='PETI'?'':'Recursos existentes suficientes'});

@@ -561,8 +561,7 @@ class ManagementData:
             {
                 "project": str(row.cycle.project),
                 "title": row.title,
-                "progress": row.progress,
-                "coverage": row.measurement_coverage,
+                **row.summary_for(self.actor),
             }
             for row in OKRObjective.objects.filter(cycle__project_id__in=ids, cycle__state="ACTIVE")
             .select_related("cycle__project")

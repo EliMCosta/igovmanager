@@ -37,14 +37,14 @@
     <dl class="detail-grid">
       <div><dt>{% translate "Legal name" %}</dt><dd>{{ snapshot.payload.legal_name }}</dd></div>
       <div><dt>{% translate "Trade name" %}</dt><dd>{{ snapshot.payload.trade_name|default:"—" }}</dd></div>
-      <div><dt>{% translate "Tax identifier" %}</dt><dd>{{ snapshot.payload.cnpj }}</dd></div>
+      <div><dt>{% translate "Tax identifier" %}</dt><dd>{{ snapshot.payload.cnpj }}{% if snapshot.payload.tax_country %} ({{ snapshot.payload.tax_country }}){% endif %}</dd></div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>
     </dl>
   {% else %}
     <p class="lead detail-prose">{{ snapshot.payload.object }}</p>
     <dl class="detail-grid">
       <div><dt>{% translate "Number" %}</dt><dd>{{ snapshot.payload.number }}</dd></div>
-      <div><dt>{% translate "Supplier" %}</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}</small></dd></div>
+      <div><dt>{% translate "Supplier" %}</dt><dd>{{ snapshot.payload.supplier }}<br><small>{{ snapshot.payload.supplier_cnpj }}{% if snapshot.payload.supplier_tax_country %} ({{ snapshot.payload.supplier_tax_country }}){% endif %}</small></dd></div>
       <div><dt>{% translate "Duration" %}</dt><dd>{{ snapshot.payload.start_date|localized_date }} {% translate "to" %} {{ snapshot.payload.end_date|localized_date }}</dd></div>
       <div><dt>{% translate "Current value" %}</dt><dd>{{ snapshot.payload.current_value|money }}</dd></div>
       <div><dt>{% translate "Status" %}</dt><dd>{{ snapshot.payload.status|snapshot_status:resource_type }}</dd></div>

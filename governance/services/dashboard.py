@@ -1249,7 +1249,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "icon": "suppliers",
             "tone": "danger" if blocked_supplier_count else "default",
             "url": reverse("management:supplier-list"),
-            "value_url": _filtered_url("management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED),
+            "value_url": _filtered_url(
+                "management:supplier-list", focus="blocked", status=SupplierStatus.BLOCKED
+            ),
             "detail_url": _filtered_url("management:supplier-list", focus="visible", status=""),
             "format": "number",
         },

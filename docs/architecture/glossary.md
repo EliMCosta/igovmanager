@@ -5,13 +5,17 @@
 | Term | Meaning in GovTIC |
 | --- | --- |
 | ICT / TIC | Information and communication technology; TIC is retained in institutional terminology and Portuguese translations. |
-| PEI | Institutional strategic plan, represented through guiding documents and versioned institutional objectives. |
-| PETI | Strategic ICT plan. Distinct from the tactical PDTI in separate-plan cycles. |
-| PDTI | Tactical ICT plan. Its strategic revision dependency and validity are validated during the planning lifecycle. |
+| PEI | Institutional strategic plan ("organizational plan" in the interface), represented through guiding documents and versioned institutional objectives. |
+| PETI | Stored `ICTPlanKind` code for the IT strategic plan. Distinct from the tactical PDTI in separate-plan cycles. The interface and generated plan codes (`-STRAT`) use neutral terms. |
+| PDTI | Stored `ICTPlanKind` code for the IT tactical plan (generated codes use `-TACT`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
 | Consolidated plan | A strategic/tactical plan kind supported alongside separate PETI/PDTI cycles in the current model. |
 | Revision / snapshot | A revision describes versioned source content; a snapshot freezes selected content for a decision, report, or publication. |
+| KPI | An indicator's standing level (`target_value`, optional `warning_value`): keeps an operation at its level ("run"). Results are MET, WARNING, or MISSED (`governance/performance.py`). |
+| Key result (KR) | A dated target with a reference (baseline) value over the same indicator catalog: changes a level ("change"). Plan indicator commitments, institutional indicator targets, and project key results all compute progress from the baseline, a 0–1 score, and pace through `governance/performance.py`. KRs linked to an indicator read its approved measurements; manual check-ins apply only to local project KRs. |
+| Ambition | A KR is COMMITTED (success at 100%) or ASPIRATIONAL (success at 70%, score 0.7). Pace compares progress with the elapsed share of the period. |
+| Guardrail | A KPI of the services, products, applications, configuration items, or processes linked to an IT objective, shown beside its KRs so that a KR does not advance by degrading operations. |
 | Monitoring period | Execution reporting and decision records separate from changes to approved planning content. |
 | PDCA | Plan, Do, Check, Act: planning annexes/commitments, execution authorization, management review, and improvements. |
 | PPM | Project portfolio management, including project relationships, planning alignment, costs, and delivery views. |
@@ -50,6 +54,9 @@ English source strings were machine-translated and are full of false friends (fo
 | Escalation | Escalada | Escalamiento | Raising an item to a higher authority. |
 | Procurement | Contratação | Contratación | The public purchasing process, distinct from an individual "Contract". |
 | Committed | Empenhado | Comprometido | Budget already committed/encumbered, not "promised". |
+| Addendum | Aditivo | Adenda | Bilateral contract modification; can change term and value. |
+| Administrative change | Apostilamento | Modificación administrativa | Unilateral record (e.g. price adjustment) that never changes the term. Stored code `APOSTILLE`. |
+| Deduction | Glosa | Deducción | Amount withheld from a period's payment after a performance review; never "glosa" in English source. |
 | Task pool | Fila de tarefas | Bolsa de tareas | Unclaimed work available to an eligible role/capability population. |
 
 To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:

@@ -173,6 +173,7 @@ def test_editor_cannot_approve_own_draft_and_snapshot_is_whitelisted(contract, u
         "object",
         "supplier",
         "supplier_cnpj",
+        "supplier_tax_country",
         "start_date",
         "end_date",
         "current_value",

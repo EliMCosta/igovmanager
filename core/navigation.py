@@ -835,7 +835,7 @@ _route(
     "management",
     "institutional-theme-create",
     "guiding_documents",
-    gettext_lazy("New PEI strategic theme"),
+    gettext_lazy("New organizational strategic theme"),
 )
 _route(
     "management",
@@ -847,7 +847,7 @@ _route(
     "management",
     "institutional-theme-delete",
     "guiding_documents",
-    gettext_lazy("Delete PEI strategic theme"),
+    gettext_lazy("Delete organizational strategic theme"),
 )
 _route(
     "management",
@@ -865,7 +865,7 @@ _route(
     "management",
     "institutional-target-delete",
     "guiding_documents",
-    gettext_lazy("Delete annual PEI indicator target"),
+    gettext_lazy("Delete annual organizational indicator target"),
 )
 _routes(
     "management",
