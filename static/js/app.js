@@ -700,7 +700,7 @@
 
 // Filter a native select without changing its submitted value(s).
 document.querySelectorAll("select[data-searchable]").forEach(select => {
-  const search = select.closest("[data-field-name]").querySelector("[data-searchable-search]");
+  const search = select.closest("[data-field-name]")?.querySelector("[data-searchable-search]");
   if (!search) return;
   search.hidden = false;
   const query = search.querySelector("input");
