@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { acquisitionScenario } = require('./acquisition-catalogs.browser.cjs');
 
-test('need, planning, explicit supply, receipts and reversal', async ({ page }, testInfo) => {
+test('need, planning, explicit supply, receipts, acceptance and reversal', async ({ page }, testInfo) => {
   test.skip(!process.env.ACQUISITION_EXECUTION_FIXTURE, 'Requires isolated execution seed and worker.');
   test.setTimeout(180000);
   const fixture = JSON.parse(fs.readFileSync(process.env.ACQUISITION_FIXTURE, 'utf8'));
@@ -56,7 +56,7 @@ test('need, planning, explicit supply, receipts and reversal', async ({ page }, 
   await page.locator('#id_instrument').selectOption(fixture.instrument);
   await common('Signed maximum-only supply');
   await page.getByRole('button',{name:'Save',exact:true}).click();
-  await page.getByRole('link',{name:'Record receipt or acceptance'}).click();
+  await page.getByRole('link',{name:'Record provisional receipt'}).click();
   await page.locator('#id_quantity').fill('11');
   await page.locator('#id_amount').fill('90');
   await page.locator('#id_currency').fill('BRL');
@@ -84,11 +84,21 @@ test('need, planning, explicit supply, receipts and reversal', async ({ page }, 
     await page.keyboard.press('Tab');
     expect(await page.evaluate(()=>document.activeElement.tagName)).not.toBe('BODY');
   }
+  await page.getByRole('link',{name:'Record acceptance',exact:true}).click();
+  await page.locator('#id_evidence').fill('Acceptance term 001');
+  await common('Conforming delivery');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Definitive acceptance',{exact:false}).first()).toBeVisible();
+  await page.goto('/manage/acquisition-items/?view=accepted');
+  await expect(page.locator(`a[href="${detail}"]`)).toBeVisible();
+  await page.goto(detail);
   await page.getByRole('link',{name:'Reverse',exact:true}).click();
   await common('Correct the recorded receipt');
   await page.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByText('Reversed',{exact:false}).first()).toBeVisible();
   await page.goto('/manage/acquisition-items/?view=consumed');
+  await expect(page.locator(`a[href="${detail}"]`)).toHaveCount(0);
+  await page.goto('/manage/acquisition-items/?view=accepted');
   await expect(page.locator(`a[href="${detail}"]`)).toHaveCount(0);
   await page.goto('/manage/acquisition-items/?view=contracted');
   await expect(page.locator(`a[href="${detail}"]`)).toBeVisible();

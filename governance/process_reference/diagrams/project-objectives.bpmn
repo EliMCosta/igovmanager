@@ -39,7 +39,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_close" name="Record final cycle evaluation">
-      <bpmn:documentation>Close the active cycle with a justified final assessment, preserving progress and measurement coverage.</bpmn:documentation>
+      <bpmn:documentation>Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

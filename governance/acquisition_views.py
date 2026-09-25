@@ -18,6 +18,7 @@ from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from governance.acquisition_forms import CatalogForm, ItemForm, ProfileForm, UploadForm
 from governance.acquisition_models import (
+    AcquisitionAcceptance,
     AcquisitionCatalog,
     AcquisitionCatalogItem,
     AcquisitionCatalogVersion,
@@ -26,6 +27,7 @@ from governance.acquisition_models import (
     AcquisitionImportProfile,
     AcquisitionItem,
 )
+from governance.models import PlanningAction
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
@@ -240,8 +242,15 @@ def template(request):
     return response
 
 
+PARENT_KINDS = ("contract", "need", "lot", "action")
+
+
+def _kind(item):
+    return next(kind for kind in PARENT_KINDS if getattr(item, kind + "_id"))
+
+
 def _parent(request):
-    kind = "contract" if request.GET.get("contract") else "need" if request.GET.get("need") else "action"
+    kind = next((kind for kind in PARENT_KINDS if request.GET.get(kind)), "action")
     pk = request.GET.get(kind)
     if not pk:
         raise Http404
@@ -259,9 +268,7 @@ def _can_edit_parent(actor, kind, parent):
 
 @catalog_view(listing=True)
 def items(request):
-    kind, parent = (
-        _parent(request) if any(request.GET.get(k) for k in ("contract", "action", "need")) else ("", None)
-    )
+    kind, parent = _parent(request) if any(request.GET.get(k) for k in PARENT_KINDS) else ("", None)
     scope = (
         service.scoped_items(request.user)
         if has_action_capability(request.user, service.CAPABILITY, "read")
@@ -303,8 +310,11 @@ def items(request):
             "views": [
                 ("planning", _("In planning")),
                 ("planned", _("Planned")),
+                ("procuring", _("In procurement")),
                 ("contracted", _("Contracted")),
                 ("consumed", _("Consumed")),
+                ("accepted", _("With definitive acceptance")),
+                ("supplied", _("Supplied")),
                 ("suspended", _("Suspended")),
                 ("cancelled", _("Cancelled")),
                 ("closed", _("Closed")),
@@ -317,7 +327,7 @@ def items(request):
 def item_edit(request, pk=None):
     if pk:
         item = get_object_or_404(service.scoped_items(request.user), pk=pk)
-        kind = "contract" if item.contract_id else "need" if item.need_id else "action"
+        kind = _kind(item)
         parent = getattr(item, kind)
     else:
         kind, parent = _parent(request)
@@ -338,9 +348,9 @@ def item_edit(request, pk=None):
         item.original_item = selected
     form = ItemForm(request.POST or None, instance=item)
     if kind == "contract":
-        from governance.acquisition_models import BOUND_FIELDS
+        from governance.acquisition_models import BOUND_FIELDS, QUALIFICATION_FIELDS
 
-        for field in BOUND_FIELDS:
+        for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS):
             form.fields.pop(field, None)
     # Optional planned provenance uses a paginated search, never an unbounded dropdown.
     planned_query = request.GET.get("planned_q", "")
@@ -361,15 +371,26 @@ def item_edit(request, pk=None):
         else None
     )
     if selected_planned and kind == "action" and request.method != "POST":
-        from governance.acquisition_models import BOUND_FIELDS
+        from governance.acquisition_models import BOUND_FIELDS, QUALIFICATION_FIELDS
 
-        for field in BOUND_FIELDS:
+        for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS):
             form.initial[field] = getattr(selected_planned, field)
+    candidates = []
+    if kind == "lot":
+        for field in ("maximum_state", "maximum_quantity"):
+            form.fields.pop(field, None)
+        classification = selected
+        if pk:
+            service.attach_current([item])
+            classification = item.current_item
+        candidates = _lot_candidates(request, item, parent, classification) if classification else []
     if request.method == "POST" and selected and form.is_valid():
         try:
             # Keep the persisted provenance for updates, despite ModelForm mutation.
             persisted = AcquisitionItem.objects.get(pk=pk) if pk else AcquisitionItem(**{kind: parent})
             values = {**form.cleaned_data}
+            if kind == "lot":
+                values["sources"] = _posted_sources(request, candidates)
             if not pk:
                 values.update(
                     {
@@ -403,8 +424,49 @@ def item_edit(request, pk=None):
             "planned_page": Paginator(planned, 25).get_page(request.GET.get("planned_page")),
             "planned_q": planned_query,
             "selected_planned": selected_planned,
+            "candidates": candidates,
         },
     )
+
+
+def _lot_candidates(request, item, lot, selected):
+    """Approved planned items allocated to the lot's procurement, with the same classification."""
+    from governance.acquisition_models import AcquisitionItemSource
+    from governance.services.planning_assurance import action_lineage
+
+    allowed = set()
+    for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
+        allowed |= action_lineage(action)
+    # ponytail: capped list, add search/pagination if one classification spans hundreds of plan items
+    candidates = service.attach_current(
+        service.scoped_items(request.user)
+        .filter(action_id__in=allowed, action__plan_revision__state="APPROVED")
+        .filter(Q(original_item=selected) | Q(compatibilities__target=selected))
+        .distinct()[:200]
+    )
+    current = (
+        dict(AcquisitionItemSource.objects.filter(item_id=item.pk).values_list("source_id", "quantity"))
+        if item.pk
+        else {}
+    )
+    for candidate in candidates:
+        candidate.consolidated = current.get(candidate.pk)
+    return [candidate for candidate in candidates if candidate.current_item == selected]
+
+
+def _posted_sources(request, candidates):
+    from decimal import Decimal, InvalidOperation
+
+    rows = []
+    for candidate in candidates:
+        raw = request.POST.get(f"source_{candidate.pk}", "").strip().replace(",", ".")
+        if not raw:
+            continue
+        try:
+            rows.append((candidate, Decimal(raw)))
+        except InvalidOperation as exc:
+            raise ValidationError(_("Supply a positive quantity for each planned item.")) from exc
+    return rows
 
 
 @catalog_view
@@ -461,7 +523,7 @@ def item_detail(request, pk):
         commands += [
             ("supply-terms", "terms", _("Formalize / revise supply conditions")),
             ("contract-ceiling", "terms", _("Declare / revise shared contract ceiling")),
-            ("consumptions", "consume", _("Record receipt or acceptance")),
+            ("consumptions", "consume", _("Record provisional receipt")),
         ]
     for path, capability, label in commands:
         try:
@@ -470,17 +532,19 @@ def item_detail(request, pk):
             actions.append((path, label))
         except (PermissionDenied, ValidationError):
             pass
-    can_reverse = False
+    allowed = set()
     if item.contract_id:
-        try:
-            with transaction.atomic():
-                execution.authorize(request.user, item, "reverse")
-            can_reverse = True
-        except (PermissionDenied, ValidationError):
-            pass
+        for capability in ("reverse", "accept"):
+            try:
+                with transaction.atomic():
+                    execution.authorize(request.user, item, capability)
+                allowed.add(capability)
+            except (PermissionDenied, ValidationError):
+                pass
     history = request.GET.get("history", "consumptions")
     sources = {
-        "consumptions": item.consumptions,
+        "consumptions": item.consumptions.select_related("acceptance"),
+        "acceptances": AcquisitionAcceptance.objects.filter(receipt__item=item).select_related("receipt"),
         "operations": item.operations,
         "supply-terms": item.supply_terms,
     }
@@ -489,15 +553,37 @@ def item_detail(request, pk):
     if history not in sources:
         raise Http404
     rows = sources[history].select_related("created_by").order_by("-effective_on", "-created_at")
+    from governance.acquisition_models import QUALIFICATION_FIELDS
+
+    # Contract items keep the qualification of the planned source they fulfil.
+    qualified = (
+        service.scoped_items(request.user).filter(pk=item.planned_item_id).first()
+        if item.contract_id
+        else item
+    )
+    qualification = [
+        (
+            AcquisitionItem._meta.get_field(name).verbose_name,
+            f"{qualified.estimated_unit_price} {qualified.currency}"
+            if name == "estimated_unit_price"
+            else getattr(qualified, name),
+        )
+        for name in QUALIFICATION_FIELDS
+        if qualified and getattr(qualified, name) not in (None, "")
+    ]
     return render(
         request,
         "management/acquisition_item_detail.html",
         {
             "item": item,
+            "qualification": qualification,
             "summary": execution.summary(item),
             "coverage": execution.coverage(request.user, item),
             "provenance": service.scoped_items(request.user).filter(
                 pk__in=[item.source_item_id, item.planned_item_id, item.predecessor_id]
+            ),
+            "sources": item.sources.filter(source__in=service.scoped_items(request.user)).select_related(
+                "source__action", "source__original_item"
             ),
             "related": Paginator(
                 service.scoped_items(request.user).filter(
@@ -510,13 +596,15 @@ def item_detail(request, pk):
             if item.contract_id
             else None,
             "commands": actions,
-            "can_reverse": can_reverse,
+            "can_reverse": "reverse" in allowed,
+            "can_accept": "accept" in allowed,
             "history": history,
             "histories": [
                 (
                     key,
                     {
-                        "consumptions": _("Receipts and acceptances"),
+                        "consumptions": _("Provisional receipts"),
+                        "acceptances": _("Definitive acceptances"),
                         "operations": _("Operational events"),
                         "supply-terms": _("Supply conditions"),
                         "contract-ceiling": _("Shared contract ceiling"),
@@ -532,6 +620,7 @@ def item_detail(request, pk):
 @catalog_view
 def execution_command(request, pk, operation):
     from governance.acquisition_forms import (
+        AcceptanceForm,
         ConsumptionForm,
         ContractCeilingForm,
         OperationForm,
@@ -566,7 +655,7 @@ def execution_command(request, pk, operation):
             AcquisitionConsumption(item=item),
             execution.consume,
             "consume",
-            _("Record receipt or acceptance"),
+            _("Record provisional receipt"),
         ),
         "contract-ceiling": (
             ContractCeilingForm,
@@ -590,7 +679,21 @@ def execution_command(request, pk, operation):
                 return redirect(cancel)
             except ValidationError as exc:
                 form.add_error(None, exc)
-        return _form(request, form, _("Reverse receipt or acceptance"), cancel)
+        return _form(request, form, _("Reverse provisional receipt"), cancel)
+    if operation == "acceptances":
+        with transaction.atomic():
+            execution.authorize(request.user, item, "accept")
+        receipt = get_object_or_404(
+            item.consumptions, pk=request.GET.get("receipt"), reversal_of__isnull=True
+        )
+        form = AcceptanceForm(request.POST or None, instance=AcquisitionAcceptance(receipt=receipt))
+        if request.method == "POST" and form.is_valid():
+            try:
+                execution.accept(request.user, item, receipt, form.cleaned_data)
+                return redirect(cancel + "?history=acceptances")
+            except ValidationError as exc:
+                form.add_error(None, exc)
+        return _form(request, form, _("Record definitive acceptance"), cancel)
     if operation not in configs or (operation != "operations" and not item.contract_id):
         raise Http404
     form_type, instance, command, capability, title = configs[operation]

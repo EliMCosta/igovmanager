@@ -238,3 +238,69 @@ def test_unit_scoped_architect_sees_organizational_objectives(architect, unit, c
     response = client.get(reverse("management:architecture-create", args=["elements"]))
     assert response.status_code == 200
     assert list(response.context["form"].fields["objectives"].queryset) == [objective]
+
+
+def test_public_service_links_its_charter_entry_and_is_impacted_through_its_process(architect, unit, client):
+    with pytest.raises(ValidationError):
+        element(architect, unit, "S1", kind="PUBLIC_SERVICE")
+    charter = "https://www.gov.br/orgao/pt-br/servicos/emitir-certidao"
+    public = arch.verify(
+        architect,
+        element(architect, unit, "S1", kind="PUBLIC_SERVICE", authoritative_source=charter),
+        "Service Charter",
+    )
+    process = arch.verify(architect, element(architect, unit, "P1"), "Process owner")
+    values = {
+        "unit": unit,
+        "owner": architect,
+        "title": "Certificate issuance",
+        "kind": "REALIZED_BY",
+        "rationale": "Charter steps",
+    }
+    with pytest.raises(ValidationError):
+        arch.save_record(architect, m.ArchitectureRelation(), {**values, "source": process, "target": public})
+    relation = arch.save_record(
+        architect, m.ArchitectureRelation(), {**values, "source": public, "target": process}
+    )
+    arch.verify(architect, relation, "Confirmed")
+    assert [row["title"] for row in arch.impact(architect, process)["paths"]] == ["P1", "S1"]
+    client.force_login(architect)
+    response = client.get(reverse("management:architecture-matrices"))
+    assert response.context["public_services"][0]["process"] == process
+    assert not response.context["coverage"]
+
+
+def test_value_stream_is_enabled_by_capability_and_inherits_its_impact(architect, unit):
+    reference = m.ReferenceValue.objects.create(
+        kind="BUSINESS_CAPABILITY", code="ATD", label="Service delivery"
+    )
+    stream = m.ValueStream.objects.create(
+        unit=unit,
+        owner=architect,
+        title="Certificate",
+        beneficiaries="Citizens",
+        expected_outcome="Certificate issued",
+        description="Request to delivery",
+    )
+    capability = arch.verify(
+        architect, element(architect, unit, "C1", kind="CAPABILITY", capability=reference), "Map"
+    )
+    value_stream = arch.verify(
+        architect, element(architect, unit, "V1", kind="VALUE_STREAM", value_stream=stream), "Map"
+    )
+    values = {
+        "unit": unit,
+        "owner": architect,
+        "title": "Enablement",
+        "kind": "ENABLED_BY",
+        "rationale": "Stage",
+    }
+    with pytest.raises(ValidationError):
+        arch.save_record(
+            architect, m.ArchitectureRelation(), {**values, "source": capability, "target": value_stream}
+        )
+    relation = arch.save_record(
+        architect, m.ArchitectureRelation(), {**values, "source": value_stream, "target": capability}
+    )
+    arch.verify(architect, relation, "Confirmed")
+    assert [row["title"] for row in arch.impact(architect, capability)["paths"]] == ["C1", "V1"]

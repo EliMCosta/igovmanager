@@ -1,0 +1,289 @@
+from datetime import date, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
+from django.forms.models import model_to_dict
+from django.urls import reverse
+
+from core.models import AccessRole, Capability, Role, RoleAssignment
+from governance import models as m
+from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
+from governance.services import acquisition_execution as execution
+from governance.services import acquisitions as items
+from governance.services import planning_value as value
+from tests.integration.test_planning_assurance import investment, lot, procurement
+from tests.support.acquisitions import private_media as _private_media
+from tests.support.acquisitions import publish_rows, row
+from tests.support.planning_value import english_messages as _english_messages
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
+private_media = _private_media
+english_messages = _english_messages
+
+pytestmark = pytest.mark.django_db
+DAY = date(2026, 9, 16)
+
+
+@pytest.fixture
+def allocated(planning_case):
+    manager, *_, action = planning_case
+    catalog = items.save_catalog(
+        manager, AcquisitionCatalog(), {"identifier": "lots", "name": "Lots", "nature": "GOODS"}
+    )
+    desk = publish_rows(manager, catalog, [row()]).acquisitioncatalogitem_set.get()
+    planned = items.save_item(
+        manager,
+        AcquisitionItem(),
+        {
+            "action": action,
+            "original_item": desk,
+            "reference_date": DAY,
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "maximum_state": "DEFINED",
+            "maximum_quantity": Decimal("10"),
+        },
+    )
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    return manager, record, record.lots.get(), planned, desk
+
+
+def lot_item(actor, parent, desk, *sources, unit="unit"):
+    return items.save_item(
+        actor,
+        AcquisitionItem(),
+        {"lot": parent, "original_item": desk, "reference_date": DAY, "unit": unit, "sources": list(sources)},
+    )
+
+
+def test_lot_items_consolidate_planned_quantities(allocated, user_factory):
+    manager, record, first, planned, desk = allocated
+    item = lot_item(manager, first, desk, (planned, Decimal("6")))
+    assert item.maximum_quantity == 6 and item.sources.get().source == planned
+    second = lot(manager, record, 2)
+    with pytest.raises(ValidationError, match="exceed the planned maximum"):
+        lot_item(manager, second, desk, (planned, Decimal("5")))
+    with pytest.raises(ValidationError, match="same current classification and unit"):
+        lot_item(manager, second, desk, (planned, Decimal("1")), unit="box")
+    with pytest.raises(ValidationError, match="at least one planned item"):
+        lot_item(manager, second, desk)
+    with pytest.raises((PermissionDenied, ObjectDoesNotExist)):
+        lot_item(user_factory(role=None), second, desk, (planned, Decimal("1")))
+    with pytest.raises(ValidationError, match="same current classification and unit"):
+        items.save_item(manager, item, {"unit": "box"})
+    m.ProcurementLot.objects.filter(pk=first.pk).update(state="FAILED")
+    assert lot_item(manager, second, desk, (planned, Decimal("5"))).maximum_quantity == 5
+    value.save_record(manager, record, {"state": "SELECTION"})
+    with pytest.raises(ValidationError, match="before supplier selection"):
+        items.save_item(manager, item, {"description": "Changed after publication"})
+
+
+def test_lot_item_form_lists_allocated_planned_items(allocated, client):
+    manager, _, first, planned, desk = allocated
+    client.force_login(manager)
+    url = reverse("management:acquisition-item-edit") + f"?lot={first.pk}&select={desk.pk}"
+    response = client.get(url)
+    assert response.status_code == 200 and [c.pk for c in response.context["candidates"]] == [planned.pk]
+    response = client.post(
+        url,
+        {
+            "reference_date": "2026-09-16",
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "amount_state": "NONE",
+            f"source_{planned.pk}": "4",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    created = first.acquisition_items.get()
+    assert created.maximum_quantity == 4
+    assert client.get(reverse("management:acquisition-item-detail", args=[created.pk])).status_code == 200
+    assert client.get(reverse("management:acquisition-items") + f"?lot={first.pk}").status_code == 200
+    assert client.get(f"/api/v1/management/acquisition-items/{created.pk}/").json()["lot"] == str(first.pk)
+
+
+@pytest.mark.parametrize("manual", [False, True])
+def test_lot_items_remain_editable_after_catalog_publication(allocated, client, manual):
+    manager, _, first, planned, desk = allocated
+    item = lot_item(manager, first, desk, (planned, Decimal("4")))
+    version = publish_rows(
+        manager, desk.version.catalog, [row(name="Revised desk" if manual else "Desk", group="02")]
+    )
+    current = version.acquisitioncatalogitem_set.get()
+    if manual:
+        with pytest.raises(ValidationError, match="same current classification"):
+            items.save_item(manager, item, {"sources": [(planned, Decimal("5"))]})
+        items.resolve(manager, version, [planned.pk, item.pk], current, "Equivalent replacement")
+    assert all(record.current_item == current for record in items.attach_current([planned, item]))
+
+    client.force_login(manager)
+    url = reverse("management:acquisition-item-edit", args=[item.pk])
+    response = client.get(url)
+    assert response.status_code == 200
+    assert [(c.pk, c.consolidated) for c in response.context["candidates"]] == [(planned.pk, Decimal("4"))]
+    response = client.post(
+        url,
+        {
+            "reference_date": DAY,
+            "unit": "unit",
+            "minimum_state": "NONE",
+            "amount_state": "NONE",
+            f"source_{planned.pk}": "5",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    item.refresh_from_db()
+    assert item.maximum_quantity == item.sources.get().quantity == 5
+    assert item.original_item_id == desk.pk
+
+    response = client.patch(
+        f"/api/v1/management/acquisition-items/{item.pk}/",
+        {"sources": [{"source": str(planned.pk), "quantity": "6"}]},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    item.refresh_from_db()
+    assert item.maximum_quantity == item.sources.get().quantity == 6
+    assert item.original_item_id == desk.pk
+
+
+def contract(unit, number):
+    supplier, _ = m.Supplier.objects.get_or_create(
+        tax_id="11222333000181", defaults={"legal_name": "Supplier", "tax_country": "BR"}
+    )
+    return m.Contract.objects.create(number=number, year=2026, object="Lots", supplier=supplier, unit=unit)
+
+
+@pytest.mark.parametrize("signed", [False, True])
+def test_awarded_contract_can_be_completed_and_reopened_in_form(allocated, unit, client, signed):
+    manager, _, first, *_ = allocated
+    resulting = contract(unit, "phase")
+    m.ProcurementLot.objects.filter(pk=first.pk).update(state="AWARDED", contract=resulting)
+    if signed:
+        m.ContractInstrument.objects.create(
+            contract=resulting,
+            instrument_type="ORIGINAL",
+            signed_at=DAY,
+            start_date=DAY,
+            end_date=DAY + timedelta(days=365),
+        )
+    resulting.recalculate()
+    derived = "EXECUTION" if signed else "PROCUREMENT"
+    assert resulting.phase == derived
+    RoleAssignment.objects.create(user=manager, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    client.force_login(manager)
+    url = reverse("management:contract-edit", args=[resulting.pk])
+    response = client.get(url)
+    phase = response.context["form"].fields["phase"]
+    assert not phase.disabled
+    assert {code for code, _ in phase.choices} == {derived, "CLOSED"}
+
+    form_data = {name: value if value is not None else "" for name, value in model_to_dict(resulting).items()}
+    for status, phase in (("CLOSED", "CLOSED"), ("NORMAL", derived)):
+        response = client.post(url, {**form_data, "status": status, "phase": phase})
+        assert response.status_code == 302, response.context["form"].errors
+        resulting.refresh_from_db()
+        assert (resulting.status, resulting.phase) == (status, phase)
+        resulting.recalculate()
+        assert resulting.phase == phase
+
+    response = client.post(url, {**form_data, "phase": "PLANNING"})
+    assert response.status_code == 200 and "phase" in response.context["form"].errors
+    resulting.refresh_from_db()
+    assert resulting.phase == derived
+
+
+def test_awarded_lots_create_contract_items_and_sync_phases(allocated, unit, client):
+    manager, record, first, planned, desk = allocated
+    second, third = lot(manager, record, 2), lot(manager, record, 3)
+    sources = [
+        lot_item(manager, parent, desk, (planned, qty))
+        for parent, qty in ((first, 4), (second, 3), (third, 3))
+    ]
+    scope = AcquisitionItem.objects.all()
+    assert set(execution.portfolio(scope, "procuring")) == {planned, *sources}
+    stages = {row["stage"]: row["count"] for row in execution.totals(scope)}
+    assert stages == {"Planned": 1, "In procurement": 3}
+    shared, other = contract(unit, "1"), contract(unit, "2")
+    role = AccessRole.objects.create(code="LOT_CONTRACTS", name="Lot contracts")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=manager, role=role)
+    with pytest.raises(ValidationError, match="during supplier selection"):
+        value.award_lot(manager, first, shared, "Early")
+    value.save_record(manager, record, {"state": "SELECTION"})
+    client.force_login(manager)
+    command = reverse("management:planning-lot-command", args=[first.pk, "award"])
+    assert client.get(command).status_code == 200
+    response = client.post(command, {"contract": shared.pk, "reason": "Best bid"})
+    assert response.status_code == 302, response.context["form"].errors
+    value.award_lot(manager, second, shared, "Best bid")
+    response = client.post(
+        f"/api/v1/management/planning/value/lots/{third.pk}/award/",
+        {"contract": other.pk, "reason": "Best bid"},
+    )
+    assert response.status_code == 200, response.content
+    record.refresh_from_db()
+    assert record.state == "CONTRACTED"
+    assert set(shared.acquisition_items.values_list("planned_item", flat=True)) == {
+        sources[0].pk,
+        sources[1].pk,
+    }
+    assert other.acquisition_items.get().planned_item == sources[2]
+    shared.refresh_from_db()
+    assert shared.phase == "PROCUREMENT"
+    m.ContractInstrument.objects.create(
+        contract=shared,
+        instrument_type="ORIGINAL",
+        start_date=DAY,
+        end_date=DAY + timedelta(days=365),
+        signed_at=DAY,
+    )
+    shared.refresh_from_db()
+    assert shared.phase == "EXECUTION"
+    signed = shared.instruments.get()
+    awarded = shared.acquisition_items.get(planned_item=sources[0])
+    command = {"request_key": uuid4(), "effective_on": DAY, "reason": "Signed", "instrument": signed}
+    execution.contract_ceiling(manager, awarded, {**command, "amount_state": "NONE"})
+    terms = {"unit": "unit", "minimum_state": "NONE", "maximum_state": "DEFINED", "amount_state": "NONE"}
+    execution.supply_terms(
+        manager, awarded, {**command, "request_key": uuid4(), **terms, "maximum_quantity": 4}
+    )
+    assert execution.coverage(manager, planned) == {
+        "count": 1,
+        "maximum": None,
+        "unit": "unit",
+        "partial": False,
+        "not_comparable": True,
+    }
+    assert execution.portfolio(scope).get(pk=planned.pk).covered
+    page = client.get(reverse("management:contract-detail", args=[shared.pk]))
+    assert list(page.context["procurement_lots"]) == [first, second]
+    RoleAssignment.objects.filter(user=manager, role=role).delete()
+    page = client.get(reverse("management:planning-value-detail", args=["procurements", record.pk]))
+    assert [lot.visible_contract for lot in page.context["lots"]] == [None, None, None]
+    assert reverse("management:contract-detail", args=[shared.pk]) not in page.content.decode()
+
+
+def test_lots_without_award_keep_supplier_selection(allocated, client):
+    manager, record, first, *_ = allocated
+    second = lot(manager, record, 2)
+    with pytest.raises(ValidationError, match="supplier selection can end"):
+        value.close_lot(manager, first, "FAILED", "No valid bids")
+    value.save_record(manager, record, {"state": "SELECTION"})
+    value.close_lot(manager, first, "FAILED", "No valid bids")
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:planning-lot-command", args=[second.pk, "close"]),
+        {"state": "DESERTED", "reason": "No bids"},
+    )
+    assert response.status_code == 302
+    record.refresh_from_db()
+    assert record.state == "SELECTION"
+    page = client.get(reverse("management:planning-value-detail", args=["procurements", record.pk]))
+    assert page.context["lots_unawarded"]
+    with pytest.raises(ValidationError, match="history"):
+        value.close_lot(manager, first, "CANCELLED", "Again")

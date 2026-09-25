@@ -63,6 +63,7 @@
     </table>
   </div>
 </section>
+{% if procurement_lots %}<section class="panel mt-4"><h2>{% translate "Procurement lots" %}</h2><p>{% translate "This contract comprises the lots awarded to it." %}</p>{% for lot in procurement_lots %}<p><a href="{% url 'management:planning-value-detail' 'lots' lot.pk %}">{{ lot.procurement }} · {{ lot }}</a> · {{ lot.awarded_on|default_if_none:'' }}</p>{% endfor %}</section>{% endif %}
 {% if 'management.acquisition-catalogs.read' in capabilities %}{% module_link 'management:acquisition-items' hide %}<section class="panel mt-4"><h2>{% translate "Acquisition items" %}</h2><a class="ui-button ui-button-secondary" href="{% url 'management:acquisition-items' %}?contract={{ contract.pk }}">{% translate "View classified goods and services" %}</a></section>{% endmodule_link %}{% endif %}
 <section class="panel mt-4"><h2>{% translate "Risks" %}</h2>{% for item in contract.risks.all %}<div class="person-row">{% module_link "management:risk-detail" %}<a href="{% url 'management:risk-detail' item.pk %}">{{ item.code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span></div>{% empty %}<p>{% translate "No tied risk." %}</p>{% endfor %}</section>
 {% include "management/_planning_relations.html" with planning_object=contract %}

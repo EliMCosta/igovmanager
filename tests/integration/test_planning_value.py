@@ -210,8 +210,30 @@ def test_new_workspace_and_commands_render(client, planning_case):
     client.force_login(actor)
     for kind in ("needs", "streams", "procurements"):
         assert client.get(reverse("management:planning-value-list", args=[kind])).status_code == 200
-    for kind, pk in (("needs", item.pk), ("options", choice.pk)):
+    procurement = value.save_record(
+        actor,
+        m.PlanningProcurement(),
+        {
+            "demand": item,
+            "title": "Service procurement",
+            "fiscal_year": timezone.localdate().year,
+            "pca_reference": "PCA-02",
+            "dfd_url": "https://example.test/dfd",
+            "external_url": "https://example.test/procurement",
+        },
+    )
+    lot = value.save_record(
+        actor, m.ProcurementLot(), {"procurement": procurement, "number": 1, "title": "Lot"}
+    )
+    for kind, pk in (
+        ("needs", item.pk),
+        ("options", choice.pk),
+        ("procurements", procurement.pk),
+        ("lots", lot.pk),
+    ):
         assert client.get(reverse("management:planning-value-detail", args=[kind, pk])).status_code == 200
+    create_lot = reverse("management:planning-value-create", args=["lots"]) + f"?procurement={procurement.pk}"
+    assert client.get(create_lot).status_code == 200
     for operation in ("select", "adopt", "transition", "review"):
         assert (
             client.get(reverse("management:planning-value-command", args=[item.pk, operation])).status_code
@@ -568,3 +590,28 @@ def test_legacy_decide_api_accepts_existing_payload_and_rejects_stale_stage(plan
     assert result.status_code == 400
     revision.refresh_from_db()
     assert revision.state == "REVIEW"
+
+
+def test_value_stream_links_only_business_capabilities(client, planning_case):
+    actor, _, _, _, original, _, _ = planning_case
+    capability = m.ReferenceValue.objects.create(kind="BUSINESS_CAPABILITY", code="VS-C", label="Delivery")
+    category = m.ReferenceValue.objects.create(kind="SERVICE_CATEGORY", code="VS-S", label="Hosting")
+    values = {
+        "unit": original.unit,
+        "owner": actor,
+        "title": "Certificate",
+        "beneficiaries": "Citizens",
+        "expected_outcome": "Issued",
+        "description": "Request to delivery",
+    }
+    with pytest.raises(ValidationError):
+        value.save_record(actor, m.ValueStream(), {**values, "capabilities": [category]})
+    stream = value.save_record(actor, m.ValueStream(), {**values, "capabilities": [capability]})
+    assert list(stream.capabilities.all()) == [capability]
+    client.force_login(actor)
+    form = client.get(reverse("management:planning-value-edit", args=["streams", stream.pk])).context["form"]
+    assert list(form.fields["capabilities"].queryset.filter(pk__in=[capability.pk, category.pk])) == [
+        capability
+    ]
+    page = client.get(reverse("management:planning-value-detail", args=["streams", stream.pk]))
+    assert "Delivery" in page.text

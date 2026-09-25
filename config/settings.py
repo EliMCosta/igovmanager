@@ -279,7 +279,6 @@ SPECTACULAR_SETTINGS = {
         "AcquisitionLimitStateEnum": "governance.acquisition_models.LimitState.choices",
         "AcquisitionOperationStatusEnum": "governance.acquisition_models.ACQUISITION_OPERATION_STATUSES",
         "AcquisitionNatureEnum": "governance.acquisition_models.AcquisitionNature.choices",
-        "AcquisitionItemStateEnum": "governance.acquisition_models.AcquisitionItemState.choices",
         "AcquisitionVersionStateEnum": "governance.acquisition_models.AcquisitionVersionState.choices",
         "AcquisitionCompatibilityResultEnum": "governance.acquisition_models.ACQUISITION_COMPATIBILITY_RESULTS",
         "SchedulingModeEnum": "work.models.SchedulingMode.choices",

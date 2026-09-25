@@ -3457,6 +3457,7 @@ ROLES = {
             "management.acquisition-catalogs.read",
             "management.acquisition-conditions.read",
             "management.acquisition-conditions.update",
+            "management.acquisition-consumption.approve",
             "management.acquisition-consumption.create",
             "management.acquisition-consumption.read",
             "management.acquisition-operations.read",

@@ -29,6 +29,10 @@
 | Active unit | A selected context within authorized units; selecting it does not grant permissions. |
 | Task pool | Work assigned to an eligible role/capability population and claimed under scope rules. |
 | Derived task | A task reconciled from another domain; its source controls protected fields and completion semantics. |
+| Business service | An IT service that directly supports a business process (ITIL sense), cataloged with availability and recovery targets. Business processes are *supported by* it. Not the service the organization delivers to citizens. |
+| Public service | A service the organization delivers to society, as published in its Service Charter (Carta de Serviços, Law 13.460/2017). Architecture elements of this kind link to their Charter entry, which stays authoritative, and are *realized by* business processes. Impact therefore flows CI → IT service → business process → public service. |
+| Value stream | End-to-end delivery of value to a beneficiary. Following BIZBOK, a value stream is *enabled by* capabilities (`ENABLED_BY`), not composed of processes; `CONTAINS` remains for existing value stream → process links. |
+| Managed service | A service an IT process governs or operates (for example change or incident management over it), stored as `ITProcess.managed_services`. Unlike the services a process *uses* (topology `DEPENDS_ON` edges), it is not a dependency: a managed service's outage does not appear as impact on the process. |
 | Topology | Canonical nodes/edges and derived reachability used to describe dependencies and impact. |
 | Publication | Editorial review of content leading to an immutable public snapshot, separate from editing the source. |
 | Durable job | Database-backed asynchronous work with a lease, attempts, result, retry state, and optional deduplication key. |
@@ -53,6 +57,12 @@ English source strings were machine-translated and are full of false friends (fo
 | Fiscal year | Exercício | Ejercicio fiscal | Budget/planning period. |
 | Escalation | Escalada | Escalamiento | Raising an item to a higher authority. |
 | Procurement | Contratação | Contratación | The public purchasing process, distinct from an individual "Contract". |
+| Lot | Lote | Lote | A group of similar or related items within a procurement, judged and awarded together. An awarded lot belongs to one contract; FAILED means no acceptable bid ("fracassado"), DESERTED means no bids ("deserto"). |
+| Participating need | Necessidade participante | Necesidad participante | A need from another unit consolidated into a procurement led by another need. |
+| Provisional receipt | Recebimento provisório | Recepción provisional | The recorded delivery of an acquisition item, before its conformity is verified. |
+| Definitive acceptance | Recebimento definitivo / aceite | Recepción definitiva / aceptación | Verification that a whole provisional receipt conforms to the contract. |
+| Business service | Serviço de negócio | Servicio de negocios | IT service that supports a business process; see above. |
+| Public service | Serviço público | Servicio público | Service in the Service Charter (Carta de Serviços). |
 | Committed | Empenhado | Comprometido | Budget already committed/encumbered, not "promised". |
 | Addendum | Aditivo | Adenda | Bilateral contract modification; can change term and value. |
 | Administrative change | Apostilamento | Modificación administrativa | Unilateral record (e.g. price adjustment) that never changes the term. Stored code `APOSTILLE`. |

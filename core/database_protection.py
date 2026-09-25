@@ -1,7 +1,8 @@
 """Keep record-identifier triggers in place after schema changes.
 
 SQLite rebuilds a table on most field changes and drops its triggers; new tables start without one.
-Migrations that add tables or alter fields finish with ``ensure_identity_triggers``.
+Migrations that add tables or alter fields finish with ``ensure_identity_triggers`` and start with
+``ensure_identity_triggers(reverse=True)`` to restore protection after reversing their schema changes.
 """
 
 from django.db import migrations
@@ -43,5 +44,7 @@ def _install_missing(apps, schema_editor):
             )
 
 
-def ensure_identity_triggers():
+def ensure_identity_triggers(*, reverse=False):
+    if reverse:
+        return migrations.RunPython(migrations.RunPython.noop, _install_missing)
     return migrations.RunPython(_install_missing, migrations.RunPython.noop)

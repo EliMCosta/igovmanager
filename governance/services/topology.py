@@ -368,6 +368,14 @@ def set_process_services(
         )
 
 
+def keep_hidden_managed_services(process: ITProcess, before, editable_services: QuerySet | None) -> None:
+    """Restore managed-service links outside the actor's scope after a scoped replacement."""
+    if editable_services is None:
+        return
+    editable_ids = set(editable_services.values_list("pk", flat=True))
+    process.managed_services.add(*[item for item in before if item.pk not in editable_ids])
+
+
 def dependency_matrix(
     visible_nodes: QuerySet | None = None,
     *,

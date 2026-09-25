@@ -5633,14 +5633,8 @@ msgstr "Informe um código de moeda de três letras em maiúsculas."
 msgid "The contents of this plan cannot be changed in this state."
 msgstr "O conteúdo deste plano não pode ser alterado neste estado."
 
-msgid "Select exactly one need, action or contract."
-msgstr "Selecione exatamente uma necessidade, ação ou contrato."
-
 msgid "An action source must be a need item."
 msgstr "A origem de uma ação deve ser um item de necessidade."
-
-msgid "The source must be a planning acquisition item."
-msgstr "A origem deve ser um item de aquisição do planejamento."
 
 msgid "Acquisition provenance is immutable."
 msgstr "A proveniência da aquisição é imutável."
@@ -5726,12 +5720,6 @@ msgstr "Formalizar / revisar condições de fornecimento"
 msgid "Declare / revise shared contract ceiling"
 msgstr "Declarar / revisar teto compartilhado do contrato"
 
-msgid "Record receipt or acceptance"
-msgstr "Registrar recebimento ou aceite"
-
-msgid "Receipts and acceptances"
-msgstr "Recebimentos e aceites"
-
 msgid "Operational events"
 msgstr "Eventos operacionais"
 
@@ -5740,9 +5728,6 @@ msgstr "Condições de fornecimento"
 
 msgid "Shared contract ceiling"
 msgstr "Teto compartilhado do contrato"
-
-msgid "Reverse receipt or acceptance"
-msgstr "Estornar recebimento ou aceite"
 
 msgid "Select a responsible reviewer."
 msgstr "Selecione um revisor responsável."
@@ -6139,8 +6124,8 @@ msgstr "Uma hierarquia arquitetural não pode conter ciclos."
 msgid "The canonical architecture identity is immutable."
 msgstr "A identidade arquitetural canônica é imutável."
 
-msgid "Capability realized by process"
-msgstr "Capacidade realizada por processo"
+msgid "Realized by process"
+msgstr "Realizado por processo"
 
 msgid "Process supported by resource"
 msgstr "Processo apoiado por recurso"
@@ -8187,8 +8172,8 @@ msgid "Inform the maximum tolerated time to restore the process in hours."
 msgstr ""
 "Informe o tempo máximo tolerado para restabelecer o processo, em horas."
 
-msgid "Select the services that support this process."
-msgstr "Selecione os serviços que sustentam este processo."
+msgid "Select the services this process depends on. Their outages appear in its impact analysis."
+msgstr "Selecione os serviços dos quais este processo depende. As indisponibilidades deles aparecem na análise de impacto do processo."
 
 msgid "Write a short page presentation for listings and search results."
 msgstr ""
@@ -12762,9 +12747,6 @@ msgid ""
 msgstr ""
 "Registre o estudo técnico e o termo de referência antes da seleção do "
 "fornecedor."
-
-msgid "Link the resulting contract."
-msgstr "Vincule o contrato resultante."
 
 msgid "Funding and capacity assumptions"
 msgstr "Premissas de financiamento e capacidade"
@@ -22147,9 +22129,6 @@ msgstr "Aquisição de origem"
 msgid "View source acquisition"
 msgstr "Ver aquisição de origem"
 
-msgid "Legacy state (historical only)"
-msgstr "Estado legado (somente histórico)"
-
 msgid "Conditions and execution"
 msgstr "Condições e execução"
 
@@ -22161,9 +22140,6 @@ msgstr "Fornecimento formalizado"
 
 msgid "Supply conditions have not been formalized."
 msgstr "As condições de fornecimento não foram formalizadas."
-
-msgid "Received / accepted quantity"
-msgstr "Quantidade recebida / aceita"
 
 msgid "Available quantity"
 msgstr "Quantidade disponível"
@@ -22216,9 +22192,6 @@ msgstr "Estorno"
 
 msgid "Reversed"
 msgstr "Estornado"
-
-msgid "Receipt / acceptance"
-msgstr "Recebimento / aceite"
 
 msgid "Reverse"
 msgstr "Estornar"
@@ -31757,7 +31730,6 @@ msgstr "Desativar exige encerrar acordos, regras, melhorias, projetos e dependê
 msgid "Confirm change"
 msgstr "Confirmar alteração"
 
-
 msgid "Move or close the linked records before changing the unit: {value0}."
 msgstr "Mova ou encerre os registros vinculados antes de mudar a unidade: {value0}."
 
@@ -31790,7 +31762,6 @@ msgstr "Selecione um responsável válido e informe o motivo."
 
 msgid "Attachment"
 msgstr "Anexo"
-
 
 msgid "The person responsible cannot access tasks in this unit."
 msgstr "O responsável não tem acesso às tarefas desta unidade."
@@ -31942,3 +31913,333 @@ msgstr "Exigir documentos de planejamento da contratação"
 
 msgid "Require the demand request for every procurement, and the business case and terms of reference before supplier selection."
 msgstr "Exige o DFD em toda contratação, e o ETP e o TR antes da seleção do fornecedor."
+
+msgid "A procurement with an awarded lot cannot be cancelled."
+msgstr "Uma contratação com lote adjudicado não pode ser cancelada."
+
+msgid "Accept a receipt, not its reversal."
+msgstr "Aceite um recebimento, não o seu estorno."
+
+msgid "Acceptance evidence"
+msgstr "Evidência do aceite"
+
+msgid "Accepted quantity"
+msgstr "Quantidade aceita"
+
+msgid "Add lot"
+msgstr "Adicionar lote"
+
+msgid "Also record the definitive acceptance"
+msgstr "Registrar também o aceite definitivo"
+
+msgid "An awarded lot must name its contract."
+msgstr "Um lote adjudicado deve indicar o seu contrato."
+
+msgid "Award criterion"
+msgstr "Critério de julgamento"
+
+msgid "Award date"
+msgstr "Data da adjudicação"
+
+msgid "Award lots during supplier selection."
+msgstr "Adjudique lotes durante a seleção do fornecedor."
+
+msgid "Award the lot"
+msgstr "Adjudicar o lote"
+
+msgid "Awarded"
+msgstr "Adjudicado"
+
+msgid "Best technique"
+msgstr "Melhor técnica"
+
+msgid "Change participating needs before supplier selection."
+msgstr "Altere as necessidades participantes antes da seleção do fornecedor."
+
+msgid "Conclude every lot and award at least one before contracting."
+msgstr "Conclua todos os lotes e adjudique pelo menos um antes de contratar."
+
+msgid "Conclude the lot without an award"
+msgstr "Encerrar o lote sem adjudicação"
+
+msgid "Consolidate only items with the same current classification and unit."
+msgstr "Consolide apenas itens com a mesma classificação atual e unidade."
+
+msgid "Consolidated planned item"
+msgstr "Item planejado consolidado"
+
+msgid "Consolidated planned items"
+msgstr "Itens planejados consolidados"
+
+msgid "Contract items keep the qualification of their planned source."
+msgstr "Itens de contrato mantêm a qualificação da sua origem planejada."
+
+msgid "Definitive acceptance"
+msgstr "Recebimento definitivo"
+
+msgid "Definitive acceptances"
+msgstr "Recebimentos definitivos"
+
+msgid "Delivery location, schedule and conditions"
+msgstr "Local, prazo e condições de entrega"
+
+msgid "Estimated unit price"
+msgstr "Preço unitário estimado"
+
+msgid ""
+"Every lot ended without an award. Cancel the procurement or register a new "
+"procurement for the remaining scope."
+msgstr ""
+"Todos os lotes terminaram sem adjudicação. Cancele a contratação ou registre"
+" uma nova contratação para o escopo remanescente."
+
+msgid "Every participating need requires an authorized allocation."
+msgstr "Toda necessidade participante requer uma alocação autorizada."
+
+msgid "Exclusive participation"
+msgstr "Participação exclusiva"
+
+msgid "Expense classification"
+msgstr "Natureza de despesa"
+
+msgid ""
+"Group similar or related items into lots. Each awarded lot belongs to one "
+"contract, and a contract may comprise several lots."
+msgstr ""
+"Agrupe itens semelhantes ou correlacionados em lotes. Cada lote adjudicado "
+"pertence a um contrato, e um contrato pode compreender vários lotes."
+
+msgid "Highest discount"
+msgstr "Maior desconto"
+
+msgid "In procurement"
+msgstr "Em contratação"
+
+msgid ""
+"Inform the quantity each approved planned item contributes to this lot item."
+" The maximum quantity is their sum."
+msgstr ""
+"Informe a quantidade com que cada item planejado aprovado contribui para "
+"este item de lote. A quantidade máxima é a soma delas."
+
+msgid "Link at least one planned item to the lot item."
+msgstr "Vincule pelo menos um item planejado ao item de lote."
+
+msgid "Lot items consolidate planned action items."
+msgstr "Itens de lote consolidam itens planejados das ações."
+
+msgid "Lot items"
+msgstr "Itens do lote"
+
+msgid "Lot number"
+msgstr "Número do lote"
+
+msgid "Lot requirements"
+msgstr "Requisitos do lote"
+
+msgid "Lot"
+msgstr "Lote"
+
+msgid "Lots"
+msgstr "Lotes"
+
+msgid "Lowest price"
+msgstr "Menor preço"
+
+msgid "No acceptable bid"
+msgstr "Fracassado"
+
+msgid ""
+"No approved planned item with this classification is allocated to the "
+"procurement."
+msgstr ""
+"Nenhum item planejado aprovado com esta classificação está alocado à "
+"contratação."
+
+msgid "No bids received"
+msgstr "Deserto"
+
+msgid "No differentiated treatment"
+msgstr "Sem tratamento diferenciado"
+
+msgid "No lots. Register at least one lot before supplier selection."
+msgstr "Nenhum lote. Registre pelo menos um lote antes da seleção do fornecedor."
+
+msgid "Only a lot under supplier selection can end without an award."
+msgstr "Somente um lote em seleção do fornecedor pode terminar sem adjudicação."
+
+msgid "Only a standing receipt of this item can be accepted."
+msgstr "Somente um recebimento vigente deste item pode ser aceito."
+
+msgid "Only lot items consolidate planned items."
+msgstr "Somente itens de lote consolidam itens planejados."
+
+msgid "Organize lot items before supplier selection."
+msgstr "Organize os itens do lote antes da seleção do fornecedor."
+
+msgid "Organize lots before supplier selection."
+msgstr "Organize os lotes antes da seleção do fornecedor."
+
+msgid "Participating needs"
+msgstr "Necessidades participantes"
+
+msgid "Pending acceptance"
+msgstr "Aguardando aceite"
+
+msgid "Planned maximum"
+msgstr "Máximo planejado"
+
+msgid "Preserve concluded lots as history."
+msgstr "Preserve os lotes concluídos como histórico."
+
+msgid "Price registration system"
+msgstr "Sistema de registro de preços"
+
+msgid "Procurement lots"
+msgstr "Lotes da contratação"
+
+msgid "Provisional receipt"
+msgstr "Recebimento provisório"
+
+msgid "Provisional receipts"
+msgstr "Recebimentos provisórios"
+
+msgid "Qualification"
+msgstr "Qualificação"
+
+msgid "Quantity rationale"
+msgstr "Memória de cálculo"
+
+msgid "Received quantity (provisional)"
+msgstr "Quantidade recebida (provisória)"
+
+msgid "Record definitive acceptance"
+msgstr "Registrar recebimento definitivo"
+
+msgid "Record provisional receipt"
+msgstr "Registrar recebimento provisório"
+
+msgid "Record acceptance"
+msgstr "Registrar aceite"
+
+msgid "Register at least one lot before supplier selection."
+msgstr "Registre pelo menos um lote antes da seleção do fornecedor."
+
+msgid "Reserved quota"
+msgstr "Cota reservada"
+
+msgid "Resolve the current classification of every lot item before the award."
+msgstr "Resolva a classificação atual de todos os itens do lote antes da adjudicação."
+
+msgid "Reverse provisional receipt"
+msgstr "Estornar recebimento provisório"
+
+msgid "Select an active contract."
+msgstr "Selecione um contrato ativo."
+
+msgid "Select exactly one need, action, lot or contract."
+msgstr "Selecione exatamente uma necessidade, ação, lote ou contrato."
+
+msgid "Select how the lot was concluded."
+msgstr "Selecione como o lote foi concluído."
+
+msgid "Small business treatment"
+msgstr "Tratamento a microempresas e empresas de pequeno porte"
+
+msgid "Specification and requirements"
+msgstr "Especificação e requisitos"
+
+msgid "Supplied"
+msgstr "Fornecido"
+
+msgid "Supply a positive quantity for each planned item."
+msgstr "Informe uma quantidade positiva para cada item planejado."
+
+msgid "Sustainability criteria"
+msgstr "Critérios de sustentabilidade"
+
+msgid "Technique and price"
+msgstr "Técnica e preço"
+
+msgid "The acceptance cannot precede the provisional receipt."
+msgstr "O aceite não pode ser anterior ao recebimento provisório."
+
+msgid "The lead need cannot also be a participating need."
+msgstr "A necessidade líder não pode ser também uma necessidade participante."
+
+msgid "The lots exceed the planned maximum quantity of this item."
+msgstr "Os lotes excedem a quantidade máxima planejada deste item."
+
+msgid ""
+"The planned item must belong to an approved action allocated to this "
+"procurement."
+msgstr ""
+"O item planejado deve pertencer a uma ação aprovada alocada a esta "
+"contratação."
+
+msgid "The source lot must be awarded to this contract."
+msgstr "O lote de origem deve estar adjudicado a este contrato."
+
+msgid "The source must be a planning or lot acquisition item."
+msgstr "A origem deve ser um item de aquisição de planejamento ou de lote."
+
+msgid "This contract comprises the lots awarded to it."
+msgstr "Este contrato compreende os lotes adjudicados a ele."
+
+msgid "This receipt was already accepted."
+msgstr "Este recebimento já foi aceito."
+
+msgid "Warranty terms"
+msgstr "Condições de garantia"
+
+msgid "With definitive acceptance"
+msgstr "Com recebimento definitivo"
+
+msgid "Public service (Service Charter)"
+msgstr "Serviço público (Carta de Serviços)"
+
+msgid "Link the Service Charter entry for this public service."
+msgstr "Informe o link da entrada deste serviço na Carta de Serviços."
+
+msgid "Public service–process–application coverage"
+msgstr "Cobertura serviço público–processo–aplicação"
+
+msgid "Public service coverage matrix"
+msgstr "Matriz de cobertura de serviços públicos"
+
+msgid "Public service"
+msgstr "Serviço público"
+
+msgid "Select the services this process governs or operates, such as change or incident management. This does not create a dependency."
+msgstr "Selecione os serviços que este processo governa ou opera, como gestão de mudanças ou de incidentes. Isso não cria uma dependência."
+
+msgid "Managed services"
+msgstr "Serviços gerenciados"
+
+msgid "Services used"
+msgstr "Serviços utilizados"
+
+msgid "Services this process governs or operates. Their outages do not impact the process."
+msgstr "Serviços que este processo governa ou opera. As indisponibilidades deles não impactam o processo."
+
+msgid "No managed services."
+msgstr "Nenhum serviço gerenciado."
+
+msgid "Managing processes"
+msgstr "Processos gestores"
+
+msgid "No managing processes."
+msgstr "Nenhum processo gestor."
+
+msgid "Enabled by capability"
+msgstr "Habilitado por capacidade"
+
+msgid "Enabling capabilities"
+msgstr "Capacidades habilitadoras"
+
+msgid "No enabling capabilities linked."
+msgstr "Nenhuma capacidade habilitadora vinculada."
+
+#, python-format
+msgid "Select only allowed values for %(field)s."
+msgstr "Selecione apenas valores permitidos para %(field)s."

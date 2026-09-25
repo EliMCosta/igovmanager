@@ -61,9 +61,11 @@ from governance.models import (
     GovernanceSettings,
     IndicatorMeasurement,
     MeasurementState,
+    ProcurementLot,
     RenewalState,
     Service,
 )
+from governance.services import planning_value
 from governance.services.dashboard import (
     _critical_contracts_requiring_action,
     _with_contract_renewal_state,
@@ -298,6 +300,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "performance_reviews": performance_reviews,
             "quality_issues": contract.quality_issues(),
             "can_view_supplier": can_view_supplier,
+            "procurement_lots": planning_value.visible(request.user, ProcurementLot)
+            .filter(contract=contract)
+            .select_related("procurement"),
         },
     )
 

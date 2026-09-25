@@ -439,10 +439,10 @@ def matrices(request):
     for relation in relations:
         if relation.kind == "SUPPORTED_BY":
             supported.setdefault(relation.source_id, []).append(relation.target)
-    coverage = []
+    coverage, public_services = [], []
     for relation in relations:
         if relation.kind == "REALIZED_BY":
-            coverage.append(
+            (public_services if relation.source.kind == "PUBLIC_SERVICE" else coverage).append(
                 {
                     "capability": relation.source,
                     "process": relation.target,
@@ -470,6 +470,7 @@ def matrices(request):
             "title": _("Architecture coverage and dependencies"),
             "repository": repository,
             "coverage": coverage,
+            "public_services": public_services,
             "duplicates": duplicates,
             "data_flows": [row for row in relations if row.kind in {"USES", "PRODUCES"}],
             "relations": service.visible(request.user, m.ArchitectureRelation).select_related(

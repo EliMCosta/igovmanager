@@ -38,6 +38,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ContractPhase,
     ExerciseOutcome,
     FinancialEntry,
     GovernanceBody,
@@ -58,6 +59,7 @@ from governance.models import (
     InstitutionalObjectiveVersion,
     InstitutionalPage,
     InstitutionalTheme,
+    InstrumentType,
     ITProcess,
     Lifecycle,
     PerformanceIndicator,
@@ -86,7 +88,11 @@ from governance.models import (
     TopologyEdge,
     TopologyNode,
 )
-from governance.services.topology import process_services, set_process_services
+from governance.services.topology import (
+    keep_hidden_managed_services,
+    process_services,
+    set_process_services,
+)
 from integrations.models import GLPIConnection
 
 
@@ -389,7 +395,9 @@ FIELD_DESCRIPTIONS = {
     "strategic_objective": gettext_lazy("Select the IT strategic goal that guides this goal."),
     "template_section": gettext_lazy("Choose the section of the template to which this content belongs."),
     "treatment": gettext_lazy("Describe the measures envisaged to address this risk."),
-    "linked_indicators": gettext_lazy("Operational indicators that track the action. Key results are chosen separately."),
+    "linked_indicators": gettext_lazy(
+        "Operational indicators that track the action. Key results are chosen separately."
+    ),
     "indicator_commitments": gettext_lazy("Select the indicator commitments associated with this goal."),
     "needs": gettext_lazy("Select the accepted needs that will be met by this action."),
     "governance_risks": gettext_lazy("Select existing risks to maintain traceability of the action."),
@@ -905,7 +913,10 @@ class ITProcessForm(StyledModelForm):
             "title": gettext_lazy("Scope and responsibility"),
             "fields": ("unit", "owner", "criticality", "lifecycle"),
         },
-        {"title": gettext_lazy("Process operation"), "fields": ("inputs", "outputs", "services")},
+        {
+            "title": gettext_lazy("Process operation"),
+            "fields": ("inputs", "outputs", "services", "managed_services"),
+        },
         {
             "title": gettext_lazy("Continuity and review"),
             "fields": ("rto_hours", "rpo_hours", "last_review", "next_review", "document_url"),
@@ -913,7 +924,9 @@ class ITProcessForm(StyledModelForm):
     )
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
-    services = forms.ModelMultipleChoiceField(queryset=Service.objects.none(), required=False)
+    services = forms.ModelMultipleChoiceField(
+        queryset=Service.objects.none(), required=False, label=gettext_lazy("Services used")
+    )
     field_labels = {
         "parent": gettext_lazy("Parent process"),
         "category": gettext_lazy("Operational category"),
@@ -940,7 +953,12 @@ class ITProcessForm(StyledModelForm):
         ),
         "rpo_hours": gettext_lazy("Inform the maximum data loss tolerated by the process in hours."),
         "rto_hours": gettext_lazy("Inform the maximum tolerated time to restore the process in hours."),
-        "services": gettext_lazy("Select the services that support this process."),
+        "services": gettext_lazy(
+            "Select the services this process depends on. Their outages appear in its impact analysis."
+        ),
+        "managed_services": gettext_lazy(
+            "Select the services this process governs or operates, such as change or incident management. This does not create a dependency."
+        ),
     }
 
     def __init__(
@@ -955,6 +973,7 @@ class ITProcessForm(StyledModelForm):
             services_queryset if services_queryset is not None else Service.objects.all()
         )
         self.fields["services"].queryset = self._editable_services.order_by("name")
+        self.fields["managed_services"].queryset = self._editable_services.order_by("name")
         parent_queryset = processes_queryset if processes_queryset is not None else ITProcess.objects.all()
         if self.instance and self.instance.pk:
             parent_queryset = parent_queryset.exclude(pk=self.instance.pk)
@@ -965,6 +984,7 @@ class ITProcessForm(StyledModelForm):
         self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
 
     def save(self, commit=True):
+        before = [] if self.instance._state.adding else list(self.instance.managed_services.all())
         process = super().save(commit=commit)
         if commit:
             set_process_services(
@@ -972,6 +992,7 @@ class ITProcessForm(StyledModelForm):
                 self.cleaned_data["services"],
                 editable_services=self._editable_services,
             )
+            keep_hidden_managed_services(process, before, self._editable_services)
         return process
 
     class Meta:
@@ -999,6 +1020,7 @@ class ITProcessForm(StyledModelForm):
             "rto_hours",
             "rpo_hours",
             "services",
+            "managed_services",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
@@ -1272,6 +1294,22 @@ class ContractForm(StyledModelForm):
         "status": {"size": "compact"},
         "phase": {"size": "standard"},
     }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance._state.adding and self.instance.procurement_lots.exists():
+            signed = self.instance.instruments.filter(
+                instrument_type=InstrumentType.ORIGINAL, signed_at__isnull=False
+            ).exists()
+            derived_phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
+            # Completion remains an explicit decision; reopening follows the signed instrument.
+            self.fields["phase"].choices = [
+                (phase, label)
+                for phase, label in ContractPhase.choices
+                if phase in {derived_phase, ContractPhase.CLOSED}
+            ]
+            if self.instance.phase != ContractPhase.CLOSED:
+                self.initial["phase"] = derived_phase
 
     class Meta:
         model = Contract

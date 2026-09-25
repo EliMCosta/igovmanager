@@ -5,6 +5,7 @@ from uuid import uuid4  # runtime-only uses; never in parametrize (breaks xdist 
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
+from django.utils import translation
 
 from governance.acquisition_models import AcquisitionConsumption, AcquisitionItem
 from governance.models import ContractInstrument
@@ -267,6 +268,9 @@ def test_need_action_copy_approval_and_external_events(
         minimum_state="NONE",
         maximum_state="DEFINED",
         maximum_quantity=Decimal("12.123456"),
+        specification="Rugged laptop",
+        estimated_unit_price=Decimal("5000.00"),
+        currency="BRL",
     )
     planned = catalog_service.save_item(
         actor,
@@ -279,6 +283,8 @@ def test_need_action_copy_approval_and_external_events(
         },
     )
     assert planned.maximum_quantity == source.maximum_quantity
+    assert (planned.specification, planned.estimated_unit_price) == ("Rugged laptop", Decimal("5000.00"))
+    assert catalog_service.action_snapshot(action)[0]["qualification"]["specification"] == "Rugged laptop"
     qs = catalog_service.scoped_items(actor)
     assert service.portfolio(qs, "planning").filter(pk=planned.pk).exists()
     ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
@@ -293,6 +299,7 @@ def test_need_action_copy_approval_and_external_events(
     copy = AcquisitionItem.objects.get(action__plan_revision=next_revision)
     assert copy.predecessor_id == planned.pk and copy.source_item_id == source.pk
     assert copy.maximum_quantity == planned.maximum_quantity
+    assert copy.specification == planned.specification
     assert not copy.operations.exists()
     from governance.services.planning import _clone_foundation
 
@@ -499,3 +506,54 @@ def test_form_confirmation_key_is_initialized_and_missing_key_visible(actor, ite
     )
     assert not form.is_valid()
     assert form.non_field_errors()
+
+
+def test_contract_items_keep_planned_qualification(actor, item):
+    with pytest.raises(ValidationError):
+        catalog_service.save_item(actor, item, {"specification": "Contract-only text"})
+    with pytest.raises(ValidationError) as missing_currency:
+        AcquisitionItem(
+            contract=item.contract,
+            original_item=item.original_item,
+            reference_date=DAY,
+            estimated_unit_price=Decimal("1.00"),
+        ).full_clean()
+    assert "currency" in missing_currency.value.message_dict
+
+
+def test_definitive_acceptance_of_provisional_receipts(actor, item, instrument, client):
+    from core.models import AccessRole, Capability
+
+    formalize(actor, item, instrument)
+    first = receipt(actor, item)
+    assert Decimal(service.summary(item)["pending_acceptance"]) == 2
+    values = command(evidence="Acceptance term 1")
+    acceptance = service.accept(actor, item, first, values)
+    assert service.accept(actor, item, first, values) == acceptance
+    with translation.override("en"), pytest.raises(ValidationError, match="already accepted"):
+        service.accept(actor, item, first, command(evidence="Again"))
+    scope = AcquisitionItem.objects.all()
+    assert list(service.portfolio(scope, "accepted")) == [item]
+    assert not service.portfolio(scope, "supplied").exists()
+    second = service.consume(actor, item, command(quantity=Decimal("8"), evidence="Receipt 2", accept=True))
+    assert second.acceptance.effective_on == DAY
+    assert list(service.portfolio(scope, "supplied")) == [item]
+    service.reverse(actor, item, first, command())
+    assert Decimal(service.summary(item)["accepted_quantity"]) == 8
+    with translation.override("en"), pytest.raises(ValidationError, match="standing receipt"):
+        service.accept(actor, item, first.reversal, command(evidence="Reversal"))
+    client.force_login(actor)
+    detail = reverse("management:acquisition-item-detail", args=[item.pk])
+    assert client.get(detail + "?history=acceptances").status_code == 200
+    third = receipt(actor, item)
+    result = client.post(
+        f"/api/v1/management/acquisition-items/{item.pk}/acceptances/",
+        {**command(evidence="Term 3"), "receipt": str(third.pk), "effective_on": str(DAY)},
+        content_type="application/json",
+    )
+    assert result.status_code == 201, result.content
+    AccessRole.objects.get(code="ACQUISITION_TEST").capabilities.remove(
+        Capability.objects.get(code="management.acquisition-consumption.approve")
+    )
+    with pytest.raises(PermissionDenied):
+        receipt(actor, item, accept=True)

@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.models import AccessRole, Capability, RoleAssignment
 from governance.acquisition_models import (
@@ -40,6 +41,16 @@ def acquire(actor, contract, version, code="001", **kwargs):
             "reference_date": date(2026, 1, 1),
             **kwargs,
         },
+    )
+
+
+def operate(actor, item, status, day=date(2022, 1, 1)):
+    from uuid import uuid4
+
+    from governance.services import acquisition_execution
+
+    acquisition_execution.operate(
+        actor, item, {"status": status, "effective_on": day, "reason": "Recorded", "request_key": uuid4()}
     )
 
 
@@ -124,10 +135,13 @@ def test_manual_resolution_and_stale_version(actor, catalog, contract):
 
 def test_history_cutoff_and_active_contract(actor, catalog, contract):
     first = publish_rows(actor, catalog, [row()])
-    active = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="COMPLETED")
-    ongoing = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="ACTIVE")
-    boundary = acquire(actor, contract, first, reference_date=date(2021, 9, 16), state="COMPLETED")
-    old = acquire(actor, contract, first, reference_date=date(2021, 9, 15), state="COMPLETED")
+    active = acquire(actor, contract, first, reference_date=date(2000, 1, 1))
+    operate(actor, active, "CLOSED")
+    ongoing = acquire(actor, contract, first, reference_date=date(2000, 1, 1))
+    boundary = acquire(actor, contract, first, reference_date=date(2021, 9, 16))
+    operate(actor, boundary, "CLOSED")
+    old = acquire(actor, contract, first, reference_date=date(2021, 9, 15))
+    operate(actor, old, "CLOSED")
     with patch.object(service.timezone, "localdate", return_value=date(2026, 9, 16)):
         second = publish_rows(actor, catalog, [row(group="02")])
     assert active.compatibilities.filter(version=second).exists()
@@ -139,6 +153,9 @@ def test_history_cutoff_and_active_contract(actor, catalog, contract):
     assert ongoing.compatibilities.filter(version=third).exists()
     assert boundary.compatibilities.filter(version=third).exists()
     assert not old.compatibilities.filter(version=third).exists()
+    with patch.object(service.timezone, "localdate", return_value=date(2026, 9, 16)):
+        [labelled] = service.attach_current([AcquisitionItem.objects.get(pk=old.pk)])
+    assert labelled.compatibility_label == gettext("Outside the automatic history window")
     service.resolve(
         actor, third, [old.pk], AcquisitionCatalogItem.objects.get(version=third), "Historical inclusion"
     )
@@ -301,6 +318,10 @@ def test_planning_items_are_copied_and_frozen(actor, catalog, unit, user_factory
     _clone_plan_contents(revision, next_revision, need_by_key={(str(need.unit_id), need.code): need})
     clone = AcquisitionItem.objects.get(action__plan_revision=next_revision)
     assert clone.predecessor == planned and clone.original_item == original
+    # Approval carry-over compares these snapshots, so a clone must hash identically.
+    [before_item], [after_item] = service.action_snapshot(action), service.action_snapshot(clone.action)
+    assert {**before_item, "id": None} == {**after_item, "id": None} and before_item["state"] == ""
+    assert "qualification" not in before_item
     ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     with pytest.raises(ValidationError):
         service.save_item(actor, planned, {"description": "Cannot change approved content"})
@@ -497,13 +518,15 @@ def test_historical_api_retrieval_and_invalid_filter(actor, catalog, client):
 
 def test_reopened_old_acquisition_gets_current_classification(actor, catalog, contract):
     first = publish_rows(actor, catalog, [row()])
-    item = acquire(actor, contract, first, reference_date=date(2000, 1, 1), state="COMPLETED")
+    item = acquire(actor, contract, first, reference_date=date(2000, 1, 1))
+    operate(actor, item, "CLOSED")
     contract.active = False
     contract.status = "CLOSED"
     contract.save()
     second = publish_rows(actor, catalog, [row(group="02")])
     assert not item.compatibilities.filter(version=second).exists()
-    service.save_item(actor, item, {"state": "ACTIVE"})
+    operate(actor, item, "OPEN", date(2022, 1, 2))
+    service.reconcile_item(item.pk)
     assert item.compatibilities.get(version=second).result == "AUTOMATIC"
 
 

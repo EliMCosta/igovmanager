@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import models
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,7 +15,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability
+from core.permissions import has_action_capability, scope_queryset
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.services import planning_value as services
@@ -32,6 +33,7 @@ FIELD_LABELS = {
     "process": gettext_lazy("Process"),
     "processes": gettext_lazy("Processes"),
     "services": gettext_lazy("Services"),
+    "capabilities": gettext_lazy("Enabling capabilities"),
     "state": gettext_lazy("Status"),
     "demand": gettext_lazy("Need"),
     "approach": gettext_lazy("Approach"),
@@ -135,6 +137,15 @@ def edit(request, kind, pk=None):
             raise Http404 from exc
         instance.demand = demand
         initial["demand"] = demand.pk
+    if kind == "lots" and not pk:
+        try:
+            procurement = get_object_or_404(
+                services.visible(request.user, m.PlanningProcurement), pk=request.GET.get("procurement")
+            )
+        except ValidationError as exc:
+            raise Http404 from exc
+        instance.procurement = procurement
+        initial.update(procurement=procurement.pk, number=procurement.lots.count() + 1)
     form = form_class(request.POST or None, instance=instance, initial=initial)
     if kind == "needs" and not pk:
         form.instance.requester = request.user
@@ -143,8 +154,10 @@ def edit(request, kind, pk=None):
         if name in FIELD_LABELS:
             field.label = FIELD_LABELS[name]
         if hasattr(field, "queryset"):
-            field.queryset = services.related(request.user, field.queryset.model)
             model_field = model._meta.get_field(name)
+            field.queryset = services.related(request.user, field.queryset.model).complex_filter(
+                model_field.get_limit_choices_to()
+            )
             previous_id = (
                 getattr(instance, model_field.attname, None) if not model_field.many_to_many else None
             )
@@ -171,8 +184,9 @@ def edit(request, kind, pk=None):
             processes=[process_context.pk], unit=process_context.unit_id, owner=request.user.pk
         )
         form.fields["processes"].disabled = True
-    if "demand" in form.fields:
-        form.fields["demand"].disabled = True
+    for parent in ("demand", "procurement"):
+        if parent in form.fields:
+            form.fields[parent].disabled = True
     if pk and "unit" in form.fields:
         form.fields["unit"].disabled = True
     if request.method == "POST" and form.is_valid():
@@ -185,6 +199,8 @@ def edit(request, kind, pk=None):
             return redirect(
                 url("needs", record.demand_id)
                 if kind in {"options", "procurements"}
+                else url("procurements", record.procurement_id)
+                if kind == "lots"
                 else url(kind, record.pk)
             )
     return render(
@@ -233,7 +249,12 @@ def detail(request, kind, pk):
             value = _("Restricted")
         elif field.choices:
             value = getattr(record, "get_" + field.name + "_display")()
-        if kind == "needs" and field.name == "triage" and record.triage == "PENDING" and record.state == "PLANNED":
+        if (
+            kind == "needs"
+            and field.name == "triage"
+            and record.triage == "PENDING"
+            and record.state == "PLANNED"
+        ):
             value = _("Triage not recorded")
         if value is not None and value != "":
             fields.append(
@@ -247,10 +268,36 @@ def detail(request, kind, pk):
         context["allocations"] = record.allocations.filter(
             assessment__in=planning_assurance.visible_assessments(request.user)
         ).select_related("action", "assessment")
+        context["lots"] = list(record.lots.select_related("contract"))
+        # Planning access does not grant access to the awarded contracts.
+        contracts = set(
+            services.related(request.user, m.Contract)
+            .filter(pk__in=[lot.contract_id for lot in context["lots"] if lot.contract_id])
+            .values_list("pk", flat=True)
+        )
+        for lot in context["lots"]:
+            lot.visible_contract = lot.contract if lot.contract_id in contracts else None
+        context["can_edit"] = editable and record.state not in {"CONTRACTED", "CANCELLED"}
+        context["can_organize_lots"] = editable and record.state in {"PLANNED", "PREPARATION"}
+        states = {lot.state for lot in context["lots"]}
+        context["lots_unawarded"] = (
+            record.state == "SELECTION" and states and not states & {"OPEN", "AWARDED"}
+        )
+    if kind == "lots":
+        procurement_state = record.procurement.state
+        context["can_edit"] = (
+            editable and record.state == "OPEN" and procurement_state in {"PLANNED", "PREPARATION"}
+        )
+        context["can_award"] = editable and record.state == "OPEN" and procurement_state == "SELECTION"
+        context["can_close"] = (
+            editable and record.state == "OPEN" and procurement_state not in {"CONTRACTED", "CANCELLED"}
+        )
     if kind == "needs":
         context.update(
             options=record.options.all(),
-            procurements=record.procurements.all(),
+            procurements=m.PlanningProcurement.objects.filter(
+                Q(demand=record) | Q(participating_demands=record)
+            ).distinct(),
             trace=services.traceability(request.user, record),
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,
@@ -292,6 +339,7 @@ def detail(request, kind, pk):
         context["demands"] = services.visible_demands(request.user).filter(value_stream=record)
         context["stream_processes"] = services.related(request.user, m.ITProcess).filter(value_streams=record)
         context["stream_services"] = services.related(request.user, m.Service).filter(value_streams=record)
+        context["stream_capabilities"] = record.capabilities.all()
     return render(request, "management/planning_value_detail.html", context)
 
 
@@ -385,6 +433,48 @@ def command(request, pk, operation):
         request,
         "management/form.html",
         {"title": titles[operation], "form": form, "cancel_url": url("needs", demand.pk)},
+    )
+
+
+@login_required
+def lot_command(request, pk, operation):
+    lot = get_object_or_404(services.visible(request.user, m.ProcurementLot), pk=pk)
+    services.require(request.user, lot)
+    if operation == "award":
+        title = _("Award the lot")
+        fields = {
+            "contract": forms.ModelChoiceField(
+                label=_("Contract"),
+                queryset=scope_queryset(
+                    m.Contract.objects.filter(active=True).exclude(status="CLOSED"),
+                    request.user,
+                    capability=CapabilityCode.CONTRACTS_MANAGE,
+                ),
+            ),
+            "awarded_on": forms.DateField(
+                label=_("Award date"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+            ),
+        }
+    elif operation == "close":
+        title = _("Conclude the lot without an award")
+        fields = {"state": forms.ChoiceField(label=_("Outcome"), choices=m.ProcurementLot.State.choices[2:])}
+    else:
+        raise Http404
+    fields["reason"] = forms.CharField(label=_("Rationale"), widget=forms.Textarea)
+    form = type("LotCommandForm", (CommandForm,), fields)(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            if operation == "award":
+                services.award_lot(request.user, lot, **form.cleaned_data)
+            else:
+                services.close_lot(request.user, lot, **form.cleaned_data)
+        except ValidationError as exc:
+            form.add_error(None, "; ".join(exc.messages))
+        else:
+            messages.success(request, _("Decision recorded."))
+            return redirect(url("procurements", lot.procurement_id))
+    return render(
+        request, "management/form.html", {"title": title, "form": form, "cancel_url": url("lots", lot.pk)}
     )
 
 

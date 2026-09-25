@@ -33,7 +33,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_submit" name="Consolidate monitoring period">
-      <bpmn:documentation>Validate required monitoring evidence and submit the period to an eligible body recorder.</bpmn:documentation>
+      <bpmn:documentation>Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

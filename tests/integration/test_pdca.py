@@ -941,6 +941,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
             status="ACTIVE",
             progress_percent=25,
             narrative="Objetivo em andamento",
+            deviation_reason="Resultados-chave ainda sem apuração no período",
             updated_by=manager,
         )
     update = m.PlanningActionUpdate.objects.create(

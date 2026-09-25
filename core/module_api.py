@@ -28,6 +28,7 @@ API_MODULES = {
             "ValueStreamValueViewSet",
             "PlanningSolutionOptionValueViewSet",
             "PlanningProcurementValueViewSet",
+            "LotViewSet",
         )
     },
     "governance.service_management_api.ConfigurationObservationViewSet": ("service-management",),

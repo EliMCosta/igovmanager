@@ -157,6 +157,11 @@ urlpatterns = [
         name="planning-value-command",
     ),
     path(
+        "management/planning/lots/<uuid:pk>/<str:operation>/",
+        planning_value_views.lot_command,
+        name="planning-lot-command",
+    ),
+    path(
         "management/planning/referrals/<str:kind>/<uuid:pk>/",
         planning_value_views.refer,
         name="planning-value-refer",

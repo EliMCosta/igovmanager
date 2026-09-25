@@ -22,6 +22,13 @@ class ValueStream(ValidatedRecord):
     description = models.TextField(gettext_lazy("Activities and handoffs"))
     processes = models.ManyToManyField("governance.ITProcess", blank=True, related_name="value_streams")
     services = models.ManyToManyField("governance.Service", blank=True, related_name="value_streams")
+    capabilities = models.ManyToManyField(
+        "governance.ReferenceValue",
+        blank=True,
+        limit_choices_to={"kind": "BUSINESS_CAPABILITY"},
+        related_name="value_streams",
+        verbose_name=gettext_lazy("Enabling capabilities"),
+    )
 
     class Meta:
         ordering = ["title", "pk"]
@@ -290,7 +297,13 @@ class PlanningProcurement(ValidatedRecord):
     etp_url = models.URLField(gettext_lazy("Business case or feasibility study"), blank=True)
     tr_url = models.URLField(gettext_lazy("Terms of reference or statement of work"), blank=True)
     external_url = models.URLField(gettext_lazy("Authoritative procurement record"))
-    contract = models.ForeignKey("governance.Contract", on_delete=models.PROTECT, null=True, blank=True)
+    price_registration = models.BooleanField(gettext_lazy("Price registration system"), default=False)
+    participating_demands = models.ManyToManyField(
+        PlanningDemand,
+        blank=True,
+        related_name="participating_procurements",
+        verbose_name=gettext_lazy("Participating needs"),
+    )
     state = models.CharField(
         max_length=16,
         default="PLANNED",
@@ -314,6 +327,10 @@ class PlanningProcurement(ValidatedRecord):
     def __str__(self):
         return self.title
 
+    def demand_ids(self):
+        """The lead need plus every need consolidated into this procurement."""
+        return {self.demand_id, *self.participating_demands.values_list("pk", flat=True)}
+
     def clean(self):
         if not self.demand_id:
             return
@@ -324,10 +341,84 @@ class PlanningProcurement(ValidatedRecord):
                 raise ValidationError(
                     _("Record the business case and terms of reference before supplier selection.")
                 )
-        if self.state == "CONTRACTED" and not self.contract_id:
-            raise ValidationError(_("Link the resulting contract."))
+        lots = set(ProcurementLot.objects.filter(procurement_id=self.pk).values_list("state", flat=True))
+        if self.state == "SELECTION" and not lots:
+            raise ValidationError(_("Register at least one lot before supplier selection."))
+        if self.state == "CONTRACTED" and ("OPEN" in lots or "AWARDED" not in lots):
+            raise ValidationError(_("Conclude every lot and award at least one before contracting."))
+        if self.state == "CANCELLED" and "AWARDED" in lots:
+            raise ValidationError(_("A procurement with an awarded lot cannot be cancelled."))
         if not self._state.adding and type(self).objects.get(pk=self.pk).demand_id != self.demand_id:
             raise ValidationError(_("The parent need is immutable."))
+
+
+class ProcurementLot(ValidatedRecord):
+    class State(models.TextChoices):
+        OPEN = "OPEN", gettext_lazy("Open")
+        AWARDED = "AWARDED", gettext_lazy("Awarded")
+        FAILED = "FAILED", gettext_lazy("No acceptable bid")
+        DESERTED = "DESERTED", gettext_lazy("No bids received")
+        CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
+
+    procurement = models.ForeignKey(
+        PlanningProcurement,
+        on_delete=models.PROTECT,
+        related_name="lots",
+        verbose_name=gettext_lazy("Procurement"),
+    )
+    number = models.PositiveSmallIntegerField(gettext_lazy("Lot number"), validators=[MinValueValidator(1)])
+    title = models.CharField(gettext_lazy("Lot"), max_length=220)
+    requirements = models.TextField(gettext_lazy("Lot requirements"), blank=True)
+    award_criterion = models.CharField(
+        gettext_lazy("Award criterion"),
+        max_length=24,
+        default="LOWEST_PRICE",
+        choices=[
+            ("LOWEST_PRICE", gettext_lazy("Lowest price")),
+            ("HIGHEST_DISCOUNT", gettext_lazy("Highest discount")),
+            ("BEST_TECHNIQUE", gettext_lazy("Best technique")),
+            ("TECHNIQUE_AND_PRICE", gettext_lazy("Technique and price")),
+        ],
+    )
+    small_business_treatment = models.CharField(
+        gettext_lazy("Small business treatment"),
+        max_length=16,
+        default="NONE",
+        choices=[
+            ("NONE", gettext_lazy("No differentiated treatment")),
+            ("EXCLUSIVE", gettext_lazy("Exclusive participation")),
+            ("RESERVED_QUOTA", gettext_lazy("Reserved quota")),
+        ],
+    )
+    state = models.CharField(max_length=12, choices=State.choices, default=State.OPEN, editable=False)
+    contract = models.ForeignKey(
+        "governance.Contract",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="procurement_lots",
+        verbose_name=gettext_lazy("Contract"),
+    )
+    awarded_on = models.DateField(gettext_lazy("Award date"), null=True, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["procurement", "number"]
+        constraints = [
+            models.UniqueConstraint(fields=["procurement", "number"], name="procurement_lot_number")
+        ]
+
+    def __str__(self):
+        return f"{self.number} · {self.title}"
+
+    def clean(self):
+        if (self.state == self.State.AWARDED) != bool(self.contract_id):
+            raise ValidationError(_("An awarded lot must name its contract."))
+        if (
+            not self._state.adding
+            and type(self).objects.get(pk=self.pk).procurement_id != self.procurement_id
+        ):
+            raise ValidationError(_("The parent procurement is immutable."))
 
 
 class PlanningResourceEnvelope(ICTPlanRevisionContent):

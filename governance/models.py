@@ -524,6 +524,13 @@ class ITProcess(TimeStampedUUIDModel):
     next_review = models.DateField(verbose_name=gettext_lazy("Next revision"))
     rto_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RTO (hours)"))
     rpo_hours = models.PositiveIntegerField(null=True, blank=True, verbose_name=gettext_lazy("RPO (hours)"))
+    # Governance, not dependency: kept out of the topology so impact analysis ignores it.
+    managed_services = models.ManyToManyField(
+        "governance.Service",
+        blank=True,
+        related_name="managing_processes",
+        verbose_name=gettext_lazy("Managed services"),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("IT process")
@@ -1006,7 +1013,13 @@ class Contract(TimeStampedUUIDModel):
             default=None,
         )
         self.current_end_date = latest_dated.end_date if latest_dated else None
-        self.save(update_fields=["current_value", "current_end_date", "updated_at"])
+        # A contract resulting from procurement lots follows its signature: awaiting it, then executing.
+        if self.phase != ContractPhase.CLOSED and self.procurement_lots.exists():
+            signed = any(
+                item.instrument_type == InstrumentType.ORIGINAL and item.signed_at for item in instruments
+            )
+            self.phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
+        self.save(update_fields=["current_value", "current_end_date", "phase", "updated_at"])
 
     def __str__(self) -> str:
         return f"{self.display_number} — {self.supplier.legal_name}"
@@ -8013,6 +8026,7 @@ from governance.pdca_models import (  # noqa: E402, F401
 )
 
 from .acquisition_models import (  # noqa: E402, F401
+    AcquisitionAcceptance,
     AcquisitionCatalog,
     AcquisitionCatalogItem,
     AcquisitionCatalogVersion,
@@ -8022,6 +8036,7 @@ from .acquisition_models import (  # noqa: E402, F401
     AcquisitionContractCeiling,
     AcquisitionImportProfile,
     AcquisitionItem,
+    AcquisitionItemSource,
     AcquisitionOperation,
     AcquisitionSupplyTerms,
 )
@@ -8049,6 +8064,7 @@ from .planning_value_models import (  # noqa: E402, F401
     PlanningResultReview,
     PlanningSolutionOption,
     PlanningStrategicReference,
+    ProcurementLot,
     ValueStream,
 )
 from .publication_models import (  # noqa: E402, F401

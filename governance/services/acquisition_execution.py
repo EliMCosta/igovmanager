@@ -2,10 +2,11 @@
 
 from datetime import date
 from decimal import Decimal
+from uuid import NAMESPACE_URL, uuid5
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Exists, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -13,9 +14,11 @@ from django.utils.translation import gettext as _
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from governance.acquisition_models import (
+    AcquisitionAcceptance,
     AcquisitionConsumption,
     AcquisitionContractCeiling,
     AcquisitionItem,
+    AcquisitionItemSource,
     AcquisitionOperation,
     AcquisitionSupplyTerms,
 )
@@ -28,11 +31,16 @@ CAPABILITIES = {
     "consume": "management.acquisition-consumption.create",
     "reverse": "management.acquisition-reversals.create",
     "operate": "management.acquisition-operations.update",
+    "accept": "management.acquisition-consumption.approve",
 }
+ACCEPTANCE_KEYS = uuid5(NAMESPACE_URL, "govtic:acquisition-acceptance")
 
 
 def authorize(actor, item, operation):
     item = catalog.scoped_items(actor).get(pk=item.pk)
+    if item.lot_id:
+        # Lot items are executed through the contract items created on award.
+        raise PermissionDenied
     if item.contract_id:
         parent = catalog.parent_for(actor, "contract", item.contract_id, write=True)
         unit_id = str(parent.unit_id)
@@ -215,7 +223,11 @@ def contract_ceiling(actor, item, values):
 
 @transaction.atomic
 def consume(actor, item, values):
+    values = dict(values)
+    also_accept = values.pop("accept", False)
     item = authorize(actor, item, "consume")
+    if also_accept:
+        authorize(actor, item, "accept")
     if not item.contract_id:
         raise ValidationError(_("Consumption requires a contractual item."))
     contract = Contract.objects.select_for_update().get(pk=item.contract_id)
@@ -236,7 +248,39 @@ def consume(actor, item, values):
     save_record(receipt)
     validate_ledger(contract)
     record_transition(receipt, actor, "ACQUISITION_RECEIPT")
+    if also_accept:
+        accept(
+            actor,
+            item,
+            receipt,
+            {
+                "request_key": uuid5(ACCEPTANCE_KEYS, str(receipt.pk)),
+                "effective_on": receipt.effective_on,
+                "reason": receipt.reason,
+                "evidence": receipt.evidence,
+            },
+        )
     return receipt
+
+
+@transaction.atomic
+def accept(actor, item, receipt, values):
+    item = authorize(actor, item, "accept")
+    Contract.objects.select_for_update().get(pk=item.contract_id)
+    values = {**values, "receipt": receipt}
+    previous = _idempotent(AcquisitionAcceptance, values, actor)
+    if previous:
+        return previous
+    if receipt.item_id != item.pk or receipt.reversal_of_id or hasattr(receipt, "reversal"):
+        raise ValidationError(_("Only a standing receipt of this item can be accepted."))
+    if AcquisitionAcceptance.objects.filter(receipt=receipt).exists():
+        raise ValidationError(_("This receipt was already accepted."))
+    if values["effective_on"] > timezone.localdate():
+        raise ValidationError(_("A receipt or acceptance cannot be in the future."))
+    acceptance = AcquisitionAcceptance(**values, created_by=actor)
+    save_record(acceptance)
+    record_transition(acceptance, actor, "ACQUISITION_ACCEPTANCE")
+    return acceptance
 
 
 @transaction.atomic
@@ -298,9 +342,16 @@ def portfolio(queryset, view="", history=False, *, scope=None):
     )
     formal = AcquisitionSupplyTerms.objects.filter(item_id=OuterRef("pk"), effective_on__lte=today)
     coverage = AcquisitionSupplyTerms.objects.filter(
-        Q(item__planned_item_id=OuterRef("pk")) | Q(item__planned_item__source_item_id=OuterRef("pk")),
+        Q(item__planned_item_id=OuterRef("pk"))
+        | Q(item__planned_item__source_item_id=OuterRef("pk"))
+        | Q(item__planned_item__sources__source_id=OuterRef("pk"))
+        | Q(item__planned_item__sources__source__source_item_id=OuterRef("pk")),
         effective_on__lte=today,
         item__in=scope,
+    )
+    # An open lot is still under supplier selection (cancellation closes it, contracting requires none).
+    procuring = AcquisitionItemSource.objects.filter(
+        Q(source_id=OuterRef("pk")) | Q(source__source_item_id=OuterRef("pk")), item__lot__state="OPEN"
     )
     approved = AcquisitionItem.objects.filter(
         pk__in=scope, source_item_id=OuterRef("pk"), action__plan_revision__state="APPROVED"
@@ -308,12 +359,26 @@ def portfolio(queryset, view="", history=False, *, scope=None):
     receipts = AcquisitionConsumption.objects.filter(
         item_id=OuterRef("pk"), reversal_of__isnull=True, reversal__isnull=True
     )
+    accepted = (
+        receipts.filter(acceptance__isnull=False)
+        .values("item_id")
+        .annotate(total=Sum("quantity"))
+        .values("total")
+    )
+    current = AcquisitionSupplyTerms.objects.filter(item_id=OuterRef("pk"), effective_on__lte=today).order_by(
+        "-effective_on", "-created_at", "-pk"
+    )
     queryset = queryset.annotate(
         operational_status=Coalesce(Subquery(latest.values("status")[:1]), Value("OPEN")),
         formalized=Exists(formal),
         covered=Exists(coverage),
+        procuring=Exists(procuring),
         included_in_approved_plan=Exists(approved),
         consumed=Exists(receipts),
+        accepted_quantity=Subquery(accepted[:1]),
+        # ponytail: receipts take the unit of the terms in force, so a unit change between terms is not converted.
+        # Only a DEFINED maximum carries a value.
+        supply_maximum=Subquery(current.values("maximum_quantity")[:1]),
     )
     if not history:
         queryset = queryset.exclude(action__plan_revision__state="SUPERSEDED")
@@ -323,8 +388,11 @@ def portfolio(queryset, view="", history=False, *, scope=None):
         )
         & Q(covered=False, included_in_approved_plan=False),
         "planned": Q(action__plan_revision__state="APPROVED"),
+        "procuring": Q(lot__state="OPEN") | Q(procuring=True),
         "contracted": Q(formalized=True),
         "consumed": Q(consumed=True),
+        "accepted": Q(accepted_quantity__isnull=False),
+        "supplied": Q(supply_maximum__isnull=False, accepted_quantity__gte=F("supply_maximum")),
         "suspended": Q(operational_status="SUSPENDED") | Q(contract__status="SUSPENDED"),
         "cancelled": Q(operational_status="CANCELLED"),
         "closed": Q(operational_status="CLOSED") | Q(contract__status="CLOSED"),
@@ -339,6 +407,7 @@ def summary(item):
     term = at(item.supply_terms.select_related("instrument"), day) if item.contract_id else None
     rows = item.consumptions.filter(reversal_of__isnull=True, reversal__isnull=True)
     quantity = rows.aggregate(total=Sum("quantity"))["total"] or Decimal(0)
+    accepted = rows.filter(acceptance__isnull=False).aggregate(total=Sum("quantity"))["total"] or Decimal(0)
     amounts = {
         row["currency"]: row["total"]
         for row in rows.filter(amount__isnull=False).values("currency").annotate(total=Sum("amount"))
@@ -357,6 +426,8 @@ def summary(item):
         "formalized": bool(term),
         "unit": bounds.unit,
         "quantity": str(quantity),
+        "accepted_quantity": str(accepted),
+        "pending_acceptance": str(quantity - accepted),
         "amounts": {k: f"{v:.4f}" for k, v in amounts.items()},
         "available_quantity": str(bounds.maximum_quantity - quantity)
         if term and bounds.maximum_quantity is not None
@@ -380,12 +451,15 @@ def totals(queryset):
     from django.db.models import Count, Sum
 
     result = []
-    plans = queryset.filter(contract__isnull=True).exclude(action__plan_revision__state="SUPERSEDED")
+    plans = queryset.filter(contract__isnull=True, lot__isnull=True).exclude(
+        action__plan_revision__state="SUPERSEDED"
+    )
     # Once a need has been copied, its estimates are represented by its action.
     plans = plans.exclude(need__isnull=False, derived_items__in=queryset.filter(action__isnull=False))
     for stage, rows in (
         (_("In planning"), plans.exclude(action__plan_revision__state="APPROVED")),
         (_("Planned"), plans.filter(action__plan_revision__state="APPROVED")),
+        (_("In procurement"), queryset.filter(lot__state="OPEN")),
     ):
         for group in (
             rows.values("unit", "currency")
@@ -430,18 +504,25 @@ def coverage(actor, item):
     while current.predecessor_id and current.predecessor_id not in lineage:
         lineage.add(current.predecessor_id)
         current = current.predecessor
-    source_filter = (
-        Q(planned_item__source_item_id__in=lineage) if item.need_id else Q(planned_item_id__in=lineage)
+    source = "source_item_id__in" if item.need_id else "id__in"
+    consolidated = Q(**{"planned_item__sources__source__" + source: lineage})
+    children = (
+        catalog.scoped_items(actor)
+        .filter(Q(**{"planned_item__" + source: lineage}) | consolidated)
+        .distinct()
     )
-    children = catalog.scoped_items(actor).filter(source_filter)
     latest = AcquisitionSupplyTerms.objects.filter(
         item_id=OuterRef("item_id"), effective_on__lte=timezone.localdate()
     ).order_by("-effective_on", "-created_at", "-pk")
     terms = AcquisitionSupplyTerms.objects.filter(item__in=children, pk=Subquery(latest.values("pk")[:1]))
-    known = terms.filter(unit=item.unit, maximum_state="DEFINED").aggregate(quantity=Sum("maximum_quantity"))[
-        "quantity"
-    ]
-    incomplete = terms.exclude(unit=item.unit, maximum_state="DEFINED").exists()
+    # A lot item sums several planned items, so its contracted maximum is not this item's share.
+    direct = terms.exclude(item__in=children.filter(consolidated))
+    known = direct.filter(unit=item.unit, maximum_state="DEFINED").aggregate(
+        quantity=Sum("maximum_quantity")
+    )["quantity"]
+    incomplete = (
+        direct.exclude(unit=item.unit, maximum_state="DEFINED").exists() or direct.count() < terms.count()
+    )
     return {
         "count": terms.count(),
         "maximum": str(known) if known is not None else None,

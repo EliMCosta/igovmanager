@@ -1011,6 +1011,7 @@
       ],
       "rules": [
         "Writing a relationship requires authority over both endpoints, including cross-unit relationships.",
+        "Services an IT process manages are recorded on the process, not as edges, so they never enter dependency or impact analysis.",
         "Catalog maintenance is not an approval workflow. Validation errors leave the invalid relationship unsaved."
       ],
       "measures": [
@@ -8308,10 +8309,10 @@
         {
           "id": "record",
           "type": "userTask",
-          "name": "Record consumption or operation",
+          "name": "Record receipt, acceptance or operation",
           "actor": "Acquisition manager",
           "tasks": [
-            "Record the dated consumption or operational event and its evidence."
+            "Record the dated provisional receipt, its definitive acceptance or the operational event, with evidence."
           ]
         },
         {
@@ -8391,6 +8392,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ],
       "destinations": [
@@ -8446,6 +8448,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8467,6 +8470,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8488,6 +8492,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8509,19 +8514,20 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
     {
       "key": "acquisition-execution-record",
       "code": "GOVTIC-4.1.2.3",
-      "name": "Record consumption or operation",
+      "name": "Record receipt, acceptance or operation",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "acquisition-execution",
       "operational_category": "MANAGEMENT",
-      "description": "Record the dated consumption or operational event and its evidence.",
-      "purpose": "Record consumption or operation",
+      "description": "Record the dated provisional receipt, its definitive acceptance or the operational event, with evidence.",
+      "purpose": "Record receipt, acceptance or operation",
       "inputs": "Acquisition item, supply terms, contract limit and transaction evidence.",
       "outputs": "Traceable acquisition position",
       "actor": "Acquisition manager",
@@ -8530,19 +8536,20 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
     {
       "key": "acquisition-execution-record-1",
       "code": "GOVTIC-4.1.2.3.1",
-      "name": "Record the dated consumption or operational event and its evidence.",
+      "name": "Record the dated provisional receipt, its definitive acceptance or the operational event, with evidence.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "acquisition-execution-record",
       "operational_category": "MANAGEMENT",
-      "description": "Record the dated consumption or operational event and its evidence.",
-      "purpose": "Record consumption or operation",
+      "description": "Record the dated provisional receipt, its definitive acceptance or the operational event, with evidence.",
+      "purpose": "Record receipt, acceptance or operation",
       "inputs": "Acquisition item, supply terms, contract limit and transaction evidence.",
       "outputs": "Traceable acquisition position",
       "actor": "Acquisition manager",
@@ -8551,6 +8558,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8572,6 +8580,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8593,6 +8602,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8614,6 +8624,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -8635,6 +8646,7 @@
         "governance/services/acquisition_execution.py#supply_terms",
         "governance/services/acquisition_execution.py#contract_ceiling",
         "governance/services/acquisition_execution.py#consume",
+        "governance/services/acquisition_execution.py#accept",
         "governance/services/acquisition_execution.py#reverse"
       ]
     },
@@ -13578,7 +13590,7 @@
           "name": "Consolidate monitoring period",
           "actor": "Planning manager",
           "tasks": [
-            "Validate required monitoring evidence and submit the period to an eligible body recorder."
+            "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder."
           ]
         },
         {
@@ -13749,7 +13761,7 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "description": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Approved plan, objective/action progress, budget, risks and indicator evidence.",
       "outputs": "Approved period monitoring snapshot",
@@ -13766,12 +13778,12 @@
     {
       "key": "planning-monitoring-submit-1",
       "code": "GOVTIC-6.1.2.2.1",
-      "name": "Validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "name": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "planning-monitoring-submit",
       "operational_category": "MANAGEMENT",
-      "description": "Validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "description": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Approved plan, objective/action progress, budget, risks and indicator evidence.",
       "outputs": "Approved period monitoring snapshot",
@@ -16139,7 +16151,7 @@
           "name": "Validate staged import",
           "actor": "Worker",
           "tasks": [
-            "Parse the file and produce validation results without committing the domain import."
+            "Parse the file and produce validation results without committing the domain import; a missing contract number, year or unit is flagged as pending rather than rejected."
           ]
         },
         {
@@ -16351,7 +16363,7 @@
       "level_label": "Activity",
       "parent": "imports-exports",
       "operational_category": "OPERATION",
-      "description": "Parse the file and produce validation results without committing the domain import.",
+      "description": "Parse the file and produce validation results without committing the domain import; a missing contract number, year or unit is flagged as pending rather than rejected.",
       "purpose": "Validate staged import",
       "inputs": "Source file and import profile, or export scope and format.",
       "outputs": "Applied import or downloadable export",
@@ -16366,12 +16378,12 @@
     {
       "key": "imports-exports-validate-1",
       "code": "GOVTIC-7.3.1.2.1",
-      "name": "Parse the file and produce validation results without committing the domain import.",
+      "name": "Parse the file and produce validation results without committing the domain import; a missing contract number, year or unit is flagged as pending rather than rejected.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "imports-exports-validate",
       "operational_category": "OPERATION",
-      "description": "Parse the file and produce validation results without committing the domain import.",
+      "description": "Parse the file and produce validation results without committing the domain import; a missing contract number, year or unit is flagged as pending rather than rejected.",
       "purpose": "Validate staged import",
       "inputs": "Source file and import profile, or export scope and format.",
       "outputs": "Applied import or downloadable export",
@@ -17717,7 +17729,7 @@
           "name": "Record final cycle evaluation",
           "actor": "Project manager",
           "tasks": [
-            "Close the active cycle with a justified final assessment, preserving progress and measurement coverage."
+            "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage."
           ]
         },
         {
@@ -17965,7 +17977,7 @@
       "level_label": "Activity",
       "parent": "project-objectives",
       "operational_category": "OPERATION",
-      "description": "Close the active cycle with a justified final assessment, preserving progress and measurement coverage.",
+      "description": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
       "purpose": "Record final cycle evaluation",
       "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
       "outputs": "Closed cycle assessment or linked future objective",
@@ -17980,12 +17992,12 @@
     {
       "key": "project-objectives-close-1",
       "code": "GOVTIC-3.1.5.4.1",
-      "name": "Close the active cycle with a justified final assessment, preserving progress and measurement coverage.",
+      "name": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "project-objectives-close",
       "operational_category": "OPERATION",
-      "description": "Close the active cycle with a justified final assessment, preserving progress and measurement coverage.",
+      "description": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
       "purpose": "Record final cycle evaluation",
       "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
       "outputs": "Closed cycle assessment or linked future objective",

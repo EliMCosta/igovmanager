@@ -199,6 +199,8 @@ PROTECTED_ROLE_DEFINITIONS = {
         {
             CapabilityCode.ACQUISITION_CONDITIONS,
             CapabilityCode.ACQUISITION_CONSUMPTION,
+            # Definitive acceptance; the combined receipt/acceptance was theirs before the split.
+            "management.acquisition-consumption.approve",
             CapabilityCode.ACQUISITION_REVERSALS,
             CapabilityCode.ACQUISITION_OPERATIONS,
             CapabilityCode.ACQUISITION_CATALOG_READ,

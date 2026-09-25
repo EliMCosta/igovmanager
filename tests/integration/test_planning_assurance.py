@@ -8,6 +8,7 @@ from governance.services import planning_assurance as assurance
 from governance.services import planning_value as value
 from tests.support.compliance import catalog_factory as _catalog_factory
 from tests.support.planning import _decision as _decision
+from tests.support.planning_value import demand as demand
 from tests.support.planning_value import option as option
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -288,7 +289,71 @@ def procurement(case, assessment, *, amount=60000, scope="Approved implementatio
             "scope": scope,
         },
     )
+    lot(actor, record)
     return record
+
+
+def lot(actor, record, number=1):
+    return value.save_record(
+        actor, m.ProcurementLot(), {"procurement": record, "number": number, "title": f"Lot {number}"}
+    )
+
+
+def test_lots_gate_selection_and_follow_cancellation(planning_case, client, user_factory):
+    manager = planning_case[0]
+    _, assessment, *_ = investment(planning_case)
+    record = procurement(planning_case, assessment)
+    record.lots.all().delete()
+    with pytest.raises(ValidationError, match="at least one lot"):
+        value.save_record(manager, record, {"state": "SELECTION"})
+    first, second = lot(manager, record), lot(manager, record, 2)
+    client.force_login(manager)
+    listed = client.get("/api/v1/management/planning/value/lots/")
+    assert listed.status_code == 200 and listed.json()["count"] == 2
+    client.force_login(user_factory(role=None))
+    assert client.get("/api/v1/management/planning/value/lots/").json()["count"] == 0
+    value.save_record(manager, record, {"state": "SELECTION"})
+    with pytest.raises(ValidationError, match="before supplier selection"):
+        value.save_record(manager, first, {"title": "Changed after publication"})
+    m.ProcurementLot.objects.filter(pk=second.pk).update(state="DESERTED")
+    value.save_record(manager, record, {"state": "CANCELLED"})
+    assert dict(record.lots.values_list("number", "state")) == {1: "CANCELLED", 2: "DESERTED"}
+
+
+def test_consolidated_procurement_requires_each_participating_need(planning_case):
+    manager, _, _, _, need, _, action = planning_case
+    _, assessment, *_ = investment(planning_case)
+    other = demand(manager, need.unit, title="Shared equipment")
+    lead = value.save_record(
+        manager,
+        m.PlanningProcurement(),
+        {
+            "demand": other,
+            "title": "Consolidated procurement",
+            "fiscal_year": action.planned_start.year,
+            "pca_reference": "PCA-SHARED",
+            "dfd_url": "https://example.org/dfd",
+            "external_url": "https://example.org/procurement",
+        },
+    )
+    allocation = {
+        "procurement": lead,
+        "assessment": assessment,
+        "action": action,
+        "fiscal_year": lead.fiscal_year,
+        "amount": 1000,
+        "scope": "Approved implementation",
+    }
+    with pytest.raises(ValidationError, match="must cover the procurement need"):
+        assurance.save_allocation(manager, m.PlanningProcurementAllocation(), dict(allocation))
+    value.save_record(manager, lead, {"participating_demands": [need.inventory_item]})
+    assurance.save_allocation(manager, m.PlanningProcurementAllocation(), dict(allocation))
+    assert "Every participating need requires an authorized allocation." in assurance.procurement_issues(lead)
+    assert need.inventory_item.participating_procurements.get() == lead
+    single = procurement(planning_case, assessment)
+    value.save_record(manager, single, {"state": "SELECTION"})
+    with pytest.raises(ValidationError, match="before supplier selection"):
+        value.save_record(manager, single, {"participating_demands": [other]})
 
 
 def test_split_procurements_share_one_annual_limit(planning_case):

@@ -8,6 +8,8 @@ from rest_framework import decorators, mixins, permissions, response, serializer
 
 from governance.acquisition_models import (
     BOUND_FIELDS,
+    QUALIFICATION_FIELDS,
+    AcquisitionAcceptance,
     AcquisitionCatalog,
     AcquisitionCatalogItem,
     AcquisitionCatalogVersion,
@@ -273,13 +275,20 @@ class ClassificationViewSet(ReadViewSet):
         )
 
 
+class AcquisitionItemSourceSerializer(serializers.Serializer):
+    source = serializers.UUIDField()
+    quantity = serializers.DecimalField(max_digits=24, decimal_places=6)
+
+
 class AcquisitionItemSerializer(serializers.ModelSerializer):
     need = serializers.UUIDField(required=False, allow_null=True)
     source_item = serializers.UUIDField(required=False, allow_null=True)
     execution = serializers.SerializerMethodField()
     contract = serializers.UUIDField(required=False, allow_null=True)
     action = serializers.UUIDField(required=False, allow_null=True)
+    lot = serializers.UUIDField(required=False, allow_null=True)
     planned_item = serializers.UUIDField(required=False, allow_null=True)
+    sources = AcquisitionItemSourceSerializer(many=True, required=False)
     current_classification = serializers.SerializerMethodField()
     original_classification = AcquisitionCatalogItemSerializer(source="original_item", read_only=True)
 
@@ -289,20 +298,22 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
             "id",
             "contract",
             "action",
+            "lot",
             "planned_item",
             "need",
             "source_item",
+            "sources",
             "execution",
             *BOUND_FIELDS,
             "predecessor",
             "original_item",
             "description",
             "reference_date",
-            "state",
+            *QUALIFICATION_FIELDS,
             "original_classification",
             "current_classification",
         ]
-        read_only_fields = ["predecessor", "state"]
+        read_only_fields = ["predecessor"]
 
     def get_execution(self, instance) -> dict:
         return {
@@ -322,9 +333,14 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         # UUID command fields read their IDs, without serializing scoped parent objects.
         data = super().to_representation(instance)
-        for name in ("contract", "action", "need", "source_item", "planned_item"):
+        for name in ("contract", "action", "lot", "need", "source_item", "planned_item"):
             value = getattr(instance, name + "_id")
             data[name] = str(value) if value else None
+        visible = service.scoped_items(self.context["request"].user)
+        data["sources"] = [
+            {"source": str(row.source_id), "quantity": str(row.quantity)}
+            for row in instance.sources.filter(source__in=visible)
+        ]
         if (
             instance.planned_item_id
             and not service.scoped_items(self.context["request"].user)
@@ -350,15 +366,23 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
 
     def validate(self, values):
         actor = self.context["request"].user
-        for name in ("contract", "action", "need"):
+        for name in ("contract", "action", "need", "lot"):
             if values.get(name):
                 values[name] = run(service.parent_for, actor, name, values[name])
+        if "sources" in values:
+            values["sources"] = [
+                (run(service.scoped_items(actor).get, pk=row["source"]), row["quantity"])
+                for row in values["sources"]
+            ]
         if values.get("planned_item"):
             values["planned_item"] = run(service.scoped_items(actor).get, pk=values["planned_item"])
         if values.get("source_item"):
             values["source_item"] = run(service.scoped_items(actor).get, pk=values["source_item"])
-        if self.instance is None and sum(bool(values.get(k)) for k in ("contract", "action", "need")) != 1:
-            raise serializers.ValidationError("Select exactly one need, action or contract.")
+        if (
+            self.instance is None
+            and sum(bool(values.get(k)) for k in ("contract", "action", "need", "lot")) != 1
+        ):
+            raise serializers.ValidationError("Select exactly one need, action, lot or contract.")
         return values
 
     def create(self, values):
@@ -398,9 +422,29 @@ class AcquisitionOperationCommand(serializers.ModelSerializer):
 
 
 class AcquisitionConsumptionCommand(serializers.ModelSerializer):
+    accept = serializers.BooleanField(required=False, default=False)
+
     class Meta:
         model = AcquisitionConsumption
-        fields = ["quantity", "amount", "currency", "evidence", "effective_on", "reason", "request_key"]
+        fields = [
+            "quantity",
+            "amount",
+            "currency",
+            "evidence",
+            "effective_on",
+            "reason",
+            "request_key",
+            "accept",
+        ]
+        extra_kwargs = {"request_key": {"validators": []}}
+
+
+class AcquisitionAcceptanceCommand(serializers.ModelSerializer):
+    receipt = serializers.UUIDField()
+
+    class Meta:
+        model = AcquisitionAcceptance
+        fields = ["receipt", "evidence", "effective_on", "reason", "request_key"]
         extra_kwargs = {"request_key": {"validators": []}}
 
 
@@ -426,7 +470,7 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
                 | Q(original_item__code__icontains=query)
                 | Q(original_item__description__icontains=query)
             )
-        for key in ("contract", "action", "need"):
+        for key in ("contract", "action", "need", "lot"):
             if self.request.query_params.get(key):
                 queryset = queryset.filter(
                     **{key + "_id": serializers.UUIDField().run_validation(self.request.query_params[key])}
@@ -484,6 +528,17 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
     def consumptions(self, request, pk=None):
         return self.command(AcquisitionConsumptionCommand, execution.consume)
 
+    @extend_schema(request=AcquisitionAcceptanceCommand, responses=dict)
+    @decorators.action(detail=True, methods=["post"], url_path="acceptances")
+    def acceptances(self, request, pk=None):
+        item = self.get_object()
+        command = AcquisitionAcceptanceCommand(data=request.data)
+        command.is_valid(raise_exception=True)
+        values = dict(command.validated_data)
+        receipt = get_object_or_404(item.consumptions, pk=values.pop("receipt"))
+        result = run(execution.accept, request.user, item, receipt, values)
+        return response.Response({"id": str(result.pk)}, status=201)
+
     @extend_schema(request=AcquisitionReversalCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="reversals")
     def reversals(self, request, pk=None):
@@ -502,6 +557,7 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
         kind = request.query_params.get("kind", "consumptions")
         sources = {
             "consumptions": item.consumptions,
+            "acceptances": AcquisitionAcceptance.objects.filter(receipt__item=item),
             "operations": item.operations,
             "supply-terms": item.supply_terms,
         }

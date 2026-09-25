@@ -5,6 +5,8 @@ from django.utils.translation import gettext_lazy as _
 
 from governance.acquisition_models import (
     BOUND_FIELDS,
+    QUALIFICATION_FIELDS,
+    AcquisitionAcceptance,
     AcquisitionCatalog,
     AcquisitionConsumption,
     AcquisitionContractCeiling,
@@ -180,7 +182,7 @@ class ProfileForm(CatalogCommandForm):
 class ItemForm(AcquisitionModelForm):
     class Meta:
         model = AcquisitionItem
-        fields = ["description", "reference_date", *BOUND_FIELDS]
+        fields = ["description", "reference_date", *BOUND_FIELDS, *QUALIFICATION_FIELDS]
         widgets = {"reference_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 
@@ -236,9 +238,17 @@ class OperationForm(ExecutionForm):
 
 
 class ConsumptionForm(ExecutionForm):
+    accept = forms.BooleanField(required=False, label=_("Also record the definitive acceptance"))
+
     class Meta:
         model = AcquisitionConsumption
         fields = ["quantity", "amount", "currency", "evidence", "effective_on", "reason", "request_key"]
+
+
+class AcceptanceForm(ExecutionForm):
+    class Meta:
+        model = AcquisitionAcceptance
+        fields = ["evidence", "effective_on", "reason", "request_key"]
 
 
 class ReversalForm(CatalogCommandForm):

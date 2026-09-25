@@ -23,6 +23,7 @@ RESOURCES = {
     "streams": (m.ValueStream, gettext_lazy("Value streams")),
     "options": (m.PlanningSolutionOption, gettext_lazy("Solution options")),
     "procurements": (m.PlanningProcurement, gettext_lazy("Procurement references")),
+    "lots": (m.ProcurementLot, gettext_lazy("Procurement lots")),
 }
 
 
@@ -42,8 +43,16 @@ def visible_demands(actor):
 def visible(actor, model):
     if model is m.PlanningDemand:
         return visible_demands(actor)
-    if model in {m.PlanningSolutionOption, m.PlanningProcurement}:
+    if model is m.PlanningProcurement:
+        demands = visible_demands(actor)
+        participating = model.participating_demands.through.objects.filter(planningdemand__in=demands)
+        return model.objects.filter(
+            Q(demand__in=demands) | Q(pk__in=participating.values("planningprocurement"))
+        )
+    if model is m.PlanningSolutionOption:
         return model.objects.filter(demand__in=visible_demands(actor))
+    if model is m.ProcurementLot:
+        return model.objects.filter(procurement__in=visible(actor, m.PlanningProcurement))
     if model is m.ValueStream:
         return scope_queryset(model.objects.all(), actor, capability=CapabilityCode.PLANNING_MANAGE)
     if model is m.PlanningResultReview:
@@ -55,12 +64,17 @@ def visible(actor, model):
     raise ValueError(model)
 
 
+def lead_demand(record):
+    if isinstance(record, m.ProcurementLot):
+        return record.procurement.demand
+    if isinstance(record, (m.PlanningSolutionOption, m.PlanningProcurement)):
+        return record.demand
+    return None
+
+
 def require(actor, record, action="update"):
-    unit_id = (
-        record.demand.unit_id
-        if isinstance(record, (m.PlanningSolutionOption, m.PlanningProcurement))
-        else record.unit_id
-    )
+    lead = lead_demand(record)
+    unit_id = lead.unit_id if lead else record.unit_id
     managed = has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(unit_id))
     contributed = (
         isinstance(record, m.PlanningDemand)
@@ -71,9 +85,9 @@ def require(actor, record, action="update"):
         raise PermissionDenied(_("You cannot manage needs in this unit."))
     if not record._state.adding and not visible(actor, type(record)).filter(pk=record.pk).exists():
         raise PermissionDenied
-    if isinstance(record, (m.PlanningSolutionOption, m.PlanningProcurement)):
-        if not visible_demands(actor).filter(pk=record.demand_id).exists():
-            raise PermissionDenied
+    # Participating needs grant visibility only; the lead need's unit manages the record.
+    if lead and not visible_demands(actor).filter(pk=lead.pk).exists():
+        raise PermissionDenied
 
 
 def related(actor, model):
@@ -101,6 +115,8 @@ def related(actor, model):
         )
     if model is get_user_model():
         return model.objects.filter(is_active=True)
+    if model is m.ReferenceValue:
+        return model.objects.filter(active=True)
     if model is m.IndicatorMeasurement:
         indicators = scope_queryset(m.PerformanceIndicator.objects.all(), actor)
         return planning.visible_indicator_measurements(
@@ -124,8 +140,19 @@ def save_record(actor, instance, values):
             else type(instance).objects.values_list("demand_id", flat=True).get(pk=instance.pk)
         )
         m.PlanningDemand.objects.select_for_update().get(pk=parent_id)
+    if isinstance(instance, m.ProcurementLot):
+        parent_id = (
+            values["procurement"].pk
+            if adding
+            else type(instance).objects.values_list("procurement_id", flat=True).get(pk=instance.pk)
+        )
+        parent = m.PlanningProcurement.objects.select_for_update().get(pk=parent_id)
+        if parent.state not in {"PLANNED", "PREPARATION"}:
+            raise ValidationError(_("Organize lots before supplier selection."))
+    previous_state = getattr(instance, "state", None)
     if not adding:
         instance = type(instance).objects.select_for_update().get(pk=instance.pk)
+        previous_state = getattr(instance, "state", None)
         require(actor, instance)
         if isinstance(instance, m.PlanningProcurement) and instance.state in {"CONTRACTED", "CANCELLED"}:
             raise ValidationError(
@@ -133,6 +160,8 @@ def save_record(actor, instance, values):
             )
         if isinstance(instance, m.PlanningDemand) and instance.state in {"SATISFIED", "WITHDRAWN"}:
             raise ValidationError(_("Reopen the need before changing its proposed work."))
+        if isinstance(instance, m.ProcurementLot) and instance.state != "OPEN":
+            raise ValidationError(_("Preserve concluded lots as history."))
     editable = {
         f.name for f in instance._meta.get_fields() if getattr(f, "editable", False) and not f.auto_created
     }
@@ -142,6 +171,8 @@ def save_record(actor, instance, values):
         field = instance._meta.get_field(name)
         if not adding and name == "demand" and value.pk != instance.demand_id:
             raise ValidationError(_("The parent need is immutable."))
+        if not adding and name == "procurement" and value.pk != instance.procurement_id:
+            raise ValidationError(_("The parent procurement is immutable."))
         if name == "owner" and value.pk != (actor.pk if adding else instance.owner_id):
             unit_id = values["unit"].pk if "unit" in values else instance.unit_id
             if not has_action_capability(
@@ -152,6 +183,14 @@ def save_record(actor, instance, values):
             ):
                 raise PermissionDenied
         if field.is_relation:
+            limit = field.get_limit_choices_to()
+            rows = value if field.many_to_many else [value] if value else []
+            if limit and rows:
+                allowed = field.related_model._default_manager.complex_filter(limit)
+                if allowed.filter(pk__in=[row.pk for row in rows]).count() != len(rows):
+                    raise ValidationError(
+                        _("Select only allowed values for %(field)s.") % {"field": field.verbose_name}
+                    )
             if not adding and not field.many_to_many and field.related_model is not get_user_model():
                 previous_id = getattr(instance, field.attname)
                 if (
@@ -167,18 +206,45 @@ def save_record(actor, instance, values):
         instance.demand = m.PlanningDemand.objects.select_for_update().get(pk=instance.demand_id)
         if instance.demand.state in {"SATISFIED", "WITHDRAWN"}:
             raise ValidationError(_("Reopen the need before changing its proposed work."))
+    if isinstance(instance, m.PlanningProcurement) and "participating_demands" in relations:
+        _check_participants(actor, instance, relations["participating_demands"], adding, previous_state)
     require(actor, instance, "create" if adding else "update")
     instance.full_clean()
-    if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
-        planning_assurance.require_procurement(instance)
     instance.save()
     for name, rows in relations.items():
         relation = getattr(instance, name)
         permitted = related(actor, relation.model)
         retained = list(relation.exclude(pk__in=permitted))
         relation.set([*retained, *rows])
+    if isinstance(instance, m.PlanningProcurement) and instance.state == "CANCELLED":
+        instance.lots.filter(state="OPEN").update(state="CANCELLED")
+    # After the relations, so consolidated needs are part of the authorization check.
+    if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
+        planning_assurance.require_procurement(instance)
     record_transition(instance, actor, "CREATE" if adding else "UPDATE")
     return instance
+
+
+def _check_participants(actor, procurement, rows, adding, previous_state):
+    ids = {row.pk for row in rows}
+    current = (
+        set()
+        if adding
+        else set(
+            procurement.participating_demands.filter(pk__in=related(actor, m.PlanningDemand)).values_list(
+                "pk", flat=True
+            )
+        )
+    )
+    if ids == current:
+        return
+    if previous_state not in {"PLANNED", "PREPARATION"}:
+        raise ValidationError(_("Change participating needs before supplier selection."))
+    if procurement.demand_id in ids:
+        raise ValidationError(_("The lead need cannot also be a participating need."))
+    added = m.PlanningDemand.objects.select_for_update().filter(pk__in=ids - current)
+    if added.filter(state__in=["SATISFIED", "WITHDRAWN"]).exists():
+        raise ValidationError(_("Reopen the need before changing its proposed work."))
 
 
 @transaction.atomic
@@ -698,3 +764,86 @@ def execution_evidence(actor, action):
         evidence.append(row)
     # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.
     return evidence
+
+
+def _lot_command(actor, lot):
+    """Lock in the planning order (global, catalogs, procurement, lot) and authorize."""
+    from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
+    from governance.services import architecture
+
+    architecture.lock()
+    lot_items = list(AcquisitionItem.objects.filter(lot_id=lot.pk).select_related("original_item__version"))
+    for catalog_id in sorted({str(item.original_item.version.catalog_id) for item in lot_items}):
+        AcquisitionCatalog.objects.select_for_update().get(pk=catalog_id)
+    procurement = m.PlanningProcurement.objects.select_for_update().get(pk=lot.procurement_id)
+    lot = m.ProcurementLot.objects.select_for_update().get(pk=lot.pk)
+    require(actor, lot)
+    if not has_action_capability(
+        actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(procurement.demand.unit_id)
+    ):
+        raise PermissionDenied
+    if lot.state != "OPEN" or procurement.state in {"CONTRACTED", "CANCELLED"}:
+        raise ValidationError(_("Preserve concluded lots as history."))
+    return procurement, lot, lot_items
+
+
+def _conclude_procurement(actor, procurement):
+    states = set(procurement.lots.values_list("state", flat=True))
+    if "OPEN" not in states and "AWARDED" in states:
+        procurement.state = "CONTRACTED"
+        procurement.save()
+        record_transition(procurement, actor, "PROCUREMENT_CONTRACTED")
+
+
+@transaction.atomic
+def award_lot(actor, lot, contract, reason, awarded_on=None):
+    from governance.acquisition_models import AcquisitionItem
+    from governance.services import acquisitions, planning_assurance
+
+    procurement, lot, lot_items = _lot_command(actor, lot)
+    if procurement.state != "SELECTION":
+        raise ValidationError(_("Award lots during supplier selection."))
+    if not reason.strip():
+        raise ValidationError(_("A justification is required."))
+    contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
+    if not contract.active or contract.status == "CLOSED":
+        raise ValidationError(_("Select an active contract."))
+    planning_assurance.require_procurement(procurement)
+    lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
+    lot.save()
+    for item in acquisitions.attach_current(lot_items):
+        if not item.current_item or not item.current_item.selectable:
+            raise ValidationError(_("Resolve the current classification of every lot item before the award."))
+        acquisitions.save_item(
+            actor,
+            AcquisitionItem(),
+            {
+                "contract": contract,
+                "planned_item": item,
+                "original_item": item.current_item,
+                "reference_date": lot.awarded_on,
+                "description": item.description,
+            },
+        )
+    contract.recalculate()
+    _conclude_procurement(actor, procurement)
+    record_transition(
+        lot, actor, "PROCUREMENT_LOT_AWARD", metadata={"contract": str(contract.pk), "reason": reason}
+    )
+    return lot
+
+
+@transaction.atomic
+def close_lot(actor, lot, state, reason):
+    procurement, lot, _items = _lot_command(actor, lot)
+    if state not in {"FAILED", "DESERTED", "CANCELLED"}:
+        raise ValidationError(_("Select how the lot was concluded."))
+    if state != "CANCELLED" and procurement.state != "SELECTION":
+        raise ValidationError(_("Only a lot under supplier selection can end without an award."))
+    if not reason.strip():
+        raise ValidationError(_("A justification is required."))
+    lot.state = state
+    lot.save()
+    _conclude_procurement(actor, procurement)
+    record_transition(lot, actor, "PROCUREMENT_LOT_CLOSE", metadata={"state": state, "reason": reason})
+    return lot

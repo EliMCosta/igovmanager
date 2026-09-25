@@ -603,7 +603,7 @@ def procurement_issues(procurement):
             issues.append(
                 _("The acquisition must match the scope explicitly approved in the technical assessment.")
             )
-        if not row.action.needs.filter(inventory_item_id=procurement.demand_id).exists():
+        if not row.action.needs.filter(inventory_item_id=assessment.demand_id).exists():
             issues.append(_("The action does not cover this procurement need."))
         if not row.scope.strip() or row.amount <= 0:
             issues.append(_("Specify the authorized scope and positive annual amount."))
@@ -617,6 +617,8 @@ def procurement_issues(procurement):
         ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
         if used > authorized:
             issues.append(_("Procurement allocations exceed the action's annual authorization."))
+    if procurement.demand_ids() - {row.assessment.demand_id for row in allocations}:
+        issues.append(_("Every participating need requires an authorized allocation."))
     return list(dict.fromkeys(issues))
 
 

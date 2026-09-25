@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><h1>{{ title }}</h1><p class="page-header-description">{% translate "Connect institutional outcomes, needs, delivery and verified results across planning periods." %}</p></div>
-  <div class="page-header-actions">{% if can_create and kind != 'options' and kind != 'procurements' %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-value-create' kind %}">{% translate "New record" %}</a>{% endif %}</div>
+  <div class="page-header-actions">{% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-value-create' kind %}">{% translate "New record" %}</a>{% endif %}</div>
 </header>
 <nav class="ui-tabs mb-4" aria-label="{% translate 'Planning and value' %}">
   <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% url 'management:planning-value-list' 'needs' %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Needs inventory" %}</a>

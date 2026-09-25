@@ -191,6 +191,7 @@ def service_detail(request: HttpRequest, pk) -> HttpResponse:
             "plans": scope_queryset(service.continuity_plans.all(), request.user),
             "lifecycle_url": reverse("management:service-lifecycle", args=[service.pk]),
             "processes": processes,
+            "managing_processes": scope_queryset(service.managing_processes.all(), request.user),
             "supporting_products": scope_queryset(
                 Product.objects.filter(
                     topology_node__incoming_edges__source=service.topology_node,
@@ -482,6 +483,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             "process": process,
             "services": process_services(process, visible_services),
+            "managed_services": visible_services.filter(managing_processes=process),
             "ancestors": ancestors,
             "cycles": cycles,
             "baseline": baseline,

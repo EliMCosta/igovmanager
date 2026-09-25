@@ -855,3 +855,26 @@ def test_process_related_creation_context(client, unit, other_unit, user_factory
     assert client.get(reverse("management:" + route), {"process": hidden.pk}).status_code == 404
 
 
+@pytest.mark.django_db
+def test_managed_services_stay_out_of_impact_and_keep_hidden_links(client, unit, other_unit, user_factory):
+    architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    process = make_process(unit, architect, code="PRC-CHG", name="Gestão de mudanças")
+    local, hidden = (
+        Service.objects.create(
+            name=name, service_type=ServiceType.BUSINESS, description="Serviço gerido.", unit=service_unit
+        )
+        for name, service_unit in (("Protocolo", unit), ("Folha", other_unit))
+    )
+    process.managed_services.add(hidden)
+    client.force_login(architect)
+    url = f"/api/v1/portfolio/processes/{process.pk}/"
+    denied = client.patch(url, {"managed_services": [str(hidden.pk)]}, content_type="application/json")
+    assert denied.status_code == 403
+
+    response = client.patch(url, {"managed_services": [str(local.pk)]}, content_type="application/json")
+    assert response.status_code == 200, response.json()
+    assert response.json()["managed_services"] == [str(local.pk)]
+    assert set(process.managed_services.all()) == {local, hidden}
+    assert not impacted_it_processes(local.topology_node).exists()
+    assert "Protocolo" in client.get(reverse("management:process-detail", args=[process.pk])).text
+    assert "PRC-CHG" in client.get(reverse("management:service-detail", args=[local.pk])).text

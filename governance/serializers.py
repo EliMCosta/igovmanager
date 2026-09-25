@@ -98,7 +98,11 @@ from governance.models import (
 from governance.portfolio_serializers import CatalogueVersionsMixin, PortfolioReferencesMixin
 from governance.services.objectives import resolve_objective_definition
 from governance.services.planning import can_view_cycle
-from governance.services.topology import process_services, set_process_services
+from governance.services.topology import (
+    keep_hidden_managed_services,
+    process_services,
+    set_process_services,
+)
 
 
 class ValidatedModelSerializer(SemVerSerializerMixin, PortfolioReferencesMixin, serializers.ModelSerializer):
@@ -661,7 +665,10 @@ class ProcessServicesField(serializers.Field):
         request = self.context.get("request")
         if request is not None:
             queryset = scope_queryset(queryset, request.user)
-        return [str(pk) for pk in process_services(process, queryset).values_list("pk", flat=True)]
+        return [str(pk) for pk in self.linked(process, queryset).values_list("pk", flat=True)]
+
+    def linked(self, process, queryset):
+        return process_services(process, queryset)
 
     def to_internal_value(self, data):
         if not isinstance(data, list):
@@ -679,13 +686,27 @@ class ProcessServicesField(serializers.Field):
         return [by_id[item_id] for item_id in ids]
 
 
+class ManagedServicesField(ProcessServicesField):
+    def linked(self, process, queryset):
+        return queryset.filter(managing_processes=process)
+
+
 class ITProcessSerializer(ValidatedModelSerializer):
     services = ProcessServicesField(required=False)
+    managed_services = ManagedServicesField(required=False)
     review_overdue = serializers.BooleanField(read_only=True)
 
     def validate(self, attrs):
         self.validated_services = attrs.pop("services", serializers.empty)
+        self.validated_managed_services = attrs.pop("managed_services", serializers.empty)
         return super().validate(attrs)
+
+    def _save_managed_services(self, process):
+        if self.validated_managed_services is serializers.empty:
+            return
+        before = list(process.managed_services.all())
+        process.managed_services.set(self.validated_managed_services)
+        keep_hidden_managed_services(process, before, getattr(self, "editable_services", None))
 
     @transaction.atomic
     def create(self, validated_data):
@@ -696,6 +717,7 @@ class ITProcessSerializer(ValidatedModelSerializer):
             services,
             editable_services=getattr(self, "editable_services", None),
         )
+        self._save_managed_services(process)
         return process
 
     @transaction.atomic
@@ -707,6 +729,7 @@ class ITProcessSerializer(ValidatedModelSerializer):
                 self.validated_services,
                 editable_services=getattr(self, "editable_services", None),
             )
+        self._save_managed_services(process)
         return process
 
     class Meta:

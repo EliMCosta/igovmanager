@@ -227,13 +227,6 @@ class AcquisitionCatalogItem(CatalogContent):
         return f"{self.code} — {self.description}"
 
 
-class AcquisitionItemState(models.TextChoices):
-    PLANNED = "PLANNED", _("Planned")
-    ACTIVE = "ACTIVE", _("In progress")
-    COMPLETED = "COMPLETED", _("Completed")
-    CANCELLED = "CANCELLED", _("Cancelled")
-
-
 class LimitState(models.TextChoices):
     UNKNOWN = "UNKNOWN", _("Not informed")
     NONE = "NONE", _("Not stipulated")
@@ -292,6 +285,17 @@ BOUND_FIELDS = (
 )
 
 
+QUALIFICATION_FIELDS = (
+    "specification",
+    "quantity_rationale",
+    "estimated_unit_price",
+    "delivery_terms",
+    "warranty_terms",
+    "expense_nature",
+    "sustainability_criteria",
+)
+
+
 class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
     need = models.ForeignKey(
         "governance.PlanningNeed",
@@ -317,6 +321,13 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
         on_delete=models.PROTECT,
         related_name="acquisition_items",
     )
+    lot = models.ForeignKey(
+        "governance.ProcurementLot",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="acquisition_items",
+    )
     original_item = models.ForeignKey(
         AcquisitionCatalogItem, on_delete=models.PROTECT, related_name="acquisitions"
     )
@@ -328,16 +339,31 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
     )
     description = models.TextField(blank=True)
     reference_date = models.DateField()
-    state = models.CharField(max_length=12, choices=AcquisitionItemState.choices, default="", blank=True)
+    specification = models.TextField(_("Specification and requirements"), blank=True)
+    quantity_rationale = models.TextField(_("Quantity rationale"), blank=True)
+    estimated_unit_price = AcquisitionMoneyField(
+        _("Estimated unit price"), max_digits=20, decimal_places=4, null=True, blank=True
+    )
+    delivery_terms = models.TextField(_("Delivery location, schedule and conditions"), blank=True)
+    warranty_terms = models.TextField(_("Warranty terms"), blank=True)
+    expense_nature = models.CharField(_("Expense classification"), max_length=60, blank=True)
+    sustainability_criteria = models.TextField(_("Sustainability criteria"), blank=True)
 
     class Meta:
         ordering = ["-reference_date", "pk"]
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(contract__isnull=False, action__isnull=True, need__isnull=True)
-                    | models.Q(contract__isnull=True, action__isnull=False, need__isnull=True)
-                    | models.Q(contract__isnull=True, action__isnull=True, need__isnull=False)
+                    models.Q(contract__isnull=False, action__isnull=True, need__isnull=True, lot__isnull=True)
+                    | models.Q(
+                        contract__isnull=True, action__isnull=False, need__isnull=True, lot__isnull=True
+                    )
+                    | models.Q(
+                        contract__isnull=True, action__isnull=True, need__isnull=False, lot__isnull=True
+                    )
+                    | models.Q(
+                        contract__isnull=True, action__isnull=True, need__isnull=True, lot__isnull=False
+                    )
                 ),
                 name="acq_item_exactly_one_parent",
             )
@@ -345,33 +371,33 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
 
     @transaction.atomic
     def save(self, *args, **kwargs):
-        if self.action_id:
-            from governance.models import ICTPlanRevision
-
-            revision = ICTPlanRevision.objects.select_for_update().get(pk=self.action.plan_revision_id)
-            if revision.state not in ("DRAFT", "RETURNED"):
-                raise ValidationError(_("The contents of this plan cannot be changed in this state."))
+        self._ensure_parent_open()
         self.full_clean()
         return super().save(*args, **kwargs)
 
     @transaction.atomic
     def delete(self, *args, **kwargs):
-        if self.action_id:
-            from governance.models import ICTPlanRevision
-
-            revision = ICTPlanRevision.objects.select_for_update().get(pk=self.action.plan_revision_id)
-            if revision.state not in ("DRAFT", "RETURNED"):
-                raise ValidationError(_("The contents of this plan cannot be changed in this state."))
+        self._ensure_parent_open()
         return super().delete(*args, **kwargs)
 
     def clean(self):
         super().clean()
-        if sum(bool(v) for v in (self.contract_id, self.action_id, self.need_id)) != 1:
-            raise ValidationError(_("Select exactly one need, action or contract."))
+        if self.estimated_unit_price is not None:
+            validate_currency_amount(self.currency, self.estimated_unit_price)
+        if sum(bool(v) for v in (self.contract_id, self.action_id, self.need_id, self.lot_id)) != 1:
+            raise ValidationError(_("Select exactly one need, action, lot or contract."))
         if self.source_item_id and (not self.action_id or not self.source_item.need_id):
             raise ValidationError(_("An action source must be a need item."))
-        if self.planned_item_id and (not self.contract_id or not self.planned_item.action_id):
-            raise ValidationError(_("The source must be a planning acquisition item."))
+        if self.planned_item_id and (
+            not self.contract_id or not (self.planned_item.action_id or self.planned_item.lot_id)
+        ):
+            raise ValidationError(_("The source must be a planning or lot acquisition item."))
+        if (
+            self.planned_item_id
+            and self.planned_item.lot_id
+            and self.planned_item.lot.contract_id != self.contract_id
+        ):
+            raise ValidationError(_("The source lot must be awarded to this contract."))
         if not self._state.adding:
             original = type(self).objects.get(pk=self.pk)
             if any(
@@ -381,12 +407,46 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
                     "contract_id",
                     "action_id",
                     "need_id",
+                    "lot_id",
                     "source_item_id",
                     "planned_item_id",
                     "predecessor_id",
                 )
             ):
                 raise ValidationError(_("Acquisition provenance is immutable."))
+
+    def _ensure_parent_open(self):
+        if self.action_id:
+            from governance.models import ICTPlanRevision
+
+            revision = ICTPlanRevision.objects.select_for_update().get(pk=self.action.plan_revision_id)
+            if revision.state not in ("DRAFT", "RETURNED"):
+                raise ValidationError(_("The contents of this plan cannot be changed in this state."))
+        if self.lot_id:
+            from governance.models import PlanningProcurement, ProcurementLot
+
+            lot = ProcurementLot.objects.get(pk=self.lot_id)
+            procurement = PlanningProcurement.objects.select_for_update().get(pk=lot.procurement_id)
+            if lot.state != "OPEN" or procurement.state not in ("PLANNED", "PREPARATION"):
+                raise ValidationError(_("Organize lot items before supplier selection."))
+
+
+class AcquisitionItemSource(TimeStampedUUIDModel):
+    """Planned quantity consolidated into a lot item, possibly across units and needs."""
+
+    item = models.ForeignKey(AcquisitionItem, on_delete=models.CASCADE, related_name="sources")
+    source = models.ForeignKey(AcquisitionItem, on_delete=models.PROTECT, related_name="lot_allocations")
+    quantity = models.DecimalField(
+        _("Quantity"), max_digits=24, decimal_places=6, validators=[MinValueValidator(Decimal("0.000001"))]
+    )
+
+    class Meta:
+        ordering = ["item", "pk"]
+        constraints = [models.UniqueConstraint(fields=["item", "source"], name="acq_item_source_unique")]
+
+    def clean(self):
+        if not self.item.lot_id or not self.source.action_id:
+            raise ValidationError(_("Lot items consolidate planned action items."))
 
 
 class AcquisitionCompatibility(TimeStampedUUIDModel):
@@ -529,6 +589,25 @@ class AcquisitionConsumption(AcquisitionRecord):
             self.reversal_of.item_id != self.item_id or self.reversal_of.reversal_of_id
         ):
             raise ValidationError(_("Invalid reversal reference."))
+
+
+class AcquisitionAcceptance(AcquisitionRecord):
+    """Definitive acceptance of a whole provisional receipt; a partial refusal reverses the receipt."""
+
+    receipt = models.OneToOneField(
+        AcquisitionConsumption,
+        on_delete=models.PROTECT,
+        related_name="acceptance",
+        verbose_name=_("Provisional receipt"),
+    )
+    evidence = models.CharField(_("Acceptance evidence"), max_length=1000)
+
+    def clean(self):
+        super().clean()
+        if self.receipt.reversal_of_id:
+            raise ValidationError(_("Accept a receipt, not its reversal."))
+        if self.effective_on and self.effective_on < self.receipt.effective_on:
+            raise ValidationError(_("The acceptance cannot precede the provisional receipt."))
 
 
 ACQUISITION_OPERATION_STATUSES = AcquisitionOperation.Status.choices

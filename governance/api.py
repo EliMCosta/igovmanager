@@ -519,7 +519,9 @@ class PlanningAnnualCloneInputSerializer(serializers.Serializer):
 def _planning_recorder(value):
     recorder = get_user_model().objects.filter(pk=value, is_active=True).first()
     if recorder is None:
-        raise serializers.ValidationError({"recorder": gettext("The selected decision recorder is inactive.")})
+        raise serializers.ValidationError(
+            {"recorder": gettext("The selected decision recorder is inactive.")}
+        )
     return recorder
 
 
@@ -656,11 +658,12 @@ class ITProcessViewSet(ScopedModelViewSet):
             roles=action_capability_candidates(CapabilityCode.SERVICES_MANAGE, "read"),
         )
         serializer.editable_services = allowed
-        services = getattr(serializer, "validated_services", serializers.empty)
-        if services is serializers.empty:
-            return
-        if any(not allowed.filter(pk=item.pk).exists() for item in services):
-            raise PermissionDenied(gettext("A linked service is outside your scope of unity."))
+        for name in ("validated_services", "validated_managed_services"):
+            services = getattr(serializer, name, serializers.empty)
+            if services is not serializers.empty and any(
+                not allowed.filter(pk=item.pk).exists() for item in services
+            ):
+                raise PermissionDenied(gettext("A linked service is outside your scope of unity."))
 
     def perform_create(self, serializer):
         self._check_services(serializer)

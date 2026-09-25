@@ -39,6 +39,7 @@ A fresh installation has no users. After `bootstrap.sh`, create the first admini
 
 - `PROJECT_MANAGER` creates and manages projects, programs, management portfolios and tasks.
 - `SERVICE_ARCHITECT` maintains services and products; `VIEWER` reads them.
+- `GOVERNANCE_MANAGER` organizes procurement lots and records acquisition receipts and their definitive acceptance. Awarding a lot and working on contract items also need contract management on the contract's unit, so assign `CONTRACT_MANAGER` too, or a custom role holding both.
 - Other business roles participate in tasks assigned to them or claimed from pools.
 
 Tasks created without an assignee (reconciliation pools, GRC decisions, failed jobs) can be claimed only after an administrator of tasks configures a pool policy for the unit and role or permission under Tasks → Pool policies. `ADMIN` manages access configuration only and holds no business capability.

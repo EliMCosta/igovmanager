@@ -57,6 +57,7 @@
 <section id="relationships" aria-labelledby="relationships-heading"><h2 id="relationships-heading" class="mb-4">{% translate "Relationships" %}</h2>
 <div class="grid grid-cols-12 gap-4 mb-4">
   <div class="col-span-12"><section class="panel h-full"><div class="panel-heading"><h2>{% translate "Supporting services" %}</h2>{% module_link "management:topology" %}<a href="{% url 'management:topology' %}?root={{ process.topology_node.pk }}">{% translate "See topology" %}</a>{% endmodule_link %}</div>{% for item in services %}<div class="person-row">{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>{% translate "No tied service." %}</p>{% endfor %}</section></div>
+  <div class="col-span-12"><section class="panel h-full"><h2>{% translate "Managed services" %}</h2><p>{% translate "Services this process governs or operates. Their outages do not impact the process." %}</p>{% for item in managed_services %}<div class="person-row">{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' item.pk %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span></div>{% empty %}<p>{% translate "No managed services." %}</p>{% endfor %}</section></div>
 
 </div>
 <div class="grid grid-cols-12 gap-4 mb-4">

@@ -38,6 +38,7 @@ class ArchitectureElement(ArchitectureRecord):
     class Kind(models.TextChoices):
         CAPABILITY = "CAPABILITY", _("Institutional capability")
         PROCESS = "PROCESS", _("Business process")
+        PUBLIC_SERVICE = "PUBLIC_SERVICE", _("Public service (Service Charter)")
         DATA = "DATA", _("Data entity or dataset")
         INTERFACE = "INTERFACE", _("Application interface")
         PRINCIPLE = "PRINCIPLE", _("Architecture principle")
@@ -120,6 +121,10 @@ class ArchitectureElement(ArchitectureRecord):
             raise ValidationError(_("The value stream belongs to another unit."))
         if self.kind == "DATA" and (not self.classification or not self.authoritative_source):
             raise ValidationError(_("Data records require classification and an authoritative source."))
+        if self.kind == "PUBLIC_SERVICE" and not self.authoritative_source:
+            raise ValidationError(
+                {"authoritative_source": _("Link the Service Charter entry for this public service.")}
+            )
         if self.kind == "PRINCIPLE" and not self.guiding_revision_id:
             raise ValidationError(_("Link the guiding document for this principle."))
         if self.guiding_revision_id and self.guiding_revision.state not in {"APPROVED", "SUPERSEDED"}:
@@ -155,12 +160,13 @@ class ArchitectureRelation(ArchitectureRecord):
     kind = models.CharField(
         max_length=16,
         choices=[
-            ("REALIZED_BY", _("Capability realized by process")),
+            ("REALIZED_BY", _("Realized by process")),
             ("SUPPORTED_BY", _("Process supported by resource")),
             ("PRODUCES", _("Produces data")),
             ("USES", _("Uses data")),
             ("INTEGRATES", _("Integrates with")),
             ("CONTAINS", _("Value stream includes process")),
+            ("ENABLED_BY", _("Enabled by capability")),
             ("GOVERNED_BY", _("Governed by principle")),
             ("SATISFIES", _("Satisfies requirement")),
             ("DECIDED_BY", _("Governed by decision")),
@@ -192,12 +198,13 @@ class ArchitectureRelation(ArchitectureRecord):
         if not self.source_id or not self.target_id:
             return
         allowed = {
-            "REALIZED_BY": ({"CAPABILITY"}, {"PROCESS"}),
+            "REALIZED_BY": ({"CAPABILITY", "PUBLIC_SERVICE"}, {"PROCESS"}),
             "SUPPORTED_BY": ({"PROCESS"}, {"RESOURCE"}),
             "PRODUCES": ({"RESOURCE", "PROCESS", "INTERFACE"}, {"DATA"}),
             "USES": ({"RESOURCE", "PROCESS", "INTERFACE"}, {"DATA"}),
             "INTEGRATES": ({"RESOURCE", "INTERFACE"}, {"RESOURCE", "INTERFACE"}),
             "CONTAINS": ({"VALUE_STREAM"}, {"PROCESS"}),
+            "ENABLED_BY": ({"VALUE_STREAM"}, {"CAPABILITY"}),
             "GOVERNED_BY": (set(ArchitectureElement.Kind.values), {"PRINCIPLE"}),
             "SATISFIES": ({"PROCESS", "RESOURCE", "INTERFACE"}, {"REQUIREMENT"}),
             "DECIDED_BY": (set(ArchitectureElement.Kind.values), {"DECISION"}),
@@ -466,7 +473,7 @@ class PlanningProcurementAllocation(ValidatedRecord):
         if (
             self.assessment_id
             and self.procurement_id
-            and self.assessment.demand_id != self.procurement.demand_id
+            and self.assessment.demand_id not in self.procurement.demand_ids()
         ):
             raise ValidationError(_("The authorization must cover the procurement need."))
         if (

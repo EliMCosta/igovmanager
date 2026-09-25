@@ -16,7 +16,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files import File
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -26,15 +26,25 @@ from core.module_access import current_availability
 from core.permissions import has_action_capability, scope_queryset
 from governance.acquisition_models import (
     BOUND_FIELDS,
+    QUALIFICATION_FIELDS,
     AcquisitionCatalog,
     AcquisitionCatalogItem,
     AcquisitionCatalogVersion,
     AcquisitionClassification,
     AcquisitionCompatibility,
     AcquisitionItem,
+    AcquisitionItemSource,
     AcquisitionOperation,
 )
-from governance.models import Contract, ICTPlanRevision, PlanningAction, PlanningNeed
+from governance.models import (
+    Contract,
+    ICTPlanRevision,
+    PlanningAction,
+    PlanningNeed,
+    PlanningProcurement,
+    ProcurementLot,
+)
+from governance.services import planning_value
 from governance.services.planning import (
     _has_cycle_capability,
     can_view_cycle,
@@ -414,7 +424,7 @@ def compatibility_scope(version):
         .filter(
             Q(reference_date__gte=version.cutoff_date)
             | Q(current_operation__in=["OPEN", "SUSPENDED"])
-            | Q(current_operation__isnull=True, state__in=["", "PLANNED", "ACTIVE"])
+            | Q(current_operation__isnull=True)
             | Q(contract__active=True) & ~Q(contract__status="CLOSED")
         )
     )
@@ -591,19 +601,22 @@ def scoped_items(actor):
     contracts = scope_queryset(Contract.objects.all(), actor, capability=CapabilityCode.CONTRACTS_MANAGE)
     actions = scoped_actions(actor)
     needs = scoped_needs(actor)
+    lots = planning_value.visible(actor, ProcurementLot)
     available = current_availability()
     if not available.allows(("contracts-register",)):
         contracts = contracts.none()
     if not available.allows(("planning-cycles",)):
         actions = actions.none()
         needs = needs.none()
+        lots = lots.none()
     return AcquisitionItem.objects.filter(
-        Q(contract__in=contracts) | Q(action__in=actions) | Q(need__in=needs)
+        Q(contract__in=contracts) | Q(action__in=actions) | Q(need__in=needs) | Q(lot__in=lots)
     ).select_related(
         "original_item__version__catalog__current_version",
         "contract",
         "action__plan_revision__plan__cycle",
         "need__campaign__foundation__cycle",
+        "lot__procurement",
     )
 
 
@@ -637,6 +650,16 @@ def parent_for(actor, kind, pk, *, write=False):
             if parent.requester_id != actor.pk or parent.state not in ("DRAFT", "RETURNED"):
                 raise PermissionDenied
         return parent
+    if kind == "lot":
+        if not current_availability().allows(("planning-cycles",)):
+            raise PermissionDenied
+        parent = planning_value.visible(actor, ProcurementLot).select_related("procurement").get(pk=pk)
+        if write:
+            planning_value.require(actor, parent)
+            procurement = PlanningProcurement.objects.select_for_update().get(pk=parent.procurement_id)
+            if parent.state != "OPEN" or procurement.state not in ("PLANNED", "PREPARATION"):
+                raise ValidationError(_("Organize lot items before supplier selection."))
+        return parent
     if kind != "action" or not current_availability().allows(("planning-cycles",)):
         raise PermissionDenied
     parent = (
@@ -657,14 +680,25 @@ def save_item(actor, item, values):
     require(actor)
     new = item._state.adding
     original = values.get("original_item") if new else item.original_item
-    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
     kind = (
         "contract"
         if values.get("contract", item.contract_id)
         else "need"
         if values.get("need", item.need_id)
+        else "lot"
+        if values.get("lot", item.lot_id)
         else "action"
     )
+    values = dict(values)
+    sources = values.pop("sources", None)
+    if kind == "lot":
+        from governance.services import architecture
+
+        # Lot commands take the planning lock before any catalog or row lock.
+        architecture.lock()
+    elif sources is not None:
+        raise ValidationError(_("Only lot items consolidate planned items."))
+    catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
     parent = values.get(kind) or getattr(item, kind)
     parent_for(actor, kind, parent.pk, write=True)
     if new and (original.version_id != catalog.current_version_id or not original.selectable):
@@ -672,7 +706,12 @@ def save_item(actor, item, values):
     if not new:
         item = scoped_items(actor).select_for_update(of=("self",)).get(pk=item.pk)
     planned = values.get("planned_item", item.planned_item)
-    if planned and not scoped_items(actor).filter(pk=planned.pk, action__isnull=False).exists():
+    if (
+        planned
+        and not scoped_items(actor)
+        .filter(Q(action__isnull=False) | Q(lot__isnull=False), pk=planned.pk)
+        .exists()
+    ):
         raise PermissionDenied(_("The planned source item is not accessible."))
     source = values.get("source_item", item.source_item)
     if source and not scoped_items(actor).filter(pk=source.pk, need__isnull=False).exists():
@@ -684,14 +723,34 @@ def save_item(actor, item, values):
         if not source.current_item or source.current_item.pk != original.pk:
             raise ValidationError(_("Select the current classification of the source need item."))
         values = {
-            **{field: getattr(source, field) for field in BOUND_FIELDS},
+            **{field: getattr(source, field) for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS)},
             **values,
             "original_item": source.original_item,
         }
     if kind == "contract" and any(values.get(k) not in (None, "", "UNKNOWN") for k in BOUND_FIELDS):
         raise ValidationError(_("Record contractual limits through supply conditions."))
+    if kind == "contract" and any(values.get(k) not in (None, "") for k in QUALIFICATION_FIELDS):
+        raise ValidationError(_("Contract items keep the qualification of their planned source."))
+    if kind == "lot":
+        # A lot item's maximum is the consolidated planned quantity, never typed directly.
+        values.pop("maximum_state", None)
+        values.pop("maximum_quantity", None)
+    if kind == "lot" and not new and sources is None and values.get("unit", item.unit) != item.unit:
+        # A new unit must still match every consolidated planned item.
+        sources = [(row.source, row.quantity) for row in item.sources.select_related("source")]
+    if kind == "lot" and (new or sources is not None):
+        classification = original
+        if not new:
+            attach_current([item])
+            classification = item.current_item
+        sources = _check_sources(
+            actor, item, parent, classification, values.get("unit", item.unit), sources or []
+        )
+        values.update(maximum_state="DEFINED", maximum_quantity=sum(q for _source, q in sources))
     for name in (
         *BOUND_FIELDS,
+        *QUALIFICATION_FIELDS,
+        "lot",
         "need",
         "source_item",
         "original_item",
@@ -700,12 +759,17 @@ def save_item(actor, item, values):
         "planned_item",
         "description",
         "reference_date",
-        "state",
     ):
         if name in values:
             setattr(item, name, values[name])
     item.full_clean()
     item.save()
+    if kind == "lot" and sources is not None:
+        item.sources.all().delete()
+        AcquisitionItemSource.objects.bulk_create(
+            AcquisitionItemSource(item=item, source=source_item, quantity=quantity)
+            for source_item, quantity in sources
+        )
     if new and source:
         AcquisitionCompatibility.objects.bulk_create(
             [
@@ -724,6 +788,61 @@ def save_item(actor, item, values):
     _ensure_current_reference(item, catalog)
     record_transition(item, actor, "ACQUISITION_SAVE")
     return item
+
+
+def _lineage(item):
+    ids, cursor = {item.pk}, item
+    while cursor.predecessor_id and cursor.predecessor_id not in ids:
+        ids.add(cursor.predecessor_id)
+        cursor = cursor.predecessor
+    return ids
+
+
+def _check_sources(actor, item, lot, classification, unit, sources):
+    """Validate planned quantities consolidated into one lot item."""
+    from governance.services.planning_assurance import action_lineage
+
+    if not sources:
+        raise ValidationError(_("Link at least one planned item to the lot item."))
+    if not (unit or "").strip():
+        raise ValidationError({"unit": _("A unit is required for quantities.")})
+    allowed = set()
+    for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
+        allowed |= action_lineage(action)
+    rows = []
+    for source, quantity in sources:
+        source = scoped_items(actor).select_for_update(of=("self",)).filter(pk=source.pk).first()
+        if not source or not source.action_id:
+            raise PermissionDenied(_("The planned source item is not accessible."))
+        if source.action.plan_revision.state != "APPROVED" or not action_lineage(source.action) & allowed:
+            raise ValidationError(
+                _("The planned item must belong to an approved action allocated to this procurement.")
+            )
+        attach_current([source])
+        if (
+            not classification
+            or not source.current_item
+            or source.current_item.pk != classification.pk
+            or source.unit != unit
+        ):
+            raise ValidationError(_("Consolidate only items with the same current classification and unit."))
+        if quantity is None or quantity <= 0:
+            raise ValidationError(_("Supply a positive quantity for each planned item."))
+        if source.maximum_state == "DEFINED":
+            committed = (
+                AcquisitionItemSource.objects.filter(
+                    source_id__in=_lineage(source),
+                    item__lot__state__in=["OPEN", "AWARDED"],
+                )
+                .exclude(item__lot__procurement__state="CANCELLED")
+                .exclude(item_id=item.pk)
+                .aggregate(total=Sum("quantity"))["total"]
+                or 0
+            )
+            if committed + quantity > source.maximum_quantity:
+                raise ValidationError(_("The lots exceed the planned maximum quantity of this item."))
+        rows.append((source, quantity))
+    return rows
 
 
 @transaction.atomic
@@ -749,6 +868,11 @@ def resolve(actor, version, acquisition_ids, target, reason):
             if not has_action_capability(actor, CAPABILITY, "execute", unit_id=str(item.contract.unit_id)):
                 raise PermissionDenied
             parent_for(actor, "contract", item.contract_id, write=True)
+        elif item.lot_id:
+            lead_unit = item.lot.procurement.demand.unit_id
+            if not has_action_capability(actor, CAPABILITY, "execute", unit_id=str(lead_unit)):
+                raise PermissionDenied
+            planning_value.require(actor, item.lot)
         else:
             cycle = (
                 item.action.plan_revision.plan.cycle
@@ -787,6 +911,19 @@ def resolve(actor, version, acquisition_ids, target, reason):
 
 def attach_current(records):
     records = list(records)
+    closed = set(
+        AcquisitionOperation.objects.filter(
+            item__in=records,
+            status__in=["CLOSED", "CANCELLED"],
+            pk=Subquery(
+                AcquisitionOperation.objects.filter(
+                    item_id=OuterRef("item_id"), effective_on__lte=timezone.localdate()
+                )
+                .order_by("-effective_on", "-created_at", "-pk")
+                .values("pk")[:1]
+            ),
+        ).values_list("item_id", flat=True)
+    )
     decisions = {
         (row.acquisition_id, row.version_id): row
         for row in AcquisitionCompatibility.objects.filter(acquisition__in=records).select_related("target")
@@ -815,7 +952,7 @@ def attach_current(records):
             and version != item.original_item.version_id
             and current.cutoff_date
             and item.reference_date < current.cutoff_date
-            and item.state in ("COMPLETED", "CANCELLED")
+            and item.pk in closed
             and (not item.contract_id or not item.contract.active or item.contract.status == "CLOSED")
         ):
             item.compatibility_label = _("Outside the automatic history window")
@@ -838,9 +975,8 @@ def _clone_items(source, target, kind):
             predecessor=item,
             description=item.description,
             reference_date=item.reference_date,
-            state=item.state,
             source_item=item.source_item,
-            **{field: getattr(item, field) for field in BOUND_FIELDS},
+            **{field: getattr(item, field) for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS)},
         )
         BackgroundJob.enqueue(
             "acquisition.item_compatibility",
@@ -874,7 +1010,8 @@ def action_snapshot(parent):
             "official_description": item.original_item.description,
             "description": item.description,
             "reference_date": str(item.reference_date),
-            "state": item.state,
+            # Removed legacy field; kept blank so approved plan hashes still match.
+            "state": "",
             **(
                 {
                     "estimates": {
@@ -887,6 +1024,17 @@ def action_snapshot(parent):
                     getattr(item, field) != "UNKNOWN"
                     for field in ("minimum_state", "maximum_state", "amount_state")
                 )
+                else {}
+            ),
+            # Emitted only when filled so earlier approved hashes stay valid.
+            **(
+                {
+                    "qualification": {
+                        field: str(getattr(item, field)) if getattr(item, field) is not None else None
+                        for field in QUALIFICATION_FIELDS
+                    }
+                }
+                if any(getattr(item, field) not in (None, "") for field in QUALIFICATION_FIELDS)
                 else {}
             ),
         }

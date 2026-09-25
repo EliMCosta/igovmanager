@@ -38,7 +38,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_validate" name="Validate staged import">
-      <bpmn:documentation>Parse the file and produce validation results without committing the domain import.</bpmn:documentation>
+      <bpmn:documentation>Parse the file and produce validation results without committing the domain import; a missing contract number, year or unit is flagged as pending rather than rejected.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:serviceTask>

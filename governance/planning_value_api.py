@@ -183,9 +183,42 @@ class DemandViewSet(ValueViewSet):
         )
 
 
+class LotViewSet(ValueViewSet):
+    model = m.ProcurementLot
+
+    @decorators.action(detail=True, methods=["post"])
+    def award(self, request, pk=None):
+        from core.models import CapabilityCode
+        from core.permissions import scope_queryset
+
+        class Award(serializers.Serializer):
+            contract = serializers.PrimaryKeyRelatedField(
+                queryset=scope_queryset(
+                    m.Contract.objects.all(), request.user, capability=CapabilityCode.CONTRACTS_MANAGE
+                )
+            )
+            reason = serializers.CharField()
+            awarded_on = serializers.DateField(required=False, allow_null=True)
+
+        command = Award(data=request.data)
+        command.is_valid(raise_exception=True)
+        lot = run(services.award_lot, request.user, self.get_object(), **command.validated_data)
+        return response.Response(self.get_serializer(lot).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        class Close(serializers.Serializer):
+            state = serializers.ChoiceField(choices=m.ProcurementLot.State.choices[2:])
+            reason = serializers.CharField()
+
+        command = Close(data=request.data)
+        command.is_valid(raise_exception=True)
+        lot = run(services.close_lot, request.user, self.get_object(), **command.validated_data)
+        return response.Response(self.get_serializer(lot).data)
+
+
+SPECIAL = {"needs": DemandViewSet, "lots": LotViewSet}
 VIEWSETS = {
-    kind: DemandViewSet
-    if kind == "needs"
-    else type(model.__name__ + "ValueViewSet", (ValueViewSet,), {"model": model})
+    kind: SPECIAL.get(kind) or type(model.__name__ + "ValueViewSet", (ValueViewSet,), {"model": model})
     for kind, (model, _) in services.RESOURCES.items()
 }
