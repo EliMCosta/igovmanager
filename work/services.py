@@ -490,7 +490,7 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         from .project_services import rollup
         from .scrum_services import finish_sprint
 
-        empty_packages = project.tasks.select_for_update().filter(
+        empty_packages = project.tasks.select_for_update(of=("self",)).filter(
             structure_type="PACKAGE", children__isnull=True
         )
         for package in empty_packages.exclude(status__in=TERMINAL_TASK_STATUSES):
