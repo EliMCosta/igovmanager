@@ -44,11 +44,11 @@ Decisions taken: D1 built-in roles; D2 planning gates only while the Planning mo
 | S-H5 | Fixed | `26f0fa1` |
 | PR-H1 | Decided D3: internal catalog, documented; detail links services, shows risks and continuity | `49f32fb` |
 | I-H1 | Fixed | `3d673be` |
-| M1, M3 | Fixed | `70b6390`, `342e9d2` |
+| M1, M3 | Fixed; the task page assignment picker got its search wrapper in a follow-up | `70b6390`, `342e9d2`, `11eb402` |
 | M2, M5 | Fixed | `9b39537` |
 | M4 | Fixed: API list rows load as one batch | `1270003` |
 | M6 | Not reproduced: the regression test for restricted planning revisions passes without changes | `eabe585` |
-| M7 | Partly: package auto-close saves with activity. Schedule apply still writes project dates and rollups with `update()`, which is audited and validated by the simulation, but skips `full_clean`. | `420364b` |
+| M7 | Partly: package auto-close saves with activity. Schedule apply still writes project dates and rollups with `update()`, which is audited and validated by the simulation, but skips `full_clean`. | `420364b`, `d79485a` (PostgreSQL row lock) |
 | M8, M11 | Fixed | `420364b` |
 | M9 | Partly: drafts no longer expire at midnight. Calendar stepping and whole-graph recompute did not show in profiles of the seeded Gantt pages; left as is. | `34a8abf` |
 | M10 | Partly: moves save only changed cards. `tasks_in` skipped: the Scrum backlog renders in 30 ms / 17 queries on the seed. | `34a8abf` |
