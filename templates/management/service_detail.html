@@ -3,7 +3,7 @@
 {% block title %}{{ service.name }}{% endblock %}
 {% block content %}
 <div class="content-heading">
-  <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }} <span class="ui-badge ui-tone-{% if service.lifecycle == "ACTIVE" %}success{% elif service.lifecycle == "RETIRED" %}secondary{% else %}warning{% endif %}">{{ service.get_lifecycle_display }}</span></h1><p>{{ service.unit }}</p></div>
+  <div><span class="eyebrow text-primary">{{ service.get_service_type_display }}</span><h1>{{ service.name }}</h1><p>{{ service.unit }} · <span class="ui-badge ui-tone-{% if service.lifecycle == "ACTIVE" %}success{% elif service.lifecycle == "RETIRED" %}secondary{% else %}warning{% endif %}">{{ service.get_lifecycle_display }}</span></p></div>
   <div class="flex gap-2">
     {% if 'portfolio.services.read' in capabilities %}{% module_link "management:service-management-list" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:service-management-list' 'benefits' %}?service={{ service.pk }}">{% translate "Service governance" %}</a>{% endmodule_link %}{% endif %}
     {% if can_edit %}{% module_link "management:service-lifecycle" hide %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url %}{% endmodule_link %}{% endif %}
