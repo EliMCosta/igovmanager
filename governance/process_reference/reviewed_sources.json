@@ -150,9 +150,9 @@
     "governance/services/oversight.py#_ensure_individual_measurement": "61a33ee3583fadd7445a3ca9071c1a2a950b9e14824e4459c077f9d4a214db3f"
   },
   "needs-inventory": {
-    "governance/services/planning.py#triage_need": "9735af5e98d7f85631e6e8d9d0a587bdfc712c44108104d09ff4133507d420eb",
+    "governance/services/planning.py#triage_need": "096f5e260c6944dd731e989d4f32e87886d45e85063d254b4f625bf0a4ddd615",
     "governance/services/planning.py#score_need": "2e7e6935091549b7ad07c866d5146b59f7a42595f89c3ef797783d2129036130",
-    "governance/services/planning.py#consolidate_need_campaign": "8f78bfb24908f62bc256c008341747e7045e72c1945d127cc1aea6775a296339",
+    "governance/services/planning.py#consolidate_need_campaign": "d8abd12fc036b85f47fee32ba32ba2dcf37f981bb173ee55fbdf498f04a43a32",
     "governance/services/planning.py#decide_inventory": "7dfa6c5f41ea46dbfe725dff199ada16c591ebfa15c6efebefa53b15645790fc",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#close_need_campaign": "42b9b4d384cd39c4dda0169f1b005c45c1e4119f766136e12eaf2df125312668",

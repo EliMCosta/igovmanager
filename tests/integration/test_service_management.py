@@ -71,44 +71,8 @@ def test_service_navigation_selects_resource_independently_of_url(
     assert re.search(r'aria-current="page">Continual improvement</a>', menu)
 
 
-def make_change(s, unit, **values):
-    record = ChangeAssessment.objects.create(
-        title="Service change",
-        unit=unit,
-        owner=s["actor"],
-        requester=s["actor"],
-        change_type=ReferenceValue.objects.get_or_create(
-            kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
-        )[0],
-        planned_start=timezone.now() - timedelta(minutes=1),
-        planned_end=timezone.now() + timedelta(minutes=20),
-        likelihood=1,
-        **values,
-    )
-    record.target_nodes.add(TopologyNode.objects.get(product=s["new"].product))
-    return record
-
-
-def make_policy(s, unit, **values):
-    record = ChangePolicy.objects.create(
-        title="Approved routine",
-        unit=unit,
-        owner=s["actor"],
-        code="ROUTINE",
-        revision=1,
-        valid_from=timezone.now() - timedelta(days=1),
-        valid_until=timezone.now() + timedelta(days=30),
-        max_risk_score=10,
-        max_duration_minutes=60,
-        max_uses=1,
-        preconditions="Backup verified",
-        test_plan="Health check",
-        rollback_plan="Restore snapshot",
-        review_due=timezone.localdate() + timedelta(days=20),
-        **values,
-    )
-    record.allowed_nodes.add(TopologyNode.objects.get(product=s["new"].product))
-    return services.approve_record(actor=s["reviewer"], record=record)
+make_change = release_fixtures.make_change
+make_policy = release_fixtures.make_policy
 
 
 def result(operation, status="SUCCEEDED", event_id="done"):

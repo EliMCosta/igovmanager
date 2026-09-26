@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 
 from core.models import AccessRole, Capability, RoleAssignment
-from governance.models import Product, Service
+from governance.models import ChangeAssessment, Product, ReferenceValue, Service, TopologyNode
 from governance.release_models import (
     DeploymentTarget,
     Release,
@@ -17,10 +17,12 @@ from governance.release_models import (
     StageItem,
     VersionDependency,
 )
+from governance.service_management_models import ChangePolicy
 from governance.services.releases import (
     approve_version,
     create_version,
 )
+from governance.services.service_management import approve_record
 from integrations.release_models import ReleaseExecutor
 from integrations.release_transport import apply_callback, dispatch_release
 
@@ -135,3 +137,43 @@ def dispatch(operation):
         post.assert_called_once()
     operation.refresh_from_db()
     return operation
+
+
+def make_change(s, unit, **values):
+    record = ChangeAssessment.objects.create(
+        title="Service change",
+        unit=unit,
+        owner=s["actor"],
+        requester=s["actor"],
+        change_type=ReferenceValue.objects.get_or_create(
+            kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+        )[0],
+        planned_start=timezone.now() - timedelta(minutes=1),
+        planned_end=timezone.now() + timedelta(minutes=20),
+        likelihood=1,
+        **values,
+    )
+    record.target_nodes.add(TopologyNode.objects.get(product=s["new"].product))
+    return record
+
+
+def make_policy(s, unit, **values):
+    record = ChangePolicy.objects.create(
+        title="Approved routine",
+        unit=unit,
+        owner=s["actor"],
+        code="ROUTINE",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup verified",
+        test_plan="Health check",
+        rollback_plan="Restore snapshot",
+        review_due=timezone.localdate() + timedelta(days=20),
+        **values,
+    )
+    record.allowed_nodes.add(TopologyNode.objects.get(product=s["new"].product))
+    return approve_record(actor=s["reviewer"], record=record)

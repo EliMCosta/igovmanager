@@ -1,12 +1,27 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from django.utils import timezone
 
 from core.models import BackgroundJob, JobStatus, Role
+from governance.services import bpm
 from integrations.glpi import GLPIError
 from integrations.models import GLPIConnection, GLPIVersion, WebhookEvent, WebhookState
+from integrations.release_transport import dispatch_release
+from tests.support import bpm as bpm_fixtures
+from tests.support import releases as release_fixtures
 from tests.support.work import grant_work_management as grant_work_management
+
+actors = bpm_fixtures.actors
+process = bpm_fixtures.process
+start = bpm_fixtures.start
+release_actor = release_fixtures.release_actor
+release_reviewer = release_fixtures.release_reviewer
+release_setup = release_fixtures.release_setup
+release_callback = release_fixtures.callback
+release_dispatch = release_fixtures.dispatch
+make_change = release_fixtures.make_change
+make_policy = release_fixtures.make_policy
 
 pytestmark = pytest.mark.django_db
 
@@ -306,3 +321,185 @@ def test_source_save_survives_sync_failure_and_queues_a_retry(monkeypatch):
     assert BackgroundJob.objects.filter(
         job_type="work.reconcile", unique_key__startswith="work-reconcile:retry:"
     ).exists()
+
+
+def _failed_deploy_under_rollback_policy(s, unit):
+    from governance.services.releases import approve_release, start_execution
+    from governance.services.service_management import authorize_standard
+
+    policy = make_policy(s, unit, mode="AUTOMATIC", automatic_rollback=True)
+    change = make_change(
+        s,
+        unit,
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="OK",
+    )
+    s["stage"].change = change
+    s["stage"].save()
+    authorize_standard(actor=s["actor"], change=change)
+    approve_release(actor=s["actor"], release=s["release"])
+    deployment = release_dispatch(start_execution(actor=s["actor"], stage=s["stage"]))
+    release_callback(deployment, status="FAILED", failed=s["service"].target_key)
+    return policy, deployment
+
+
+def test_policy_rollback_job_reverses_failed_deployment(release_setup, unit):
+    from core.jobs import handlers, load_handlers
+    from governance.release_models import ReleaseEvent
+    from integrations.release_models import ReleaseExecution
+
+    s = release_setup
+    policy, deployment = _failed_deploy_under_rollback_policy(s, unit)
+    job = BackgroundJob.objects.get(job_type="service_management.rollback")
+    assert job.payload == {"execution_id": str(deployment.pk)}
+    load_handlers()
+    result = handlers[job.job_type](job.payload)
+    rollback = ReleaseExecution.objects.get(pk=result["execution_id"])
+    assert (rollback.action, rollback.state, rollback.requested_by) == ("ROLLBACK", "QUEUED", s["actor"])
+    assert rollback.bindings["automatic_policy"] == str(policy.pk)
+    assert ReleaseEvent.objects.filter(stage=s["stage"], action="ROLLBACK", actor=s["actor"]).exists()
+    # A redelivered job does not start a second rollback.
+    assert handlers[job.job_type](job.payload) == {"state": "RUNNING"}
+    release_callback(release_dispatch(rollback))
+    s["stage"].refresh_from_db()
+    assert s["stage"].state == "ROLLED_BACK"
+
+
+def test_revoked_policy_refuses_queued_and_new_automatic_rollbacks(release_setup, unit):
+    from django.core.exceptions import ValidationError
+
+    from core.models import AuditEvent
+    from governance.jobs import service_management_rollback
+    from governance.services.service_management import revoke_policy
+    from integrations.release_models import ReleaseExecution
+
+    s = release_setup
+    policy, deployment = _failed_deploy_under_rollback_policy(s, unit)
+    rollback = ReleaseExecution.objects.get(
+        pk=service_management_rollback({"execution_id": str(deployment.pk)})["execution_id"]
+    )
+    revoke_policy(actor=s["reviewer"], record=policy, notes="Suspensa")
+    with (
+        patch("integrations.release_transport.validate_endpoint", return_value="203.0.113.8"),
+        patch("httpx.HTTPTransport.handle_request") as post,
+    ):
+        dispatch_release({"execution_id": str(rollback.pk)})
+    post.assert_not_called()
+    rollback.refresh_from_db()
+    s["stage"].refresh_from_db()
+    assert rollback.state == "CANCELLED"
+    assert rollback.error and rollback.error == s["stage"].blocker
+    assert s["stage"].state == "FAILED"
+    assert AuditEvent.objects.filter(action="RELEASE_BLOCKED", object_id=str(s["release"].pk)).exists()
+    with pytest.raises(ValidationError):
+        service_management_rollback({"execution_id": str(deployment.pk)})
+    assert not s["stage"].executions.filter(action="ROLLBACK").exclude(pk=rollback.pk).exists()
+
+
+def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
+    from datetime import timedelta
+
+    from core.jobs import handlers, load_handlers
+    from core.scheduler import schedule_periodic_jobs
+
+    GLPIConnection.objects.create(name="Agenda", base_url="https://glpi.example", version=GLPIVersion.V10)
+    first = schedule_periodic_jobs()
+    assert schedule_periodic_jobs() == 0
+    job_types = list(BackgroundJob.objects.values_list("job_type", flat=True))
+    assert first == len(job_types) == len(set(job_types))
+    load_handlers()
+    # schedule_releases enqueues release.dispatch through start_execution.
+    assert set(job_types) | {"release.dispatch"} <= set(handlers)
+
+    tomorrow = timezone.now() + timedelta(days=1)
+    with patch("django.utils.timezone.now", return_value=tomorrow):
+        # The GLPI sync is still pending and the OKR reminder is weekly.
+        assert schedule_periodic_jobs() == first - 2 + (timezone.localdate().weekday() == 0)
+
+
+def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
+    client, user_factory, monkeypatch
+):
+    from django.urls import reverse
+
+    from core.management.commands import runworker
+    from governance.models import ExportFormat, ExportStatus
+    from governance.services.exports import request_export
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    export, job = request_export(actor=user, format=ExportFormat.PDF)
+    monkeypatch.setattr(runworker, "schedule_periodic_jobs", lambda: None)
+    monkeypatch.setattr(
+        "governance.services.exports._pdf", Mock(side_effect=RuntimeError("Falha ao renderizar"))
+    )
+    runworker.Command().handle(once=True)
+    export.refresh_from_db()
+    job.refresh_from_db()
+    assert (export.status, export.error, export.content) == (ExportStatus.FAILED, "Falha ao renderizar", None)
+    assert job.status == JobStatus.RETRY
+    client.force_login(user)
+    download = reverse("management:export-download", args=[export.pk])
+    assert client.get(download).status_code == 404
+
+    monkeypatch.setattr("governance.services.exports._pdf", lambda rows: b"%PDF-stub")
+    BackgroundJob.objects.filter(pk=job.pk).update(run_at=timezone.now())
+    runworker.Command().handle(once=True)
+    export.refresh_from_db()
+    assert (export.status, export.error) == (ExportStatus.READY, "")
+    response = client.get(download)
+    assert response.status_code == 200
+    assert response.content == b"%PDF-stub"
+
+
+def test_derived_model_revision_keeps_element_context(actors, process):
+    from django.core.exceptions import ValidationError
+
+    from core.models import AuditEvent
+
+    author = actors[0]
+    cycle = start(author, process)
+    source = cycle.revisions.get()
+    row = bpm.refer(author, cycle, kind="task", reason="Implementação", create=True)
+    bpm.link_element(author, source, "Task_1", row)
+    with pytest.raises(ValidationError):
+        bpm.create_revision(author, cycle, "TO_BE")
+    assert cycle.revisions.count() == 1
+
+    source.refresh_from_db()
+    derived = bpm.create_revision(author, cycle, "AS_IS", parent=source)
+    assert (derived.parent, derived.xml, derived.digest) == (source, source.xml, source.digest)
+    assert list(derived.element_references.values_list("element_id", "delivery")) == [("Task_1", row.pk)]
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_BPM_MODEL_CREATED", object_id=str(cycle.pk), metadata__revision=str(derived.pk)
+    ).exists()
+
+
+def test_unlink_element_requires_current_version_and_frees_the_element(actors, process):
+    from django.core.exceptions import ValidationError
+
+    from core.models import AuditEvent
+
+    author = actors[0]
+    cycle = start(author, process)
+    revision = cycle.revisions.get()
+    row = bpm.refer(author, cycle, kind="task", reason="Implementação", create=True)
+    reference = bpm.link_element(author, revision, "Task_1", row)
+    revision.refresh_from_db()
+    with pytest.raises(ValidationError):
+        bpm.unlink_element(author, revision, reference.pk, revision.version - 1)
+    assert revision.element_references.exists()
+
+    bpm.unlink_element(author, revision, reference.pk, revision.version)
+    revision.refresh_from_db()
+    assert not revision.element_references.exists()
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_BPM_ELEMENT_UNLINKED",
+        object_id=str(revision.pk),
+        metadata__reference=str(reference.pk),
+    ).exists()
+    # Without the context link the activity can leave the diagram.
+    bpm.save_revision(
+        author, revision, xml=revision.xml.replace("Task_1", "Task_2"), version=revision.version
+    )

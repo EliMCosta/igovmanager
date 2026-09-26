@@ -5,9 +5,11 @@ import json
 from copy import deepcopy
 from datetime import timedelta
 from decimal import Decimal
+from functools import cache
 from typing import Any
 
 from babel.numbers import get_currency_precision
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -17,7 +19,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext_lazy, override
 from weasyprint import HTML
 
 from core.localization import localized_choice_label, localized_date, organization_settings, validate_money
@@ -98,6 +100,16 @@ from governance.services.files import inspect_safe_pdf
 from governance.services.review_support import notify, record_transition
 
 AUTOMATIC_RANK_REASON = gettext_lazy("Classification calculated automatically.")
+
+
+@cache
+def automatic_rank_reasons() -> frozenset[str]:
+    """Consolidation stores the marker in the active language, so recognize it in every language."""
+    reasons = set()
+    for code, _name in settings.LANGUAGES:
+        with override(code):
+            reasons.add(str(AUTOMATIC_RANK_REASON))
+    return frozenset(reasons)
 
 
 def _value(value: Any) -> Any:
@@ -2455,7 +2467,7 @@ def triage_need(
             raise ValidationError(gettext("The need for destiny must be accepted."))
     elif merged_into is not None:
         raise ValidationError(gettext("The need for destination only applies to the merger."))
-    if leaving_accepted and need.rank_override_reason == AUTOMATIC_RANK_REASON:
+    if leaving_accepted and need.rank_override_reason in automatic_rank_reasons():
         # The rank was only a placeholder from consolidation; the next one recomputes it.
         need.manual_rank = None
         need.rank_override_reason = ""
@@ -2580,9 +2592,9 @@ def override_need_rank(
         state=PlanningNeedState.ACCEPTED,
         manual_rank=rank,
     ).exclude(pk=need.pk)
-    if conflict.exclude(rank_override_reason=AUTOMATIC_RANK_REASON).exists():
+    if conflict.exclude(rank_override_reason__in=automatic_rank_reasons()).exists():
         raise ValidationError(gettext("The informed position is already occupied."))
-    conflict.filter(rank_override_reason=AUTOMATIC_RANK_REASON).update(
+    conflict.filter(rank_override_reason__in=automatic_rank_reasons()).update(
         manual_rank=None,
         rank_override_reason="",
         updated_at=timezone.now(),
@@ -2624,7 +2636,7 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     manually_ranked = [
         need
         for need in ordered
-        if need.manual_rank is not None and need.rank_override_reason != AUTOMATIC_RANK_REASON
+        if need.manual_rank is not None and need.rank_override_reason not in automatic_rank_reasons()
     ]
     used_ranks = {need.manual_rank for need in manually_ranked}
     if len(used_ranks) != len(manually_ranked):
