@@ -366,6 +366,7 @@ def test_local_seed_failure_rolls_back_all_domain_rows(monkeypatch):
     assert not Supplier.objects.filter(legal_name="Should roll back").exists()
 
 
+@pytest.mark.slow
 @pytest.mark.django_db
 def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkeypatch, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path / "media"

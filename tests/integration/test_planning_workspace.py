@@ -29,7 +29,6 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningPersonnelAction,
-    PlanningTeamMember,
 )
 from governance.services.planning import (
     close_need_campaign,
@@ -55,6 +54,7 @@ from tests.support.planning import _strategic_content as _strategic_content
 from tests.support.planning import _tactical_content as _tactical_content
 from tests.support.planning_workspace import _grant_planning_portfolio as _grant_planning_portfolio
 from tests.support.planning_workspace import _grant_work_management as _grant_work_management
+from tests.support.planning_workspace import add_team_member
 from tests.support.planning_workspace import planning_case as _fixture_planning_case
 from work.models import PlanningActionProjectLink, Task
 from work.planning import create_linked_project, link_project
@@ -593,7 +593,7 @@ def test_project_link_rejects_outside_cycle_units_and_restricted_action(unit, ot
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
     _grant_work_management(manager)
-    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit)
+    cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, unit=unit, suffix="X")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
@@ -1086,7 +1086,7 @@ def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(cl
 def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_factory):
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
-    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver)
+    cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver, suffix="X")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
 
@@ -1203,7 +1203,7 @@ def test_only_the_submitter_withdraws_a_revision_in_deliberation(client, plannin
     manager, approver, cycle, _, _, revision, _ = planning_case
     colleague = user_factory(superuser=True)
     RoleAssignment.objects.create(user=colleague, role_id=Role.GOVERNANCE_MANAGER, unit=None)
-    PlanningTeamMember.objects.create(cycle=cycle, user=colleague, role="MEMBER")
+    add_team_member(cycle, colleague)
     submit_plan_revision(revision, manager, approver)
     approvals = reverse("management:planning-cycle-detail", args=[cycle.pk])
     params = {"tab": "plan", "section": "approvals", "revision": revision.pk}
@@ -1248,7 +1248,7 @@ def test_plan_submission_controls_require_publish_rights(client, planning_case, 
         *Capability.objects.filter(code__in=["governance.planning.read", "governance.planning.update"])
     )
     RoleAssignment.objects.create(user=editor, role=role, unit=None)
-    PlanningTeamMember.objects.create(cycle=cycle, user=editor, role="MEMBER")
+    add_team_member(cycle, editor)
     approvals = reverse("management:planning-cycle-detail", args=[cycle.pk])
     params = {"tab": "plan", "section": "approvals", "revision": revision.pk}
     submit_url = reverse("management:planning-plan-submit", args=[revision.pk])

@@ -8,9 +8,16 @@ from django.contrib.auth import get_user_model
 
 from core.models import OrganizationUnit, Role, RoleAssignment
 
+pytest_plugins = ["tests.support.planning_workspace"]
+
 
 @pytest.fixture
-def unit():
+def unit(request):
+    from tests.support import planning_workspace
+
+    if planning_workspace.active_world is not None:
+        # A module-scoped planning world already holds the unique "TIC" unit.
+        return OrganizationUnit.objects.get(pk=planning_workspace.active_world[0].pk)
     return OrganizationUnit.objects.create(code="TIC", name="Tecnologia da Informação")
 
 
@@ -66,11 +73,16 @@ def portuguese_ui_contract(request):
 def pytest_addoption(parser):
     parser.addoption("--run-browser", action="store_true", help="Run browser scenarios")
     parser.addoption("--run-external", action="store_true", help="Run external-service scenarios")
+    parser.addoption(
+        "--run-slow", action="store_true", help="Run slow tooling, subprocess and migration checks"
+    )
 
 
 def pytest_itemcollected(item):
     if "migrations" in item.path.relative_to(item.config.rootpath).parts:
         item.add_marker(pytest.mark.migration)
+        if item.path.name != "test_initial_migrations.py":
+            item.add_marker(pytest.mark.slow)
 
 
 @pytest.hookimpl(trylast=True)
@@ -82,9 +94,11 @@ def pytest_collection_modifyitems(config, items):
     expression = config.option.markexpr
     selected, deselected = [], []
     for item in items:
-        requirements = {name for name in ("browser", "external", "postgres") if item.get_closest_marker(name)}
+        requirements = {
+            name for name in ("browser", "external", "slow", "postgres") if item.get_closest_marker(name)
+        }
         unavailable = set()
-        for name in ("browser", "external"):
+        for name in ("browser", "external", "slow"):
             if name in requirements and not config.getoption(f"--run-{name}"):
                 unavailable.add(name)
         if "postgres" in requirements and connection.vendor != "postgresql":

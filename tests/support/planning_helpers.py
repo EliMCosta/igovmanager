@@ -30,6 +30,8 @@ from governance.models import (
 )
 
 _counter = 0
+# Set by tests.support.work.deferred_responsibility_sync while bulk seeding.
+sync_deferred = False
 
 
 def _unique(prefix: str) -> str:
@@ -152,9 +154,10 @@ def planned_objective(
     version.refresh_from_db()
     # Real approval saves the revision and triggers responsibility synchronization;
     # the test shortcut must reproduce those domain signals.
-    from work.reconciliation import reconcile_responsibilities
+    if not sync_deferred:
+        from work.reconciliation import reconcile_responsibilities
 
-    reconcile_responsibilities({owner.pk})
+        reconcile_responsibilities({owner.pk})
     return objective
 
 

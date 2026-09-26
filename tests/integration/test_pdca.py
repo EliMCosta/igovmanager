@@ -191,7 +191,7 @@ def test_pdca_deviation_requires_disposition_and_verification(planning_case, cat
     # approver is not the cycle owner; make it a team member (before the plan revision
     # locks the foundation) so it can act as an independent verifier below
     # (ensure_cycle_monitor requires owner or team membership).
-    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=approver, role="MEMBER")
+    planning_cases.add_team_member(revision.plan.cycle, approver)
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     with pytest.raises(ValidationError, match="análise PDCA"):
@@ -328,7 +328,7 @@ def test_create_improvement_falls_back_without_task_when_actor_lacks_task_rights
     monitor = user_factory(role=None, username="pdca.monitor.no.tasks")
     RoleAssignment.objects.create(user=monitor, role=monitor_role, unit=None)
     # Team membership must be granted before the foundation leaves prep; it locks after.
-    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=monitor, role="MEMBER")
+    planning_cases.add_team_member(revision.plan.cycle, monitor)
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     review = m.PlanningManagementReview.objects.create(
@@ -421,7 +421,7 @@ def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, 
     # approver is not the cycle owner; make it a team member (before the plan revision
     # locks the foundation) so it can act as an independent verifier below
     # (ensure_cycle_monitor requires owner or team membership).
-    m.PlanningTeamMember.objects.create(cycle=revision.plan.cycle, user=approver, role="MEMBER")
+    planning_cases.add_team_member(revision.plan.cycle, approver)
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     review = m.PlanningManagementReview.objects.create(

@@ -67,6 +67,7 @@ markers = [
   "migration: historical schema and data upgrade regressions",
   "browser: requires browser infrastructure",
   "external: requires explicitly configured external fixtures",
+  "slow: subprocess, tooling or migration-replay checks; deselected unless --run-slow",
   "locale: explicit language, or locale negotiation without defaults",
 ]
 

@@ -74,6 +74,7 @@ from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priori
 from governance.services.publication import prepare_draft, submit_for_review
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
+from tests.support.work import deferred_responsibility_sync
 from tests.support.work import grant_work_management as grant_work_management
 
 
@@ -1434,19 +1435,20 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
     viewer = user_factory(role=Role.VIEWER, unit=unit)
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     today = timezone.localdate()
-    for index in range(SCOPE_PRIORITY_LIMIT * 3):
-        _planned_objective(
-            code=f"BOUND-{index:02d}",
-            title=f"Objetivo {index:02d}",
-            description="Objetivo usado para validar o limite de carregamento.",
-            unit=unit,
-            owner=owner,
-            start_date=today,
-            target_date=today + timedelta(days=index + 1),
-            status=ObjectiveStatus.AT_RISK,
-            target_description="Recuperar o objetivo.",
-            progress_percent=25,
-        )
+    with deferred_responsibility_sync(owner):
+        for index in range(SCOPE_PRIORITY_LIMIT * 3):
+            _planned_objective(
+                code=f"BOUND-{index:02d}",
+                title=f"Objetivo {index:02d}",
+                description="Objetivo usado para validar o limite de carregamento.",
+                unit=unit,
+                owner=owner,
+                start_date=today,
+                target_date=today + timedelta(days=index + 1),
+                status=ObjectiveStatus.AT_RISK,
+                target_description="Recuperar o objetivo.",
+                progress_percent=25,
+            )
     loaded_records = 0
     original_from_db = ICTStrategicObjective.from_db
 

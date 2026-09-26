@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 : "${POSTGRES_TEST_DB:?Configure a disposable PostgreSQL server and POSTGRES_TEST_DB=test_govtic_release}"
 case "$GOVTIC_IMAGE" in *@sha256:*) ;; *) exit 2;; esac
 case "$TRIVY_IMAGE" in *@sha256:*) ;; *) exit 2;; esac
-.venv/bin/python -m pytest
-.venv/bin/python -m pytest --ds=tests.settings.postgres \
+.venv/bin/python -m pytest --run-slow
+.venv/bin/python -m pytest --run-slow --ds=tests.settings.postgres \
   -m "postgres or migration"
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .

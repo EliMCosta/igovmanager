@@ -13,7 +13,7 @@
 | Static analysis and dependency/image findings | `tests.sast.run`, `tests.audit.run` | Scanner tools, network/cache, digest-pinned images where required |
 | Load, stress, recovery, soak | Existing `tests.performance`, `tests.load`, `tests.stress`, `tests.soak` | Disposable performance stack and matching workload/resources |
 
-Pytest defaults to eight xdist workers (`-n8`). Use `-n0` for a serial diagnostic run. PostgreSQL, browser, and external cases are deselected until their requirements are explicitly enabled; selecting `-m postgres` without PostgreSQL settings fails rather than silently testing SQLite.
+Pytest defaults to eight xdist workers (`-n8`). Use `-n0` for a serial diagnostic run. Slow checks (migration replays, the full synthetic acceptance seed) carry the `slow` marker and run only with `--run-slow`; `deploy/release_check.sh` passes it. PostgreSQL, browser, and external cases are deselected until their requirements are explicitly enabled; selecting `-m postgres` without PostgreSQL settings fails rather than silently testing SQLite.
 
 ## Portable tests
 
@@ -31,6 +31,7 @@ GLPI unit tests use simulated clients. Load, stress, and soak entrypoints share 
 Test source lives under `tests/`, grouped into unit, integration, migrations, security, audit,
 architecture, acceptance, performance, load, stress, soak, SAST, support, and settings.
 Shared setup belongs in `tests/support/`; tests must not import other test modules.
+`planning_case` is built once per module (`planning_world`) and each test runs in a savepoint inside it; refetch objects instead of relying on in-memory state, and use `tests.support.work.deferred_responsibility_sync` when seeding many responsibility sources.
 Transactional browser tests use serialized rollback to restore migration seed data between scenarios.
 Use `pytest --collect-only` to inventory every Python case. Normal execution excludes
 PostgreSQL-only, browser, and external-fixture cases unless their environment is selected.

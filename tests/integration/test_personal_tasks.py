@@ -37,6 +37,7 @@ from governance.models import (
 from governance.services.oversight import return_measurement, submit_measurement
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
+from tests.support.work import deferred_responsibility_sync
 from tests.support.work import grant_work_management as grant_work_management
 
 
@@ -158,13 +159,14 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     grant_work_management(owner, unit=unit)
     today = timezone.localdate()
-    for index in range(32):
-        _objective(
-            code=f"TASK-{index:02d}",
-            unit=unit,
-            owner=owner,
-            due_date=today + timedelta(days=index + 1),
-        )
+    with deferred_responsibility_sync(owner):
+        for index in range(32):
+            _objective(
+                code=f"TASK-{index:02d}",
+                unit=unit,
+                owner=owner,
+                due_date=today + timedelta(days=index + 1),
+            )
     client.force_login(owner)
     _select_unit(client, unit)
     filters = {"domain": "estrategia"}

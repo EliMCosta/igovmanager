@@ -28,15 +28,14 @@ def _grant_work_management(user) -> None:
     RoleAssignment.objects.get_or_create(user=user, role=role, unit=None)
 
 
-@pytest.fixture
-def planning_case(unit, user_factory):
+def _build_planning_case(unit, make_superuser):
     from governance.models import PlanningTemplate, RiskPolicy
 
     PlanningTemplate.objects.get_or_create(
         code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
     )
-    manager = user_factory(superuser=True)
-    approver = user_factory(superuser=True)
+    manager = make_superuser()
+    approver = make_superuser()
     RiskPolicy.objects.get_or_create(
         version=1,
         defaults={"state": "APPROVED", "approved_by": approver, "approved_at": timezone.now()},
@@ -52,6 +51,93 @@ def planning_case(unit, user_factory):
     objective, indicator = _strategic_content(revision, manager)
     action, budget, risk = _tactical_content(revision, objective, indicator, need, manager)
     return manager, approver, cycle, foundation, need, revision, action
+
+
+# The (unit, case) built by the active module's planning_world, or None.
+active_world = None
+
+
+def _transactional(item) -> bool:
+    marker = item.get_closest_marker("django_db")
+    return bool(marker and marker.kwargs.get("transaction")) or "transactional_db" in item.fixturenames
+
+
+def _shares_world(request) -> bool:
+    from django.db import connection
+
+    return connection.vendor == "sqlite" and not _transactional(request.node)
+
+
+@pytest.fixture(scope="module")
+def planning_world(request, django_db_setup, django_db_blocker):
+    """Build planning_case once per module; each test then runs in a savepoint inside it.
+
+    Setup is dominated by per-save task reconciliation (~2 s), and 100+ tests use it.
+    """
+    global active_world
+    from django.contrib.auth import get_user_model
+    from django.db import connection, transaction
+
+    module_items = [item for item in request.session.items if item.module is request.module]
+    if connection.vendor != "sqlite" or any(_transactional(item) for item in module_items):
+        # A flush inside the shared outer atomic block would break isolation.
+        yield None
+        return
+
+    from core.models import OrganizationUnit
+
+    counter = 0
+
+    def make_superuser():
+        nonlocal counter
+        counter += 1
+        return get_user_model().objects.create_user(
+            username=f"planning-world-{counter}", password=None, is_superuser=True, is_staff=True
+        )
+
+    atomic = transaction.atomic()
+    with django_db_blocker.unblock():
+        atomic.__enter__()
+        try:
+            unit = OrganizationUnit.objects.create(code="TIC", name="Tecnologia da Informação")
+            active_world = unit, _build_planning_case(unit, make_superuser)
+        except BaseException:
+            transaction.set_rollback(True)
+            atomic.__exit__(None, None, None)
+            raise
+    yield active_world
+    active_world = None
+    with django_db_blocker.unblock():
+        transaction.set_rollback(True)
+        atomic.__exit__(None, None, None)
+
+
+@pytest.fixture
+def planning_case(request, planning_world, unit, user_factory):
+    # planning_world is requested statically so its atomic block opens before the test's.
+    if planning_world is None or not _shares_world(request):
+        return _build_planning_case(unit, lambda: user_factory(superuser=True))
+    _unit, case = planning_world
+    fresh = tuple(type(obj).objects.get(pk=obj.pk) for obj in case)
+    from core.models import UserIdentity
+
+    locale = request.node.get_closest_marker("locale")
+    if locale is None or locale.args:
+        UserIdentity.objects.filter(user__in=fresh[:2]).update(
+            preferred_language=locale.args[0] if locale else "pt-br"
+        )
+    return fresh
+
+
+def add_team_member(cycle, user, role="MEMBER"):
+    """Record a team member as if added during preparation.
+
+    The team locks once the foundation leaves preparation, which planning_case
+    has already done; bulk_create skips that model guard deliberately.
+    """
+    from governance.models import PlanningTeamMember
+
+    return PlanningTeamMember.objects.bulk_create([PlanningTeamMember(cycle=cycle, user=user, role=role)])[0]
 
 
 def _grant_planning_portfolio(user):
