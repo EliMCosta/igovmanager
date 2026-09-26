@@ -107,6 +107,7 @@ def test_canonical_paths_in_every_language(language, name, kwargs, expected):
         "/manage/portfolio/",
         "/manage/operation/",
         "/manage/compliance/programs/",
+        "/manage/management/compliance/",
         "/manage/governance/risks/",
         "/manage/governance/strategy/",
         f"/manage/governance/strategy/plans/{PK}/",

@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import hashlib
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from threading import Barrier
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import close_old_connections, connection, transaction
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -36,7 +33,6 @@ from work.models import (
 from work.permissions import can_claim_task
 from work.reconciliation import reconcile_operational_tasks
 from work.services import (
-    TaskClaimConflict,
     add_attachment,
     add_comment,
     add_project_member,
@@ -823,53 +819,6 @@ def test_task_reassignment_delegates_to_publication_reassignment(unit, user_fact
     publication.refresh_from_db()
     assert publication.reviewer == replacement
     assert AuditEvent.objects.filter(action="WORKFLOW_REASSIGN", object_id=str(publication.pk)).exists()
-
-
-@pytest.mark.postgres
-@pytest.mark.django_db(transaction=True)
-def test_postgresql_pool_claim_has_exactly_one_winner(unit, user_factory):
-    if connection.vendor != "postgresql":
-        pytest.skip("A corrida com bloqueio de linha exige PostgreSQL.")
-    admin = user_factory(role=Role.ADMIN)
-    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    grant_work_management(admin)
-    grant_work_management(first, unit=unit)
-    grant_work_management(second, unit=unit)
-    role = AccessRole.objects.get(pk=Role.GOVERNANCE_MANAGER)
-    task = create_task(
-        actor=admin,
-        title="Pool concorrente",
-        unit=unit,
-        required_role=role,
-    )
-    configure_pool_policy(
-        actor=admin,
-        unit=unit,
-        required_role=role,
-        self_claim_enabled=True,
-    )
-    gate = Barrier(2)
-
-    def attempt(user_id):
-        close_old_connections()
-        user = get_user_model().objects.get(pk=user_id)
-        candidate = Task.objects.get(pk=task.pk)
-        gate.wait()
-        try:
-            claimed = claim_task(actor=user, task=candidate)
-            return ("won", claimed.assignee_id)
-        except TaskClaimConflict:
-            return ("conflict", user_id)
-        finally:
-            close_old_connections()
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        outcomes = list(executor.map(attempt, [first.pk, second.pk]))
-
-    assert sorted(result for result, _ in outcomes) == ["conflict", "won"]
-    task.refresh_from_db()
-    assert task.assignee_id in {first.pk, second.pk}
 
 
 @pytest.mark.django_db

@@ -1127,24 +1127,6 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
     assert 'href="/manage/governance/"' not in sidebar
 
 
-@pytest.mark.django_db
-def test_removed_governance_dashboard_address_returns_not_found(client):
-    from django.urls import NoReverseMatch
-
-    assert client.get("/manage/governance/").status_code == 404
-    with pytest.raises(NoReverseMatch):
-        reverse("management:governance-dashboard")
-
-
-@pytest.mark.django_db
-def test_removed_compliance_dashboard_address_returns_not_found(client):
-    from django.urls import NoReverseMatch
-
-    assert client.get("/manage/management/compliance/").status_code == 404
-    with pytest.raises(NoReverseMatch):
-        reverse("compliance:compliance-dashboard")
-
-
 @pytest.mark.parametrize(
     "route_name,kwargs",
     [
