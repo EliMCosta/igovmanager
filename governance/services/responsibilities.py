@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from functools import cache
 from urllib.parse import urlencode
 
 from django.db.models import (
@@ -184,8 +185,8 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
+    _, high_threshold, _ = _risk_policy_thresholds()
     for item in records.get("risks", []):
-        _, high_threshold, _ = _risk_policy_thresholds()
         if item.owner_id != user.pk or (item.residual_score < high_threshold and not item.review_overdue):
             continue
         candidates.append(
@@ -1361,19 +1362,14 @@ def collect_open_responsibilities(
     )
     from work.source_adapters import DOMAIN_CAPABILITIES
 
-    candidates = [
-        item
-        for item in candidates
-        if any(
-            has_action_capability(
-                user,
-                capability,
-                "read",
-                unit_id=item["_unit_id"] or "",
-            )
-            for capability in DOMAIN_CAPABILITIES.get(item["domain_key"], ())
+    @cache
+    def readable(domain_key, unit_id):
+        return any(
+            has_action_capability(user, capability, "read", unit_id=unit_id)
+            for capability in DOMAIN_CAPABILITIES.get(domain_key, ())
         )
-    ]
+
+    candidates = [item for item in candidates if readable(item["domain_key"], item["_unit_id"] or "")]
     all_tasks = _deduplicated_priorities(candidates, limit=None)
     domain_counts = Counter(item["domain_key"] for item in all_tasks)
     domain_tasks = (

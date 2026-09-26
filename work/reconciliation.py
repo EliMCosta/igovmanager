@@ -17,7 +17,7 @@ from integrations.models import ExternalMapping, SyncState
 
 from .adapters import SourceTaskSpec
 from .models import TERMINAL_TASK_STATUSES, Task, TaskFollower, TaskKind, TaskOrigin, WorkPriority
-from .services import ReconciliationResult, close_source_task, upsert_source_task
+from .services import ReconciliationResult, close_source_task, source_task_unchanged, upsert_source_task
 
 logger = logging.getLogger(__name__)
 
@@ -71,15 +71,17 @@ def _existing_responsibility_by_key(keys=None) -> dict[str, Task]:
     return records
 
 
-@transaction.atomic
 def _sync_automatic_followers(task: Task, follower_ids: set[int], previous_ids: set[int]) -> None:
     remove_ids = previous_ids - follower_ids
-    if remove_ids:
-        TaskFollower.objects.filter(task=task, user_id__in=remove_ids).delete()
-    TaskFollower.objects.bulk_create(
-        [TaskFollower(task=task, user_id=user_id) for user_id in follower_ids],
-        ignore_conflicts=True,
-    )
+    if not follower_ids and not remove_ids:
+        return
+    with transaction.atomic():
+        if remove_ids:
+            TaskFollower.objects.filter(task=task, user_id__in=remove_ids).delete()
+        TaskFollower.objects.bulk_create(
+            [TaskFollower(task=task, user_id=user_id) for user_id in follower_ids],
+            ignore_conflicts=True,
+        )
 
 
 def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, int]:
@@ -165,7 +167,11 @@ def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, in
                 snapshot=snapshot,
             )
             active_source_keys.add(spec.source_key)
-            task, outcome = upsert_source_task(spec)
+            if existing and source_task_unchanged(existing, spec):
+                # Most of a user's items are unchanged; skip the lock, savepoint and re-read.
+                task, outcome = existing, "unchanged"
+            else:
+                task, outcome = upsert_source_task(spec)
             _sync_automatic_followers(task, followers, old_followers)
             if outcome == "created":
                 result.created += 1

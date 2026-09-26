@@ -1477,6 +1477,21 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
     }
 
 
+def _same_source_value(field: str, current, value) -> bool:
+    if field.endswith("_id") and current is not None and value is not None:
+        return str(current) == str(value)
+    return current == value
+
+
+def source_task_unchanged(task: Task, spec: SourceTaskSpec) -> bool:
+    """True when upsert_source_task would leave this open task untouched."""
+    return (
+        task.source_key == spec.source_key
+        and not task.is_terminal
+        and all(_same_source_value(f, getattr(task, f), v) for f, v in _source_defaults(spec).items())
+    )
+
+
 @transaction.atomic
 def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     from .project_services import lock_graph
@@ -1515,11 +1530,7 @@ def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     )
     changed = False
     for field, value in defaults.items():
-        current = getattr(task, field)
-        same_value = current == value
-        if field.endswith("_id") and current is not None and value is not None:
-            same_value = str(current) == str(value)
-        if not same_value:
+        if not _same_source_value(field, getattr(task, field), value):
             setattr(task, field, value)
             changed = True
     current_responsibility = (

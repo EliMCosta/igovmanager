@@ -8,7 +8,7 @@ Date: 2026-09-26. Branch `dev`, commits `2f5c983`..`49014a5` (one per phase).
 | --- | --- | --- |
 | Fixed, with regression test | 10 | A1–A7, W1–W2, H1 |
 | P3, reported only | 5 | R1–R5 |
-| Needs a product/policy decision | 4 | D1–D4 |
+| Needs a product/policy decision | 2 | D1, D3 (D2 and D4 resolved) |
 
 ## Fixed
 
@@ -40,15 +40,15 @@ Date: 2026-09-26. Branch `dev`, commits `2f5c983`..`49014a5` (one per phase).
 ## Decisions needed
 
 - **D1** — `GOVERNANCE_READ_CAPABILITIES` (`core/permissions.py:102`) lets Editor, Publisher and Auditor read institutional (unit-less) records. Intended?
-- **D2** — `service_management_api.py:115` checks writes only in the serializer.
+- **D2, resolved** — the service-management API authorized updates only inside serializer validation; it now checks the stored record in the viewset first, like the HTML view (unit is immutable, so no cross-unit write was possible).
 - **D3** — Accepted acquisition receipts never reach `planning_value.execution_evidence` or `planning_tactical.budget_execution`; both read only project costs / reported periods, by design ("evidence, never summed automatically"). Feeding the ledger into planning would be a new feature.
-- **D4 (performance)** — `work/signals.py` `synchronize_source_responsibilities` reconciles all of a user's open responsibilities on every source save: O(N) per save, O(N²) when seeding. It was ~71% of runtime in the profiled test modules and is also production write latency. Batching with `on_commit` changes when tasks appear, so it needs sign-off.
+- **D4 (performance), resolved** — saving a responsibility source re-synced every open item of its users at ~10 queries per item: one risk save by an owner with 2,000 open items took 5.8 s / 20,124 queries on PostgreSQL. Unchanged tasks now skip the lock/savepoint/re-read, empty follower sets skip the audited insert, and the risk policy and read checks are computed once per call: constant 130 queries, 373 ms at 2,000 items (`tests/performance/bench_reconcile.py`; guard in `tests/performance/test_reconciliation_queries.py`). Synchronous semantics are unchanged.
 
 ## Test suite
 
 | | Before | After |
 | --- | --- | --- |
-| Default lane (`uv run pytest`) | 4,833 items, 309 s | 4,468 items, 195 s |
+| Default lane (`uv run pytest`) | 4,833 items, 309 s | 4,470 items, 183 s |
 | Slow lane (`--run-slow -m slow`) | — | 3 items, 45 s |
 | PostgreSQL lane (`-m 'postgres or migration' --run-slow`, `-n0`) | 2 known failures | 52 passed, 519 s |
 | Line coverage (core, governance, compliance, work, integrations) | 83% | 83% (52,769 statements) |
