@@ -105,7 +105,7 @@ class FindingDispositionViewSet(viewsets.ViewSet):
             },
         )
     )
-    def retrieve(self, request, pk=None):
+    def retrieve(self, request, pk=None, **kwargs):
         finding = get_object_or_404(scoped_findings(request.user), pk=pk)
         item = getattr(finding, "disposition", None)
         return response.Response(

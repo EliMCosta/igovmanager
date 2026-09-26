@@ -57,7 +57,7 @@ def scoped(actor, model):
 
     from core.models import RoleAssignment
     from core.permissions import has_action_capability, scope_queryset
-    from governance.models import GuidingDocument, GuidingDocumentRevision
+    from governance.models import GuidingDocument, GuidingDocumentRevision, InstitutionalObjective
     from work.models import Project, Task
     from work.permissions import project_queryset_for_user, task_queryset_for_user
 
@@ -113,7 +113,7 @@ def scoped(actor, model):
         return task_queryset_for_user(actor)
     if model is GuidingDocument:
         return services.visible(actor, model, "governance.guiding_documents.manage")
-    if model is GuidingDocumentRevision:
+    if model in {GuidingDocumentRevision, InstitutionalObjective}:
         return model.objects.filter(document__in=scoped(actor, GuidingDocument))
     if model in MODEL_CAPABILITIES:
         return services.visible(actor, model, MODEL_CAPABILITIES[model])

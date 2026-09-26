@@ -1,9 +1,9 @@
-from rest_framework.routers import DefaultRouter
+from core.api import Router
 
 from .api import ProjectViewSet, TaskPoolPolicyViewSet, TaskViewSet
 from .ppm_api import ConsolidatedViewSet, PortfolioViewSet, ProgramViewSet
 
-router = DefaultRouter()
+router = Router()
 router.include_root_view = False
 router.register("portfolio/project-programs", ProgramViewSet, basename="management-program")
 router.register("portfolio/management-portfolios", PortfolioViewSet, basename="management-portfolio")

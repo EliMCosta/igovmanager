@@ -210,6 +210,9 @@ def report_list(request):
 
 @login_required
 def report_edit(request, pk=None):
+    # Every report kind needs governance export somewhere; keeps the owner/unit lists closed.
+    if not pk and not has_action_capability(request.user, CapabilityCode.GOVERNANCE_MANAGE, "export"):
+        raise PermissionDenied
     item = _report(request.user, pk) if pk else GRCReport(created_by=request.user)
     if pk and (item.created_by_id != request.user.pk or item.state not in {"DRAFT", "RETURNED"}):
         raise PermissionDenied

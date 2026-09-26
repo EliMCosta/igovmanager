@@ -251,7 +251,7 @@ class ConsolidatedViewSet(viewsets.GenericViewSet):
     serializer_class = ConsolidatedSerializer
 
     @extend_schema(parameters=[ManagementFilterSerializer], responses=ConsolidatedSerializer)
-    def list(self, request):
+    def list(self, request, **kwargs):
         return Response(run(dashboard_data, actor=request.user, params=request.query_params)[-1])
 
     @extend_schema(parameters=[ManagementFilterSerializer], responses=ConsolidatedSerializer)

@@ -280,6 +280,10 @@ def edit_record(request, kind, pk=None):
 
 @login_required
 def version_edit(request, pk=None):
+    from core.permissions import has_action_capability
+
+    if not has_action_capability(request.user, services.VERSION_CAP, "update" if pk else "create"):
+        raise PermissionDenied
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk) if pk else None
     if request.GET.get("origin"):
         try:

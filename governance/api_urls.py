@@ -1,5 +1,4 @@
-from rest_framework.routers import DefaultRouter
-
+from core.api import Router
 from governance import acquisition_api, architecture_api
 from governance.api import (
     AccessRoleViewSet,
@@ -92,7 +91,7 @@ from governance.pdca_api import (
 from governance.planning_value_api import VIEWSETS as VALUE_VIEWSETS
 from governance.service_management_api import VIEWSETS
 
-router = DefaultRouter()
+router = Router()
 router.include_root_view = False
 for architecture_route, architecture_view, architecture_basename in (
     (

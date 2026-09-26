@@ -1,5 +1,3 @@
-from rest_framework.routers import DefaultRouter
-
 from compliance.api import (
     AssessmentViewSet,
     BaselineRequirementViewSet,
@@ -31,8 +29,9 @@ from compliance.api import (
     TestViewSet,
 )
 from compliance.review_api import FindingDispositionViewSet, ProcedureRevisionViewSet
+from core.api import Router
 
-router = DefaultRouter()
+router = Router()
 router.include_root_view = False
 router.register("procedure-revisions", ProcedureRevisionViewSet, basename="procedure-revision")
 router.register("finding-dispositions", FindingDispositionViewSet, basename="finding-disposition")

@@ -1,12 +1,12 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
 
+from core.api import Router
 from integrations.api import ExternalMappingViewSet, GLPIConnectionViewSet, GLPIWebhookSubscriptionViewSet
 from integrations.views import glpi_webhook
 
 app_name = "integrations"
 
-router = DefaultRouter()
+router = Router()
 router.include_root_view = False
 router.register("settings/integrations/connections", GLPIConnectionViewSet)
 router.register("settings/integrations/mappings", ExternalMappingViewSet)
