@@ -202,6 +202,11 @@ def edit_record(request, kind, pk=None):
     if kind not in RESOURCES or kind == "versions":
         raise Http404
     model, serializer_class, title = RESOURCES[kind]
+    from core.permissions import has_action_capability
+
+    # save_record checks the exact units; this keeps the form (and its user lists) closed.
+    if not has_action_capability(request.user, api.MODEL_CAPABILITIES[model], "update" if pk else "create"):
+        raise PermissionDenied
     instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
     initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
     initial.setdefault("owner", request.user.pk)
@@ -626,8 +631,13 @@ def record_detail(request, kind="releases", pk=None):
             else ""
         )
         context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
+        from core.permissions import has_action_capability
+
+        can_download = has_action_capability(
+            request.user, services.VERSION_CAP, "export", unit_id=str(obj.unit_id or "")
+        )
         context["download_url"] = (
-            reverse("management:release-version-download", args=[obj.pk]) if obj.file else ""
+            reverse("management:release-version-download", args=[obj.pk]) if obj.file and can_download else ""
         )
     elif kind == "projects":
         groups.append(
@@ -806,6 +816,7 @@ def record_action(request, kind, pk, operation):
 @login_required
 def version_download(request, pk):
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    services.require_version(request.user, version, "export")
     version_context(request, version)
     if not version.file:
         raise Http404

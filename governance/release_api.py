@@ -525,7 +525,7 @@ class VersionViewSet(ReleaseResourceViewSet):
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         version = self.get_object()
-        services.require_version(request.user, version)
+        services.require_version(request.user, version, "export")
         if not version.file:
             raise ValidationError(gettext("This version has no file."))
         from governance.services.artifacts import verified_artifact

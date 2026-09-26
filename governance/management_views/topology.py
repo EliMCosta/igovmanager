@@ -214,7 +214,10 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
         unit_id=None,
     ):
         raise PermissionDenied
-    nodes = scoped_topology_nodes(request.user)
+    # Rows need the export action in their own unit, not merely read access there.
+    nodes = scoped_topology_nodes(
+        request.user, roles=action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, "export")
+    )
     consumers = nodes.filter(kind__in=[NodeKind.IT_PROCESS, NodeKind.BUSINESS_SERVICE])
     dependencies = nodes.filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
     if query := request.GET.get("consumer", "").strip():

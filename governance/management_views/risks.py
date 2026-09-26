@@ -230,7 +230,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
 def risk_policy_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()

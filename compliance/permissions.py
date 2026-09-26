@@ -173,10 +173,7 @@ def can_manage_external_audit(user, program, *, action: str = "update") -> bool:
 
 
 def can_handle_diligence(user, diligence, *, action: str = "update") -> bool:
-    return can_coordinate_findings(user, diligence.engagement.program, action=action) and (
-        diligence.owner_id == user.pk
-        or can_coordinate_findings(user, diligence.engagement.program, action=action)
-    )
+    return can_coordinate_findings(user, diligence.engagement.program, action=action)
 
 
 def can_prepare_diligence_response(user, diligence, *, action: str = "update") -> bool:

@@ -134,9 +134,8 @@ def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project
     queryset = Project.objects.select_related("unit", "manager")
     if detail and (not user.is_authenticated or not user.is_active):
         return queryset.none()
-    assignments = RoleAssignment.objects.filter(user=user, role__active=True)
-    if detail:
-        assignments = assignments.exclude(role_id=Role.ADMIN)
+    # The Administrator role never grants business data, even from a legacy capability row.
+    assignments = RoleAssignment.objects.filter(user=user, role__active=True).exclude(role_id=Role.ADMIN)
     assignments = assignments.filter(
         role__capabilities__code__in=action_capability_candidates(CapabilityCode.PROJECTS_MANAGE, "read")
     )
