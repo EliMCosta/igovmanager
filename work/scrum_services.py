@@ -58,10 +58,17 @@ def validate_backlog_structure(task):
                 raise ValidationError(gettext("Reopen the backlog delivery before changing your hierarchy."))
     if not task.project_id:
         return
+    accepted_items = list(BacklogItem.objects.filter(project_id=task.project_id, state="DONE"))
+    if (
+        not accepted_items
+        and not SprintItem.objects.filter(allocated=True, item__project_id=task.project_id).exists()
+    ):
+        # Nothing below reads the hierarchy then; loading it on every task save is O(project size).
+        return
     parents = dict(Task.objects.filter(project_id=task.project_id).values_list("pk", "parent_id"))
     old_parents = parents.copy()
     parents[task.pk] = task.parent_id
-    for accepted in BacklogItem.objects.filter(project_id=task.project_id, state="DONE"):
+    for accepted in accepted_items:
         old_members = descendant_ids(old_parents, accepted.delivery_id)
         new_members = descendant_ids(parents, accepted.delivery_id)
         if old_members != new_members:

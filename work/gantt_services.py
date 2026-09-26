@@ -19,7 +19,7 @@ from .permissions import (
     can_manage_project,
     can_manage_task,
     can_reassign_task,
-    can_view_task,
+    can_view_tasks,
 )
 from .project_queries import task_structure_label, workspace_data
 from .project_services import (
@@ -150,7 +150,7 @@ def editor_data(*, actor, project, facts=None):
     # Editing the connected graph requires the same access as the schedule editor.
     allowed = (
         all(can_manage_project(actor, item) for item in projects)
-        and all(can_view_task(actor, task) for task in tasks.values())
+        and can_view_tasks(actor, tasks.values())
         and project.status not in {"COMPLETED", "CANCELLED"}
     )
     data.update(
@@ -271,7 +271,7 @@ def _preview(*, actor, project, version, operations):
         require_manager(actor, item)
     if project.status in {"COMPLETED", "CANCELLED"}:
         raise ValidationError(gettext("Project closed cannot be edited."))
-    if any(not can_view_task(actor, task) for task in tasks.values()):
+    if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(gettext("The schedule contains restricted tasks."))
     if version != _version(projects):
         raise ProjectConflict(gettext("The schedule changed; update the page before reviewing the draft."))

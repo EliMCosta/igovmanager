@@ -1,9 +1,14 @@
 """Shared project rules used by forms, API and operational transitions."""
 
 import json
+from bisect import bisect_left, bisect_right
 from collections import defaultdict, deque
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, timedelta
+from functools import cache
 from hashlib import sha256
+from types import SimpleNamespace
 
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -34,12 +39,19 @@ from .models import (
     ProjectStakeholder,
     ScheduleBaseline,
     Task,
+    TaskActivity,
     TaskAttachment,
     TaskDependency,
     TaskStatus,
     TaskStructure,
 )
-from .permissions import can_manage_project, can_manage_task, can_view_project_detail, can_view_task
+from .permissions import (
+    can_manage_project,
+    can_manage_task,
+    can_view_project_detail,
+    can_view_task,
+    can_view_tasks,
+)
 from .project_configuration import OKR_RESOURCES, require_okr_enabled
 
 
@@ -187,10 +199,36 @@ def calculate_rollup(tasks):
     return changed
 
 
+_deferred_rollups = ContextVar("deferred_rollups", default=None)
+
+
+@contextmanager
+def deferred_rollup():
+    """Roll each project up once on exit, not after every task save of a bulk schedule write."""
+    pending = {}
+    token = _deferred_rollups.set(pending)
+    try:
+        yield
+    finally:
+        _deferred_rollups.reset(token)
+    for project in pending.values():
+        rollup(project)
+
+
+def defer_rollup(project):
+    """Queue ``project`` inside ``deferred_rollup``; False when it must roll up now."""
+    pending = _deferred_rollups.get()
+    if pending is None:
+        return False
+    pending.setdefault(project.pk, project)
+    return True
+
+
 def rollup(project):
     if project is None:
         return
-    for task in calculate_rollup(list(project.tasks.order_by("position", "pk"))):
+    tasks = project.tasks.only("parent_id", "structure_type", "status", "start_date", "due_date", "closed_at")
+    for task in calculate_rollup(list(tasks.order_by("position", "pk"))):
         Task.objects.filter(pk=task.pk).update(
             start_date=task.start_date,
             due_date=task.due_date,
@@ -245,24 +283,53 @@ def validate_dependency(dependency, *, dependencies=None, grouped=None):
             pending.extend(graph[node])
 
 
+class _RollupRow(SimpleNamespace):
+    """The fields calculate_rollup reads; far cheaper to build than a model copy."""
+
+    is_terminal = Task.is_terminal
+
+
 class WorkCalendar:
     def __init__(self, project):
         self.exceptions = {
             exception.date: exception.working for exception in project.calendar_exceptions.all()
         }
+        # Sorted dates with a running sum of each exception's deviation from the weekday rule.
+        self._dates = sorted(self.exceptions)
+        self._deviation = [0]
+        for day in self._dates:
+            self._deviation.append(self._deviation[-1] + int(self.exceptions[day]) - int(day.weekday() < 5))
 
     def working(self, day):
         return self.exceptions.get(day, day.weekday() < 5)
 
     def add(self, day, count):
         direction = 1 if count >= 0 else -1
-        while count:
+        remaining = abs(count)
+        step = timedelta(days=direction)
+        # Jump whole weeks while the span holds no more working days than remain.
+        weeks = remaining // 5
+        while weeks:
             try:
-                day += timedelta(days=direction)
+                target = day + timedelta(weeks=weeks * direction)
+                span = (
+                    self.duration(day + step, target) if direction > 0 else self.duration(target, day + step)
+                )
+            except OverflowError:
+                weeks //= 2
+                continue
+            if span < remaining or (span == remaining and self.working(target)):
+                day, remaining = target, remaining - span
+                weeks = remaining // 5
+            else:
+                weeks //= 2
+        while remaining:
+            try:
+                day += step
             except OverflowError as exc:
                 raise ValidationError(gettext("Schedule exceeds the supported calendar range.")) from exc
             if self.working(day):
-                count -= direction
+                remaining -= 1
         return day
 
     def next_working(self, day):
@@ -274,10 +341,10 @@ class WorkCalendar:
             return 0
         weeks, remainder = divmod(days, 7)
         count = weeks * 5 + sum((start.weekday() + i) % 7 < 5 for i in range(remainder))
-        return count + sum(
-            int(working) - int(day.weekday() < 5)
-            for day, working in self.exceptions.items()
-            if start <= day <= end
+        return (
+            count
+            + self._deviation[bisect_right(self._dates, end)]
+            - self._deviation[bisect_left(self._dates, start)]
         )
 
 
@@ -288,7 +355,11 @@ def execution_start(task):
     if hasattr(task, "_workspace_execution_start"):
         return task._workspace_execution_start
     started, unstarted = None, False
-    for event in sorted(task.activities.all(), key=lambda event: (event.created_at, str(event.pk))):
+    # Read the prefetch cache directly; building the related manager per task dominates large schedules.
+    events = getattr(task, "_prefetched_objects_cache", {}).get("activities")
+    if events is None:
+        events = task.activities.all()
+    for event in sorted(events, key=lambda event: (event.created_at, str(event.pk))):
         target = event.metadata.get("to") if event.event_type in {"STATUS_CHANGED", "SOURCE_CLOSED"} else None
         previous = event.metadata.get("from")
         if "policy_version" in event.metadata:
@@ -350,7 +421,7 @@ def dependency_bound(dependency, start, end, calendar):
     return calendar.next_working(result)
 
 
-def dependency_ready(dependency, today=None):
+def dependency_ready(dependency, today=None, calendars=None):
     predecessor = dependency.predecessor
     if dependency.dependency_type[0] == "F":
         if predecessor.status != TaskStatus.DONE or predecessor.closed_at is None:
@@ -360,7 +431,11 @@ def dependency_ready(dependency, today=None):
         actual = execution_start(predecessor)
         if actual is None:
             return False
-    bound = dependency_bound(dependency, actual, actual, WorkCalendar(dependency.successor.project))
+    project = dependency.successor.project
+    calendars = {} if calendars is None else calendars
+    if project.pk not in calendars:
+        calendars[project.pk] = WorkCalendar(project)
+    bound = dependency_bound(dependency, actual, actual, calendars[project.pk])
     return (today or timezone.localdate()) >= bound
 
 
@@ -370,10 +445,11 @@ def dependency_conflicts(task, action="done", dependencies=None):
         if dependencies is None
         else dependencies
     )
+    calendars = {}
     return any(
         dep.successor_id == task.pk
         and (action == "done" or dep.dependency_type[1] == "S")
-        and not dependency_ready(dep)
+        and not dependency_ready(dep, calendars=calendars)
         for dep in incoming
     )
 
@@ -545,12 +621,47 @@ def save_dependency(
     return dependency
 
 
-def schedule_snapshot(projects, *, facts=None):
-    tasks = (
-        sorted(facts.tasks.values(), key=lambda task: task.pk)
-        if facts is not None
-        else Task.objects.filter(project__in=projects).prefetch_related("activities").order_by("pk")
+def schedule_tasks(projects, queryset=None):
+    """Every task of ``projects`` keyed by str(pk), sharing the given project instances.
+
+    Loads only what scheduling, visibility and the snapshot read: select_related would
+    build one Project per task, and the free-text columns are never used here.
+    """
+    by_pk = {p.pk: p for p in projects}
+    queryset = (Task.objects if queryset is None else queryset).filter(project__in=projects)
+    tasks = {}
+    for task in queryset.defer("description", "acceptance_criteria", "status_note"):
+        task.project = by_pk[task.project_id]
+        # A plain list: only execution_start/execution_not_started read it. prefetch_related
+        # would build a queryset per task and send every task id as a parameter.
+        task._prefetched_objects_cache = {"activities": []}
+        tasks[str(task.pk)] = task
+    events = TaskActivity.objects.filter(task__project__in=projects).only(
+        "task_id", "event_type", "metadata", "created_at"
     )
+    for event in events:
+        if task := tasks.get(str(event.task_id)):
+            task._prefetched_objects_cache["activities"].append(event)
+    return tasks
+
+
+def schedule_dependencies(projects):
+    """Dependencies with both endpoints in ``projects``, via subqueries rather than id lists."""
+    ids = Task.objects.filter(project__in=projects).values("pk")
+    return list(TaskDependency.objects.filter(predecessor_id__in=ids, successor_id__in=ids))
+
+
+def schedule_snapshot(projects, *, facts=None, tasks=None, dependencies=None):
+    """``tasks``: every task of ``projects``, already loaded with activities, to avoid a second load.
+
+    ``dependencies``: every dependency touching them; the connected project set is closed, so
+    the dependencies loaded for the calculation are exactly the snapshot's.
+    """
+    if facts is not None:
+        tasks = facts.tasks.values()
+    elif tasks is None:
+        tasks = Task.objects.filter(project__in=projects).prefetch_related("activities")
+    tasks = sorted(tasks, key=lambda task: task.pk)
     # No "today" here: apply paths recompute and compare the reviewed result instead.
     return {
         "projects": [
@@ -601,6 +712,8 @@ def schedule_snapshot(projects, *, facts=None):
             for d in (
                 facts.dependencies
                 if facts is not None
+                else sorted(dependencies, key=lambda d: d.pk)
+                if dependencies is not None
                 else TaskDependency.objects.filter(
                     Q(predecessor__project__in=projects) | Q(successor__project__in=projects)
                 ).order_by("pk")
@@ -683,6 +796,8 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
             constraints[key] = start
     incoming, outgoing = defaultdict(list), defaultdict(list)
     indegree = dict.fromkeys(tasks, 0)
+    # Once per predecessor, not per edge: it walks the task's activity history.
+    started = cache(execution_start)
     for dep in dependencies:
         left, right = str(dep.predecessor_id), str(dep.successor_id)
         if left not in tasks or right not in tasks:
@@ -708,7 +823,7 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
         for dep in incoming[key]:
             predecessor = tasks[str(dep.predecessor_id)]
             left_start, left_end = dates[str(predecessor.pk)]
-            actual_start = execution_start(predecessor)
+            actual_start = started(predecessor)
             if actual_start:
                 left_start = actual_start
             if predecessor.status == TaskStatus.DONE and predecessor.closed_at:
@@ -759,13 +874,18 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     if processed != len(tasks):
         raise ValidationError(gettext("The schedule contains a cycle."))
     # Include derived summary dates in the reviewed result without mutating inputs.
-    from copy import copy
-
-    rolled = []
-    for key, task in tasks.items():
-        item = copy(task)
-        item.start_date, item.due_date = dates[key]
-        rolled.append(item)
+    rolled = [
+        _RollupRow(
+            pk=task.pk,
+            parent_id=task.parent_id,
+            structure_type=task.structure_type,
+            status=task.status,
+            closed_at=task.closed_at,
+            start_date=dates[key][0],
+            due_date=dates[key][1],
+        )
+        for key, task in tasks.items()
+    ]
     for item in calculate_rollup(rolled):
         dates[str(item.pk)] = item.start_date, item.due_date
     if set(project_dates) - {str(p.pk) for p in projects}:
@@ -813,21 +933,17 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
     projects = connected_projects(project)
     for item in projects:
         require_manager(actor, item)
-    tasks = {
-        str(t.pk): t
-        for t in Task.objects.filter(project__in=projects)
-        .select_related("project")
-        .prefetch_related("activities")
-    }
-    if any(not can_view_task(actor, task) for task in tasks.values()):
+    tasks = schedule_tasks(projects)
+    if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(
             gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
         )
-    snapshot = schedule_snapshot(projects)
+    dependencies = schedule_dependencies(projects)
+    snapshot = schedule_snapshot(projects, tasks=tasks.values(), dependencies=dependencies)
     proposed, conflicts, warnings = calculate_schedule(
         projects=projects,
         tasks=tasks,
-        dependencies=TaskDependency.objects.filter(predecessor_id__in=tasks, successor_id__in=tasks),
+        dependencies=dependencies,
         changes=changes,
         project_dates=project_dates,
     )
@@ -861,8 +977,11 @@ def apply_schedule(*, actor, project, token):
         raise PermissionDenied(gettext("This simulation belongs to another user or project."))
     projects = connected_projects(project)
     list(Project.objects.select_for_update().filter(pk__in=[p.pk for p in projects]).order_by("pk"))
-    list(Task.objects.select_for_update().filter(project__in=projects).order_by("pk"))
-    if fingerprint(schedule_snapshot(projects)) != payload["fingerprint"]:
+    locked = schedule_tasks(projects, Task.objects.select_for_update().order_by("pk"))
+    # The same dependency filter as simulate_schedule, so both fingerprints read the same rows.
+    dependencies = schedule_dependencies(projects)
+    snapshot = schedule_snapshot(projects, tasks=locked.values(), dependencies=dependencies)
+    if fingerprint(snapshot) != payload["fingerprint"]:
         raise ProjectConflict(gettext("The schedule has changed; simulate again."))
     changes = {
         key: {k: date.fromisoformat(v) for k, v in val.items()} for key, val in payload["changes"].items()
@@ -880,22 +999,29 @@ def apply_schedule(*, actor, project, token):
         )
     from .scheduling import normalize_task
 
-    for key, edit in changes.items():
-        task = Task.objects.get(pk=key)
-        task.start_date, task.due_date = edit["start"], edit["end"]
-        normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
-        task.full_clean()
-        task.save()
-    for change in result["changes"]:
-        task = Task.objects.get(pk=change["id"])
-        task.start_date, task.due_date = (
-            date.fromisoformat(change["start"]) if change["start"] else None,
-            date.fromisoformat(change["end"]) if change["end"] else None,
-        )
-        task.updated_by = actor
-        task.full_clean()
-        task.save()
+    with deferred_rollup():
+        for key, edit in changes.items():
+            task = Task.objects.get(pk=key)
+            task.start_date, task.due_date = edit["start"], edit["end"]
+            normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
+            task.full_clean()
+            task.save()
+        for change in result["changes"]:
+            task = Task.objects.get(pk=change["id"])
+            task.start_date, task.due_date = (
+                date.fromisoformat(change["start"]) if change["start"] else None,
+                date.fromisoformat(change["end"]) if change["end"] else None,
+            )
+            task.updated_by = actor
+            task.full_clean()
+            task.save()
     Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
+    owners = {
+        str(pk): owner
+        for pk, owner in Task.objects.filter(pk__in=[c["id"] for c in result["changes"]]).values_list(
+            "pk", "project_id"
+        )
+    }
     for item in projects:
         rollup(item)
         record(
@@ -904,9 +1030,7 @@ def apply_schedule(*, actor, project, token):
             "SCHEDULE_APPLIED",
             gettext("Time frame rescheduled after simulation."),
             {
-                "changes": [
-                    c for c in result["changes"] if Task.objects.filter(pk=c["id"], project=item).exists()
-                ],
+                "changes": [c for c in result["changes"] if owners.get(c["id"]) == item.pk],
                 "project_dates": payload["project_dates"].get(str(item.pk)),
             },
         )
@@ -919,7 +1043,7 @@ def create_baseline(*, actor, project, title, justification):
     require_manager(actor, project)
     if not justification.strip():
         raise ValidationError(gettext("Please state the justification for the baseline."))
-    if any(not can_view_task(actor, t) for t in project.tasks.all()):
+    if not can_view_tasks(actor, project.tasks.all()):
         raise PermissionDenied(gettext("The project contains restricted tasks."))
     baseline = ScheduleBaseline(
         project=project,
@@ -1448,7 +1572,7 @@ def baseline_visible(actor, baseline):
     ids = {row["id"] for row in baseline.snapshot["tasks"]}
     for dep in baseline.snapshot["dependencies"]:
         ids.update((dep["predecessor"], dep["successor"]))
-    return all(can_view_task(actor, task) for task in Task.objects.filter(pk__in=ids))
+    return can_view_tasks(actor, Task.objects.filter(pk__in=ids))
 
 
 @transaction.atomic

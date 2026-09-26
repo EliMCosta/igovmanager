@@ -101,7 +101,7 @@ def review_mutation(
     project_override=None,
 ):
     """Return a read-only calculation, or request confirmation. Called under graph lock."""
-    from .permissions import can_view_task
+    from .permissions import can_view_tasks
     from .project_services import (
         ProjectConflict,
         calculate_schedule,
@@ -109,6 +109,7 @@ def review_mutation(
         fingerprint,
         require_manager,
         schedule_snapshot,
+        schedule_tasks,
     )
 
     if _applying.get():
@@ -125,25 +126,17 @@ def review_mutation(
         require_manager(actor, item)
         if closed and not remove:
             raise ValidationError(gettext("A connected project is closed."))
-    tasks = {
-        str(t.pk): t
-        for t in Task.objects.filter(project__in=projects)
-        .select_related("project")
-        .prefetch_related("activities")
-    }
-    if any(not can_view_task(actor, t) for t in tasks.values()):
+    tasks = schedule_tasks(projects)
+    if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(gettext("The schedule contains restricted tasks."))
-    version = fingerprint(schedule_snapshot(projects))
+    # Both endpoints are rebound to the loaded tasks below, so nothing is joined here.
+    deps = list(TaskDependency.objects.filter(successor__project__in=projects))
+    version = fingerprint(schedule_snapshot(projects, tasks=tasks.values(), dependencies=deps))
     before = {key: (t.start_date, t.due_date) for key, t in tasks.items()}
     if project_override is not None:
         projects = [project_override if p.pk == project_override.pk else p for p in projects]
     if candidate:
         tasks[str(candidate.pk)] = candidate
-    deps = list(
-        TaskDependency.objects.filter(successor__project__in=projects).select_related(
-            "predecessor", "successor__project"
-        )
-    )
     if dependency:
         deps = [d for d in deps if d.pk != dependency.pk]
         if not remove:
@@ -251,19 +244,20 @@ def review_mutation(
 
 
 def persist_calculation(actor, project, calculation):
-    from .project_services import record, rollup
+    from .project_services import deferred_rollup, record, rollup
 
     if calculation is None:
         return
     affected = {project.pk, *calculation.get("projects", [])}
-    for change in calculation["changes"]:
-        task = Task.objects.get(pk=change["id"])
-        task.start_date = date.fromisoformat(change["start"]) if change["start"] else None
-        task.due_date = date.fromisoformat(change["end"]) if change["end"] else None
-        task.updated_by = actor
-        task.full_clean()
-        task.save()
-        affected.add(task.project_id)
+    with deferred_rollup():
+        for change in calculation["changes"]:
+            task = Task.objects.get(pk=change["id"])
+            task.start_date = date.fromisoformat(change["start"]) if change["start"] else None
+            task.due_date = date.fromisoformat(change["end"]) if change["end"] else None
+            task.updated_by = actor
+            task.full_clean()
+            task.save()
+            affected.add(task.project_id)
     for item in Project.objects.filter(pk__in=affected):
         rollup(item)
         item.schedule_needs_recalculation = False

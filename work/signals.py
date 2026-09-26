@@ -384,8 +384,10 @@ def prevent_task_deletion(sender, instance: Task, **kwargs):
 @receiver(post_save, sender=Task)
 def update_project_hierarchy(sender, instance, raw=False, **kwargs):
     if not raw and instance.project_id:
-        from .project_services import rollup
+        from .project_services import defer_rollup, rollup
 
+        if defer_rollup(instance.project):
+            return
         rollup(instance.project)
         if instance.structure_type == "PACKAGE":
             instance.refresh_from_db()

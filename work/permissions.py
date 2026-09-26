@@ -7,6 +7,7 @@ from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
     has_action_capability,
+    read_capability_snapshot,
     scope_queryset,
 )
 
@@ -374,6 +375,22 @@ def can_view_task(user, task: Task) -> bool:
     ):
         return True
     return can_claim_task(user, task)
+
+
+def can_view_tasks(user, tasks) -> bool:
+    """Load grants once for the set; they are read at call time, so write paths still see live state."""
+    with read_capability_snapshot(user):
+        # Managing a local task implies seeing it, and depends only on its unit: decide once per unit.
+        managed = {}
+        for task in tasks:
+            if not task.source_managed:
+                if task.unit_id not in managed:
+                    managed[task.unit_id] = can_manage_task(user, task)
+                if managed[task.unit_id]:
+                    continue
+            if not can_view_task(user, task):
+                return False
+        return True
 
 
 def _unit_match(model_queryset, field="unit_id"):
