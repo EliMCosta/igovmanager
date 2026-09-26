@@ -107,3 +107,57 @@ def test_integration_operations_require_global_integration_management(client, us
         f"/api/v1/settings/integrations/webhook-subscriptions/{PK}/rotate/",
     ):
         assert client.post(url).status_code == 403, url
+
+
+def _custom_role(code, capability):
+    from core.access_control import granular_codes_for_capability
+
+    role = AccessRole.objects.create(code=code, name=code)
+    role.capabilities.add(*Capability.objects.filter(code__in=granular_codes_for_capability(capability)))
+    return role
+
+
+@pytest.mark.django_db
+def test_service_management_api_update_requires_rights_in_the_current_unit(
+    client, unit, other_unit, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import CapabilityCode
+    from governance.models import ChangePolicy
+
+    user = user_factory(role=None)
+    RoleAssignment.objects.create(
+        user=user, role=_custom_role("TEST_CHANGES", CapabilityCode.CHANGES_MANAGE), unit=unit
+    )
+    # Reviewers may read another unit's draft policies without managing them.
+    RoleAssignment.objects.create(
+        user=user, role=_custom_role("TEST_REVIEW", CapabilityCode.CHANGES_REVIEW), unit=other_unit
+    )
+    policy = ChangePolicy.objects.create(
+        title="Rotina",
+        unit=other_unit,
+        owner=user,
+        code="ROTINA",
+        revision=1,
+        valid_from=timezone.now(),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup",
+        test_plan="Teste",
+        rollback_plan="Restaurar",
+        review_due=timezone.localdate() + timedelta(days=20),
+    )
+    client.force_login(user)
+    url = f"/api/v1/management/service-management/policies/{policy.pk}/"
+    assert client.get(url).status_code == 200
+
+    response = client.patch(url, {"unit": str(unit.pk)}, content_type="application/json")
+
+    assert response.status_code == 403, response.content.decode()
+    policy.refresh_from_db()
+    assert policy.unit == other_unit

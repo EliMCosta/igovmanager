@@ -275,6 +275,11 @@ class ManagedViewSet(
         record = run(services.create_improvement_task, actor=request.user, record=record)
         return response.Response(self.get_serializer(record).data)
 
+    def update(self, request, *args, **kwargs):
+        # Authorize the stored record before validation; the serializer checks the submitted values.
+        services.require(request.user, self.get_object(), "update")
+        return super().update(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         if serializer.Meta.model in {OperationalRecord, m.ChangeReview}:
             raise serializers.ValidationError(_("This record is created by its source workflow."))
