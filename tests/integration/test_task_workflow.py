@@ -9,7 +9,7 @@ from django.utils import timezone
 from tests.support.project_workspace import project_setup as project_setup
 from tests.support.project_workspace import task_for as task_for
 from tests.support.task_workflow import policy as policy
-from work.models import Task, TaskDependency
+from work.models import CalendarException, Task, TaskDependency
 from work.project_services import ProjectConflict, execution_start, move_card
 from work.services import transition_task, update_project
 from work.task_workflow import STATUSES, default_task_workflow, validate_task_workflow
@@ -348,6 +348,10 @@ def test_combined_completion_restrictions(project_setup):
     from work.task_workflow import RESTRICTIONS
 
     actor, project = project_setup
+    # FF releases on the next working day; make today one so the scenario does not depend on the weekday.
+    CalendarException.objects.create(
+        project=project, date=timezone.localdate(), working=True, label="Plantão"
+    )
     policy(actor, project, **dict.fromkeys(RESTRICTIONS, True))
     predecessor = task_for(actor, project, "Predecessor")
     task = task_for(actor, project, "Milestone", structure_type="MILESTONE", due_date=timezone.localdate())

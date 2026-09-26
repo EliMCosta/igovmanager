@@ -57,6 +57,7 @@ from governance.models import (
     PlanningActionUpdate,
     PlanningBudgetExecution,
     PlanningBudgetItem,
+    PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
     PlanningFoundationRevision,
@@ -65,6 +66,7 @@ from governance.models import (
     PlanningGuidingDocument,
     PlanningIndicatorCommitment,
     PlanningIndicatorMeasurement,
+    PlanningMaturityAssessment,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -73,12 +75,14 @@ from governance.models import (
     PlanningNeedDisposition,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
+    PlanningPersonnelUpdate,
     PlanningPlanSection,
     PlanningPrinciple,
     PlanningPriorityCriterion,
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskUpdate,
+    PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTeamMember,
@@ -179,6 +183,9 @@ class PlanningFoundationRevisionSerializer(ImmutableParentSerializerMixin, seria
         request = self.context.get("request")
         if request and not can_view_cycle(request.user, instance.cycle, restricted=True):
             if instance.preparation_visibility == "RESTRICTED":
+                data["ict_mission"] = ""
+                data["ict_vision"] = ""
+                data["value_chain"] = ""
                 data["methodology"] = ""
                 data["organizational_strategies"] = ""
                 data["work_plan"] = ""
@@ -243,6 +250,15 @@ class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.Mode
         if instance.snapshot:
             key = "restricted" if restricted else "internal"
             data["snapshot"] = instance.snapshot.get(key, {})
+            if "renewals" in data["snapshot"]:
+                from governance.services.planning_tactical import visible_renewal_snapshot
+
+                data["snapshot"] = {
+                    **data["snapshot"],
+                    "renewals": visible_renewal_snapshot(
+                        data["snapshot"]["renewals"], request.user if request else None
+                    ),
+                }
         return data
 
     class Meta:
@@ -349,6 +365,13 @@ class PlanningActionUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
 
 
+class PlanningPersonnelUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanningPersonnelUpdate
+        fields = "__all__"
+        read_only_fields = ["id", "updated_by", "created_at", "updated_at"]
+
+
 class PlanningObjectiveUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlanningObjectiveUpdate
@@ -431,6 +454,58 @@ class PlanningPrincipleSerializer(PlanningContentSerializer):
 class PlanningSWOTItemSerializer(PlanningContentSerializer):
     class Meta(PlanningContentSerializer.Meta):
         model = PlanningSWOTItem
+
+
+class PlanningStakeholderSerializer(PlanningContentSerializer):
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningStakeholder
+
+
+class PlanningMaturityAssessmentSerializer(PlanningContentSerializer):
+    def validate_compliance_program(self, value):
+        from compliance.permissions import scoped_programs
+
+        request = self.context.get("request")
+        if value and request and not scoped_programs(request.user).filter(pk=value.pk).exists():
+            raise serializers.ValidationError(gettext("Select an authorized compliance program."))
+        return value
+
+    def validate(self, attrs):
+        program = attrs.get("compliance_program", getattr(self.instance, "compliance_program", None))
+        for field, value in PlanningMaturityAssessment.program_levels(program).items():
+            if attrs.get(field, getattr(self.instance, field, None)) is None:
+                attrs[field] = value
+        return super().validate(attrs)
+
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningMaturityAssessment
+
+
+class PlanningCapabilityAssessmentSerializer(PlanningContentSerializer):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from governance.planning_value_models import ValueStream
+        from governance.services.planning_value import visible as value_visible
+
+        request = self.context.get("request")
+        user = request.user if request and request.user.is_authenticated else None
+        # Same link scopes as the web form: out-of-scope records would leak into the diagnosis snapshot.
+        for field, model in (
+            ("services", Service),
+            ("products", Product),
+            ("applications", Application),
+            ("configuration_items", ConfigurationItem),
+            ("governance_risks", GovernanceRisk),
+        ):
+            self.fields[field].child_relation.queryset = (
+                scope_queryset(model.objects.all(), user) if user else model.objects.none()
+            )
+        self.fields["value_streams"].child_relation.queryset = (
+            value_visible(user, ValueStream) if user else ValueStream.objects.none()
+        )
+
+    class Meta(PlanningContentSerializer.Meta):
+        model = PlanningCapabilityAssessment
 
 
 class PlanningFoundationSectionSerializer(PlanningContentSerializer):
@@ -572,6 +647,19 @@ class PlanningMilestoneSerializer(PlanningStrategicThemeSerializer):
 
 
 class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        instance = self.instance or PlanningPersonnelAction()
+        for key, value in attrs.items():
+            setattr(instance, key, value)
+        try:
+            instance.clean()  # scope and diagnosis checks; save() skips them so clones keep their rows
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return attrs
+
     class Meta(PlanningStrategicThemeSerializer.Meta):
         model = PlanningPersonnelAction
 

@@ -36,6 +36,7 @@ from governance.acquisition_models import (
     AcquisitionItemSource,
     AcquisitionOperation,
 )
+from governance.expense_nature import normalize_expense_nature
 from governance.models import (
     Contract,
     ICTPlanRevision,
@@ -242,6 +243,10 @@ def _columns(profile):
     )
 
 
+def classification_path_hash(path) -> str:
+    return hashlib.sha256(json.dumps(path, ensure_ascii=False).encode()).hexdigest()
+
+
 def _parse_row(row, profile, version, nodes, pending_nodes):
     if None in row or any(value is None for value in row.values()):
         raise ValidationError(_("Row has an incorrect number of columns."))
@@ -271,7 +276,7 @@ def _parse_row(row, profile, version, nodes, pending_nodes):
         if level.get("strip_decimal_zero") and node_code.endswith(".0"):
             node_code = node_code[:-2]
         path = [*path, node_code]
-        path_hash = hashlib.sha256(json.dumps(path, ensure_ascii=False).encode()).hexdigest()
+        path_hash = classification_path_hash(path)
         node = nodes.get(path_hash)
         if node:
             if (
@@ -691,6 +696,9 @@ def save_item(actor, item, values):
     )
     values = dict(values)
     sources = values.pop("sources", None)
+    if values.get("expense_nature") and (new or values["expense_nature"] != item.expense_nature):
+        # Legacy free-text classifications stay readable until someone edits them.
+        values["expense_nature"] = normalize_expense_nature(values["expense_nature"])
     if kind == "lot":
         from governance.services import architecture
 

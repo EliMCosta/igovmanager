@@ -436,7 +436,7 @@ def test_monitoring_lists_pending_items_and_edits_existing_updates(client, plann
     result = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
     assert result.status_code == 200
     assert "Atualização pendente" in result.content.decode()
-    assert len(result.context["monitoring_groups"]) == 5
+    assert len(result.context["monitoring_groups"]) == 6
     url = reverse("management:planning-monitoring-update-create", args=[period.pk, "action"])
     result = client.get(url, {"target": action.pk})
     assert str(result.context["form"]["action"].value()) == str(action.pk)

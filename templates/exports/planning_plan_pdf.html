@@ -23,7 +23,7 @@
 <body>
   <h1>{{ snapshot.plan.title }}</h1>
   <p class="meta">{{ snapshot.plan.code }} {% translate "· review" %} {{ snapshot.plan.revision }} ·
-    {{ snapshot.plan.start_date }} {% translate "to" %} {{ snapshot.plan.end_date }}</p>
+    {{ snapshot.plan.start_date|localized_date }} {% translate "to" %} {{ snapshot.plan.end_date|localized_date }}</p>
   <p class="meta">{% if public_version %}{% translate "Public version" %}{% else %}{% translate "Full internal version" %}{% endif %} {% translate "· approved by" %} {{ approved_by }} {% translate "ed" %} {{ approved_at|date:"SHORT_DATETIME_FORMAT" }}</p>
 
   <h2>{% translate "Presentation" %}</h2>
@@ -32,6 +32,17 @@
     <h3>{% translate "Introduction" %}</h3><p>{{ snapshot.plan.introduction|linebreaksbr }}</p>
     {% if snapshot.plan.terms_and_abbreviations %}<h3>{% translate "Terms and abbreviations" %}</h3><p>{{ snapshot.plan.terms_and_abbreviations|linebreaksbr }}</p>{% endif %}
   {% endif %}
+
+  {% with preparation=snapshot.foundation.preparation %}{% if preparation.ict_mission or preparation.ict_vision or preparation.value_chain or preparation.stakeholders %}
+  <h2 class="break">{% translate "IT strategic direction" %}</h2>
+  {% if preparation.ict_mission %}<h3>{% translate "IT mission" %}</h3><p>{{ preparation.ict_mission|linebreaksbr }}</p>{% endif %}
+  {% if preparation.ict_vision %}<h3>{% translate "IT vision" %}</h3><p>{{ preparation.ict_vision|linebreaksbr }}</p>{% endif %}
+  {% if preparation.value_chain %}<h3>{% translate "Value chain" %}</h3><p>{{ preparation.value_chain|linebreaksbr }}</p>{% endif %}
+  {% if preparation.stakeholders %}<h3>{% translate "Stakeholders" %}</h3>
+  <table><thead><tr><th>{% translate "Stakeholder" %}</th><th>{% translate "Influence" %} / {% translate "Interest" %}</th><th>{% translate "Expectations and needs" %}</th><th>{% translate "Engagement strategy" %}</th></tr></thead><tbody>
+    {% for item in preparation.stakeholders %}<tr><td>{{ item.name }}<br><small>{{ item.category|snapshot_label:"PlanningStakeholderCategory" }}</small></td><td>{{ item.influence|snapshot_label:"PlanningStakeholderLevel" }} / {{ item.interest|snapshot_label:"PlanningStakeholderLevel" }}</td><td>{{ item.expectations|linebreaksbr }}</td><td>{{ item.engagement|linebreaksbr|default:"—" }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  {% endif %}{% endwith %}
 
   <h2 class="break">{% translate "Preparation" %}</h2>
   {% if snapshot.foundation.preparation.content_omitted %}<p class="omitted">{% translate "Narrative content omitted in this version." %}</p>{% else %}
@@ -47,7 +58,7 @@
   <h3>{% translate "Guiding documents and Institutional Strategic Goals (organizational objectives)" %}</h3>
   {% for document in snapshot.foundation.preparation.guiding_documents %}
     {% if document.redacted %}<p class="omitted">{{ document.marker }}</p>{% else %}
-      <p><strong>{{ document.code }} — {{ document.title }}</strong><br>{% translate "Review" %} {{ document.revision }} {% translate "· reference" %} {{ document.reference }} {% translate "· duration" %} {{ document.effective_from }} {% translate "to" %} {{ document.effective_to|default:"indeterminada" }}</p>
+      <p><strong>{{ document.code }} — {{ document.title }}</strong><br>{% translate "Revision" %} {{ document.revision }} {% translate "· reference" %} {{ document.reference }} {% translate "· duration" %} {{ document.effective_from|localized_date }} {% translate "to" %} {% if document.effective_to %}{{ document.effective_to|localized_date }}{% else %}{% translate "undetermined" %}{% endif %}</p>
       <table><thead><tr><th>{% translate "Organizational objective" %}</th><th>{% translate "Description" %}</th><th>{% translate "Expected result" %}</th></tr></thead><tbody>
         {% for objective in document.institutional_objectives %}{% if objective.redacted %}<tr><td colspan="3" class="omitted">{{ objective.marker }}</td></tr>{% else %}<tr><td>{{ objective.code }} — {{ objective.title }}</td><td>{{ objective.description }}</td><td>{{ objective.expected_outcome }}</td></tr>{% endif %}{% empty %}<tr><td colspan="3" class="omitted">{% translate "No organizational goals available in this version." %}</td></tr>{% endfor %}
       </tbody></table>
@@ -63,6 +74,14 @@
     <h3>{% translate "Results of the previous plan" %}</h3><p>{{ snapshot.foundation.diagnosis.previous_plan_results|linebreaksbr }}</p>
     <h3>{% translate "Organization and capacity of ICT" %}</h3><p>{{ snapshot.foundation.diagnosis.ict_organization|linebreaksbr }}</p><p>{{ snapshot.foundation.diagnosis.execution_capacity|linebreaksbr }}</p>
   {% endif %}
+  {% if snapshot.foundation.diagnosis.maturity %}<h3>{% translate "Governance maturity" %}</h3>
+  <table><thead><tr><th>{% translate "Dimension" %}</th><th>{% translate "Reference framework" %}</th><th>{% translate "Current maturity" %}</th><th>{% translate "Target maturity" %}</th><th>{% translate "Findings and evidence" %}</th></tr></thead><tbody>
+    {% for item in snapshot.foundation.diagnosis.maturity %}<tr><td>{{ item.dimension }}<br><small>{{ item.assessed_on|localized_date }}</small></td><td>{{ item.framework|default:"—" }}{% if item.compliance_program %}<br><small>{{ item.compliance_program }}</small>{% endif %}</td><td>{{ item.current_level }}</td><td>{{ item.target_level|default:"—" }}</td><td>{{ item.evidence|linebreaksbr }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  {% if snapshot.foundation.diagnosis.capabilities %}<h3>{% translate "Technology capability inventory" %}</h3>
+  <table><thead><tr><th>{% translate "Capability" %}</th><th>{% translate "Condition" %}</th><th>{% translate "Current situation" %}</th><th>{% translate "Gaps and constraints" %}</th></tr></thead><tbody>
+    {% for item in snapshot.foundation.diagnosis.capabilities %}<tr><td>{{ item.title }}<br><small>{{ item.category|snapshot_label:"PlanningCapabilityCategory" }}{% if item.business_capability %} · {{ item.business_capability }}{% endif %}</small>{% if item.services or item.value_streams %}<br><small>{{ item.services|join:", " }}{% if item.services and item.value_streams %} · {% endif %}{{ item.value_streams|join:", " }}</small>{% endif %}</td><td>{{ item.condition|snapshot_label:"PlanningCapabilityCondition" }}{% if item.risks %}<br><small>{% translate "Risks" %}: {{ item.risks|join:", " }}</small>{% endif %}</td><td>{{ item.assessment|linebreaksbr }}</td><td>{{ item.constraints|linebreaksbr|default:"—" }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
   <h3>{% translate "SWOT Analysis" %}</h3>
   {% for item in snapshot.foundation.diagnosis.swot %}<p><strong>{{ item.kind }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">{% translate "No public items in this section." %}</p>{% endfor %}
   <h3>{% translate "Prioritization criteria" %}</h3>
@@ -88,7 +107,7 @@
   {% if not public_version %}
   <h3>{% translate "Indicators" %}</h3>
   <table><thead><tr><th>{% translate "Indicator" %}</th><th>{% translate "Objective" %}</th><th>{% translate "Target" %}</th><th>{% translate "Date" %}</th></tr></thead><tbody>
-    {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}<br><small>{{ item.management_level.label }} · {{ item.nature.label }}</small></td><td>{{ item.objective }}</td><td>{{ item.target }} {{ item.unit }}</td><td>{{ item.target_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">{% translate "No public indicators in this section." %}</td></tr>{% endfor %}
+    {% for item in snapshot.indicators %}<tr><td>{{ item.code }} — {{ item.name }}<br><small>{{ item.management_level.label }} · {{ item.nature.label }}</small></td><td>{{ item.objective }}</td><td>{{ item.target|localized_number }} {{ item.unit }}</td><td>{{ item.target_date|localized_date }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">{% translate "No public indicators in this section." %}</td></tr>{% endfor %}
   </tbody></table>
   {% endif %}
   {% endif %}
@@ -98,14 +117,14 @@
   {% for reference in snapshot.strategic_references %}<p>{{ reference.instrument }} · {{ reference.reference }} · {{ reference.document }} · {{ reference.goal }}<br>{{ reference.contribution }}</p>{% endfor %}
   <h2 class="break">{% translate "Targets and actions" %}</h2>
   <table><thead><tr><th>{% translate "Target" %}</th><th>{% translate "Strategic ICT Goal" %}</th><th>{% translate "Result" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>
-    {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}{% for indicator in item.indicators %}<br>{{ indicator.code }}: {{ indicator.target }} {{ indicator.unit }} · {{ indicator.deadline }}{% endfor %}</td><td>{{ item.target_date }}</td></tr>{% endfor %}
+    {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}{% for indicator in item.indicators %}<br>{{ indicator.code }}: {{ indicator.target|localized_number }} {{ indicator.unit }} · {{ indicator.deadline|localized_date }}{% endfor %}</td><td>{{ item.target_date|localized_date }}</td></tr>{% endfor %}
   </tbody></table>
   <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Target" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Period" %}</th><th>{% translate "Estimated cost" %}</th></tr></thead><tbody>
-    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.annex %}<br><strong>{% translate "Annex:" %}</strong> {{ item.annex }}{% endif %}</td><td>{{ item.goal }}</td><td>{{ item.owner }}<br>{% translate "Executing unit" %}: {{ item.execution_unit|default:"—" }}<br>{% translate "Requesting units" %}: {{ item.requesting_units|join:", " }}</td><td>{{ item.planned_start }} {% translate "to" %} {{ item.planned_end }}</td><td>{{ item.estimated_cost|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public action in this section." %}</td></tr>{% endfor %}
+    {% for item in snapshot.actions %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.initiative_type_label %}<br><strong>{% translate "Initiative type" %}:</strong> {{ item.initiative_type_label }}{% endif %}{% if item.annex %}<br><strong>{% translate "Annex:" %}</strong> {{ item.annex }}{% endif %}</td><td>{{ item.goal }}</td><td>{{ item.owner }}<br>{% translate "Executing unit" %}: {{ item.execution_unit|default:"—" }}<br>{% translate "Requesting units" %}: {{ item.requesting_units|join:", " }}</td><td>{{ item.planned_start|localized_date }} {% translate "to" %} {{ item.planned_end|localized_date }}</td><td>{{ item.estimated_cost|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public action in this section." %}</td></tr>{% endfor %}
   </tbody></table>
   <h3>{% translate "Milestones" %}</h3>
   <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Milestone" %}</th><th>{% translate "Time limit" %}</th><th>{% translate "Take it." %}</th></tr></thead><tbody>
-    {% for item in snapshot.milestones %}<tr><td>{{ item.action }}</td><td>{{ item.title }}</td><td>{{ item.due_date }}</td><td>{{ item.acceptance_criteria }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">{% translate "No public landmarks in this section." %}</td></tr>{% endfor %}
+    {% for item in snapshot.milestones %}<tr><td>{{ item.action }}</td><td>{{ item.title }}</td><td>{{ item.due_date|localized_date }}</td><td>{{ item.acceptance_criteria }}</td></tr>{% empty %}<tr><td colspan="4" class="omitted">{% translate "No public landmarks in this section." %}</td></tr>{% endfor %}
   </tbody></table>
   {% endif %}
 
@@ -114,12 +133,20 @@
   {% for position in snapshot.resource_position %}<p>{{ position.unit }} · {{ position.year }}: {% translate "Remaining budget" %} {{ position.budget_remaining|money }} · {% translate "Remaining person-days" %} {{ position.days_remaining }}<br>{{ position.assumptions }}</p>{% endfor %}
 
   <h3>{% translate "Annual budget" %}</h3>
-  <table><thead><tr><th>{% translate "Year" %}</th><th>{% translate "Category" %}</th><th>{% translate "Action" %}</th><th>{% translate "Source" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>
-    {% for item in snapshot.budget %}<tr><td>{{ item.fiscal_year }}</td><td>{{ item.category }}</td><td>{{ item.action }}</td><td>{{ item.funding_source }}</td><td>{{ item.planned_amount|money }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public items in this section." %}</td></tr>{% endfor %}
+  <table><thead><tr><th>{% translate "Year" %}</th><th>{% translate "Category" %}</th><th>{% translate "Economic class" %}</th><th>{% translate "Action" %}</th><th>{% translate "Source" %}</th><th>{% translate "Amount" %}</th></tr></thead><tbody>
+    {% for item in snapshot.budget %}<tr><td>{{ item.fiscal_year }}</td><td>{{ item.category }}</td><td>{{ item.economic_class }}{% if item.expense_nature %}<br><small>{{ item.expense_nature }}</small>{% endif %}</td><td>{{ item.action }}</td><td>{{ item.funding_source }}</td><td>{{ item.planned_amount|money }}</td></tr>{% empty %}<tr><td colspan="6" class="omitted">{% translate "No public items in this section." %}</td></tr>{% endfor %}
   </tbody></table>
+  {% if snapshot.budget_classes.years %}<h3>{% translate "Planned budget by economic class" %}</h3>
+  <table><thead><tr><th>{% translate "Year" %}</th>{% for label in snapshot.budget_classes.labels %}<th>{{ label }}</th>{% endfor %}<th>{% translate "Total" %}</th></tr></thead><tbody>
+    {% for row in snapshot.budget_classes.years %}<tr><td>{{ row.year }}</td>{% for amount in row.amounts %}<td>{{ amount|money }}</td>{% endfor %}<td>{{ row.total|money }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+  {% if snapshot.renewals %}<h3>{% translate "Contract renewal schedule" %}</h3>
+  <table><thead><tr><th>{% translate "Contract" %}</th><th>{% translate "Classification" %}</th><th>{% translate "End of term" %}</th><th>{% translate "Current value" %}</th><th>{% translate "Plan coverage" %}</th></tr></thead><tbody>
+    {% for item in snapshot.renewals %}<tr><td>{{ item.contract }} — {{ item.object|truncatewords:12 }}<br><small>{{ item.supplier }}</small></td><td>{{ item.classifications|join:", "|default:"—" }}{% if item.economic_classes %}<br><small>{{ item.economic_classes|join:", " }}</small>{% endif %}</td><td>{{ item.end_date|localized_date }}</td><td>{{ item.value|money }}</td><td>{% if item.covered %}{% translate "Covered" %}{% elif item.state == "NO_RENEWAL" %}{% translate "Not required" %}{% else %}{% translate "Not covered" %}{% endif %}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
   <h3>{% translate "Staff plan" %}</h3>
-  <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Gap" %}</th><th>{% translate "Response" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>
-    {% for item in snapshot.personnel %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.competency_gap }}</td><td>{{ item.response }}</td><td>{{ item.owner }}</td><td>{{ item.due_date }}</td></tr>{% empty %}<tr><td colspan="5" class="omitted">{% translate "No public personnel action in this section." %}</td></tr>{% endfor %}
+  <table><thead><tr><th>{% translate "Action" %}</th><th>{% translate "Gap" %}</th><th>{% translate "Response" %}</th><th>{% translate "Owner" %}</th><th>{% translate "Time limit" %}</th><th>{% translate "People" %}</th></tr></thead><tbody>
+    {% for item in snapshot.personnel %}<tr><td>{{ item.code }} — {{ item.title }}{% if item.kind_label or item.unit %}<br><small>{{ item.kind_label }}{% if item.training_track_label %} · {{ item.training_track_label }}{% endif %}{% if item.unit %} · {{ item.unit }}{% endif %}</small>{% endif %}</td><td>{{ item.competency_gap }}</td><td>{{ item.response }}</td><td>{{ item.owner }}</td><td>{{ item.due_date|localized_date }}</td><td>{{ item.estimated_people }}</td></tr>{% empty %}<tr><td colspan="6" class="omitted">{% translate "No public personnel action in this section." %}</td></tr>{% endfor %}
   </tbody></table>
   <h3>{% translate "Critical success factors" %}</h3>
   {% for item in snapshot.critical_success_factors %}<p><strong>{{ item.title }}</strong> — {{ item.description }}</p>{% empty %}<p class="omitted">{% translate "No public critical factors in this section." %}</p>{% endfor %}
@@ -145,6 +172,6 @@
 {% if snapshot.assurance.assessments %}<h2>{% translate "Integrated solution assessment" %}</h2>
 {% for item in snapshot.assurance.assessments %}<h3>{{ item.evidence.solution.title }}</h3><p>{{ item.evidence.requirements|linebreaksbr }}</p><p>{{ item.evidence.catalog_analysis|linebreaksbr }}</p><p>{% translate "Lifecycle cost" %}: {{ item.evidence.lifecycle_cost|money }} · {% translate "Comparison horizon" %}: {{ item.evidence.comparison_years }}</p>{% for key,dimension in item.evidence.dimension_rows %}<p><strong>{{ key }}</strong> · {{ dimension.conclusion }}<br>{{ dimension.evidence }}</p>{% endfor %}<p>{% translate "Authorized acquisition scope" %}: {{ item.evidence.procurement_scope }} {{ item.evidence.complementary_scope }}</p>{% endfor %}{% endif %}
 {% if snapshot.assurance.scenarios %}<h2>{% translate "Target architecture and transition" %}</h2>{% for item in snapshot.assurance.scenarios %}<h3>{{ item.title }}</h3><p>{{ item.target }}</p><p>{{ item.gaps }}</p><p>{{ item.transition_strategy }}</p>{% for transition in item.transitions %}<p>{{ transition.action }} · {{ transition.kind }} · {{ transition.target }}</p>{% endfor %}{% endfor %}{% endif %}
-{% if deliberations %}<h2>{% translate "Recorded external deliberations" %}</h2>{% for decision in deliberations %}<section class="decision-block"><h3>{{ decision.get_gate_display }}</h3><p>{% if decision.gate == 'COMMITTEE_APPRAISAL' %}{{ snapshot.assurance.committee.name|default:decision.body.name }}{% else %}{{ snapshot.assurance.approving_authority.name|default:decision.body.name }}{% endif %} · {{ decision.reference }} · {{ decision.decided_on }} · {{ decision.get_outcome_display }}</p>{% if not public_version %}<p>{{ decision.opinion|linebreaksbr }}</p><p>{% translate "Recorded by" %}: {{ decision.recorded_by }} · {{ decision.evidence_url }} {{ decision.evidence_name }} · {{ decision.evidence_sha256 }}</p>{% endif %}</section>{% endfor %}{% endif %}
+{% if deliberations %}<h2>{% translate "Recorded external deliberations" %}</h2>{% for decision in deliberations %}<section class="decision-block"><h3>{{ decision.get_gate_display }}</h3><p>{% if decision.gate == 'COMMITTEE_APPRAISAL' %}{{ snapshot.assurance.committee.name|default:decision.body.name }}{% else %}{{ snapshot.assurance.approving_authority.name|default:decision.body.name }}{% endif %} · {{ decision.reference }} · {{ decision.decided_on|localized_date }} · {{ decision.get_outcome_display }}</p>{% if not public_version %}<p>{{ decision.opinion|linebreaksbr }}</p><p>{% translate "Recorded by" %}: {{ decision.recorded_by }} · {{ decision.evidence_url }} {{ decision.evidence_name }} · {{ decision.evidence_sha256 }}</p>{% endif %}</section>{% endfor %}{% endif %}
 </body>
 </html>

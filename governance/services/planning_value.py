@@ -217,11 +217,20 @@ def save_record(actor, instance, values):
         retained = list(relation.exclude(pk__in=permitted))
         relation.set([*retained, *rows])
     if isinstance(instance, m.PlanningProcurement) and instance.state == "CANCELLED":
-        instance.lots.filter(state="OPEN").update(state="CANCELLED")
+        # Saved one by one so each cancelled lot reaches the audit trail.
+        for lot in instance.lots.filter(state="OPEN"):
+            lot.state = "CANCELLED"
+            lot.save()
     # After the relations, so consolidated needs are part of the authorization check.
     if isinstance(instance, m.PlanningProcurement) and instance.state in {"SELECTION", "CONTRACTED"}:
         planning_assurance.require_procurement(instance)
-    record_transition(instance, actor, "CREATE" if adding else "UPDATE")
+    state = getattr(instance, "state", None)
+    record_transition(
+        instance,
+        actor,
+        "CREATE" if adding else "UPDATE",
+        metadata={"from": previous_state, "to": state} if not adding and state != previous_state else None,
+    )
     return instance
 
 
@@ -430,18 +439,23 @@ def refer_source(actor, kind, pk):
     unit = subject.program.unit if kind == "finding" else subject.unit
     owner = getattr(subject, "owner", None) or actor
     title = str(getattr(subject, "title", "") or subject)
-    existing = visible_demands(actor).filter(**{field: source}).first()
+    # Contracts renew repeatedly, so a closed demand does not stand for the next renewal.
+    closed = {"state__in": ["SATISFIED", "WITHDRAWN"]} if kind == "contract" else {}
+    existing = visible_demands(actor).filter(**{field: source}).exclude(**closed).first()
     if existing:
         return existing
-    if m.PlanningDemand.objects.filter(**{field: source}).exists():
+    if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
         raise PermissionDenied(_("This source already has a restricted need. Contact its owner."))
     demand = m.PlanningDemand(
         unit=unit,
         owner=owner,
         requester=actor,
         title=title,
-        category="OTHER",
-        description=getattr(subject, "description", "") or getattr(subject, "decision", "") or title,
+        category="CONTRACTING" if kind == "contract" else "OTHER",
+        description=getattr(subject, "description", "")
+        or getattr(subject, "decision", "")
+        or getattr(subject, "object", "")
+        or title,
         justification=getattr(source, "analysis", "") or getattr(subject, "rationale", "") or title,
         expected_outcome=getattr(subject, "expected_result", "")
         or getattr(subject, "recommendation", "")

@@ -1,17 +1,20 @@
 from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.forms.models import model_to_dict
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import AccessRole, Capability, Role, RoleAssignment
+from core.models import AccessRole, AuditEvent, Capability, Role, RoleAssignment
 from governance import models as m
 from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as items
+from governance.services import planning_tactical
 from governance.services import planning_value as value
 from tests.support.acquisitions import private_media as _private_media
 from tests.support.acquisitions import publish_rows, row
@@ -215,6 +218,9 @@ def test_awarded_lots_create_contract_items_and_sync_phases(allocated, unit, cli
     with pytest.raises(ValidationError, match="during supplier selection"):
         value.award_lot(manager, first, shared, "Early")
     value.save_record(manager, record, {"state": "SELECTION"})
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_UPDATE", object_id=str(record.pk), metadata={"from": "PLANNED", "to": "SELECTION"}
+    ).exists()
     client.force_login(manager)
     command = reverse("management:planning-lot-command", args=[first.pk, "award"])
     assert client.get(command).status_code == 200
@@ -228,6 +234,19 @@ def test_awarded_lots_create_contract_items_and_sync_phases(allocated, unit, cli
     assert response.status_code == 200, response.content
     record.refresh_from_db()
     assert record.state == "CONTRACTED"
+    assert record.selection_started_on == record.contracted_on == timezone.localdate()
+    assert record.preparation_started_on is None and record.cycle_days() == 0
+    today = timezone.localdate()
+    period = SimpleNamespace(
+        plan_revision=SimpleNamespace(plan=SimpleNamespace(cycle=m.PlanningCycle.objects.get())),
+        period_start=today,
+        period_end=today,
+    )
+    commitment = SimpleNamespace(indicator=SimpleNamespace(system_source="PROCUREMENT_CYCLE_DAYS"))
+    assert planning_tactical.suggested_measurement(commitment, period, user=manager)["actual_value"] == 0
+    m.AcquisitionItem.objects.filter(pk=planned.pk).update(expense_nature="4.4.90.52")
+    awarded_item = shared.acquisition_items.get(planned_item=sources[0])
+    assert planning_tactical._expense_nature(awarded_item) == "4.4.90.52"
     assert set(shared.acquisition_items.values_list("planned_item", flat=True)) == {
         sources[0].pk,
         sources[1].pk,

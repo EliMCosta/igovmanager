@@ -8,9 +8,34 @@ Planning uses a common versioned foundation, strategic alignment, consolidated o
 
 Return, rejection, merging, and manual ranking changes require audited justification. Decision recorders must hold governance.planning.approve, belong to the selected body, and differ from the submitter. Minutes PDF and URL are mutually exclusive alternatives.
 
+Preparation records the IT mission and vision (required for submission), value chain, principles and stakeholders (category, influence, interest, expectations, engagement). Diagnosis records governance maturity per dimension (0–5; linked compliance programs fill empty levels from the SCF control average), a technology capability inventory linked to catalog items, value streams and critical corporate risks, the SWOT analysis and the needs inventory. These items join the gate hashes only when filled, so deliberations recorded before them stay valid, and annual revision clones them. Templates may bound the IT strategic plan horizon with minimum and maximum months.
+
 ICT objectives derive from selected institutional objective revisions and describe each contribution. Goals link to ICT objectives; actions link to goals and accepted needs with a shared institutional objective. Approval freezes institutional document → institutional objective → ICT objective → goal → action → need. Formal plan performance is monitored at ICT objective level.
 
 New institutional revisions preserve approved plans but flag updates and block new submissions based on superseded sources. Annual revision remaps stable objective identities to current sources. Public PDFs contain only PUBLIC items and visible omission markers.
+
+Tactical (PDTI) content is classified with managed selection lists:
+- Actions have an initiative type, such as infrastructure and cloud, security and compliance, identity and access, or integration and automation. The Actions tab groups cost and person-days by type.
+- Budget items and acquisition items take a structured expense nature (C.G.MM.EE[.SS]). The economic class (CAPEX, OPEX, or finer classes an administrator adds) is derived from the longest matching prefix and is never stored.
+- Staff actions take a kind (training, hiring or replacement, reallocation), a training track, a unit and the diagnosed capability they address.
+
+The Resources tab shows:
+- sustaining operations versus project share per team envelope;
+- training by track, with the people reached in the latest approved period;
+- planned budget by economic class;
+- acquisition estimates grouped by any level of the imported goods and services catalog, compared with the planned budget of each action;
+- the contract renewal schedule: scoped contracts ending within the plan term, flagged when no plan action, need, or proposed need covers them ("Plan renewal as a need" is also on the contract page);
+- budget execution from approved periods.
+
+The renewal schedule joins the snapshot but stays out of the content hash, because contract terms keep changing.
+
+Procurements stamp the date they enter preparation, supplier selection, contracting, or cancellation. These dates give the procurement cycle time.
+
+Monitoring periods also collect staff action updates, including people reached. These updates are optional and join the period report only when present. Each period shows:
+- budget execution, adding approved periods to the current report;
+- current service agreements of the services linked to plan actions, flagging those below target.
+
+An indicator may declare a suggested calculation: average procurement cycle days, year-to-date budget execution, or duration-weighted availability of the plan services. Its plan measurement form is then pre-filled with the value for the exact period, and the owner confirms or adjusts it.
 
 Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; PETI changes invalidate PETI and PDTI; PDTI-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.
 

@@ -99,6 +99,8 @@ def planned_objective(
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
+        ict_mission="Viabilizar os objetivos institucionais com TI.",
+        ict_vision="Ser referência em governo digital.",
         methodology="Metodologia sintética para testes.",
         organizational_strategies="Estratégias institucionais de teste.",
         work_plan="Executar o ciclo nos testes.",

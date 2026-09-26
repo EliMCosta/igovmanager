@@ -82,6 +82,7 @@ from governance.models import (
     PlanningArtifactKind,
     PlanningBudgetExecution,
     PlanningBudgetItem,
+    PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
     PlanningDecisionOutcome,
@@ -90,6 +91,7 @@ from governance.models import (
     PlanningGoal,
     PlanningGuidingDocument,
     PlanningIndicatorCommitment,
+    PlanningMaturityAssessment,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -100,12 +102,14 @@ from governance.models import (
     PlanningNeedState,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
+    PlanningPersonnelUpdate,
     PlanningPlanSection,
     PlanningPrinciple,
     PlanningPriorityCriterion,
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskUpdate,
+    PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTeamMember,
@@ -156,6 +160,7 @@ from governance.serializers import (
     PlanningActionUpdateSerializer,
     PlanningBudgetExecutionSerializer,
     PlanningBudgetItemSerializer,
+    PlanningCapabilityAssessmentSerializer,
     PlanningCriticalSuccessFactorSerializer,
     PlanningCycleSerializer,
     PlanningFoundationRevisionSerializer,
@@ -164,6 +169,7 @@ from governance.serializers import (
     PlanningGuidingDocumentSerializer,
     PlanningIndicatorCommitmentSerializer,
     PlanningIndicatorMeasurementSerializer,
+    PlanningMaturityAssessmentSerializer,
     PlanningMilestoneSerializer,
     PlanningMonitoringPeriodSerializer,
     PlanningNeedAlignmentSerializer,
@@ -172,12 +178,14 @@ from governance.serializers import (
     PlanningNeedSerializer,
     PlanningObjectiveUpdateSerializer,
     PlanningPersonnelActionSerializer,
+    PlanningPersonnelUpdateSerializer,
     PlanningPlanSectionSerializer,
     PlanningPrincipleSerializer,
     PlanningPriorityCriterionSerializer,
     PlanningReferenceDocumentSerializer,
     PlanningRiskSerializer,
     PlanningRiskUpdateSerializer,
+    PlanningStakeholderSerializer,
     PlanningStrategicThemeSerializer,
     PlanningSWOTItemSerializer,
     PlanningTeamMemberSerializer,
@@ -1266,6 +1274,21 @@ class PlanningSWOTItemViewSet(PlanningFoundationContentViewSet):
     serializer_class = PlanningSWOTItemSerializer
 
 
+class PlanningStakeholderViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningStakeholder.objects.select_related("foundation__cycle")
+    serializer_class = PlanningStakeholderSerializer
+
+
+class PlanningMaturityAssessmentViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningMaturityAssessment.objects.select_related("foundation__cycle", "compliance_program")
+    serializer_class = PlanningMaturityAssessmentSerializer
+
+
+class PlanningCapabilityAssessmentViewSet(PlanningFoundationContentViewSet):
+    queryset = PlanningCapabilityAssessment.objects.select_related("foundation__cycle", "business_capability")
+    serializer_class = PlanningCapabilityAssessmentSerializer
+
+
 class PlanningFoundationSectionViewSet(PlanningFoundationContentViewSet):
     queryset = PlanningFoundationSection.objects.select_related("foundation__cycle", "template_section")
     serializer_class = PlanningFoundationSectionSerializer
@@ -1958,6 +1981,13 @@ class PlanningPlanSectionViewSet(PlanningPlanContentViewSet):
     serializer_class = PlanningPlanSectionSerializer
 
 
+def _ensure_restricted_visible(user, period, target) -> None:
+    if target.visibility == PlanningVisibility.RESTRICTED and not can_view_cycle(
+        user, period.plan_revision.plan.cycle, restricted=True
+    ):
+        raise PermissionDenied(gettext("The follow-up item is restricted."))
+
+
 class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = PlanningMonitoringPeriod.objects.select_related(
         "plan_revision__plan__cycle", "submitted_by", "decision_recorder"
@@ -1999,7 +2029,10 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="update-action")
     def update_action(self, request, pk=None):
         period = self.get_object()
-        action = get_object_or_404(PlanningAction, pk=request.data.get("action"))
+        action = get_object_or_404(
+            PlanningAction, pk=request.data.get("action"), plan_revision=period.plan_revision
+        )
+        _ensure_restricted_visible(request.user, period, action)
         ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id)
         instance = PlanningActionUpdate.objects.filter(period=period, action=action).first()
         payload = request.data.copy()
@@ -2011,6 +2044,27 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(PlanningActionUpdateSerializer(item).data)
+
+    @decorators.action(detail=True, methods=["post"], url_path="update-personnel")
+    def update_personnel(self, request, pk=None):
+        period = self.get_object()
+        action = get_object_or_404(
+            PlanningPersonnelAction,
+            pk=request.data.get("personnel_action"),
+            plan_revision=period.plan_revision,
+        )
+        _ensure_restricted_visible(request.user, period, action)
+        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id)
+        instance = PlanningPersonnelUpdate.objects.filter(period=period, personnel_action=action).first()
+        payload = request.data.copy()
+        payload["period"] = str(period.pk)
+        serializer = PlanningPersonnelUpdateSerializer(instance, data=payload)
+        serializer.is_valid(raise_exception=True)
+        try:
+            item = serializer.save(updated_by=request.user)
+        except DjangoValidationError as exc:
+            _raise_planning_validation(exc)
+        return response.Response(PlanningPersonnelUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-indicator")
     def update_indicator(self, request, pk=None):

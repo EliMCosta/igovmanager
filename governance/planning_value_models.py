@@ -4,6 +4,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Max
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -316,6 +318,16 @@ class PlanningProcurement(ValidatedRecord):
         ],
     )
 
+    # Phase dates are stamped once, on the first transition, to measure the procurement cycle time.
+    preparation_started_on = models.DateField(
+        gettext_lazy("Preparation started on"), null=True, blank=True, editable=False
+    )
+    selection_started_on = models.DateField(
+        gettext_lazy("Supplier selection started on"), null=True, blank=True, editable=False
+    )
+    contracted_on = models.DateField(gettext_lazy("Contracted on"), null=True, blank=True, editable=False)
+    cancelled_on = models.DateField(gettext_lazy("Cancelled on"), null=True, blank=True, editable=False)
+
     class Meta:
         ordering = ["fiscal_year", "title"]
         constraints = [
@@ -323,6 +335,35 @@ class PlanningProcurement(ValidatedRecord):
                 fields=["demand", "fiscal_year", "pca_reference"], name="planning_procurement_reference"
             )
         ]
+
+    PHASE_DATES = {
+        "PREPARATION": "preparation_started_on",
+        "SELECTION": "selection_started_on",
+        "CONTRACTED": "contracted_on",
+        "CANCELLED": "cancelled_on",
+    }
+
+    def save(self, *args, **kwargs):
+        field = self.PHASE_DATES.get(self.state)
+        if field and not getattr(self, field):
+            previous = (
+                None
+                if self._state.adding
+                else type(self).objects.filter(pk=self.pk).values_list("state", flat=True).first()
+            )
+            if previous != self.state:
+                day = timezone.localdate()
+                if self.state == "CONTRACTED" and previous is not None:
+                    day = self.lots.filter(state="AWARDED").aggregate(day=Max("awarded_on"))["day"] or day
+                setattr(self, field, day)
+        return super().save(*args, **kwargs)
+
+    def cycle_days(self):
+        """Days from preparation (or registration) to contract; None while the procurement is open."""
+        if not self.contracted_on:
+            return None
+        start = self.preparation_started_on or timezone.localdate(self.created_at)
+        return max((self.contracted_on - start).days, 0)
 
     def __str__(self):
         return self.title

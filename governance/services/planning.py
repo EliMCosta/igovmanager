@@ -30,6 +30,7 @@ from core.permissions import (
 )
 from core.unit_scope import active_unit_scope
 from governance.models import (
+    Contract,
     GuidingDocumentRevisionState,
     GuidingDocumentVisibility,
     ICTObjectiveAlignment,
@@ -50,6 +51,7 @@ from governance.models import (
     PlanningArtifactKind,
     PlanningArtifactState,
     PlanningBudgetItem,
+    PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
     PlanningDecision,
@@ -62,6 +64,7 @@ from governance.models import (
     PlanningGuidingDocument,
     PlanningIndicatorCommitment,
     PlanningIndicatorMeasurement,
+    PlanningMaturityAssessment,
     PlanningMilestone,
     PlanningMode,
     PlanningMonitoringPeriod,
@@ -81,6 +84,7 @@ from governance.models import (
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningScope,
+    PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTeamMember,
@@ -187,6 +191,12 @@ def _redacted_item(*, sort_order: int | None = None) -> dict:
     return payload
 
 
+def _optional(payload: dict, **values) -> dict:
+    """Add keys only when filled, so hashes of foundations recorded before them stay valid."""
+    payload.update({key: value for key, value in values.items() if value not in (None, "", [])})
+    return payload
+
+
 def _preparation_hash(foundation: PlanningFoundationRevision) -> str:
     payload = deepcopy(preparation_payload(foundation))
     payload.pop("foundation_revision", None)
@@ -207,7 +217,9 @@ def _diagnosis_hash(foundation: PlanningFoundationRevision) -> str:
 
 
 def _plan_content_hash(revision: ICTPlanRevision) -> str:
-    payload = deepcopy(plan_payload(revision))
+    payload = deepcopy(plan_payload(revision, live=False))
+    payload.pop("renewals", None)
+    payload.pop("expenditure_classes", None)
     payload["plan"].pop("revision_id", None)
     payload["plan"].pop("revision", None)
     payload["plan"].pop("semver", None)
@@ -925,13 +937,18 @@ def preparation_payload(
         public=public,
         restricted=restricted,
     )
+    stakeholders = _visible(
+        PlanningStakeholder.objects.filter(foundation=foundation).order_by("sort_order", "name"),
+        public=public,
+        restricted=restricted,
+    )
     all_team = (
         cycle.team_memberships.filter(active=True)
         .select_related("user", "unit")
         .order_by("role", "user__username")
     )
     team = list(_visible(all_team, public=public, restricted=restricted))
-    return {
+    payload = {
         "cycle": {
             "id": str(cycle.pk),
             "code": cycle.code,
@@ -1009,6 +1026,28 @@ def preparation_payload(
             {"title": item.title, "body": item.body, "visibility": item.visibility} for item in sections
         ],
     }
+    narrative = {
+        name: _narrative(
+            getattr(foundation, name), foundation.preparation_visibility, public=public, restricted=restricted
+        )
+        for name in ("ict_mission", "ict_vision", "value_chain")
+    }
+    return _optional(
+        payload,
+        **narrative,
+        stakeholders=[
+            {
+                "name": item.name,
+                "category": item.category,
+                "influence": item.influence,
+                "interest": item.interest,
+                "expectations": item.expectations,
+                "engagement": item.engagement,
+                "visibility": item.visibility,
+            }
+            for item in stakeholders
+        ],
+    )
 
 
 def _need_alignments_payload(
@@ -1086,6 +1125,38 @@ def diagnosis_payload(
         public=public,
         restricted=restricted,
     )
+    maturity = _visible(
+        PlanningMaturityAssessment.objects.filter(foundation=foundation)
+        .select_related("compliance_program")
+        .order_by("sort_order", "dimension"),
+        public=public,
+        restricted=restricted,
+    )
+    capabilities = _visible(
+        PlanningCapabilityAssessment.objects.filter(foundation=foundation)
+        .select_related("business_capability")
+        .prefetch_related(
+            *(
+                Prefetch(
+                    field,
+                    queryset=PlanningCapabilityAssessment._meta.get_field(field)
+                    .related_model.objects.order_by(order)
+                    .only("pk", order),
+                )
+                for field, order in (
+                    ("services", "name"),
+                    ("value_streams", "title"),
+                    ("products", "name"),
+                    ("applications", "name"),
+                    ("configuration_items", "name"),
+                    ("governance_risks", "code"),
+                )
+            )
+        )
+        .order_by("sort_order", "title"),
+        public=public,
+        restricted=restricted,
+    )
     from governance.services.acquisitions import action_snapshot
 
     needs = PlanningNeed.objects.none()
@@ -1114,7 +1185,7 @@ def diagnosis_payload(
             item.code,
         ),
     )
-    return {
+    payload = {
         "previous_plan_results": _narrative(
             foundation.previous_plan_results,
             foundation.diagnosis_visibility,
@@ -1196,6 +1267,45 @@ def diagnosis_payload(
             {"title": item.title, "body": item.body, "visibility": item.visibility} for item in sections
         ],
     }
+    return _optional(
+        payload,
+        maturity=[
+            {
+                "dimension": item.dimension,
+                "framework": item.framework,
+                "compliance_program": item.compliance_program.code if item.compliance_program_id else "",
+                "current_level": _value(item.current_level),
+                "target_level": _value(item.target_level),
+                "assessed_on": _value(item.assessed_on),
+                "evidence": item.evidence,
+                "visibility": item.visibility,
+            }
+            for item in maturity
+        ],
+        capabilities=[
+            {
+                "title": item.title,
+                "category": item.category,
+                "business_capability": item.business_capability.code if item.business_capability_id else "",
+                "condition": item.condition,
+                "assessment": item.assessment,
+                "constraints": item.constraints,
+                "visibility": item.visibility,
+                "services": [row.name for row in item.services.all()],
+                "value_streams": [row.title for row in item.value_streams.all()],
+                **(
+                    {
+                        field: [row.name for row in getattr(item, field).all()]
+                        for field in ("products", "applications", "configuration_items")
+                    }
+                    | {"risks": [row.code for row in item.governance_risks.all()]}
+                    if not public
+                    else {}
+                ),
+            }
+            for item in capabilities
+        ],
+    )
 
 
 def foundation_snapshot(
@@ -1286,6 +1396,7 @@ def plan_payload(
     *,
     public: bool = False,
     restricted: bool = True,
+    live: bool = True,
 ) -> dict:
     from governance.acquisition_models import AcquisitionItem
     from governance.services.acquisitions import action_snapshot
@@ -1341,7 +1452,7 @@ def plan_payload(
     )
     actions = _visible(
         PlanningAction.objects.filter(plan_revision=revision)
-        .select_related("goal", "owner", "annex")
+        .select_related("goal", "owner", "annex", "initiative_type")
         .prefetch_related(
             "needs",
             "services",
@@ -1366,7 +1477,9 @@ def plan_payload(
         restricted=restricted,
     )
     personnel = _visible(
-        PlanningPersonnelAction.objects.filter(plan_revision=revision).select_related("owner"),
+        PlanningPersonnelAction.objects.filter(plan_revision=revision).select_related(
+            "owner", "training_track", "unit", "capability"
+        ),
         public=public,
         restricted=restricted,
     )
@@ -1411,9 +1524,18 @@ def plan_payload(
     )
     if public:
         references = references.filter(document_revision__document__visibility="PUBLISHABLE")
-    from governance.services import planning_assurance
+    from governance.services import planning_assurance, planning_tactical
 
-    return {
+    # Live contract data and expenditure classes: frozen in the snapshot for the PDF but kept out of
+    # the content hash (live=False), so later catalog or contract changes do not invalidate submissions.
+    live_data = {}
+    if live:
+        live_data["expenditure_classes"] = planning_tactical.class_snapshot()
+        if restricted and not public and revision.plan.kind != ICTPlanKind.PETI:
+            live_data["renewals"] = planning_tactical.renewal_snapshot(
+                planning_tactical.renewal_schedule(revision, Contract.objects.all())
+            )
+    return live_data | {
         "assurance": planning_assurance.payload(revision, public=public, restricted=restricted),
         "solution_choices": plan_solution_choices(revision, public=public, restricted=restricted),
         "resource_position": resource_position(revision, public=public, restricted=restricted),
@@ -1631,6 +1753,7 @@ def plan_payload(
                 else [],
                 "visibility": item.visibility,
             }
+            | _optional({}, initiative_type=item.initiative_type.code if item.initiative_type_id else "")
             for item in actions
         ],
         "milestones": [
@@ -1654,6 +1777,16 @@ def plan_payload(
                 "estimated_people": item.estimated_people,
                 "visibility": item.visibility,
             }
+            | _optional(
+                {},
+                kind=item.kind,
+                training_track=item.training_track.code if item.training_track_id else "",
+                unit=item.unit.code if item.unit_id else "",
+                capability=item.capability.title
+                if item.capability_id
+                and _content_is_visible(item.capability.visibility, public=public, restricted=restricted)
+                else "",
+            )
             for item in personnel
         ],
         "budget": [
@@ -1666,6 +1799,7 @@ def plan_payload(
                 "notes": item.notes,
                 "visibility": item.visibility,
             }
+            | _optional({}, expense_nature=item.expense_nature)
             for item in budgets
         ],
         "critical_success_factors": [
@@ -1730,6 +1864,7 @@ def monitoring_payload(
 ) -> dict:
     objective_updates = period.objective_updates.select_related("objective_version__objective", "updated_by")
     action_updates = period.action_updates.select_related("action", "updated_by")
+    personnel_updates = period.personnel_updates.select_related("personnel_action", "updated_by")
     indicator_updates = period.indicator_measurements.select_related(
         "commitment__indicator", "measurement", "updated_by"
     )
@@ -1740,6 +1875,9 @@ def monitoring_payload(
             objective_version__visibility=PlanningVisibility.RESTRICTED
         )
         action_updates = action_updates.exclude(action__visibility=PlanningVisibility.RESTRICTED)
+        personnel_updates = personnel_updates.exclude(
+            personnel_action__visibility=PlanningVisibility.RESTRICTED
+        )
         indicator_updates = indicator_updates.exclude(commitment__visibility=PlanningVisibility.RESTRICTED)
         budget_updates = budget_updates.exclude(budget_item__visibility=PlanningVisibility.RESTRICTED)
         risk_updates = risk_updates.exclude(risk__visibility=PlanningVisibility.RESTRICTED)
@@ -1823,12 +1961,32 @@ def monitoring_payload(
             for item in risk_updates.order_by("risk__code")
         ],
     }
+    # Only reports with staff updates carry the key, keeping earlier submitted hashes valid.
+    personnel = [
+        {
+            "code": item.personnel_action.code,
+            "status": item.status,
+            "progress_percent": item.progress_percent,
+            "people_reached": item.people_reached,
+            "narrative": item.narrative,
+            "evidence_url": item.evidence_url,
+            "updated_by": _user_name(item.updated_by),
+        }
+        for item in personnel_updates.order_by("personnel_action__code")
+    ]
+    if personnel:
+        payload["personnel"] = personnel
     if submitted:
         # Directory display names are external to the report. Keep checking the
         # live report fields, including narratives and measurements, for changes.
-        for group, key in (("objectives", "id"), ("actions", "code"), ("indicators", "indicator_id")):
+        for group, key in (
+            ("objectives", "id"),
+            ("actions", "code"),
+            ("personnel", "code"),
+            ("indicators", "indicator_id"),
+        ):
             names = {item[key]: item["updated_by"] for item in snapshot.get(group, [])}
-            for item in payload[group]:
+            for item in payload.get(group, []):
                 if item[key] in names:
                     item["updated_by"] = names[item[key]]
     return payload
@@ -1973,6 +2131,8 @@ def preparation_issues(foundation):
         errors.append(gettext("Set at least one coordination for the elaboration team."))
     if not PlanningPrinciple.objects.filter(foundation=foundation).exists():
         errors.append(gettext("Register at least one principle or guideline."))
+    if not foundation.ict_mission.strip() or not foundation.ict_vision.strip():
+        errors.append(gettext("Record the IT mission and vision."))
     return errors
 
 
@@ -3608,6 +3768,9 @@ def withdraw_plan_revision(revision: ICTPlanRevision, actor, *, reason: str) -> 
 def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
     snapshot = deepcopy(revision.snapshot["public" if public else "restricted"])
     from governance.services.planning_assurance import DIMENSIONS
+    from governance.services.planning_tactical import decorate_snapshot
+
+    decorate_snapshot(snapshot)
 
     for assessment in snapshot.get("assurance", {}).get("assessments", []):
         assessment["evidence"]["dimension_rows"] = [
@@ -3933,8 +4096,14 @@ def set_planning_indicator_measurement(
 
 def refresh_objective_progress(period: PlanningMonitoringPeriod) -> None:
     """Validate and store the rollup after all indicator links are in place."""
-    for update in period.objective_updates.select_related("objective_version"):
-        update.save(update_fields=["computed_progress_percent", "updated_at"])
+    for update in period.objective_updates.select_related("objective_version__objective"):
+        try:
+            update.save(update_fields=["computed_progress_percent", "updated_at"])
+        except ValidationError as exc:
+            # Later measurements can move the rollup; say which objective needs attention.
+            raise ValidationError(
+                f"{update.objective_version.objective.code}: {' '.join(exc.messages)}"
+            ) from exc
 
 
 @transaction.atomic
@@ -4271,6 +4440,9 @@ def _clone_foundation(
         methodology=source.methodology,
         organizational_strategies=source.organizational_strategies,
         work_plan=source.work_plan,
+        ict_mission=source.ict_mission,
+        ict_vision=source.ict_vision,
+        value_chain=source.value_chain,
         preparation_visibility=source.preparation_visibility,
         work_start=source.work_start,
         work_end=source.work_end,
@@ -4305,9 +4477,22 @@ def _clone_foundation(
         PlanningSWOTItem,
         PlanningFoundationSection,
         PlanningPriorityCriterion,
+        PlanningStakeholder,
+        PlanningMaturityAssessment,
     ]:
         for item in model.objects.filter(foundation=source):
             _clone_row(item, foundation_id=foundation.pk)
+    for item in PlanningCapabilityAssessment.objects.filter(foundation=source):
+        cloned = _clone_row(item, foundation_id=foundation.pk)
+        for field in (
+            "services",
+            "products",
+            "applications",
+            "configuration_items",
+            "governance_risks",
+            "value_streams",
+        ):
+            getattr(cloned, field).set(getattr(item, field).all())
 
     source_campaign = getattr(source, "need_campaign", None)
     if source_campaign:
@@ -4494,8 +4679,18 @@ def _clone_plan_contents(
             plan_revision_id=target.pk,
             action_id=action_map[item.action_id].pk,
         )
-    for item in PlanningPersonnelAction.objects.filter(plan_revision=source):
-        _clone_row(item, plan_revision_id=target.pk)
+    # Same foundation: keep the capability. A new foundation has its own diagnosis: relink the capability
+    # by title and category when that match is unique, otherwise leave it blank.
+    capabilities = {}
+    if target.foundation_id != source.foundation_id:
+        for item in PlanningCapabilityAssessment.objects.filter(foundation=target.foundation):
+            key = (item.title, item.category)
+            capabilities[key] = None if key in capabilities else item.pk
+    for item in PlanningPersonnelAction.objects.filter(plan_revision=source).select_related("capability"):
+        capability_id = item.capability_id
+        if capability_id and target.foundation_id != source.foundation_id:
+            capability_id = capabilities.get((item.capability.title, item.capability.category))
+        _clone_row(item, plan_revision_id=target.pk, capability_id=capability_id)
     for item in PlanningBudgetItem.objects.filter(plan_revision=source):
         _clone_row(
             item,

@@ -587,6 +587,8 @@ def test_external_planning_decision_can_be_recorded_by_its_author(user_factory, 
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
+        ict_mission="Viabilizar os objetivos institucionais com TI.",
+        ict_vision="Ser referência em governo digital.",
         methodology="Oficinas",
         organizational_strategies="Estratégia",
         work_plan="Plano de trabalho",

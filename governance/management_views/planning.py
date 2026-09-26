@@ -50,6 +50,7 @@ from governance.forms import (
     PlanningNeedCampaignForm,
     PlanningNeedForm,
     PlanningObjectiveUpdateForm,
+    PlanningPersonnelUpdateForm,
     PlanningRecorderForm,
     PlanningRiskUpdateForm,
     PlanningSignedArtifactForm,
@@ -91,6 +92,7 @@ from governance.models import (
     PlanningArtifactKind,
     PlanningBudgetExecution,
     PlanningBudgetItem,
+    PlanningCapabilityAssessment,
     PlanningCriticalSuccessFactor,
     PlanningCycle,
     PlanningFoundationRevision,
@@ -102,6 +104,7 @@ from governance.models import (
     PlanningIndicatorCommitment,
     PlanningIndicatorMeasurement,
     PlanningManagementCommitment,
+    PlanningMaturityAssessment,
     PlanningMilestone,
     PlanningMonitoringPeriod,
     PlanningNeed,
@@ -112,18 +115,21 @@ from governance.models import (
     PlanningNeedState,
     PlanningObjectiveUpdate,
     PlanningPersonnelAction,
+    PlanningPersonnelUpdate,
     PlanningPlanSection,
     PlanningPrinciple,
     PlanningPriorityCriterion,
     PlanningReferenceDocument,
     PlanningRisk,
     PlanningRiskUpdate,
+    PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
     PlanningTeamMember,
     PlanningVisibility,
     Product,
     Service,
+    ValueStream,
 )
 from governance.planning_value_models import PlanningResourceEnvelope, PlanningStrategicReference
 from governance.services.objectives import objective_catalog
@@ -625,6 +631,9 @@ _PLANNING_CONTENT = {
     ),
     "reference": (PlanningReferenceDocument, "foundation", gettext_lazy("Reference document")),
     "principle": (PlanningPrinciple, "foundation", gettext_lazy("Principle or guideline")),
+    "stakeholder": (PlanningStakeholder, "foundation", gettext_lazy("Stakeholder")),
+    "maturity": (PlanningMaturityAssessment, "foundation", gettext_lazy("Maturity assessment")),
+    "capability": (PlanningCapabilityAssessment, "foundation", gettext_lazy("Technology capability")),
     "swot": (PlanningSWOTItem, "foundation", gettext_lazy("SWOT analysis item")),
     "foundation-section": (
         PlanningFoundationSection,
@@ -668,6 +677,9 @@ _PLANNING_CONTENT_TABS = {
     "guiding-document": "preparation",
     "reference": "preparation",
     "principle": "preparation",
+    "stakeholder": "preparation",
+    "maturity": "needs",
+    "capability": "needs",
     "swot": "needs",
     "foundation-section": "preparation",
     "criterion": "needs",
@@ -713,11 +725,29 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 phase="DIAGNOSIS" if request.GET.get("phase") == "diagnosis" else "PREPARATION",
                 applies_to__isnull=True,
             )
+        if "compliance_program" in form.fields:
+            from compliance.permissions import scoped_programs
+
+            form.fields["compliance_program"].queryset = scoped_programs(request.user)
+        if "value_streams" in form.fields:
+            from governance.services.planning_value import visible as value_visible
+
+            form.fields["value_streams"].queryset = value_visible(request.user, ValueStream)
+        if "governance_risks" in form.fields:
+            form.fields["governance_risks"].queryset = _scoped(GovernanceRisk.objects.all(), request)
+        _limit_catalog_links(form, request)
         return
     from governance.pdca_views import limit_commitment_form
 
     limit_commitment_form(form, parent, request.user)
-    if "unit" in form.fields and isinstance(form.instance, PlanningResourceEnvelope):
+    if isinstance(form.instance, PlanningBudgetItem):
+        form.fields["category"].label = gettext_lazy("Budget line detail")
+        form.fields["category"].help_text = gettext_lazy(
+            "Free description of the line; classify it economically through the expense nature."
+        )
+    if "unit" in form.fields and isinstance(
+        form.instance, (PlanningResourceEnvelope, PlanningPersonnelAction)
+    ):
         units = OrganizationUnit.objects.filter(active=True)
         if parent.plan.cycle.scope != "INSTITUTIONAL":
             units = units.filter(pk__in=parent.plan.cycle.covered_units.values("pk"))
@@ -748,8 +778,10 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         campaign__foundation=parent.foundation,
         state=PlanningNeedState.ACCEPTED,
     )
+    capabilities = PlanningCapabilityAssessment.objects.filter(foundation=parent.foundation)
     if not can_view_cycle(request.user, parent.plan.cycle, restricted=True):
         needs = needs.exclude(visibility=PlanningVisibility.RESTRICTED)
+        capabilities = capabilities.exclude(visibility=PlanningVisibility.RESTRICTED)
     querysets = {
         "theme": PlanningStrategicTheme.objects.filter(plan_revision=parent),
         "objective": ICTStrategicObjectiveVersion.objects.filter(
@@ -758,6 +790,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=strategic_revision),
         "goal": PlanningGoal.objects.filter(plan_revision=parent),
         "action": PlanningAction.objects.filter(plan_revision=parent),
+        "capability": capabilities,
         "need": needs,
         "needs": needs,
         "indicator_commitments": PlanningIndicatorCommitment.objects.filter(
@@ -796,6 +829,10 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
                 Q(unit__isnull=True) | Q(unit__in=parent.plan.cycle.covered_units.all())
             )
         form.fields["indicator"].queryset = indicators.select_related("unit", "unit_of_measure")
+    _limit_catalog_links(form, request)
+
+
+def _limit_catalog_links(form, request) -> None:
     for field, model in (
         ("services", Service),
         ("products", Product),
@@ -1793,8 +1830,12 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
     if artifact.kind in {PlanningArtifactKind.GENERATED_INTERNAL, PlanningArtifactKind.SIGNED_INTERNAL}:
         from governance.services.planning_assurance import can_read_evidence
+        from governance.services.planning_tactical import visible_renewal_snapshot
 
-        if not can_read_evidence(request.user, artifact.plan_revision):
+        renewals = artifact.plan_revision.snapshot.get("restricted", {}).get("renewals", [])
+        if not can_read_evidence(request.user, artifact.plan_revision) or len(
+            visible_renewal_snapshot(renewals, request.user)
+        ) != len(renewals):
             raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
     response = FileResponse(artifact.file.open("rb"), content_type="application/pdf")
     response["Content-Disposition"] = content_disposition_header(True, artifact.filename)
@@ -1875,6 +1916,7 @@ _MONITORING_FORMS = {
         "objective_version",
     ),
     "action": (PlanningActionUpdate, PlanningActionUpdateForm, "action"),
+    "personnel": (PlanningPersonnelUpdate, PlanningPersonnelUpdateForm, "personnel_action"),
     "indicator": (
         PlanningIndicatorMeasurement,
         PlanningIndicatorMeasurementForm,
@@ -1931,9 +1973,24 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         commitments = monitoring_targets(
             period, kind, request.user, editable_only=True, action=permission_action
         ).select_related("indicator", "indicator__unit_of_measure")
-        if not can_view_cycle(request.user, revision.plan.cycle, restricted=True):
+        sees_restricted = can_view_cycle(request.user, revision.plan.cycle, restricted=True)
+        if not sees_restricted:
             commitments = commitments.exclude(visibility=PlanningVisibility.RESTRICTED)
         initial = {"commitment": request.GET.get("target")} if request.GET.get("target") else None
+        if initial and item is None and request.method == "GET":
+            from governance.services.planning_tactical import suggested_measurement
+
+            try:
+                target = commitments.filter(pk=initial["commitment"]).first()
+            except ValidationError:
+                target = None
+            suggestion = (
+                suggested_measurement(target, period, user=request.user, restricted=sees_restricted)
+                if target
+                else None
+            )
+            if suggestion:
+                initial.update(suggestion)
         if item is not None:
             initial = {
                 "commitment": item.commitment,

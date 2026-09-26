@@ -298,6 +298,7 @@ SPECTACULAR_SETTINGS = {
             ("RESTRICTED", gettext_lazy("Restricted")),
         ],
         "PlanningNeedCategoryEnum": "governance.models.PlanningNeedCategory.choices",
+        "PlanningStakeholderLevelEnum": "governance.models.PlanningStakeholderLevel.choices",
         "WorkPriorityEnum": "work.models.WorkPriority.choices",
         "RiskStatusEnum": "governance.models.RiskStatus.choices",
         "TaskStatusEnum": "work.models.TaskStatus.choices",

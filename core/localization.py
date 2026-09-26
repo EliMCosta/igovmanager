@@ -229,6 +229,39 @@ BUILTIN_REFERENCE_LABELS = {
     ("SUPPLIER_CATEGORY", "STRATEGIC"): ("Estratégico", _("Strategic")),
     ("SUPPLIER_CATEGORY", "OPERATIONAL"): ("Operacional", _("Operational")),
     ("SUPPLIER_CATEGORY", "COMMODITY"): ("Commodity", _("Commodity")),
+    ("INITIATIVE_TYPE", "INFRASTRUCTURE_CLOUD"): (
+        "Infraestrutura, datacenter e nuvem",
+        _("Infrastructure, data center and cloud"),
+    ),
+    ("INITIATIVE_TYPE", "SECURITY_COMPLIANCE"): (
+        "Segurança, privacidade e conformidade",
+        _("Security, privacy and compliance"),
+    ),
+    ("INITIATIVE_TYPE", "IDENTITY_ACCESS"): (
+        "Gestão de identidades e acessos",
+        _("Identity and access management"),
+    ),
+    ("INITIATIVE_TYPE", "INTEGRATION_AUTOMATION"): (
+        "Integração de sistemas e automação",
+        _("Systems integration and automation"),
+    ),
+    ("INITIATIVE_TYPE", "DIGITAL_SERVICES"): (
+        "Serviços digitais e sistemas",
+        _("Digital services and systems"),
+    ),
+    ("INITIATIVE_TYPE", "DATA_AI"): (
+        "Dados e inteligência artificial",
+        _("Data and artificial intelligence"),
+    ),
+    ("INITIATIVE_TYPE", "SUSTAINING"): ("Sustentação e evolução", _("Sustaining and evolution")),
+    ("EXPENDITURE_CLASS", "OPEX"): ("Custeio (OPEX)", _("Operating expenditure (OPEX)")),
+    ("EXPENDITURE_CLASS", "CAPEX"): ("Investimento (CAPEX)", _("Capital expenditure (CAPEX)")),
+    ("TRAINING_TRACK", "DEVOPS"): ("DevOps e SRE", _("DevOps and SRE")),
+    ("TRAINING_TRACK", "CLOUD"): ("Computação em nuvem", _("Cloud computing")),
+    ("TRAINING_TRACK", "DATA_AI"): ("Dados, IA e engenharia de dados", _("Data, AI and data engineering")),
+    ("TRAINING_TRACK", "SECURITY"): ("Segurança da informação", _("Information security")),
+    ("TRAINING_TRACK", "ARCHITECTURE"): ("Arquitetura e integração", _("Architecture and integration")),
+    ("TRAINING_TRACK", "IT_GOVERNANCE"): ("Gestão e governança de TI", _("IT management and governance")),
 }
 
 

@@ -259,6 +259,8 @@ def _approved_foundation(
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
+        ict_mission="Viabilizar os objetivos institucionais com TI.",
+        ict_vision="Ser referência em governo digital.",
         methodology="Oficinas participativas e análise documental.",
         organizational_strategies="Institutional strategy e governo digital.",
         work_plan="Preparar, diagnosticar, planejar, deliberar e publicar.",

@@ -111,6 +111,8 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     assert approved.state == "APPROVED"
     assert approved.monitoring_periods.filter(state="APPROVED").exists()
     generate_plan_artifacts(approved)
+    internal = approved.artifacts.get(kind="GENERATED_INTERNAL")
+    (artifacts / f"{mode}-plan.pdf").write_bytes(internal.file.read())
     payload.update(
         stage="publication",
         publicationPlan=str(approved.plan_id),

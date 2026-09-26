@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-25 18:37-0300\n"
+"POT-Creation-Date: 2026-09-26 10:12-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -3966,6 +3966,48 @@ msgstr "Servicio compartido"
 msgid "Commodity"
 msgstr "Productos básicos"
 
+msgid "Infrastructure, data center and cloud"
+msgstr "Infraestructura, centro de datos y nube"
+
+msgid "Security, privacy and compliance"
+msgstr "Seguridad, privacidad y cumplimiento"
+
+msgid "Identity and access management"
+msgstr "Gestión de identidades y accesos"
+
+msgid "Systems integration and automation"
+msgstr "Integración de sistemas y automatización"
+
+msgid "Digital services and systems"
+msgstr "Servicios digitales y sistemas"
+
+msgid "Data and artificial intelligence"
+msgstr "Datos e inteligencia artificial"
+
+msgid "Sustaining and evolution"
+msgstr "Sostenimiento y evolución"
+
+msgid "Operating expenditure (OPEX)"
+msgstr "Gasto corriente (OPEX)"
+
+msgid "Capital expenditure (CAPEX)"
+msgstr "Gasto de capital (CAPEX)"
+
+msgid "DevOps and SRE"
+msgstr "DevOps y SRE"
+
+msgid "Cloud computing"
+msgstr "Computación en la nube"
+
+msgid "Data, AI and data engineering"
+msgstr "Datos, IA e ingeniería de datos"
+
+msgid "Architecture and integration"
+msgstr "Arquitectura e integración"
+
+msgid "IT management and governance"
+msgstr "Gestión y gobernanza de TI"
+
 msgid "This module has been disabled by the Administrator."
 msgstr "Este módulo ha sido desactivado por el Administrador."
 
@@ -5758,6 +5800,13 @@ msgstr "Condiciones de garantía"
 msgid "Expense classification"
 msgstr "Clasificación del gasto"
 
+msgid ""
+"Expense nature code such as 3.3.90.40; its prefix sets the economic class "
+"(CAPEX/OPEX)."
+msgstr ""
+"Código de la naturaleza del gasto, como 3.3.90.40; el prefijo define la "
+"clase económica (CAPEX/OPEX)."
+
 msgid "Sustainability criteria"
 msgstr "Criterios de sostenibilidad"
 
@@ -6923,6 +6972,10 @@ msgstr "Documento de orientación"
 msgid "Versions"
 msgstr "Versiones"
 
+msgid "Enter an expense nature code such as 3.3.90.40 or 4.4.90.52."
+msgstr ""
+"Introduzca un código de naturaleza del gasto, como 3.3.90.40 o 4.4.90.52."
+
 msgid "Instrument"
 msgstr "Instrumento"
 
@@ -6931,6 +6984,12 @@ msgstr "Unidad ejecutora"
 
 msgid "Estimated person-days"
 msgstr "Estimación de personas-día"
+
+msgid "Initiative type"
+msgstr "Tipo de iniciativa"
+
+msgid "Expense nature"
+msgstr "Naturaleza del gasto"
 
 msgid "Available budget"
 msgstr "Presupuesto disponible"
@@ -8934,6 +8993,9 @@ msgstr "Supervisión"
 msgid "Plan settings"
 msgstr "Configuración de los planes"
 
+msgid "IT strategic direction"
+msgstr "Direccionamiento estratégico de TI"
+
 msgid "Preparation"
 msgstr "Preparación"
 
@@ -10012,6 +10074,15 @@ msgstr "Documento de orientación institucional"
 msgid "Principle or guideline"
 msgstr "Principio o directriz"
 
+msgid "Stakeholder"
+msgstr "Parte interesada"
+
+msgid "Maturity assessment"
+msgstr "Evaluación de madurez"
+
+msgid "Technology capability"
+msgstr "Capacidad tecnológica"
+
 msgid "SWOT analysis item"
 msgstr "Tema de análisis SWOT"
 
@@ -10044,6 +10115,16 @@ msgstr "Factor de éxito crítico"
 
 msgid "The narrative section of the plan"
 msgstr "La sección narrativa del plan"
+
+msgid "Budget line detail"
+msgstr "Detalle de la línea presupuestaria"
+
+msgid ""
+"Free description of the line; classify it economically through the expense "
+"nature."
+msgstr ""
+"Descripción libre de la línea; la clasificación económica proviene de la "
+"naturaleza del gasto."
 
 msgid "Choose only key results of the selected goal."
 msgstr "Elija solo resultados clave de la meta seleccionada."
@@ -10681,12 +10762,36 @@ msgstr "Estrategia de continuidad"
 msgid "Periodicity of obligation"
 msgstr "Periodicidad de la obligación"
 
+msgid "Economic expenditure class"
+msgstr "Clase económica del gasto"
+
+msgid "Training track"
+msgstr "Ruta de capacitación"
+
+msgid "Expense nature prefix"
+msgstr "Prefijo de la naturaleza del gasto"
+
+msgid ""
+"Economic classes only: expense natures starting with this code belong to the "
+"class (e.g. 3 for current expenses, 4 for capital expenses). The longest "
+"prefix wins."
+msgstr ""
+"Solo para clases económicas: las naturalezas del gasto que empiezan con este "
+"código pertenecen a la clase (p. ej., 3 para gastos corrientes, 4 para "
+"gastos de capital). Prevalece el prefijo más largo."
+
 msgid "Reference values"
 msgstr "Valores de referencia"
 
 msgid "The list and code are stable identifiers; change only the label."
 msgstr ""
 "La lista y el código son identificadores estables; cambiar sólo la etiqueta."
+
+msgid "Enter the expense nature prefix of the class."
+msgstr "Introduzca el prefijo de la naturaleza del gasto de la clase."
+
+msgid "Only economic classes use an expense nature prefix."
+msgstr "Solo las clases económicas usan prefijo de naturaleza del gasto."
 
 #, python-brace-format
 msgid "Move or close the linked records before changing the unit: {value0}."
@@ -11041,6 +11146,12 @@ msgstr "Es predeterminado"
 msgid "Minimum tactical plan months"
 msgstr "Duración mínima del plan táctico (meses)"
 
+msgid "Minimum strategic plan months"
+msgstr "Duración mínima del plan estratégico (meses)"
+
+msgid "Maximum strategic plan months"
+msgstr "Duración máxima del plan estratégico (meses)"
+
 msgid "Maximum review interval months"
 msgstr "Intervalo de examen máximo meses"
 
@@ -11052,6 +11163,9 @@ msgstr "Plantillas de planificación"
 
 msgid "The minimum duration shall be positive."
 msgstr "La duración mínima será positiva."
+
+msgid "The maximum duration cannot be shorter than the minimum."
+msgstr "La duración máxima no puede ser menor que la mínima."
 
 msgid "The review interval should be positive."
 msgstr "El intervalo de examen debe ser positivo."
@@ -11145,6 +11259,20 @@ msgstr "Inventario devuelto"
 
 msgid "Approved basis"
 msgstr "Bases aprobadas"
+
+msgid "IT mission"
+msgstr "Misión de TI"
+
+msgid "IT vision"
+msgstr "Visión de TI"
+
+msgid "Organizational value chain and how IT services support each link."
+msgstr ""
+"Cadena de valor de la organización y cómo los servicios de TI apoyan cada "
+"eslabón."
+
+msgid "Value chain"
+msgstr "Cadena de valor"
 
 msgid "Preparation hash"
 msgstr "Hah de preparación"
@@ -11257,6 +11385,120 @@ msgstr "Sección de la base de planificación"
 msgid "Planning foundation sections"
 msgstr "Secciones de la base de planificación"
 
+msgid "Senior management and governance bodies"
+msgstr "Alta dirección e instancias de gobernanza"
+
+msgid "Business areas"
+msgstr "Áreas de negocio"
+
+msgid "IT teams"
+msgstr "Equipos de TI"
+
+msgid "Citizens and service users"
+msgstr "Ciudadanos y usuarios de servicios"
+
+msgid "Oversight and control bodies"
+msgstr "Órganos de control"
+
+msgid "Suppliers and partners"
+msgstr "Proveedores y socios"
+
+msgid "Other"
+msgstr "Otros"
+
+msgid "Influence"
+msgstr "Influencia"
+
+msgid "Interest"
+msgstr "Interés"
+
+msgid "Expectations and needs"
+msgstr "Expectativas y necesidades"
+
+msgid "Engagement strategy"
+msgstr "Estrategia de participación"
+
+msgid "Planning stakeholder"
+msgstr "Parte interesada de la planificación"
+
+msgid "Planning stakeholders"
+msgstr "Partes interesadas de la planificación"
+
+msgid "Dimension"
+msgstr "Dimensión"
+
+msgid "Market framework or regulatory reference used in the assessment."
+msgstr "Marco de referencia de mercado o normativo usado en la evaluación."
+
+msgid "Reference framework"
+msgstr "Marco de referencia"
+
+msgid ""
+"Empty levels are filled with the average maturity of the program's controls."
+msgstr ""
+"Los niveles vacíos se completan con la madurez media de los controles del "
+"programa."
+
+msgid "Assessed on"
+msgstr "Evaluado el"
+
+msgid "Findings and evidence"
+msgstr "Hallazgos y evidencias"
+
+msgid "Planning maturity assessment"
+msgstr "Evaluación de madurez de la planificación"
+
+msgid "Planning maturity assessments"
+msgstr "Evaluaciones de madurez de la planificación"
+
+msgid "Record the current maturity level."
+msgstr "Registre el nivel de madurez actual."
+
+msgid "Adequate"
+msgstr "Adecuada"
+
+msgid "Needs improvement"
+msgstr "Requiere mejora"
+
+msgid "Digital services and business solutions"
+msgstr "Transformación digital y servicios al negocio/ciudadano"
+
+msgid "Information security, privacy and continuity"
+msgstr "Seguridad de la información, privacidad y continuidad"
+
+msgid "Infrastructure, platforms and operations"
+msgstr "Infraestructura, plataformas y operación"
+
+msgid "People and culture"
+msgstr "Personas y cultura"
+
+msgid "IT governance and management"
+msgstr "Gobernanza y gestión de TI"
+
+msgid "Supported value streams"
+msgstr "Cadenas de valor apoyadas"
+
+msgid "Condition"
+msgstr "Situación"
+
+msgid "Current situation"
+msgstr "Situación actual"
+
+msgid "Staff, budget, contractual or technical constraints."
+msgstr "Restricciones de personal, presupuesto, contratos o técnicas."
+
+msgid "Gaps and constraints"
+msgstr "Brechas y restricciones"
+
+msgid "Critical corporate risks"
+msgstr "Riesgos corporativos críticos"
+
+msgid "Planning capability assessment"
+msgstr "Evaluación de capacidad de la planificación"
+
+msgid "Planning capability assessments"
+msgstr "Evaluaciones de capacidad de la planificación"
+
 msgid "Opened at"
 msgstr "Abierto en"
 
@@ -11283,9 +11525,6 @@ msgstr "Contratación de tecnologías de la información y las comunicaciones"
 
 msgid "ICT staff"
 msgstr "Personal de TIC"
-
-msgid "Other"
-msgstr "Otros"
 
 msgid "Accept"
 msgstr "Aceptar"
@@ -11460,6 +11699,20 @@ msgstr "La revisión supera el intervalo máximo definido por la plantilla."
 
 msgid "The review cannot take place after expiry."
 msgstr "La revisión no puede tener lugar después de la expiración."
+
+msgid ""
+"The duration of the IT strategic plan is less than the minimum defined by "
+"the template."
+msgstr ""
+"La vigencia del plan estratégico de TI es menor que el mínimo definido por "
+"la plantilla."
+
+msgid ""
+"The duration of the IT strategic plan exceeds the maximum defined by the "
+"template."
+msgstr ""
+"La vigencia del plan estratégico de TI excede el máximo definido por la "
+"plantilla."
 
 msgid ""
 "The duration of the IT tactical plan is less than the minimum defined by the "
@@ -11733,11 +11986,45 @@ msgstr "Marco de planificación"
 msgid "Planning milestones"
 msgstr "Principales hitos de la planificación"
 
+msgid "Training"
+msgstr "Capacitación"
+
+msgid "Hiring or replacement"
+msgstr "Contratación o reposición"
+
+msgid "Reallocation"
+msgstr "Reasignación"
+
+msgid "Kind of personnel action"
+msgstr "Tipo de acción de personal"
+
+msgid "Diagnosed capability"
+msgstr "Capacidad diagnosticada"
+
+msgid "Capability gap from the diagnosis that this action addresses."
+msgstr "Brecha de capacidad del diagnóstico que esta acción atiende."
+
 msgid "Planning personnel action"
 msgstr "Medidas de personal de planificación"
 
 msgid "Planning personnel actions"
 msgstr "Medidas de personal de planificación"
+
+msgid "Only training actions have a training track."
+msgstr "Solo las acciones de capacitación tienen ruta de capacitación."
+
+msgid "Select a unit within the cycle scope."
+msgstr "Seleccione una unidad dentro del alcance del ciclo."
+
+msgid "Select a capability from the diagnosis that grounds this plan."
+msgstr "Seleccione una capacidad del diagnóstico que fundamenta este plan."
+
+msgid ""
+"Budget code such as 3.3.90.40; its prefix sets the economic class (CAPEX/"
+"OPEX)."
+msgstr ""
+"Código presupuestario, como 3.3.90.40; el prefijo define la clase económica "
+"(CAPEX/OPEX)."
 
 msgid "Planning budget item"
 msgstr "Tema del presupuesto de planificación"
@@ -11942,6 +12229,15 @@ msgstr "La acción debe pertenecer al plan supervisado."
 
 msgid "A completed action must be 100%."
 msgstr "Una acción completa debe ser del 100%."
+
+msgid "People reached"
+msgstr "Personas atendidas"
+
+msgid "Planning staff action update"
+msgstr "Actualización de acción de personal"
+
+msgid "Planning staff action updates"
+msgstr "Actualizaciones de acciones de personal"
 
 msgid "Planning indicator measurement"
 msgstr "Medición del indicador de planificación"
@@ -12350,6 +12646,15 @@ msgstr "La historia del riesgo es inmutable."
 msgid "Risk history cannot be deleted."
 msgstr "La historia del riesgo no puede ser eliminada."
 
+msgid "Average procurement cycle time (days)"
+msgstr "Tiempo medio del ciclo de contratación (días)"
+
+msgid "Budget execution of the plan (%)"
+msgstr "Ejecución presupuestaria del plan (%)"
+
+msgid "Availability of the plan services (%)"
+msgstr "Disponibilidad de los servicios del plan (%)"
+
 msgid "The bigger, the better"
 msgstr "Cuanto más grande, mejor"
 
@@ -12373,6 +12678,16 @@ msgid ""
 msgstr ""
 "Objetivo organizativo del plan institucional al que el indicador sirve de "
 "resultado clave."
+
+msgid "Suggested calculation"
+msgstr "Cálculo sugerido"
+
+msgid ""
+"When measured in plan monitoring, the system pre-fills the value calculated "
+"for the period; the owner confirms or adjusts it."
+msgstr ""
+"En la medición del seguimiento del plan, el sistema completa el valor "
+"calculado para el período; el responsable lo confirma o ajusta."
 
 msgid "Contractual rule of deduction, where applicable."
 msgstr "Regla contractual de deducción, cuando proceda."
@@ -13129,6 +13444,18 @@ msgstr "Necesidades participantes"
 msgid "Supplier selection"
 msgstr "Selección del proveedor"
 
+msgid "Preparation started on"
+msgstr "Preparación iniciada el"
+
+msgid "Supplier selection started on"
+msgstr "Selección del proveedor iniciada el"
+
+msgid "Contracted on"
+msgstr "Contratado el"
+
+msgid "Cancelled on"
+msgstr "Cancelado el"
+
 msgid "Record the demand request document."
 msgstr "Registre el documento de solicitud de la necesidad."
 
@@ -13857,6 +14184,9 @@ msgstr "Nuevo proyecto · {value0}"
 
 msgid "This link cannot be changed."
 msgstr "Este vínculo no se puede cambiar."
+
+msgid "Select an authorized compliance program."
+msgstr "Seleccione un programa de cumplimiento autorizado."
 
 msgid "The code and scope of identity are immutable."
 msgstr "El código y el alcance de la identidad son inmutables."
@@ -16310,6 +16640,9 @@ msgstr "Establece al menos una coordinación para el equipo de elaboración."
 msgid "Register at least one principle or guideline."
 msgstr "Registrar al menos un principio o una directriz."
 
+msgid "Record the IT mission and vision."
+msgstr "Registre la misión y la visión de TI."
+
 msgid "Consolidate the inventory of needs before submission."
 msgstr "Consolidar el inventario de las necesidades antes de su presentación."
 
@@ -17131,6 +17464,34 @@ msgstr ""
 "Conserve la derivación existente; registre otra necesidad para un destino "
 "diferente."
 
+#, python-format
+msgid ""
+"Average days from the start of preparation to contracting of %(count)s "
+"procurements."
+msgstr ""
+"Promedio de días entre el inicio de la preparación y la contratación de "
+"%(count)s contrataciones."
+
+#, python-format
+msgid ""
+"Amount executed in %(year)s up to this period divided by the amount planned "
+"for the year."
+msgstr ""
+"Importe ejecutado en %(year)s hasta este período dividido por el importe "
+"previsto para el año."
+
+#, python-format
+msgid ""
+"Duration-weighted availability of %(count)s complete observations of the "
+"plan services."
+msgstr ""
+"Disponibilidad ponderada por la duración de %(count)s observaciones "
+"completas de los servicios del plan."
+
+#, python-format
+msgid "Calculated by the system: %(source)s"
+msgstr "Calculado por el sistema: %(source)s"
+
 msgid "Continuing needs inventory"
 msgstr "Inventario continuo de necesidades"
 
@@ -17301,8 +17662,17 @@ msgstr "Referencias"
 msgid "Principles and guidelines"
 msgstr "Principios y directrices"
 
+msgid "Stakeholders"
+msgstr "Partes interesadas"
+
 msgid "Complementary sections"
 msgstr "Secciones complementarias"
+
+msgid "Governance maturity"
+msgstr "Madurez de la gobernanza"
+
+msgid "Technology capability inventory"
+msgstr "Inventario de capacidades tecnológicas"
 
 msgid "SWOT Analysis"
 msgstr "Análisis SWOT"
@@ -20699,6 +21069,9 @@ msgstr ""
 msgid "· reference"
 msgstr "· referencia"
 
+msgid "undetermined"
+msgstr "indeterminados"
+
 msgid "No organizational goals available in this version."
 msgstr "No hay metas de organización disponibles en esta versión."
 
@@ -20788,8 +21161,35 @@ msgstr "Saldo de personas-día"
 msgid "Annual budget"
 msgstr "Presupuesto anual"
 
+msgid "Economic class"
+msgstr "Clase económica"
+
+msgid "Planned budget by economic class"
+msgstr "Presupuesto previsto por clase económica"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Contract renewal schedule"
+msgstr "Calendario de renovaciones contractuales"
+
+msgid "Plan coverage"
+msgstr "Cobertura en el plan"
+
+msgid "Covered"
+msgstr "Cubierto"
+
+msgid "Not required"
+msgstr "No necesaria"
+
+msgid "Not covered"
+msgstr "Sin cobertura"
+
 msgid "Staff plan"
 msgstr "Plan de Estado Mayor"
+
+msgid "People"
+msgstr "Personas"
 
 msgid "No public personnel action in this section."
 msgstr "No hay acción del personal público en esta sección."
@@ -21534,6 +21934,22 @@ msgstr "Marcar como Leer"
 msgid "No notification."
 msgstr "No hay notificación."
 
+msgid "Budget execution"
+msgstr "Ejecución presupuestaria"
+
+msgid "Committed"
+msgstr "Comprometido"
+
+msgid "Executed"
+msgstr "Ejecutados"
+
+#, python-format
+msgid "Executed (%%)"
+msgstr "Ejecutado (%%)"
+
+msgid "No budget items recorded."
+msgstr "No hay partidas presupuestarias registradas."
+
 #, python-format
 msgid "Edit: %(value0)s"
 msgstr "Edición: %(value0)s"
@@ -21968,6 +22384,127 @@ msgid ""
 msgstr ""
 "Aún no hay resultados verificados. Completar la entrega, por sí solo, no "
 "demuestra el beneficio esperado."
+
+msgid "Portfolio by initiative type"
+msgstr "Portafolio por tipo de iniciativa"
+
+msgid ""
+"Structuring initiatives of the plan grouped by type. Classify each action to "
+"compare investment and effort across infrastructure, compliance, integration "
+"and other fronts."
+msgstr ""
+"Iniciativas estructurantes del plan agrupadas por tipo. Clasifique cada "
+"acción para comparar inversión y esfuerzo entre infraestructura, "
+"cumplimiento, integración y demás tipos."
+
+msgid "Sustaining operations versus projects"
+msgstr "Sostenimiento frente a proyectos"
+
+msgid ""
+"Share of each team's total person-days reserved for ongoing operations and "
+"committed to plan actions starting in the year."
+msgstr ""
+"Proporción de las personas-día totales de cada equipo reservada para "
+"operaciones continuas y comprometida con acciones del plan iniciadas en el "
+"año."
+
+msgid "Total person-days"
+msgstr "Personas-día totales"
+
+msgid "Ongoing operations"
+msgstr "Operaciones continuas"
+
+msgid "Plan actions"
+msgstr "Acciones del plan"
+
+msgid "Training by track"
+msgstr "Capacitación por ruta"
+
+#, python-format
+msgid "People reached as reported in the approved period %(start)s–%(end)s."
+msgstr "Personas atendidas según el período aprobado %(start)s–%(end)s."
+
+msgid "People reached appear after the first approved monitoring period."
+msgstr ""
+"Las personas atendidas aparecen tras el primer período de seguimiento "
+"aprobado."
+
+msgid "Estimated people"
+msgstr "Personas estimadas"
+
+msgid "No track"
+msgstr "Sin ruta"
+
+msgid "No training action recorded in the staff plan."
+msgstr "No hay acciones de capacitación registradas en el plan de personal."
+
+msgid ""
+"Committed and executed amounts reported in approved monitoring periods. "
+"Reported amounts refer to each period and are added up."
+msgstr ""
+"Importes comprometidos y ejecutados informados en los períodos de "
+"seguimiento aprobados. Los importes informados corresponden a cada período y "
+"se suman."
+
+msgid ""
+"The economic class (CAPEX, OPEX and others) follows the expense nature of "
+"each budget item, according to the prefixes configured in the selection "
+"lists."
+msgstr ""
+"La clase económica (CAPEX, OPEX y otras) sigue la naturaleza del gasto de "
+"cada partida presupuestaria, según los prefijos configurados en las listas "
+"de selección."
+
+msgid "Acquisition estimates by catalog classification"
+msgstr "Estimaciones de adquisición por clasificación del catálogo"
+
+msgid ""
+"Acquisition items of the plan actions, grouped by the goods and services "
+"catalog. The estimate uses the maximum amount or the unit price times the "
+"maximum quantity."
+msgstr ""
+"Artículos de adquisición de las acciones del plan, agrupados por el catálogo "
+"de bienes y servicios. La estimación usa el importe máximo o el precio "
+"unitario por la cantidad máxima."
+
+msgid "Catalog"
+msgstr "Catálogo"
+
+#, python-format
+msgid "%(counter)s without estimate"
+msgid_plural "%(counter)s without estimate"
+msgstr[0] "%(counter)s sin estimación"
+msgstr[1] "%(counter)s sin estimación"
+
+msgid "No acquisition items linked to the plan actions."
+msgstr "No hay artículos de adquisición vinculados a las acciones del plan."
+
+msgid "Acquisition estimate against planned budget per action"
+msgstr "Estimación de adquisición frente al presupuesto previsto por acción"
+
+msgid "Acquisition estimate"
+msgstr "Estimación de adquisición"
+
+msgid "Planned budget"
+msgstr "Presupuesto previsto"
+
+msgid "Difference"
+msgstr "Diferencia"
+
+msgid ""
+"Contracts of the plan scope ending within its term. A renewal is covered "
+"when the contract is linked to a plan action, a need of this cycle or a "
+"proposed need."
+msgstr ""
+"Contratos del alcance del plan que finalizan durante su vigencia. La "
+"renovación está cubierta cuando el contrato está vinculado a una acción del "
+"plan, a una necesidad de este ciclo o a una necesidad propuesta."
+
+msgid "Plan renewal as a need"
+msgstr "Planificar la renovación como necesidad"
+
+msgid "No contract of the plan scope ends within its term."
+msgstr "Ningún contrato del alcance del plan finaliza durante su vigencia."
 
 msgid "No visible link."
 msgstr "No hay enlace visible."
@@ -23917,9 +24454,6 @@ msgstr "Nadie responsable."
 
 msgid "No entries."
 msgstr "Sin registros."
-
-msgid "Committed"
-msgstr "Comprometido"
 
 msgid "Accrued"
 msgstr "Devengado"
@@ -26588,6 +27122,9 @@ msgstr "Revisar este plan"
 msgid "Add member"
 msgstr "Añadir integrante"
 
+msgid "Edit direction"
+msgstr "Editar direccionamiento"
+
 msgid "Edit Preparation"
 msgstr "Editar Preparación"
 
@@ -26728,6 +27265,9 @@ msgstr "· P"
 msgid "× I"
 msgstr "× I"
 
+msgid "People reached:"
+msgstr "Personas atendidas:"
+
 msgid "calculated from key results"
 msgstr "calculado por los resultados clave"
 
@@ -26736,9 +27276,6 @@ msgstr "Actualización pendiente."
 
 msgid "Last approved result:"
 msgstr "Último resultado aprobado:"
-
-msgid "Executed"
-msgstr "Ejecutados"
 
 msgid "No approved results."
 msgstr "No se aprobaron resultados."
@@ -26751,6 +27288,45 @@ msgstr "Ejecución operacional:"
 
 msgid "No item matches this view."
 msgstr "Ningún artículo coincide con esta vista."
+
+msgid ""
+"Committed and executed amounts reported in approved periods up to this one, "
+"plus this period's report. Reported amounts refer to each period and are "
+"added up."
+msgstr ""
+"Importes comprometidos y ejecutados informados en los períodos aprobados "
+"hasta este, más el informe de este período. Los importes informados "
+"corresponden a cada período y se suman."
+
+msgid "Service levels of the plan services"
+msgstr "Niveles de servicio de los servicios del plan"
+
+msgid ""
+"Current approved agreements of the services linked to plan actions. "
+"Agreements are managed in the service module."
+msgstr ""
+"Acuerdos aprobados y vigentes de los servicios vinculados a las acciones del "
+"plan. Los acuerdos se gestionan en el módulo de servicios."
+
+msgid "Agreement"
+msgstr "Acuerdo"
+
+#, python-format
+msgid "Availability target (%%)"
+msgstr "Objetivo de disponibilidad (%%)"
+
+#, python-format
+msgid "Latest availability (%%)"
+msgstr "Última disponibilidad (%%)"
+
+msgid "Observation period"
+msgstr "Período observado"
+
+msgid "Below target"
+msgstr "Por debajo del objetivo"
+
+msgid "No complete observation"
+msgstr "Ninguna observación completa"
 
 msgid "Closure and deliberation"
 msgstr "Clausura y deliberación"
@@ -29205,9 +29781,6 @@ msgstr "Versión editorial %(revision)s · publicado en %(published)s"
 
 msgid "Date of publication"
 msgstr "Fecha de publicación"
-
-msgid "undetermined"
-msgstr "indeterminados"
 
 msgid "No public organizational goal."
 msgstr "No hay un objetivo de organización público."
@@ -32690,3 +33263,7 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+#: templates/management/_planning_tactical_resources.html
+msgid "Amounts are grouped by currency. The budget difference is available only when all estimates use the institutional currency."
+msgstr "Los importes se agrupan por moneda. La diferencia con el presupuesto está disponible solo cuando todas las estimaciones usan la moneda institucional."

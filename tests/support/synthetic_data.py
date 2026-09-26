@@ -1381,6 +1381,8 @@ def _seed_planning(context: SyntheticContext) -> None:
         PlanningFoundationRevision,
         cycle=cycle,
         revision=1,
+        ict_mission="Viabilizar os objetivos institucionais com TI.",
+        ict_vision="Ser referência em governo digital.",
         methodology=(
             "Participatory process based on the SISP guide, with workshops, a needs "
             "inventory, and collective prioritization."

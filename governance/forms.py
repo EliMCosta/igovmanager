@@ -75,6 +75,7 @@ from governance.models import (
     PlanningNeedAlignment,
     PlanningNeedCampaign,
     PlanningObjectiveUpdate,
+    PlanningPersonnelUpdate,
     PlanningRiskUpdate,
     PlanningTeamMember,
     PlanningTemplate,
@@ -107,6 +108,8 @@ FIELD_LABELS = {
     "instrument": gettext_lazy("Instrument"),
     "execution_unit": gettext_lazy("Executing unit"),
     "estimated_person_days": gettext_lazy("Estimated person-days"),
+    "initiative_type": gettext_lazy("Initiative type"),
+    "expense_nature": gettext_lazy("Expense nature"),
     "available_budget": gettext_lazy("Available budget"),
     "available_person_days": gettext_lazy("Available person-days"),
     "operating_person_days": gettext_lazy("Capacity reserved for ongoing operations"),
@@ -1273,7 +1276,7 @@ class SegregationRuleForm(StyledModelForm):
 class ReferenceValueForm(StyledModelForm):
     class Meta:
         model = ReferenceValue
-        fields = ["kind", "code", "label", "description", "sort_order", "active"]
+        fields = ["kind", "code", "label", "description", "sort_order", "match_prefix", "active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
 
@@ -2294,7 +2297,13 @@ class PerformanceIndicatorForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Calculation"),
-            "fields": ("calculation_method", "unit_of_measure", "periodicity", "deduction_rule"),
+            "fields": (
+                "calculation_method",
+                "system_source",
+                "unit_of_measure",
+                "periodicity",
+                "deduction_rule",
+            ),
         },
         {
             "title": gettext_lazy("Operational target"),
@@ -2322,6 +2331,7 @@ class PerformanceIndicatorForm(StyledModelForm):
             "objective",
             "institutional_objective",
             "calculation_method",
+            "system_source",
             "unit_of_measure",
             "direction",
             "target_value",
@@ -2860,6 +2870,10 @@ class PlanningFoundationForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Version"), "fields": ("semver",)},
         {
+            "title": gettext_lazy("IT strategic direction"),
+            "fields": ("ict_mission", "ict_vision", "value_chain"),
+        },
+        {
             "title": gettext_lazy("Preparation"),
             "fields": (
                 "methodology",
@@ -2885,6 +2899,9 @@ class PlanningFoundationForm(StyledModelForm):
         model = PlanningFoundationRevision
         fields = [
             "semver",
+            "ict_mission",
+            "ict_vision",
+            "value_chain",
             "methodology",
             "organizational_strategies",
             "work_plan",
@@ -2897,6 +2914,9 @@ class PlanningFoundationForm(StyledModelForm):
             "diagnosis_visibility",
         ]
         widgets = {
+            "ict_mission": forms.Textarea(attrs={"rows": 3}),
+            "ict_vision": forms.Textarea(attrs={"rows": 3}),
+            "value_chain": forms.Textarea(attrs={"rows": 4}),
             "methodology": forms.Textarea(attrs={"rows": 4}),
             "organizational_strategies": forms.Textarea(attrs={"rows": 4}),
             "work_plan": forms.Textarea(attrs={"rows": 5}),
@@ -3218,6 +3238,20 @@ class PlanningActionUpdateForm(StyledModelForm):
     class Meta:
         model = PlanningActionUpdate
         fields = ["action", "status", "progress_percent", "narrative", "evidence_url"]
+        widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
+
+
+class PlanningPersonnelUpdateForm(StyledModelForm):
+    class Meta:
+        model = PlanningPersonnelUpdate
+        fields = [
+            "personnel_action",
+            "status",
+            "progress_percent",
+            "people_reached",
+            "narrative",
+            "evidence_url",
+        ]
         widgets = {"narrative": forms.Textarea(attrs={"rows": 3})}
 
 

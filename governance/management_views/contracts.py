@@ -300,6 +300,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "performance_reviews": performance_reviews,
             "quality_issues": contract.quality_issues(),
             "can_view_supplier": can_view_supplier,
+            "can_propose_need": planning_value.can_refer(request.user, contract, "source_contract"),
             "procurement_lots": planning_value.visible(request.user, ProcurementLot)
             .filter(contract=contract)
             .select_related("procurement"),

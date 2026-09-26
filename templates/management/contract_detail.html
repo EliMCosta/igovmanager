@@ -13,6 +13,7 @@
     </div>
   </div>
   <div class="page-header-actions">
+    {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% url 'management:planning-value-refer' 'contract' contract.pk %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Plan renewal as a need" %}</button></form>{% endmodule_link %}{% endif %}
     {% if 'contracts.records.update' in capabilities %}{% module_link "management:contract-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:contract-edit' contract.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' 'CONTRACT' contract.pk %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% translate "Prepare publication" %}</button></form>{% endmodule_link %}{% endif %}
   </div>

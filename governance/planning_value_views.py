@@ -543,6 +543,8 @@ def profile(request, pk):
         fields=[
             "require_solution_appraisal",
             "require_resource_envelopes",
+            "minimum_peti_months",
+            "maximum_peti_months",
             "minimum_pdti_months",
             "maximum_review_interval_months",
         ],

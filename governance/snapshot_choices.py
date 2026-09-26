@@ -76,6 +76,12 @@ HISTORICAL_CHOICE_CODES = {
         "Faixa de atenção": "WARNING",
         "Meta não atendida": "MISSED",
     },
+    # Planning foundation snapshots store codes only; these have no historical labels.
+    "PlanningStakeholderCategory": {},
+    "PlanningStakeholderLevel": {},
+    "PlanningCapabilityCategory": {},
+    "PlanningCapabilityCondition": {},
+    "PlanningPersonnelActionKind": {},
 }
 
 

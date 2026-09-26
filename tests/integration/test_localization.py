@@ -530,7 +530,7 @@ def test_plan_approval_hash_preserves_historical_money_scale(monkeypatch):
         "budget": [{"planned_amount": "123.45"}],
     }
     original = deepcopy(historical)
-    monkeypatch.setattr(planning, "plan_payload", lambda revision: historical)
+    monkeypatch.setattr(planning, "plan_payload", lambda revision, *, live=True: historical)
     assert planning._plan_content_hash(None) == planning._hash(historical)
     assert historical == original
     current = {
@@ -538,7 +538,7 @@ def test_plan_approval_hash_preserves_historical_money_scale(monkeypatch):
         "actions": [{"estimated_cost": Decimal("123.4500")}],
         "budget": [{"planned_amount": Decimal("123.4500")}],
     }
-    monkeypatch.setattr(planning, "plan_payload", lambda revision: current)
+    monkeypatch.setattr(planning, "plan_payload", lambda revision, *, live=True: current)
     assert planning._plan_content_hash(None) == planning._hash(historical)
 
 

@@ -257,7 +257,10 @@ def localized_number(value) -> str:
 
     if value in (None, ""):
         return "—"
-    return number_format(Decimal(str(value)), use_l10n=True, force_grouping=True)
+    number = Decimal(str(value))
+    # Stored decimals carry the field scale (99.9000); show only significant places.
+    number = number.quantize(Decimal(1)) if number == number.to_integral() else number.normalize()
+    return number_format(number, use_l10n=True, force_grouping=True)
 
 
 @register.filter

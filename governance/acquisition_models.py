@@ -346,7 +346,14 @@ class AcquisitionItem(AcquisitionBounds, TimeStampedUUIDModel):
     )
     delivery_terms = models.TextField(_("Delivery location, schedule and conditions"), blank=True)
     warranty_terms = models.TextField(_("Warranty terms"), blank=True)
-    expense_nature = models.CharField(_("Expense classification"), max_length=60, blank=True)
+    expense_nature = models.CharField(
+        _("Expense classification"),
+        max_length=60,
+        blank=True,
+        help_text=_(
+            "Expense nature code such as 3.3.90.40; its prefix sets the economic class (CAPEX/OPEX)."
+        ),
+    )
     sustainability_criteria = models.TextField(_("Sustainability criteria"), blank=True)
 
     class Meta:

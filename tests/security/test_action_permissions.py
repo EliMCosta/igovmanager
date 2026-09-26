@@ -518,6 +518,8 @@ def test_planning_api_crud_permissions_are_independent(client, grant, user_facto
     foundation = PlanningFoundationRevision.objects.create(
         cycle=cycle,
         revision=1,
+        ict_mission="Viabilizar os objetivos institucionais com TI.",
+        ict_vision="Ser referência em governo digital.",
         methodology="Workshops",
         organizational_strategies="Public value",
         work_plan="Prepare the plan",

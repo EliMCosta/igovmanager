@@ -36,6 +36,7 @@ from governance.api import (
     PerformanceIndicatorViewSet,
     PlanningActionViewSet,
     PlanningBudgetItemViewSet,
+    PlanningCapabilityAssessmentViewSet,
     PlanningCriticalSuccessFactorViewSet,
     PlanningCycleViewSet,
     PlanningFoundationRevisionViewSet,
@@ -43,6 +44,7 @@ from governance.api import (
     PlanningGoalViewSet,
     PlanningGuidingDocumentViewSet,
     PlanningIndicatorCommitmentViewSet,
+    PlanningMaturityAssessmentViewSet,
     PlanningMilestoneViewSet,
     PlanningMonitoringPeriodViewSet,
     PlanningNeedAlignmentViewSet,
@@ -55,6 +57,7 @@ from governance.api import (
     PlanningPriorityCriterionViewSet,
     PlanningReferenceDocumentViewSet,
     PlanningRiskViewSet,
+    PlanningStakeholderViewSet,
     PlanningStrategicThemeViewSet,
     PlanningSWOTItemViewSet,
     PlanningTeamMemberViewSet,
@@ -210,6 +213,9 @@ router.register(
 )
 router.register("management/planning/principles", PlanningPrincipleViewSet)
 router.register("management/planning/swot", PlanningSWOTItemViewSet)
+router.register("management/planning/stakeholders", PlanningStakeholderViewSet)
+router.register("management/planning/maturity-assessments", PlanningMaturityAssessmentViewSet)
+router.register("management/planning/capability-assessments", PlanningCapabilityAssessmentViewSet)
 router.register("management/planning/foundation-sections", PlanningFoundationSectionViewSet)
 router.register("management/planning/criteria", PlanningPriorityCriterionViewSet)
 router.register("management/planning/plans", ICTPlanViewSet)

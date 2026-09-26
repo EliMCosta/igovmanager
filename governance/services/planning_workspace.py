@@ -101,9 +101,12 @@ GROUPS = {
     "preparation": (
         ("reference", m.PlanningReferenceDocument, gettext_lazy("References")),
         ("principle", m.PlanningPrinciple, gettext_lazy("Principles and guidelines")),
+        ("stakeholder", m.PlanningStakeholder, gettext_lazy("Stakeholders")),
         ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Complementary sections")),
     ),
     "needs": (
+        ("maturity", m.PlanningMaturityAssessment, gettext_lazy("Governance maturity")),
+        ("capability", m.PlanningCapabilityAssessment, gettext_lazy("Technology capability inventory")),
         ("swot", m.PlanningSWOTItem, gettext_lazy("SWOT Analysis")),
         ("foundation-section", m.PlanningFoundationSection, gettext_lazy("Diagnostic sections")),
     ),
@@ -394,6 +397,7 @@ def content_groups(key, parent, user, cycle, editable):
                 {
                     "item": item,
                     "title": getattr(item, "title", None)
+                    or getattr(item, "name", None)
                     or getattr(item, "category", None)
                     or getattr(item, "code", None)
                     or str(item),
@@ -423,8 +427,14 @@ def content_groups(key, parent, user, cycle, editable):
     return result
 
 
+def _spend_level(request):
+    level = request.GET.get("spend_level", "1")
+    return int(level) if level.isascii() and level.isdigit() and 1 <= int(level) <= 10 else 1
+
+
 def workspace(request, cycle):
     user = request.user
+    from governance.services import planning_tactical
     from governance.services.planning_value import plan_solution_choices, resource_position
 
     can_manage = managers(user, cycle)
@@ -818,6 +828,19 @@ def workspace(request, cycle):
         )
         if revision
         else [],
+        "initiative_portfolio": planning_tactical.portfolio_by_initiative(
+            revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
+        )
+        if revision and section == "actions" and revision.plan.kind != "PETI"
+        else [],
+        "tactical_resources": planning_tactical.resources_panels(
+            revision,
+            restricted=domain.can_view_cycle(user, cycle, restricted=True),
+            level=_spend_level(request),
+            contracts=scope_queryset(m.Contract.objects.all(), user),
+        )
+        if revision and section == "resources"
+        else None,
         "overview_pending": overview_pending,
         "pending_periods": pending_periods,
         "publications": publications,
@@ -876,6 +899,7 @@ def workspace(request, cycle):
         "section": section,
         "phase_links": [(k, label, url(k)) for k, label in TABS],
         "section_links": [(k, label, url("plan", k)) for k, label in SECTIONS],
+        "resources_url": url("plan", "resources"),
         "can_manage": can_manage,
         # Submitting and withdrawing a plan revision require the publish action.
         "can_submit": can_manage and managers(user, cycle, action="publish"),
@@ -928,6 +952,7 @@ def monitoring_targets(period, kind, user, *, editable_only=False, action="updat
     models = {
         "objective": m.ICTStrategicObjectiveVersion,
         "action": m.PlanningAction,
+        "personnel": m.PlanningPersonnelAction,
         "budget": m.PlanningBudgetItem,
         "risk": m.PlanningRisk,
     }
@@ -978,6 +1003,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
     for kind, label, relation, field in (
         ("objective", gettext("Objectives"), "objective_updates", "objective_version"),
         ("action", gettext("Actions"), "action_updates", "action"),
+        ("personnel", gettext("Staff"), "personnel_updates", "personnel_action"),
         ("indicator", gettext("Indicators"), "indicator_measurements", "commitment"),
         ("budget", gettext("Budget"), "budget_updates", "budget_item"),
         ("risk", gettext("Risks"), "risk_updates", "risk"),
@@ -1050,8 +1076,19 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
         can_monitor = True
     except PermissionDenied:
         pass
+    from governance.services import planning_tactical
+
+    revision = period.plan_revision
+    restricted = domain.can_view_cycle(user, cycle, restricted=True)
+    reported = revision.monitoring_periods.filter(
+        Q(state="APPROVED", period_end__lte=period.period_end) | Q(pk=period.pk)
+    )
     return {
         "period": period,
+        "budget_execution": planning_tactical.budget_execution(
+            revision, restricted=restricted, periods=reported
+        ),
+        "service_levels": planning_tactical.service_levels(revision, user, restricted=restricted),
         "monitoring_groups": groups,
         "mine": mine,
         "can_monitor": can_monitor,

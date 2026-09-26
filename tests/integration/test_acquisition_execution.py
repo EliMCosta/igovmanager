@@ -361,7 +361,8 @@ def test_need_action_copy_approval_and_external_events(
     assert len(result.json()) == 2
     assert source.compatibilities.get(version=updated).target_id == target.pk
     assert catalog_service.action_snapshot(need) == before
-    assert plan_payload(revision) == snapshot
+    # The renewal schedule is live contract data, kept out of the plan content hash.
+    assert {**plan_payload(revision), "renewals": None} == {**snapshot, "renewals": None}
 
 
 @pytest.mark.postgres
