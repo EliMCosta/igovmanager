@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 19:10-0300\n"
+"POT-Creation-Date: 2026-09-27 19:22-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -344,14 +344,15 @@ msgid ""
 msgstr ""
 "Lista las pruebas antes de seleccionar los controles. Las pruebas activas se "
 "vincularán automáticamente a las evaluaciones al crear la campaña. Elegir un "
-"dominio o una fuente sin seleccionar controles limita la campaña a todos "
-"los controles de la línea base que coincidan."
+"dominio o una fuente sin seleccionar controles limita la campaña a todos los "
+"controles de la línea base que coincidan."
 
 msgid "Select at least one control, or a field/source filter."
 msgstr "Seleccione al menos un control, o un filtro de dominio/fuente."
 
 msgid "No baseline control matches the selected filters."
-msgstr "Ningún control de la línea base coincide con los filtros seleccionados."
+msgstr ""
+"Ningún control de la línea base coincide con los filtros seleccionados."
 
 msgid "List at least one active test before creating the campaign for:"
 msgstr "Lista al menos una prueba activa antes de crear la campaña para:"
@@ -3270,8 +3271,20 @@ msgstr "Evaluaciones vencidas de campañas en ejecución"
 msgid "last evaluation approved by control"
 msgstr "última evaluación aprobada por control"
 
+msgid "my open evaluations"
+msgstr "mis evaluaciones abiertas"
+
+msgid "awaiting my review"
+msgstr "pendiente de mi revisión"
+
 msgid "Control, campaign, program or executable"
 msgstr "Control, campaña, programa o ejecutable"
+
+msgid "My open evaluations"
+msgstr "Mis evaluaciones abiertas"
+
+msgid "Awaiting my review"
+msgstr "Pendiente de mi revisión"
 
 msgid "Open in running campaigns"
 msgstr "Abierto en campañas de ejecución"
@@ -3281,6 +3294,9 @@ msgstr "Vencidas en campañas en ejecución"
 
 msgid "Last approved by Control"
 msgstr "Última aprobación por Control"
+
+msgid "All campaigns"
+msgstr "Todas las campañas"
 
 msgid "Evidence, file, ERL, program or control"
 msgstr "Evidencia, archivo, ERL, programa o control"
@@ -3328,6 +3344,9 @@ msgstr "Examen aprobado y remisión de la corrección registrada."
 
 msgid "Review registered."
 msgstr "Revisión registrada."
+
+msgid "No more evaluations awaiting your review."
+msgstr "No hay más evaluaciones pendientes de su revisión."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidencia grabada con hash SHA-256."
@@ -19920,6 +19939,9 @@ msgstr ""
 ". Los riesgos vinculados se transferirán automáticamente. El responsable "
 "también puede registrar las acciones."
 
+msgid "Approve and open next"
+msgstr "Aprobar y abrir la siguiente"
+
 msgid "Reason for return"
 msgstr "Motivo para el regreso"
 
@@ -22084,6 +22106,12 @@ msgstr "Mis evaluaciones abiertas"
 
 msgid "View all"
 msgstr "Ver todo"
+
+#, python-format
+msgid "%(count)s evaluation awaiting my review"
+msgid_plural "%(count)s evaluations awaiting my review"
+msgstr[0] "%(count)s evaluación pendiente de mi revisión"
+msgstr[1] "%(count)s evaluaciones pendientes de mi revisión"
 
 msgid "No evaluation assigned."
 msgstr "No se ha asignado ninguna evaluación."

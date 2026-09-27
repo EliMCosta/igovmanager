@@ -1114,6 +1114,97 @@ def test_effective_control_list_flags_and_filters_controls_due_for_retest(
 
 
 @pytest.mark.django_db
+def test_reviewer_queue_focus_campaign_filter_and_approve_and_open_next(
+    client, catalog_factory, user_factory
+):
+    from compliance.services.dashboard import build_compliance_dashboard
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+
+    def make_submitted_assessment(code):
+        release, control, _ = catalog_factory(control_code=code)
+        program = ComplianceProgram.objects.create(code=f"QUEUE-{code}", name=f"Fila {code}")
+        baseline, _item = configured_baseline(program, release, control, manager)
+        plan_execution(baseline=baseline)
+        activate_baseline(baseline, manager)
+        prepare_procedures(program)
+        campaign = start_campaign(
+            program=program,
+            name=f"Campanha {code}",
+            starts_on=timezone.localdate(),
+            due_date=timezone.localdate() + timedelta(days=10),
+            actor=manager,
+            reviewer=reviewer,
+        )
+        assessment = campaign.assessments.get()
+        complete_control_test(assessment, manager)
+        assessment.result = ConformityResult.CONFORMS
+        assessment.actual_maturity = 3
+        assessment.save()
+        create_evidence(
+            actor=manager,
+            program=program,
+            assessment=assessment,
+            title="Evidência",
+            url="https://example.org/evidencia",
+        )
+        submit_assessment(assessment, manager)
+        return campaign, assessment
+
+    campaign_a, assessment_a = make_submitted_assessment("QA-01")
+    campaign_b, assessment_b = make_submitted_assessment("QB-01")
+
+    dashboard = build_compliance_dashboard(reviewer)
+    assert dashboard["review_queue_count"] == 2
+
+    client.force_login(reviewer)
+    response = client.get(
+        reverse("compliance:assessment-list"),
+        {"focus": "review", "scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert response.status_code == 200
+    assert {a.pk for a in response.context["page"].object_list} == {assessment_a.pk, assessment_b.pk}
+
+    response = client.get(
+        reverse("compliance:assessment-list"),
+        {"focus": "mine", "scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert response.context["total"] == 0
+
+    client.force_login(manager)
+    response = client.get(
+        reverse("compliance:assessment-list"),
+        {"focus": "mine", "scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert {a.pk for a in response.context["page"].object_list} == {assessment_a.pk, assessment_b.pk}
+
+    response = client.get(
+        reverse("compliance:assessment-list"),
+        {"campaign": str(campaign_a.pk), "scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert response.context["total"] == 1
+    assert response.context["page"].object_list[0].pk == assessment_a.pk
+
+    client.force_login(reviewer)
+    response = client.post(
+        reverse("compliance:assessment-review", args=[assessment_a.pk, "approve"]),
+        {"notes": "", "next": "1"},
+    )
+    assert response.status_code == 302
+    assert response.url.split("?")[0] == reverse("compliance:assessment-detail", args=[assessment_b.pk])
+
+    response = client.post(
+        reverse("compliance:assessment-review", args=[assessment_b.pk, "approve"]),
+        {"notes": "", "next": "1"},
+    )
+    assert response.status_code == 302
+    redirect_path, _, redirect_query = response.url.partition("?")
+    assert redirect_path == reverse("compliance:assessment-list")
+    assert "focus=review" in redirect_query
+
+
+@pytest.mark.django_db
 def test_baseline_defaults_rechecks_state_before_bulk_update(
     client,
     catalog_factory,

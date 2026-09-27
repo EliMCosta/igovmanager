@@ -103,6 +103,7 @@ from compliance.permissions import (
     can_review_program,
     can_view_program,
     ensure_program_access,
+    review_queue_assessments,
     scoped_assessments,
     scoped_evidence,
     scoped_external_audit_diligences,
@@ -1549,10 +1550,18 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()
     focus = request.GET.get("focus", "").strip()
+    campaign_id = request.GET.get("campaign", "").strip()
     if state not in {"", *AssessmentState.values}:
         state = ""
-    if focus not in {"", "open", "overdue", "latest-approved"}:
+    if focus not in {"", "open", "overdue", "latest-approved", "mine", "review"}:
         focus = ""
+    visible_campaigns = list(
+        AssessmentCampaign.objects.filter(
+            pk__in=scoped_assessments(request.user).values("campaign_id")
+        ).select_related("program")
+    )
+    if campaign_id not in {"", *[str(campaign.pk) for campaign in visible_campaigns]}:
+        campaign_id = ""
     if query:
         queryset = queryset.filter(
             Q(program_control__control__code__icontains=query)
@@ -1566,6 +1575,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         )
     if state:
         queryset = queryset.filter(state=state)
+    if campaign_id:
+        queryset = queryset.filter(campaign_id=campaign_id)
     if focus in {"open", "overdue"}:
         queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
             state=AssessmentState.APPROVED
@@ -1581,6 +1592,13 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             state=AssessmentState.APPROVED,
             pk=Subquery(latest_approved.values("pk")[:1]),
         )
+    elif focus == "mine":
+        queryset = queryset.filter(
+            executor=request.user,
+            campaign__status=CampaignStatus.ACTIVE,
+        ).exclude(state=AssessmentState.APPROVED)
+    elif focus == "review":
+        queryset = queryset.filter(pk__in=review_queue_assessments(request.user).values("pk"))
     eligible_programs = [
         program
         for program in scoped_programs(
@@ -1597,6 +1615,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         "open": gettext("open evaluations of ongoing campaigns"),
         "overdue": gettext("Overdue evaluations in running campaigns"),
         "latest-approved": gettext("last evaluation approved by control"),
+        "mine": gettext("my open evaluations"),
+        "review": gettext("awaiting my review"),
     }
     for assessment in page:
         assessment.can_execute = can_execute_assessment(request.user, assessment)
@@ -1616,6 +1636,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 gettext("Focus"),
                 focus,
                 [
+                    ("mine", gettext("My open evaluations")),
+                    ("review", gettext("Awaiting my review")),
                     ("open", gettext("Open in running campaigns")),
                     ("overdue", gettext("Overdue in running campaigns")),
                     ("latest-approved", gettext("Last approved by Control")),
@@ -1629,11 +1651,29 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
                 AssessmentState.choices,
                 empty_label=gettext("All situations"),
             ),
+            choice_filter(
+                "campaign",
+                gettext("Campaign"),
+                campaign_id,
+                [
+                    (campaign.pk, f"{campaign.program.code} · {campaign.name}")
+                    for campaign in visible_campaigns
+                ],
+                empty_label=gettext("All campaigns"),
+            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             focus_labels.get(focus),
             dict(AssessmentState.choices).get(state),
+            next(
+                (
+                    f"{campaign.program.code} · {campaign.name}"
+                    for campaign in visible_campaigns
+                    if str(campaign.pk) == campaign_id
+                ),
+                None,
+            ),
         ],
     )
     return render(
@@ -1645,6 +1685,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             "query": query,
             "state": state,
             "focus": focus,
+            "campaign": campaign_id,
             "total": page.paginator.count,
             "creation_options": _program_action_options(
                 eligible_programs,
@@ -1967,6 +2008,12 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Review registered."))
+            if decision == "approve" and request.POST.get("next"):
+                next_assessment = review_queue_assessments(request.user).exclude(pk=assessment.pk).first()
+                if next_assessment:
+                    return redirect("compliance:assessment-detail", pk=next_assessment.pk)
+                messages.info(request, gettext("No more evaluations awaiting your review."))
+                return redirect(f"{reverse('compliance:assessment-list')}?focus=review")
             return redirect("compliance:assessment-detail", pk=assessment.pk)
     return assessment_detail(request, pk, review_form=form)
 

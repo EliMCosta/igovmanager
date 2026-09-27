@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 19:10-0300\n"
+"POT-Creation-Date: 2026-09-27 19:22-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -3238,8 +3238,20 @@ msgstr "Avaliações vencidas de campanhas em execução"
 msgid "last evaluation approved by control"
 msgstr "última avaliação aprovada por controle"
 
+msgid "my open evaluations"
+msgstr "minhas avaliações abertas"
+
+msgid "awaiting my review"
+msgstr "aguardando minha revisão"
+
 msgid "Control, campaign, program or executable"
 msgstr "Controle, campanha, programa ou executor"
+
+msgid "My open evaluations"
+msgstr "Minhas avaliações abertas"
+
+msgid "Awaiting my review"
+msgstr "Aguardando minha revisão"
 
 msgid "Open in running campaigns"
 msgstr "Abertas em campanhas em execução"
@@ -3249,6 +3261,9 @@ msgstr "Vencidas em campanhas em execução"
 
 msgid "Last approved by Control"
 msgstr "Última aprovada por controle"
+
+msgid "All campaigns"
+msgstr "Todas as campanhas"
 
 msgid "Evidence, file, ERL, program or control"
 msgstr "Evidência, arquivo, ERL, programa ou controle"
@@ -3294,6 +3309,9 @@ msgstr "Revisão aprovada e encaminhamento da correção registrado."
 
 msgid "Review registered."
 msgstr "Revisão registrada."
+
+msgid "No more evaluations awaiting your review."
+msgstr "Não há mais avaliações aguardando sua revisão."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidência registrada com hash SHA-256."
@@ -19641,6 +19659,9 @@ msgstr ""
 ". Os riscos vinculados serão transferidos automaticamente. O Dono também "
 "pode cadastrar as providências."
 
+msgid "Approve and open next"
+msgstr "Aprovar e abrir próxima"
+
 msgid "Reason for return"
 msgstr "Motivo da devolução"
 
@@ -21799,6 +21820,12 @@ msgstr "Minhas avaliações abertas"
 
 msgid "View all"
 msgstr "Ver todas"
+
+#, python-format
+msgid "%(count)s evaluation awaiting my review"
+msgid_plural "%(count)s evaluations awaiting my review"
+msgstr[0] "%(count)s avaliação aguardando minha revisão"
+msgstr[1] "%(count)s avaliações aguardando minha revisão"
 
 msgid "No evaluation assigned."
 msgstr "Nenhuma avaliação atribuída."

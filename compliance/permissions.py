@@ -252,6 +252,31 @@ def scoped_assessments(user) -> QuerySet:
     return apply_active_unit_scope(authorized, user, "campaign__program__unit_id")
 
 
+def review_queue_assessments(user) -> QuerySet:
+    """SUBMITTED assessments awaiting this user's review: assigned to them, or
+    unassigned in a program they are allowed to review. Mirrors the "can_review"
+    gate assessment_detail uses for its Approve/Return buttons. Oldest submission
+    first."""
+    from compliance.models import AssessmentState, CampaignStatus
+
+    reviewable_program_ids = [
+        program.pk
+        for program in scoped_programs(user, capability=CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW)
+        if can_review_program(user, program)
+    ]
+    return (
+        scoped_assessments(user)
+        .filter(
+            state=AssessmentState.SUBMITTED,
+            campaign__status=CampaignStatus.ACTIVE,
+            campaign__program_id__in=reviewable_program_ids,
+        )
+        .exclude(executor=user)
+        .filter(Q(reviewer=user) | Q(reviewer__isnull=True))
+        .order_by("submitted_at", "pk")
+    )
+
+
 def scoped_findings(user) -> QuerySet:
     from compliance.models import ComplianceFinding
 

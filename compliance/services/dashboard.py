@@ -23,6 +23,7 @@ from compliance.models import (
     ResponsibilityKind,
 )
 from compliance.permissions import (
+    review_queue_assessments,
     scoped_assessments,
     scoped_external_audit_diligences,
     scoped_findings,
@@ -352,12 +353,14 @@ def build_compliance_dashboard(user) -> dict:
         "my_assessments": operational_assessments.filter(executor=user).order_by(
             "-program_control__control__weight", "due_date"
         )[:8],
+        "review_queue_count": review_queue_assessments(user).count(),
         "programs": programs[:8],
         "urls": {
             "programs": _filtered_url("compliance:program-list", focus="scope"),
             "controls": reverse("compliance:effective-control-list"),
             "coverage": _filtered_url("compliance:effective-control-list", evaluation="evaluated"),
             "overdue_assessments": _filtered_url("compliance:assessment-list", focus="overdue"),
+            "review_queue": _filtered_url("compliance:assessment-list", focus="review"),
             "without_tests": _filtered_url("compliance:effective-control-list", issue="no-test"),
             "tracking": reverse("compliance:tracking-list"),
             "findings": _filtered_url("compliance:tracking-list", type="finding"),
