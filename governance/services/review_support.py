@@ -91,8 +91,11 @@ def notify(
     message: str,
     link: str,
     severity: str = NotificationSeverity.INFO,
+    actor=None,
 ):
-    if recipient is None:
+    if recipient is None or not recipient.is_active:
+        return None
+    if actor is not None and recipient.pk == actor.pk:
         return None
     notification, created = Notification.objects.get_or_create(
         dedup_key=key,

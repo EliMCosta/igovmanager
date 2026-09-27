@@ -5,7 +5,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance · Monitoring" %}</span>
-    <h1>{% translate "Compliance pending items" %}</h1>
+    <h1 id="compliance-tracking-list-heading">{% translate "Compliance pending items" %}</h1>
     <p class="page-header-description">{% translate "Operating records that make up the total monitoring of the panel." %}</p>
   </div>
 </header>
@@ -36,7 +36,7 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="compliance-tracking-list-heading">
     <thead><tr><th>{% translate "Type" %}</th><th>{% translate "Registration" %}</th><th>{% translate "Program" %}</th><th>{% translate "Owner" %}</th><th class="ui-cell-numeric">{% translate "Time limit for reply" %}</th><th class="ui-cell-numeric">{% translate "Time limits" %}</th><th>{% translate "Status" %}</th></tr></thead>
     <tbody>
       {% for row in page %}

@@ -6,7 +6,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Operation" %}</span>
-    <h1>{% translate "Imports" %}</h1>
+    <h1 id="management-import-list-heading">{% translate "Imports" %}</h1>
     <p class="page-header-description">{% translate "Central mass imports, with validation prior to data application." %}</p>
   </div>
   <div class="page-header-actions">
@@ -18,7 +18,7 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table ui-table-sticky">
+  <table class="ui-table ui-table-sticky" aria-labelledby="management-import-list-heading">
     <thead><tr><th>{% translate "Type" %}</th><th>{% translate "File" %}</th><th>{% translate "Status" %}</th><th>{% translate "Content" %}</th><th>{% translate "Sent by" %}</th><th class="ui-cell-numeric">{% translate "Date" %}</th></tr></thead>
     <tbody>
       {% for item in page %}

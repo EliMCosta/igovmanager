@@ -471,6 +471,7 @@ urlpatterns = [
     path("notifications/", overview.notification_list, name="notification-list"),
     path("notifications/read-all/", overview.notification_read_all, name="notification-read-all"),
     path("notifications/<uuid:pk>/read/", overview.notification_read, name="notification-read"),
+    path("notifications/<uuid:pk>/open/", overview.notification_open, name="notification-open"),
     path("operation/queue/", operations.job_list, name="job-list"),
     path("operation/queue/<uuid:pk>/", operations.job_detail, name="job-detail"),
     path("operation/queue/<uuid:pk>/retry/", operations.job_retry, name="job-retry"),
@@ -1212,6 +1213,7 @@ urlpatterns = [
     ),
     path("operation/imports/", operations.import_list, name="import-list"),
     path("operation/imports/create/", operations.import_upload, name="import-upload"),
+    path("operation/imports/template/", operations.import_template_csv, name="import-template"),
     path("operation/imports/<uuid:pk>/", operations.import_detail, name="import-detail"),
     path("operation/imports/<uuid:pk>/confirm/", operations.import_confirm, name="import-confirm"),
     path(

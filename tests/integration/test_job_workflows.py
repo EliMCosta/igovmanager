@@ -261,8 +261,57 @@ def test_email_links_resolve_against_public_url(user_factory, mailoutbox, settin
             recipient=recipient, dedup_key=f"email-link-{key}", title="Aviso", message="Mensagem", link=link
         )
         jobs.send_notification_email({"notification_id": str(notification.pk)})
-    assert mailoutbox[0].body.endswith("\n\nhttps://govtic.example/manage/operation/queue/")
-    assert mailoutbox[1].body.endswith("\n\nhttps://other.example/x")
+    assert "\n\nhttps://govtic.example/manage/operation/queue/\n\n" in mailoutbox[0].body
+    assert "\n\nhttps://other.example/x\n\n" in mailoutbox[1].body
+    assert mailoutbox[0].body.endswith("\nhttps://govtic.example/manage/notifications/")
+
+
+def test_email_subject_gets_organization_prefix_and_body_gets_footer(user_factory, mailoutbox, settings):
+    from core.localization import organization_settings
+    from core.models import Notification
+    from governance import jobs
+
+    settings.GOVTIC_PUBLIC_URL = "https://govtic.example"
+    profile = organization_settings()
+    # organization_name is required by full_clean(); bypass it to cover the
+    # defensive "unset" fallback in send_notification_email.
+    type(profile).objects.filter(pk=profile.pk).update(organization_name="")
+    recipient = user_factory()
+    recipient.email = "recipient@example.org"
+    recipient.save(update_fields=["email"])
+    notification = Notification.objects.create(
+        recipient=recipient, dedup_key="email-footer", title="Aviso", message="Mensagem"
+    )
+
+    jobs.send_notification_email({"notification_id": str(notification.pk)})
+
+    sent = mailoutbox[0]
+    assert sent.subject == "[GovTIC] Aviso"
+    assert "Você recebeu esta mensagem por causa do seu papel em GovTIC." in sent.body
+    assert sent.body.endswith("\nhttps://govtic.example/manage/notifications/")
+
+
+def test_email_subject_prefix_uses_configured_organization_name(user_factory, mailoutbox, settings):
+    from core.localization import organization_settings
+    from core.models import Notification
+    from governance import jobs
+
+    settings.GOVTIC_PUBLIC_URL = "https://govtic.example"
+    profile = organization_settings()
+    profile.organization_name = "Prefeitura Exemplo"
+    profile.save(update_fields=["organization_name"])
+    recipient = user_factory()
+    recipient.email = "recipient@example.org"
+    recipient.save(update_fields=["email"])
+    notification = Notification.objects.create(
+        recipient=recipient, dedup_key="email-footer-org-name", title="Aviso", message="Mensagem"
+    )
+
+    jobs.send_notification_email({"notification_id": str(notification.pk)})
+
+    sent = mailoutbox[0]
+    assert sent.subject == "[Prefeitura Exemplo] Aviso"
+    assert "Você recebeu esta mensagem por causa do seu papel em Prefeitura Exemplo." in sent.body
 
 
 def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypatch):

@@ -92,6 +92,75 @@ REQUIRED_HEADERS = {"number", "supplier_name", "object"}
 UNNUMBERED_ALIASES = {"SEM", "S/N", "SEM NÚMERO", "N/A", "TBD"}
 UNASSIGNED_UNIT = "UNASSIGNED"
 
+# Column order for the CSV template and upload guidance table; keep in sync
+# with _normalize_row's raw.get(...) calls above.
+TEMPLATE_HEADERS = (
+    "number",
+    "year",
+    "supplier_name",
+    "tax_id",
+    "tax_country",
+    "object",
+    "unit",
+    "manager",
+    "manager_registration",
+    "technical_reviewer",
+    "technical_reviewer_registration",
+    "status",
+    "phase",
+    "procurement_process",
+    "payment_process",
+    "renewal_started",
+    "start_date",
+    "end_date",
+    "value",
+)
+
+TEMPLATE_EXAMPLE_ROW = {
+    "number": "123/2026",
+    "year": "2026",
+    "supplier_name": "Fornecedor Exemplo Ltda",
+    "tax_id": "11222333000181",
+    "tax_country": "BR",
+    "object": "Prestação de serviços de suporte técnico",
+    "unit": "TIC",
+    "manager": "Nome do Gestor",
+    "manager_registration": "1001",
+    "technical_reviewer": "Nome do Fiscal",
+    "technical_reviewer_registration": "2001",
+    "status": ContractStatus.NORMAL,
+    "phase": ContractPhase.EXECUTION,
+    "procurement_process": "00001.000001/2026-00",
+    "payment_process": "00002.000001/2026-00",
+    "renewal_started": "FALSE",
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31",
+    "value": "100000.00",
+}
+
+
+def import_column_guidance() -> list[dict[str, Any]]:
+    """Column metadata for the upload guidance table.
+
+    Required flags and the status/phase codes are derived from
+    REQUIRED_HEADERS/STATUS_MAP/PHASE_MAP so this cannot drift from what the
+    importer actually accepts.
+    """
+    hints = {
+        "tax_country": gettext("2-letter country code (e.g. BR)."),
+        "unit": gettext("Unit code; left blank, the contract goes to the unassigned pool."),
+        "status": ", ".join(sorted(STATUS_MAP)),
+        "phase": ", ".join(sorted(PHASE_MAP)),
+        "renewal_started": gettext("TRUE or FALSE."),
+        "start_date": gettext("Original instrument start date (YYYY-MM-DD)."),
+        "end_date": gettext("Original instrument end date (YYYY-MM-DD)."),
+        "value": gettext("Original instrument value."),
+    }
+    return [
+        {"name": name, "required": name in REQUIRED_HEADERS, "hint": hints.get(name, "")}
+        for name in TEMPLATE_HEADERS
+    ]
+
 
 def _json_value(value: Any) -> Any:
     if isinstance(value, (datetime, date)):

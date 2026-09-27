@@ -525,6 +525,41 @@ def test_workflow_notifications_are_idempotent(user_factory):
 
 
 @pytest.mark.django_db
+def test_notify_skips_inactive_recipient(user_factory):
+    recipient = user_factory(role=Role.VIEWER)
+    recipient.is_active = False
+    recipient.save(update_fields=["is_active"])
+
+    result = notify(
+        recipient=recipient,
+        key="workflow:test:inactive-recipient",
+        title="Item atribuído",
+        message="Revise o item.",
+        link="/manage/tasks/",
+    )
+
+    assert result is None
+    assert not Notification.objects.filter(dedup_key="workflow:test:inactive-recipient").exists()
+
+
+@pytest.mark.django_db
+def test_notify_skips_self_notification_when_actor_matches_recipient(user_factory):
+    user = user_factory(role=Role.VIEWER)
+
+    result = notify(
+        recipient=user,
+        key="workflow:test:self-notify",
+        title="Item atribuído",
+        message="Revise o item.",
+        link="/manage/tasks/",
+        actor=user,
+    )
+
+    assert result is None
+    assert not Notification.objects.filter(dedup_key="workflow:test:self-notify").exists()
+
+
+@pytest.mark.django_db
 def test_contract_review_consolidates_approved_measurements(client, unit, user_factory):
     inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
     approver = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)

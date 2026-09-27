@@ -5,7 +5,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance" %}</span>
-    <h1>{% translate "Compliance programs" %}</h1>
+    <h1 id="compliance-program-list-heading">{% translate "Compliance programs" %}</h1>
     <p class="page-header-description">{% translate "Organizational and unit scope, fixed to immutable revisions." %}</p>
   </div>
   <div class="page-header-actions">
@@ -20,7 +20,7 @@
   {% translate "create the program, configure and activate a revision of the baseline and then start a campaign." %}
 </div>
 <div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table ui-table-sticky">
+  <table class="ui-table ui-table-sticky" aria-labelledby="compliance-program-list-heading">
     <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Program" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in programs %}

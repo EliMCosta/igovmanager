@@ -7,7 +7,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Publications" %}</span>
-    <h1>{% translate "Prepare content" %}</h1>
+    <h1 id="management-publication-source-list-heading">{% translate "Prepare content" %}</h1>
     <p class="page-header-description">{% translate "Select an eligible source within your editorial scope. The preparation creates or updates a draft with the authorized public fields." %}</p>
   </div>
 </header>
@@ -42,7 +42,7 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle">
+  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-publication-source-list-heading">
     <thead><tr><th>{% translate "Source" %}</th><th>{% translate "Type" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Editorial status" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead>
     <tbody>
       {% for item in page %}

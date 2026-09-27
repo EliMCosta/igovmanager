@@ -533,3 +533,11 @@ def snapshot_label(value, kind):
 @register.filter
 def snapshot_status(value, resource_type):
     return snapshot_label(value, "SupplierStatus" if resource_type == "SUPPLIER" else "ContractStatus")
+
+
+@register.simple_tag
+def public_pages():
+    from governance.models import PublicationResource
+    from governance.services.publication import published_snapshots
+
+    return list(published_snapshots(PublicationResource.PAGE))

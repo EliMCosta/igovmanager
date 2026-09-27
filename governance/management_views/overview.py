@@ -193,6 +193,21 @@ def notification_read_all(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@require_GET
+def notification_open(request: HttpRequest, pk) -> HttpResponse:
+    notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+    if not notification.read_at:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at", "updated_at"])
+    link = notification.link
+    if link and url_has_allowed_host_and_scheme(
+        link, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(link)
+    return redirect("management:notification-list")
+
+
+@login_required
 @require_POST
 def notification_read(request: HttpRequest, pk) -> HttpResponse:
     notification = get_object_or_404(Notification, pk=pk, recipient=request.user)

@@ -15,7 +15,6 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
 from core.models import (
-    BackgroundJob,
     CapabilityCode,
     Notification,
     NotificationSeverity,
@@ -112,26 +111,19 @@ def _notify(
     message: str,
     link: str,
     severity: str = NotificationSeverity.INFO,
+    actor=None,
 ) -> Notification | None:
-    if recipient is None or not recipient.is_active:
-        return None
-    notification, created = Notification.objects.get_or_create(
-        dedup_key=key,
-        defaults={
-            "recipient": recipient,
-            "title": title,
-            "message": message,
-            "link": link,
-            "severity": severity,
-        },
+    from governance.services.review_support import notify as _review_support_notify
+
+    return _review_support_notify(
+        recipient,
+        key=key,
+        title=title,
+        message=message,
+        link=link,
+        severity=severity,
+        actor=actor,
     )
-    if created:
-        BackgroundJob.enqueue(
-            "notification.email",
-            {"notification_id": str(notification.pk)},
-            unique_key=f"email:{key}",
-        )
-    return notification
 
 
 def _task_activity(
@@ -895,6 +887,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
             title=gettext_lazy("Task assigned"),
             message=task.title,
             link=_task_link(task),
+            actor=actor,
         )
     return task
 

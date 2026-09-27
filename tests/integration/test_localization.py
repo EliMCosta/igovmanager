@@ -221,7 +221,7 @@ def test_notification_recipient_language_and_worker_context(user_factory, mailou
     with translation.override("pt-br"):
         send_notification_email({"notification_id": str(notification.pk)})
         assert translation.get_language() == "pt-br"
-    assert mailoutbox[0].subject == "Contratos"
+    assert mailoutbox[0].subject.endswith("] Contratos")
     assert "Configuración" in mailoutbox[0].body
 
 

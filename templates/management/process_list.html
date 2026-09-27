@@ -3,7 +3,7 @@
 {% block title %}{% translate "Processes" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1>{% translate "Processes" %}</h1><p class="page-header-description">{% translate "governed catalog of information technology processes." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1 id="management-process-list-heading">{% translate "Processes" %}</h1><p class="page-header-description">{% translate "governed catalog of information technology processes." %}</p></div>
   <div class="page-header-actions">{% if 'portfolio.processes.create' in capabilities %}{% module_link "management:process-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:process-create' %}{% endscope_link %}">{% translate "New process" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_process_catalog_tabs.html" %}
@@ -12,7 +12,7 @@
 {% include "management/_status_tabs.html" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
-  <table class="ui-table ui-table-hover ui-table-sticky align-middle">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-process-list-heading">
     <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Parent process" %}</th><th>{% translate "Operational category" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Criticality" %}</th><th>{% translate "Lifecycle" %}</th><th class="ui-cell-numeric">{% translate "Next revision" %}</th></tr></thead>
     <tbody>
       {% for process in page %}

@@ -61,6 +61,7 @@
         <span aria-hidden="true">·</span>
         <a href="{% url 'public:processes' %}">{% translate "IT processes" %}</a>
         <span aria-hidden="true">·</span>
+        {% public_pages as footer_pages %}{% for footer_page in footer_pages %}<a href="{% url 'public:page-detail' footer_page.slug %}">{{ footer_page.title }}</a><span aria-hidden="true">·</span>{% endfor %}
         <span>{% translate "Free Software · AGPL-3.0" %}</span>
       </div>
     </div>

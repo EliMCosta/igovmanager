@@ -49,15 +49,28 @@ def _public_query(request: HttpRequest) -> str | None:
 
 
 def _search_snapshots(snapshots, query: str):
-    if query:
-        snapshots = snapshots.filter(Q(title__icontains=query) | Q(search_text__icontains=query))
+    if not query:
+        return snapshots
+    snapshots = snapshots.filter(Q(title__icontains=query) | Q(search_text__icontains=query))
     return snapshots[:PUBLIC_SEARCH_MAX_RESULTS]
 
 
-def _invalid_search_response(request: HttpRequest) -> HttpResponse:
+def _invalid_search_response(request: HttpRequest, template_name: str, context: dict) -> HttpResponse:
+    empty_page = Paginator([], 12).get_page(1)
     return _cache_response(
         request,
-        HttpResponse(gettext("Search cannot exceed 100 characters."), status=400),
+        render(
+            request,
+            template_name,
+            {
+                **context,
+                "snapshots": empty_page,
+                "page": empty_page,
+                "query": request.GET.get("q", ""),
+                "search_error": gettext("Search cannot exceed 100 characters."),
+            },
+            status=400,
+        ),
     )
 
 
@@ -125,7 +138,11 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
     snapshots = published_snapshots(resource_type)
     query = _public_query(request)
     if query is None:
-        return _invalid_search_response(request)
+        return _invalid_search_response(
+            request,
+            "public/resource_list.html",
+            {"resource_type": resource_type, "title": title},
+        )
     snapshots = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(
@@ -175,7 +192,7 @@ def guiding_documents(request: HttpRequest) -> HttpResponse:
     snapshots = _public_guiding_document_snapshots()
     query = _public_query(request)
     if query is None:
-        return _invalid_search_response(request)
+        return _invalid_search_response(request, "public/guiding_document_list.html", {})
     snapshots = _search_snapshots(snapshots, query)
     page = Paginator(snapshots, 12).get_page(request.GET.get("page"))
     return _cache_response(

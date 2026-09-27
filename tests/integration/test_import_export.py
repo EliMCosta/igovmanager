@@ -452,3 +452,39 @@ def test_status_class_keeps_stored_codes_reachable_after_the_backend_phase():
     assert status_class("REVOKED") == "danger"  # ControlException, sibling of REJECTED/EXPIRED
     assert status_class("EXPIRED") == "danger"  # PlanningExecutionAuthorization decision
     assert status_class("CANCELLED") == "secondary"  # FindingAction/ChangeAssessment terminal state
+
+
+@pytest.mark.django_db
+def test_import_template_csv_header_matches_importer_and_example_row_validates(client, user_factory):
+    from governance.services.imports import TEMPLATE_EXAMPLE_ROW, TEMPLATE_HEADERS, stage_csv
+
+    admin = user_factory(role=Role.CONTRACT_MANAGER)
+    RoleAssignment.objects.create(user=admin, role=Role.GOVERNANCE_MANAGER, unit=None)
+    client.force_login(admin)
+
+    response = client.get(reverse("management:import-template"))
+    assert response.status_code == 200
+    text = response.content.decode("utf-8-sig")
+    reader = csv.reader(io.StringIO(text), delimiter=";")
+    header = next(reader)
+    example = next(reader)
+    assert header == list(TEMPLATE_HEADERS)
+    assert example == [str(TEMPLATE_EXAMPLE_ROW[column]) for column in TEMPLATE_HEADERS]
+
+    batch = stage_csv(response.content, "contratos-modelo.csv", admin)
+    row = batch.rows.get()
+    assert row.status == ImportRowStatus.VALID, row.messages
+
+
+@pytest.mark.django_db
+def test_import_upload_page_shows_template_link_and_columns_table(client, user_factory):
+    admin = user_factory(role=Role.CONTRACT_MANAGER)
+    RoleAssignment.objects.create(user=admin, role=Role.GOVERNANCE_MANAGER, unit=None)
+    client.force_login(admin)
+
+    response = client.get(reverse("management:import-upload"))
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert reverse("management:import-template") in body
+    assert "supplier_name" in body

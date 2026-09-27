@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import re
 from datetime import date
 from uuid import UUID
@@ -42,6 +43,7 @@ from core.permissions import (
     active_unit_scope_id,
     has_action_capability,
 )
+from core.spreadsheets import safe_csv_writer
 from governance.forms import (
     GLPIConnectionForm,
     ImportUploadForm,
@@ -437,9 +439,11 @@ def import_upload(request: HttpRequest) -> HttpResponse:
                 ),
             )
             return redirect("management:import-detail", pk=batch.pk)
+    from governance.services.imports import import_column_guidance
+
     return render(
         request,
-        "management/form.html",
+        "management/import_upload.html",
         {
             "cancel_url": reverse("management:import-list"),
             "description": gettext("Send the CSV file for validation before applying the contractual data."),
@@ -447,8 +451,22 @@ def import_upload(request: HttpRequest) -> HttpResponse:
             "form": form,
             "submit_label": gettext("Send to Validation"),
             "title": gettext_lazy("Import contracts"),
+            "columns": import_column_guidance(),
         },
     )
+
+
+@global_capabilities_required(CapabilityCode.CONTRACT_IMPORT_MANAGE, action="import")
+def import_template_csv(request: HttpRequest) -> HttpResponse:
+    from governance.services.imports import TEMPLATE_EXAMPLE_ROW, TEMPLATE_HEADERS
+
+    output = io.StringIO()
+    writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
+    writer.writerow(TEMPLATE_HEADERS)
+    writer.writerow([TEMPLATE_EXAMPLE_ROW[header] for header in TEMPLATE_HEADERS])
+    response = HttpResponse("﻿" + output.getvalue(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="contratos-modelo.csv"'
+    return response
 
 
 def _can_view_contract_imports(user) -> bool:

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 12:53-0300\n"
+"POT-Creation-Date: 2026-09-27 15:33-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -18,9 +18,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Generated-By: Babel 2.18.0\n"
-
-msgid "All"
-msgstr "Todas"
 
 msgid "Inform the SCF version."
 msgstr "Informe a versão SCF."
@@ -3251,6 +3248,9 @@ msgstr "Compartilháveis"
 
 msgid "Restricted"
 msgstr "Restrito"
+
+msgid "All"
+msgstr "Todas"
 
 msgid "shareable evidence"
 msgstr "evidências compartilháveis"
@@ -9430,6 +9430,15 @@ msgstr "Usuário inativo."
 
 msgid "User without e-mail address."
 msgstr "Usuário sem endereço de e-mail."
+
+#, python-format
+msgid "[%(organization_name)s] %(title)s"
+msgstr "[%(organization_name)s] %(title)s"
+
+#, python-format
+msgid ""
+"You received this message because of your role in %(organization_name)s."
+msgstr "Você recebeu esta mensagem por causa do seu papel em %(organization_name)s."
 
 msgid "The e-mail server did not confirm sending the message."
 msgstr "O servidor de e-mail não confirmou o envio da mensagem."
@@ -15935,6 +15944,24 @@ msgstr "Vigência do documento próxima do fim"
 #, python-brace-format
 msgid "The scheduled date is {value0}."
 msgstr "A data programada é {value0}."
+
+msgid "2-letter country code (e.g. BR)."
+msgstr "Código de país com 2 letras (ex.: BR)."
+
+msgid "Unit code; left blank, the contract goes to the unassigned pool."
+msgstr "Código da unidade; se em branco, o contrato vai para o pool não atribuído."
+
+msgid "TRUE or FALSE."
+msgstr "TRUE ou FALSE."
+
+msgid "Original instrument start date (YYYY-MM-DD)."
+msgstr "Data de início do instrumento original (AAAA-MM-DD)."
+
+msgid "Original instrument end date (YYYY-MM-DD)."
+msgstr "Data de fim do instrumento original (AAAA-MM-DD)."
+
+msgid "Original instrument value."
+msgstr "Valor do instrumento original."
 
 msgid "Invalid date; use YYYY-MM-DD."
 msgstr "Data inválida; use AAAA-MM-DD."
@@ -26395,6 +26422,28 @@ msgstr ""
 msgid "No imports."
 msgstr "Nenhuma importação."
 
+msgid "CSV columns"
+msgstr "Colunas do CSV"
+
+msgid ""
+"Download a template with the exact headers and an example row, or check the "
+"accepted columns below."
+msgstr ""
+"Baixe um modelo com os cabeçalhos exatos e uma linha de exemplo, ou confira "
+"as colunas aceitas abaixo."
+
+msgid "Download template CSV"
+msgstr "Baixar modelo CSV"
+
+msgid "Column"
+msgstr "Coluna"
+
+msgid "Required"
+msgstr "Obrigatório"
+
+msgid "Accepted values"
+msgstr "Valores aceitos"
+
 msgid "Same as the goal"
 msgstr "Igual à meta"
 
@@ -29647,6 +29696,9 @@ msgstr "Objeto local"
 
 msgid "No active node found."
 msgstr "Nenhum nó ativo encontrado."
+
+msgid "Topology relationships"
+msgstr "Relações topológicas"
 
 msgid "No visible relationship found."
 msgstr "Nenhuma relação visível encontrada."

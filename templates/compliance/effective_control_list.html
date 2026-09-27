@@ -5,7 +5,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Compliance · Traceability" %}</span>
-    <h1>{% translate "Effective controls" %}</h1>
+    <h1 id="compliance-effective-control-list-heading">{% translate "Effective controls" %}</h1>
     <p class="page-header-description">{% translate "Controls of the existing baselines and the last approved result that composes the panels." %}</p>
   </div>
 </header>
@@ -73,7 +73,7 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="compliance-effective-control-list-heading">
     <thead><tr><th>{% translate "Program" %}</th><th>{% translate "Control" %}</th><th>{% translate "Class / fonts" %} {% include "management/_context_help.html" with label=_("MCR and DSR") text=_("MCR: minimum compliance requirement. DSR: discretionary safety requirement, adopted by organizational decision.") only %}</th><th>{% translate "Implementation" %}</th><th>{% translate "Tests" %}</th><th>{% translate "RASCI" %} {% include "management/_context_help.html" with label=_("RASCI") text=_("Matrix of responsibilities: R executes; A responds to the result; S supports; C is consulted; I is informed.") only %}</th><th>{% translate "Exception" %}</th><th>{% translate "Last effective approved evaluation" %}</th></tr></thead>
     <tbody>
       {% for row in page %}

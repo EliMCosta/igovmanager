@@ -676,9 +676,14 @@ _routes(
     "projects",
     ("project-transition", "project-member-add", "project-member-remove"),
 )
-_routes("management", "notifications", ("notification-list", "notification-read", "notification-read-all"))
+_routes(
+    "management",
+    "notifications",
+    ("notification-list", "notification-read", "notification-read-all", "notification-open"),
+)
 _route("management", "notification-list", "notifications")
 _route("management", "notification-read", "notifications", gettext_lazy("Notification"))
+_route("management", "notification-open", "notifications", gettext_lazy("Notification"))
 _route("management", "help", "help")
 
 _route("management", "planning-list", "planning", local_item="planning-cycles")
@@ -1351,6 +1356,7 @@ _route("management", "page-create", "pages", gettext_lazy("New Page"))
 _route("management", "page-edit", "pages", gettext_lazy("Edit Page"))
 _route("management", "import-list", "imports")
 _route("management", "import-upload", "imports", gettext_lazy("New import"), label_source="title")
+_route("management", "import-template", "imports")
 _route("management", "import-detail", "imports", gettext_lazy("Import"), label_source="batch.original_name")
 _route("management", "import-confirm", "imports")
 _route("management", "scf-import-upload", "imports", gettext_lazy("Import SCF Catalog"), label_source="title")

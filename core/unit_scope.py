@@ -254,7 +254,7 @@ def page_policy(request, match) -> str:
         return "global"
     if match.url_name == "task-list" and personal_task_tab(request.GET) in {"mine", "following"}:
         return "personal"
-    if match.url_name in {"notification-list", "notification-read"}:
+    if match.url_name in {"notification-list", "notification-read", "notification-open"}:
         return "personal"
     if request.method not in {"GET", "HEAD"}:
         return "object"

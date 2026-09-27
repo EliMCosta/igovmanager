@@ -35,6 +35,7 @@
     </div>
   </form>
 </div>
+{% block after_form %}{% endblock %}
 {% endblock %}
 
 {% block scripts %}{{ form.media }}<script src="{% static 'js/form-sections.js' %}" defer></script>{% endblock %}

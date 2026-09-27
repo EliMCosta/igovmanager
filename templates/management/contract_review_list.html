@@ -6,7 +6,7 @@
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Contracts" %}</span>
-    <h1>{% translate "Contractual reviews" %}</h1>
+    <h1 id="management-contract-review-list-heading">{% translate "Contractual reviews" %}</h1>
     <p class="page-header-description">{% translate "Follow measurements, deductions, recommendations and approvals among all contracts of your scope." %}</p>
   </div>
   <div class="page-header-actions">
@@ -69,7 +69,7 @@
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle">
+  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-contract-review-list-heading">
     <thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Contract" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Responsible" %}</th><th class="ui-cell-numeric">{% translate "Accepted value" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in page %}

@@ -822,6 +822,21 @@ def test_task_reassignment_delegates_to_publication_reassignment(unit, user_fact
 
 
 @pytest.mark.django_db
+def test_assign_task_to_self_creates_no_notification(unit, user_factory):
+    from work.services import assign_task
+
+    admin = user_factory(role=None)
+    someone = user_factory(role=None)
+    grant_work_management(admin, unit=unit)
+    grant_work_management(someone, unit=unit)
+    task = create_task(actor=admin, unit=unit, title="Tarefa autoatribuída", assignee=someone)
+
+    assign_task(actor=admin, task=task, assignee=admin)
+
+    assert not Notification.objects.filter(recipient=admin).exists()
+
+
+@pytest.mark.django_db
 def test_responsibility_source_survives_presentation_changes(unit, user_factory, monkeypatch):
     from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
     from governance.services.responsibilities import collect_open_responsibilities

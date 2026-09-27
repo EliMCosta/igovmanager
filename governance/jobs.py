@@ -4,9 +4,11 @@ from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.urls import reverse
 from django.utils.translation import gettext
 
 from core.jobs import job_handler
+from core.localization import organization_locale, organization_settings, user_language
 from core.models import EmailState, Notification
 from governance.models import ExportRequest, ICTPlanRevision, ImportBatch
 from governance.services.contracts import schedule_renewal_alerts
@@ -104,10 +106,20 @@ def send_notification_email(payload: dict) -> dict:
         return {"skipped": True}
     # Stored links are app paths; mail clients need the public origin. urljoin keeps absolute links.
     link = urljoin(settings.GOVTIC_PUBLIC_URL, notification.link) if notification.link else ""
+    notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
+    organization_name = organization_settings().organization_name or "GovTIC"
+    with organization_locale(language=user_language(notification.recipient)):
+        subject = gettext("[%(organization_name)s] %(title)s") % {
+            "organization_name": organization_name,
+            "title": notification.title,
+        }
+        footer = gettext("You received this message because of your role in %(organization_name)s.") % {
+            "organization_name": organization_name
+        }
     try:
         sent = send_mail(
-            notification.title,
-            f"{notification.message}\n\n{link}",
+            subject,
+            f"{notification.message}\n\n{link}\n\n{footer}\n{notifications_url}",
             None,
             [notification.recipient.email],
             fail_silently=False,

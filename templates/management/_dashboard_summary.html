@@ -47,7 +47,7 @@
       <div class="panel-heading"><div><h2 id="scope-priorities-title" tabindex="-1">{% translate "Scope Priorities" %}</h2></div><span class="dashboard-count">{{ priorities|length }}</span></div>
       {% if priorities %}
         <div data-scroll-region class="ui-table-scroll" aria-label="{% translate 'Priority records' %}">
-          <table class="ui-table dashboard-priority-table align-middle">
+          <table class="ui-table dashboard-priority-table align-middle" aria-labelledby="scope-priorities-title">
             <thead><tr><th>{% translate "Priority" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Time limit" %}</th></tr></thead>
             <tbody>
               {% for item in priorities %}

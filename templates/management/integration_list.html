@@ -4,7 +4,7 @@
 {% block title %}{% translate "Integrations" %}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1>{% translate "GLPI Integrations" %}</h1><p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p></div>
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Settings" %}</span><h1 id="management-integration-list-heading">{% translate "GLPI Integrations" %}</h1><p class="page-header-description">{% translate "Versioned connections, synchronization monitoring and conflicts without silent overwriting." %}</p></div>
   <div class="page-header-actions">{% if 'settings.integrations.create' in global_capabilities %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:integration-create' %}{% endscope_link %}">{% translate "New connection" %}</a>{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -36,7 +36,7 @@
   <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
   {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
-  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table ui-table-sticky align-middle"><thead><tr><th>{% translate "Connection" %}</th><th>{% translate "Type" %}</th><th>{% translate "Identifier" %}</th><th>{% translate "Reason" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead><tbody>
+  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading"><thead><tr><th>{% translate "Connection" %}</th><th>{% translate "Type" %}</th><th>{% translate "Identifier" %}</th><th>{% translate "Reason" %}</th><th class="ui-cell-actions">{% translate "Action" %}</th></tr></thead><tbody>
     {% for mapping in conflict_page %}<tr><td data-label="{% translate "Connection" %}">{{ mapping.connection.name }}</td><td data-label="{% translate "Type" %}">{{ mapping.get_entity_type_display }} · {{ mapping.external_type }}</td><td data-label="{% translate "Identifier" %}">{{ mapping.external_id }}</td><td data-label="{% translate "Reason" %}">{{ mapping.conflict.reason }}</td><td data-label="{% translate "Action" %}" class="ui-cell-actions"><a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:integration-mapping-detail' mapping.pk %}{% endscope_link %}">{% if can_reconcile_synced_data %}{% translate "Compare and reconcile" %}{% else %}{% translate "Compare" %}{% endif %}</a></td></tr>
     {% empty %}<tr><td colspan="5">{% if query or connection_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No conflict matches the filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No conflict matches the filters.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>

@@ -859,3 +859,77 @@ def test_publication_detail_shows_portal_link_only_once_published(client, contra
     assert snapshot.public_url == reverse("public:contract-detail", kwargs={"slug": snapshot.slug})
     assert snapshot.public_url in body
     assert "View on portal" in body
+
+
+@pytest.mark.django_db
+def test_resource_list_paginates_full_unfiltered_count_beyond_cap(client, user_factory, monkeypatch):
+    from governance import public_views
+
+    monkeypatch.setattr(public_views, "PUBLIC_SEARCH_MAX_RESULTS", 2)
+    editor = user_factory(role=Role.EDITOR)
+    for index in range(5):
+        publication = Publication.objects.create(
+            resource_type=PublicationResource.SERVICE,
+            resource_id=uuid4(),
+            slug=f"servico-alcance-{index}",
+            title=f"Serviço {index}",
+            state=PublicationState.PUBLISHED,
+            draft_payload={},
+            created_by=editor,
+            updated_by=editor,
+        )
+        PublishedSnapshot.objects.create(
+            publication=publication,
+            revision=1,
+            slug=publication.slug,
+            title=publication.title,
+            payload={"name": f"Serviço {index}", "description": "Descrição", "service_type": "TECHNICAL"},
+            approved_by=editor,
+        )
+
+    response = client.get(reverse("public:services"))
+
+    assert response.status_code == 200
+    assert response.context["page"].paginator.count == 5
+
+
+@pytest.mark.django_db
+def test_resource_list_invalid_query_renders_list_template_with_message(client):
+    response = client.get(reverse("public:services"), {"q": "x" * 101})
+
+    assert response.status_code == 400
+    body = response.content.decode()
+    assert "A pesquisa não pode exceder 100 caracteres." in body
+    # The full list page (nav/search form/empty state) still renders, not a bare text response.
+    assert "catalog-toolbar" in body
+
+
+@pytest.mark.django_db
+def test_public_pages_menu_lists_published_and_hides_withdrawn(client, user_factory):
+    editor = user_factory(role=Role.EDITOR)
+    publisher = user_factory(role=Role.PUBLISHER)
+    visible_page = InstitutionalPage.objects.create(
+        title="Página visível no rodapé",
+        slug="pagina-visivel-rodape",
+        summary="Resumo",
+        body="Conteúdo",
+    )
+    hidden_page = InstitutionalPage.objects.create(
+        title="Página retirada do rodapé",
+        slug="pagina-retirada-rodape",
+        summary="Resumo",
+        body="Conteúdo",
+    )
+    visible_publication = prepare_draft(visible_page, editor)
+    submit_for_review(visible_publication, editor, publisher)
+    approve(visible_publication, publisher)
+    hidden_publication = prepare_draft(hidden_page, editor)
+    submit_for_review(hidden_publication, editor, publisher)
+    approve(hidden_publication, publisher)
+    withdraw(hidden_publication, publisher, reason="Conteúdo desatualizado")
+
+    response = client.get(reverse("public:home"))
+
+    body = response.content.decode()
+    assert "Página visível no rodapé" in body
+    assert "Página retirada do rodapé" not in body

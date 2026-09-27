@@ -26,13 +26,15 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     foreign = Notification.objects.create(recipient=other, title="Other", dedup_key="other")
     client.force_login(owner)
     response = client.get(reverse("management:notification-list"))
-    assert f'<a href="{target}">Open task</a>' in without_analysis_html(response.content.decode())
+    open_url = reverse("management:notification-open", args=[own.pk])
+    assert f'<a href="{open_url}">Open task</a>' in without_analysis_html(response.content.decode())
     endpoint = reverse("management:notification-read-all")
     assert client.get(endpoint).status_code == 405
     csrf_client = Client(enforce_csrf_checks=True)
     csrf_client.force_login(owner)
     assert csrf_client.post(endpoint).status_code == 403
     assert client.post(reverse("management:notification-read", args=[foreign.pk])).status_code == 404
+    assert client.get(reverse("management:notification-open", args=[foreign.pk])).status_code == 404
     assert client.post(endpoint).status_code == 302
     own.refresh_from_db()
     foreign.refresh_from_db()
@@ -43,6 +45,37 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     assert own.read_at == stamp
     response = client.post(reverse("management:notification-read", args=[own.pk]))
     assert without_analysis(response.url) == reverse("management:notification-list")
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_notification_open_marks_read_and_redirects_to_safe_link(client, user_factory):
+    owner = user_factory()
+    target = reverse("management:task-list")
+    notification = Notification.objects.create(
+        recipient=owner, title="Open task", link=target, dedup_key="open-safe"
+    )
+    client.force_login(owner)
+    response = client.get(reverse("management:notification-open", args=[notification.pk]))
+    assert response.status_code == 302
+    assert without_analysis(response.url) == target
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+@pytest.mark.parametrize("link", ["", "https://evil.example/steal", "//evil.example/steal"])
+def test_notification_open_falls_back_to_list_for_unsafe_or_empty_link(client, user_factory, link):
+    owner = user_factory()
+    notification = Notification.objects.create(
+        recipient=owner, title="Open task", link=link, dedup_key=f"open-unsafe-{link}"
+    )
+    client.force_login(owner)
+    response = client.get(reverse("management:notification-open", args=[notification.pk]))
+    assert without_analysis(response.url) == reverse("management:notification-list")
+    notification.refresh_from_db()
+    assert notification.read_at is not None
 
 
 @pytest.mark.django_db
@@ -447,3 +480,24 @@ def test_only_bare_task_widgets_get_an_aria_label():
     for form, name in ((CommentForm(), "body"), (ChecklistItemForm(), "title"), (AttachmentForm(), "file")):
         assert form.fields[name].widget.attrs["aria-label"] == str(form.fields[name].label)
     assert all("aria-label" not in field.widget.attrs for field in ReasonForm().fields.values())
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_list_page_tables_have_accessible_names(client, user_factory):
+    import re
+
+    from core.models import Role, RoleAssignment
+
+    user = user_factory(role=Role.CONTRACT_MANAGER)
+    RoleAssignment.objects.create(user=user, role=Role.GOVERNANCE_MANAGER, unit=None)
+    client.force_login(user)
+    routes = ("management:contract-list", "management:risk-list", "management:task-list")
+    for route in routes:
+        response = client.get(reverse(route))
+        assert response.status_code == 200
+        html = response.content.decode()
+        tables = re.findall(r"<table\b[^>]*>", html)
+        assert tables, f"no <table> found on {route}"
+        for tag in tables:
+            assert "aria-label" in tag, f"{route}: table missing an accessible name: {tag}"

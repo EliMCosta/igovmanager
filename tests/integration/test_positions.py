@@ -113,7 +113,9 @@ def test_position_assignment_is_read_only(client, unit, career, user_factory):
     _seat(unit, career, [Role.EDITOR], occupant=user)
     assignment = RoleAssignment.objects.get(user=user, source=AssignmentSource.POSITION)
     client.force_login(user_factory(role=Role.ADMIN))
-    assert client.get(reverse("management:role-assignment-edit", args=[assignment.pk])).status_code == 403
+    response = client.get(reverse("management:role-assignment-edit", args=[assignment.pk]))
+    assert response.status_code == 403
+    assert "Papéis concedidos por um posto devem ser alterados no posto." in response.content.decode()
     assert client.post(reverse("management:role-assignment-delete", args=[assignment.pk])).status_code == 403
     assert client.delete(f"/api/v1/settings/assignments/{assignment.pk}/").status_code == 403
 
