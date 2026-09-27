@@ -661,6 +661,27 @@ def reassign_measurement(
     return measurement
 
 
+def _review_measurement_conflicts(review, reference_month, measurements) -> list[str]:
+    """Month-mismatch and cross-review reuse checks shared by submission and form validation."""
+    errors = []
+    if any(
+        item.period_end.year != reference_month.year or item.period_end.month != reference_month.month
+        for item in measurements
+    ):
+        errors.append(
+            gettext("Measurements shall be terminated in the reference month of the contractual review.")
+        )
+    if (
+        ContractPerformanceReview.objects.exclude(pk=review.pk)
+        .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
+        .exists()
+    ):
+        errors.append(
+            gettext("A measurement is already linked to another contractual review submitted or approved.")
+        )
+    return errors
+
+
 def _contract_review_totals(review):
     measurements = list(
         review.measurements.select_for_update(of=("self",))
@@ -671,22 +692,9 @@ def _contract_review_totals(review):
         raise ValidationError(gettext("All connected measurements shall be approved."))
     if any(item.indicator.contract_id != review.contract_id for item in measurements):
         raise ValidationError(gettext("All measurements shall belong to indicators of this contract."))
-    if any(
-        item.period_end.year != review.reference_month.year
-        or item.period_end.month != review.reference_month.month
-        for item in measurements
-    ):
-        raise ValidationError(
-            gettext("Measurements shall be terminated in the reference month of the contractual review.")
-        )
-    if (
-        ContractPerformanceReview.objects.exclude(pk=review.pk)
-        .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
-        .exists()
-    ):
-        raise ValidationError(
-            gettext("A measurement is already linked to another contractual review submitted or approved.")
-        )
+    conflicts = _review_measurement_conflicts(review, review.reference_month, measurements)
+    if conflicts:
+        raise ValidationError(conflicts[0])
     deduction = sum((item.deduction_amount for item in measurements), start=0)
     if deduction > review.gross_amount:
         raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
@@ -727,29 +735,8 @@ def indicators_missing_review_measurement(contract, reference_month):
 
 
 def review_measurement_errors(review, reference_month, measurements) -> list[str]:
-    """Form-time mirror of the month/reuse checks in ``_contract_review_totals``.
-
-    # ponytail: duplicates two conditions instead of refactoring the tracked
-    # service function (which would force a process-reference re-record);
-    # consolidate if the two drift out of sync.
-    """
-    errors = []
-    if any(
-        item.period_end.year != reference_month.year or item.period_end.month != reference_month.month
-        for item in measurements
-    ):
-        errors.append(
-            gettext("Measurements shall be terminated in the reference month of the contractual review.")
-        )
-    if (
-        ContractPerformanceReview.objects.exclude(pk=review.pk)
-        .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
-        .exists()
-    ):
-        errors.append(
-            gettext("A measurement is already linked to another contractual review submitted or approved.")
-        )
-    return errors
+    """Form-time mirror of the month/reuse checks enforced at submission."""
+    return _review_measurement_conflicts(review, reference_month, measurements)
 
 
 @transaction.atomic
