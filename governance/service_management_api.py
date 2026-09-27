@@ -208,10 +208,15 @@ def serializer_for(model):
     meta = {"model": model, "fields": "__all__", "read_only_fields": read_only}
     if model in {m.ServiceObservation, m.CapacityObservation, m.ConfigurationObservation}:
         meta["validators"] = []  # The ingestion service reconciles duplicate source events.
+    fields = (
+        {"measurement_pending": serializers.BooleanField(read_only=True)}
+        if model is m.ServiceObservation
+        else {}
+    )
     return type(
         f"{model.__name__}Serializer",
         (ManagementSerializer,),
-        {"Meta": type("Meta", (), meta)},
+        {"Meta": type("Meta", (), meta), **fields},
     )
 
 

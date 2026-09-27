@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "verified_against": "e9c91e6",
+  "version": "1.1.1",
+  "verified_against": "070f6c1 with review fixes dated 2026-09-27",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -5840,7 +5840,7 @@
           "name": "Record service observation",
           "actor": "Recorder or integration",
           "tasks": [
-            "Ingest an observation within the approved agreement validity. Complete observations create draft indicator measurements; breaches create service improvements."
+            "Ingest observations within the approved agreement validity. Comparable, disjoint complete intervals in the same date period share a duration-weighted draft indicator measurement. Preserve conflicting observations for reconciliation without overwriting manual or reviewed measurements; breaches create service improvements."
           ]
         },
         {
@@ -5858,7 +5858,7 @@
           "name": "Review coverage and outcomes",
           "actor": "Service manager",
           "tasks": [
-            "Inspect agreement coverage and service outcome summaries, including absent observations."
+            "Inspect agreement coverage and service outcome summaries, including absent observations. Determine completeness from exact covered duration, independently of the displayed percentage."
           ]
         },
         {
@@ -5961,7 +5961,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ],
       "destinations": [
         {
@@ -6032,7 +6034,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6056,7 +6060,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6067,7 +6073,7 @@
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Ingest an observation within the approved agreement validity. Complete observations create draft indicator measurements; breaches create service improvements.",
+      "description": "Ingest observations within the approved agreement validity. Comparable, disjoint complete intervals in the same date period share a duration-weighted draft indicator measurement. Preserve conflicting observations for reconciliation without overwriting manual or reviewed measurements; breaches create service improvements.",
       "purpose": "Record service observation",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
@@ -6080,18 +6086,20 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
       "key": "service-levels-observe-1",
       "code": "GOVTIC-3.2.2.2.1",
-      "name": "Ingest an observation within the approved agreement validity. Complete observations create draft indicator measurements; breaches create service improvements.",
+      "name": "Aggregate compatible observations and preserve source evidence",
       "level": "TASK",
       "level_label": "Task",
       "parent": "service-levels-observe",
       "operational_category": "OPERATION",
-      "description": "Ingest an observation within the approved agreement validity. Complete observations create draft indicator measurements; breaches create service improvements.",
+      "description": "Ingest observations within the approved agreement validity. Comparable, disjoint complete intervals in the same date period share a duration-weighted draft indicator measurement. Preserve conflicting observations for reconciliation without overwriting manual or reviewed measurements; breaches create service improvements.",
       "purpose": "Record service observation",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
@@ -6104,7 +6112,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6128,7 +6138,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6152,7 +6164,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6163,7 +6177,7 @@
       "level_label": "Activity",
       "parent": "service-levels",
       "operational_category": "OPERATION",
-      "description": "Inspect agreement coverage and service outcome summaries, including absent observations.",
+      "description": "Inspect agreement coverage and service outcome summaries, including absent observations. Determine completeness from exact covered duration, independently of the displayed percentage.",
       "purpose": "Review coverage and outcomes",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
@@ -6176,18 +6190,20 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
       "key": "service-levels-inspect-1",
       "code": "GOVTIC-3.2.2.4.1",
-      "name": "Inspect agreement coverage and service outcome summaries, including absent observations.",
+      "name": "Review exact evidence coverage and service outcomes",
       "level": "TASK",
       "level_label": "Task",
       "parent": "service-levels-inspect",
       "operational_category": "OPERATION",
-      "description": "Inspect agreement coverage and service outcome summaries, including absent observations.",
+      "description": "Inspect agreement coverage and service outcome summaries, including absent observations. Determine completeness from exact covered duration, independently of the displayed percentage.",
       "purpose": "Review coverage and outcomes",
       "inputs": "Service agreement, period, observation and execution evidence.",
       "outputs": "Service evidence available for review",
@@ -6200,7 +6216,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6224,7 +6242,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -6248,7 +6268,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ]
     },
     {
@@ -16193,7 +16215,7 @@
           "name": "Generate and access export",
           "actor": "Worker",
           "tasks": [
-            "Generate the requested artifact; downloads are authorized and recorded with the configured expiry."
+            "Generate the requested artifact with its exported records and unit scope. Recheck current read and export permissions at download, retaining explicit global audit authority; record downloads and enforce expiry."
           ]
         },
         {
@@ -16263,7 +16285,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ],
       "destinations": [
         {
@@ -16332,7 +16355,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16352,7 +16376,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16372,7 +16397,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16392,7 +16418,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16412,7 +16439,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16432,7 +16460,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16452,7 +16481,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16472,7 +16502,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16492,7 +16523,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16512,7 +16544,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -16523,7 +16556,7 @@
       "level_label": "Activity",
       "parent": "imports-exports",
       "operational_category": "OPERATION",
-      "description": "Generate the requested artifact; downloads are authorized and recorded with the configured expiry.",
+      "description": "Generate the requested artifact with its exported records and unit scope. Recheck current read and export permissions at download, retaining explicit global audit authority; record downloads and enforce expiry.",
       "purpose": "Generate and access export",
       "inputs": "Source file and import profile, or export scope and format.",
       "outputs": "Applied import or downloadable export",
@@ -16532,18 +16565,19 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
       "key": "imports-exports-render-1",
       "code": "GOVTIC-7.3.1.6.1",
-      "name": "Generate the requested artifact; downloads are authorized and recorded with the configured expiry.",
+      "name": "Generate exports and recheck access before download",
       "level": "TASK",
       "level_label": "Task",
       "parent": "imports-exports-render",
       "operational_category": "OPERATION",
-      "description": "Generate the requested artifact; downloads are authorized and recorded with the configured expiry.",
+      "description": "Generate the requested artifact with its exported records and unit scope. Recheck current read and export permissions at download, retaining explicit global audit authority; record downloads and enforce expiry.",
       "purpose": "Generate and access export",
       "inputs": "Source file and import profile, or export scope and format.",
       "outputs": "Applied import or downloadable export",
@@ -16552,7 +16586,8 @@
       "sources": [
         "governance/services/imports.py",
         "governance/services/exports.py",
-        "compliance/services/catalog.py"
+        "compliance/services/catalog.py",
+        "governance/management_views/operations.py#export_download"
       ]
     },
     {
@@ -18820,7 +18855,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ],
       "name": "Confirm approved agreement",
       "purpose": "Confirm approved agreement",
@@ -18844,7 +18881,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ],
       "name": "Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.",
       "description": "Use a current approved agreement, or obtain approval from an authorized actor different from its owner before ingesting observations.",
@@ -18868,7 +18907,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ],
       "name": "Obtain approved measurements",
       "purpose": "Obtain approved measurements",
@@ -18892,7 +18933,9 @@
         "governance/services/service_outcomes.py#agreement_coverage",
         "governance/services/service_management.py#approve_record",
         "governance/services/service_management.py#queue_execution_evidence",
-        "governance/services/oversight.py#approve_measurement"
+        "governance/services/oversight.py#approve_measurement",
+        "governance/services/service_management.py#_observation_measurement_values",
+        "governance/services/service_management.py#_project_observation"
       ],
       "name": "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review.",
       "description": "Submit contract-linked indicator measurements for independent approval before preparing the monthly contract review.",

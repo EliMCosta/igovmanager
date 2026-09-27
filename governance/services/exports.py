@@ -12,7 +12,12 @@ from weasyprint import HTML
 
 from core.localization import format_date, format_money
 from core.models import CapabilityCode
-from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    authorized_queryset,
+    has_action_capability,
+)
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
@@ -64,9 +69,26 @@ def export_contract_queryset(user, *, unit_id="", parameters=None):
     return queryset, readable - queryset.count()
 
 
-def _contract_rows(user, *, unit_id="", parameters=None):
-    queryset, _ = export_contract_queryset(user, unit_id=unit_id, parameters=parameters)
-    for contract in queryset:
+def can_download_export(export, user):
+    """Authorize both the stored rows' original units and their current records."""
+    if has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
+        return True
+    grants = CapabilityGrants(user)
+    snapshot = export.parameters.get("exported_scope")
+    if snapshot is None:
+        # Legacy files have no row manifest; only global access can cover their contents.
+        return grants.allows(CapabilityCode.CONTRACTS_MANAGE, "export", global_only=True)
+    allowed_units = grants.units(CapabilityCode.CONTRACTS_MANAGE, "export")
+    if allowed_units is not None and not set(snapshot["unit_ids"]) <= allowed_units:
+        return False
+    contract_ids = set(snapshot["contract_ids"])
+    return Contract.objects.filter(pk__in=contract_ids).filter(
+        grants.scope_q(CapabilityCode.CONTRACTS_MANAGE, "export")
+    ).count() == len(contract_ids)
+
+
+def _contract_rows(contracts):
+    for contract in contracts:
         managers = [
             item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"
         ]
@@ -138,17 +160,16 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
     try:
-        _, excluded = export_contract_queryset(
+        queryset, excluded = export_contract_queryset(
             export.requested_by, unit_id=export.parameters.get("unit_id", ""), parameters=export.parameters
         )
         export.parameters["excluded_count"] = excluded
-        rows = list(
-            _contract_rows(
-                export.requested_by,
-                unit_id=export.parameters.get("unit_id", ""),
-                parameters=export.parameters,
-            )
-        )
+        contracts = list(queryset)
+        export.parameters["exported_scope"] = {
+            "contract_ids": [str(contract.pk) for contract in contracts],
+            "unit_ids": sorted({str(contract.unit_id or "") for contract in contracts}),
+        }
+        rows = list(_contract_rows(contracts))
         stamp = timezone.localdate().isoformat()
         if export.format == ExportFormat.CSV:
             content = _csv(rows)

@@ -298,10 +298,20 @@ class ServiceObservation(ManagedRecord):
     )
     response_minutes = models.PositiveIntegerField(_("Response (minutes)"), null=True, blank=True)
     resolution_minutes = models.PositiveIntegerField(_("Resolution (minutes)"), null=True, blank=True)
-    measurement = models.OneToOneField(
-        "governance.IndicatorMeasurement", on_delete=models.PROTECT, null=True, blank=True, editable=False
+    measurement = models.ForeignKey(
+        "governance.IndicatorMeasurement",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="service_observations",
+        related_query_name="serviceobservation",
     )
     digest = models.CharField(max_length=64, editable=False)
+
+    @property
+    def measurement_pending(self):
+        return self.quality == "COMPLETE" and self.measurement_id is None
 
     class Meta(ManagedRecord.Meta):
         constraints = [

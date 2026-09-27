@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -7,7 +9,7 @@ from django.db import transaction
 from django.db.models import (
     Q,
 )
-from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.text import format_lazy
@@ -21,6 +23,7 @@ from core.models import (
 from core.navigation import navigation_read_required
 from core.permissions import action_capability_candidates, has_action_capability
 from core.spreadsheets import CsvEcho, safe_csv_writer
+from core.unit_scope import apply_analysis_scope
 from governance.forms import (
     TopologyEdgeForm,
     TopologyNodeScopeForm,
@@ -50,6 +53,11 @@ def topology(request: HttpRequest) -> HttpResponse:
     nodes = scoped_topology_nodes(request.user, TopologyNode.objects.select_related("unit"))
     query = request.GET.get("q", "").strip()
     root_id = request.GET.get("root")
+    if root_id:
+        try:
+            root_id = UUID(root_id)
+        except ValueError:
+            raise Http404 from None
     try:
         depth = min(max(int(request.GET.get("depth", 2)), 1), 6)
     except (TypeError, ValueError):
@@ -219,6 +227,7 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
     nodes = scoped_topology_nodes(
         request.user, roles=action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, "export")
     )
+    nodes = apply_analysis_scope(nodes, getattr(request, "analysis_scope", None))
     consumers = nodes.filter(kind__in=[NodeKind.IT_PROCESS, NodeKind.BUSINESS_SERVICE])
     dependencies = nodes.filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
     if query := request.GET.get("consumer", "").strip():

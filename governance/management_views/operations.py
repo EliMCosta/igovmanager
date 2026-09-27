@@ -382,6 +382,8 @@ def export_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 def export_download(request: HttpRequest, pk) -> HttpResponse:
+    from governance.services.exports import can_download_export
+
     if not _can_export_contracts(request.user):
         raise PermissionDenied
     export = get_object_or_404(ExportRequest, pk=pk)
@@ -393,6 +395,8 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
         raise Http404
     if export.expires_at and export.expires_at < timezone.now():
         return HttpResponse(gettext("Export expired."), status=410)
+    if not can_download_export(export, request.user):
+        raise PermissionDenied
     export.downloaded_at = timezone.now()
     export.save(update_fields=["downloaded_at", "updated_at"])
     response = HttpResponse(bytes(export.content), content_type=export.content_type)

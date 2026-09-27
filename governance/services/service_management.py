@@ -3,7 +3,8 @@
 import hashlib
 import json
 import statistics
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -394,16 +395,78 @@ def verify_record(*, actor, record, notes, effective=True):
     return record
 
 
+def _observation_measurement_values(observations):
+    """Weight comparable, disjoint intervals by duration, retaining their evidence."""
+    ordered = sorted(observations, key=lambda item: item.period_start)
+    durations = [(item.period_end - item.period_start) // timedelta(microseconds=1) for item in ordered]
+    actual = sum(
+        item.availability * duration for item, duration in zip(ordered, durations, strict=False)
+    ) / sum(durations)
+    if len(ordered) == 1:
+        source = f"{ordered[0].source}:{ordered[0].external_id}"[:180]
+        notes = ordered[0].evidence
+    else:
+        source = f"service-agreement:{ordered[0].agreement_id}"
+        notes = "\n\n".join(
+            f"{item.source}:{item.external_id} [{item.period_start.astimezone(UTC).isoformat()} / "
+            f"{item.period_end.astimezone(UTC).isoformat()}]\n{item.method}\n{item.evidence}"
+            for item in ordered
+        )
+    return actual.quantize(Decimal("0.0001")), source, notes
+
+
+def _project_observation(record, actor):
+    from governance.models import IndicatorMeasurement, PerformanceIndicator
+
+    # Different agreement revisions may share the same indicator and date period.
+    PerformanceIndicator.objects.select_for_update().get(pk=record.agreement.indicator_id)
+    period = {
+        "indicator_id": record.agreement.indicator_id,
+        "period_start": timezone.localdate(record.period_start),
+        "period_end": timezone.localdate(record.period_end),
+    }
+    measurement = IndicatorMeasurement.objects.select_for_update().filter(**period).first()
+    observations = []
+    if measurement:
+        observations = list(measurement.service_observations.all())
+        if (
+            measurement.state != "DRAFT"
+            or measurement.source_monitoring_period_id
+            or not observations
+            or any(
+                item.agreement_id != record.agreement_id
+                or item.source != record.source
+                or item.method != record.method
+                or (item.period_start < record.period_end and record.period_start < item.period_end)
+                for item in observations
+            )
+            or _observation_measurement_values(observations)
+            != (measurement.actual_value, measurement.source_reference, measurement.notes)
+        ):
+            # Keep the source event for reconciliation, without changing reviewed or manual evidence.
+            return
+    else:
+        measurement = IndicatorMeasurement(**period, measured_by=actor)
+    measurement.actual_value, measurement.source_reference, measurement.notes = (
+        _observation_measurement_values([*observations, record])
+    )
+    measurement.full_clean()
+    measurement.save()
+    record.measurement = measurement
+    record.save(update_fields=["measurement", "updated_at"])
+
+
 @transaction.atomic
 def ingest_observation(*, actor, values):
-    from governance.models import IndicatorMeasurement
-
     agreement = ServiceAgreement.objects.select_for_update().get(pk=values["agreement"].pk)
     record = ServiceObservation(**values)
     require(actor, record, "create")
     if not agreement.approved_at:
         raise ValidationError(_("Measurements require an approved agreement."))
-    if record.period_start.date() < agreement.valid_from or record.period_end.date() > agreement.valid_until:
+    if (
+        timezone.localdate(record.period_start) < agreement.valid_from
+        or timezone.localdate(record.period_end) > agreement.valid_until
+    ):
         raise ValidationError(_("The measurement period is outside the agreement validity."))
     record.digest = digest({k: getattr(v, "pk", v) for k, v in values.items()})
     prior = ServiceObservation.objects.filter(
@@ -415,19 +478,7 @@ def ingest_observation(*, actor, values):
         return prior
     record.save()
     if record.quality == "COMPLETE":
-        measurement = IndicatorMeasurement(
-            indicator=agreement.indicator,
-            period_start=record.period_start.date(),
-            period_end=record.period_end.date(),
-            actual_value=record.availability,
-            source_reference=f"{record.source}:{record.external_id}"[:180],
-            notes=record.evidence,
-            measured_by=actor,
-        )
-        measurement.full_clean()
-        measurement.save()
-        record.measurement = measurement
-        record.save()
+        _project_observation(record, actor)
     breach = (
         (record.availability is not None and record.availability < agreement.availability_target)
         or (record.response_minutes is not None and record.response_minutes > agreement.response_minutes)
@@ -448,7 +499,16 @@ def ingest_observation(*, actor, values):
                 "expected_result": _("Restore the agreed service level and verify effectiveness."),
             },
         )
-    record_transition(record, actor, "RECEIVE", metadata={"source": record.source, "digest": record.digest})
+    record_transition(
+        record,
+        actor,
+        "RECEIVE",
+        metadata={
+            "source": record.source,
+            "digest": record.digest,
+            "measurement_pending": record.measurement_pending,
+        },
+    )
     return record
 
 
@@ -756,7 +816,7 @@ def prepare_contract_review(*, actor, agreement, reference_month, gross_amount, 
         indicator__contract_id=agreement.contract_id,
         period_end__year=reference_month.year,
         period_end__month=reference_month.month,
-    )
+    ).distinct()
     if not measurements.exists():
         raise ValidationError(
             _("Approve contract-linked service measurements before preparing the contractual review.")

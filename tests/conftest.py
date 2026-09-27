@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 
 from core.models import OrganizationUnit, Role, RoleAssignment
 
-pytest_plugins = ["tests.support.planning_workspace"]
+pytest_plugins = ["tests.support.planning_workspace", "tests.support.unit_scope"]
 
 
 @pytest.fixture

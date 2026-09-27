@@ -64,7 +64,7 @@
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:serviceTask id="Activity_render" name="Generate and access export">
-      <bpmn:documentation>Generate the requested artifact; downloads are authorized and recorded with the configured expiry.</bpmn:documentation>
+      <bpmn:documentation>Generate the requested artifact with its exported records and unit scope. Recheck current read and export permissions at download, retaining explicit global audit authority; record downloads and enforce expiry.</bpmn:documentation>
       <bpmn:incoming>Flow_10</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:serviceTask>

@@ -7,10 +7,8 @@ import pytest
 from django.urls import reverse
 
 from core.models import Role, UserIdentity
-from tests.security import test_unit_scope
 from tests.support.paths import REPO_ROOT
-
-scope_tree = test_unit_scope.scope_tree
+from tests.support.unit_scope import indicator_at, services_for_tree
 
 
 @pytest.mark.browser
@@ -21,9 +19,9 @@ def test_analysis_scope_browsers(client, user_factory, scope_tree, live_server):
     from core.models import RoleAssignment
 
     RoleAssignment.objects.create(user=actor, role=Role.SERVICE_ARCHITECT)
-    services = test_unit_scope.services_for_tree(scope_tree)
-    test_unit_scope.indicator_at(None, actor)
-    test_unit_scope.indicator_at(scope_tree["tic"], actor)
+    services = services_for_tree(scope_tree)
+    indicator_at(None, actor)
+    indicator_at(scope_tree["tic"], actor)
     scope_tree["tic"].name = "Tecnologia da Informação, Comunicação, Inovação e Transformação Digital"
     scope_tree["tic"].save(update_fields=["name"])
     UserIdentity.objects.filter(user=actor).update(preferred_language="")

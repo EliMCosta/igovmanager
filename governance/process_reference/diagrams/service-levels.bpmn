@@ -51,7 +51,7 @@
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_observe" name="Record service observation">
-      <bpmn:documentation>Ingest an observation within the approved agreement validity. Complete observations create draft indicator measurements; breaches create service improvements.</bpmn:documentation>
+      <bpmn:documentation>Ingest observations within the approved agreement validity. Comparable, disjoint complete intervals in the same date period share a duration-weighted draft indicator measurement. Preserve conflicting observations for reconciliation without overwriting manual or reviewed measurements; breaches create service improvements.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>
@@ -61,7 +61,7 @@
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:userTask id="Activity_inspect" name="Review coverage and outcomes">
-      <bpmn:documentation>Inspect agreement coverage and service outcome summaries, including absent observations.</bpmn:documentation>
+      <bpmn:documentation>Inspect agreement coverage and service outcome summaries, including absent observations. Determine completeness from exact covered duration, independently of the displayed percentage.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:userTask>

@@ -55,6 +55,7 @@ PARTITION_ROUTES = {
     "planning-tactical-list": "governance.planningcycle",
     "supplier-list": "governance.supplier",
     "publication-list": "governance.publication",
+    "release-versions": "governance.itemversion",
 }
 _current_request = ContextVar("analysis_request", default=None)
 _scope_override = ContextVar("analysis_scope_override", default=None)
@@ -225,6 +226,14 @@ def personal_task_tab(parameters):
     return tab if tab in {"mine", "following", "managed", "pools", "operation"} else "mine"
 
 
+def partition_key(match):
+    if match is None:
+        return ""
+    if match.url_name == "release-workspace" and match.kwargs.get("kind") == "versions":
+        return "release-versions"
+    return match.url_name
+
+
 def page_policy(request, match) -> str:
     if request.path.startswith("/api/"):
         actions = getattr(match.func, "actions", {})
@@ -257,6 +266,7 @@ def page_policy(request, match) -> str:
         "topology",
         "planning-list",
         "organization",
+        "release-workspace",
     }:
         return "collection"
     return "object"
@@ -328,38 +338,9 @@ def bind_management_unit_scope(request) -> None:
     request.analysis_canonicalize = not api and not explicit and request.analysis_policy == "collection"
 
 
-def compatible_scope_filter(request, path, key, values, scope):
-    """Retain dependent IDs only when authorized and still inside the new scope."""
-    from core.permissions import authorized_queryset
-
-    try:
-        ids = {str(UUID(value)) for value in values if value}
-    except (ValueError, TypeError, AttributeError):
-        return False
-    if not ids:
-        return True
-    if key == "unit":
-        queryset = available_management_units(request.user).filter(pk__in=ids)
-        if scope.unit_ids is not None:
-            queryset = queryset.filter(pk__in=scope.unit_ids)
-    else:
-        if key == "program" and "/compliance/" in path:
-            from compliance.permissions import authorized_programs
-
-            queryset = authorized_programs(request.user)
-        elif key == "contract":
-            from governance.models import Contract
-
-            queryset = authorized_queryset(Contract.objects.all(), request.user)
-        else:
-            from work.ppm_services import visible
-
-            queryset = visible(request.user, key)
-        queryset = queryset.filter(pk__in=ids).filter(scope.query())
-    return queryset.distinct().count() == len(ids)
-
-
 def scope_url(request, url, *, scope=None, reset=False):
+    from .navigation import compatible_scope_filter
+
     if not request or not url:
         return url
     scope = scope or getattr(request, "analysis_scope", None)
@@ -389,7 +370,7 @@ def scope_url(request, url, *, scope=None, reset=False):
     for key, value in scope.parameters().items():
         if key == "scope_content" and parts.path and parts.path != request.path:
             try:
-                target_name = resolve(parts.path).url_name
+                target_name = partition_key(resolve(parts.path))
             except Resolver404:
                 target_name = ""
             if target_name not in PARTITION_ROUTES:
@@ -467,10 +448,11 @@ def analysis_context(request, assignment_rows=None):
     if scope is None:
         return {}
     match = getattr(request, "resolver_match", None)
-    label = PARTITION_ROUTES.get(match.url_name if match else "")
+    key = partition_key(match)
+    label = PARTITION_ROUTES.get(key)
     collection = getattr(request, "analysis_collections", {}).get(label)
     tabs = []
-    if match and match.url_name in PARTITION_ROUTES and request.analysis_policy == "collection":
+    if key in PARTITION_ROUTES and request.analysis_policy == "collection":
         queryset, field, kind = collection if collection else (None, None, "unit")
         for content, title in (
             ("local", gettext("In this scope")),

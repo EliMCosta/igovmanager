@@ -159,14 +159,14 @@ def agreement_coverage(actor, period_start, period_end):
             item for item in by_agreement[agreement.pk] if item.period_start < end and item.period_end > start
         ]
         complete = [item for item in observations if item.quality == "COMPLETE"]
-        covered_seconds = 0
+        covered = timedelta()
         covered_until = start
         for observation in complete:
             left, right = max(start, observation.period_start), min(end, observation.period_end)
             if right > max(left, covered_until):
-                covered_seconds += (right - max(left, covered_until)).total_seconds()
+                covered += right - max(left, covered_until)
                 covered_until = right
-        coverage_percent = ratio(covered_seconds, (end - start).total_seconds())
+        coverage_percent = ratio(covered.total_seconds(), (end - start).total_seconds())
         gaps = []
         if (
             agreement.supplier_availability is not None
@@ -190,7 +190,7 @@ def agreement_coverage(actor, period_start, period_end):
                 "period_start": period_start,
                 "period_end": period_end,
                 "quality": "COMPLETE"
-                if coverage_percent == 100
+                if covered == end - start and end > start
                 else "INCOMPLETE"
                 if observations
                 else "NO_DATA",

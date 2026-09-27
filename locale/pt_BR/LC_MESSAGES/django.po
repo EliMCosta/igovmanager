@@ -33046,3 +33046,7 @@ msgstr "Registros autorizados antes dos filtros da página"
 
 msgid "Apply opens a new tab, preserving any form changes in this tab."
 msgstr "Aplicar abre uma nova aba, preservando as alterações do formulário nesta aba."
+
+#: governance/service_management_views.py
+msgid "This observation requires reconciliation with the existing indicator measurement."
+msgstr "Esta observação requer conciliação com a medição existente do indicador."

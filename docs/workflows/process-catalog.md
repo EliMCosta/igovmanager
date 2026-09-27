@@ -1,6 +1,6 @@
 # Implemented process coverage
 
-The application catalog is maintained in `governance/process_reference/catalog.json`; BPMN artifacts are in its `diagrams/` directory. Catalog version 1.1.0 was compared with implementation checkout `e9c91e6`. Its diagrams describe the implemented workflows, including approval gates, responsible actors and conditional paths.
+The application catalog is maintained in `governance/process_reference/catalog.json`; BPMN artifacts are in its `diagrams/` directory. Catalog version 1.1.1 includes the 2026-09-27 review fixes against checkout `070f6c1`; per-process implementation attestations are recorded in `reviewed_sources.json`. Its diagrams describe the implemented workflows, including approval gates, responsible actors and conditional paths.
 
 Browse [Platform workflows](/manage/portfolio/processes/reference/) from Processes. There are 51 processes across seven categories, 565 classification entries and eight detailed activity diagrams. Each process has a BPMN 2.0 model, responsibilities, exception paths, measurement guidance and a five-level GovTIC classification inspired by APQC. Official PCF identifiers are intentionally unmapped.
 
@@ -73,6 +73,12 @@ Permission checks, form validation, source-task reconciliation, notifications, s
 The artifact contract checks all process and detailed activity diagrams against catalog node types, responsibilities, instructions, branches and call targets, and checks classification text against the same instructions. Source fingerprints are review triggers, not proof of behavioral equivalence: indirect dependencies and new workflows still need human review and relevant behavioral tests.
 
 The diagrams are workflow overviews, not exhaustive state-machine specifications. Supporting operations such as cancellation, reassignment, retirement and periodic scheduling may be described in the rules rather than expanded into every diagram. External decisions and external execution remain with their respective authorities.
+
+## Alignment changes in 1.1.1
+
+- Service observations retain source evidence while compatible intervals contribute to a duration-weighted draft; reviewed or conflicting measurements require reconciliation. Coverage completeness uses exact durations.
+- Contract export downloads recheck current access to the exported records and their original units.
+- Organizational analysis filters were compared with the existing governance, contract, access and job workflows before refreshing their review attestations.
 
 ## Alignment changes in 1.1.0
 

@@ -52,6 +52,13 @@ MODEL_CAPABILITIES = {
 }
 
 
+def authorized(actor, model):
+    from core.unit_scope import authorization_only
+
+    with authorization_only(actor):
+        return scoped(actor, model)
+
+
 def scoped(actor, model):
     from django.contrib.auth import get_user_model
 
@@ -79,7 +86,7 @@ def scoped(actor, model):
     if model is Release:
         visible = services.visible(actor, model, services.RELEASE_CAP)
         return visible.exclude(
-            items__version__in=ItemVersion.objects.exclude(pk__in=services.visible_versions(actor))
+            items__version__in=ItemVersion.objects.exclude(pk__in=authorized(actor, ItemVersion))
         )
     if model is ReleaseItem:
         return model.objects.filter(release__in=scoped(actor, Release))
@@ -89,7 +96,7 @@ def scoped(actor, model):
         return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
     if model is VersionDependency:
         return model.objects.filter(
-            source__in=scoped(actor, ItemVersion), accepted_version__in=scoped(actor, ItemVersion)
+            source__in=scoped(actor, ItemVersion), accepted_version__in=authorized(actor, ItemVersion)
         )
     if model is VersionProject:
         return model.objects.filter(
@@ -102,8 +109,8 @@ def scoped(actor, model):
     if model is DeploymentState:
         return (
             model.objects.filter(target_environment__in=scoped(actor, DeploymentTarget))
-            .filter(Q(installed__isnull=True) | Q(installed__in=scoped(actor, ItemVersion)))
-            .filter(Q(available__isnull=True) | Q(available__in=scoped(actor, ItemVersion)))
+            .filter(Q(installed__isnull=True) | Q(installed__in=authorized(actor, ItemVersion)))
+            .filter(Q(available__isnull=True) | Q(available__in=authorized(actor, ItemVersion)))
         )
     if model is ReleaseExecution:
         return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
@@ -143,7 +150,7 @@ class ScopedSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
             relation = getattr(field, "child_relation", field)
             if getattr(relation, "queryset", None) is not None:
                 relation.queryset = (
-                    scoped(request.user, relation.queryset.model)
+                    authorized(request.user, relation.queryset.model)
                     if request and request.user.is_authenticated
                     else relation.queryset.none()
                 )
@@ -158,7 +165,7 @@ class ScopedSerializer(SemVerSerializerMixin, serializers.ModelSerializer):
             if not field.is_relation or field.name not in data:
                 continue
             related = getattr(instance, field.name)
-            permitted = scoped(request.user, field.related_model)
+            permitted = authorized(request.user, field.related_model)
             if field.many_to_many:
                 data[field.name] = [
                     str(pk)

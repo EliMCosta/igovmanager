@@ -279,6 +279,14 @@ def detail(request, kind, pk):
         "governance.contract": "contract-detail",
     }
     fields = []
+    if kind == "observations" and obj.measurement_pending:
+        fields.append(
+            (
+                _("Indicator measurement"),
+                _("This observation requires reconciliation with the existing indicator measurement."),
+                "",
+            )
+        )
     for field in model._meta.fields:
         if field.name in {"id", "source_key", "digest", "observation_digest"}:
             continue

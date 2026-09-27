@@ -12,7 +12,7 @@ from django.utils.translation import gettext
 
 from core.audit import json_value
 from core.models import AuditEvent, BackgroundJob
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import authorized_queryset, has_action_capability, scope_queryset
 from governance.models import Application, ConfigurationItem, Product, Service
 from governance.release_models import (
     TARGET_FIELDS,
@@ -93,7 +93,7 @@ def visible_versions(actor):
             if name == "guiding_document"
             else None
         )
-        targets = visible(actor, model, cap) if cap else scope_queryset(model.objects.all(), actor)
+        targets = authorized_queryset(model.objects.all(), actor, capability=cap)
         allowed |= Q(**{f"{name}__in": targets})
     return rows.filter(allowed)
 

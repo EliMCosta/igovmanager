@@ -60,7 +60,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.getByRole('button', { name: 'Adopt process', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Continuous monitoring', exact: true })).toBeVisible();
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
-      const processId = page.url().match(/processes\/([^/]+)\/$/)[1];
+      const processId = new URL(page.url()).pathname.match(/processes\/([^/]+)\/$/)[1];
       await page.locator('#monitoring').getByRole('link', { name: 'Add indicator', exact: true }).click();
       await expect(page.locator('[name=process]')).toHaveValue(processId);
       for (const [name, value] of Object.entries({ code: 'REF-QUEUE', name: 'Pending reviews', description: 'Pending reviews in the period register', calculation_method: 'Count unresolved reviews in the register', target_value: '0', warning_value: '1', weight: '1' })) {

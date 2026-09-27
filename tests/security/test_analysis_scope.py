@@ -5,10 +5,7 @@ from django.urls import reverse
 
 from core.models import Role
 from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
-from tests.security import test_unit_scope
-from tests.security.test_unit_scope import services_for_tree
-
-scope_tree = test_unit_scope.scope_tree
+from tests.support.unit_scope import indicator_at, services_for_tree
 
 pytestmark = pytest.mark.django_db
 
@@ -91,8 +88,6 @@ def test_api_scope_is_optional_and_does_not_filter_detail(client, user_factory, 
 
 
 def test_institutional_indicators_are_separate_and_authorized(client, user_factory, scope_tree):
-    from tests.security.test_unit_scope import indicator_at
-
     owner = user_factory(role=Role.GOVERNANCE_MANAGER)
     local = indicator_at(scope_tree["tic"], owner)
     shared = indicator_at(None, owner)
