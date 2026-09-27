@@ -19,9 +19,16 @@ from django.views.decorators.http import require_POST
 
 from compliance.models import (
     ComplianceFinding,
+    ControlAssessment,
     ProgramControl,
 )
-from compliance.permissions import can_edit_finding, scoped_findings, scoped_programs
+from compliance.permissions import (
+    can_edit_finding,
+    can_execute_assessment,
+    scoped_assessments,
+    scoped_findings,
+    scoped_programs,
+)
 from compliance.services.findings import set_finding_risks
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
@@ -343,6 +350,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         finding = get_object_or_404(scoped_findings(request.user), pk=finding_pk)
         if not can_edit_finding(request.user, finding):
             raise PermissionDenied
+    assessment = None
+    if risk is None and finding is None and request.GET.get("assessment"):
+        try:
+            assessment_pk = UUID(request.GET["assessment"])
+        except ValueError as exc:
+            raise Http404 from exc
+        assessment = get_object_or_404(scoped_assessments(request.user), pk=assessment_pk)
+        if not can_execute_assessment(request.user, assessment):
+            raise PermissionDenied
     if risk:
         _check_action_unit(
             request.user,
@@ -366,6 +382,15 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 ),
                 "unit": finding.program.unit_id,
             }
+        elif assessment:
+            control = assessment.program_control.control
+            initial = {
+                "title": gettext("Failure of control {value0}").format(value0=control.code),
+                "description": gettext(
+                    "Risk arising from a failed test on control {value0} — {value1}."
+                ).format(value0=control.code, value1=control.title),
+                "unit": assessment.campaign.program.unit_id,
+            }
     form = GovernanceRiskForm(request.POST or None, instance=risk, initial=initial)
     _limit_form_units(
         form,
@@ -377,6 +402,10 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
     _limit_risk_controls(form, request, risk)
     if finding and finding.program.unit_id:
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(pk=finding.program.unit_id)
+    if assessment and assessment.campaign.program.unit_id:
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
+            pk=assessment.campaign.program.unit_id
+        )
     if request.method == "POST" and form.is_valid():
         if risk is not None:
             # The bound ModelForm already applied cleaned_data onto ``risk``
@@ -418,10 +447,17 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     # Keep risk creation, its assessment and the origin link atomic.
                     locked_finding = ComplianceFinding.objects.select_for_update().get(pk=finding.pk)
                     set_finding_risks(locked_finding, request.user, [*locked_finding.risks.all(), item])
+                if assessment:
+                    # Keep risk creation and the evaluation link atomic.
+                    locked_assessment = ControlAssessment.objects.select_for_update().get(pk=assessment.pk)
+                    locked_assessment.risks.add(item)
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Saved risk and recorded assessment."))
+            if assessment:
+                messages.success(request, gettext("Risk linked to the evaluation."))
+                return redirect("compliance:assessment-execute", pk=assessment.pk)
             return redirect("management:risk-detail", pk=item.pk)
     return render(
         request,
@@ -434,10 +470,19 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     "Risk originated from the finding: {value0}. When saving, the link will be registered. Describe the risk scenario and evaluate probability, impact and response in this process."
                 ).format(value0=f"{finding.title}")
                 if finding
+                else gettext(
+                    "Risk originated from a failed test. When saving, it will be linked to the "
+                    "evaluation and you will return to it automatically."
+                )
+                if assessment
                 else gettext("Record the risk assessment and treatment.")
             ),
             "cancel_url": (
-                reverse("management:risk-detail", args=[risk.pk]) if risk else reverse("management:risk-list")
+                reverse("management:risk-detail", args=[risk.pk])
+                if risk
+                else reverse("compliance:assessment-execute", args=[assessment.pk])
+                if assessment
+                else reverse("management:risk-list")
             ),
         },
     )

@@ -302,6 +302,43 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
     ).exists()
 
 
+def test_inline_risk_creation_links_to_the_failed_assessment_and_unblocks_submission(
+    client, assessment_setup, unit
+):
+    from governance.models import GovernanceRisk
+    from tests.support.risk_governance import risk_payload
+
+    assessment, manager, _reviewer = assessment_setup
+    assessment.result = ConformityResult.NONCONFORMING
+    assessment.save()
+    for result in ["PASS", "FAIL"]:
+        run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+        run.result = result
+        run.save()
+    control_code = assessment.program_control.control.code
+
+    client.force_login(manager)
+    submit_url = reverse("compliance:assessment-submit", args=[assessment.pk])
+    assert client.post(submit_url).status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.DRAFT
+
+    create_url = f"{reverse('management:risk-create')}?assessment={assessment.pk}"
+    get_response = client.get(create_url)
+    assert get_response.status_code == 200
+    assert control_code in get_response.context["form"].initial["title"]
+
+    post_response = client.post(create_url, risk_payload(unit=unit.pk, owner=manager.pk))
+    assert post_response.status_code == 302
+    assert post_response.url.split("?")[0] == reverse("compliance:assessment-execute", args=[assessment.pk])
+    risk = GovernanceRisk.objects.get(code="R-WEB")
+    assert risk in assessment.risks.all()
+
+    assert client.post(submit_url).status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+
+
 def test_only_binary_test_results_are_accepted(client, assessment_setup):
     from compliance.forms import TestExecutionForm
 
