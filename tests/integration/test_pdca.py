@@ -122,6 +122,60 @@ def test_changed_baseline_cannot_use_old_approval(planning_case, catalog_factory
     )
 
 
+def test_authorization_reason_explains_each_cause_and_links_to_the_fix(planning_case):
+    manager, approver, cycle, _, _, revision, action = planning_case
+
+    # Cause 1: the action's own date window.
+    outside = action.planned_end + timedelta(days=1)
+    window_issue = pdca.authorization_reason(action, on_date=outside)
+    assert action.code in window_issue
+    assert window_issue.url == reverse(
+        "management:planning-content-edit", args=["action", revision.pk, action.pk]
+    )
+
+    # Cause 2: no valid urgent authorization (revision still in draft, none requested).
+    urgent_issue = pdca.authorization_reason(action)
+    assert "autorização urgente" in urgent_issue
+    assert urgent_issue.url == reverse("management:planning-pdca", args=[revision.pk])
+
+    # Authorized once the plan revision is approved and current: no reason left to explain.
+    approve(revision, manager, approver)
+    action.refresh_from_db()
+    assert pdca.authorization_reason(action) is None
+
+
+def test_authorization_reason_flags_a_plan_revision_that_is_not_approved_and_current(planning_case):
+    from governance.services.planning_workspace import cycle_url
+
+    manager, _, cycle, _, _, revision, action = planning_case
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    action = m.PlanningAction.objects.get(pk=action.pk)
+    revision.refresh_from_db()
+    stale_issue = pdca.authorization_reason(action)
+    assert "regulariz" in stale_issue.lower()
+    assert stale_issue.url == cycle_url(cycle, "plan", revision=revision, section="approvals")
+
+
+def test_require_actions_lists_the_specific_reason_per_action(planning_case):
+    manager, _, _, _, _, revision, action = planning_case
+    with pytest.raises(ValidationError) as excinfo:
+        pdca.require_actions(m.PlanningAction.objects.filter(pk=action.pk))
+    assert any(action.code in message for message in excinfo.value.messages)
+    assert any("autorização urgente" in message for message in excinfo.value.messages)
+
+
+def test_require_actions_flags_a_missing_link_when_no_action_exists(planning_case):
+    with pytest.raises(ValidationError, match="ação planejada"):
+        pdca.require_actions(m.PlanningAction.objects.none())
+
+
+def test_action_coverage_reports_the_specific_reason(planning_case):
+    _, _, _, _, _, _, action = planning_case
+    coverage = pdca.action_coverage(action)
+    assert coverage["authorized"] is False
+    assert action.code in coverage["reason"]
+
+
 def test_urgent_authorization_is_segregated_bounded_and_definition_specific(planning_case, catalog_factory):
     manager, approver, revision, action, baseline, _, _ = commitment_case(planning_case, catalog_factory)
     auth = pdca.request_authorization(
@@ -582,7 +636,7 @@ def test_expired_urgency_blocks_new_tasks_but_allows_existing_work(planning_case
     )
     transition_project(actor=manager, project=project, target_status=ProjectStatus.ACTIVE)
     for operation in ("start", "done"):
-        with pytest.raises(ValidationError, match="planejamento"):
+        with pytest.raises(ValidationError, match="autorização urgente"):
             transition_task(actor=manager, task=pending, action=operation)
     transition_task(actor=manager, task=running, action="start")
     transition_task(actor=manager, task=running, action="done")
@@ -882,7 +936,7 @@ def test_urgent_authorization_requires_new_decision_for_added_risk(planning_case
         planned_risk = action.plan_risks.get()
         planned_risk.linked_risk = risk
         planned_risk.save()
-    with pytest.raises(ValidationError, match="planejamento"):
+    with pytest.raises(ValidationError, match="autorização urgente"):
         pdca.require_risk(risk)
 
     authorization = authorize()
@@ -963,7 +1017,7 @@ def test_monitoring_deliberates_frozen_evidence_after_operational_changes(
         )
     if after_expiry:
         monkeypatch.setattr(timezone, "localdate", lambda: revision.end_date + timedelta(days=1))
-        with pytest.raises(ValidationError, match="planejamento"):
+        with pytest.raises(ValidationError, match="ação planejada"):
             pdca.require_indicator(commitment.indicator)
     submit_monitoring_period(period, manager, approver)
     period.refresh_from_db()

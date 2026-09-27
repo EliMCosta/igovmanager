@@ -146,15 +146,27 @@ def portfolio_issues(project, actor):
 
 
 def planning_issues(project):
-    """Why starting (or reopening) the project would fail the planning gate, if it would."""
+    """Why starting (or reopening) the project would fail the planning gate, if it would.
+
+    Each issue links to where it is fixed: a per-action reason from ``require_actions``
+    already carries its own link, and the generic "no linked action" message gets one
+    to this project's settings, where the link is created.
+    """
     if project.status not in {"PLANNED", "COMPLETED"} or project.legacy_unplanned or not project.pk:
         return []
+    from django.urls import reverse
+
+    from core.issues import Issue
     from governance.services import pdca
 
     try:
         pdca.require_project(project)
     except ValidationError as exc:
-        return exc.messages
+        settings_url = reverse("management:project-edit", args=[project.pk])
+        return [
+            error.message if isinstance(error.message, Issue) else Issue(str(error.message), url=settings_url)
+            for error in exc.error_list
+        ]
     return []
 
 

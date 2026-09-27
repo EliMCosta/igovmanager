@@ -696,36 +696,9 @@ def workspace(request, cycle):
     )
     issue_links = []
     for message in issues:
-        target = "approvals"
-        if any(
-            word in message
-            for word in (
-                gettext("need"),
-                gettext("goal"),
-                gettext("action"),
-                gettext("destination"),
-                gettext("IT tactical plan"),
-            )
-        ):
-            target = "actions"
-        if any(
-            word in message
-            for word in (
-                gettext("personnel"),
-                gettext("budget"),
-                gettext("risks"),
-                gettext("critical factors"),
-            )
-        ):
-            target = "resources"
-        if any(
-            word in message
-            for word in (gettext("IT strategic objective"), gettext("indicator"), gettext("alignment"))
-        ):
-            target = "strategy"
-        destination = (
-            url("preparation") if gettext("current institutional") in message else url("plan", target)
-        )
+        section = getattr(message, "section", None) or "approvals"
+        # "preparation"/"needs" are top-level tabs; the other sections live inside "plan".
+        destination = url(section) if section in {"preparation", "needs"} else url("plan", section)
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links

@@ -989,6 +989,51 @@ def _workflow_task_candidates(
             urgency=urgency,
             due_date=item.due_date if item.state == PlanningMonitoringState.OPEN else None,
         )
+
+    # Owners of monitored items (objectives, actions, personnel, indicators, budget, risks)
+    # get their own reminder near the period's end, separate from the cycle coordinator's
+    # task above, so they know to update their items even when off the cycle team.
+    from governance.services.planning_workspace import monitoring_owner, monitoring_targets
+
+    owner_periods = (
+        PlanningMonitoringPeriod.objects.filter(
+            state=PlanningMonitoringState.OPEN,
+            period_end__lte=timezone.localdate() + timedelta(days=MONITORING_TASK_LEAD_DAYS),
+        )
+        .exclude(pk__in=periods.values_list("pk", flat=True))
+        .select_related("plan_revision__plan__cycle")
+    )
+    if selected_unit is not None:
+        owner_periods = owner_periods.filter(
+            Q(plan_revision__plan__cycle__scope="INSTITUTIONAL")
+            | Q(plan_revision__plan__cycle__covered_units__in=resolve_unit_scope(selected_unit).unit_ids)
+        )
+    for period in owner_periods.distinct():
+        # ponytail: re-scans all 6 kinds per period to find ownership; fine at this scale,
+        # switch to per-kind owner_id filters if the period/kind count grows materially.
+        owns_item = any(
+            monitoring_owner(item, kind) == user.pk
+            for kind in ("objective", "action", "personnel", "indicator", "budget", "risk")
+            for item in monitoring_targets(period, kind, user)
+        )
+        if not owns_item:
+            continue
+        append(
+            source=period,
+            assignment_field="owner",
+            identity=f"planning-period-owner:{period.pk}",
+            domain="planejamento",
+            title=format_lazy(
+                gettext_lazy("Update your planning items for period {value0}"),
+                value0=f"{period.plan_revision.plan.code} · {period.period_end:%m/%Y}",
+            ),
+            unit=selected_unit,
+            state=gettext("Update pending."),
+            url=f"{reverse('management:planning-monitoring-detail', args=[period.pk])}?mine=1",
+            group="execute",
+            urgency=2,
+            due_date=period.due_date,
+        )
     for item in needs.filter(state__in=[PlanningNeedState.DRAFT, PlanningNeedState.RETURNED]):
         if item.state == PlanningNeedState.DRAFT and (
             item.campaign.state != "OPEN" or item.campaign.ends_on < timezone.localdate()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 16:43-0300\n"
+"POT-Creation-Date: 2026-09-27 17:50-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -16610,15 +16610,33 @@ msgstr "Informar la observación y evidencia de la conclusión."
 msgid "Review the improvement proposals received from the previous review."
 msgstr "Examinar las propuestas de mejora recibidas del examen anterior."
 
+#, python-format
 msgid ""
-"The start requires commitment in approved plan and current or valid urgent "
-"authorization. Regularize the planning."
+"Action %(code)s is outside its planned execution window (%(start)s–%(end)s)."
 msgstr ""
-"El inicio requiere compromiso en el plan aprobado y autorización urgente "
-"actual o válida. Regularizar la planificación."
+"La acción %(code)s está fuera de su ventana de ejecución planificada "
+"(%(start)s–%(end)s)."
 
-msgid "Planning or authorization pending."
-msgstr "Planeamiento o autorización pendiente."
+#, python-format
+msgid ""
+"Action %(code)s has no approved, current plan revision in effect; regularize "
+"the planning."
+msgstr ""
+"La acción %(code)s no tiene una revisión de plan aprobada y vigente; "
+"regularice la planificación."
+
+#, python-format
+msgid ""
+"Action %(code)s has no valid urgent authorization for this date; request or "
+"renew it."
+msgstr ""
+"La acción %(code)s no tiene autorización urgente válida para esta fecha; "
+"solicítela o renuévela."
+
+msgid "Link the project to a planned action to enable start and monitoring."
+msgstr ""
+"Vincule el proyecto a una acción planificada para habilitar el inicio y el "
+"seguimiento."
 
 msgid ""
 "The baseline requires configuration corresponding to approved and current "
@@ -17957,33 +17975,6 @@ msgstr "Revisión inexistente en este ciclo."
 msgid "The revision does not belong to this plan."
 msgstr "La revisión no pertenece a este plan."
 
-msgid "need"
-msgstr "necesidad"
-
-msgid "goal"
-msgstr "meta"
-
-msgid "action"
-msgstr "acción"
-
-msgid "destination"
-msgstr "destino"
-
-msgid "risks"
-msgstr "riesgos"
-
-msgid "critical factors"
-msgstr "factores críticos"
-
-msgid "indicator"
-msgstr "indicador"
-
-msgid "alignment"
-msgstr "alineación"
-
-msgid "current institutional"
-msgstr "institucional vigente"
-
 msgid "complete triage and alignment"
 msgstr "triaje completo y alineación"
 
@@ -18556,6 +18547,13 @@ msgstr "Registrar deliberación del borrador"
 
 msgid "Deliberate follow-up"
 msgstr "Seguimiento deliberado"
+
+#, python-brace-format
+msgid "Update your planning items for period {value0}"
+msgstr "Actualice sus elementos de planificación del período {value0}"
+
+msgid "Update pending."
+msgstr "Actualización pendiente."
 
 msgid "Review and publish"
 msgstr "Revisión y publicación"
@@ -27652,9 +27650,6 @@ msgstr "Personas atendidas:"
 msgid "calculated from key results"
 msgstr "calculado por los resultados clave"
 
-msgid "Update pending."
-msgstr "Actualización pendiente."
-
 msgid "Last approved result:"
 msgstr "Último resultado aprobado:"
 
@@ -28821,12 +28816,8 @@ msgstr "Situación actual:"
 msgid "Before starting the project"
 msgstr "Antes de iniciar el proyecto"
 
-msgid ""
-"Link the project to a planning action in its execution window, from the "
-"planning cycle."
-msgstr ""
-"Vincule el proyecto a una acción de planificación dentro de su ventana de "
-"ejecución, desde el ciclo de planificación."
+msgid "Fix"
+msgstr "Corregir"
 
 msgid "Resume Project"
 msgstr "Proyecto de reagrupación"

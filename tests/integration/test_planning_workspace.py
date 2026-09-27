@@ -166,11 +166,15 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
 def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
     manager, approver, _, _, need, revision, action = planning_case
     set_need_disposition(revision, need, manager, state="PENDING")
-    assert any("destinação" in x for x in plan_content_issues(revision))
+    assert any(
+        "destinação" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
+    )
     with pytest.raises(ValidationError, match="Justifique"):
         set_need_disposition(revision, need, manager, state="DEFERRED")
     set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")
-    assert any("adiada" in x for x in plan_content_issues(revision))
+    assert any(
+        "adiada" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
+    )
     set_need_disposition(revision, need, manager, state="INCLUDED")
     PlanningPersonnelAction.objects.filter(plan_revision=revision).delete()
     PlanningBudgetItem.objects.filter(plan_revision=revision).delete()
@@ -190,6 +194,34 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
     revision.no_budget_reason = "Alteração indevida"
     with pytest.raises(ValidationError):
         revision.save()
+
+
+@pytest.mark.django_db
+def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planning_case):
+    # PL6: a goal issue must route to "Targets and actions" (not "Strategy"), and a
+    # need-disposition issue must route to "Targets and actions" too, not the "Approvals"
+    # fallback — both are edited under the tactical "actions" section.
+    from governance.models import PlanningNeedDisposition
+
+    manager, _, _, _, need, revision, action = planning_case
+    _, other_indicator = _strategic_content(revision, manager, code="OBJ-002")
+    action.goal.indicator_commitments.add(other_indicator)
+    set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")
+    PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).update(reason="")
+
+    issues = plan_content_issues(revision)
+    goal_issue = next(issue for issue in issues if action.goal.code in issue and "adiamento" not in issue)
+    delay_issue = next(issue for issue in issues if "adiamento" in issue)
+    assert goal_issue.section == "actions"
+    assert delay_issue.section == "actions"
+
+    client.force_login(manager)
+    url = reverse("management:planning-tactical-detail", args=[revision.plan_id])
+    response = client.get(url, {"tab": "overview", "revision": str(revision.pk)})
+    assert response.status_code == 200
+    pending = {item["message"]: item["url"] for item in response.context["overview_pending"]}
+    assert "tab=plan" in pending[goal_issue] and "section=actions" in pending[goal_issue]
+    assert "tab=plan" in pending[delay_issue] and "section=actions" in pending[delay_issue]
 
 
 @pytest.mark.django_db
@@ -1173,6 +1205,51 @@ def test_open_monitoring_period_becomes_a_dated_task_only_near_its_end(planning_
         period_end=today - timedelta(days=5), due_date=today + timedelta(days=10)
     )
     assert open_task().due_date == today + timedelta(days=10)
+
+
+@pytest.mark.django_db
+def test_open_monitoring_period_also_tasks_an_item_owner_off_the_cycle_team(planning_case, user_factory):
+    from governance.models import PlanningAction
+
+    manager, _, cycle, _, _, revision, action = planning_case
+    type(revision).objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.APPROVED)
+    revision.refresh_from_db()
+    owner = user_factory(superuser=True)
+    # Same baseline planning capability the cycle owner gets in _cycle(), so the
+    # owner can read their own item without joining the cycle team.
+    RoleAssignment.objects.create(user=owner, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    PlanningAction.objects.filter(pk=action.pk).update(owner=owner)
+    today = timezone.localdate()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=today,
+        period_end=today + timedelta(days=30),
+        due_date=today + timedelta(days=45),
+    )
+
+    def owner_task():
+        assert reconcile_responsibilities({owner.pk})["failures"] == 0
+        tasks = Task.objects.filter(source_object_id=str(period.pk), assignee=owner)
+        return tasks.exclude(status__in=["DONE", "CANCELLED"]).first()
+
+    # Outside the lead window, the owner (not on the cycle team) gets no task yet.
+    assert owner_task() is None
+    type(period).objects.filter(pk=period.pk).update(
+        period_end=today + timedelta(days=10), due_date=today + timedelta(days=25)
+    )
+    task = owner_task()
+    assert task is not None
+    assert task.due_date == today + timedelta(days=25)
+    assert "mine=1" in task.source_url
+    # The coordinator (cycle owner) still gets their own, separate task for the period,
+    # not merged with the owner's task above.
+    assert reconcile_responsibilities({manager.pk})["failures"] == 0
+    period_tasks = Task.objects.filter(source_object_id=str(period.pk)).exclude(
+        status__in=["DONE", "CANCELLED"]
+    )
+    coordinator_task = period_tasks.exclude(pk=task.pk).first()
+    assert coordinator_task is not None
+    assert manager.pk in coordinator_task.source_snapshot.get("participant_ids", [])
 
 
 @pytest.mark.django_db

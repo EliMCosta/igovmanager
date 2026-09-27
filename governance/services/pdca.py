@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
+from core.issues import Issue
 from core.localization import localized_date
 from governance import models as m
 
@@ -264,17 +265,54 @@ def action_authorized(action, *, on_date=None):
     )
 
 
+def authorization_reason(action, on_date=None) -> Issue | None:
+    """Explain why ``action_authorized`` is False for this action, or None if it is True.
+
+    Mirrors ``action_authorized``'s branches so each cause names the action and links to
+    where it is fixed, instead of the one generic "regularize the planning" message.
+    """
+    from governance.services.planning_workspace import cycle_url
+
+    today = timezone.localdate()
+    on_date = on_date or today
+    if action_authorized(action, on_date=on_date):
+        return None
+    revision = action.plan_revision
+    if not (action.planned_start <= on_date <= action.planned_end):
+        return Issue(
+            gettext("Action %(code)s is outside its planned execution window (%(start)s–%(end)s).")
+            % {
+                "code": action.code,
+                "start": localized_date(action.planned_start),
+                "end": localized_date(action.planned_end),
+            },
+            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        )
+    if revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}:
+        return Issue(
+            gettext(
+                "Action %(code)s has no approved, current plan revision in effect; regularize the planning."
+            )
+            % {"code": action.code},
+            url=cycle_url(revision.plan.cycle, "plan", revision=revision, section="approvals"),
+        )
+    return Issue(
+        gettext("Action %(code)s has no valid urgent authorization for this date; request or renew it.")
+        % {"code": action.code},
+        url=reverse("management:planning-pdca", args=[revision.pk]),
+    )
+
+
 def require_actions(actions, *, on_date=None):
     if not planning_enforced():
         return None
-    for action in actions.select_related("plan_revision__plan"):
+    actions = list(actions.select_related("plan_revision__plan"))
+    if not actions:
+        raise ValidationError(gettext("Link the project to a planned action to enable start and monitoring."))
+    for action in actions:
         if action_authorized(action, on_date=on_date):
             return action
-    raise ValidationError(
-        gettext(
-            "The start requires commitment in approved plan and current or valid urgent authorization. Regularize the planning."
-        )
-    )
+    raise ValidationError([authorization_reason(action, on_date=on_date) for action in actions])
 
 
 def action_coverage(action):
@@ -282,7 +320,7 @@ def action_coverage(action):
         return {
             "action_id": str(action.pk),
             "authorized": False,
-            "reason": gettext("Planning or authorization pending."),
+            "reason": authorization_reason(action),
         }
     try:
         for commitment in action.management_commitments.select_related("baseline", "continuity_plan"):

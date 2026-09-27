@@ -448,6 +448,29 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
     assert project.status == "ACTIVE"
 
 
+def test_planning_gate_shows_a_link_for_each_specific_reason(setup_project, client):
+    # PL3: a linked-but-unauthorized action gets a precise, per-cause hint with a
+    # link to where it is fixed, instead of the same fixed "Link the project…" text.
+    from governance.models import ICTPlanRevision, PlanningAction
+
+    actor, project = setup_project
+    project = update_project(actor=actor, project=project, services=[service_for(project, owner=actor)])
+    plan_execution(project=project)
+    action = PlanningAction.objects.get(project_links__project=project)
+    ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
+
+    issues = planning_issues(project)
+    assert issues
+    assert all(issue.url for issue in issues)
+
+    client.force_login(actor)
+    body = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
+    assert body.count('id="project-activation-issues"') == 1
+    assert body.count("Corrigir") == len(issues)
+
+
 def test_portfolio_requirement_follows_enabled_catalog_modules(setup_project):
     actor, project = setup_project
     project.products.clear()
