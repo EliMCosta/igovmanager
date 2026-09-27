@@ -37,7 +37,7 @@ from core.permissions import (
     is_configuration_capability,
     unit_tree,
 )
-from core.unit_scope import resolve_unit_scope, unit_scope_query
+from core.unit_scope import apply_analysis_scope, collection_scope, resolve_unit_scope
 from governance.models import (
     ContractStatus,
     Criticality,
@@ -230,9 +230,7 @@ def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "un
         if unit_ids and queryset.model._meta.label_lower in DIRECTION_MODELS:
             condition |= Q(**{f"{field}__isnull": True})
         queryset = queryset.filter(condition)
-    if selected_unit is not None:
-        queryset = queryset.filter(unit_scope_query(selected_unit, field))
-    return queryset
+    return apply_analysis_scope(queryset, collection_scope(selected_unit), field)
 
 
 def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
@@ -242,9 +240,7 @@ def _scoped_guiding_documents(user, selected_unit, access: _DashboardAccess):
     unit_ids = access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES)
     if unit_ids is not None:
         queryset = queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids)).distinct()
-    if selected_unit is not None:
-        queryset = queryset.filter(unit_scope_query(selected_unit, "unit"))
-    return queryset
+    return apply_analysis_scope(queryset, collection_scope(selected_unit), "unit")
 
 
 def _unit_label(value) -> str:

@@ -34,7 +34,7 @@
   </div>
   <div class="flex flex-wrap gap-2 mt-4">
     <button type="submit" class="ui-button ui-button-primary">{% translate "Save" %}</button>
-    <a class="ui-button ui-button-secondary" href="{% url 'management:settings-overview' %}">{% translate "Back to Settings" %}</a>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% translate "Back to Settings" %}</a>
   </div>
 </form>
 {% endblock %}

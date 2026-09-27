@@ -8,7 +8,7 @@
     <ul class="dashboard-bar-list">
       {% for segment in charts.objectives.segments %}
         <li>
-          {% module_link segment.url %}<a href="{{ segment.url }}">
+          {% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}">
             <span class="dashboard-bar-label"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></span>
             <span class="dashboard-bar-track" aria-hidden="true"><span class="dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%"></span></span>
           </a>{% endmodule_link %}
@@ -18,5 +18,5 @@
   {% else %}
     <div class="empty-state dashboard-chart-empty"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg><span>{% translate "No goals registered in this scope." %}</span></div>
   {% endif %}
-  <div class="dashboard-chart-footer">{% module_link charts.objectives.url %}<a href="{{ charts.objectives.url }}">{% translate "See objectives" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}</div>
+  <div class="dashboard-chart-footer">{% module_link charts.objectives.url %}<a href="{% scope_link %}{{ charts.objectives.url }}{% endscope_link %}">{% translate "See objectives" %} <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></a>{% endmodule_link %}</div>
 </section>

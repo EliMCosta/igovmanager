@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
-from core.unit_scope import active_unit_scope
+from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     Contract,
     ContractAssignmentRole,
@@ -23,14 +23,14 @@ from governance.services.review_support import notify
 
 def suppliers_for_units(unit_ids, scope):
     queryset = Supplier.objects.all()
-    if unit_ids is None and scope is None:
-        return queryset
-    contracts = Contract.objects.all()
     if unit_ids is not None:
-        contracts = contracts.filter(unit_id__in=unit_ids)
+        queryset = queryset.filter(pk__in=Contract.objects.filter(unit_id__in=unit_ids).values("supplier_id"))
     if scope is not None:
-        contracts = contracts.filter(scope.query())
-    return queryset.filter(pk__in=contracts.values("supplier_id"))
+        remember_collection(queryset, "contracts__unit_id", "supplier")
+        queryset = queryset.filter(
+            partition_query(scope, "contracts__unit_id", "supplier", scope.content)
+        ).distinct()
+    return queryset
 
 
 def scoped_suppliers(user):
@@ -148,3 +148,87 @@ def schedule_renewal_alerts() -> dict:
             )
             created += int(notification is not None and not existed)
     return {"created": created, "date": today.isoformat()}
+
+
+def filter_contracts(queryset, actor, params, *, today=None):
+    """Shared contract-list/export filters over an already authorized queryset."""
+    from datetime import timedelta
+
+    from django.db.models import Q
+    from django.http import QueryDict
+
+    from core.list_filters import status_tabs_context
+    from core.permissions import authorized_queryset
+    from governance.models import Service
+    from governance.services.dashboard import _critical_contracts_requiring_action
+
+    if not isinstance(params, QueryDict):
+        query_params = QueryDict(mutable=True)
+        query_params.update(params)
+        params = query_params
+    today = today or timezone.localdate()
+    queryset = _with_contract_renewal_state(queryset, today=today, settings=GovernanceSettings.load())
+    query = params.get("q", "").strip()
+    state = params.get("state", "").strip()
+    horizon = params.get("horizon", "").strip()
+    focus = params.get("focus", "").strip()
+    status_tabs = status_tabs_context(
+        params,
+        parameter="status",
+        choices=ContractStatus.choices,
+        clear_url=reverse("management:contract-list"),
+        default=ContractStatus.NORMAL,
+        conflicts={
+            "focus": {
+                "active": "",
+                "action-required": "",
+                "critical-action": "",
+            }
+        },
+    )
+    contract_status = status_tabs["status_filter_selected"]
+    if state not in {"", *RenewalState.values}:
+        state = ""
+    if horizon not in {"", "90", "180", "365"}:
+        horizon = ""
+    if focus not in {"", "active", "action-required", "critical-action"}:
+        focus = ""
+    if query:
+        queryset = queryset.filter(
+            Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
+        )
+    if status_tabs["status_filter_invalid"]:
+        queryset = queryset.none()
+    elif contract_status:
+        queryset = queryset.filter(status=contract_status)
+    if focus in {"active", "action-required", "critical-action"}:
+        queryset = queryset.filter(active=True)
+    if focus == "action-required":
+        queryset = queryset.filter(
+            _dashboard_renewal_state__in=[
+                RenewalState.START,
+                RenewalState.URGENT,
+                RenewalState.EXPIRED,
+                RenewalState.NO_DATE,
+            ]
+        )
+    elif focus == "critical-action":
+        queryset = _critical_contracts_requiring_action(
+            queryset,
+            services=authorized_queryset(Service.objects.all(), actor),
+        )
+    if state:
+        queryset = queryset.filter(_dashboard_renewal_state=state)
+    if horizon:
+        queryset = queryset.filter(
+            current_end_date__gte=today,
+            current_end_date__lte=today + timedelta(days=int(horizon)),
+        )
+    return queryset, {
+        "query": query,
+        "state": state,
+        "horizon": horizon,
+        "focus": focus,
+        "status_tabs": status_tabs,
+        "contract_status": contract_status,
+    }

@@ -12,7 +12,7 @@ from rest_framework.response import Response
 
 from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, CapabilityCode
-from core.permissions import has_action_capability
+from core.permissions import apply_active_unit_scope, has_action_capability
 
 from .models import (
     Project,
@@ -115,7 +115,9 @@ class ProjectViewSet(
         )
         if self.action == "list":
             # Health reads the project tasks; only the detail lists them with assignees.
-            return with_schedule_rollups(queryset).prefetch_related("tasks")
+            return with_schedule_rollups(
+                apply_active_unit_scope(queryset, self.request.user)
+            ).prefetch_related("tasks")
         return queryset.prefetch_related("tasks__assignee")
 
     def get_serializer_class(self):
@@ -214,7 +216,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             return Task.objects.none()
         queryset = task_queryset_for_user(self.request.user)
         if self.action == "list":
-            queryset = queryset.filter(structure_type="ACTIVITY")
+            queryset = apply_active_unit_scope(queryset.filter(structure_type="ACTIVITY"), self.request.user)
         return queryset.prefetch_related(
             "checklist__completed_by",
             "followers__user",

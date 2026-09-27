@@ -19,7 +19,7 @@
     {{ field|render_field }}
   {% endif %}
   {% if presentation.description %}
-    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary><svg class="icon icon-sm" aria-hidden="true"><use href="{{ guidance_sprite }}#info"></use></svg>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
+    {% if presentation.guidance == 'disclosure' %}<details class="field-guidance"><summary><svg class="icon icon-sm" aria-hidden="true"><use href="{% scope_link %}{{ guidance_sprite }}#info{% endscope_link %}"></use></svg>{% blocktranslate with label=field.label %}About {{ label }}{% endblocktranslate %}</summary>{% endif %}
     <div class="ui-hint" id="{{ field.auto_id }}_description">{{ presentation.description }}</div>
     {% if presentation.guidance == 'disclosure' %}</details>{% endif %}
   {% endif %}

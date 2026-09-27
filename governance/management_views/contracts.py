@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from datetime import timedelta
 from uuid import UUID
 
 from django.contrib import messages
@@ -26,7 +25,6 @@ from core.list_filters import (
     choice_filter,
     list_filter_context,
     search_filter,
-    status_tabs_context,
 )
 from core.models import CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
@@ -58,18 +56,15 @@ from governance.management_views.common import (
 from governance.models import (
     Contract,
     ContractPerformanceReview,
-    ContractStatus,
     GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
     MeasurementState,
     ProcurementLot,
     RenewalState,
-    Service,
 )
 from governance.services import planning_value
 from governance.services.dashboard import (
-    _critical_contracts_requiring_action,
     _with_contract_renewal_state,
 )
 from governance.services.oversight import (
@@ -97,62 +92,12 @@ def contract_list(request: HttpRequest) -> HttpResponse:
         today=today,
         settings=renewal_settings,
     )
-    query = request.GET.get("q", "").strip()
-    state = request.GET.get("state", "").strip()
-    horizon = request.GET.get("horizon", "").strip()
-    focus = request.GET.get("focus", "").strip()
-    status_tabs = status_tabs_context(
-        request.GET,
-        parameter="status",
-        choices=ContractStatus.choices,
-        clear_url=reverse("management:contract-list"),
-        default=ContractStatus.NORMAL,
-        conflicts={
-            "focus": {
-                "active": "",
-                "action-required": "",
-                "critical-action": "",
-            }
-        },
-    )
-    contract_status = status_tabs["status_filter_selected"]
-    if state not in {"", *RenewalState.values}:
-        state = ""
-    if horizon not in {"", "90", "180", "365"}:
-        horizon = ""
-    if focus not in {"", "active", "action-required", "critical-action"}:
-        focus = ""
-    if query:
-        queryset = queryset.filter(
-            Q(number__icontains=query) | Q(object__icontains=query) | Q(supplier__legal_name__icontains=query)
-        )
-    if status_tabs["status_filter_invalid"]:
-        queryset = queryset.none()
-    elif contract_status:
-        queryset = queryset.filter(status=contract_status)
-    if focus in {"active", "action-required", "critical-action"}:
-        queryset = queryset.filter(active=True)
-    if focus == "action-required":
-        queryset = queryset.filter(
-            _dashboard_renewal_state__in=[
-                RenewalState.START,
-                RenewalState.URGENT,
-                RenewalState.EXPIRED,
-                RenewalState.NO_DATE,
-            ]
-        )
-    elif focus == "critical-action":
-        queryset = _critical_contracts_requiring_action(
-            queryset,
-            services=scope_queryset(Service.objects.all(), request.user),
-        )
-    if state:
-        queryset = queryset.filter(_dashboard_renewal_state=state)
-    if horizon:
-        queryset = queryset.filter(
-            current_end_date__gte=today,
-            current_end_date__lte=today + timedelta(days=int(horizon)),
-        )
+    from governance.services.contracts import filter_contracts
+
+    queryset, selected_filters = filter_contracts(queryset, request.user, request.GET, today=today)
+    query, state, horizon, focus = (selected_filters[key] for key in ("query", "state", "horizon", "focus"))
+    status_tabs = selected_filters["status_tabs"]
+    contract_status = selected_filters["contract_status"]
     summary_value = queryset.aggregate(value=Sum("current_value"))["value"]
     queryset = apply_sort(queryset, request, CONTRACT_SORT_FIELDS)
     page = _page(request, queryset)

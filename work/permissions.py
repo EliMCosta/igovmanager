@@ -6,9 +6,9 @@ from core.models import CapabilityCode, Role, RoleAssignment
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
+    authorized_queryset,
     has_action_capability,
     read_capability_snapshot,
-    scope_queryset,
     unit_tree,
 )
 
@@ -48,7 +48,7 @@ def project_objective_queryset(user=None, *, current_id=None):
         versions__document_revision_id=F("document__current_revision_id"),
     )
     if user is not None:
-        objectives = scope_queryset(objectives, user, field="document__unit_id")
+        objectives = authorized_queryset(objectives, user, field="document__unit_id")
     # An existing link may be retained after its approval or the editor's access changes.
     if current_id:
         objectives = InstitutionalObjective.objects.filter(

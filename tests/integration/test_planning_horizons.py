@@ -12,6 +12,7 @@ from governance.services.planning import (
     plan_revision_defaults,
 )
 from governance.services.planning_workspace import cycle_url
+from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.planning import _approved_foundation, _cycle
 
 pytestmark = pytest.mark.django_db
@@ -186,9 +187,9 @@ def test_hashed_planning_evidence_uses_current_access_link(django_assert_num_que
     original = artifact.url, artifact.sha256
     with django_assert_num_queries(0):
         assert artifact.access_url == "/manage/management/planning/value/needs/?cycle=abc#results"
-    assert (artifact.url, artifact.sha256) == original
+    assert (without_analysis(artifact.url), artifact.sha256) == original
     artifact.url = "https://external.example" + source
-    assert artifact.access_url == artifact.url
+    assert artifact.access_url == without_analysis(artifact.url)
 
 
 @pytest.mark.postgres
@@ -355,7 +356,9 @@ def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separa
     plan.current_revision = revision
     plan.save()
     client.force_login(manager)
-    result = client.get(reverse(f"management:{route}"), {"focus": "approved-plans"})
+    result = client.get(
+        reverse(f"management:{route}"), {"focus": "approved-plans", "scope_content": "institutional"}
+    )
     assert {p.kind for p in result.context["plans"]} == {"PETI", "PDTI"}
     for item in result.context["plans"]:
         assert client.get(item.workspace_url).status_code == 200
@@ -531,7 +534,7 @@ def test_strategy_cutover_preserves_immutable_evidence_and_link_context(source, 
     artifact = EvidenceArtifact(kind=EvidenceKind.LINK, url=source, sha256=digest)
     artifact._prefetched_objects_cache = {"collectedexecutionevidence_set": []}
     assert artifact.access_url == target
-    assert (artifact.url, artifact.sha256) == (source, digest)
+    assert (without_analysis(artifact.url), artifact.sha256) == (source, digest)
 
 
 @pytest.mark.parametrize("disable_governance", [False, True])
@@ -560,7 +563,7 @@ def test_management_overview_includes_both_planning_horizons(
     if disable_governance:
         ModuleConfiguration.objects.create(disabled_keys=["section-governance"])
     client.force_login(manager)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(institutional_url(reverse("management:management-overview")))
     assert response.status_code == 200
     metrics = {item["label"]: item for item in response.context["planning_overview"]}
     assert metrics["Planos aprovados"]["value"] == 2
@@ -569,22 +572,22 @@ def test_management_overview_includes_both_planning_horizons(
     assert {
         item["url"] for item in response.context["priorities"] if item["domain_key"] == "pdca"
     } == expected_links
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert 'id="planning-overview-title"' in body
     assert 'id="objectives-chart-title"' in body
     assert 'id="indicators-chart-title"' in body
     assert "Estratégia de TI e planejamento tático" in body
     assert all(link in body for link in expected_links)
-    listing = client.get(metrics["Planos aprovados"]["url"])
+    listing = client.get(institutional_url(metrics["Planos aprovados"]["url"]))
     assert {p.kind for p in listing.context["plans"]} == {"PETI", "PDTI"}
     for item in listing.context["plans"]:
-        assert client.get(item.workspace_url).status_code == 200
-    governance = client.get(reverse("management:governance-overview"))
+        assert client.get(institutional_url(item.workspace_url)).status_code == 200
+    governance = client.get(institutional_url(reverse("management:governance-overview")))
     if disable_governance:
         assert governance.status_code == 403
     else:
         assert governance.status_code == 200
         assert governance.context["planning_overview"] == []
         assert not any(item["domain_key"] == "pdca" for item in governance.context["priorities"])
-        assert 'id="planning-overview-title"' not in governance.content.decode()
-        assert 'id="objectives-chart-title"' not in governance.content.decode()
+        assert 'id="planning-overview-title"' not in without_analysis_html(governance.content.decode())
+        assert 'id="objectives-chart-title"' not in without_analysis_html(governance.content.decode())

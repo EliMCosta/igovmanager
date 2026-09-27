@@ -22,7 +22,7 @@
   <div class="management-shell">
     <aside class="sidebar" id="managementSidebar" aria-label="{% translate "Management menu" %}" tabindex="-1">
       <div class="sidebar-head">
-        <a class="sidebar-brand" href="{% url 'management:index' %}">
+        <a class="sidebar-brand" href="{% scope_link %}{% url 'management:index' %}{% endscope_link %}">
           <span class="brand-mark" aria-hidden="true">G</span>
           <span><strong>GovTIC</strong><small>{% translate "Management area" %}</small></span>
         </a>
@@ -33,7 +33,7 @@
 
       <nav aria-label="{% translate "Management sections" %}">
         {% for item in management_pinned %}
-        <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
+        <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ item.url }}{% endscope_link %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
           <span>{{ item.label }}</span>
         </a>
@@ -43,7 +43,7 @@
             <summary><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ section.icon }}"></use></svg><span class="sidebar-label">{{ section.label }}</span></summary>
             <div class="sidebar-section-items" data-navigation-section="{{ section.key }}">
               {% for item in section.items %}
-                <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{{ item.url }}">
+                <a{% if item.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ item.url }}{% endscope_link %}">
                   <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#{{ item.icon }}"></use></svg>
                   <span>{{ item.label }}</span>
                 </a>
@@ -55,13 +55,13 @@
 
       <div class="sidebar-footer">
         {% if show_settings_navigation %}
-        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% url 'management:settings-overview' %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-ui-tooltip title="{% translate "Settings" %}">
+        <a class="sidebar-settings{% if management_navigation.section == 'settings' %} active{% endif %}" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}" aria-label="{% translate "Settings" %}"{% if management_navigation.section == 'settings' %} aria-current="{% if management_navigation.item == 'settings-overview' %}page{% else %}location{% endif %}"{% endif %} data-ui-tooltip title="{% translate "Settings" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
           <span>{% translate "Settings" %}</span>
         </a>
         {% endif %}
         <hr class="sidebar-divider">
-        <a href="{% url 'public:home' %}">
+        <a href="{% scope_link %}{% url 'public:home' %}{% endscope_link %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#eye"></use></svg>
           <span>{% translate "See public portal" %}</span>
           <svg class="icon ms-auto" aria-hidden="true"><use href="{{ icon_sprite }}#external-link"></use></svg>
@@ -84,22 +84,7 @@
           <span>{% translate "ICT Governance" %}</span>
         </div>
 
-        {% if management_unit_scope.units %}
-        {% with exempt=management_unit_scope.exempt %}
-        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate "Select analyzed unit" %}"{% if exempt %} title="{% translate "The selected unit does not apply to this page." %}"{% endif %}>
-          {% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label for="management-unit-scope">{% translate "Selected unit" %}</label>
-          <select class="ui-select" id="management-unit-scope" name="unit" data-auto-submit{% if exempt %} disabled aria-describedby="management-unit-scope-note"{% else %} title="{% translate "Includes subordinate units, respecting their permissions" %}"{% endif %}>
-            <option value="">{% translate "All units in my scope" %}</option>
-            {% for option in management_unit_scope.units %}
-              <option value="{{ option.pk }}"{% if option.pk == management_unit_scope.selected_id %} selected{% endif %}>{{ option.label }}</option>
-            {% endfor %}
-          </select>
-          {% if exempt %}<span class="sr-only" id="management-unit-scope-note">{% translate "The selected unit does not apply to this page." %}</span>{% endif %}
-        </form>
-        {% endwith %}
-        {% endif %}
+        {% include "management/_analysis_selector.html" %}
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
@@ -107,10 +92,10 @@
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
           </button>
           {% include "_preferences.html" %}
-          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% url 'management:help' %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
+          <a {% management_nav_attrs 'help' base_class='help-link' %} href="{% scope_link %}{% url 'management:help' %}{% endscope_link %}" aria-label="{% translate "Help" %}" title="{% translate "Help" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#help"></use></svg>
           </a>
-          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% url 'management:notification-list' %}" data-dialog-open="notification-drawer" hx-get="{% url 'management:notification-list' %}?_fragment=drawer" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
+          <a {% management_nav_attrs 'notifications' base_class='notification-link' %} href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}" data-dialog-open="notification-drawer" hx-get="{% scope_link %}{% url 'management:notification-list' %}?_fragment=drawer{% endscope_link %}" hx-target="#notification-drawer-body" hx-swap="innerHTML" aria-label="{% blocktranslate count count=unread_notifications|default:0 %}{{ count }} unread notification{% plural %}{{ count }} unread notifications{% endblocktranslate %}" title="{% translate "Notifications" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg>
             <span id="notification-pill-wrap">{% if unread_notifications %}<span class="notification-pill" aria-hidden="true">{{ unread_notifications }}</span>{% endif %}</span>
           </a>
@@ -131,7 +116,7 @@
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
                 {% translate "Preferences" %}
               </button>
-              <form method="post" action="{% url 'logout' %}">
+              <form method="post" action="{% scope_link %}{% url 'logout' %}{% endscope_link %}">
                 {% csrf_token %}
                 <button class="ui-menu-item" type="submit" title="{% translate "Exit the platform" %}">
                   <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
@@ -173,7 +158,7 @@
           <p class="notification-drawer-loading"><span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}…</p>
         </div>
         <div class="ui-dialog-footer notification-drawer-footer">
-          <a class="ui-button ui-button-secondary" href="{% url 'management:notification-list' %}">{% translate "View all notifications" %}</a>
+          <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "View all notifications" %}</a>
         </div>
       </dialog>
 
@@ -183,6 +168,8 @@
         {% management_breadcrumbs %}
         {% block local_navigation %}{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}{% endblock %}
         {% include "_messages.html" %}
+        {% analysis_notice %}
+        {% include "management/_analysis_tabs.html" %}
         {% block content %}{% endblock %}
       </main>
     </div>
@@ -199,6 +186,7 @@
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'js/analysis-scope.js' %}"></script>
   <script src="{% static 'js/command-palette.js' %}"></script>
   <script src="{% static 'js/semver.js' %}" defer></script>
   {% block scripts %}{% endblock %}

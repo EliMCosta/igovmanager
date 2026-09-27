@@ -32953,3 +32953,96 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+msgid "Analysis scope"
+msgstr "Escopo de análise"
+
+msgid "Invalid analysis scope."
+msgstr "Escopo de análise inválido."
+
+msgid "Invalid analysis scope"
+msgstr "Escopo de análise inválido"
+
+msgid "Your previous analysis scope is no longer available. Your authorized scope is shown."
+msgstr "O escopo de análise anterior não está mais disponível. Seu escopo autorizado é exibido."
+
+msgid "Pagination and dependent filters were reset for the new scope."
+msgstr "A paginação e os filtros dependentes foram redefinidos para o novo escopo."
+
+msgid "{unit} and subordinate units"
+msgstr "{unit} e unidades subordinadas"
+
+msgid "{unit} only"
+msgstr "Somente {unit}"
+
+msgid "In this scope"
+msgstr "No recorte"
+
+msgid "Institutional context"
+msgstr "Contexto institucional"
+
+msgid "Shared catalog"
+msgstr "Catálogo compartilhado"
+
+msgid "Search units"
+msgstr "Buscar unidades"
+
+msgid "Unit and subordinate units"
+msgstr "Unidade e subordinadas"
+
+msgid "This unit only"
+msgstr "Somente esta unidade"
+
+msgid "Include inactive units"
+msgstr "Incluir unidades inativas"
+
+msgid "Apply to refresh the available units."
+msgstr "Aplique para atualizar as unidades disponíveis."
+
+msgid "The scope filters analysis; it does not change your permissions."
+msgstr "O escopo filtra a análise; suas permissões permanecem as mesmas."
+
+msgid "This page has its own scope. The organizational analysis filter does not apply."
+msgstr "Esta página tem escopo próprio. O filtro de análise organizacional não se aplica."
+
+msgid "Personal view"
+msgstr "Visão pessoal"
+
+msgid "All your authorized responsibilities, regardless of the organizational analysis scope."
+msgstr "Todas as suas responsabilidades autorizadas, independentemente do escopo de análise organizacional."
+
+msgid "This record is outside your current analysis scope. Your access remains unchanged."
+msgstr "Este registro está fora do escopo de análise atual. Seu acesso permanece o mesmo."
+
+msgid "Use this unit as analysis scope"
+msgstr "Analisar esta unidade"
+
+msgid "Information coverage"
+msgstr "Abrangência das informações"
+
+msgid "Authorized shared information, counted separately from local results."
+msgstr "Informações compartilhadas autorizadas, contabilizadas separadamente dos resultados locais."
+
+msgid "This scope is invalid or unavailable to you. No results have been loaded."
+msgstr "Este escopo é inválido ou não está disponível para você. Nenhum resultado foi carregado."
+
+msgid "Unit in personal view"
+msgstr "Unidade na visão pessoal"
+
+msgid "Changing the analysis scope will leave this form. Discard unsaved changes?"
+msgstr "Alterar o escopo de análise sairá deste formulário. Descartar alterações não salvas?"
+
+msgid "%(count)s readable records were excluded because export permission is required for each unit."
+msgstr "%(count)s registros consultáveis foram excluídos porque a exportação exige permissão em cada unidade."
+
+msgid "No unit"
+msgstr "Sem unidade"
+
+msgid "Your permissions for this module do not cover the selected units. Choose another scope or consult the authorized institutional context."
+msgstr "Suas permissões neste módulo não abrangem as unidades selecionadas. Escolha outro escopo ou consulte o contexto institucional autorizado."
+
+msgid "Authorized records before page filters"
+msgstr "Registros autorizados antes dos filtros da página"
+
+msgid "Apply opens a new tab, preserving any form changes in this tab."
+msgstr "Aplicar abre uma nova aba, preservando as alterações do formulário nesta aba."

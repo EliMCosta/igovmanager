@@ -3,7 +3,7 @@
 <div class="workflow-popover">
 {% for option in transitions %}
 {% if option.allowed %}
-<form method="post" action="{% url 'management:task-transition' task.pk 'transition' %}">
+<form method="post" action="{% scope_link %}{% url 'management:task-transition' task.pk 'transition' %}{% endscope_link %}">
 {% csrf_token %}<input type="hidden" name="target_status" value="{{ option.target_status }}">
 {% for warning in option.warnings %}<p>{{ warning }}</p>{% endfor %}
 <label for="transition-reason-{{ option.target_status }}">{{ option.label }} · {% if option.reason_required %}{% translate "Reason (required)" %}{% else %}{% translate "Reason" %}{% endif %}</label>

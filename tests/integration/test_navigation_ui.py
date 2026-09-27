@@ -246,18 +246,16 @@ def test_shared_layouts_declare_the_favicon():
     assert favicon in _render_management_base("management:index")
 
 
-def test_management_scope_selection_submits_without_a_redundant_action_button():
+def test_management_scope_selection_requires_explicit_apply():
     options = [UnitOption(str(uuid4()), "TIC — TIC"), UnitOption(str(uuid4()), "ADM — Administração")]
     body = _render_management_base("management:index", extra={"management_unit_scope": {"units": options}})
-    start = body.index('<form class="management-scope-form"')
+    start = body.index('<form class="analysis-selector-panel"')
     form = body[start : body.index("</form>", start)]
-
-    assert 'id="management-unit-scope" name="unit" data-auto-submit' in form
-    assert "<button" not in form
-
-    app_script = (REPO_ROOT / "static/js/app.js").read_text(encoding="utf-8")
-    assert 'querySelectorAll("[data-auto-submit]")' in app_script
-    assert "control.form.requestSubmit()" in app_script
+    assert 'name="scope_unit"' in form
+    assert 'name="scope_mode"' in form
+    assert 'type="submit"' in form
+    assert "data-auto-submit" not in form
+    assert "data-analysis-form" in form
 
 
 def test_legacy_favicon_url_redirects_to_the_static_asset():
@@ -1190,14 +1188,23 @@ def test_every_list_destination_is_reachable_from_the_section_overviews(client, 
     pages = set(lists) | {reverse(item.url_name) for item in ITEMS.values() if item.section}
     pending = [reverse(f"management:{section}-overview") for section in (*OVERVIEW_SECTIONS, "settings")]
     reached = set(pending)
+    visited = set(pending)
+    from html import unescape
+    from urllib.parse import parse_qs, urlsplit
+
     while pending:
         url = pending.pop()
         response = client.get(url)
         assert response.status_code == 200, url
-        for href in re.findall(r'href="([^"?#]*)', response.content.decode()):
-            if href in pages and href not in reached:
-                reached.add(href)
-                pending.append(href)
+        for href in re.findall(r'href="([^"#]*)', response.content.decode()):
+            parts = urlsplit(unescape(href))
+            destination = parts.path
+            if parse_qs(parts.query).get("scope_content") == ["institutional"]:
+                destination += "?scope_content=institutional"
+            if parts.path in pages and destination not in visited:
+                reached.add(parts.path)
+                visited.add(destination)
+                pending.append(destination)
     assert sorted(name for url, name in lists.items() if url not in reached) == []
 
 

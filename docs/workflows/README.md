@@ -8,6 +8,7 @@ Read governance before planning/work, then assurance and platform workflows rele
 
 | Guide | Workflows |
 | --- | --- |
+| [Organizational analysis](organizational-analysis.md) | URL scopes, institutional context, personal responsibilities and exports |
 | [Governance](governance.md) | 1. Catalogs/topology; 2. Guiding documents; 3. Objectives, risks, decisions; 4. Indicators/contracts; 5. Changes; 6. Continuity/suppliers |
 | [Planning and work](planning-and-work.md) | 13. PETI/PDTI; 14. Projects/tasks; execution authorization and management review |
 | [Compliance](compliance.md) | 8. Programs/baselines; 9. Campaigns/assessments; 10. Audits, findings, exceptions, reports |

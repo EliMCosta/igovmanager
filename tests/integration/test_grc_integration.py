@@ -39,6 +39,7 @@ from governance.services.risks import (
 )
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.grc_governance import _draft_revision as _draft_revision
 from tests.support.grc_integration import activate as activate
@@ -534,16 +535,18 @@ def test_create_risk_from_finding_links_origin_and_preserves_existing_links(find
     url = reverse("management:risk-create") + f"?finding={finding.pk}"
     response = client.get(url)
     assert response.context["form"].initial["title"] == finding.title
-    assert "vínculo será registrado" in response.content.decode()
+    assert "vínculo será registrado" in without_analysis_html(response.content.decode())
     response = client.post(url, risk_payload(unit=str(unit.pk), owner=str(manager.pk)))
     assert response.status_code == 302
     risk = m.GovernanceRisk.objects.get(code="R-WEB")
     assert set(finding.risks.values_list("pk", flat=True)) == {existing.pk, risk.pk}
     assert risk.assessments.count() == 1
-    assert response.url == reverse("management:risk-detail", args=[risk.pk])
+    assert without_analysis(response.url) == reverse("management:risk-detail", args=[risk.pk])
     response = client.get(response.url)
     assert list(response.context["source_findings"]) == [finding]
-    assert reverse("compliance:finding-detail", args=[finding.pk]) in response.content.decode()
+    assert reverse("compliance:finding-detail", args=[finding.pk]) in without_analysis_html(
+        response.content.decode()
+    )
 
 
 def test_create_risk_from_finding_rolls_back_when_link_fails(finding_case, unit, client, monkeypatch):
@@ -563,7 +566,7 @@ def test_create_risk_from_finding_rolls_back_when_link_fails(finding_case, unit,
         risk_payload(unit=str(unit.pk), owner=str(manager.pk)),
     )
     assert response.status_code == 200
-    assert "Achado finalizado" in response.content.decode()
+    assert "Achado finalizado" in without_analysis_html(response.content.decode())
     assert not m.GovernanceRisk.objects.filter(code="R-WEB").exists()
     assert not m.GovernanceRiskAssessment.objects.filter(risk__code="R-WEB").exists()
     assert not finding.risks.exists()
@@ -682,8 +685,10 @@ def test_finding_has_no_completion_workflow(finding_case, client):
     )
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.status_code == 200
-    assert f"/findings/{finding.pk}/move/" not in page.content.decode()
-    assert reverse("compliance:assessment-detail", args=[finding.assessment_id]) in page.content.decode()
+    assert f"/findings/{finding.pk}/move/" not in without_analysis_html(page.content.decode())
+    assert reverse("compliance:assessment-detail", args=[finding.assessment_id]) in without_analysis_html(
+        page.content.decode()
+    )
 
 
 def test_new_evaluation_preserves_previous_finding(finding_case, unit):

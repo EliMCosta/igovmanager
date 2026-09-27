@@ -16,6 +16,7 @@ from compliance.models import (
 from compliance.services.workflow import add_assessment_test, submit_assessment
 from core.models import Role
 from tests.support import compliance as compliance_cases
+from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance_assessment_tests import assessment_setup as _fixture_assessment_setup
 from tests.support.compliance_assessment_tests import create_test as create_test
@@ -57,7 +58,7 @@ def test_complete_flow_and_submission_guard(client, assessment_setup, api):
     )
     assert response.status_code == 302
     test = assessment.program_control.tests.get(active=True)
-    assert response.url == reverse("compliance:test-revisions", args=[test.pk])
+    assert without_analysis(response.url) == reverse("compliance:test-revisions", args=[test.pk])
     assert not assessment.test_runs.exists()
     revision = test.revisions.get(state="DRAFT")
     from compliance.services.procedures import review_revision, submit_revision
@@ -121,7 +122,7 @@ def test_old_submission_without_tests_must_be_returned(client, assessment_setup,
     response = client.post(url)
     assert response.status_code == (400 if api else 200)
     if not api:
-        assert "Adicione pelo menos um teste" in response.content.decode()
+        assert "Adicione pelo menos um teste" in without_analysis_html(response.content.decode())
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
     assert assessment.approved_at is None
@@ -372,25 +373,30 @@ def test_list_offers_test_execution_for_editable_assessments(client, assessment_
     detail_url = reverse("compliance:assessment-detail", args=[assessment.pk])
     for state in (AssessmentState.DRAFT, AssessmentState.IN_PROGRESS, AssessmentState.RETURNED):
         type(assessment).objects.filter(pk=assessment.pk).update(state=state, result="")
-        response = client.get(reverse("compliance:assessment-list"))
+        response = client.get(institutional_url(reverse("compliance:assessment-list")))
         assert response.status_code == 200
-        assert f'href="{execute_url}"' in response.text
-        assert "Realizar teste" in response.text
-        assert f'href="{detail_url}"' in response.text
-        execution = client.get(execute_url)
+        assert f'href="{execute_url}"' in without_analysis_html(response.text)
+        assert "Realizar teste" in without_analysis_html(response.text)
+        assert f'href="{detail_url}"' in without_analysis_html(response.text)
+        execution = client.get(institutional_url(execute_url))
         assert execution.status_code == 200
-        assert f'href="{detail_url}#assessment-tests"' in execution.text
+        assert f'href="{detail_url}#assessment-tests"' in without_analysis_html(execution.text)
 
 
 def test_list_does_not_offer_execution_for_other_executor(client, assessment_setup):
     assessment, _, reviewer = assessment_setup
     client.force_login(reviewer)
     execute_url = reverse("compliance:assessment-execute", args=[assessment.pk])
-    response = client.get(reverse("compliance:assessment-list"))
+    response = client.get(institutional_url(reverse("compliance:assessment-list")))
     assert response.status_code == 200
-    assert f'href="{execute_url}"' not in response.text
-    assert response.text.count(f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"') == 1
-    assert client.get(execute_url).status_code == 403
+    assert f'href="{execute_url}"' not in without_analysis_html(response.text)
+    assert (
+        without_analysis_html(response.text).count(
+            f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"'
+        )
+        == 1
+    )
+    assert client.get(institutional_url(execute_url)).status_code == 403
 
 
 def test_list_does_not_offer_execution_for_locked_assessments(client, assessment_setup):
@@ -407,14 +413,16 @@ def test_list_does_not_offer_execution_for_locked_assessments(client, assessment
     for campaign_status, state in cases:
         type(assessment).objects.filter(pk=assessment.pk).update(state=state)
         type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status=campaign_status)
-        response = client.get(reverse("compliance:assessment-list"))
+        response = client.get(institutional_url(reverse("compliance:assessment-list")))
         assert response.status_code == 200
-        assert f'href="{execute_url}"' not in response.text
+        assert f'href="{execute_url}"' not in without_analysis_html(response.text)
         assert (
-            response.text.count(f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"')
+            without_analysis_html(response.text).count(
+                f'href="{reverse("compliance:assessment-detail", args=[assessment.pk])}"'
+            )
             == 1
         )
-        assert client.get(execute_url).status_code == 403
+        assert client.get(institutional_url(execute_url)).status_code == 403
 
 
 def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
@@ -434,14 +442,16 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     }
     response = client.get(url)
     assert response.status_code == 200
-    assert "1. Prepare os testes dos controles" in response.text
-    assert "Criar campanha</button>" in response.text
+    assert "1. Prepare os testes dos controles" in without_analysis_html(response.text)
+    assert "Criar campanha</button>" in without_analysis_html(response.text)
     response = client.get(search_url)
-    assert "Sem teste ativo" in response.text
-    assert f'href="{create_test_url}"' in response.text
+    assert "Sem teste ativo" in without_analysis_html(response.text)
+    assert f'href="{create_test_url}"' in without_analysis_html(response.text)
     response = client.post(url, data)
     assert response.status_code == 200
-    assert "Cadastre pelo menos um teste ativo antes de criar a campanha" in response.text
+    assert "Cadastre pelo menos um teste ativo antes de criar a campanha" in without_analysis_html(
+        response.text
+    )
     assert program.campaigns.count() == initial_count
     test = create_test(assessment, active=False)
     response = client.post(url, data)
@@ -450,8 +460,8 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     test.active = True
     test.save()
     response = client.get(search_url)
-    assert "1 teste ativo" in response.text
-    assert "Sem teste ativo" not in response.text
+    assert "1 teste ativo" in without_analysis_html(response.text)
+    assert "Sem teste ativo" not in without_analysis_html(response.text)
     response = client.post(url, data)
     assert response.status_code == 302
     campaign = program.campaigns.get(name=data["name"])

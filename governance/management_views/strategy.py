@@ -63,20 +63,14 @@ def organization(request: HttpRequest) -> HttpResponse:
 
     unit_ids = permitted_unit_ids(request.user, GOVERNANCE_READ_CAPABILITIES)
     if globally_scoped(request.user, GOVERNANCE_READ_CAPABILITIES):
-        units = list(OrganizationUnit.objects.select_related("parent"))
+        units = OrganizationUnit.objects.select_related("parent")
     else:
-        visible_ids = set(unit_ids)
-        parents = {
-            str(unit_id): str(parent_id) if parent_id else None
-            for unit_id, parent_id in OrganizationUnit.objects.values_list("id", "parent_id")
-        }
-        pending = list(visible_ids)
-        while pending:
-            parent_id = parents.get(pending.pop())
-            if parent_id and parent_id not in visible_ids:
-                visible_ids.add(parent_id)
-                pending.append(parent_id)
-        units = list(OrganizationUnit.objects.filter(pk__in=visible_ids).select_related("parent"))
+        units = OrganizationUnit.objects.filter(pk__in=unit_ids).select_related("parent")
+    from core.unit_scope import active_unit_scope
+
+    scope = active_unit_scope(request.user)
+    if scope and scope.unit_ids is not None:
+        units = units.filter(pk__in=scope.unit_ids)
     unit_by_id = {str(unit.pk): unit for unit in units}
     children: dict[str | None, list[OrganizationUnit]] = {}
     for unit in units:

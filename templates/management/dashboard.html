@@ -20,6 +20,13 @@
 </div>
 
 {% include "management/_dashboard_summary.html" %}
+{% if institutional_context %}
+<section class="panel mb-4" aria-labelledby="institutional-context-title">
+  <h2 id="institutional-context-title">{% translate "Institutional context" %}</h2>
+  <p class="text-muted">{% translate "Authorized shared information, counted separately from local results." %}</p>
+  <ul>{% for row in institutional_context %}<li><a href="{{ row.url }}">{{ row.label }}</a> · {{ row.count }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if overview_section == 'management' %}
   {% include "management/_dashboard_planning.html" %}
 {% endif %}
@@ -35,7 +42,7 @@
   <ul class="grid grid-cols-12 gap-4">
   {% for group in management_sidebar %}{% if group.key == overview_section %}
     {% for item in group.items %}{% if not item.active %}
-      <li class="col-span-12 sm:col-span-6"><a href="{{ item.url }}">{{ item.label }}</a></li>
+      <li class="col-span-12 sm:col-span-6"><a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a></li>
     {% endif %}{% endfor %}
   {% endif %}{% endfor %}
   </ul>

@@ -1,0 +1,114 @@
+"""Server-rendered context propagation for navigation, including no-JS clients."""
+
+from html import unescape
+
+from django import template
+from django.utils.html import conditional_escape, format_html_join
+
+from core.unit_scope import scope_url
+
+register = template.Library()
+
+
+class ScopeLinkNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        value = unescape(self.nodelist.render(context))
+        return conditional_escape(scope_url(context.get("request"), value))
+
+
+@register.tag
+def scope_link(parser, token):
+    nodelist = parser.parse(("endscope_link",))
+    parser.delete_first_token()
+    return ScopeLinkNode(nodelist)
+
+
+@register.simple_tag(takes_context=True)
+def scope_fields(context):
+    scope = getattr(context.get("request"), "analysis_scope", None)
+    if scope is None:
+        return ""
+    return format_html_join("", '<input type="hidden" name="{}" value="{}">', scope.parameters().items())
+
+
+@register.inclusion_tag("management/_analysis_notice.html", takes_context=True)
+def analysis_notice(context):
+    from core.unit_scope import scope_label
+
+    request = context.get("request")
+    if not request or not getattr(request, "analysis_scope", None):
+        return {}
+    policy = request.analysis_policy
+    result = {"policy": policy, "label": scope_label(request), "request": request}
+    if policy != "object":
+        return result
+    # Only inspect already-authorized objects supplied by the view; never fetch
+    # a URL identifier merely to decide whether to display an informational notice.
+    for key in (
+        "service",
+        "project",
+        "task",
+        "record",
+        "indicator",
+        "contract",
+        "program",
+        "document",
+        "body",
+        "objective",
+        "risk",
+        "item",
+    ):
+        obj = context.get(key)
+        if obj is not None and hasattr(obj, "unit_id"):
+            unit_id = obj.unit_id
+            result["outside"] = not request.analysis_scope.contains(unit_id)
+            from core.unit_scope import available_management_units
+
+            if (
+                result["outside"]
+                and unit_id
+                and available_management_units(request.user).filter(pk=unit_id).exists()
+            ):
+                from dataclasses import replace
+
+                target = scope_url(
+                    request,
+                    request.path,
+                    scope=replace(request.analysis_scope, unit_id=str(unit_id), content="local"),
+                    reset=True,
+                )
+                result["unit_url"] = target
+            break
+    return result
+
+
+@register.simple_tag(takes_context=True)
+def export_filter_fields(context):
+    request = context.get("request")
+    if request is None:
+        return ""
+    return format_html_join(
+        "",
+        '<input type="hidden" name="{}" value="{}">',
+        (
+            (key, request.GET[key])
+            for key in ("q", "state", "horizon", "focus", "status")
+            if key in request.GET
+        ),
+    )
+
+
+@register.simple_tag
+def record_coverage(record):
+    from django.utils.translation import gettext
+
+    from core.unit_scope import INSTITUTIONAL_MODELS
+
+    unit = getattr(record, "unit", None)
+    if unit is not None:
+        return unit.code
+    label = getattr(getattr(record, "_meta", None), "label_lower", "")
+    return gettext("Institutional") if label in INSTITUTIONAL_MODELS else gettext("No unit")

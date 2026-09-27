@@ -4,7 +4,7 @@
   <ol>
     {% for item in breadcrumbs %}
       <li{% if item.current %} aria-current="page"{% endif %}>
-        {% if item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}
+        {% if item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a>{% else %}<span>{{ item.label }}</span>{% endif %}
       </li>
     {% endfor %}
   </ol>

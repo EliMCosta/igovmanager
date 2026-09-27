@@ -443,7 +443,7 @@ def test_failed_export_records_error_refuses_download_and_recovers_on_retry(
     download = reverse("management:export-download", args=[export.pk])
     assert client.get(download).status_code == 404
 
-    monkeypatch.setattr("governance.services.exports._pdf", lambda rows: b"%PDF-stub")
+    monkeypatch.setattr("governance.services.exports._pdf", lambda rows, scope_label="": b"%PDF-stub")
     BackgroundJob.objects.filter(pk=job.pk).update(run_at=timezone.now())
     runworker.Command().handle(once=True)
     export.refresh_from_db()

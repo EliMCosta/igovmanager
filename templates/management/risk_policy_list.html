@@ -4,7 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><h1>{% translate "Risk policies" %}</h1><p class="page-header-description">{% translate "Thresholds, appetite, tolerance and escalation applicable to evaluations." %}</p></div>
-  <div class="page-header-actions">{% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:risk-policy-create' %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-actions">{% if 'governance.strategy.create' in global_capabilities %}{% module_link "management:risk-policy-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:risk-policy-create' %}{% endscope_link %}">{% translate "New version" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -32,9 +32,9 @@
         <td class="ui-cell-numeric">{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-numeric">{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-actions">
-          {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:risk-policy-edit' policy.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+          {% if policy.state == 'DRAFT' and 'governance.strategy.update' in global_capabilities %}{% module_link "management:risk-policy-edit" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:risk-policy-edit' policy.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
           {% if policy.state == 'DRAFT' and 'governance.strategy.approve' in global_capabilities %}
-            {% module_link "management:risk-policy-approve" hide %}<form class="inline" method="post" action="{% url 'management:risk-policy-approve' policy.pk %}">
+            {% module_link "management:risk-policy-approve" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:risk-policy-approve' policy.pk %}{% endscope_link %}">
               {% csrf_token %}<button class="ui-button ui-button-small ui-button-primary" type="submit">{% translate "Approve" %}</button>
             </form>{% endmodule_link %}
           {% endif %}

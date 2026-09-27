@@ -8,6 +8,7 @@ from django.urls import reverse
 from core.models import ModuleConfiguration, Role, RoleAssignment
 from governance.models import ICTPlanRevision, PlanningCycle, PlanningTemplate
 from governance.services.planning import configure_plan_organization
+from tests.support.client import without_analysis
 from tests.support.planning import _approved_foundation, _cycle, _revision
 
 pytestmark = pytest.mark.django_db
@@ -59,7 +60,9 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, perspective)
     created = PlanningCycle.objects.get(code="NEW-NAV")
     assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
     plan = created.plans.get(kind="PDTI" if area == "tactical" else "PETI")
-    assert urlsplit(saved.url).path == reverse(f"management:planning-{area}-detail", args=[plan.pk])
+    assert urlsplit(without_analysis(saved.url)).path == reverse(
+        f"management:planning-{area}-detail", args=[plan.pk]
+    )
     opened = client.get(saved.url)
     assert opened.status_code == 200
     assert opened.context["focused_plan"] == plan
@@ -98,8 +101,8 @@ def test_form_save_cancel_and_errors_keep_selected_plan(
     assert invalid.context["cancel_url"] == return_url
     saved = client.post(url, data)
     assert saved.status_code == 302
-    assert saved.url == return_url
-    assert client.get(saved.url).context["focused_plan"] == plan
+    assert without_analysis(saved.url) == return_url
+    assert client.get(without_analysis(saved.url)).context["focused_plan"] == plan
 
 
 @pytest.mark.parametrize("target", ["cycle", "profile"])
@@ -119,7 +122,7 @@ def test_historical_revision_and_revision_only_context_are_retained(client, navi
     assert parse_qs(urlsplit(destination).query)["revision"] == [str(historical.pk)]
     saved = client.post(url, payload(page.context["form"]))
     assert saved.status_code == 302
-    assert saved.url == destination
+    assert without_analysis(saved.url) == destination
     opened = client.get(destination)
     assert opened.status_code == 200
     assert opened.context["revision"].pk == historical.pk
@@ -134,7 +137,7 @@ def test_context_free_forms_return_to_the_requested_list(client, navigation_case
     page = client.get(url)
     expected = reverse("management:planning-tactical-list" if perspective else "management:planning-list")
     assert page.context["cancel_url"] == expected
-    assert client.post(url, payload(page.context["form"])).url == expected
+    assert without_analysis(client.post(url, payload(page.context["form"])).url) == expected
 
 
 @pytest.mark.parametrize("target", ["cycle", "profile"])

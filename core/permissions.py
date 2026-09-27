@@ -284,12 +284,9 @@ def apply_active_unit_scope(
     user: AbstractBaseUser,
     field: str = "unit_id",
 ) -> QuerySet:
-    from .unit_scope import active_unit_scope
+    from .unit_scope import active_unit_scope, apply_analysis_scope
 
-    scope = active_unit_scope(user)
-    if scope is None:
-        return queryset
-    return queryset.filter(scope.query(field))
+    return apply_analysis_scope(queryset, active_unit_scope(user), field)
 
 
 def _effective_capabilities(user: AbstractBaseUser, capabilities: Iterable[str]) -> list[str]:
@@ -632,7 +629,7 @@ def _assigned_unit_ids(user, role_values, *, capability) -> set[str]:
     return {str(value) for value in queryset.values_list("unit_id", flat=True)}
 
 
-def scope_queryset(
+def authorized_queryset(
     queryset: QuerySet,
     user: AbstractBaseUser,
     field: str = "unit_id",
@@ -656,4 +653,13 @@ def scope_queryset(
         ):
             condition |= Q(**{f"{field}__isnull": True})
         authorized = queryset.filter(condition)
-    return apply_active_unit_scope(authorized, user, field)
+    return authorized
+
+
+def scope_queryset(queryset, user, field="unit_id", roles=None, capability=None):
+    """Collection convenience: authorize first, then apply the request's analysis filter.
+
+    Object/form/service callers use authorized_queryset. Request policy enables
+    analysis only on collections, never on object reads or changing actions.
+    """
+    return apply_active_unit_scope(authorized_queryset(queryset, user, field, roles, capability), user, field)

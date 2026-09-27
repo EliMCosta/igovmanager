@@ -12,7 +12,7 @@ from weasyprint import HTML
 
 from core.localization import format_date, format_money
 from core.models import CapabilityCode
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
@@ -36,22 +36,36 @@ HEADERS = [
 ]
 
 
-def _contract_rows(user, *, unit_id=""):
-    # Rows need both contract read and the exact export action in their unit.
-    queryset = scope_queryset(
-        scope_queryset(
-            Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"),
-            user,
-        ),
-        user,
-        roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "export"),
-    )
-    if unit_id:
-        from core.models import OrganizationUnit
-        from core.unit_scope import unit_scope_query
+def export_contract_queryset(user, *, unit_id="", parameters=None):
+    from django.db.models import Q
 
-        unit = OrganizationUnit.objects.get(pk=unit_id)
-        queryset = queryset.filter(unit_scope_query(unit))
+    from governance.services.contracts import filter_contracts
+
+    parameters = parameters or {}
+    queryset = authorized_queryset(
+        Contract.objects.select_related("supplier", "unit").prefetch_related("assignments"), user
+    )
+    snapshot = parameters.get("analysis_scope")
+    if snapshot is not None:
+        condition = Q(unit_id__in=snapshot["unit_ids"])
+        if snapshot.get("include_unassigned"):
+            condition |= Q(unit__isnull=True)
+        queryset = queryset.filter(condition)
+        queryset, _ = filter_contracts(queryset, user, parameters.get("filters", {}))
+    elif unit_id:
+        from core.unit_scope import parse_scope
+
+        scope, _ = parse_scope(user, {"scope_unit": unit_id})
+        queryset = queryset.filter(scope.query())
+    readable = queryset.count()
+    queryset = authorized_queryset(
+        queryset, user, roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "export")
+    )
+    return queryset, readable - queryset.count()
+
+
+def _contract_rows(user, *, unit_id="", parameters=None):
+    queryset, _ = export_contract_queryset(user, unit_id=unit_id, parameters=parameters)
     for contract in queryset:
         managers = [
             item.name for item in contract.assignments.all() if item.active and item.role == "MANAGER"
@@ -87,8 +101,9 @@ def _csv(rows: list[list]) -> bytes:
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
 
 
-def _xlsx(rows: list[list]) -> bytes:
+def _xlsx(rows: list[list], scope_label="") -> bytes:
     workbook = Workbook(write_only=True)
+    workbook.properties.description = scope_label
     sheet = workbook.create_sheet(str(gettext("Contracts")))
     sheet.append(neutralize_spreadsheet_row(str(header) for header in HEADERS))
     for row in rows:
@@ -98,8 +113,10 @@ def _xlsx(rows: list[list]) -> bytes:
     return output.getvalue()
 
 
-def _pdf(rows: list[list]) -> bytes:
-    html = render_to_string("exports/contracts_pdf.html", {"headers": HEADERS, "rows": rows})
+def _pdf(rows: list[list], scope_label="") -> bytes:
+    html = render_to_string(
+        "exports/contracts_pdf.html", {"headers": HEADERS, "rows": rows, "scope_label": scope_label}
+    )
     return HTML(string=html).write_pdf()
 
 
@@ -115,24 +132,34 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
         export.requested_by,
         CapabilityCode.CONTRACTS_MANAGE,
         "export",
-        unit_id=export.parameters.get("unit_id") or None,
+        unit_id=None if export.parameters.get("analysis_scope") else export.parameters.get("unit_id") or None,
     ):
         raise PermissionError(gettext("The user does not have permission to export contracts."))
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
     try:
-        rows = list(_contract_rows(export.requested_by, unit_id=export.parameters.get("unit_id", "")))
+        _, excluded = export_contract_queryset(
+            export.requested_by, unit_id=export.parameters.get("unit_id", ""), parameters=export.parameters
+        )
+        export.parameters["excluded_count"] = excluded
+        rows = list(
+            _contract_rows(
+                export.requested_by,
+                unit_id=export.parameters.get("unit_id", ""),
+                parameters=export.parameters,
+            )
+        )
         stamp = timezone.localdate().isoformat()
         if export.format == ExportFormat.CSV:
             content = _csv(rows)
             extension = "csv"
             content_type = "text/csv; charset=utf-8"
         elif export.format == ExportFormat.XLSX:
-            content = _xlsx(rows)
+            content = _xlsx(rows, export.parameters.get("analysis_scope", {}).get("label", ""))
             extension = "xlsx"
             content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         else:
-            content = _pdf(rows)
+            content = _pdf(rows, export.parameters.get("analysis_scope", {}).get("label", ""))
             extension = "pdf"
             content_type = "application/pdf"
         export.content = content
@@ -151,14 +178,16 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
 
 
 @transaction.atomic
-def request_export(*, actor, format, unit_id=""):
+def request_export(*, actor, format, unit_id="", scope=None, filters=None):
     from django.contrib.auth import get_user_model
     from django.core.exceptions import PermissionDenied, ValidationError
 
     from core.admission import AdmissionLimited
     from core.models import BackgroundJob
 
-    if not has_action_capability(actor, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=unit_id or None):
+    if not has_action_capability(
+        actor, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=None if scope else unit_id or None
+    ):
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise ValidationError("Unsupported export format.")
@@ -176,7 +205,35 @@ def request_export(*, actor, format, unit_id=""):
         raise AdmissionLimited(
             wait=(recent.first().created_at + timedelta(minutes=10) - timezone.now()).total_seconds()
         )
-    export = ExportRequest.objects.create(requested_by=actor, format=format, parameters={"unit_id": unit_id})
+    parameters = {"unit_id": unit_id}
+    if scope is not None:
+        from core.models import OrganizationUnit
+        from core.unit_scope import available_management_units
+
+        ids = scope.unit_ids
+        if ids is None:
+            ids = {str(pk) for pk in available_management_units(actor).values_list("pk", flat=True)}
+        parameters["analysis_scope"] = {
+            "unit_id": scope.unit_id,
+            "mode": scope.mode,
+            "content": scope.content,
+            "unit_ids": sorted(ids),
+            "include_unassigned": scope.unit_id == "all",
+        }
+        unit = OrganizationUnit.objects.filter(pk=scope.unit_id).first() if scope.unit_id != "all" else None
+        parameters["analysis_scope"]["label"] = (
+            gettext("All units in my scope")
+            if unit is None
+            else (
+                gettext("{unit} only") if scope.mode == "own" else gettext("{unit} and subordinate units")
+            ).format(unit=unit.code)
+        )
+        parameters["filters"] = {
+            key: value
+            for key, value in (filters or {}).items()
+            if key in {"q", "state", "horizon", "focus", "status"}
+        }
+    export = ExportRequest.objects.create(requested_by=actor, format=format, parameters=parameters)
     job, _ = BackgroundJob.enqueue(
         "export.generate", {"export_id": str(export.pk)}, unique_key=f"export:{export.pk}", priority=60
     )

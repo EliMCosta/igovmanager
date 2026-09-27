@@ -1,6 +1,6 @@
 """Permission-scoped portfolio references shared by their consumers."""
 
-from core.permissions import scope_queryset
+from core.permissions import authorized_queryset
 
 PORTFOLIO_FIELDS = (
     "products",
@@ -23,7 +23,7 @@ class PortfolioReferencesMixin:
             relation = getattr(field, "child_relation", field)
             if relation is not None and getattr(relation, "queryset", None) is not None:
                 relation.queryset = (
-                    scope_queryset(relation.queryset, request.user)
+                    authorized_queryset(relation.queryset, request.user)
                     if request and request.user.is_authenticated
                     else relation.queryset.none()
                 )
@@ -52,7 +52,7 @@ class PortfolioReferencesMixin:
                 data[name] = self._visible_ids(instance, name, request) if request else []
             elif related is not None and (
                 request is None
-                or not scope_queryset(
+                or not authorized_queryset(
                     field.related_model.objects.filter(pk=related.pk), request.user
                 ).exists()
             ):
@@ -63,7 +63,8 @@ class PortfolioReferencesMixin:
         related = getattr(instance, name)
         if name not in getattr(instance, "_prefetched_objects_cache", {}):
             return [
-                str(pk) for pk in scope_queryset(related.all(), request.user).values_list("pk", flat=True)
+                str(pk)
+                for pk in authorized_queryset(related.all(), request.user).values_list("pk", flat=True)
             ]
         # Prefetched rows of a list page are scoped together in one query.
         from rest_framework.serializers import ListSerializer
@@ -74,7 +75,7 @@ class PortfolioReferencesMixin:
             rows = self.parent.instance if isinstance(self.parent, ListSerializer) else [instance]
             ids = {item.pk for row in rows for item in getattr(row, name).all()}
             cache[key] = set(
-                scope_queryset(related.model.objects.filter(pk__in=ids), request.user).values_list(
+                authorized_queryset(related.model.objects.filter(pk__in=ids), request.user).values_list(
                     "pk", flat=True
                 )
             )

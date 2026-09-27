@@ -6,6 +6,7 @@ from django.urls import reverse
 from core.models import Role
 from governance.models import GuidingDocument, Publication
 from tests.support import pdca as pdca_cases
+from tests.support.client import without_analysis
 
 # Fixed: parametrize-time values must be identical across pytest-xdist workers.
 _MISSING_ID = str(UUID("5f4e6c1e2f7a4a5e9d0b3c8a1e7f2b44"))
@@ -63,7 +64,9 @@ def test_plan_publication_rejects_malformed_reviewer_without_changing_state(
     for reviewer in ("invalid-user", "", "99999999999999999999999999999999999999999999999999999"):
         response = client.post(route, {"reviewer": reviewer, "reason": "Revisor indisponível"})
         assert response.status_code == 302
-        assert response.url == reverse("management:publication-detail", args=[publication.pk])
+        assert without_analysis(response.url) == reverse(
+            "management:publication-detail", args=[publication.pk]
+        )
         publication.refresh_from_db()
         assert publication.state == ("REVIEW" if action == "reassign" else "DRAFT")
         assert publication.reviewer_id is None

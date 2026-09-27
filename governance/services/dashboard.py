@@ -51,7 +51,12 @@ from core.navigation import (
     user_allows,
 )
 from core.permissions import GOVERNANCE_READ_CAPABILITIES, UnitTree
-from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
+from core.unit_scope import (
+    apply_analysis_scope,
+    available_management_units,
+    collection_scope,
+    unit_scope_query,
+)
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -574,7 +579,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         ordering=(F("due_date").asc(nulls_last=True), "title"),
     )
 
-    selected_scope = resolve_unit_scope(selected_unit) if selected_unit is not None else None
+    selected_scope = collection_scope(selected_unit)
     # As in scoped_suppliers: the registry is common to supplier readers.
     supplier_queryset = suppliers_for_units(
         None
@@ -765,10 +770,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         all_scoped_assessments = all_scoped_assessments.filter(
             campaign__program__unit_id__in=compliance_unit_ids
         ).distinct()
-    if selected_unit is not None:
-        all_scoped_assessments = all_scoped_assessments.filter(
-            unit_scope_query(selected_unit, "campaign__program__unit")
-        )
+    all_scoped_assessments = apply_analysis_scope(
+        all_scoped_assessments, selected_scope, "campaign__program__unit_id"
+    )
     compliance_access = access.has_capability_in_scope(
         CapabilityCode.COMPLIANCE_VIEW, selected_unit
     ) or access.has_capability_in_scope(CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit)
@@ -777,8 +781,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     if compliance_unit_ids is not None:
         programs = programs.filter(unit_id__in=compliance_unit_ids)
-    if selected_unit is not None:
-        programs = programs.filter(unit_scope_query(selected_unit, "unit"))
+    programs = apply_analysis_scope(programs, selected_scope)
     if compliance_access:
         posture = compliance_posture(programs)
         compliance_results = Counter()

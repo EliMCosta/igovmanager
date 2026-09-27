@@ -24,7 +24,7 @@ from core.list_filters import apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import apply_active_unit_scope, has_action_capability
-from core.unit_scope import active_unit_scope
+from core.unit_scope import available_management_units
 
 from .forms import (
     AttachmentForm,
@@ -140,9 +140,6 @@ def _task_for_user(user, pk) -> Task:
     )
     if not can_view_task(user, task):
         raise PermissionDenied
-    scope = active_unit_scope(user)
-    if scope is not None and not scope.contains(task.unit_id):
-        raise Http404(gettext("Task outside the analyzed unit."))
     return task
 
 
@@ -374,18 +371,13 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     if not can_view_project_summary(request.user, project):
         raise PermissionDenied
-    scope = active_unit_scope(request.user)
-    if scope is not None and not scope.contains(project.unit_id):
-        raise Http404(gettext("Project outside the unit analyzed."))
     detailed = can_view_project_detail(request.user, project)
     from governance.services import bpm
 
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
-        project_scope_rows(project, workspace_data(project, request.user, unit_scope=scope)["tasks"])
-        if detailed
-        else []
+        project_scope_rows(project, workspace_data(project, request.user)["tasks"]) if detailed else []
     )
     context = {
         "project": project,
@@ -409,9 +401,6 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
     can_manage = can_manage_project(request.user, project)
     if request.method == "POST" and not can_manage:
         raise PermissionDenied
-    scope = active_unit_scope(request.user)
-    if scope is not None and not scope.contains(project.unit_id):
-        raise Http404(gettext("Project outside the unit analyzed."))
     from .forms import ProjectTaskWorkflowForm
 
     workflow_post = request.method == "POST" and request.POST.get("settings_section") == "task_workflow"
@@ -534,12 +523,10 @@ def project_member_remove(request: HttpRequest, pk, member_pk) -> HttpResponse:
 def task_list(request: HttpRequest) -> HttpResponse:
     board_view = request.GET.get("view") == "kanban"
     tasks = Task.objects.filter(structure_type="ACTIVITY")
-    tab = request.GET.get("tab", "mine").strip()
+    from core.unit_scope import personal_task_tab
+
+    tab = personal_task_tab(request.GET)
     legacy_group = request.GET.get("group", "").strip()
-    if "tab" not in request.GET and legacy_group == "follow":
-        tab = "following"
-    if tab not in {"mine", "pools", "following", "managed", "operation"}:
-        tab = "mine"
     if tab == "mine":
         tasks = tasks.filter(assignee=request.user).exclude(origin=TaskOrigin.OPERATION)
     elif tab == "pools":
@@ -552,6 +539,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
         tasks = tasks.filter(origin=TaskOrigin.OPERATION)
 
     tasks = apply_active_unit_scope(tasks, request.user)
+    # Domain choices and counters cover the whole tab, not the narrowed filter result.
+    tab_tasks = tasks
 
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -609,17 +598,33 @@ def task_list(request: HttpRequest) -> HttpResponse:
     elif due != "":
         due = ""
 
-    tasks = task_queryset_for_user(
-        request.user, tasks, claimable_only=tab == "pools", managed_only=tab == "managed"
-    )
+    access = {"claimable_only": tab == "pools", "managed_only": tab == "managed"}
+    tasks = task_queryset_for_user(request.user, tasks, **access)
+    accessible = task_queryset_for_user(request.user, tab_tasks, **access)
+    personal_scope = None
+    if tab in {"mine", "following"}:
+        from core.unit_scope import apply_analysis_scope, parse_scope
+
+        try:
+            personal_scope, _ = parse_scope(
+                request.user,
+                {
+                    "scope_unit": request.GET.get("personal_unit", "all"),
+                    "scope_mode": request.GET.get("personal_mode", "subtree"),
+                },
+            )
+        except ValidationError as exc:
+            raise BadRequest(gettext("Invalid analysis scope.")) from exc
+        tasks = apply_analysis_scope(tasks, personal_scope)
+        accessible = apply_analysis_scope(accessible, personal_scope)
     tasks = apply_sort(tasks, request, TASK_SORT_FIELDS)
-    accessible = task_queryset_for_user(
-        request.user, apply_active_unit_scope(Task.objects.filter(structure_type="ACTIVITY"), request.user)
-    )
+    accessible = accessible.distinct()
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
         "page": _page(request, tasks.distinct()),
         "selected_tab": tab,
+        "personal_scope": personal_scope,
+        "personal_units": available_management_units(request.user) if personal_scope else [],
         "query": query,
         "selected_status": status,
         "selected_priority": priority,

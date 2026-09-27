@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import OrganizationUnit
-from core.permissions import active_unit_scope_id
+from core.unit_scope import suggest_analysis_unit
 
 from .models import ExecutiveReport, ManagementPortfolio, Program, ProjectStatus
 from .ppm_services import group_creation_units, kind_of, visible
@@ -52,7 +52,6 @@ class GroupForm(forms.ModelForm):
             self.fields["code"].help_text = gettext("Leave blank to generate automatically.")
             if actor is not None:
                 self.initial.setdefault("manager", actor.pk)
-                self.initial.setdefault("unit", active_unit_scope_id(actor) or None)
             if context is not None:
                 self.initial.update(
                     unit=context.unit_id, planned_start=context.planned_start, planned_end=context.planned_end
@@ -71,6 +70,8 @@ class GroupForm(forms.ModelForm):
             if not global_access and len(candidates) == 1:
                 self.initial["unit"] = candidates[0].pk
 
+        if actor is not None:
+            suggest_analysis_unit(self, actor)
         from .permissions import eligible_users
         from .ppm_services import CAPABILITIES
 

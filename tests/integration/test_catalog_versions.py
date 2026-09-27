@@ -13,6 +13,7 @@ from governance.models import (
 )
 from governance.release_models import DeploymentState, DeploymentTarget, ItemVersion, TechnicalDocument
 from governance.services.releases import create_version
+from tests.support.client import without_analysis, without_analysis_html
 
 pytestmark = pytest.mark.django_db
 
@@ -119,7 +120,7 @@ def test_item_tabs_and_version_context(client, actor, catalog_item):
         reverse("management:release-workspace", args=["versions"]), {"target": version.target_key, "page": 2}
     )
     assert legacy.status_code == 302
-    assert legacy.url == url + "?page=2&tab=versions"
+    assert without_analysis(legacy.url) == url + "?page=2&tab=versions"
 
 
 def test_item_creation_edit_and_tampering(client, actor, catalog_item):
@@ -139,7 +140,9 @@ def test_item_creation_edit_and_tampering(client, actor, catalog_item):
     response = client.post(url, data)
     assert response.status_code == 302, getattr(response, "context", None) and response.context["form"].errors
     version = ItemVersion.objects.get(label="2.0.0", **{field: item})
-    assert response.url == reverse("management:release-record", args=["versions", version.pk])
+    assert without_analysis(response.url) == reverse(
+        "management:release-record", args=["versions", version.pk]
+    )
     data["notes"] = "Edited notes"
     response = client.post(reverse("management:release-version-edit", args=[version.pk]), data)
     assert response.status_code == 302
@@ -275,10 +278,10 @@ def test_hidden_release_and_deployment_records_are_not_exposed(client, actor, ca
     client.force_login(actor)
     response = client.get(reverse("management:release-record", args=["versions", version.pk]))
     assert response.status_code == 200
-    assert "Hidden release" not in response.content.decode()
+    assert "Hidden release" not in without_analysis_html(response.content.decode())
     overview = client.get(item_url(field, item))
     assert not list(overview.context["catalog_deployments"])
-    assert "Hidden audience" not in overview.content.decode()
+    assert "Hidden audience" not in without_analysis_html(overview.content.decode())
 
 
 @pytest.mark.parametrize(

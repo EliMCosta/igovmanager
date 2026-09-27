@@ -1,7 +1,7 @@
 {% load i18n %}{% if targets %}
 <details class="workflow-action">
   <summary class="ui-button ui-button-secondary">{% translate "Change lifecycle" %}</summary>
-  <form method="post" action="{{ url }}" class="workflow-popover">{% csrf_token %}
+  <form method="post" action="{% scope_link %}{{ url }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
     <fieldset><legend class="ui-label">{% translate "New stage" %}</legend>
       {% for value, label, reason_required in targets %}<label class="flex items-center gap-2"><input type="radio" name="target" value="{{ value }}" required> {{ label }}{% if reason_required %} <span class="text-muted">({% translate "reason required" %})</span>{% endif %}</label>{% endfor %}
     </fieldset>

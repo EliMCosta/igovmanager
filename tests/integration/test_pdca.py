@@ -13,6 +13,7 @@ from governance import models as m
 from governance.services import pdca
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
+from tests.support.client import institutional_url, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.pdca import _dashboard_authorization as _dashboard_authorization
@@ -465,13 +466,13 @@ def test_planning_pdca_web_and_api(planning_case, catalog_factory, client):
     client.force_login(manager)
     response = client.get(reverse("management:planning-pdca", args=[revision.pk]))
     assert response.status_code == 200
-    assert "Copiar controles do catálogo SCF" in response.content.decode()
+    assert "Copiar controles do catálogo SCF" in without_analysis_html(response.content.decode())
     response = client.get(
         reverse("management:planning-copy-controls", args=[revision.pk, baseline.pk]),
         {"q": item.control.code},
     )
     assert response.status_code == 200
-    assert item.control.title in response.content.decode()
+    assert item.control.title in without_analysis_html(response.content.decode())
     response = client.post(
         f"/api/v1/management/planning/management-commitments/{commitment.pk}/copy-controls/",
         {"controls": [str(item.control_id)], "rationale": "Seleção do ciclo"},
@@ -719,8 +720,8 @@ def test_next_revision_receives_improvements_for_new_decision(planning_case, cat
         {"revision": str(next_revision.pk), "tab": "plan", "section": "actions"},
     )
     assert response.status_code == 200
-    assert f'id="item-{proposal.pk}"' in response.content.decode()
-    assert delete_url not in response.content.decode()
+    assert f'id="item-{proposal.pk}"' in without_analysis_html(response.content.decode())
+    assert delete_url not in without_analysis_html(response.content.decode())
     response = client.post(delete_url)
     assert response.status_code == 302
     proposal.refresh_from_db()
@@ -819,20 +820,20 @@ def test_workspace_hides_commitments_of_restricted_actions(
     client.force_login(viewer)
     response = client.get(url, params)
     assert response.status_code == 200
-    assert marker in response.content.decode()
+    assert marker in without_analysis_html(response.content.decode())
 
     action.visibility = "RESTRICTED"
     action.save()
     response = client.get(url, params)
     assert response.status_code == 200
-    assert marker not in response.content.decode()
-    assert commitment.scope not in response.content.decode()
+    assert marker not in without_analysis_html(response.content.decode())
+    assert commitment.scope not in without_analysis_html(response.content.decode())
 
     client.force_login(manager)
     response = client.get(url, params)
     assert response.status_code == 200
-    assert marker in response.content.decode()
-    assert commitment.scope in response.content.decode()
+    assert marker in without_analysis_html(response.content.decode())
+    assert commitment.scope in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.parametrize("relation", ["governance_risks", "plan_risks"])
@@ -1017,27 +1018,29 @@ def test_executive_planning_totals_match_cycle_lists(planning_case, client):
     client.force_login(manager)
     m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="INVENTORY_RETURNED")
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="REVIEW")
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(institutional_url(reverse("management:management-overview")))
     metrics = _executive_metrics(response)
     assert metrics["Ciclos acessíveis"]["value"] == 1
     assert metrics["Ciclos que requerem atenção"]["value"] == 1
     assert metrics["Planos aprovados"]["value"] == 0
     for label in ["Ciclos acessíveis", "Ciclos que requerem atenção", "Planos aprovados"]:
-        listing = client.get(metrics[label]["url"])
+        listing = client.get(institutional_url(metrics[label]["url"]))
         assert listing.context["page"].paginator.count == metrics[label]["value"]
     m.PlanningFoundationRevision.objects.filter(pk=foundation.pk).update(state="APPROVED")
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
         state="APPROVED", next_review=timezone.localdate()
     )
     m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
-    metrics = _executive_metrics(client.get(reverse("management:management-overview")))
+    metrics = _executive_metrics(client.get(institutional_url(reverse("management:management-overview"))))
     assert metrics["Planos aprovados"]["value"] == metrics["Ciclos que requerem atenção"]["value"] == 1
-    assert client.get(metrics["Planos aprovados"]["url"]).context["page"].paginator.count == 1
+    assert (
+        client.get(institutional_url(metrics["Planos aprovados"]["url"])).context["page"].paginator.count == 1
+    )
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
         next_review=timezone.localdate() + timedelta(days=31)
     )
     assert (
-        _executive_metrics(client.get(reverse("management:management-overview")))[
+        _executive_metrics(client.get(institutional_url(reverse("management:management-overview"))))[
             "Ciclos que requerem atenção"
         ]["value"]
         == 0
@@ -1074,7 +1077,7 @@ def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case,
         if completed:
             m.PlanningImprovement.objects.filter(pk=improvement.pk).update(completed_at=timezone.now())
     client.force_login(manager)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(institutional_url(reverse("management:management-overview")))
     metrics = _executive_metrics(response)
     for label in ["Autorizações pendentes", "Regularizações de planejamento atrasadas", "Melhorias abertas"]:
         assert metrics[label]["value"] == 1
@@ -1084,13 +1087,13 @@ def test_executive_pdca_groups_pending_work_and_earliest_deadline(planning_case,
     assert priorities[0]["due_date"] == today - timedelta(days=3)
     assert priorities[0]["urgency"] == 0
     assert priorities[0]["url"] == reverse("management:planning-pdca", args=[revision.pk])
-    assert client.get(priorities[0]["url"]).status_code == 200
+    assert client.get(institutional_url(priorities[0]["url"])).status_code == 200
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
-    metrics = _executive_metrics(client.get(reverse("management:management-overview")))
+    metrics = _executive_metrics(client.get(institutional_url(reverse("management:management-overview"))))
     assert metrics["Regularizações de planejamento atrasadas"]["value"] == 0
     assert metrics["Melhorias abertas"]["value"] == 1
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(institutional_url(reverse("management:management-overview")))
     assert all(
         _executive_metrics(response)[label]["value"] == 0
         for label in [
@@ -1124,14 +1127,14 @@ def test_executive_pdca_does_not_disclose_restricted_work(
         )
         m.PlanningAction.objects.filter(pk=action.pk).update(annex=annex)
     client.force_login(viewer)
-    response = client.get(reverse("management:management-overview"))
+    response = client.get(institutional_url(reverse("management:management-overview")))
     assert _executive_metrics(response)["Autorizações pendentes"]["value"] == 0
     assert not any(item["domain"] == "PDCA" for item in response.context["priorities"])
     client.force_login(manager)
     assert (
-        _executive_metrics(client.get(reverse("management:management-overview")))["Autorizações pendentes"][
-            "value"
-        ]
+        _executive_metrics(client.get(institutional_url(reverse("management:management-overview"))))[
+            "Autorizações pendentes"
+        ]["value"]
         == 1
     )
 

@@ -60,7 +60,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "persons and units available in the flows with the appropriate assignments." %}</p>
     <p><strong>{% translate "If there is blocking:" %}</strong> {% translate "Attributions synchronized by LDAP should be corrected in the organizational directory. Combinations incompatible with audit independence are refused; do not accumulate functions to circumvent approval." %}</p>
-    {% if show_settings_navigation %}<p><a href="{% url 'management:settings-overview' %}">{% translate "Open Settings" %}</a></p>{% endif %}
+    {% if show_settings_navigation %}<p><a href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% translate "Open Settings" %}</a></p>{% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 
@@ -151,7 +151,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "work distributed and accompanied in the timeline." %}</p>
     <p><strong>{% translate "If you can't move forward:" %}</strong> {% translate "activation requires authorized coverage in the planning; registration of a single project does not authorize its execution. To complete, check out the situation, checklist and open tasks of the project." %}</p>
-    <p>{% module_link "management:task-list" %}<a href="{% url 'management:task-list' %}">{% translate "Open Tasks" %}</a>{% endmodule_link %}</p>
+    <p>{% module_link "management:task-list" %}<a href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Open Tasks" %}</a>{% endmodule_link %}</p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 
@@ -223,7 +223,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "versioned set of controls and responsibilities ready for evaluation." %}</p>
     <p><strong>{% translate "If you are not ready to activate:" %}</strong> {% translate "follow the pending items of sources, responsible and configuration. The normative source needs to be approved, in the correct scope and mapped to the SCF version used." %}</p>
-    {% if show_compliance_navigation %}<p>{% module_link "compliance:program-list" %}<a href="{% url 'compliance:program-list' %}">{% translate "Open Compliance" %}</a>{% endmodule_link %}</p>{% endif %}
+    {% if show_compliance_navigation %}<p>{% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open Compliance" %}</a>{% endmodule_link %}</p>{% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 
@@ -269,7 +269,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "public version approved, preserved as a copy of the content at that time." %}</p>
     <p><strong>{% translate "If the change does not appear:" %}</strong> {% translate "edit the source does not update the existing publication. Check the published review and eventual withdrawal; restricted planning content does not integrate the public version." %}</p>
-    <p><a href="{% url 'public:home' %}">{% translate "Open public portal" %}</a></p>
+    <p><a href="{% scope_link %}{% url 'public:home' %}{% endscope_link %}">{% translate "Open public portal" %}</a></p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 
@@ -300,7 +300,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "linked records and divergences resolved by explicit decision." %}</p>
     <p><strong>{% translate "If you fail:" %}</strong> {% translate "check out the connection message with the administrator. Read-only connections do not send data to GLPI; conflicts need comparison and confirmation before they are reconciled." %}</p>
-    {% if 'settings.integrations.read' in global_capabilities %}<p><a href="{% url 'management:integration-list' %}">{% translate "Open Integrations" %}</a></p>{% endif %}
+    {% if 'settings.integrations.read' in global_capabilities %}<p><a href="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}">{% translate "Open Integrations" %}</a></p>{% endif %}
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 
@@ -315,7 +315,7 @@
     </ol>
     <p><strong>{% translate "Result:" %}</strong> {% translate "monitored pending and verifiable operations." %}</p>
     <p><strong>{% translate "If the option does not appear:" %}</strong> {% translate "your function may not include operational or audit access. When asking for support, inform module, action, schedule and error message without sending passwords or authenticator codes." %}</p>
-    <p><a href="{% url 'management:notification-list' %}">{% translate "Open Notifications" %}</a></p>
+    <p><a href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "Open Notifications" %}</a></p>
     <a href="#index">{% translate "Back to index" %}</a>
   </section>
 

@@ -15,7 +15,8 @@ def process_cycles(context, record):
     ):
         return {"cycles": []}
     return {
+        "request": context.get("request"),
         "cycles": bpm.visible(context["request"].user)
         .filter(deliveries__in=record.bpm_deliveries.all())
-        .distinct()
+        .distinct(),
     }

@@ -4,21 +4,21 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><h1>{{ title }}</h1><p class="page-header-description">{% translate "Connect institutional outcomes, needs, delivery and verified results across planning periods." %}</p></div>
-  <div class="page-header-actions">{% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-value-create' kind %}">{% translate "New record" %}</a>{% endif %}</div>
+  <div class="page-header-actions">{% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% translate "New record" %}</a>{% endif %}</div>
 </header>
 <nav class="ui-tabs mb-4" aria-label="{% translate 'Planning and value' %}">
-  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% url 'management:planning-value-list' 'needs' %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Needs inventory" %}</a>
-  <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% url 'management:planning-value-list' 'streams' %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
-  <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% url 'management:planning-value-list' 'procurements' %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
+  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Needs inventory" %}</a>
+  <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'streams' %}{% endscope_link %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
+  <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'procurements' %}{% endscope_link %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
 </nav>
-<form method="get" class="flex flex-wrap items-end gap-3 mb-4">
+<form method="get" class="flex flex-wrap items-end gap-3 mb-4">{% scope_fields %}
   {% if request.GET.cycle %}<input type="hidden" name="cycle" value="{{ request.GET.cycle }}">{% endif %}
   <div><label for="value-search">{% translate "Search" %}</label><input id="value-search" class="ui-input" name="q" value="{{ query }}"></div>
   {% if kind == 'needs' %}<div><label for="value-state">{% translate "Status" %}</label><select id="value-state" class="ui-select" name="state"><option value="">{% translate "All" %}</option>{% for value,label in states %}<option value="{{ value }}"{% if value == selected_state %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endif %}
   <button class="ui-button ui-button-secondary">{% translate "Filter" %}</button>
 </form>
 <div class="panel ui-table-scroll" data-scroll-region tabindex="0" role="region" aria-label="{{ title }}"><table class="ui-table"><thead><tr><th scope="col">{% translate "Record" %}</th><th scope="col">{% translate "Responsibility" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead><tbody>
-{% for item in page_obj %}<tr><td><a href="{% url 'management:planning-value-detail' kind item.pk %}">{{ item.title }}</a></td><td>{% if item.unit_id %}{{ item.unit }} · {{ item.owner }}{% else %}{{ item.demand.unit }} · {{ item.demand.owner }}{% endif %}</td><td>{{ item.get_state_display|default:'—' }}</td></tr>{% empty %}<tr><td colspan="3">{% translate "No records match this scope and filter." %}</td></tr>{% endfor %}
+{% for item in page_obj %}<tr><td><a href="{% scope_link %}{% url 'management:planning-value-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a></td><td>{% if item.unit_id %}{{ item.unit }} · {{ item.owner }}{% else %}{{ item.demand.unit }} · {{ item.demand.owner }}{% endif %}</td><td>{{ item.get_state_display|default:'—' }}</td></tr>{% empty %}<tr><td colspan="3">{% translate "No records match this scope and filter." %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% include "management/_pagination.html" with page=page_obj %}
 {% endblock %}

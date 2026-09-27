@@ -9,7 +9,7 @@ from django.utils.translation import gettext
 
 from core.audit import audit_actor_id
 from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
 
 from .models import (
     PROJECT_TRANSITIONS,
@@ -43,8 +43,8 @@ def visible(actor, kind):
     if not actor.is_authenticated or not actor.is_active:
         return model.objects.none()
     if kind == "project":
-        return scope_queryset(project_queryset_for_user(actor), actor, capability=CAPABILITIES[kind])
-    return scope_queryset(
+        return authorized_queryset(project_queryset_for_user(actor), actor, capability=CAPABILITIES[kind])
+    return authorized_queryset(
         model.objects.select_related("manager", "unit", *(["planning_plan"] if kind == "portfolio" else [])),
         actor,
         capability=CAPABILITIES[kind],

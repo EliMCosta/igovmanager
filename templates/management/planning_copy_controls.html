@@ -2,10 +2,10 @@
 {% load i18n %}
 {% block title %}{% translate "Copy SCF catalog controls" %}{% endblock %}
 {% block content %}
-<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:planning-pdca' revision.pk %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
+<div class="content-heading"><div><h1>{% translate "Copy SCF catalog controls" %}</h1><p>{{ revision.plan.code }} {% translate "· review" %} {{ revision.semver }} · {{ baseline.program }} {% translate "· SCF" %} {{ baseline.release.version }}</p></div>{% module_link "management:planning-pdca" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-pdca' revision.pk %}{% endscope_link %}" title="{% translate "Back to PDCA" %}" aria-label="{% translate "Back to PDCA" %}">{% include "_action_icon.html" with name="back" label=_("Back to PDCA") %}</a>{% endmodule_link %}</div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
   <div class="filter-search"><label class="sr-only" for="q">{% translate "Code or text" %}</label><input id="q" name="q" type="search" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Code or text" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -16,7 +16,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-primary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 <section class="panel"><form method="post">{% csrf_token %}
 {{ form.non_field_errors }}{{ form.controls.errors }}
@@ -25,8 +25,8 @@
 <div class="mt-4"><label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
 <button class="ui-button ui-button-primary mt-4">{% translate "Copy selected controls" %}</button>
 </form>
-<nav aria-label="{% translate "Catalog pages" %}" class="mt-4">{% if page.has_previous %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.previous_page_number }}" class="ui-button-icon ui-button ui-button-small ui-button-secondary" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</a>{% endif %} {% translate "· Page" %} {{ page.number }} {% translate "of" %} {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.next_page_number }}" class="ui-button-icon ui-button ui-button-small ui-button-secondary" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</a>{% endif %}</nav>
-{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% url 'compliance:baseline-detail' baseline.pk %}">{% translate "Configure controls, guardians and evaluations" %}</a>{% endmodule_link %}
+<nav aria-label="{% translate "Catalog pages" %}" class="mt-4">{% if page.has_previous %}<a href="{% scope_link %}?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.previous_page_number }}{% endscope_link %}" class="ui-button-icon ui-button ui-button-small ui-button-secondary" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</a>{% endif %} {% translate "· Page" %} {{ page.number }} {% translate "of" %} {{ page.paginator.num_pages }} · {% if page.has_next %}<a href="{% scope_link %}?q={{ request.GET.q|urlencode }}&amp;domain={{ request.GET.domain|urlencode }}&amp;page={{ page.next_page_number }}{% endscope_link %}" class="ui-button-icon ui-button ui-button-small ui-button-secondary" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</a>{% endif %}</nav>
+{% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% translate "Configure controls, guardians and evaluations" %}</a>{% endmodule_link %}
 </section>
 {% endblock %}
 

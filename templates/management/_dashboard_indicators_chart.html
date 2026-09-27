@@ -7,11 +7,11 @@
   {% if charts.indicators.total %}
     <div class="dashboard-indicator-visual">
       <div class="dashboard-donut" style="{{ charts.indicators.style }}" role="group" aria-label="{% blocktranslate with value0=charts.indicators.total %}Latest results for {{ value0 }} active indicators{% endblocktranslate %}">
-        <span>{% module_link charts.indicators.measured_url %}<a href="{{ charts.indicators.measured_url }}"><strong>{{ charts.indicators.measured }}</strong><small>{% translate "measured" %}</small></a>{% endmodule_link %}</span>
+        <span>{% module_link charts.indicators.measured_url %}<a href="{% scope_link %}{{ charts.indicators.measured_url }}{% endscope_link %}"><strong>{{ charts.indicators.measured }}</strong><small>{% translate "measured" %}</small></a>{% endmodule_link %}</span>
       </div>
       <ul class="dashboard-legend dashboard-legend-compact">
         {% for segment in charts.indicators.segments %}
-          <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
+          <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
         {% endfor %}
       </ul>
     </div>

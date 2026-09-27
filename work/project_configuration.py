@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils.translation import gettext
 
-from core.permissions import scope_queryset
+from core.permissions import authorized_queryset
 
 OKR_RESOURCES = {"cycles", "objectives", "key-results", "check-ins", "contributions"}
 
@@ -46,7 +46,7 @@ def validate_traditional_tasks(project):
 def project_product_managers(project, actor=None):
     products, services = project.products.all(), project.services.all()
     if actor is not None:
-        products, services = scope_queryset(products, actor), scope_queryset(services, actor)
+        products, services = authorized_queryset(products, actor), authorized_queryset(services, actor)
     return (
         get_user_model()
         .objects.filter(
@@ -98,7 +98,7 @@ def portfolio_rows(project, actor):
                 "route": f"management:{route}",
                 "kind": name,
             }
-            for item in scope_queryset(getattr(project, name).all(), actor).select_related("owner")
+            for item in authorized_queryset(getattr(project, name).all(), actor).select_related("owner")
         )
     from .catalog_links import visible_releases, visible_versions
     from .release_models import ProjectReleaseLink
@@ -133,7 +133,7 @@ def portfolio_issues(project, actor):
     issues = []
     for name in names:
         invalid = getattr(project, name).filter(Q(owner__isnull=True) | Q(owner__is_active=False))
-        visible = scope_queryset(invalid, actor)
+        visible = authorized_queryset(invalid, actor)
         issues.extend(
             gettext("%(item)s needs an active owner in the portfolio.") % {"item": item.name}
             for item in visible

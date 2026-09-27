@@ -138,6 +138,7 @@ from governance.services.publication import (
     submit_for_review,
 )
 from governance.services.responsibilities import collect_open_responsibilities
+from tests.support.client import institutional_url, without_analysis_html
 from tests.support.frontend import Elements as Elements
 from tests.support.planning import _approve_plan as _approve_plan
 from tests.support.planning import _approved_foundation as _approved_foundation
@@ -368,7 +369,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
             {"tab": tab},
         )
         assert management_page.status_code == 200, tab
-        body = management_page.content.decode()
+        body = without_analysis_html(management_page.content.decode())
         phase_start = body.index("planning-phase-tabs")
         phase_end = body.index("</nav>", phase_start)
         assert body[phase_start:phase_end].count('aria-current="page"') == 1
@@ -407,7 +408,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     approve(publication, publisher)
     detail = client.get(reverse("public:planning-detail", args=[plan.slug]))
     assert detail.status_code == 200
-    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in detail.content.decode()
+    assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in without_analysis_html(detail.content.decode())
     assert (
         client.get(
             reverse("public:planning-detail", args=[plan.slug]),
@@ -761,13 +762,10 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         {"tab": "plan", "section": "strategy", "revision": str(pdti_v2.pk)},
     )
     assert strategy_page.status_code == 200
-    assert (
-        reverse(
-            "management:planning-content-create",
-            args=["indicator", pdti_v2.pk],
-        )
-        in strategy_page.content.decode()
-    )
+    assert reverse(
+        "management:planning-content-create",
+        args=["indicator", pdti_v2.pk],
+    ) in without_analysis_html(strategy_page.content.decode())
 
     submit_plan_revision(pdti_v2, manager, approver)
     _approve_plan(pdti_v2, approver, **_decision("ATA-PDTI-2"))
@@ -1159,8 +1157,8 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
         "management:planning-monitoring-update-create",
         args=[period.pk, "action"],
     )
-    assert update_url in detail.content.decode()
-    assert "Fechar período e submeter" not in detail.content.decode()
+    assert update_url in without_analysis_html(detail.content.decode())
+    assert "Fechar período e submeter" not in without_analysis_html(detail.content.decode())
 
     response = client.post(
         update_url,
@@ -1290,7 +1288,7 @@ def test_objective_catalog_resolves_current_history_upcoming_and_hides_drafts(cl
     client.force_login(manager)
     process_response = client.get(reverse("management:process-detail", args=[process.pk]))
     assert process_response.status_code == 200
-    assert upcoming_identity.code in process_response.content.decode()
+    assert upcoming_identity.code in without_analysis_html(process_response.content.decode())
 
     draft_cycle = _cycle(
         mode=PlanningMode.CONSOLIDATED,
@@ -1641,7 +1639,7 @@ def test_campaign_rejects_pending_close_and_post_close_drafts(client, unit, user
         },
     )
     assert response.status_code == 200
-    assert "A campanha não está aberta" in response.content.decode()
+    assert "A campanha não está aberta" in without_analysis_html(response.content.decode())
     assert list(campaign.needs.values_list("code", flat=True)) == ["PENDING"]
 
 
@@ -2218,9 +2216,9 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     client.force_login(manager)
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "plan", "section": "strategy"},
+        {**{"tab": "plan", "section": "strategy"}, "scope_content": "institutional", "scope_unit": "all"},
     )
-    strategy_body = strategy_page.content.decode()
+    strategy_body = without_analysis_html(strategy_page.content.decode())
     assert (
         reverse(
             "management:planning-content-edit",
@@ -2238,9 +2236,11 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     commitment.indicator.active = False
     commitment.indicator.save(update_fields=["active"])
     edit_page = client.get(
-        reverse(
-            "management:planning-content-edit",
-            args=["indicator", revision.pk, commitment.pk],
+        institutional_url(
+            reverse(
+                "management:planning-content-edit",
+                args=["indicator", revision.pk, commitment.pk],
+            )
         )
     )
     assert edit_page.status_code == 200
@@ -2342,7 +2342,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert (
         client.get(f"/api/v1/portfolio/contract-performance-reviews/{contract_review.pk}/").status_code == 404
     )
-    contract_page = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    contract_page = client.get(institutional_url(reverse("management:contract-detail", args=[contract.pk])))
     assert contract_page.status_code == 200
     assert contract_review.pk not in {item.pk for item in contract_page.context["performance_reviews"]}
     with pytest.raises(ValidationError, match="não está mais disponível"):
@@ -2355,17 +2355,23 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
-    monitoring_page = client.get(reverse("management:planning-monitoring-detail", args=[period.pk]))
+    monitoring_page = client.get(
+        institutional_url(reverse("management:planning-monitoring-detail", args=[period.pk]))
+    )
     assert monitoring_page.status_code == 200
-    assert "IND-001" in monitoring_page.content.decode()
-    assert "IND-CANONICAL-RENAMED" not in monitoring_page.content.decode()
+    assert "IND-001" in without_analysis_html(monitoring_page.content.decode())
+    assert "IND-CANONICAL-RENAMED" not in without_analysis_html(monitoring_page.content.decode())
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "plan", "section": "strategy", "revision": revision.pk},
+        {
+            **{"tab": "plan", "section": "strategy", "revision": revision.pk},
+            "scope_content": "institutional",
+            "scope_unit": "all",
+        },
     )
     assert strategy_page.status_code == 200
-    assert "IND-001" in strategy_page.content.decode()
-    assert "IND-CANONICAL-RENAMED" not in strategy_page.content.decode()
+    assert "IND-001" in without_analysis_html(strategy_page.content.decode())
+    assert "IND-CANONICAL-RENAMED" not in without_analysis_html(strategy_page.content.decode())
 
     provisional_period = revision.monitoring_periods.order_by("period_start")[1]
     provisional_link = set_planning_indicator_measurement(
@@ -2383,14 +2389,18 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
             approver,
         )
     edit_response = client.get(
-        reverse(
-            "management:planning-monitoring-update-edit",
-            args=[provisional_period.pk, "indicator", provisional_link.pk],
+        institutional_url(
+            reverse(
+                "management:planning-monitoring-update-edit",
+                args=[provisional_period.pk, "indicator", provisional_link.pk],
+            )
         )
     )
     assert edit_response.status_code == 200
     assert edit_response.context["form"].fields["commitment"].disabled
-    indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
+    indicator_page = client.get(
+        institutional_url(reverse("management:indicator-detail", args=[commitment.indicator_id]))
+    )
     assert indicator_page.status_code == 200
     assert provisional_link.measurement_id in {item.pk for item in indicator_page.context["measurements"]}
     assert commitment.pk in {item.pk for item in indicator_page.context["commitments"]}
@@ -2399,11 +2409,13 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert (
         client.get(f"/api/v1/management/measurements/{provisional_link.measurement_id}/").status_code == 404
     )
-    indicator_page = client.get(reverse("management:indicator-detail", args=[commitment.indicator_id]))
+    indicator_page = client.get(
+        institutional_url(reverse("management:indicator-detail", args=[commitment.indicator_id]))
+    )
     assert indicator_page.status_code == 200
     assert provisional_link.measurement_id not in {item.pk for item in indicator_page.context["measurements"]}
     assert not list(indicator_page.context["commitments"])
-    indicator_list = client.get(reverse("management:indicator-list"))
+    indicator_list = client.get(institutional_url(reverse("management:indicator-list")))
     listed_indicator = next(
         item for item in indicator_list.context["page"] if item.pk == commitment.indicator_id
     )
@@ -2459,9 +2471,11 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         unit=unit,
     )
     forbidden_edit = client.get(
-        reverse(
-            "management:planning-monitoring-update-edit",
-            args=[provisional_period.pk, "indicator", provisional_link.pk],
+        institutional_url(
+            reverse(
+                "management:planning-monitoring-update-edit",
+                args=[provisional_period.pk, "indicator", provisional_link.pk],
+            )
         )
     )
     assert forbidden_edit.status_code == 403

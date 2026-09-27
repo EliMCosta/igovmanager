@@ -56,7 +56,7 @@ def scoped(actor, model):
     from django.contrib.auth import get_user_model
 
     from core.models import RoleAssignment
-    from core.permissions import has_action_capability, scope_queryset
+    from core.permissions import authorized_queryset, has_action_capability
     from governance.models import GuidingDocument, GuidingDocumentRevision, InstitutionalObjective
     from work.models import Project, Task
     from work.permissions import project_queryset_for_user, task_queryset_for_user
@@ -125,7 +125,7 @@ def scoped(actor, model):
         from compliance.permissions import scoped_programs
 
         return model.objects.filter(baseline__program__in=scoped_programs(actor))
-    return scope_queryset(model.objects.all(), actor)
+    return authorized_queryset(model.objects.all(), actor)
 
 
 def run(fn, **kwargs):

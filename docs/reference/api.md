@@ -82,3 +82,12 @@ The common DRF exception handler wraps most API errors:
 Retry safe reads after transient transport failures with a bounded delay. Do not blindly replay mutations or invent an `Idempotency-Key` header: no universal REST idempotency contract exists. Check the action's state/idempotency rules or reconcile its outcome first. A queued request is accepted work, not completed processing; use the returned resource/status and relevant workflow.
 
 Sources: [REST settings](../../config/settings.py), [exception handler](../../core/api.py), [CSRF endpoint](../../core/views.py), [API hierarchy coverage](../../tests/integration/test_api_hierarchy.py), [schema coverage](../../tests/integration/test_api_schema.py).
+
+### Recorte analítico opcional
+
+Coleções organizacionais aceitam `scope_unit=all|<uuid>` e `scope_mode=subtree|own`.
+Recursos com conteúdo institucional separado também aceitam `scope_content=local|institutional`.
+A autorização é aplicada antes do filtro. A ausência desses parâmetros mantém o comportamento
+autorizado anterior, independentemente da preferência web. Detalhes e mutações permanecem
+independentes do recorte. Parâmetros inválidos retornam HTTP 400.
+Veja o [contrato de análise organizacional](../workflows/organizational-analysis.md).

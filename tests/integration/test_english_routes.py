@@ -8,6 +8,8 @@ from django.urls import Resolver404, URLResolver, get_resolver, resolve, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import translation
 
+from tests.support.client import without_analysis, without_analysis_html
+
 PK = UUID("12345678-1234-4234-8234-123456789abc")
 
 
@@ -147,14 +149,14 @@ def test_manage_entry_redirects_to_tasks(client, user_factory, method):
     client.force_login(user_factory())
     response = getattr(client, method)("/manage/?tab=planning&filter=a%2Bb&filter=c")
     assert response.status_code == 302
-    assert response.url == "/manage/tasks/"
+    assert without_analysis(response.url) == "/manage/tasks/"
 
 
 @pytest.mark.django_db
 def test_manage_entry_requires_login_and_rejects_writes(client, user_factory):
     response = client.get("/manage/?tab=planning")
     assert response.status_code == 302
-    assert response.url == "/account/login/?next=/manage/%3Ftab%3Dplanning"
+    assert without_analysis(response.url) == "/account/login/?next=/manage/%3Ftab%3Dplanning"
     client.force_login(user_factory())
     for method in ("post", "put", "patch", "delete"):
         assert getattr(client, method)("/manage/").status_code == 405
@@ -165,7 +167,7 @@ def test_manage_entry_requires_login_and_rejects_writes(client, user_factory):
 def test_manage_canonical_slashes(client, path):
     response = client.get(path)
     assert response.status_code == 301
-    assert response.url == path + "/"
+    assert without_analysis(response.url) == path + "/"
 
 
 @pytest.mark.django_db
@@ -264,7 +266,7 @@ def test_language_selection_keeps_canonical_login_links(client, language):
     response = client.get("/account/login/", HTTP_ACCEPT_LANGUAGE=language)
     assert response.status_code == 200
     assert response["Content-Language"] == language
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert re.search(r'<html[^>]+lang="' + language + '"', body)
     assert "/conta/" not in body
 

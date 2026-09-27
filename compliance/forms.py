@@ -1057,10 +1057,10 @@ class RiskLinkForm(forms.Form):
 
     def __init__(self, *args, program=None, finding=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.permissions import scope_queryset
+        from core.permissions import authorized_queryset
 
         queryset = (
-            scope_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()
+            authorized_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()
         )
         from governance.services.institutional_risks import central_manager
 

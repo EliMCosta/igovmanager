@@ -1,0 +1,4 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Invalid analysis scope" %}{% endblock %}
+{% block content %}<section class="panel"><h1>{% translate "Invalid analysis scope" %}</h1><p>{% translate "This scope is invalid or unavailable to you. No results have been loaded." %}</p><a class="ui-button ui-button-primary" href="{% url 'management:index' %}?scope_unit=all&amp;scope_mode=subtree">{% translate "All units in my scope" %}</a></section>{% endblock %}

@@ -7,7 +7,7 @@ from django.db.models import Count, DateField, Exists, OuterRef, Prefetch, Q, Su
 from django.utils import timezone
 
 from core.permissions import apply_active_unit_scope
-from core.unit_scope import unit_scope_query
+from core.unit_scope import apply_analysis_scope, authorization_only, collection_scope
 from governance.models import (
     ICTPlanRevisionState,
     ICTStrategicObjective,
@@ -19,7 +19,8 @@ from governance.services.planning import can_view_cycle, scoped_planning_cycles
 
 
 def _definition_queryset(user):
-    cycles = list(scoped_planning_cycles(user))
+    with authorization_only(user):
+        cycles = list(scoped_planning_cycles(user))
     cycle_ids = {cycle.pk for cycle in cycles}
     restricted_cycle_ids = {cycle.pk for cycle in cycles if can_view_cycle(user, cycle, restricted=True)}
     queryset = (
@@ -101,6 +102,8 @@ def objective_catalog(
     today: date | None = None,
 ) -> list[ICTStrategicObjective]:
     queryset = ICTStrategicObjective.objects.select_related("unit", "last_monitoring_period")
+    definitions = _definition_queryset(user)
+    queryset = queryset.filter(pk__in=definitions.values("objective_id"))
     queryset = apply_active_unit_scope(queryset, user)
     if identities is not None:
         ids = [item.pk for item in identities]
@@ -149,8 +152,10 @@ def objective_dashboard_summary(
     """Return objective metrics and only the bounded records needed by the dashboard."""
     today = today or timezone.localdate()
     identities = ICTStrategicObjective.objects.all()
-    if selected_unit is not None:
-        identities = identities.filter(unit_scope_query(selected_unit))
+    identities = apply_analysis_scope(
+        identities.filter(pk__in=_definition_queryset(user).values("objective_id")),
+        collection_scope(selected_unit),
+    )
     if not identities.exists():
         return {"counts": {}, "open": 0, "attention": 0, "attention_by_unit": {}, "items": []}
 

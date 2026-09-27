@@ -17,7 +17,7 @@ from core.models import (
     RoleAssignment,
     SegregationRule,
 )
-from core.permissions import missing_read_capabilities, scope_queryset
+from core.permissions import authorized_queryset, missing_read_capabilities
 from core.semver_api import SemVerSerializerMixin
 from core.sod import conflicting_pairs
 from governance.models import (
@@ -401,7 +401,9 @@ class PlanningRiskUpdateSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         if request and request.user.is_authenticated:
-            self.fields["linked_risk"].queryset = scope_queryset(GovernanceRisk.objects.all(), request.user)
+            self.fields["linked_risk"].queryset = authorized_queryset(
+                GovernanceRisk.objects.all(), request.user
+            )
         else:
             self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
 
@@ -498,7 +500,7 @@ class PlanningCapabilityAssessmentSerializer(PlanningContentSerializer):
             ("governance_risks", GovernanceRisk),
         ):
             self.fields[field].child_relation.queryset = (
-                scope_queryset(model.objects.all(), user) if user else model.objects.none()
+                authorized_queryset(model.objects.all(), user) if user else model.objects.none()
             )
         self.fields["value_streams"].child_relation.queryset = (
             value_visible(user, ValueStream) if user else ValueStream.objects.none()
@@ -679,7 +681,9 @@ class PlanningRiskSerializer(PlanningStrategicThemeSerializer):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         if request and request.user.is_authenticated:
-            self.fields["linked_risk"].queryset = scope_queryset(GovernanceRisk.objects.all(), request.user)
+            self.fields["linked_risk"].queryset = authorized_queryset(
+                GovernanceRisk.objects.all(), request.user
+            )
         else:
             self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
 
@@ -699,7 +703,9 @@ class ScopedProcessesRepresentationMixin:
         if request is not None:
             data["processes"] = [
                 str(pk)
-                for pk in scope_queryset(instance.processes.all(), request.user).values_list("pk", flat=True)
+                for pk in authorized_queryset(instance.processes.all(), request.user).values_list(
+                    "pk", flat=True
+                )
             ]
         return data
 
@@ -752,7 +758,7 @@ class ProcessServicesField(serializers.Field):
         queryset = Service.objects.all()
         request = self.context.get("request")
         if request is not None:
-            queryset = scope_queryset(queryset, request.user)
+            queryset = authorized_queryset(queryset, request.user)
         return [str(pk) for pk in self.linked(process, queryset).values_list("pk", flat=True)]
 
     def linked(self, process, queryset):
@@ -1259,8 +1265,8 @@ class ICTStrategicObjectiveSerializer(serializers.ModelSerializer):
         processes = definition.processes.all()
         services = definition.services.all()
         if request is not None:
-            processes = scope_queryset(processes, request.user)
-            services = scope_queryset(services, request.user)
+            processes = authorized_queryset(processes, request.user)
+            services = authorized_queryset(services, request.user)
         return {
             "id": str(definition.pk),
             "plan_revision": str(definition.plan_revision_id or ""),
@@ -1274,7 +1280,7 @@ class ICTStrategicObjectiveSerializer(serializers.ModelSerializer):
             **{
                 field: [
                     str(pk)
-                    for pk in scope_queryset(getattr(definition, field).all(), request.user).values_list(
+                    for pk in authorized_queryset(getattr(definition, field).all(), request.user).values_list(
                         "pk", flat=True
                     )
                 ]

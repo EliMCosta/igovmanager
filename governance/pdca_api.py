@@ -7,7 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from compliance.permissions import scoped_programs
-from core.permissions import scope_queryset
+from core.permissions import authorized_queryset
 from governance import models as m
 from governance.api import PlanningPlanContentViewSet
 from governance.pdca_views import visible_actions
@@ -40,7 +40,9 @@ class CommitmentSerializer(PlanningContentSerializer):
         continuity = attrs.get("continuity_plan")
         if (
             continuity
-            and not scope_queryset(m.ContinuityPlan.objects.all(), user).filter(pk=continuity.pk).exists()
+            and not authorized_queryset(m.ContinuityPlan.objects.all(), user)
+            .filter(pk=continuity.pk)
+            .exists()
         ):
             raise serializers.ValidationError({"continuity_plan": gettext("The plan is out of your reach.")})
         return attrs

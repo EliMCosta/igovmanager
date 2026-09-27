@@ -12,6 +12,13 @@ pytest_plugins = ["tests.support.planning_workspace"]
 
 
 @pytest.fixture
+def client():
+    from tests.support.client import NavigationClient
+
+    return NavigationClient()
+
+
+@pytest.fixture
 def unit(request):
     from tests.support import planning_workspace
 

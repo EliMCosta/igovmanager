@@ -23,6 +23,7 @@ from integrations.operations import import_record
 from integrations.release_transport import apply_callback
 from tests.support import grc_integration as grc_fixtures
 from tests.support import releases as release_fixtures
+from tests.support.client import without_analysis, without_analysis_html
 
 catalog_factory = grc_fixtures.catalog_factory
 local_baseline = grc_fixtures.local_baseline
@@ -65,7 +66,9 @@ def test_service_navigation_selects_resource_independently_of_url(
     if filtered:
         assert all(link["url"].endswith("?service=" + str(unit.pk)) for link in links)
     menu = re.search(
-        r'<nav[^>]*aria-label="Service management"[^>]*>(.*?)</nav>', response.content.decode(), re.S
+        r'<nav[^>]*aria-label="Service management"[^>]*>(.*?)</nav>',
+        without_analysis_html(response.content.decode()),
+        re.S,
     ).group(1)
     assert menu.count('aria-current="page"') == 1
     assert re.search(r'aria-current="page">Continual improvement</a>', menu)
@@ -825,8 +828,8 @@ def test_execution_evidence_is_collected_once_with_authorized_destination(
 
     artifact = item.evidence
     original = {field.attname: getattr(artifact, field.attname) for field in artifact._meta.concrete_fields}
-    assert artifact.url.endswith(original_path)
-    assert artifact.sha256 == hashlib.sha256(artifact.url.encode()).hexdigest()
+    assert without_analysis(artifact.url).endswith(original_path)
+    assert artifact.sha256 == hashlib.sha256(without_analysis(artifact.url).encode()).hexdigest()
 
     from compliance.permissions import scoped_evidence
     from compliance.services.evidence import create_evidence
@@ -842,7 +845,7 @@ def test_execution_evidence_is_collected_once_with_authorized_destination(
     with django_assert_num_queries(0):
         destinations = {row.pk: row.access_url for row in visible}
     assert destinations[artifact.pk] == stage_url
-    assert destinations[external.pk] == external.url
+    assert destinations[external.pk] == without_analysis(external.url)
 
     client.force_login(assessment.executor)
     for url in (
@@ -852,13 +855,15 @@ def test_execution_evidence_is_collected_once_with_authorized_destination(
     ):
         response = client.get(url)
         assert response.status_code == 200
-        assert f'href="{stage_url}"' in response.content.decode()
-        assert f'href="{artifact.url}"' not in response.content.decode()
-        assert f'href="{external.url}"' in response.content.decode()
+        assert f'href="{stage_url}"' in without_analysis_html(response.content.decode())
+        assert f'href="{without_analysis(artifact.url)}"' not in without_analysis_html(
+            response.content.decode()
+        )
+        assert f'href="{without_analysis(external.url)}"' in without_analysis_html(response.content.decode())
     response = client.get(reverse("compliance-evidence-detail", args=[artifact.pk]))
     assert response.status_code == 200
     assert response.json()["access_url"] == stage_url
-    assert response.json()["url"] == artifact.url
+    assert response.json()["url"] == without_analysis(artifact.url)
     assert response.json()["sha256"] == artifact.sha256
 
     artifact.refresh_from_db()
@@ -1032,7 +1037,9 @@ def test_capacity_api_is_unit_scoped(client, release_setup, unit, other_unit, us
     for page in ("capacity-metrics/", "capacity-metrics/create/", "capacity-observations/create/"):
         assert client.get(f"/manage/management/service-management/{page}").status_code == 200
     detail = client.get(f"/manage/management/service-management/capacity-metrics/{metric.pk}/")
-    assert detail.status_code == 200 and "Sem tendência de alta" in detail.content.decode()
+    assert detail.status_code == 200 and "Sem tendência de alta" in without_analysis_html(
+        detail.content.decode()
+    )
     other = user_factory(role=None)
     RoleAssignment.objects.create(user=other, role=s["actor"].role_assignments.first().role, unit=other_unit)
     client.force_login(other)

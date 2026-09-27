@@ -7,8 +7,8 @@
     {% for item in planning_overview %}
       <div class="col-span-12 sm:col-span-6 xl:col-span-4">
         <article class="metric-card compact h-full{% if item.attention %} metric-attention{% endif %}">
-          <span>{% module_link item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% endmodule_link %}</span>
-          {% module_link item.url %}<a class="metric-value-link" href="{{ item.url }}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>{% endmodule_link %}
+          <span>{% module_link item.url %}<a href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}</span>
+          {% module_link item.url %}<a class="metric-value-link" href="{% scope_link %}{{ item.url }}{% endscope_link %}" aria-label="{{ item.label }}: {{ item.value }}">{{ item.value }}</a>{% endmodule_link %}
         </article>
       </div>
     {% endfor %}

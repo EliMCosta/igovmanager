@@ -1,0 +1,4 @@
+{% load i18n %}
+{% if policy == 'global' %}<p class="analysis-note">{% translate "This page has its own scope. The organizational analysis filter does not apply." %}</p>
+{% elif policy == 'personal' %}<p class="analysis-note"><strong>{% translate "Personal view" %}</strong> · {% translate "All your authorized responsibilities, regardless of the organizational analysis scope." %}</p>
+{% elif outside %}<p class="analysis-note" role="status">{% translate "This record is outside your current analysis scope. Your access remains unchanged." %} {% if unit_url %}<a href="{{ unit_url }}">{% translate "Use this unit as analysis scope" %}</a>{% endif %}</p>{% endif %}

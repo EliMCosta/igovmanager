@@ -179,11 +179,15 @@ def _action_capabilities(capabilities: tuple[str, ...], action: str) -> tuple[st
 
 def _limit_form_units(form, user, *capabilities: str, action: str) -> None:
     action_capabilities = _action_capabilities(capabilities, action)
-    if "unit" not in form.fields or globally_scoped(user, action_capabilities):
+    if "unit" not in form.fields:
         return
-    form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
-        id__in=permitted_unit_ids(user, action_capabilities)
-    )
+    if not globally_scoped(user, action_capabilities):
+        form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
+            id__in=permitted_unit_ids(user, action_capabilities)
+        )
+    from core.unit_scope import suggest_analysis_unit
+
+    suggest_analysis_unit(form, user)
 
 
 def _check_action_unit(user, unit_id, action: str, *capabilities: str) -> None:

@@ -199,13 +199,13 @@ def _require_task_editor(actor, task: Task, *, action: str = "update") -> None:
 
 
 def _set_project_portfolio(actor, project, name, items):
-    from core.permissions import scope_queryset
+    from core.permissions import authorized_queryset
 
     from .catalog_links import module_enabled
 
     relation = getattr(project, name)
     items = list(items)
-    visible = scope_queryset(relation.model.objects.all(), actor)
+    visible = authorized_queryset(relation.model.objects.all(), actor)
     if not module_enabled(name):
         visible = visible.none()
     requested = {item.pk for item in items}

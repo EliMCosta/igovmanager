@@ -77,9 +77,6 @@ RESOURCE_LABELS = {
 
 def project_for_request(request, pk):
     project = get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=pk)
-    scope = active_unit_scope(request.user)
-    if scope is not None and not scope.contains(project.unit_id):
-        raise Http404(gettext("Project outside the unit analyzed."))
     require_detail(request.user, project)
     return project
 

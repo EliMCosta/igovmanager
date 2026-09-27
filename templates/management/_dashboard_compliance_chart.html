@@ -9,20 +9,20 @@
       {% if chart.state == 'restricted' %}
         <div class="empty-state dashboard-chart-restricted"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg><div><strong>{% translate "Unauthorized module" %}</strong><span>{% translate "Its profile does not allow you to query the aggregated compliance data in this scope." %}</span></div></div>
       {% elif chart.state == 'empty' %}
-        <div class="empty-state dashboard-chart-empty">{% module_link chart.total_url %}<a href="{{ chart.total_url }}">{% translate "No effective control available in this scope." %}</a>{% endmodule_link %}</div>
+        <div class="empty-state dashboard-chart-empty">{% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{% translate "No effective control available in this scope." %}</a>{% endmodule_link %}</div>
       {% else %}
         <div class="dashboard-compliance-grid">
           <div class="dashboard-coverage-ring" style="{{ chart.coverage_style }}" role="group" aria-label="{% blocktranslate with value0=chart.coverage %}Approved coverage of {{ value0 }} percent{% endblocktranslate %}">
-            <span>{% module_link chart.coverage_url %}<a href="{{ chart.coverage_url }}"><strong>{{ chart.coverage }}%</strong></a>{% endmodule_link %}<small>{% module_link chart.coverage_url %}<a href="{{ chart.coverage_url }}">{{ chart.evaluated }} {% translate "evaluated" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link chart.total_url %}<a href="{{ chart.total_url }}">{{ chart.total }}</a>{% endmodule_link %}</small></span>
+            <span>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}"><strong>{{ chart.coverage }}%</strong></a>{% endmodule_link %}<small>{% module_link chart.coverage_url %}<a href="{% scope_link %}{{ chart.coverage_url }}{% endscope_link %}">{{ chart.evaluated }} {% translate "evaluated" %}</a>{% endmodule_link %} {% translate "of" %} {% module_link chart.total_url %}<a href="{% scope_link %}{{ chart.total_url }}{% endscope_link %}">{{ chart.total }}</a>{% endmodule_link %}</small></span>
           </div>
           <div>
             <h3>{% translate "Latest approved results" %}</h3>
             <div class="dashboard-stacked-bar" role="group" aria-label="{% translate "Distribution of approved conformity results" %}">
-              {% for segment in chart.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}">{% module_link segment.url hide %}<a class="dashboard-segment-link" href="{{ segment.url }}" aria-label="{% blocktranslate with value1=segment.label count value0=segment.count %}View {{ value0 }} control with result {{ value1 }}{% plural %}View {{ value0 }} controls with result {{ value1 }}{% endblocktranslate %}"></a>{% endmodule_link %}</span>{% endif %}{% endfor %}
+              {% for segment in chart.segments %}{% if segment.count %}<span class="dashboard-segment dashboard-segment-{{ segment.tone }}" style="--segment-size: {{ segment.percent|unlocalize }}%" title="{{ segment.label }}: {{ segment.count }}">{% module_link segment.url hide %}<a class="dashboard-segment-link" href="{% scope_link %}{{ segment.url }}{% endscope_link %}" aria-label="{% blocktranslate with value1=segment.label count value0=segment.count %}View {{ value0 }} control with result {{ value1 }}{% plural %}View {{ value0 }} controls with result {{ value1 }}{% endblocktranslate %}"></a>{% endmodule_link %}</span>{% endif %}{% endfor %}
             </div>
             <ul class="dashboard-legend dashboard-legend-two-columns">
               {% for segment in chart.segments %}
-                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{{ segment.url }}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
+                <li><span class="dashboard-key dashboard-key-{{ segment.tone }}" aria-hidden="true"></span>{% module_link segment.url %}<a href="{% scope_link %}{{ segment.url }}{% endscope_link %}"><span>{{ segment.label }}</span><strong>{{ segment.count }}</strong></a>{% endmodule_link %}</li>
               {% endfor %}
             </ul>
           </div>

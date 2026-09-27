@@ -77,6 +77,7 @@ from governance.services.dashboard import (
     _unit_breakdown,
 )
 from governance.services.publication import prepare_draft, submit_for_review
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
 from tests.support.work import deferred_responsibility_sync
@@ -146,7 +147,7 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     }:
         assert response.context[key] is not None
     assert response.context["charts"]["compliance"]["state"] == "empty"
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert response.context["overview_section"] == "management"
     # A single-unit scope offers no choice, so the selector stays hidden.
     assert 'aria-label="Selecionar unidade analisada"' not in body
@@ -173,7 +174,7 @@ def test_management_dashboard_omits_processing_queue_even_for_admins(client, use
     response = client.get(reverse("management:management-overview"))
 
     assert "system_alerts" not in response.context
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert "Há 1 trabalho com erro definitivo" not in body
     assert f"{reverse('management:job-list')}?status=DEAD" not in body
 
@@ -185,7 +186,7 @@ def test_management_dashboard_keeps_empty_scope_query_budget(client, unit, user_
     client.force_login(viewer)
 
     with CaptureQueriesContext(connection) as queries:
-        response = client.get(reverse("management:management-overview"))
+        response = client.get(reverse("management:management-overview"), {"scope_unit": "all"})
 
     assert response.status_code == 200
     # Includes the compliance details now displayed on the Management overview.
@@ -317,13 +318,13 @@ def test_management_dashboard_unit_filter_is_authorized_and_applies_to_all_block
     selected_priority_urls = {item["url"] for item in management.context["priorities"]}
     assert reverse("compliance:finding-detail", args=[unit_finding.pk]) in selected_priority_urls
     assert reverse("compliance:finding-detail", args=[other_unit_finding.pk]) not in selected_priority_urls
-    assert _select_unit(client, forbidden_unit).status_code == 404
+    assert _select_unit(client, forbidden_unit).status_code == 400
     assert (
         client.post(
             reverse("management:unit-scope-select"),
             {"unit": "invalid"},
         ).status_code
-        == 404
+        == 400
     )
 
 
@@ -418,7 +419,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     contract_kpi = _kpi(portfolio, "Contratos críticos exigindo ação")
     assert contract_kpi["value"] == 1
     assert contract_kpi["format"] == "number"
-    assert "Valor contratual em risco" not in response.content.decode()
+    assert "Valor contratual em risco" not in without_analysis_html(response.content.decode())
     indicator_segments = {
         item["key"]: item["count"] for item in response.context["charts"]["indicators"]["segments"]
     }
@@ -579,14 +580,14 @@ def test_risk_list_preserves_controls_and_combines_all_selected_filters(
         "busca: “portal” · riscos abertos altos ou críticos · Aberto · "
         "probabilidade residual 4 · impacto residual 3"
     )
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert 'aria-label="Filtrar lista"' in body
     assert '<option value="high" selected>Abertos altos ou críticos</option>' in body
     assert 'name="probability"' in body
     assert 'name="impact"' in body
 
     cleared = client.get(response.context["clear_filter_url"])
-    cleared_body = cleared.content.decode()
+    cleared_body = without_analysis_html(cleared.content.decode())
     assert cleared.status_code == 200
     assert len(cleared.context["filter_controls"]) == 6
     assert 'aria-label="Filtrar lista"' in cleared_body
@@ -632,7 +633,7 @@ def test_change_list_shows_risk_level_tone_and_label_by_code(client, unit, user_
     response = client.get(reverse("management:change-list"))
 
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert 'ui-tone-danger">Crítico' in body
     assert 'ui-tone-secondary">Não avaliado' in body
 
@@ -833,7 +834,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     }
     assert filtered.context["active_filter"] == "contratos críticos que exigem ação"
     assert '<option value="critical-action" selected>Críticos que exigem ação</option>' in (
-        filtered.content.decode()
+        without_analysis_html(filtered.content.decode())
     )
 
 
@@ -992,7 +993,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     compliance_url = reverse("management:management-overview") + "?tab=compliance"
     selection = _select_unit(client, unit, next_url=compliance_url)
     assert selection.status_code == 302
-    assert selection.url == compliance_url
+    assert without_analysis(selection.url) == compliance_url
 
     compliance = client.get(compliance_url)
     assert compliance.context["compliance_dashboard"]["coverage"] == 100
@@ -1008,13 +1009,13 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert _select_unit(client, None).status_code == 302
     consolidated = client.get(reverse("management:management-overview"))
     compliance = client.get(compliance_url)
-    assert compliance.context["compliance_dashboard"]["control_count"] == 3
+    assert compliance.context["compliance_dashboard"]["control_count"] == 2
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
     assert (
         compliance.context["compliance_dashboard"]["coverage"]
         == _kpi(consolidated, "Cobertura de conformidade")["value"]
     )
-    assert 33 <= compliance.context["compliance_dashboard"]["coverage"] < 34
+    assert compliance.context["compliance_dashboard"]["coverage"] == 50
 
 
 @pytest.mark.django_db
@@ -1028,7 +1029,7 @@ def test_dashboard_leaves_out_compliance_for_unrelated_role(client, unit, user_f
     assert response.status_code == 200
     # Like the menu, the overview leaves out the compliance domain the role cannot read.
     assert "Cobertura de conformidade" not in {kpi["label"] for kpi in response.context["kpis"]}
-    assert "Módulo não autorizado" not in response.content.decode()
+    assert "Módulo não autorizado" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -1100,7 +1101,7 @@ def test_finding_action_owner_needs_compliance_permission_to_see_task(tmp_path, 
 
     assert task_response.status_code == 200
     assert list(task_response.context["page"]) == []
-    assert finding_url not in dashboard_response.content.decode()
+    assert finding_url not in without_analysis_html(dashboard_response.content.decode())
     assert dashboard_response.context["charts"]["compliance"]["state"] == "restricted"
 
 
@@ -1133,7 +1134,7 @@ def test_dashboard_scope_priorities_include_assigned_and_unassigned_attention_it
         "OTHER · Objetivo OTHER",
     }
     planning = client.get(reverse("management:management-overview"), {"tab": "planning"})
-    assert "--segment-size: 100.0%" in planning.content.decode()
+    assert "--segment-size: 100.0%" in without_analysis_html(planning.content.decode())
 
 
 @pytest.mark.django_db
@@ -1649,12 +1650,12 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
     unit.save(update_fields=["parent"])
     client.force_login(user_factory(role=Role.VIEWER, unit=unit))
     url = reverse(f"management:{section}-overview")
-    assert _select_unit(client, unit, next_url=url).url == url
+    assert without_analysis(without_analysis(_select_unit(client, unit, next_url=url).url)) == url
     response = client.get(url)
     assert response.status_code == 200
     assert response.context["overview_section"] == section
     assert response.context["filters"]["selected_unit"] == unit
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert 'aria-current="page" href="' + url + '"' in body
     assert 'aria-label="Overview tabs"' not in body
     assert_references_resolve(body)
@@ -1821,7 +1822,7 @@ def test_dashboard_hides_empty_domain_overview_and_drops_priority_suffix(client,
 
     assert response.status_code == 200
     assert response.context["domain_overview"] == []
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert "Panorama por domínio" not in body
     assert "Pulso executivo" not in body
     assert '<span class="dashboard-count">0</span>' in body
@@ -1906,7 +1907,7 @@ def test_operation_queue_requires_global_job_access(client, unit, user_factory, 
     client.force_login(user)
     response = client.get(reverse("management:operation-overview"))
     queue_url = reverse("management:job-list") + "?status=DEAD"
-    assert (queue_url in response.content.decode()) is global_access
+    assert (queue_url in without_analysis_html(response.content.decode())) is global_access
     assert any(item["url"] == queue_url for item in response.context["priorities"]) is global_access
 
 
@@ -1918,7 +1919,7 @@ def test_disabled_governance_does_not_change_tasks_landing(client, user_factory)
     ModuleConfiguration.objects.create(disabled_keys=["section-governance"])
     assert client.get(reverse("management:governance-overview")).status_code == 403
     response = client.get(reverse("management:index"))
-    assert response.url == reverse("management:task-list")
+    assert without_analysis(response.url) == reverse("management:task-list")
     response = client.get(response.url)
     assert "governance" not in {group["key"] for group in response.context["management_sidebar"]}
 
@@ -2031,13 +2032,16 @@ def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factor
     for kpi in kpis:
         if kpi["label"] != suppliers:
             assert sum(values[kpi["label"]] for _, values in rows) == kpi["value"]
-    content = response.content.decode()
+    content = without_analysis_html(response.content.decode())
     assert 'id="unit-breakdown-title"' in content
     assert f'name="unit" value="{tree["dir-a"].pk}"' in content
     assert "sem contrato, conta na linha Institucional" in content
 
     target = f"{url}#unit-breakdown-title"
-    assert _select_unit(client, tree["dir-a"], next_url=target)["Location"] == target
+    assert (
+        without_analysis(without_analysis(_select_unit(client, tree["dir-a"], next_url=target)["Location"]))
+        == target
+    )
     assert [
         (label, values[services], values[suppliers]) for label, values in _breakdown(client.get(url))
     ] == [
@@ -2073,4 +2077,4 @@ def test_breakdown_follows_the_read_subtree_and_skips_leaf_units(client, user_fa
     for section in ("governance", "management", "portfolio"):
         response = client.get(reverse(f"management:{section}-overview"))
         assert response.context["unit_breakdown"] is None
-        assert "unit-breakdown-title" not in response.content.decode()
+        assert "unit-breakdown-title" not in without_analysis_html(response.content.decode())

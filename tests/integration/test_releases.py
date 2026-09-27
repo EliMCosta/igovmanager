@@ -36,6 +36,7 @@ from governance.services.releases import (
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from integrations.release_transport import dispatch_release, resolve_execution, signature
+from tests.support.client import without_analysis_html
 from tests.support.releases import callback as callback
 from tests.support.releases import dispatch as dispatch
 from tests.support.releases import release_actor as _fixture_release_actor
@@ -132,8 +133,8 @@ def test_release_read_permission_does_not_expose_executor_or_results(release_set
     client.force_login(actor)
     response = client.get(f"/manage/management/releases/records/stages/{s['stage'].pk}/")
     assert response.status_code == 200
-    assert "Sem acesso ao registro" in response.content.decode()
-    assert "x" * 40 not in response.content.decode()
+    assert "Sem acesso ao registro" in without_analysis_html(response.content.decode())
+    assert "x" * 40 not in without_analysis_html(response.content.decode())
 
 
 def test_full_release_separates_installed_from_available(release_setup):
@@ -623,7 +624,7 @@ def test_guiding_document_links_to_its_versions(release_actor, unit, client):
     response = client.get(reverse("management:guiding-document-detail", args=[document.pk]))
     assert response.status_code == 200
     url = reverse("management:guiding-document-detail", args=[document.pk]) + "?tab=versions"
-    assert f'href="{url}"' in response.content.decode()
+    assert f'href="{url}"' in without_analysis_html(response.content.decode())
     assert client.get(url).status_code == 200
 
 
@@ -1084,7 +1085,11 @@ def test_version_comparison_keeps_selected_version(release_setup, client):
     response = client.get(url, {"other": str(other.pk)})
     assert response.status_code == 200
     assert response.context["compared"].pk == other.pk
-    html = response.content.decode().split('id="compare-version"', 1)[1].split("</select>", 1)[0]
+    html = (
+        without_analysis_html(response.content.decode())
+        .split('id="compare-version"', 1)[1]
+        .split("</select>", 1)[0]
+    )
     selected = [
         attrs["value"] for tag, attrs in Elements(html).elements if tag == "option" and "selected" in attrs
     ]

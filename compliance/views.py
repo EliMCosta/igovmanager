@@ -306,6 +306,13 @@ def _external_audit_diligence_for_user(request, pk):
 
 @compliance_access
 def effective_control_list(request: HttpRequest) -> HttpResponse:
+    from compliance.permissions import authorized_programs
+    from core.unit_scope import remember_collection
+
+    controls = ProgramControl.objects.filter(
+        baseline__current_for_programs__in=authorized_programs(request.user)
+    )
+    remember_collection(controls, "baseline__program__unit_id", "unit")
     posture = compliance_posture(scoped_programs(request.user))
     rows = posture["rows"]
     query = request.GET.get("q", "").strip()
@@ -475,14 +482,27 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     if deadline not in allowed_deadlines:
         deadline = ""
 
-    findings = pending_finding_followups(scoped_findings(request.user)).prefetch_related("responses")
-    diligences = scoped_external_audit_diligences(request.user).filter(
+    from core.permissions import apply_active_unit_scope
+    from core.unit_scope import authorization_only
+
+    with authorization_only(request.user):
+        authorized_findings = pending_finding_followups(scoped_findings(request.user))
+        authorized_diligences = scoped_external_audit_diligences(request.user)
+    findings = apply_active_unit_scope(
+        authorized_findings, request.user, "program__unit_id"
+    ).prefetch_related("responses")
+    authorized_diligences = authorized_diligences.filter(
         status__in={
             ExternalAuditDiligenceStatus.RECEIVED,
             ExternalAuditDiligenceStatus.IN_PROGRESS,
             ExternalAuditDiligenceStatus.UNDER_REVIEW,
         }
     )
+    request.analysis_count_sources = [
+        (authorized_findings, "program__unit_id"),
+        (authorized_diligences, "engagement__program__unit_id"),
+    ]
+    diligences = apply_active_unit_scope(authorized_diligences, request.user, "engagement__program__unit_id")
     if query:
         finding_query = (
             Q(reference__icontains=query) | Q(title__icontains=query) | Q(program__code__icontains=query)
@@ -1189,9 +1209,13 @@ def exception_revoke(request: HttpRequest, pk) -> HttpResponse:
 
 @compliance_access
 def campaign_list(request: HttpRequest) -> HttpResponse:
-    campaigns = AssessmentCampaign.objects.filter(program__in=scoped_programs(request.user)).select_related(
-        "program", "baseline"
-    )
+    from compliance.permissions import authorized_programs
+    from core.permissions import apply_active_unit_scope
+
+    campaigns = AssessmentCampaign.objects.filter(
+        program__in=authorized_programs(request.user)
+    ).select_related("program", "baseline")
+    campaigns = apply_active_unit_scope(campaigns, request.user, "program__unit_id")
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     deadline = request.GET.get("deadline", "").strip()
@@ -2420,15 +2444,21 @@ def external_audit_diligence_close(request: HttpRequest, pk) -> HttpResponse:
 
 @compliance_access
 def external_report_list(request: HttpRequest) -> HttpResponse:
-    visible_findings = scoped_findings(request.user)
+    from compliance.permissions import authorized_programs
+    from core.permissions import apply_active_unit_scope
+    from core.unit_scope import authorization_only
+
+    with authorization_only(request.user):
+        visible_findings = scoped_findings(request.user)
     reports = (
         ExternalAuditReport.objects.filter(
-            Q(program__in=scoped_programs(request.user)) | Q(findings__in=visible_findings)
+            Q(program__in=authorized_programs(request.user)) | Q(findings__in=visible_findings)
         )
         .select_related("engagement", "program", "registered_by")
         .prefetch_related(Prefetch("findings", queryset=visible_findings))
         .distinct()
     )
+    reports = apply_active_unit_scope(reports, request.user, "program__unit_id")
     query = request.GET.get("q", "").strip()
     deadline = request.GET.get("deadline", "").strip()
     if deadline not in {"", "overdue", "next-30"}:

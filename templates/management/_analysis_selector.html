@@ -1,0 +1,27 @@
+{% load i18n %}
+{% if management_unit_scope.units %}
+<details class="analysis-selector" data-analysis-selector>
+  <summary><span>{% translate "Analysis scope" %}</span><strong>{{ analysis.label }}</strong></summary>
+  <form class="analysis-selector-panel" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate 'Analysis scope' %}" data-analysis-form{% if analysis.policy == 'object' or analysis.policy == 'global' %} target="_blank" rel="noopener"{% endif %}>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div data-scope-search hidden><label class="ui-label" for="analysis-unit-search">{% translate "Search units" %}</label><input type="search" class="ui-input" id="analysis-unit-search" autocomplete="off" aria-controls="management-unit-scope"></div>
+    <label class="ui-label" for="management-unit-scope">{% translate "Unit" %}</label>
+    <select class="ui-select" id="management-unit-scope" name="scope_unit">
+      <option value="all">{% translate "All units in my scope" %}</option>
+      {% for option in management_unit_scope.units %}
+      <option value="{{ option.pk }}" data-active="{{ option.active|yesno:'true,false' }}" data-children="{{ option.has_children|yesno:'true,false' }}"{% if option.pk == management_unit_scope.selected_id %} selected{% elif not option.active and not analysis.inactive %} hidden{% endif %}>{{ option.label }}{% if not option.active %} — {% translate "Inactive" %}{% endif %}</option>
+      {% endfor %}
+    </select>
+    <label class="ui-label" for="analysis-mode">{% translate "Coverage" %}</label>
+    <select class="ui-select" id="analysis-mode" name="scope_mode">
+      <option value="subtree"{% if analysis.scope.mode == 'subtree' %} selected{% endif %}>{% translate "Unit and subordinate units" %}</option>
+      <option value="own"{% if analysis.scope.mode == 'own' %} selected{% endif %}>{% translate "This unit only" %}</option>
+    </select>
+    <label class="flex gap-2"><input type="checkbox" name="scope_inactive" value="1"{% if analysis.inactive %} checked{% endif %}> {% translate "Include inactive units" %}</label>
+    <noscript><p class="text-muted">{% if analysis.policy == 'object' or analysis.policy == 'global' %}{% translate "Apply opens a new tab, preserving any form changes in this tab." %}{% else %}{% translate "Apply to refresh the available units." %}{% endif %}</p></noscript>
+    <p class="text-muted">{% translate "The scope filters analysis; it does not change your permissions." %}</p>
+    <button class="ui-button ui-button-primary" type="submit">{% translate "Apply" %}</button>
+  </form>
+</details>
+{% endif %}

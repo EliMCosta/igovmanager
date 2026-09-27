@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from uuid import UUID
-
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import (
     Q,
 )
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -24,7 +23,7 @@ from core.models import (
 )
 from core.module_access import current_availability
 from core.navigation import SECTIONS
-from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY, selectable_management_units
+from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
 from governance.management_views.common import (
     _page,
 )
@@ -36,19 +35,21 @@ from governance.services.dashboard import (
 @login_required
 @require_POST
 def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
-    selected_id = request.POST.get("unit", "").strip()
-    if selected_id:
-        try:
-            UUID(selected_id)
-        except ValueError as exc:
-            raise Http404(gettext("Unit out of range available.")) from exc
-        selected = selectable_management_units(request.user).filter(pk=selected_id).first()
-        if selected is None:
-            raise Http404(gettext("Unit out of range available."))
-        request.session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(selected.pk)
-    else:
-        request.session.pop(MANAGEMENT_UNIT_SCOPE_SESSION_KEY, None)
+    from django.core.exceptions import ValidationError
+    from django.shortcuts import render
 
+    from core.unit_scope import SCOPE_MODE_SESSION_KEY, parse_scope, scope_url
+
+    parameters = {
+        "scope_unit": request.POST.get("scope_unit", request.POST.get("unit", "")) or "all",
+        "scope_mode": request.POST.get("scope_mode", "subtree"),
+    }
+    try:
+        scope, selected = parse_scope(request.user, parameters)
+    except ValidationError:
+        return render(request, "management/invalid_scope.html", status=400)
+    request.session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(selected.pk) if selected else ""
+    request.session[SCOPE_MODE_SESSION_KEY] = scope.mode
     target = request.POST.get("next", "").strip()
     if not target or not url_has_allowed_host_and_scheme(
         target,
@@ -56,7 +57,27 @@ def management_unit_scope_select(request: HttpRequest) -> HttpResponse:
         require_https=request.is_secure(),
     ):
         target = reverse("management:index")
-    return redirect(target)
+    from urllib.parse import parse_qs, urlsplit, urlunsplit
+
+    parts = urlsplit(target)
+    target = urlunsplit(("", "", parts.path, parts.query, parts.fragment))
+    previous = parse_qs(parts.query)
+    destination = scope_url(request, target, scope=scope, reset=True)
+    retained = parse_qs(urlsplit(destination).query)
+    if any(
+        key not in retained
+        for key in previous
+        if key.startswith("page") or key in {"unit", "project", "contract", "program", "portfolio"}
+    ):
+        messages.info(request, gettext("Pagination and dependent filters were reset for the new scope."))
+    if request.POST.get("scope_inactive") == "1":
+        from django.http import QueryDict
+
+        parts = urlsplit(destination)
+        query = QueryDict(parts.query, mutable=True)
+        query["scope_inactive"] = "1"
+        destination = urlunsplit(("", "", parts.path, query.urlencode(), parts.fragment))
+    return redirect(destination)
 
 
 @login_required
@@ -70,6 +91,10 @@ def index(request: HttpRequest) -> HttpResponse:
 def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     selected = getattr(request, "management_unit_scope", None)
     context = build_management_dashboard(request.user, str(selected.pk) if selected else "", section=section)
+    from core.unit_scope import institutional_summary, scope_label
+
+    context["filters"]["scope_label"] = scope_label(request)
+    context["institutional_context"] = institutional_summary(request)
     context["overview_section"] = section
     context["overview_label"] = SECTIONS[section]
     context["overview_description"] = {

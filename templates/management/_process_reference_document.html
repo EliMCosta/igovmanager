@@ -2,10 +2,10 @@
 <section class="panel mb-4" id="reference-documentation">
   <h2>{% translate "Workflow documentation" %}</h2>
   <p class="text-muted">{% translate "GovTIC reference" %} {{ reference_document.catalog_version }} · {% translate "Describes platform behavior; institutional approval is recorded separately." %}</p>
-  {% if process.reference_key %}<p><a href="{% url 'management:process-reference-detail' process.reference_key %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. This adopted copy is preserved." %}{% endif %}</p>{% endif %}
+  {% if process.reference_key %}<p><a href="{% scope_link %}{% url 'management:process-reference-detail' process.reference_key %}{% endscope_link %}">{% translate "View current platform reference" %}</a>{% if reference_newer %} · {% translate "A different reference version is available. This adopted copy is preserved." %}{% endif %}</p>{% endif %}
   <dl class="detail-grid mt-4"><div><dt>{% translate "Trigger" %}</dt><dd>{{ reference_document.trigger|default:reference_document.inputs }}</dd></div><div><dt>{% translate "Outcome" %}</dt><dd>{{ reference_document.outputs }}</dd></div></dl>
   {% if reference_document.rules %}<h3 class="mt-4">{% translate "Responsibilities and controls" %}</h3><ul>{% for rule in reference_document.rules %}<li class="py-2">{{ rule }}</li>{% endfor %}</ul>{% endif %}
-  {% if reference_destinations %}<h3 class="mt-4">{% translate "Work in the platform" %}</h3><ul>{% for destination in reference_destinations %}<li class="py-2">{% if destination.enabled and destination.allowed %}{% module_link destination.url %}<a href="{{ destination.url }}">{{ destination.label }}</a>{% endmodule_link %}{% else %}{{ destination.label }}{% if not destination.enabled %} · {% translate "Module disabled" %}{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if reference_destinations %}<h3 class="mt-4">{% translate "Work in the platform" %}</h3><ul>{% for destination in reference_destinations %}<li class="py-2">{% if destination.enabled and destination.allowed %}{% module_link destination.url %}<a href="{% scope_link %}{{ destination.url }}{% endscope_link %}">{{ destination.label }}</a>{% endmodule_link %}{% else %}{{ destination.label }}{% if not destination.enabled %} · {% translate "Module disabled" %}{% endif %}{% endif %}</li>{% endfor %}</ul>{% endif %}
 </section>
 {% if reference_document.xml %}
 <link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
@@ -16,7 +16,7 @@
     <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% translate "Fit diagram" %}</button>
     <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% translate "Zoom in" %}</button>
     <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% translate "Zoom out" %}</button>
-    {% if process %}<a class="ui-button ui-button-secondary" href="{% url 'management:process-reference-snapshot' process.pk %}">{% translate "Download BPMN" %}</a>{% else %}<a class="ui-button ui-button-secondary" href="{% url 'management:process-reference-diagram' reference_document.key %}">{% translate "Download BPMN" %}</a>{% endif %}
+    {% if process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-snapshot' process.pk %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-reference-diagram' reference_document.key %}{% endscope_link %}">{% translate "Download BPMN" %}</a>{% endif %}
     <button class="ui-button ui-button-secondary" type="button" data-bpm-svg>{% translate "Export SVG" %}</button>
     <a href="#reference-steps">{% translate "Read the steps" %}</a>
   </div>
@@ -27,13 +27,13 @@
 {% endif %}
 {% if reference_document.outline %}
 <section class="panel mb-4" id="reference-steps"><h2>{% translate "Activities and tasks" %}</h2>
-{% for step in reference_document.outline %}{% if step.level == "ACTIVITY" %}<h3 class="mt-4" id="step-{{ step.element_id }}" tabindex="-1"><a href="{% url 'management:process-reference-detail' step.key %}">{{ step.code }} · {{ step.name }}</a></h3><p class="text-muted">{{ step.actor }}</p>{% else %}<p class="py-2"{% if reference_document.level == 'ACTIVITY' %} id="step-{{ step.element_id }}" tabindex="-1"{% endif %}><a href="{% url 'management:process-reference-detail' step.key %}">{{ step.code }}</a> · {{ step.description }}</p>{% endif %}{% endfor %}
+{% for step in reference_document.outline %}{% if step.level == "ACTIVITY" %}<h3 class="mt-4" id="step-{{ step.element_id }}" tabindex="-1"><a href="{% scope_link %}{% url 'management:process-reference-detail' step.key %}{% endscope_link %}">{{ step.code }} · {{ step.name }}</a></h3><p class="text-muted">{{ step.actor }}</p>{% else %}<p class="py-2"{% if reference_document.level == 'ACTIVITY' %} id="step-{{ step.element_id }}" tabindex="-1"{% endif %}><a href="{% scope_link %}{% url 'management:process-reference-detail' step.key %}{% endscope_link %}">{{ step.code }}</a> · {{ step.description }}</p>{% endif %}{% endfor %}
 </section>
 {% endif %}
 {% if reference_document.decisions %}<section class="panel mb-4"><h2>{% translate "Decisions and exceptions" %}</h2><ul>{% for decision in reference_document.decisions %}<li class="py-2">{{ decision }}</li>{% endfor %}</ul></section>{% endif %}
 {% if reference_document.measures %}
 <section class="panel mb-4"><h2>{% translate "Measurement guidance" %}</h2><p>{% translate "Configure indicators and targets for your unit, record evidence, and submit measurements for independent review." %}</p>
 {% for measure in reference_document.measures %}<div class="mt-4"><h3>{{ measure.name }}</h3><dl class="detail-grid"><div><dt>{% translate "Calculation" %}</dt><dd>{{ measure.calculation }}</dd></div><div><dt>{% translate "Evidence" %}</dt><dd>{{ measure.source }}</dd></div><div><dt>{% translate "Frequency and responsibility" %}</dt><dd>{{ measure.frequency }} · {{ measure.owner }}</dd></div><div><dt>{% translate "Measurement limits" %}</dt><dd>{{ measure.limits }}</dd></div></dl></div>{% endfor %}
-{% if process and can_create_indicator %}<a class="ui-button ui-button-secondary mt-4" href="{% url 'management:indicator-create' %}?process={{ process.pk }}">{% translate "Add indicator" %}</a>{% endif %}
+{% if process and can_create_indicator %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'management:indicator-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add indicator" %}</a>{% endif %}
 </section>{% endif %}
-{% if reference_document.related %}<section class="panel mb-4"><h2>{% translate "Related processes" %}</h2><ul>{% for related in reference_document.related %}<li class="py-2"><a href="{% url 'management:process-reference-detail' related.key %}">{{ related.name }}</a></li>{% endfor %}</ul></section>{% endif %}
+{% if reference_document.related %}<section class="panel mb-4"><h2>{% translate "Related processes" %}</h2><ul>{% for related in reference_document.related %}<li class="py-2"><a href="{% scope_link %}{% url 'management:process-reference-detail' related.key %}{% endscope_link %}">{{ related.name }}</a></li>{% endfor %}</ul></section>{% endif %}

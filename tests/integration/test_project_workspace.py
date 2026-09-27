@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.models import Capability, Role, RoleAssignment
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import save_reviewed_dependency as save_dependency
@@ -59,7 +60,7 @@ def test_disabled_tasks_preserve_project_gantt_without_links_or_editor(project_s
     response = client.get(reverse("management:project-workspace", args=[project.pk, "gantt"]))
     assert response.status_code == 200
     assert all(row["url"] == "" for row in response.context["gantt_data"])
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert task.title in body
     assert f'href="{reverse("management:task-detail", args=[task.pk])}"' not in body
     assert "data-gantt-editor-toolbar" not in body
@@ -80,7 +81,7 @@ def test_kanban_drag_controls_follow_task_availability(project_setup, client, di
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert task.title in body
     assert 'class="project-board-announcement" role="status"' in body
     for marker in ("data-card-handle", 'class="project-card-form"', 'class="project-card-actions"'):
@@ -109,7 +110,7 @@ def test_read_only_project_creator_keeps_detail_access_without_membership(
     assert not response.context["can_manage"]
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    assert "Novo item do projeto" not in response.content.decode()
+    assert "Novo item do projeto" not in without_analysis_html(response.content.decode())
 
 
 def test_kanban_execution_without_order_permission(project_setup, client):
@@ -125,7 +126,7 @@ def test_kanban_execution_without_order_permission(project_setup, client):
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    html = response.content.decode()
+    html = without_analysis_html(response.content.decode())
     assert "data-card-handle" in html
     assert offered_transition(html, "IN_PROGRESS")
     assert "Mover para o fim da coluna</option>" not in html
@@ -150,7 +151,9 @@ def test_team_link_uses_assignment_permission(project_setup, client):
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "team"]))
     assert response.status_code == 200
-    assert reverse("management:project-edit", args=[project.pk]) in response.content.decode()
+    assert reverse("management:project-edit", args=[project.pk]) in without_analysis_html(
+        response.content.decode()
+    )
 
 
 @pytest.mark.parametrize("tab", [None, "work", "kanban", "gantt"])
@@ -166,7 +169,9 @@ def test_closed_project_hides_task_creation(project_setup, client, tab):
     response = client.get(url)
     assert response.status_code == 200
     assert not response.context.get("can_create_task", False)
-    assert reverse("management:project-task-create", args=[project.pk]) not in response.content.decode()
+    assert reverse("management:project-task-create", args=[project.pk]) not in without_analysis_html(
+        response.content.decode()
+    )
 
 
 @pytest.mark.parametrize("viewer", ["manager", "owner", "member"])
@@ -591,7 +596,7 @@ def test_pending_dependencies_include_only_unmet_requirements(project_setup, cli
     client.force_login(actor)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    assert f'popovertarget="dependencies-{successor.pk}"' in response.content.decode()
+    assert f'popovertarget="dependencies-{successor.pk}"' in without_analysis_html(response.content.decode())
 
 
 def test_cross_project_and_restricted_dependency_access(project_setup, user_factory):
@@ -836,7 +841,7 @@ def test_card_move_preserves_workspace_filters(project_setup, client, as_json):
         headers={"Accept": "application/json"} if as_json else {},
     )
     assert response.status_code == (200 if as_json else 302)
-    assert (response.json()["url"] if as_json else response.url) == reverse(
+    assert (response.json()["url"] if as_json else without_analysis(response.url)) == reverse(
         "management:project-workspace", args=[project.pk, "kanban"]
     ) + "?q=Filtrada&priority=NORMAL"
 
@@ -861,8 +866,8 @@ def test_rejected_card_move_keeps_board_context(project_setup, client, as_json, 
         assert not list(get_messages(response.wsgi_request))
     else:
         assert response.status_code == 302
-        assert response.url.endswith("/kanban/?q=pendente")
-        assert message in client.get(response.url).content.decode()
+        assert without_analysis(response.url).endswith("/kanban/?q=pendente")
+        assert message in without_analysis_html(client.get(without_analysis(response.url)).content.decode())
     task.refresh_from_db()
     assert task.status == "TODO"
 
@@ -886,7 +891,7 @@ def test_kanban_only_offers_authorized_actions(project_setup, client, user_facto
     client.force_login(user)
     response = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
     assert response.status_code == 200
-    html = response.content.decode()
+    html = without_analysis_html(response.content.decode())
     assert ("data-card-handle" in html) == (viewer != "member")
     assert offered_transition(html, "IN_PROGRESS") == (viewer in {"assignee", "project_manager"})
     assert offered_transition(html, "CANCELLED") == (viewer != "member")
@@ -915,7 +920,7 @@ def test_kanban_manager_can_move_member_card_through_execution(project_setup, cl
         ("reopen", "TODO"),
     ]:
         board = client.get(reverse("management:project-workspace", args=[project.pk, "kanban"]))
-        assert offered_transition(board.content.decode(), status)
+        assert offered_transition(without_analysis_html(board.content.decode()), status)
         response = client.post(
             reverse("management:project-card-move", args=[project.pk, task.pk]),
             {
@@ -950,7 +955,7 @@ def test_kanban_actions_respect_explicit_permissions(project_setup, client, perm
     for action in {"start", "block", "done", "cancel"}:
         from work.task_workflow import ACTIONS
 
-        assert offered_transition(response.content.decode(), ACTIONS[action]) == (
+        assert offered_transition(without_analysis_html(response.content.decode()), ACTIONS[action]) == (
             action not in hidden_actions
         )
 
@@ -976,12 +981,12 @@ def test_kanban_denied_move_returns_to_board_with_reason(project_setup, client, 
         )
     else:
         assert response.status_code == 200
-        assert response.redirect_chain == [
+        assert [(without_analysis(url), status) for url, status in response.redirect_chain] == [
             (reverse("management:project-workspace", args=[project.pk, "kanban"]) + "?priority=NORMAL", 302)
         ]
         assert (
             "Somente o responsável atual ou o gestor do projeto pode executar esta ação."
-            in response.content.decode()
+            in without_analysis_html(response.content.decode())
         )
     task.refresh_from_db()
     assert task.status == "TODO"
@@ -1211,7 +1216,7 @@ def test_invalid_schedule_token_renders_conflict(project_setup, client):
     client.force_login(actor)
     response = client.post(reverse("management:project-schedule", args=[project.pk]), {"token": "invalid"})
     assert response.status_code == 409
-    assert "simulação" in response.content.decode()
+    assert "simulação" in without_analysis_html(response.content.decode())
 
 
 def test_cancelled_empty_package_stays_cancelled_in_workspace(project_setup):
@@ -1363,7 +1368,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         assert "adjustment_reason" not in form.fields
         assert "ui-input" in form.fields["assessment"].widget.attrs["class"]
         assert "ui-select" in form.fields["institutional_risk"].widget.attrs["class"]
-        assert "GESTÃO &gt; Riscos" in page.content.decode()
+        assert "GESTÃO &gt; Riscos" in without_analysis_html(page.content.decode())
         assert client.post(url, {}).context["form"].errors
         response = client.post(url, values)
         assert response.status_code == 302
@@ -1499,14 +1504,14 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert by_id[str(child.pk)]["ancestors"] == str(activity.pk)
     assert by_id[str(child.pk)]["depth"] == 1
     assert by_id[str(milestone.pk)]["structure_label"] == "Marco"
-    html = response.content.decode()
+    html = without_analysis_html(response.content.decode())
     assert 'aria-label="Estrutura Analítica do Projeto"' not in html
     assert activity.title in html and milestone.title in html
     eap_url = reverse("management:project-workspace", args=[project.pk, "management"])
     assert ">EAP</a>" not in html
     response = client.get(eap_url)
     assert response.status_code == 200
-    eap_html = response.content.decode()
+    eap_html = without_analysis_html(response.content.decode())
     assert 'aria-current="page" href="' + eap_url + '">Gestão</a>' in eap_html
     assert 'aria-label="Tarefas e marcos"' not in eap_html
     eap = eap_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[0]
@@ -1516,7 +1521,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert edit_url in eap
     overview = client.get(reverse("management:project-detail", args=[project.pk]))
     assert overview.status_code == 200
-    overview_html = overview.content.decode()
+    overview_html = without_analysis_html(overview.content.decode())
     readonly_eap = overview_html.split('aria-label="Estrutura Analítica do Projeto"')[1].split("</section>")[
         0
     ]
@@ -1545,15 +1550,15 @@ def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(proj
     create_url = reverse("management:project-resource-create", args=[project.pk, "costs"])
     list_url = reverse("management:project-records", args=[project.pk, "costs"])
     response = client.get(workspace_url)
-    assert "Sem custos cadastrados" in response.content.decode()
-    assert f"{create_url}?delivery={package.pk}" in response.content.decode()
+    assert "Sem custos cadastrados" in without_analysis_html(response.content.decode())
+    assert f"{create_url}?delivery={package.pk}" in without_analysis_html(response.content.decode())
     form = client.get(create_url, {"delivery": package.pk}).context["form"]
     assert form["delivery"].value() == package.pk
     assert "adjustment_reason" not in form.fields
     values = {"delivery": str(package.pk), "description": "Licenças", "estimated": "1200,50", "actual": "0"}
     response = client.post(create_url, values)
     assert response.status_code == 302
-    assert response.url == f"{list_url}?delivery={package.pk}"
+    assert without_analysis(response.url) == f"{list_url}?delivery={package.pk}"
     cost = package.costs.get()
     edit_url = reverse("management:project-resource-edit", args=[project.pk, "costs", cost.pk])
     assert client.post(edit_url, {**values, "actual": "350,25"}).status_code == 302

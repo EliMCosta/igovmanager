@@ -4760,3 +4760,17 @@ a.panel:focus-visible {
 
 .process-monitoring-item { padding-block: 1rem; border-top: 1px solid var(--gov-border); }
 .process-monitoring-item h3 { margin: 0; }
+
+/* A compact scope summary with a native, keyboard-operable disclosure. */
+.analysis-selector { position: relative; min-width: 0; margin-inline-start: auto; }
+.analysis-selector > summary { cursor: pointer; padding: .35rem .6rem; border: 1px solid var(--gov-border); border-radius: .4rem; max-width: 26rem; }
+.analysis-selector > summary span { font-size: .75rem; margin-inline-end: .5rem; }
+.analysis-selector > summary strong { overflow-wrap: anywhere; font-size: .875rem; }
+.analysis-selector-panel { position: absolute; inset-inline-end: 0; top: calc(100% + .4rem); z-index: 80; width: min(25rem, calc(100vw - 2rem)); display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--gov-border); border-radius: .5rem; background: var(--gov-surface); box-shadow: 0 8px 24px #0002; }
+.analysis-selector-panel .ui-select { width: 100%; max-width: 100%; }
+.analysis-note { padding: .6rem .8rem; margin-block: 0 1rem; border-inline-start: 3px solid var(--gov-border); font-size: .875rem; }
+@media (max-width: 1023px) {
+  .analysis-selector { order: 5; flex-basis: 100%; width: 100%; margin: .25rem 0; }
+  .analysis-selector > summary { max-width: none; }
+  .analysis-selector-panel { inset-inline: 0; width: 100%; }
+}

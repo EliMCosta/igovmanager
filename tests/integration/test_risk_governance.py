@@ -23,6 +23,7 @@ from governance.services.risks import (
     ensure_risk_treatment_owner,
     record_risk_snapshot,
 )
+from tests.support.client import without_analysis
 from tests.support.risk_governance import create_risk as create_risk
 from tests.support.risk_governance import reference as reference
 from tests.support.risk_governance import risk_payload as risk_payload
@@ -235,7 +236,7 @@ def test_risk_create_records_initial_snapshot(client, unit, user_factory):
     )
     assert response.status_code == 302
     risk = GovernanceRisk.objects.get(code="R-WEB")
-    assert response.url == reverse("management:risk-detail", args=[risk.pk])
+    assert without_analysis(response.url) == reverse("management:risk-detail", args=[risk.pk])
     assert (
         GovernanceRiskAssessment.objects.filter(risk=risk, decision=RiskAssessmentDecision.INITIAL).count()
         == 1

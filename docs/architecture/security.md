@@ -37,3 +37,8 @@ Production startup checks configuration, database privileges, pending migrations
 ## Responding to suspected compromise
 
 Restrict ingress and preserve audit, restricted logs, image identity, and recovery manifests. Record affected identities, integrations, data, and timeframe; use the organization's incident channel without putting secrets in repository issues. Rotate affected credentials using the corresponding runbook, invalidate compromised sessions, and validate integrity and recovery before reopening service. Dependency scans and static analysis are described in [testing](../development/testing.md); their results do not prove the absence of vulnerabilities.
+
+Organizational analysis is URL-bound and separate from authorization. Object access, references,
+individual downloads and actions never depend on the selected analysis unit. Institutional content
+is partitioned only after authorization; NULL does not itself grant institutional visibility.
+See [organizational analysis](../workflows/organizational-analysis.md) for the request and export contracts.

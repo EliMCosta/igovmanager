@@ -10,6 +10,7 @@ from core.models import CAPABILITY_METADATA, Notification
 from governance.acquisition_forms import CatalogForm
 from governance.forms import GLPIConnectionForm, RiskPolicyForm
 from governance.services.planning_workspace import monitoring_workspace
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.planning import _approve_plan, _decision
 from tests.support.planning_workspace import planning_case as _planning_case
 
@@ -25,7 +26,7 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     foreign = Notification.objects.create(recipient=other, title="Other", dedup_key="other")
     client.force_login(owner)
     response = client.get(reverse("management:notification-list"))
-    assert f'<a href="{target}">Open task</a>' in response.content.decode()
+    assert f'<a href="{target}">Open task</a>' in without_analysis_html(response.content.decode())
     endpoint = reverse("management:notification-read-all")
     assert client.get(endpoint).status_code == 405
     csrf_client = Client(enforce_csrf_checks=True)
@@ -41,7 +42,7 @@ def test_notification_links_and_recipient_isolated_bulk_read(client, user_factor
     own.refresh_from_db()
     assert own.read_at == stamp
     response = client.post(reverse("management:notification-read", args=[own.pk]))
-    assert response.url == reverse("management:notification-list")
+    assert without_analysis(response.url) == reverse("management:notification-list")
 
 
 @pytest.mark.django_db
@@ -64,7 +65,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
         f"/{'management/strategy' if perspective == 'strategy' else 'management/planning'}/plans/"
         in response.context["back_url"]
     )
-    assert "Required updates are still pending" in response.content.decode()
+    assert "Required updates are still pending" in without_analysis_html(response.content.decode())
     pdca = client.get(
         reverse("management:planning-pdca", args=[revision.pk]),
         {"period": period.pk, "perspective": perspective},
@@ -95,7 +96,7 @@ def test_monitoring_context_survives_forms_and_failed_submission(client, plannin
     )
     submitted = client.post(submit_url, {"recorder": approver.pk})
     assert submitted.status_code == 302
-    assert parse_qs(urlsplit(submitted.url).query)["perspective"] == [perspective]
+    assert parse_qs(urlsplit(without_analysis(submitted.url)).query)["perspective"] == [perspective]
     period.refresh_from_db()
     assert period.state == "OPEN"
 
@@ -241,11 +242,11 @@ def test_monitoring_closure_states_and_assigned_recorder(client, planning_case):
         type(period).objects.filter(pk=period.pk).update(state=state, decision_recorder=approver)
         client.force_login(manager)
         response = client.get(detail)
-        assert expected in response.content.decode()
-        assert f'href="{decide}?' not in response.content.decode()
+        assert expected in without_analysis_html(response.content.decode())
+        assert f'href="{decide}?' not in without_analysis_html(response.content.decode())
     client.force_login(approver)
     response = client.get(detail, {"perspective": "strategy"})
-    assert f'href="{decide}?' in response.content.decode()
+    assert f'href="{decide}?' in without_analysis_html(response.content.decode())
     response = client.get(decide, {"perspective": "strategy"})
     assert response.status_code == 200
     assert parse_qs(urlsplit(response.context["cancel_url"]).query)["perspective"] == ["strategy"]
@@ -263,7 +264,7 @@ def test_committed_need_explains_unrecorded_triage_without_changing_it(client, u
     client.force_login(actor)
     response = client.get(reverse("management:planning-value-detail", args=["needs", need.pk]))
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert "Triage not recorded" in body and "Reassess routing" in body
     assert "does not change approved planning commitments" in body
     need.refresh_from_db()
@@ -290,7 +291,7 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
     detail_url = reverse("management:planning-value-detail", args=["needs", need.pk])
     response = client.get(detail_url)
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     urls = {
         operation: reverse("management:planning-value-command", args=[need.pk, operation])
         for operation in ("triage", "adopt", "transition", "review")
@@ -307,9 +308,9 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
         assert reopened.status_code == 403
         assert need.state == state
     else:
-        assert reopened.status_code == 302 and reopened.url == detail_url
+        assert reopened.status_code == 302 and without_analysis(reopened.url) == detail_url
         assert need.state == "OPEN"
-        assert f'href="{urls["triage"]}"' in client.get(detail_url).content.decode()
+        assert f'href="{urls["triage"]}"' in without_analysis_html(client.get(detail_url).content.decode())
 
 
 @pytest.mark.parametrize(
@@ -373,7 +374,7 @@ def test_first_publication_explains_absent_baseline(client, user_factory):
     client.force_login(editor)
     response = client.get(reverse("management:publication-detail", args=[publication.pk]))
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert "No published version yet. This draft will be the first public version." in body
     assert "Send for review" in body and "Confirm Upload" not in body
     assert 'class="ui-table ui-table-compact"' not in body
@@ -401,11 +402,11 @@ def test_acquisition_empty_state_explains_sources_and_filters(client, user_facto
     assert response.status_code == 200
     assert (
         "Register acquisition items from a need, a planning action, or a contract."
-        in response.content.decode()
+        in without_analysis_html(response.content.decode())
     )
     response = client.get(reverse("management:acquisition-items"), {"q": "absent"})
-    assert "No acquisition items match these filters." in response.content.decode()
-    assert "Clear filters" in response.content.decode()
+    assert "No acquisition items match these filters." in without_analysis_html(response.content.decode())
+    assert "Clear filters" in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.parametrize("language", ["pt-br", "es"])

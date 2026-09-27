@@ -3,7 +3,7 @@
 {% static 'img/icons.svg' as error_summary_sprite %}
 {% if form.errors %}
 <div data-error-message class="ui-alert ui-alert-danger error-summary" role="alert" tabindex="-1" data-error-summary>
-  <svg class="icon icon-lg error-summary-icon" aria-hidden="true"><use href="{{ error_summary_sprite }}#x-circle"></use></svg>
+  <svg class="icon icon-lg error-summary-icon" aria-hidden="true"><use href="{% scope_link %}{{ error_summary_sprite }}#x-circle{% endscope_link %}"></use></svg>
   <div class="error-summary-body">
     <strong class="error-summary-title">{% translate "Review the indicated fields before continuing." %}</strong>
     <ul class="error-summary-list">

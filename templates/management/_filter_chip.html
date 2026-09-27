@@ -6,4 +6,4 @@ Removable active-filter chip. Params: label, value, param (GET parameter name).
 The remove link points to the current URL without that parameter and pagination.
 {% endcomment %}
 {% static 'img/icons.svg' as icon_sprite %}
-<li class="ui-chip">{{ label }}: <strong>{{ value }}</strong><a class="ui-chip-remove" href="{% querystring_without param %}" aria-label="{% blocktranslate %}Remove filter {{ label }}{% endblocktranslate %}" title="{% blocktranslate %}Remove filter {{ label }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg></a></li>
+<li class="ui-chip">{{ label }}: <strong>{{ value }}</strong><a class="ui-chip-remove" href="{% scope_link %}{% querystring_without param %}{% endscope_link %}" aria-label="{% blocktranslate %}Remove filter {{ label }}{% endblocktranslate %}" title="{% blocktranslate %}Remove filter {{ label }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg></a></li>

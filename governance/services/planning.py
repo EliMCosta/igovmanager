@@ -31,7 +31,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
-from core.unit_scope import active_unit_scope
+from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     Contract,
     GuidingDocumentRevisionState,
@@ -390,8 +390,9 @@ def planning_cycles_for_units(user, unit_ids, scope):
             authorization |= Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=unit_ids)
         authorized = queryset.filter(authorization).distinct()
     if scope is not None:
+        remember_collection(authorized, "covered_units", "planning")
         authorized = authorized.filter(
-            Q(scope=PlanningScope.INSTITUTIONAL) | Q(covered_units__id__in=scope.unit_ids)
+            partition_query(scope, "covered_units", "planning", scope.content)
         ).distinct()
     return authorized
 
@@ -510,11 +511,6 @@ def visible_indicator_measurements_for_units(queryset, user, visible_unit_ids: s
         if visible_unit_ids:
             visible_cycle |= Q(**{f"{source_cycle}__scope": PlanningScope.INSTITUTIONAL})
             visible_cycle |= Q(**{f"{source_cycle}__covered_units__id__in": visible_unit_ids})
-    scope = active_unit_scope(user)
-    if scope is not None:
-        visible_cycle &= Q(**{f"{source_cycle}__scope": PlanningScope.INSTITUTIONAL}) | Q(
-            **{f"{source_cycle}__covered_units__id__in": scope.unit_ids}
-        )
 
     restricted_cycle = (
         Q(

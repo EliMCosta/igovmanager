@@ -7,10 +7,10 @@
   <div>
     <span class="eyebrow text-primary">{{ plan.code }} · {{ plan.strategy.label }}</span>
     <h1>{{ plan.title }}</h1>
-    <p>{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{{ reference.url }}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% url 'management:process-detail' plan.process.pk %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% module_link "management:service-detail" %}<a href="{% url 'management:service-detail' plan.service.pk %}">{{ plan.service.name }}</a>{% endmodule_link %}{% endif %} · {{ plan.get_status_display }}</p>
+    <p>{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}{% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' plan.process.pk %}{% endscope_link %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' plan.service.pk %}{% endscope_link %}">{{ plan.service.name }}</a>{% endmodule_link %}{% endif %} · {{ plan.get_status_display }}</p>
   </div>
   <div class="flex gap-2 flex-wrap">
-    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:continuity-exercise-create' plan.pk %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_operate %}{% module_link "management:continuity-exercise-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-create' plan.pk %}{% endscope_link %}">{% translate "Planning exercise" %}</a>{% endmodule_link %}{% endif %}
     {% url 'management:continuity-edit' plan.pk as edit_url %}
     {% url 'management:continuity-submit' plan.pk as submit_url %}
     {% url 'management:continuity-return' plan.pk as return_url %}
@@ -20,7 +20,7 @@
     {% if can_operate %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-destructive">{% translate "Withdraw Plan" %}</summary>
-        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% url 'management:continuity-retire' plan.pk %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
+        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-danger" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% translate "Confirm withdrawal" %}</button></form>{% endmodule_link %}
       </details>
     {% endif %}
   </div>
@@ -49,7 +49,7 @@
     <div class="detail-field-wide"><dt>{% translate "Recovery procedure" %}</dt><dd class="preline">{{ plan.recovery_procedure }}</dd></div>
     <div class="detail-field-wide"><dt>{% translate "Communication plan" %}</dt><dd class="preline">{{ plan.communication_plan }}</dd></div>
   </dl>
-  {% if plan.document_url %}{% module_link plan.document_url %}<a href="{{ plan.document_url }}" rel="noopener">{% translate "Open Plan Document" %}</a>{% endmodule_link %}{% endif %}
+  {% if plan.document_url %}{% module_link plan.document_url %}<a href="{% scope_link %}{{ plan.document_url }}{% endscope_link %}" rel="noopener">{% translate "Open Plan Document" %}</a>{% endmodule_link %}{% endif %}
 </section>
 
 <section class="panel">
@@ -68,9 +68,9 @@
             <td data-label="{% translate "Actions" %}">
               {% if item.outcome == 'PLANNED' and can_operate %}
                 <div class="flex gap-2 flex-wrap">
-                  {% module_link _("management:continuity-exercise-edit") hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% url 'management:continuity-exercise-edit' plan.pk item.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
-                  {% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% url 'management:continuity-exercise-complete' item.pk %}">{% translate "Finish" %}</a>{% endmodule_link %}
-                  <details class="workflow-action"><summary class="ui-button ui-button-small ui-button-destructive">{% translate "Cancel" %}</summary>{% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% url 'management:continuity-exercise-cancel' item.pk %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}</details>
+                  {% module_link _("management:continuity-exercise-edit") hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:continuity-exercise-edit' plan.pk item.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+                  {% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-primary" href="{% scope_link %}{% url 'management:continuity-exercise-complete' item.pk %}{% endscope_link %}">{% translate "Finish" %}</a>{% endmodule_link %}
+                  <details class="workflow-action"><summary class="ui-button ui-button-small ui-button-destructive">{% translate "Cancel" %}</summary>{% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-exercise-cancel' item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% translate "Confirm" %}</button></form>{% endmodule_link %}</details>
                 </div>
               {% elif item.outcome == 'CANCELLED' %}
                 <span>{{ item.cancellation_reason }}</span>

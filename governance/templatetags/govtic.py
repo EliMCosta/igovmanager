@@ -241,7 +241,7 @@ def management_breadcrumbs(context):
         if availability is not None and item.get("url") and not availability.url_enabled(item["url"]):
             item.pop("url")
         breadcrumbs.append(item)
-    return {"breadcrumbs": breadcrumbs}
+    return {"breadcrumbs": breadcrumbs, "request": context.get("request")}
 
 
 @register.filter
@@ -474,14 +474,14 @@ def planning_relations(item, user):
 def portfolio_reference(context, record):
     from django.urls import reverse
 
-    from core.permissions import scope_queryset
+    from core.permissions import authorized_queryset
 
     if record is None:
         return None
     request = context.get("request")
     if (
         request is None
-        or not scope_queryset(type(record).objects.filter(pk=record.pk), request.user).exists()
+        or not authorized_queryset(type(record).objects.filter(pk=record.pk), request.user).exists()
     ):
         return None
     kind = {
@@ -504,7 +504,7 @@ def audit_portfolio_reference(context, event):
 
 @register.simple_tag(takes_context=True)
 def portfolio_relations(context, record):
-    from core.permissions import scope_queryset
+    from core.permissions import authorized_queryset
 
     request = context.get("request")
     if record is None or request is None:
@@ -516,7 +516,7 @@ def portfolio_relations(context, record):
         ("configuration_items", gettext("Configuration Items")),
     ):
         if hasattr(record, name):
-            records = scope_queryset(getattr(record, name).all(), request.user)
+            records = authorized_queryset(getattr(record, name).all(), request.user)
             groups.append(
                 {"label": label, "records": [portfolio_reference(context, item) for item in records]}
             )

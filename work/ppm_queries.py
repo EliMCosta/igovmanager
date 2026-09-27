@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.localization import localized_date
+from core.permissions import apply_active_unit_scope
+from core.unit_scope import authorization_only
 
 from .models import (
     ExecutiveReport,
@@ -80,7 +82,7 @@ class ManagementData:
         self.actor = actor
         self.objects = {}
         for kind in ("project", "program", "portfolio"):
-            records = visible(actor, kind)
+            records = apply_active_unit_scope(visible(actor, kind), actor)
             if kind == "project" and project_filters is not None:
                 records = records.filter(**project_filters)
             self.objects[kind] = {obj.pk: obj for obj in records}
@@ -95,7 +97,8 @@ class ManagementData:
         cycle_ids = {
             obj.planning_plan.cycle_id for obj in self.objects["portfolio"].values() if obj.planning_plan_id
         }
-        cycles = {cycle.pk: cycle for cycle in scoped_planning_cycles(actor).filter(pk__in=cycle_ids)}
+        with authorization_only(actor):
+            cycles = {cycle.pk: cycle for cycle in scoped_planning_cycles(actor).filter(pk__in=cycle_ids)}
         plan_portfolios = {
             obj.planning_plan_id: obj
             for obj in self.objects["portfolio"].values()

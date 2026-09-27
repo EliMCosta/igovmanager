@@ -65,6 +65,7 @@ from governance.services.guiding_documents import (
 )
 from governance.services.publication import approve, prepare_draft, submit_for_review
 from governance.services.responsibilities import collect_open_responsibilities
+from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.grc_governance import _active_pdf_bytes as _active_pdf_bytes
 from tests.support.grc_governance import _catalog as _catalog
 from tests.support.grc_governance import _draft_revision as _draft_revision
@@ -100,10 +101,10 @@ def test_organization_and_decision_detail_respect_scope(client, unit, other_unit
     client.force_login(manager)
     organization = client.get(reverse("management:organization"))
     assert organization.status_code == 200
-    assert "Comitê de Governança" in organization.content.decode()
+    assert "Comitê de Governança" in without_analysis_html(organization.content.decode())
     detail = client.get(reverse("management:decision-detail", args=[decision.pk]))
     assert detail.status_code == 200
-    assert "Estratégia aprovada" in detail.content.decode()
+    assert "Estratégia aprovada" in without_analysis_html(detail.content.decode())
 
     client.force_login(outsider)
     assert client.get(reverse("management:decision-detail", args=[decision.pk])).status_code == 404
@@ -288,7 +289,7 @@ def test_dashboard_counts_inactive_and_out_of_scope_rasci_assignments(
     activate_baseline(baseline, manager)
     client.force_login(viewer)
 
-    dashboard_url = reverse("management:management-overview")
+    dashboard_url = institutional_url(reverse("management:management-overview"))
     assert (
         next(
             item["value"]
@@ -377,7 +378,7 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     submit_for_review(publication, editor, publisher)
     approve(publication, publisher)
     public_url = reverse("public:guiding-document-detail", args=[document.slug])
-    assert "Política GRC original" in client.get(public_url).content.decode()
+    assert "Política GRC original" in without_analysis_html(client.get(public_url).content.decode())
 
     second = _draft_revision(
         document,
@@ -392,8 +393,8 @@ def test_normative_flow_snapshot_and_selective_publication(client, unit, user_fa
     first.refresh_from_db()
     assert first.state == GuidingDocumentRevisionState.SUPERSEDED
     still_public = client.get(public_url)
-    assert "Política GRC original" in still_public.content.decode()
-    assert "Política GRC revisada" not in still_public.content.decode()
+    assert "Política GRC original" in without_analysis_html(still_public.content.decode())
+    assert "Política GRC revisada" not in without_analysis_html(still_public.content.decode())
 
     revoke_revision(second, author, reason="Normativo substituído por nova orientação.")
     assert client.get(public_url).status_code == 404
@@ -530,7 +531,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
     approve(publication, publisher)
     public_response = client.get(reverse("public:guiding-document-detail", args=[document.slug]))
     assert public_response.status_code == 200
-    public_body = public_response.content.decode()
+    public_body = without_analysis_html(public_response.content.decode())
     assert "Objetivos organizacionais" in public_body
     assert "Elevar a qualidade dos serviços institucionais" in public_body
     assert "Conteúdo não público omitido." in public_body
@@ -979,7 +980,7 @@ def test_normative_revision_form_switches_file_to_link(user_factory, tmp_path):
         assert form.is_valid(), form.errors
         saved = form.save(commit=False)
         assert not saved.file
-        assert saved.url == "https://example.gov/padrao"
+        assert without_analysis(saved.url) == "https://example.gov/padrao"
 
 
 @pytest.mark.django_db
@@ -1082,10 +1083,12 @@ def test_normative_pdf_validation_and_alerts_are_idempotent(client, unit, user_f
         follow=True,
     )
     assert rejected_publication.status_code == 200
-    assert rejected_publication.redirect_chain == [(reverse("management:publication-list"), 302)]
+    assert [(without_analysis(url), status) for url, status in rejected_publication.redirect_chain] == [
+        (reverse("management:publication-list"), 302)
+    ]
     assert (
         "Somente uma revisão aprovada de documento direcionador publicável pode ser preparada"
-        in rejected_publication.content.decode()
+        in without_analysis_html(rejected_publication.content.decode())
     )
 
     notification_count = Notification.objects.count()
@@ -1548,7 +1551,7 @@ def test_management_creates_normative_revision(client, unit, user_factory):
     )
     client.force_login(author)
     revision_url = reverse("management:guiding-document-revision-create", args=[document.pk])
-    form_page = client.get(revision_url).content.decode()
+    form_page = without_analysis_html(client.get(revision_url).content.decode())
     assert 'data-multiple="true"' in form_page
 
     response = client.post(
@@ -1602,7 +1605,7 @@ def test_management_rejects_invalid_pdf_without_server_error(client, unit, user_
     )
 
     assert response.status_code == 200
-    assert "A assinatura do arquivo não corresponde a PDF" in response.content.decode()
+    assert "A assinatura do arquivo não corresponde a PDF" in without_analysis_html(response.content.decode())
     assert not document.revisions.exists()
 
 
@@ -1655,7 +1658,7 @@ def test_guiding_document_list_filters_by_any_revision_state(client, unit, user_
     response = client.get(reverse("management:guiding-document-list"), {"status": "DRAFT"})
 
     assert response.status_code == 200
-    assert document.code in response.content.decode()
+    assert document.code in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -1664,10 +1667,13 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     release, _ = _catalog(manager, "26")
     client.force_login(manager)
 
-    response = client.get(reverse("management:guiding-document-list"), {"kind": "FRAMEWORK"})
+    response = client.get(
+        reverse("management:guiding-document-list"),
+        {**{"kind": "FRAMEWORK"}, "scope_content": "institutional", "scope_unit": "all"},
+    )
 
     assert response.status_code == 200
-    content = response.content.decode()
+    content = without_analysis_html(response.content.decode())
     assert (
         f'<td><a href="{reverse("compliance:catalog-list")}">SCF</a>'
         '<small class="block text-muted">Catálogo SCF</small></td>'
@@ -1678,25 +1684,35 @@ def test_scf_catalog_is_listed_as_a_framework_normative(client, user_factory):
     assert "Nenhum documento direcionador encontrado." not in content
 
     catalog_link = f'href="{reverse("compliance:catalog-list")}"'
-    assert (
-        catalog_link
-        in client.get(reverse("management:guiding-document-list"), {"q": "Catálogo SCF"}).content.decode()
+    assert catalog_link in without_analysis_html(
+        client.get(
+            reverse("management:guiding-document-list"),
+            {**{"q": "Catálogo SCF"}, "scope_content": "institutional", "scope_unit": "all"},
+        ).content.decode()
     )
-    assert (
-        catalog_link
-        in client.get(reverse("management:guiding-document-list"), {"q": release.version}).content.decode()
+    assert catalog_link in without_analysis_html(
+        client.get(
+            reverse("management:guiding-document-list"),
+            {**{"q": release.version}, "scope_content": "institutional", "scope_unit": "all"},
+        ).content.decode()
     )
-    assert (
-        catalog_link
-        not in client.get(reverse("management:guiding-document-list"), {"kind": "POLICY"}).content.decode()
+    assert catalog_link not in without_analysis_html(
+        client.get(
+            reverse("management:guiding-document-list"),
+            {**{"kind": "POLICY"}, "scope_content": "institutional", "scope_unit": "all"},
+        ).content.decode()
     )
-    assert (
-        catalog_link
-        not in client.get(reverse("management:guiding-document-list"), {"status": "DRAFT"}).content.decode()
+    assert catalog_link not in without_analysis_html(
+        client.get(
+            reverse("management:guiding-document-list"),
+            {**{"status": "DRAFT"}, "scope_content": "institutional", "scope_unit": "all"},
+        ).content.decode()
     )
-    assert (
-        catalog_link
-        not in client.get(reverse("management:guiding-document-list"), {"q": "LGPD"}).content.decode()
+    assert catalog_link not in without_analysis_html(
+        client.get(
+            reverse("management:guiding-document-list"),
+            {**{"q": "LGPD"}, "scope_content": "institutional", "scope_unit": "all"},
+        ).content.decode()
     )
 
 

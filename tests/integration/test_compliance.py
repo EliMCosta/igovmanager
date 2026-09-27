@@ -137,6 +137,7 @@ from governance.models import (
     ServiceType,
 )
 from governance.services.responsibilities import collect_open_responsibilities
+from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
@@ -637,8 +638,11 @@ def test_internal_program_list_is_paginated_in_groups_of_thirty(client, user_fac
     )
     client.force_login(manager)
 
-    first = client.get(reverse("compliance:program-list"))
-    second = client.get(reverse("compliance:program-list"), {"page": 2})
+    first = client.get(institutional_url(reverse("compliance:program-list")))
+    second = client.get(
+        reverse("compliance:program-list"),
+        {**{"page": 2}, "scope_content": "institutional", "scope_unit": "all"},
+    )
 
     assert first.status_code == 200
     assert first.context["page"].paginator.per_page == 30
@@ -836,7 +840,7 @@ def test_catalog_upload_is_started_from_operation_imports(client, user_factory):
 
     batch = SCFCatalogImport.objects.get()
     assert response.status_code == 302
-    assert response.url == reverse("management:scf-import-detail", args=[batch.pk])
+    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
 
 
 @pytest.mark.django_db
@@ -889,7 +893,7 @@ def test_catalog_confirmation_retries_a_dead_job(client, user_factory):
 
     job.refresh_from_db()
     assert response.status_code == 302
-    assert response.url == reverse("management:scf-import-detail", args=[batch.pk])
+    assert without_analysis(response.url) == reverse("management:scf-import-detail", args=[batch.pk])
     assert job.status == JobStatus.RETRY
     assert job.attempts == 0
     assert job.finished_at is None
@@ -1828,7 +1832,9 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     archive_program(archived_program, manager, reason="Programa substituído.")
     client.force_login(manager)
 
-    program_page = client.get(reverse("compliance:program-list")).content.decode()
+    program_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:program-list"))).content.decode()
+    )
     assert "crie o programa, configure e ative uma revisão" in program_page
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in program_page
     assert reverse("compliance:baseline-create", args=[unready_program.pk]) in program_page
@@ -1836,19 +1842,25 @@ def test_compliance_lists_expose_creation_at_the_required_context(
     assert reverse("compliance:baseline-create", args=[archived_program.pk]) not in program_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in program_page
 
-    campaign_page = client.get(reverse("compliance:campaign-list")).content.decode()
+    campaign_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:campaign-list"))).content.decode()
+    )
     assert "Nova campanha" in campaign_page
     assert "gera automaticamente uma avaliação" in campaign_page
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in campaign_page
     assert reverse("compliance:campaign-create", args=[unready_program.pk]) not in campaign_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in campaign_page
 
-    campaign_form_page = client.get(
-        reverse("compliance:campaign-create", args=[ready_program.pk])
-    ).content.decode()
+    campaign_form_page = without_analysis_html(
+        client.get(
+            institutional_url(reverse("compliance:campaign-create", args=[ready_program.pk]))
+        ).content.decode()
+    )
     assert 'data-multiple="true"' in campaign_form_page
 
-    assessment_page = client.get(reverse("compliance:assessment-list")).content.decode()
+    assessment_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:assessment-list"))).content.decode()
+    )
     assert "As avaliações não são criadas individualmente" in assessment_page
     assert reverse("compliance:campaign-create", args=[ready_program.pk]) in assessment_page
     assert reverse("compliance:campaign-create", args=[archived_program.pk]) not in assessment_page
@@ -1862,25 +1874,29 @@ def test_compliance_lists_expose_creation_at_the_required_context(
         actor=manager,
     )
     assessment = campaign.assessments.get()
-    evidence_page = client.get(reverse("compliance:evidence-list")).content.decode()
+    evidence_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:evidence-list"))).content.decode()
+    )
     assert "Adicionar evidência" in evidence_page
     assert "Este é o inventário de evidências" in evidence_page
     assert reverse("compliance:assessment-detail", args=[assessment.pk]) in evidence_page
 
-    exports_page = client.get(reverse("compliance:report-list")).content.decode()
+    exports_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:report-list"))).content.decode()
+    )
     assert "Nova exportação" in exports_page
     assert reverse("compliance:report-request", args=[ready_program.pk]) in exports_page
     assert reverse("compliance:report-request", args=[unready_program.pk]) not in exports_page
 
     request_url = reverse("compliance:report-request", args=[ready_program.pk])
-    report_form = client.get(request_url)
+    report_form = client.get(institutional_url(request_url))
     assert report_form.status_code == 200
     assert report_form.context["cancel_url"] == reverse("compliance:report-list")
     assert report_form.context["management_navigation"]["item"] == "exports"
     assert report_form.context["management_navigation"]["local_item"] == "compliance-reports"
     submitted = client.post(request_url, {"format": ReportFormat.CSV, "campaign": campaign.pk})
     assert submitted.status_code == 302
-    assert submitted.url == reverse("compliance:report-list")
+    assert without_analysis(submitted.url) == reverse("compliance:report-list")
     assert ComplianceReport.objects.filter(
         program=ready_program, campaign=campaign, requested_by=manager
     ).exists()
@@ -1921,7 +1937,9 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
     )
     client.force_login(second_line)
 
-    engagements_page = client.get(reverse("compliance:external-audit-engagement-list")).content.decode()
+    engagements_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:external-audit-engagement-list"))).content.decode()
+    )
     assert "Nova auditoria externa" in engagements_page
     assert (
         reverse(
@@ -1931,7 +1949,9 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
         in engagements_page
     )
 
-    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
+    reports_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:external-report-list"))).content.decode()
+    )
     assert "Registrar relatório" in reports_page
     assert reverse("compliance:external-report-create", args=[engagement.pk]) in reports_page
 
@@ -1957,8 +1977,8 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
             title="Constatação da auditoria",
             description="Achado externo usado para validar o agrupamento da lista.",
         )
-        findings_response = client.get(reverse("compliance:finding-list"))
-        findings_page = findings_response.content.decode()
+        findings_response = client.get(institutional_url(reverse("compliance:finding-list")))
+        findings_page = without_analysis_html(findings_response.content.decode())
     assert "Registrar achado externo" in findings_page
     assert findings_page.index("Achados internos") < findings_page.index("Achados externos")
     assert findings_response.context["internal_findings"].paginator.count == 0
@@ -1967,8 +1987,12 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
 
     engagement.status = ExternalAuditEngagementStatus.CLOSED
     engagement.save(update_fields=["status", "updated_at"])
-    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
-    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    reports_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:external-report-list"))).content.decode()
+    )
+    findings_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:finding-list"))).content.decode()
+    )
     assert reverse("compliance:external-report-create", args=[engagement.pk]) not in reports_page
     assert reverse("compliance:external-finding-create", args=[report.pk]) not in findings_page
 
@@ -1976,9 +2000,15 @@ def test_external_audit_lists_expose_the_next_allowed_creation_step(
     engagement.save(update_fields=["status", "updated_at"])
     viewer = user_factory(role=Role.VIEWER)
     client.force_login(viewer)
-    engagements_page = client.get(reverse("compliance:external-audit-engagement-list")).content.decode()
-    reports_page = client.get(reverse("compliance:external-report-list")).content.decode()
-    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    engagements_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:external-audit-engagement-list"))).content.decode()
+    )
+    reports_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:external-report-list"))).content.decode()
+    )
+    findings_page = without_analysis_html(
+        client.get(institutional_url(reverse("compliance:finding-list"))).content.decode()
+    )
     assert "Nova auditoria externa" not in engagements_page
     assert "Registrar relatório" not in reports_page
     assert "Registrar achado externo" not in findings_page
@@ -1992,7 +2022,7 @@ def test_finding_list_internal_origin_heading_is_translated(client, user_factory
     manager = user_factory(role=Role.COMPLIANCE_MANAGER)
     client.force_login(manager)
 
-    findings_page = client.get(reverse("compliance:finding-list")).content.decode()
+    findings_page = without_analysis_html(client.get(reverse("compliance:finding-list")).content.decode())
 
     assert "<th>Control</th>" in findings_page
     assert "Controle" not in findings_page
@@ -2608,7 +2638,7 @@ def test_external_audit_engagement_can_be_closed_after_pending_work_is_resolved(
     engagement.refresh_from_db()
     assert engagement.status == ExternalAuditEngagementStatus.CLOSED
     detail = client.get(reverse("compliance:external-audit-engagement-detail", args=[engagement.pk]))
-    assert "Encerrar auditoria" not in detail.content.decode()
+    assert "Encerrar auditoria" not in without_analysis_html(detail.content.decode())
     with pytest.raises(ValidationError, match="encerrada"):
         create_external_audit_diligence(
             engagement=engagement,
@@ -2738,7 +2768,9 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
     )
     engagement = ExternalAuditEngagement.objects.get(reference="AUD-WEB-01")
     assert response.status_code == 302
-    assert response.url == reverse("compliance:external-audit-engagement-detail", args=[engagement.pk])
+    assert without_analysis(response.url) == reverse(
+        "compliance:external-audit-engagement-detail", args=[engagement.pk]
+    )
     with override_settings(MEDIA_ROOT=tmp_path):
         response = client.post(
             reverse("compliance:external-report-create", args=[engagement.pk]),
@@ -2758,7 +2790,9 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
         )
         report = ExternalAuditReport.objects.get(reference="RAI-WEB-01")
         assert response.status_code == 302
-        assert response.url == reverse("compliance:external-report-detail", args=[report.pk])
+        assert without_analysis(response.url) == reverse(
+            "compliance:external-report-detail", args=[report.pk]
+        )
 
         response = client.post(
             reverse("compliance:external-finding-create", args=[report.pk]),
@@ -2777,7 +2811,9 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
         assert response.status_code == 302
         detail = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
         assert detail.status_code == 200
-        assert "A resposta possui preparação, revisão e registro de envio" in detail.content.decode()
+        assert "A resposta possui preparação, revisão e registro de envio" in without_analysis_html(
+            detail.content.decode()
+        )
 
 
 @pytest.mark.django_db
@@ -2799,11 +2835,11 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
     program = ComplianceProgram.objects.create(code="API-EXT", name="Achados externos pela API")
 
     client.force_login(audit_user)
-    management_response = client.get(reverse("management:management-overview"))
+    management_response = client.get(institutional_url(reverse("management:management-overview")))
     assert management_response.status_code == 200
     # Independent auditors hold the assurance-read capability: read-only access.
     assert "compliance_dashboard" in management_response.context
-    assert client.get(reverse("management:management-overview")).status_code == 200
+    assert client.get(institutional_url(reverse("management:management-overview"))).status_code == 200
     assert client.get("/api/v1/management/compliance/audit-reports/").status_code == 200
     engagement_attempt = client.post(
         "/api/v1/management/compliance/external-audits/",
@@ -2955,25 +2991,32 @@ def test_external_audit_reports_api_is_for_second_line_not_audit_unit(tmp_path, 
             str(visible_finding.pk),
             sibling_response.json()["id"],
         }
-        report_detail = client.get(reverse("compliance:external-report-detail", args=[report_id]))
+        report_detail = client.get(
+            institutional_url(reverse("compliance:external-report-detail", args=[report_id]))
+        )
         assert report_detail.status_code == 200
-        assert "Achado pela API" in report_detail.content.decode()
-        assert "Achado reservado a outra equipe" in report_detail.content.decode()
-        assert client.get(reverse("compliance:external-report-download", args=[report_id])).status_code == 403
+        assert "Achado pela API" in without_analysis_html(report_detail.content.decode())
+        assert "Achado reservado a outra equipe" in without_analysis_html(report_detail.content.decode())
+        assert (
+            client.get(
+                institutional_url(reverse("compliance:external-report-download", args=[report_id]))
+            ).status_code
+            == 403
+        )
         assert (
             client.get(f"/api/v1/management/compliance/audit-reports/{report_id}/download/").status_code
             == 403
         )
         engagement_detail = client.get(
-            reverse("compliance:external-audit-engagement-detail", args=[engagement_id])
+            institutional_url(reverse("compliance:external-audit-engagement-detail", args=[engagement_id]))
         )
         assert engagement_detail.status_code == 200
-        assert "Evidências prévias" in engagement_detail.content.decode()
-        report_list = client.get(reverse("compliance:external-report-list"))
+        assert "Evidências prévias" in without_analysis_html(engagement_detail.content.decode())
+        report_list = client.get(institutional_url(reverse("compliance:external-report-list")))
         assert report_list.status_code == 200
         listed_report = list(report_list.context["reports"])[0]
         assert listed_report.findings.count() == 2
-        engagement_list = client.get(reverse("compliance:external-audit-engagement-list"))
+        engagement_list = client.get(institutional_url(reverse("compliance:external-audit-engagement-list")))
         assert engagement_list.status_code == 200
         listed_engagement = list(engagement_list.context["engagements"])[0]
         assert listed_engagement.diligences.count() == 1
@@ -3107,10 +3150,9 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(tmp_path, clien
     client.force_login(governance_coordinator)
     detail = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
     assert detail.status_code == 200
-    assert (
-        reverse("compliance:external-audit-diligence-response-submit", args=[diligence.pk])
-        not in detail.content.decode()
-    )
+    assert reverse(
+        "compliance:external-audit-diligence-response-submit", args=[diligence.pk]
+    ) not in without_analysis_html(detail.content.decode())
 
     response = submit_diligence_response(
         diligence,
@@ -3183,7 +3225,7 @@ def test_pre_report_diligence_is_linked_reviewed_sent_and_closed(tmp_path, clien
     client.force_login(owner)
     detail = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
     assert detail.status_code == 200
-    assert "PROTOCOLO-DIL-001" in detail.content.decode()
+    assert "PROTOCOLO-DIL-001" in without_analysis_html(detail.content.decode())
     client.force_login(audit_user)
     # Assurance-read grants visibility of the diligence, never write access.
     assert (
@@ -3469,7 +3511,7 @@ def test_navigation_and_api_are_authenticated_and_menu_precedes_risks(client, us
     client.force_login(viewer)
     response = client.get(reverse("management:management-overview"))
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert body.index("Conformidade") < body.index("Riscos")
     assert body.count('class="ui-table-scroll dashboard-summary-table"') == 2
     api_response = client.get("/api/v1/management/compliance/catalogs/")
@@ -3586,7 +3628,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
         Capability.objects.get(pk="management.tasks.read")
     )
     client.force_login(owner)
-    dashboard_response = client.get(reverse("management:management-overview"))
+    dashboard_response = client.get(institutional_url(reverse("management:management-overview")))
     assert dashboard_response.status_code == 200
     assert dashboard_response.context["compliance_dashboard"]["overdue_count"] == 0
     assert dashboard_response.context["compliance_dashboard"]["pending_findings"] == 2
@@ -3596,7 +3638,7 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     assert dashboard_response.context["compliance_dashboard"]["late_remediations"] == 1
     assert dashboard_response.context["compliance_dashboard"]["late_diligences"] == 1
     assert "my_followups" not in dashboard_response.context["compliance_dashboard"]
-    body = dashboard_response.content.decode()
+    body = without_analysis_html(dashboard_response.content.decode())
     assert "2 / 1" not in body
     assert '3 <span class="metric-value-unit">pendências</span>' in body
     assert "Minhas tarefas abertas" not in body
@@ -3604,29 +3646,38 @@ def test_compliance_dashboard_drilldowns_and_unified_followups_use_the_same_reco
     program_control.tests.update(active=False)
     effective_response = client.get(
         reverse("compliance:effective-control-list"),
-        {"issue": "no-approved-test"},
+        {**{"issue": "no-approved-test"}, "scope_content": "institutional", "scope_unit": "all"},
     )
     assert effective_response.status_code == 200
     assert effective_response.context["total"] == 1
     assert effective_response.context["page"].object_list[0]["program_control"] == program_control
     invalid_response = client.get(
         reverse("compliance:effective-control-list"),
-        {"issue": "desconhecido"},
+        {**{"issue": "desconhecido"}, "scope_content": "institutional", "scope_unit": "all"},
     )
     assert invalid_response.context["issue"] == ""
     assert invalid_response.context["total"] == 1
 
-    assert client.get(reverse("compliance:assessment-list"), {"focus": "overdue"}).context["total"] == 0
+    assert (
+        client.get(
+            reverse("compliance:assessment-list"),
+            {**{"focus": "overdue"}, "scope_content": "institutional", "scope_unit": "all"},
+        ).context["total"]
+        == 0
+    )
     for deadline in ["response-overdue", "remediation-overdue", "diligence-overdue"]:
-        response = client.get(reverse("compliance:tracking-list"), {"deadline": deadline})
+        response = client.get(
+            reverse("compliance:tracking-list"),
+            {**{"deadline": deadline}, "scope_content": "institutional", "scope_unit": "all"},
+        )
         assert response.status_code == 200
         assert response.context["total"] == 1
-    default_tracking = client.get(reverse("compliance:tracking-list"))
+    default_tracking = client.get(institutional_url(reverse("compliance:tracking-list")))
     assert default_tracking.context["total"] == 3
 
     task_response = client.get(
         reverse("management:task-list"),
-        {"domain": "conformidade"},
+        {**{"domain": "conformidade"}, "scope_content": "institutional", "scope_unit": "all"},
     )
     assert task_response.status_code == 200
     assert {item.title.split(" · ", 1)[0] for item in task_response.context["page"].object_list} == {

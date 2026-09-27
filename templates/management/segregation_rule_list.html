@@ -4,7 +4,7 @@
 <div class="page-container py-6">
   <header class="page-header">
     <div class="page-header-main"><h1>{% translate "Separation of duties matrix" %}</h1><p class="page-header-description">{% translate "Incompatible roles cannot be accumulated by the same person." %}</p></div>
-    <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% url 'management:segregation-rule-create' %}">{% translate "New incompatibility" %}</a></div>
+    <div class="page-header-actions"><a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:segregation-rule-create' %}{% endscope_link %}">{% translate "New incompatibility" %}</a></div>
   </header>
   {% include "management/_list_filters.html" %}
   <div data-scroll-region class="ui-table-scroll mb-4">
@@ -41,8 +41,8 @@
           <td>{{ rule.reason }}</td>
           <td>{{ rule.active|yesno:_("Active, Inactive") }}</td>
           <td class="ui-cell-actions">
-            <a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% url 'management:segregation-rule-edit' rule.pk %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
-            <form method="post" class="inline" action="{% url 'management:segregation-rule-delete' rule.pk %}">
+            <a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Edit incompatibility" %}" aria-label="{% blocktranslate with value0=rule.role_a.name value1=rule.role_b.name %}Edit incompatibility between {{ value0 }} and {{ value1 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:segregation-rule-edit' rule.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit incompatibility") %}</a>
+            <form method="post" class="inline" action="{% scope_link %}{% url 'management:segregation-rule-delete' rule.pk %}{% endscope_link %}">
               {% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" type="submit" data-confirm="{% translate "Do you confirm the removal of this incompatibility rule?" %}">{% translate "Remove" %}</button>
             </form>
           </td>

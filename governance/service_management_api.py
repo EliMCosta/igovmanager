@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import scope_queryset
+from core.permissions import authorized_queryset
 from governance import service_management_models as m
 from governance.release_api import run
 from governance.release_api import scoped as release_scoped
@@ -75,7 +75,7 @@ def related_queryset(actor, model):
     if model is ContinuityExercise:
         from governance.models import ContinuityPlan
 
-        return model.objects.filter(plan__in=scope_queryset(ContinuityPlan.objects.all(), actor))
+        return model.objects.filter(plan__in=authorized_queryset(ContinuityPlan.objects.all(), actor))
     return release_scoped(actor, model)
 
 

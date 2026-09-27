@@ -13,7 +13,7 @@ from core.models import (
     RoleAssignment,
     SegregationRule,
 )
-from core.permissions import direction_read_scope, has_action_capability, scope_queryset
+from core.permissions import authorized_queryset, direction_read_scope, has_action_capability
 
 
 class CapabilityAdminMixin:
@@ -80,7 +80,7 @@ class CapabilityAdminMixin:
                 for candidate in action_capability_candidates(capability, "read")
             )
             for field in self.admin_unit_fields:
-                queryset = scope_queryset(queryset, request.user, field, roles=roles)
+                queryset = authorized_queryset(queryset, request.user, field, roles=roles)
         return queryset
 
     def save_model(self, request, obj, form, change):

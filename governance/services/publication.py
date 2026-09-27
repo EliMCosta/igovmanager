@@ -17,7 +17,7 @@ from django.utils.translation import gettext, gettext_lazy
 from core.audit import json_value
 from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
-from core.unit_scope import active_unit_scope
+from core.unit_scope import active_unit_scope, apply_analysis_scope, remember_collection
 from governance.models import (
     Application,
     ConfigurationItem,
@@ -201,6 +201,19 @@ def scoped_publications(user):
 
 
 def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
+    if scope is not None:
+        from dataclasses import replace
+
+        authorized = _publications_for_units(user, unit_ids, None)
+        parts = {
+            content: _publications_for_units(user, unit_ids, replace(scope, content=content)).values("pk")
+            for content in ("local", "institutional")
+        }
+        remember_collection(authorized, parts, "publication")
+    return _publications_for_units(user, unit_ids, scope, planning_cycles=planning_cycles)
+
+
+def _publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
     queryset = Publication.objects.all()
     if unit_ids is None and scope is None:
         return queryset
@@ -213,14 +226,14 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
                 authorized |= Q(unit__isnull=True)
             source = source.filter(authorized)
         if scope is not None:
-            source = source.filter(scope.query())
+            source = apply_analysis_scope(source, scope, remember=False)
         resources |= Q(resource_type=resource_type, resource_id__in=source.values("pk"))
     for model in (Application, ConfigurationItem):
         historical = model.objects.all()
         if unit_ids is not None:
             historical = historical.filter(unit_id__in=unit_ids)
         if scope is not None:
-            historical = historical.filter(scope.query())
+            historical = apply_analysis_scope(historical, scope, remember=False)
         resources |= Q(resource_type=PublicationResource.SERVICE, resource_id__in=historical.values("pk"))
     if unit_ids is None:
         plans = ICTPlan.objects.all()
@@ -229,15 +242,19 @@ def publications_for_units(user, unit_ids, scope, *, planning_cycles=None):
             Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=unit_ids)
         ).distinct()
     if scope is not None:
-        plans = plans.filter(Q(cycle__scope="INSTITUTIONAL") | Q(cycle__covered_units__in=scope.unit_ids))
+        institutional = Q(cycle__scope="INSTITUTIONAL")
+        local = ~institutional
+        if scope.unit_ids is not None:
+            local &= Q(cycle__covered_units__in=scope.unit_ids)
+        plans = plans.filter(institutional if scope.content == "institutional" else local).distinct()
     resources |= Q(resource_type=PublicationResource.PLAN, resource_id__in=plans.values("pk"))
     # Supplier publications and institutional pages require global access, as before.
     if unit_ids is None:
         from governance.services.contracts import suppliers_for_units
 
-        suppliers = suppliers_for_units(unit_ids, scope)
-        resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
-        if scope.includes_institutional:
+        if scope is None or scope.content == "institutional":
+            suppliers = suppliers_for_units(unit_ids, None)
+            resources |= Q(resource_type=PublicationResource.SUPPLIER, resource_id__in=suppliers.values("pk"))
             resources |= Q(resource_type=PublicationResource.PAGE)
     return queryset.filter(resources)
 

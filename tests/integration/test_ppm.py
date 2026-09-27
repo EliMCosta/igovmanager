@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, AuditEvent, Capability, CapabilityCode
+from tests.support.client import without_analysis
 from work.models import ExecutiveReport, ManagementMembership, Project, Task
 from work.ppm_queries import ManagementData, dashboard_data
 from work.ppm_services import add_relation, associate, dissociate, publish_report, save_group
@@ -285,7 +286,10 @@ def test_dashboard_and_forms(ppm, client):
     overview = reverse("management:ppm-dashboard")
     response = client.get(overview, {"view": "gantt", "health": "ATTENTION"})
     assert response.status_code == 302
-    assert response.url == f"{reverse('management:project-list')}?view=gantt&report_health=ATTENTION"
+    assert (
+        without_analysis(response.url)
+        == f"{reverse('management:project-list')}?view=gantt&report_health=ATTENTION"
+    )
     for path in [
         reverse("management:ppm-detail", args=["program", program.pk]),
         reverse("management:ppm-detail", args=["portfolio", portfolio.pk]),
@@ -631,7 +635,7 @@ def test_view_preference_and_action_redirect_keep_context(ppm, client):
         reverse("management:ppm-action", args=["project", project.pk, "report"]) + "?view=gantt&q=PPM"
     )
     response = client.post(action_url, {"comment": "Atualizado", "health": "ON_TRACK"})
-    assert response.url == url + "?view=gantt&q=PPM#ppm-reports"
+    assert without_analysis(response.url) == url + "?view=gantt&q=PPM#ppm-reports"
 
 
 def test_date_suggestion_never_changes_record_and_requires_full_visibility(ppm, user_factory, other_unit):

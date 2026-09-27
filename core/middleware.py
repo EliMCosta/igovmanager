@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 from .audit import audit_actor_id, audit_request_id, audit_source
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
 from .models import TotpCredential
-from .unit_scope import bind_management_unit_scope
+from .unit_scope import analysis_request, bind_management_unit_scope, scope_url
 
 
 class ModuleAvailabilityMiddleware:
@@ -64,9 +64,12 @@ class RequestContextMiddleware:
                 unit_tree_scope(),
                 read_capability_snapshot(request.user, enabled=read),
                 read_module_availability(enabled=read),
+                analysis_request(request),
             ):
                 bind_management_unit_scope(request)
                 response = self.get_response(request)
+                if response.status_code in {301, 302, 303, 307, 308} and response.has_header("Location"):
+                    response["Location"] = scope_url(request, response["Location"])
             if response.status_code == 403:
                 from .security_events import security_event
 
@@ -77,6 +80,23 @@ class RequestContextMiddleware:
             audit_actor_id.reset(actor_token)
             audit_request_id.reset(request_token)
             audit_source.reset(source_token)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        from django.shortcuts import render
+
+        if getattr(request, "analysis_error", False):
+            if request.path.startswith("/api/"):
+                return JsonResponse({"detail": gettext("Invalid analysis scope.")}, status=400)
+            return render(request, "management/invalid_scope.html", status=400)
+        if getattr(request, "analysis_preference_reset", False):
+            messages.info(
+                request,
+                gettext(
+                    "Your previous analysis scope is no longer available. Your authorized scope is shown."
+                ),
+            )
+        if getattr(request, "analysis_canonicalize", False):
+            return redirect(scope_url(request, request.get_full_path()))
 
 
 class TotpEnforcementMiddleware:

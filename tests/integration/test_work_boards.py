@@ -126,8 +126,10 @@ def test_task_board_permissions_and_scope(project_setup, client, user_factory, u
     Task.objects.filter(pk=task.pk).update(unit=other_unit)
     client.post(reverse("management:unit-scope-select"), {"unit": str(unit.pk)})
     response = client.get(reverse("management:task-list"), {"view": "kanban"})
-    assert sum(c["total"] for c in response.context["columns"]) == 0
-    assert client.post(url, {"version": task.updated_at.isoformat(), "action": "start"}).status_code == 404
+    assert sum(c["total"] for c in response.context["columns"]) == 1
+    personal = client.get(reverse("management:task-list"), {"view": "kanban", "personal_unit": str(unit.pk)})
+    assert sum(c["total"] for c in personal.context["columns"]) == 0
+    assert client.post(url, {"version": task.updated_at.isoformat(), "action": "start"}).status_code == 302
 
 
 def test_scrum_board_transfer_order_and_history(scrum_setup, client):

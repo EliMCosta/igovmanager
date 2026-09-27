@@ -18,7 +18,7 @@
 
     <div class="form-actions-sticky">
       <button class="ui-button ui-button-primary" type="submit"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#check-circle"></use></svg> {% translate "Save indicator" %}</button>
-      {% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{{ cancel_url }}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
+      {% module_link cancel_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-left"></use></svg> {% translate "Cancel" %}</a>{% endmodule_link %}
       <span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
     </div>
   </form>

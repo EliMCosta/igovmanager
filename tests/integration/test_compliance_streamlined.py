@@ -27,6 +27,7 @@ from compliance.services.findings import create_finding_action
 from compliance.services.workflow import approve_assessment
 from core.models import AccessRole, BackgroundJob, Capability, ModuleConfiguration, Role
 from tests.support import compliance_assessment_tests as assessment_cases
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.compliance_streamlined import execution as _fixture_execution
 from tests.support.compliance_streamlined import execution_data as execution_data
 from tests.support.compliance_streamlined import submit_deficiency as submit_deficiency
@@ -47,7 +48,7 @@ def test_evaluate_upload_and_submit_in_one_request(client, execution, tmp_path, 
     client.force_login(owner)
     url = reverse("compliance:assessment-execute", args=[assessment.pk])
     page = client.get(url)
-    assert_references_resolve(page.content.decode())
+    assert_references_resolve(without_analysis_html(page.content.decode()))
     response = client.post(
         url,
         execution_data(
@@ -82,8 +83,8 @@ def test_failed_submission_keeps_draft_and_evidence_for_correction(client, execu
         },
     )
     response = client.post(url, data, follow=True)
-    assert "Rascunho e evidências salvos" in response.content.decode()
-    assert "Vincule um ou mais riscos" in response.content.decode()
+    assert "Rascunho e evidências salvos" in without_analysis_html(response.content.decode())
+    assert "Vincule um ou mais riscos" in without_analysis_html(response.content.decode())
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.IN_PROGRESS
     assert assessment.evidence.count() == 1
@@ -142,7 +143,7 @@ def test_draft_save_remains_on_execution_screen_and_checks_executor(client, exec
     assert client.post(url, execution_data(run)).status_code == 403
     client.force_login(owner)
     response = client.post(url, execution_data(run, intent="save"))
-    assert response.status_code == 302 and response.url == url
+    assert response.status_code == 302 and without_analysis(response.url) == url
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.IN_PROGRESS
     assert assessment.submitted_at is None
@@ -159,7 +160,7 @@ def test_disabled_evidence_blocks_inline_assessment_upload_before_saving(
     url = reverse("compliance:assessment-execute", args=[assessment.pk])
     page = client.get(url)
     assert page.status_code == 200
-    assert 'name="evidence-title"' not in page.content.decode()
+    assert 'name="evidence-title"' not in without_analysis_html(page.content.decode())
     evidence = {"evidence-title": "Amostra"}
     if upload:
         evidence["evidence-file"] = SimpleUploadedFile("sample.txt", b"Verified")
@@ -204,7 +205,7 @@ def test_review_assigns_correction_without_changing_control_owner(client, execut
     assessment.campaign.refresh_from_db()
     assert assessment.approved_by == reviewer
     assert assessment.campaign.status == CampaignStatus.COMPLETED
-    assert response.url == reverse("compliance:finding-detail", args=[finding.pk])
+    assert without_analysis(response.url) == reverse("compliance:finding-detail", args=[finding.pk])
     assert client.post(url, data).status_code == 200
     assert finding.actions.count() == 1
 
@@ -225,7 +226,7 @@ def test_invalid_correction_rolls_back_approval_and_preserves_fields(client, exe
         },
     )
     assert response.status_code == 200
-    assert "não pode ultrapassar" in response.content.decode()
+    assert "não pode ultrapassar" in without_analysis_html(response.content.decode())
     assert response.context["review_form"]["action_title"].value() == "Corrigir"
     with pytest.raises(ValidationError, match="não pode ultrapassar"):
         approve_assessment(
@@ -265,7 +266,7 @@ def test_reviewer_cannot_gain_finding_coordination_permission(client, execution,
     submit_deficiency(client, execution, unit)
     client.force_login(reviewer)
     page = client.get(reverse("compliance:assessment-detail", args=[assessment.pk]))
-    assert "Encaminhar correção nesta revisão" not in page.content.decode()
+    assert "Encaminhar correção nesta revisão" not in without_analysis_html(page.content.decode())
     response = client.post(
         reverse("compliance:assessment-review", args=[assessment.pk, "approve"]), {"severity": "HIGH"}
     )
@@ -377,7 +378,7 @@ def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_pa
     client.force_login(owner)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.status_code == 200
-    assert "Adicionar evidência" not in page.content.decode()
+    assert "Adicionar evidência" not in without_analysis_html(page.content.decode())
     data = {"completion_notes": "Feito", "title": "Comprovação"}
     if upload:
         data["file"] = SimpleUploadedFile("sample.txt", b"Verified")
@@ -438,7 +439,7 @@ def test_exports_both_formats_in_campaign_context_and_polls_until_ready(client, 
     url = reverse("compliance:report-request", args=[program.pk]) + f"?campaign={assessment.campaign_id}"
     page = client.get(url)
     assert page.context["form"]["campaign"].value() == assessment.campaign_id
-    assert "AssessmentCampaign object" not in page.content.decode()
+    assert "AssessmentCampaign object" not in without_analysis_html(page.content.decode())
     response = client.post(url, {"campaign": assessment.campaign_id, "format": "BOTH"})
     assert response.status_code == 302
     reports = ComplianceReport.objects.filter(program=program)
@@ -455,7 +456,7 @@ def test_exports_both_formats_in_campaign_context_and_polls_until_ready(client, 
     reports.update(status=ReportStatus.FAILED, error="Falha de teste")
     page = client.get(list_url, HTTP_HX_REQUEST="true")
     assert b'hx-trigger="every 3s"' not in page.content
-    assert "Falha de teste" in page.content.decode()
+    assert "Falha de teste" in without_analysis_html(page.content.decode())
 
 
 def test_exports_reject_wrong_program_and_missing_baseline(client, execution):
@@ -499,16 +500,16 @@ def test_audit_followups_distinguish_review_send_and_close(client, user_factory)
     client.force_login(reviewer)
     url = reverse("compliance:external-audit-engagement-detail", args=[engagement.pk])
     page = client.get(url)
-    assert "Revisar a resposta" in page.content.decode()
+    assert "Revisar a resposta" in without_analysis_html(page.content.decode())
     review_diligence_response(response, reviewer, approve=True)
     page = client.get(url)
-    assert "Registrar o envio externo da resposta aprovada" in page.content.decode()
+    assert "Registrar o envio externo da resposta aprovada" in without_analysis_html(page.content.decode())
     assert page.context["closure_issues"]
     detail = client.get(reverse("compliance:external-audit-diligence-detail", args=[diligence.pk]))
     assert detail.context["next_action"]["step"] == 4
     send_diligence_response(response, reviewer, delivery_reference="PROTO-001")
     page = client.get(url)
-    assert "Confirmar recebimento e encerrar a diligência" in page.content.decode()
+    assert "Confirmar recebimento e encerrar a diligência" in without_analysis_html(page.content.decode())
     assert page.context["closure_issues"]
 
 

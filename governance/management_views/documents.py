@@ -151,8 +151,11 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
     catalog_search_text = gettext("scf catalog scf catalog scf secure controls framework")
     if latest_scf_catalog:
         catalog_search_text = f"{catalog_search_text} scf {latest_scf_catalog.version}"
-    show_scf_catalog = scf_catalog_is_eligible and (
-        not query or query.casefold() in catalog_search_text.casefold()
+    request.analysis_extra_counts = {"institutional": int(scf_catalog_is_eligible)}
+    show_scf_catalog = (
+        scf_catalog_is_eligible
+        and request.analysis_scope.content == "institutional"
+        and (not query or query.casefold() in catalog_search_text.casefold())
     )
     page = _page(request, _DocumentsWithCatalog(queryset) if show_scf_catalog else queryset)
     filters = list_filter_context(

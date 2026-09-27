@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from core.models import ModuleConfiguration
 from governance.models import Service
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.planning_helpers import link_project_product as link_project_product
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.work import grant_work_management as grant_work_management
@@ -61,7 +62,7 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     )
     response = client.get(reverse("management:project-edit", args=[project.pk]))
     assert response.status_code == 200
-    body = response.content.decode()
+    body = without_analysis_html(response.content.decode())
     assert 'name="product_manager"' not in body
     assert 'name="services"' not in body and 'name="okr_enabled"' in body
     assert "data-project-catalog-links" in body
@@ -297,11 +298,11 @@ def test_add_person_form_is_only_in_settings(setup_project, client):
     add_url = reverse("management:project-member-add", args=[project.pk])
     overview = client.get(reverse("management:project-detail", args=[project.pk]))
     assert overview.status_code == 200
-    assert f'action="{add_url}"' not in overview.content.decode()
+    assert f'action="{add_url}"' not in without_analysis_html(overview.content.decode())
     assert "member_form" not in overview.context
     settings = client.get(reverse("management:project-edit", args=[project.pk]))
     assert settings.status_code == 200
-    assert f'action="{add_url}"' in settings.content.decode()
+    assert f'action="{add_url}"' in without_analysis_html(settings.content.decode())
     assert settings.context["can_assign_members"]
     assert (
         settings.context["member_form"]["unit"].id_for_label != settings.context["form"]["unit"].id_for_label
@@ -319,7 +320,7 @@ def test_settings_hides_add_person_without_assign_permission(setup_project, clie
     assert response.status_code == 200
     assert not response.context["can_assign_members"]
     add_url = reverse("management:project-member-add", args=[project.pk])
-    assert f'action="{add_url}"' not in response.content.decode()
+    assert f'action="{add_url}"' not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.parametrize("valid", [True, False])
@@ -335,7 +336,7 @@ def test_add_person_returns_to_settings(setup_project, client, user_factory, val
         {"user": person.pk, "unit": project.unit_id} if valid else {"user": "", "unit": ""},
     )
     assert response.status_code == 302
-    assert response.url == reverse("management:project-edit", args=[project.pk])
+    assert without_analysis(response.url) == reverse("management:project-edit", args=[project.pk])
     assert project.memberships.filter(user=person).exists() == valid
     expected = gettext("Participant added.") if valid else gettext("Review the participant's data.")
     assert expected in [str(message) for message in get_messages(response.wsgi_request)]
@@ -359,8 +360,12 @@ def test_overview_is_read_only_and_settings_has_actions(setup_project, client, u
     person = user_factory(unit=project.unit)
     member = ProjectMember.objects.create(project=project, user=person, unit=project.unit, added_by=actor)
     client.force_login(actor)
-    overview = client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
-    settings = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    overview = without_analysis_html(
+        client.get(reverse("management:project-detail", args=[project.pk])).content.decode()
+    )
+    settings = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
     remove_url = reverse("management:project-member-remove", args=[project.pk, member.pk])
     task_url = reverse("management:project-task-create", args=[project.pk])
     assert remove_url not in overview and task_url not in overview
@@ -387,7 +392,7 @@ def test_settings_preserves_action_only_access(setup_project, client, action):
     assert not response.context["can_manage"]
     assert response.context["can_assign_members"] == (action == "assign")
     assert response.context["can_execute_project"] == (action == "execute")
-    assert "data-track-unsaved" not in response.content.decode()
+    assert "data-track-unsaved" not in without_analysis_html(response.content.decode())
     assert client.post(url, {"title": "Unauthorized"}).status_code == 403
     project.refresh_from_db()
     assert project.title == "Configurações"
@@ -402,7 +407,7 @@ def test_transition_returns_to_settings(setup_project, client, valid):
         {"justification": "Finished"} if valid else {},
     )
     assert response.status_code == 302
-    assert response.url == reverse("management:project-edit", args=[project.pk])
+    assert without_analysis(response.url) == reverse("management:project-edit", args=[project.pk])
     project.refresh_from_db()
     assert project.status == ("CANCELLED" if valid else "PLANNED")
 
@@ -415,7 +420,7 @@ def test_remove_person_returns_to_settings(setup_project, client, user_factory):
     client.force_login(actor)
     response = client.post(reverse("management:project-member-remove", args=[project.pk, member.pk]))
     assert response.status_code == 302
-    assert response.url == reverse("management:project-edit", args=[project.pk])
+    assert without_analysis(response.url) == reverse("management:project-edit", args=[project.pk])
     assert not ProjectMember.objects.filter(pk=member.pk).exists()
 
 
@@ -425,7 +430,9 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
     assert portfolio_issues(project, actor) == []
     assert planning_issues(project)
     client.force_login(actor)
-    body = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    body = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
     assert 'id="project-activation-issues"' in body
     assert 'disabled aria-describedby="project-activation-issues"' in body
     with pytest.raises(ValidationError):
@@ -433,7 +440,9 @@ def test_planning_gate_applies_only_while_planning_module_is_enabled(setup_proje
 
     ModuleConfiguration.objects.create(disabled_keys=["planning"])
     assert planning_issues(project) == []
-    body = client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    body = without_analysis_html(
+        client.get(reverse("management:project-edit", args=[project.pk])).content.decode()
+    )
     assert 'id="project-activation-issues"' not in body
     project = transition_project(actor=actor, project=project, target_status="ACTIVE")
     assert project.status == "ACTIVE"

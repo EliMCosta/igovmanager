@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.filters import BaseFilterBackend
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 from rest_framework.urlpatterns import format_suffix_patterns
@@ -51,3 +52,61 @@ class Router(DefaultRouter):
         urls = super().get_urls()
         standard = [url for url in urls if url.name and url.name.endswith(("-list", "-detail", "api-root"))]
         return [url for url in urls if url not in standard] + format_suffix_patterns(standard)
+
+
+class AnalysisScopeFilter(BaseFilterBackend):
+    """Optional organizational filtering after a view has authorized its collection."""
+
+    def filter_queryset(self, request, queryset, view):
+        from core.permissions import apply_active_unit_scope
+        from core.unit_scope import active_unit_scope
+
+        if active_unit_scope(request.user) is None or getattr(view, "detail", False):
+            return queryset
+        model = queryset.model
+        names = {field.name for field in model._meta.fields}
+        if "unit" in names:
+            return apply_active_unit_scope(queryset, request.user)
+        # Derived records use their owning resource, not a generic NULL rule.
+        for relation in (
+            "contract",
+            "indicator",
+            "program",
+            "project",
+            "document",
+            "service",
+            "process",
+            "plan",
+        ):
+            if relation in names:
+                related = model._meta.get_field(relation).related_model
+                if related is not None and any(field.name == "unit" for field in related._meta.fields):
+                    return apply_active_unit_scope(queryset, request.user, f"{relation}__unit_id")
+        return queryset
+
+    def get_schema_operation_parameters(self, view):
+        if getattr(view, "detail", False):
+            return []
+        return [
+            {
+                "name": "scope_unit",
+                "in": "query",
+                "required": False,
+                "description": "Optional authorized organizational analysis: all or a unit UUID. Never grants access.",
+                "schema": {"type": "string"},
+            },
+            {
+                "name": "scope_mode",
+                "in": "query",
+                "required": False,
+                "description": "Selected unit only, or its subtree.",
+                "schema": {"type": "string", "enum": ["own", "subtree"]},
+            },
+            {
+                "name": "scope_content",
+                "in": "query",
+                "required": False,
+                "description": "Local results or authorized institutional context for resources that support it.",
+                "schema": {"type": "string", "enum": ["local", "institutional"]},
+            },
+        ]

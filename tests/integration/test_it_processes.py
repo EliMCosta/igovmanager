@@ -39,6 +39,7 @@ from governance.services.topology import (
     process_services,
     set_process_services,
 )
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.it_processes import governance_objective as governance_objective
 from tests.support.it_processes import make_process as make_process
 from tests.support.it_processes import reference as reference
@@ -178,7 +179,7 @@ def test_apqc_process_form_and_catalog(client, unit, user_factory):
     response = client.get(url)
     assert response.status_code == 200
     for field in ["classification_level", "apqc_edition", "apqc_version", "apqc_element_id"]:
-        assert f'name="{field}"' in response.content.decode()
+        assert f'name="{field}"' in without_analysis_html(response.content.decode())
     data = model_to_dict(process)
     data = {key: value for key, value in data.items() if value is not None}
     data.update(
@@ -197,7 +198,7 @@ def test_apqc_process_form_and_catalog(client, unit, user_factory):
     ]:
         response = client.get(target)
         assert response.status_code == 200
-        assert "12345" in response.content.decode()
+        assert "12345" in without_analysis_html(response.content.decode())
     data["apqc_version"] = ""
     response = client.post(url, data)
     assert response.status_code == 200
@@ -422,7 +423,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     client.force_login(architect)
     response = client.get(reverse("management:process-list"))
-    content = response.content.decode()
+    content = without_analysis_html(response.content.decode())
     assert response.status_code == 200
     expected_navigation_order = (
         ">Tarefas<",
@@ -487,7 +488,7 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
     )
     process = ITProcess.objects.get(code="PRC-WEB")
     assert response.status_code == 302
-    assert response.url == reverse("management:process-detail", args=[process.pk])
+    assert without_analysis(response.url) == reverse("management:process-detail", args=[process.pk])
     assert process_services(process).get() == service
 
 
@@ -663,7 +664,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
         str(internal_service.pk),
     }
     response = client.get(process_publication.get_absolute_url())
-    content = response.content.decode()
+    content = without_analysis_html(response.content.decode())
     assert response.status_code == 200
     assert "Serviço publicado" in content
     assert "Serviço interno reservado" not in content
@@ -685,7 +686,7 @@ def test_process_publication_exposes_only_public_fields_and_published_services(c
     )
     assert response.status_code == 200
     assert response["ETag"] != initial_etag
-    assert "Serviço publicado" not in response.content.decode()
+    assert "Serviço publicado" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.django_db
@@ -722,7 +723,9 @@ def test_process_detail_shows_governance_links(client, unit, user_factory):
     risk.processes.add(process)
 
     client.force_login(owner)
-    content = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    content = without_analysis_html(
+        client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    )
     assert "Melhorar a operação" in content
     assert "Interrupção do processo" in content
 
@@ -764,16 +767,20 @@ def test_process_governance_relations_are_scoped_on_management_and_api_reads(
     adm_reader = user_factory(role=Role.VIEWER, unit=other_unit)
 
     client.force_login(tic_reader)
-    process_content = client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    process_content = without_analysis_html(
+        client.get(reverse("management:process-detail", args=[process.pk])).content.decode()
+    )
     assert "Processo reservado TIC" in process_content
     assert "Objetivo reservado ADM" not in process_content
     assert "Risco reservado ADM" not in process_content
 
     client.force_login(adm_reader)
-    objective_content = client.get(
-        reverse("management:objective-detail", args=[objective.pk])
-    ).content.decode()
-    risk_content = client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
+    objective_content = without_analysis_html(
+        client.get(reverse("management:objective-detail", args=[objective.pk])).content.decode()
+    )
+    risk_content = without_analysis_html(
+        client.get(reverse("management:risk-detail", args=[risk.pk])).content.decode()
+    )
     assert "Objetivo reservado ADM" in objective_content
     assert "Risco reservado ADM" in risk_content
     assert "Processo reservado TIC" not in objective_content
@@ -822,7 +829,7 @@ def test_process_context_creation_and_filters(client, unit, other_unit, user_fac
     assert response.status_code == 302
     child = ITProcess.objects.get(code="CHILD-WEB")
     assert child.parent == group  # The contextual parent cannot be replaced in POST.
-    assert response.url == reverse("management:process-detail", args=[child.pk])
+    assert without_analysis(response.url) == reverse("management:process-detail", args=[child.pk])
     response = client.get(
         reverse("management:process-list"),
         {

@@ -8,6 +8,7 @@ from django.utils import timezone
 from core.models import AccessRole, Capability, OrganizationUnit, Role, RoleAssignment
 from core.permissions import has_action_capability
 from governance.models import GovernanceBody, GovernanceDecision, GuidingDocument
+from tests.support.client import institutional_url
 from tests.support.grc_governance import _catalog, _draft_revision
 
 pytestmark = pytest.mark.django_db
@@ -242,12 +243,17 @@ def test_scf_search_and_pagination_count_every_visible_row(client):
     _catalog(responsible)
     client.force_login(responsible)
     url = reverse("management:guiding-document-list")
-    response = client.get(url, {"q": "scf"})
+    response = client.get(url, {**{"q": "scf"}, "scope_content": "institutional", "scope_unit": "all"})
     assert response.context["filter_total"] == 1
     assert list(response.context["page"])[0].is_scf_catalog
     for index in range(30):
         GuidingDocument.objects.create(code=f"DOC-{index:02}", kind="POLICY", owner=responsible)
-    first, last = client.get(url).context["page"], client.get(url, {"page": 2}).context["page"]
+    first, last = (
+        client.get(institutional_url(url)).context["page"],
+        client.get(url, {**{"page": 2}, "scope_content": "institutional", "scope_unit": "all"}).context[
+            "page"
+        ],
+    )
     assert first.paginator.count == last.paginator.count == 31
     assert len(first) == 30 and len(last) == 1
     ids = [item.pk for item in first if not getattr(item, "is_scf_catalog", False)] + [

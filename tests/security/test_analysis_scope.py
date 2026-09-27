@@ -1,0 +1,333 @@
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from django.urls import reverse
+
+from core.models import Role
+from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
+from tests.security import test_unit_scope
+from tests.security.test_unit_scope import services_for_tree
+
+scope_tree = test_unit_scope.scope_tree
+
+pytestmark = pytest.mark.django_db
+
+
+def collection(client, route, unit="all", mode="subtree", **params):
+    return client.get(
+        reverse(route), {"scope_unit": str(getattr(unit, "pk", unit)), "scope_mode": mode, **params}
+    )
+
+
+def service_ids(response):
+    assert response.status_code == 200
+    return {item.pk for item in response.context["page"]}
+
+
+def test_canonical_entry_and_independent_urls(client, user_factory, scope_tree):
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    services = services_for_tree(scope_tree)
+    entry = client.get(reverse("management:service-list"), follow_scope=False)
+    assert entry.status_code == 302
+    assert parse_qs(urlsplit(entry.url).query)["scope_unit"] == ["all"]
+    assert service_ids(collection(client, "management:service-list", scope_tree["tic"])) == {
+        services[k].pk for k in ("tic", "leaf")
+    }
+    changed = client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": scope_tree["adm"].pk, "next": reverse("management:service-list")},
+    )
+    assert changed.status_code == 302
+    assert service_ids(collection(client, "management:service-list", scope_tree["tic"])) == {
+        services[k].pk for k in ("tic", "leaf")
+    }
+    assert client.session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] == str(scope_tree["adm"].pk)
+    assert service_ids(collection(client, "management:service-list", "all")) == {
+        s.pk for s in services.values()
+    }
+
+
+@pytest.mark.parametrize("selected,expected", [("root", {"root"}), ("tic", {"tic"}), ("leaf", {"leaf"})])
+def test_own_mode_includes_only_exact_unit(client, user_factory, scope_tree, selected, expected):
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    services = services_for_tree(scope_tree)
+    assert service_ids(collection(client, "management:service-list", scope_tree[selected], "own")) == {
+        services[k].pk for k in expected
+    }
+
+
+def test_detail_remains_authorized_outside_filter(client, user_factory, scope_tree):
+    user = user_factory(role=Role.SERVICE_ARCHITECT, unit=scope_tree["root"])
+    client.force_login(user)
+    services = services_for_tree(scope_tree)
+    target = reverse("management:service-detail", args=[services["adm"].pk])
+    response = client.get(target, {"scope_unit": scope_tree["tic"].pk})
+    assert response.status_code == 200
+    assert b"analysis-note" in response.content
+    forbidden = reverse("management:service-detail", args=[services["outside"].pk])
+    assert client.get(forbidden, {"scope_unit": scope_tree["tic"].pk}).status_code == 404
+
+
+@pytest.mark.parametrize("params", [{"scope_unit": "bad"}, {"scope_mode": "bad"}, {"scope_content": "bad"}])
+def test_invalid_explicit_scope_never_falls_back(client, user_factory, params):
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    response = collection(client, "management:service-list", **params)
+    assert response.status_code == 400
+    assert "page" not in response.context
+
+
+def test_api_scope_is_optional_and_does_not_filter_detail(client, user_factory, scope_tree):
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    services = services_for_tree(scope_tree)
+    response = client.get(
+        "/api/v1/portfolio/services/", {"scope_unit": scope_tree["tic"].pk, "scope_mode": "own"}
+    )
+    assert response.status_code == 200
+    assert {item["id"] for item in response.json()["results"]} == {str(services["tic"].pk)}
+    response = client.get(
+        f"/api/v1/portfolio/services/{services['adm'].pk}/", {"scope_unit": scope_tree["tic"].pk}
+    )
+    assert response.status_code == 200
+
+
+def test_institutional_indicators_are_separate_and_authorized(client, user_factory, scope_tree):
+    from tests.security.test_unit_scope import indicator_at
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    local = indicator_at(scope_tree["tic"], owner)
+    shared = indicator_at(None, owner)
+    reader = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
+    client.force_login(reader)
+    response = collection(client, "management:indicator-list", scope_tree["tic"])
+    assert service_ids(response) == {local.pk}
+    assert [tab["count"] for tab in response.context["analysis"]["tabs"]] == [1, 1]
+    for tab in response.context["analysis"]["tabs"]:
+        params = parse_qs(urlsplit(tab["url"]).query)
+        assert len(params["scope_unit"]) == len(params["scope_content"]) == 1
+    response = collection(
+        client, "management:indicator-list", scope_tree["tic"], scope_content="institutional"
+    )
+    assert service_ids(response) == {shared.pk}
+    assert (
+        client.get(
+            reverse("management:indicator-detail", args=[shared.pk]), {"scope_unit": scope_tree["tic"].pk}
+        ).status_code
+        == 200
+    )
+    client.force_login(user_factory(role=Role.PROJECT_MANAGER, unit=scope_tree["tic"]))
+    assert (
+        collection(
+            client, "management:indicator-list", scope_tree["tic"], scope_content="institutional"
+        ).status_code
+        == 403
+    )
+
+
+def test_personal_tasks_and_counts_ignore_general_scope(client, user_factory, scope_tree):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from tests.support.work import grant_work_management
+    from work.models import Task
+
+    actor = user_factory(role=None)
+    grant_work_management(actor, unit=scope_tree["root"])
+    tasks = {
+        key: Task.objects.create(
+            title=key, unit=unit, assignee=actor, due_date=timezone.localdate() - timedelta(days=1)
+        )
+        for key, unit in scope_tree.items()
+    }
+    client.force_login(actor)
+    response = collection(client, "management:task-list", scope_tree["tic"], "own")
+    assert service_ids(response) == {task.pk for key, task in tasks.items() if key != "outside"}
+    assert response.context["counters"]["overdue"] == 4
+    response = collection(
+        client,
+        "management:task-list",
+        scope_tree["tic"],
+        personal_unit=str(scope_tree["adm"].pk),
+        personal_mode="own",
+    )
+    assert service_ids(response) == {tasks["adm"].pk}
+    assert response.context["counters"]["overdue"] == 1
+    response = collection(client, "management:task-list", scope_tree["tic"], "own", tab="managed")
+    assert service_ids(response) == set()  # read inheritance does not grant management in TIC
+    grant_work_management(actor, unit=scope_tree["tic"])
+    response = collection(client, "management:task-list", scope_tree["tic"], "own", tab="managed")
+    assert service_ids(response) == {tasks["tic"].pk}
+
+
+def test_scope_change_resets_dependent_filters_but_preserves_search(client, user_factory, scope_tree):
+    from html.parser import HTMLParser
+    from urllib.parse import urlencode
+
+    actor = user_factory(role=Role.SERVICE_ARCHITECT)
+    client.force_login(actor)
+    target = (
+        reverse("management:project-list")
+        + "?"
+        + urlencode({"unit": str(scope_tree["adm"].pk), "q": "hello", "sort": "title", "page": 4})
+    )
+    result = client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": scope_tree["tic"].pk, "scope_mode": "own", "next": target},
+    )
+    query = parse_qs(urlsplit(result.url).query)
+    assert query["q"] == ["hello"] and query["sort"] == ["title"]
+    assert "unit" not in query and "page" not in query
+    result = collection(client, "management:service-list", scope_tree["tic"], "own")
+
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.links = []
+            self.hidden = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "a" and attrs.get("href", "").startswith("/manage/"):
+                self.links.append(attrs["href"])
+            if tag == "input" and attrs.get("name") == "scope_unit":
+                self.hidden.append(attrs.get("value"))
+
+    parsed = Links()
+    parsed.feed(result.content.decode())
+    assert parsed.links
+    assert not [
+        link
+        for link in parsed.links
+        if parse_qs(urlsplit(link).query).get("scope_unit") != [str(scope_tree["tic"].pk)]
+    ]
+    assert str(scope_tree["tic"].pk) in parsed.hidden
+
+
+def test_unavailable_unit_is_not_disclosed_and_stale_preference_resets(client, user_factory, scope_tree):
+    actor = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
+    client.force_login(actor)
+    invalid = collection(client, "management:service-list", scope_tree["outside"])
+    assert invalid.status_code == 400
+    assert scope_tree["outside"].name.encode() not in invalid.content
+    session = client.session
+    session[MANAGEMENT_UNIT_SCOPE_SESSION_KEY] = str(scope_tree["outside"].pk)
+    session.save()
+    entry = client.get(reverse("management:service-list"), follow=True)
+    assert entry.status_code == 200
+    assert MANAGEMENT_UNIT_SCOPE_SESSION_KEY not in client.session
+
+
+def test_export_freezes_scope_and_rechecks_action_permissions(user_factory, scope_tree):
+    from core.models import OrganizationUnit, RoleAssignment
+    from core.unit_scope import parse_scope
+    from governance.models import Contract, Supplier
+    from governance.services.exports import generate_export, request_export
+
+    actor = user_factory(role=Role.CONTRACT_MANAGER)
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    for key, unit in scope_tree.items():
+        Contract.objects.create(number=key.upper(), year=2026, object=key, supplier=supplier, unit=unit)
+    scope, _ = parse_scope(actor, {"scope_unit": str(scope_tree["tic"].pk)})
+    export, _ = request_export(
+        actor=actor, format="CSV", scope=scope, unit_id=str(scope_tree["tic"].pk), filters={"status": ""}
+    )
+    new = OrganizationUnit.objects.create(code="NEW", name="New", parent=scope_tree["tic"])
+    Contract.objects.create(number="NEW", year=2026, object="new", supplier=supplier, unit=new)
+    content = bytes(generate_export(export).content).decode("utf-8-sig")
+    assert "TIC/2026" in content and "LEAF/2026" in content
+    assert "ADM/2026" not in content and "NEW/2026" not in content
+    RoleAssignment.objects.filter(user=actor).delete()
+    with pytest.raises(PermissionError):
+        generate_export(export)
+
+
+def test_institutional_programs_keep_their_original_authorization(client, user_factory, scope_tree):
+    from compliance.models import ComplianceProgram
+    from core.models import RoleAssignment
+
+    local = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=scope_tree["tic"])
+    shared = ComplianceProgram.objects.create(code="SHARED", name="Shared")
+    actor = user_factory(role=Role.COMPLIANCE_MANAGER, unit=scope_tree["tic"])
+    client.force_login(actor)
+    response = collection(client, "compliance:program-list", scope_tree["tic"], scope_content="institutional")
+    assert not list(response.context["page"])
+    assert client.get(reverse("compliance:program-detail", args=[shared.pk])).status_code == 403
+    RoleAssignment.objects.create(user=actor, role=Role.COMPLIANCE_MANAGER)
+    response = collection(client, "compliance:program-list", scope_tree["tic"])
+    assert service_ids(response) == {local.pk}
+    response = collection(client, "compliance:program-list", scope_tree["tic"], scope_content="institutional")
+    assert service_ids(response) == {shared.pk}
+
+
+def test_organization_does_not_reveal_unauthorized_ancestors(client, user_factory, scope_tree):
+    scope_tree["root"].name = "Restricted ancestor name"
+    scope_tree["root"].save(update_fields=["name"])
+    client.force_login(user_factory(role=Role.VIEWER, unit=scope_tree["tic"]))
+    response = collection(client, "management:organization", scope_tree["tic"])
+    assert response.status_code == 200
+    assert {unit.pk for unit in response.context["units"]} == {scope_tree["tic"].pk, scope_tree["leaf"].pk}
+    assert scope_tree["root"].name.encode() not in response.content
+    assert scope_tree["outside"].name.encode() not in response.content
+
+
+def test_filtered_export_reports_records_without_export_grant(user_factory, scope_tree):
+    from core.models import AccessRole, Capability, RoleAssignment
+    from core.unit_scope import parse_scope
+    from governance.models import Contract, Supplier
+    from governance.services.exports import generate_export, request_export
+
+    actor = user_factory(role=None)
+    for action, unit in [("read", scope_tree["root"]), ("export", scope_tree["tic"])]:
+        role = AccessRole.objects.create(code="EXPORT_" + action, name=action)
+        role.capabilities.add(
+            *Capability.objects.filter(pk__in={"contracts.records.read", "contracts.records." + action})
+        )
+        RoleAssignment.objects.create(user=actor, role=role, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Exporter")
+    for key in ("tic", "leaf"):
+        Contract.objects.create(
+            number=key, year=2026, object="Matching", unit=scope_tree[key], supplier=supplier
+        )
+    scope, _ = parse_scope(actor, {"scope_unit": str(scope_tree["root"].pk)})
+    export, _ = request_export(
+        actor=actor, format="CSV", scope=scope, unit_id=str(scope_tree["root"].pk), filters={"q": "Matching"}
+    )
+    generated = generate_export(export)
+    assert generated.parameters["excluded_count"] == 1
+    content = bytes(generated.content).decode("utf-8-sig")
+    assert "tic/2026" in content and "leaf/2026" not in content
+
+
+def test_scope_change_keeps_compatible_unit_filter(client, user_factory, scope_tree):
+    from urllib.parse import urlencode
+
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    target = (
+        reverse("management:service-list")
+        + "?"
+        + urlencode({"unit": scope_tree["leaf"].pk, "q": "infra", "page": 2})
+    )
+    response = client.post(
+        reverse("management:unit-scope-select"), {"scope_unit": scope_tree["tic"].pk, "next": target}
+    )
+    params = parse_qs(urlsplit(response.url).query)
+    assert params["unit"] == [str(scope_tree["leaf"].pk)]
+    assert params["q"] == ["infra"] and "page" not in params
+
+
+def test_report_list_ignores_scope_and_overviews_stay_local(client, user_factory, scope_tree):
+    from compliance.models import ComplianceProgram, ComplianceReport, ReportFormat
+    from core.models import RoleAssignment
+    from core.unit_scope import scope_url
+
+    actor = user_factory(role=Role.COMPLIANCE_MANAGER, unit=scope_tree["tic"])
+    RoleAssignment.objects.create(user=actor, role=Role.COMPLIANCE_MANAGER)
+    local = ComplianceProgram.objects.create(code="LOCAL", name="Local", unit=scope_tree["tic"])
+    shared = ComplianceProgram.objects.create(code="SHARED", name="Shared")
+    for program in (local, shared):
+        ComplianceReport.objects.create(program=program, format=ReportFormat.values[0], requested_by=actor)
+    client.force_login(actor)
+    response = collection(client, "compliance:report-list", scope_content="institutional")
+    assert {report.program_id for report in response.context["page"]} == {local.pk, shared.pk}
+    target = scope_url(response.wsgi_request, reverse("management:governance-overview"))
+    assert parse_qs(urlsplit(target).query)["scope_content"] == ["local"]

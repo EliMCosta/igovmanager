@@ -314,7 +314,11 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
 
     try:
         export, job = request_export(
-            actor=request.user, format=format, unit_id=active_unit_scope_id(request.user)
+            actor=request.user,
+            format=format,
+            unit_id=active_unit_scope_id(request.user),
+            scope=getattr(request, "analysis_scope", None),
+            filters=request.POST,
         )
     except AdmissionLimited as exc:
         return limited_response(exc)

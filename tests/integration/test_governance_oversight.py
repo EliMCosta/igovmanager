@@ -76,6 +76,7 @@ from governance.services.oversight import (
 )
 from governance.services.responsibilities import collect_open_responsibilities
 from governance.services.review_support import notify
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
@@ -721,7 +722,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
     assert default.status_code == 200
     assert default.context["mine"] is True
     assert {item.pk for item in default.context["page"]} == {own.pk, assigned.pk}
-    body = default.content.decode()
+    body = without_analysis_html(default.content.decode())
     assert reverse("management:contract-review-edit", args=[contract.pk, own.pk]) in body
     assert reverse("management:contract-review-approve", args=[assigned.pk]) in body
     assert reverse("management:contract-review-create", args=[contract.pk]) in body
@@ -734,7 +735,7 @@ def test_consolidated_contract_review_list_scopes_filters_and_preserves_workflow
         {"reviewer": reviewer.pk, "return_to": "list"},
     )
     assert submitted.status_code == 302
-    assert submitted["Location"] == url
+    assert without_analysis(submitted["Location"]) == url
     own.refresh_from_db()
     assert own.state == MeasurementState.REVIEW
 
@@ -1554,8 +1555,8 @@ def test_measurement_api_assigns_author_and_returns_approved_state(client, unit,
     assert "ativo" in str(inactive_response.json())
     inactive_detail = client.get(reverse("management:indicator-detail", args=[indicator.pk]))
     assert inactive_detail.status_code == 200
-    assert (
-        reverse("management:measurement-create", args=[indicator.pk]) not in inactive_detail.content.decode()
+    assert reverse("management:measurement-create", args=[indicator.pk]) not in without_analysis_html(
+        inactive_detail.content.decode()
     )
 
 
@@ -1703,7 +1704,11 @@ def test_indicator_classification_exact_bimonthly_and_institutional_scope(client
     client.force_login(manager)
     filtered = client.get(
         reverse("management:indicator-list"),
-        {"level": "STRATEGIC", "nature": "IMPACT", "focus": "active"},
+        {
+            **{"level": "STRATEGIC", "nature": "IMPACT", "focus": "active"},
+            "scope_content": "institutional",
+            "scope_unit": "all",
+        },
     )
     assert filtered.status_code == 200
     assert list(filtered.context["page"]) == [indicator]

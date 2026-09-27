@@ -3,5 +3,5 @@
 {% for name,value in submitted %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 {% include "management/_schedule_preview.html" %}
 <button class="ui-button ui-button-primary" type="submit">{% translate "Apply reviewed changes" %}</button>
-<a class="ui-button" href="{{ cancel_url }}">{% translate "Cancel" %}</a>
+<a class="ui-button" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% translate "Cancel" %}</a>
 </form>{% endblock %}

@@ -4,25 +4,25 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main"><span class="page-header-eyebrow">{{ workspace_group }}</span><h1>{{ workspace_title }}</h1><p class="page-header-description">{{ workspace_description }}</p></div>
-  <div class="page-header-actions">{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:planning-cycle-create' %}{% if perspective == 'tactical' %}?perspective=tactical{% endif %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
+  <div class="page-header-actions">{% if can_create %}{% module_link "management:planning-cycle-create" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-cycle-create' %}{% if perspective == 'tactical' %}?perspective=tactical{% endif %}{% endscope_link %}">{% translate "New Cycle" %}</a>{% endmodule_link %}{% endif %}</div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="flex flex-wrap gap-2 items-end mb-4">
+<form method="get" class="flex flex-wrap gap-2 items-end mb-4">{% scope_fields %}
   <div><label class="ui-label" for="planning-search">{% translate "Code or title" %}</label><input class="ui-input" id="planning-search" name="q" value="{{ query }}"></div>
   <div><label class="ui-label" for="planning-cycle">{% translate "Strategy cycle" %}</label><select class="ui-select" id="planning-cycle" name="cycle"><option value="">{% translate "All cycles" %}</option>{% for cycle in strategy_cycles %}<option value="{{ cycle.pk }}"{% if selected_cycle == cycle.pk|stringformat:"s" %} selected{% endif %}>{{ cycle.code }}</option>{% endfor %}</select></div>
   <div><label class="ui-label" for="planning-year">{% translate "Year" %}</label><input class="ui-input" id="planning-year" name="year" type="number" min="1" max="9999" value="{{ selected_year }}"></div>
   <div><label class="ui-label" for="planning-status">{% translate "Status" %}</label><select class="ui-select" id="planning-status" name="state"><option value="">{% translate "All" %}</option>{% for key,label in state_choices %}<option value="{{ key }}"{% if selected_state == key %} selected{% endif %}>{{ label }}</option>{% endfor %}<option value="UNAPPROVED"{% if selected_state == 'UNAPPROVED' %} selected{% endif %}>{% translate "No version approved." %}</option></select></div>
-  {% if focus %}<input type="hidden" name="focus" value="{{ focus }}">{% endif %}<button class="ui-button ui-button-primary">{% translate "Apply Filters" %}</button>{% if request.GET %}<a class="ui-button ui-button-quiet" href="{{ clear_filters_url }}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if focus %}<input type="hidden" name="focus" value="{{ focus }}">{% endif %}<button class="ui-button ui-button-primary">{% translate "Apply Filters" %}</button>{% if request.GET %}<a class="ui-button ui-button-quiet" href="{% scope_link %}{{ clear_filters_url }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 <div class="grid grid-cols-12 gap-4">
 {% for plan in plans %}<section class="panel col-span-12 lg:col-span-6">
   <span class="service-type">{{ plan.get_kind_display }}</span>
-  <h2><a href="{{ plan.workspace_url }}">{{ plan.code }} — {{ plan.title }}</a></h2>
+  <h2><a href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.code }} — {{ plan.title }}</a></h2>
   <p>{{ plan.cycle.get_scope_display }} · {{ plan.cycle.code }}</p>
   {% if plan.display_revision %}<p>{{ plan.display_revision.start_date|date:"SHORT_DATE_FORMAT" }} — {{ plan.display_revision.end_date|date:"SHORT_DATE_FORMAT" }} · {{ plan.display_revision.get_state_display }}</p>{% else %}<p>{% translate "No version approved." %}</p>{% endif %}
   {% if plan.kind == 'CONSOLIDATED' %}<p>{% translate "Consolidated plan: strategy and tactics share this document and its period." %}</p>{% endif %}
-  {% for related in plan.related_plans %}<p><a href="{{ related.workspace_url }}">{{ related.get_kind_display }} · {{ related.code }}</a> · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}</p>{% endfor %}
-  <a class="ui-button ui-button-secondary" href="{{ plan.workspace_url }}">{% translate "Open Panel →" %}</a>
+  {% for related in plan.related_plans %}<p><a href="{% scope_link %}{{ related.workspace_url }}{% endscope_link %}">{{ related.get_kind_display }} · {{ related.code }}</a> · {% if related.current_revision %}{{ related.current_revision.get_state_display }}{% else %}{% translate "No version approved." %}{% endif %}</p>{% endfor %}
+  <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{% translate "Open Panel →" %}</a>
 </section>{% empty %}<div class="col-span-12">{% if has_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No planning cycle is available in its scope.") message=_("Adjust or clear the filters to see more results.") %}{% elif can_create %}{% url 'management:planning-cycle-create' as planning_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") message=_("Create the first cycle to continue.") action_url=planning_create_url action_label=_("New Cycle") %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No planning cycle yet.") %}{% endif %}</div>{% endfor %}
 </div>
 {% include "management/_pagination.html" %}

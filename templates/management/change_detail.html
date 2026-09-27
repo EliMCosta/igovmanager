@@ -11,12 +11,12 @@
     <p>{{ change.unit }} · {{ change.get_status_display }}</p>
   </div>
   <div class="flex gap-2 flex-wrap items-center">
-    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{{ change.glpi_url }}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
-    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:change-edit' change.pk %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
+    {% if change.glpi_url %}{% module_link change.glpi_url hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ change.glpi_url }}{% endscope_link %}" rel="noopener">{% translate "Open in GLPI" %}</a>{% endmodule_link %}{% endif %}
+    {% if workflow.can_edit %}{% module_link "management:change-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:change-edit' change.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if workflow.can_submit %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-primary">{% translate "Evaluate impact" %}</summary>
-        {% module_link "management:change-assess" hide %}<form method="post" action="{% url 'management:change-assess' change.pk %}" class="workflow-popover">
+        {% module_link "management:change-assess" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-assess' change.pk %}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           {% if change.operational_class != "STANDARD" %}<label class="ui-label">{% translate "Responsible for the decision" %}
             <select class="ui-select" name="reviewer" required>
@@ -79,7 +79,7 @@
     </form>
     <details class="workflow-action mt-4">
       <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
-      {% module_link "management:change-return" hide %}<form method="post" action="{% url 'management:change-return' change.pk %}" class="workflow-popover">
+      {% module_link "management:change-return" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-return' change.pk %}{% endscope_link %}" class="workflow-popover">
         {% csrf_token %}
         <label class="ui-label">{% translate "Reason for return" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label>
         <button class="ui-button ui-button-secondary">{% translate "Confirm Return" %}</button>
@@ -91,7 +91,7 @@
 {% if workflow.can_reassign %}
   <section class="panel mb-4">
     <h2>{% translate "Reassign decision" %}</h2>
-    {% module_link "management:change-reassign" hide %}<form method="post" action="{% url 'management:change-reassign' change.pk %}" class="grid grid-cols-12 gap-4 items-end">
+    {% module_link "management:change-reassign" hide %}<form method="post" action="{% scope_link %}{% url 'management:change-reassign' change.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-4 items-end">
       {% csrf_token %}
       <div class="col-span-12 lg:col-span-4"><label class="ui-label">{% translate "New Reviewer" %}<select class="ui-select" name="reviewer" required><option value="">{% translate "Select" %}</option>{% for reviewer in workflow.reviewer_choices %}<option value="{{ reviewer.pk }}">{{ reviewer.get_full_name|default:reviewer.username }}</option>{% endfor %}</select></label></div>
       <div class="col-span-12 lg:col-span-6"><label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="2" minlength="3" required></textarea></label></div>

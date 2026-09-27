@@ -7,7 +7,7 @@
   <div><span class="eyebrow text-primary">{{ publication.get_resource_type_display }}</span><h1>{{ publication.title }}</h1><p><span class="ui-badge ui-tone-{{ publication.state|status_class }}">{{ publication.get_state_display }}</span> {% translate "· last editor:" %} {{ publication.updated_by }}</p></div>
   <div class="flex gap-2 flex-wrap items-center">
     {% if publication.state == 'PUBLISHED' and current_snapshot.public_url %}
-      <a class="ui-button ui-button-secondary" href="{{ current_snapshot.public_url }}" target="_blank" rel="noopener">{% translate "View on portal" %}</a>
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ current_snapshot.public_url }}{% endscope_link %}" target="_blank" rel="noopener">{% translate "View on portal" %}</a>
     {% endif %}
     {% url 'management:publication-submit' publication.pk as submit_url %}
     {% url 'management:publication-return' publication.pk as return_url %}
@@ -16,7 +16,7 @@
     {% include "management/_workflow_controls.html" with workflow=workflow submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve and publish") csrf_token=csrf_token only %}
     {% if current_snapshot %}
       {% if 'publication.content.publish' in capabilities %}
-        {% module_link "management:publication-withdraw" hide %}<form method="post" action="{% url 'management:publication-withdraw' publication.pk %}" class="sensitive-action-form">{% csrf_token %}<input class="ui-input" name="reason" placeholder="{% translate "Justification of withdrawal" %}" aria-label="{% translate "Justification of withdrawal" %}" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this publication from the portal?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}
+        {% module_link "management:publication-withdraw" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-withdraw' publication.pk %}{% endscope_link %}" class="sensitive-action-form">{% csrf_token %}<input class="ui-input" name="reason" placeholder="{% translate "Justification of withdrawal" %}" aria-label="{% translate "Justification of withdrawal" %}" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this publication from the portal?" %}">{% translate "Remove" %}</button></form>{% endmodule_link %}
       {% endif %}
     {% endif %}
   </div>

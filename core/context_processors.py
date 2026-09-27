@@ -13,7 +13,7 @@ from .navigation import (
     sidebar_navigation,
 )
 from .permissions import CapabilityGrants, action_capability_candidates, is_configuration_capability
-from .unit_scope import management_unit_options, unit_scope_exempt
+from .unit_scope import analysis_context, management_unit_options, scope_url, unit_scope_exempt
 
 
 def navigation_context(request):
@@ -148,14 +148,20 @@ def navigation_context(request):
         "show_compliance_navigation": compliance_access and availability.enabled("compliance"),
         "management_sidebar": sidebar_sections,
         "management_pinned": sidebar_pinned,
-        "command_palette_entries": command_palette_destinations(
-            sidebar_sections,
-            show_settings=show_settings_navigation,
-            pinned=sidebar_pinned,
+        "command_palette_entries": _scope_palette(
+            request,
+            command_palette_destinations(
+                sidebar_sections,
+                show_settings=show_settings_navigation,
+                pinned=sidebar_pinned,
+            ),
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
+        "analysis": SimpleLazyObject(lambda: analysis_context(request, assignment_rows)),
         "management_unit_scope": {
-            "units": SimpleLazyObject(lambda: management_unit_options(assignment_rows, selected_unit)),
+            "units": SimpleLazyObject(
+                lambda: management_unit_options(assignment_rows, selected_unit, include_inactive=True)
+            ),
             "selected_id": str(selected_unit.pk) if selected_unit else "",
             "exempt": unit_scope_exempt(request, management_navigation),
         },
@@ -178,3 +184,10 @@ def localization_context(request):
         "available_languages": settings.LANGUAGES,
         "locale_preference": getattr(request, "locale_preference", ""),
     }
+
+
+def _scope_palette(request, entries):
+    for entry in entries:
+        if "url" in entry:
+            entry["url"] = scope_url(request, entry["url"])
+    return entries

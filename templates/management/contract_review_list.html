@@ -18,7 +18,7 @@
         <span>{% translate "The contractual review will be created in the context of the selected contract." %}</span>
         <div class="creation-menu-options">
           {% for contract in eligible_contracts %}
-            {% module_link "management:contract-review-create" %}<a href="{% url 'management:contract-review-create' contract.pk %}">
+            {% module_link "management:contract-review-create" %}<a href="{% scope_link %}{% url 'management:contract-review-create' contract.pk %}{% endscope_link %}">
               <strong>{{ contract.display_number }}</strong>
               <span>{{ contract.supplier.legal_name }} · {{ contract.unit.code }}</span>
             </a>{% endmodule_link %}
@@ -32,7 +32,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
   <input type="hidden" name="mine" value="0">
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -65,7 +65,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
@@ -75,7 +75,7 @@
       {% for item in page %}
         <tr>
           <td data-label="{% translate "Reference" %}">{{ item.reference_month|date:"m/Y" }}</td>
-          <td data-label="{% translate "Contract" %}">{% module_link "management:contract-detail" %}<a href="{% url 'management:contract-detail' item.contract_id %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="block text-sm text-muted">{{ item.contract.supplier.legal_name }}</span></td>
+          <td data-label="{% translate "Contract" %}">{% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' item.contract_id %}{% endscope_link %}">{{ item.contract.display_number }}</a>{% endmodule_link %}<span class="block text-sm text-muted">{{ item.contract.supplier.legal_name }}</span></td>
           <td data-label="{% translate "Unit" %}">{{ item.contract.unit.code }}</td>
           <td data-label="{% translate "Responsible" %}">{{ item.prepared_by.get_full_name|default:item.prepared_by.username }}{% if item.reviewer %}<span class="block text-sm text-muted">{% translate "== sync, corrected by elderman ==" %} {{ item.reviewer.get_full_name|default:item.reviewer.username }}</span>{% endif %}</td>
           <td data-label="{% translate "Accepted value" %}" class="ui-cell-numeric">{{ item.accepted_amount|money }}{% if item.calculated_deduction_amount %}<span class="block text-sm text-muted">{% translate "Deduction" %} {{ item.calculated_deduction_amount|money }}</span>{% endif %}</td>

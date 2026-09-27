@@ -14,7 +14,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
   <label class="sr-only" for="publication-source-search">{% translate "Search Fonts" %}</label>
   <div class="filter-search search-input-wrap">
     <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
@@ -38,7 +38,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-secondary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
@@ -55,9 +55,9 @@
           </td>
           <td data-label="{% translate "Action" %}" class="ui-cell-actions">
             {% if item.publication.state == 'REVIEW' %}
-              {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% url 'management:publication-detail' item.publication.pk %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
+              {% module_link "management:publication-detail" hide %}<a class="ui-button ui-button-small ui-button-secondary" title="{% translate "Open revision" %}" aria-label="{% blocktranslate with value0=item.title %}Open review: {{ value0 }}{% endblocktranslate %}" href="{% scope_link %}{% url 'management:publication-detail' item.publication.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</a>{% endmodule_link %}
             {% else %}
-              {% module_link "management:publication-prepare" hide %}<form method="post" action="{% url 'management:publication-prepare' item.resource_type item.resource_id %}">
+              {% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' item.resource_type item.resource_id %}{% endscope_link %}">
                 {% csrf_token %}
                 <button class="ui-button ui-button-small ui-button-primary" type="submit">{% if item.publication %}{% translate "Update draft" %}{% else %}{% translate "Ready" %}{% endif %}</button>
               </form>{% endmodule_link %}

@@ -13,7 +13,7 @@ from django.utils.translation import gettext, gettext_lazy
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
 from compliance.permissions import scoped_programs
 from core.models import CapabilityCode
-from core.permissions import CapabilityGrants, scope_queryset
+from core.permissions import CapabilityGrants, authorized_queryset
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.services import pdca
@@ -60,7 +60,7 @@ def limit_commitment_form(form, revision, user):
             program__in=scoped_programs(user)
         ).select_related("program", "release")
     if "continuity_plan" in form.fields:
-        form.fields["continuity_plan"].queryset = scope_queryset(m.ContinuityPlan.objects.all(), user)
+        form.fields["continuity_plan"].queryset = authorized_queryset(m.ContinuityPlan.objects.all(), user)
 
 
 class BaselinePlanningForm(forms.Form):

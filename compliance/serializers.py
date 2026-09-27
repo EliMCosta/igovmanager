@@ -376,10 +376,10 @@ class AssessmentSerializer(serializers.ModelSerializer):
     tests = TestExecutionSerializer(source="test_runs", many=True, read_only=True)
 
     def validate_risks(self, risks):
-        from core.permissions import scope_queryset
+        from core.permissions import authorized_queryset
         from governance.models import GovernanceRisk
 
-        visible = scope_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
+        visible = authorized_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
         from governance.services.institutional_risks import central_manager
 
         if self.instance.campaign.program.unit_id and not central_manager(self.context["request"].user):

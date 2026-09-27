@@ -77,7 +77,10 @@ def test_task_list_requires_authentication_and_marks_dedicated_menu_active(clien
 
     assert response.status_code == 200
     body = response.content.decode()
-    assert '<a class="active" aria-current="page" href="/manage/tasks/">' in body
+    assert (
+        '<a class="active" aria-current="page" href="/manage/tasks/?scope_unit=all&amp;scope_mode=subtree&amp;scope_content=local">'
+        in body
+    )
     assert "Tarefas" in body
 
     _select_unit(client, unit)
@@ -148,10 +151,12 @@ def test_task_list_limits_assignments_and_filters_by_domain_and_authorized_unit(
 
     _select_unit(client, unit)
     unit_response = client.get(reverse("management:task-list"))
-    assert [item.domain for item in unit_response.context["page"]] == ["estrategia"]
+    assert {item.domain for item in unit_response.context["page"]} == {"estrategia", "processos"}
+    local = client.get(reverse("management:task-list"), {"personal_unit": str(unit.pk)})
+    assert [item.domain for item in local.context["page"]] == ["estrategia"]
 
     assert client.get(reverse("management:task-list"), {"domain": "desconhecido"}).status_code == 200
-    assert _select_unit(client, forbidden_unit).status_code == 404
+    assert _select_unit(client, forbidden_unit).status_code == 400
 
 
 @pytest.mark.django_db
@@ -178,7 +183,8 @@ def test_task_list_orders_and_paginates_all_personal_items(client, unit, user_fa
     assert first_page.context["page"][0].title.startswith("TASK-00")
     body = first_page.content.decode()
     assert "domain=estrategia" in body
-    assert f"unit={unit.pk}" not in body
+    assert f"&amp;unit={unit.pk}" not in body
+    assert f"?unit={unit.pk}" not in body
     assert "page=2" in body
 
     second_page = client.get(reverse("management:task-list"), {**filters, "page": 2})

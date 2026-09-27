@@ -225,7 +225,7 @@ def import_service_measurement(record):
 
 @transaction.atomic
 def refer_to_change(*, actor, record, change):
-    from core.permissions import scope_queryset
+    from core.permissions import authorized_queryset
     from governance.models import ChangeAssessment
 
     record = OperationalRecord.objects.select_for_update().get(pk=record.pk)
@@ -238,7 +238,7 @@ def refer_to_change(*, actor, record, change):
     if (
         record.kind not in {"PROBLEM", "REQUEST"}
         or change.unit_id != record.unit_id
-        or not scope_queryset(ChangeAssessment.objects.all(), actor).filter(pk=change.pk).exists()
+        or not authorized_queryset(ChangeAssessment.objects.all(), actor).filter(pk=change.pk).exists()
     ):
         raise ValidationError(_("Refer a problem or request to a visible change in the same unit."))
     if record.change_id and record.change_id != change.pk:

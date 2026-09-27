@@ -29,6 +29,7 @@ from core.models import (
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
+    apply_active_unit_scope,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -948,9 +949,9 @@ def _scoped_governance_queryset(queryset, user):
     ):
         return queryset.none()
     if globally_scoped(user, GOVERNANCE_READ_CAPABILITIES):
-        return queryset
+        return apply_active_unit_scope(queryset, user)
     unit_ids = permitted_unit_ids(user, GOVERNANCE_READ_CAPABILITIES)
-    return queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
+    return apply_active_unit_scope(queryset.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids)), user)
 
 
 def _scoped_guiding_document_queryset(queryset, user):

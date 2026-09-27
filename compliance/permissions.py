@@ -12,7 +12,6 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
-from core.unit_scope import active_unit_scope
 
 COMPLIANCE_CAPABILITY = CapabilityCode.COMPLIANCE_VIEW
 COMPLIANCE_ASSURANCE_CAPABILITY = CapabilityCode.COMPLIANCE_ASSURANCE_READ
@@ -80,13 +79,17 @@ def scoped_programs(user, capability=COMPLIANCE_CAPABILITY) -> QuerySet:
     return apply_active_unit_scope(authorized, user)
 
 
+def authorized_programs(user, capability=COMPLIANCE_CAPABILITY):
+    from core.unit_scope import authorization_only
+
+    with authorization_only(user):
+        return scoped_programs(user, capability=capability)
+
+
 def can_view_program(user, program) -> bool:
     if not user.is_authenticated:
         return False
     capability = _read_capability(user)
-    scope = active_unit_scope(user)
-    if scope is not None and not scope.contains(program.unit_id):
-        return False
     if program.unit_id is None:
         return globally_scoped(user, capability=capability)
     return has_action_capability(user, capability, "read", unit_id=str(program.unit_id))
@@ -264,7 +267,7 @@ def scoped_findings(user) -> QuerySet:
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
-        authorized = queryset.filter(program__in=scoped_programs(user, capability=read_capability))
+        authorized = queryset.filter(program__in=authorized_programs(user, capability=read_capability))
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
@@ -278,7 +281,7 @@ def scoped_external_audit_engagements(user) -> QuerySet:
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
-        programs = scoped_programs(user, capability=read_capability)
+        programs = authorized_programs(user, capability=read_capability)
         authorized = queryset.filter(program__in=programs)
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
@@ -297,7 +300,7 @@ def scoped_external_audit_diligences(user) -> QuerySet:
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
-        programs = scoped_programs(user, capability=read_capability)
+        programs = authorized_programs(user, capability=read_capability)
         authorized = queryset.filter(engagement__program__in=programs)
     return apply_active_unit_scope(authorized, user, "engagement__program__unit_id")
 
@@ -316,11 +319,14 @@ def scoped_evidence(user) -> QuerySet:
     read_capability = _read_capability(user)
     if not has_action_capability(user, read_capability, "read"):
         return queryset.none()
-    programs = scoped_programs(user, capability=read_capability)
+    programs = authorized_programs(user, capability=read_capability)
+    from core.unit_scope import authorization_only
+
+    with authorization_only(user):
+        assessments = scoped_assessments(user)
+        findings = scoped_findings(user)
     visible = (
-        Q(program__in=programs)
-        | Q(assessment__in=scoped_assessments(user))
-        | Q(finding_action__finding__in=scoped_findings(user))
+        Q(program__in=programs) | Q(assessment__in=assessments) | Q(finding_action__finding__in=findings)
     )
     if not globally_scoped(user, capability=read_capability):
         unit_ids = permitted_unit_ids(user, capability=read_capability)

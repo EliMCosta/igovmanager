@@ -4,13 +4,13 @@
     <div class="module-navigation-desktop">
       <nav class="module-navigation-row" aria-label="{% blocktranslate with value0=navigation.label %}Navigation for {{ value0 }}{% endblocktranslate %}">
         {% for link in navigation.primary %}
-          <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+          <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>
         {% endfor %}
       </nav>
       {% if navigation.secondary %}
         <nav class="module-navigation-row module-navigation-secondary" aria-label="{% blocktranslate with value0=navigation.label %}Current section of {{ value0 }}{% endblocktranslate %}">
           {% for link in navigation.secondary %}
-            <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+            <a{% if link.active %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>
           {% endfor %}
         </nav>
       {% endif %}
@@ -20,12 +20,12 @@
       <summary>{{ navigation.label }}: {% for link in navigation.primary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}{% for link in navigation.secondary %}{% if link.mobile_current %}{{ link.label }}{% endif %}{% endfor %}</summary>
       <nav aria-label="{% blocktranslate with value0=navigation.label %}Navigation for {{ value0 }}{% endblocktranslate %}">
         {% for link in navigation.primary %}
-          <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+          <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>
         {% endfor %}
         {% if navigation.secondary %}
           <span class="module-navigation-mobile-heading">{% translate "In this section" %}</span>
           {% for link in navigation.secondary %}
-            <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{{ link.url }}">{{ link.label }}</a>
+            <a{% if link.mobile_current %} class="active" aria-current="page"{% endif %} href="{% scope_link %}{{ link.url }}{% endscope_link %}">{{ link.label }}</a>
           {% endfor %}
         {% endif %}
       </nav>

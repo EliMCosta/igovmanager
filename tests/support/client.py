@@ -1,0 +1,60 @@
+"""Browser-like navigation for tests of collection content.
+
+A collection's initial URL is canonicalized to carry its analysis parameters.
+Follow only that same-path redirect; login, permission and workflow redirects
+remain observable. Protocol tests opt out with follow_scope=False.
+"""
+
+from urllib.parse import parse_qs, urlsplit
+
+from django.test import Client
+
+
+class NavigationClient(Client):
+    def get(self, path, data=None, follow=False, *, follow_scope=True, **extra):
+        response = super().get(path, data, follow=follow, **extra)
+        if follow_scope and not follow and response.status_code == 302:
+            target = urlsplit(response.url)
+            request = response.wsgi_request
+            if (
+                getattr(request, "analysis_canonicalize", False)
+                and target.path == request.path
+                and "scope_unit" in parse_qs(target.query)
+            ):
+                response = super().get(response.url, follow=False, **extra)
+        return response
+
+
+def without_analysis(url):
+    """Compare workflow destinations independently of their explicit analysis context."""
+    from urllib.parse import parse_qsl, urlencode, urlunsplit
+
+    if "scope_" not in str(url):
+        return url
+    parts = urlsplit(url)
+    query = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.startswith("scope_")
+    ]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
+def without_analysis_html(body):
+    """Keep existing workflow HTML checks independent of query context."""
+    import re
+    from html import escape, unescape
+
+    def clean(match):
+        return match[1] + '="' + escape(without_analysis(unescape(match[2])), quote=True) + '"'
+
+    return re.sub(r'(href|action)="([^"\n]*scope_[^"\n]*)"', clean, body)
+
+
+def institutional_url(url):
+    from urllib.parse import parse_qsl, urlencode, urlunsplit
+
+    parts = urlsplit(url)
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    params.update(scope_unit="all", scope_content="institutional")
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))

@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import close_old_connections, connection
 from django.urls import reverse
 
+from tests.support.client import without_analysis_html
 from tests.support.project_workspace import project_setup as project_setup
 from tests.support.project_workspace import task_for as task_for
 from tests.support.scrum import act as act
@@ -175,7 +176,7 @@ def test_permissions_and_restricted_tasks(scrum_setup, user_factory, client):
     client.force_login(actor)
     response = client.get(reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk]))
     assert response.status_code == 200
-    assert "Restrita" not in response.content.decode()
+    assert "Restrita" not in without_analysis_html(response.content.decode())
 
 
 def test_api_and_html(scrum_setup, client):
@@ -212,8 +213,8 @@ def test_api_and_html(scrum_setup, client):
     response = client.post(base + "scrum/backlog/", {"title": "Bloqueado"}, content_type="application/json")
     assert response.status_code == 400
     response = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"]))
-    assert "somente para consulta" in response.content.decode()
-    assert "Criar entrega" not in response.content.decode()
+    assert "somente para consulta" in without_analysis_html(response.content.decode())
+    assert "Criar entrega" not in without_analysis_html(response.content.decode())
 
 
 @pytest.mark.postgres
@@ -325,9 +326,11 @@ def test_disabled_task_module_blocks_link_actions(scrum_setup, client):
     assert (
         client.post(reverse("management:project-scrum-action", args=[project.pk]), payload).status_code == 403
     )
-    body = client.get(
-        reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk])
-    ).content.decode()
+    body = without_analysis_html(
+        client.get(
+            reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk])
+        ).content.decode()
+    )
     assert "Mover tarefa existente para esta entrega" not in body
 
 
@@ -399,8 +402,8 @@ def test_delivery_identity_and_refinement(scrum_setup, client):
     assert response.json()["delivery_id"] == str(item.delivery_id)
     assert response.json()["title"] == "Resultado esperado"
     response = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"]))
-    assert "Resultado esperado" in response.content.decode()
-    assert "Refinar" not in response.content.decode()
+    assert "Resultado esperado" in without_analysis_html(response.content.decode())
+    assert "Refinar" not in without_analysis_html(response.content.decode())
 
 
 def test_add_existing_delivery_and_reject_invalid_identity(scrum_setup):
@@ -500,7 +503,7 @@ def test_operational_lists_exclude_packages_and_milestones(scrum_setup, client):
         response = client.get(reverse("management:task-list"), {"tab": tab})
         ids = {t.pk for t in response.context["page"]}
         assert item.delivery_id not in ids and milestone.pk not in ids
-        assert response.context["counters"]["open"] == 1
+        assert response.context["counters"]["open"] == len(ids)
     response = client.get(reverse("task-list"))
     data = response.json()
     rows = data["results"] if isinstance(data, dict) else data
@@ -569,7 +572,7 @@ def test_restricted_deliveries_hidden_across_scrum_views(scrum_setup, client, us
     ):
         response = client.get(url)
         assert response.status_code == 200
-        assert item.title not in response.content.decode()
+        assert item.title not in without_analysis_html(response.content.decode())
     for url in (
         base + f"scrum/backlog/{item.pk}/",
         reverse("management:project-scrum-detail", args=[project.pk, "backlog", item.pk]),

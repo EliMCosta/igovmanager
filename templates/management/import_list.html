@@ -10,8 +10,8 @@
     <p class="page-header-description">{% translate "Central mass imports, with validation prior to data application." %}</p>
   </div>
   <div class="page-header-actions">
-    {% if can_import_contracts %}{% module_link "management:import-upload" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:import-upload' %}">{% translate "Import contracts" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_import_scf %}{% module_link "management:scf-import-upload" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:scf-import-upload' %}">{% translate "Import SCF catalog" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_import_contracts %}{% module_link "management:import-upload" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:import-upload' %}{% endscope_link %}">{% translate "Import contracts" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_import_scf %}{% module_link "management:scf-import-upload" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:scf-import-upload' %}{% endscope_link %}">{% translate "Import SCF catalog" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -24,7 +24,7 @@
       {% for item in page %}
         <tr>
           <td>{{ item.type }}</td>
-          <td>{% module_link item.detail_url %}<a href="{{ item.detail_url }}">{{ item.original_name }}</a>{% endmodule_link %}</td>
+          <td>{% module_link item.detail_url %}<a href="{% scope_link %}{{ item.detail_url }}{% endscope_link %}">{{ item.original_name }}</a>{% endmodule_link %}</td>
           <td><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.status_label }}</span></td>
           <td>{{ item.summary }}</td>
           <td>{{ item.uploaded_by }}</td>

@@ -5,12 +5,12 @@
   {% endif %}
   <div class="workflow-controls-actions">
     {% if workflow.can_edit and edit_url %}
-      {% module_link edit_url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{{ edit_url }}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
+      {% module_link edit_url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ edit_url }}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
     {% endif %}
     {% if workflow.can_submit and submit_url %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-small ui-button-primary">{% translate "Send for review" %}</summary>
-        <form method="post" action="{{ submit_url }}" class="workflow-popover">
+        <form method="post" action="{% scope_link %}{{ submit_url }}{% endscope_link %}" class="workflow-popover">
           {% csrf_token %}
           {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
           <label class="ui-label">{% translate "Responsible reviewer" %}
@@ -27,7 +27,7 @@
     {% endif %}
     {% if workflow.can_decide and approve_url %}
       {% if workflow.can_approve != False %}
-      <form method="post" action="{{ approve_url }}">
+      <form method="post" action="{% scope_link %}{{ approve_url }}{% endscope_link %}">
         {% csrf_token %}
         {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
         <button class="ui-button ui-button-small ui-button-primary" data-confirm="{% translate "Do you confirm the approval of this item?" %}">{{ approve_label|default:_("Approve") }}</button>
@@ -36,7 +36,7 @@
       {% if return_url %}
         <details class="workflow-action">
           <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Return" %}</summary>
-          <form method="post" action="{{ return_url }}" class="workflow-popover">
+          <form method="post" action="{% scope_link %}{{ return_url }}{% endscope_link %}" class="workflow-popover">
             {% csrf_token %}
             {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
             <label class="ui-label">{% translate "Reason for return" %}
@@ -50,7 +50,7 @@
     {% if workflow.can_reassign and reassign_url %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-small ui-button-secondary">{% translate "Reassign" %}</summary>
-          <form method="post" action="{{ reassign_url }}" class="workflow-popover">
+          <form method="post" action="{% scope_link %}{{ reassign_url }}{% endscope_link %}" class="workflow-popover">
             {% csrf_token %}
             {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
           <label class="ui-label">{% translate "New Reviewer" %}

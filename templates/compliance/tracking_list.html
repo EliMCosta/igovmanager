@@ -15,12 +15,12 @@
 <section class="panel mb-4">
   <div class="flex flex-wrap justify-between gap-2 items-center">
     <p class="mb-0"><strong>{{ total }}</strong> {% blocktranslate count count=total %}record found{% plural %}records found{% endblocktranslate %}</p>
-    {% if applied_filters %}{% module_link "compliance:tracking-list" %}<a href="{% url 'compliance:tracking-list' %}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
+    {% if applied_filters %}{% module_link "compliance:tracking-list" %}<a href="{% scope_link %}{% url 'compliance:tracking-list' %}{% endscope_link %}">{% translate "Clear Filter" %}</a>{% endmodule_link %}{% endif %}
   </div>
   {% if applied_filters %}<div class="filter-summary mt-4" role="status"><strong>{% translate "Filter applied:" %}</strong> {{ applied_filters|join:" · " }}</div>{% endif %}
 </section>
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and diligence" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter findings and diligence" %}">{% scope_fields %}
   <div class="filter-search"><label class="sr-only" for="tracking-q">{% translate "Search" %}</label><input class="ui-input" id="tracking-q" name="q" type="search" value="{{ query }}" placeholder="{% translate "Reference, title or program" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -32,7 +32,7 @@
     </div>
   </details>
   <button class="ui-button ui-button-primary" type="submit" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button>
-  {% if request.GET %}<a class="filter-clear" href="{{ request.path }}">{% translate "Clear Filters" %}</a>{% endif %}
+  {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear Filters" %}</a>{% endif %}
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
@@ -42,8 +42,8 @@
       {% for row in page %}
         <tr>
           <td data-label="{% translate "Type" %}"><span class="ui-badge ui-tone-secondary">{{ row.type }}</span></td>
-          <td data-label="{% translate "Registration" %}">{% module_link row.url %}<a href="{{ row.url }}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}</td>
-          <td data-label="{% translate "Program" %}">{% module_link "compliance:program-detail" %}<a href="{% url 'compliance:program-detail' row.program.pk %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Registration" %}">{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"><strong>{{ row.reference }}</strong><br>{{ row.title }}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Program" %}">{% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code }}</a>{% endmodule_link %}</td>
           <td data-label="{% translate "Owner" %}">{{ row.owner|default:"—" }}</td>
           <td data-label="{% translate "Time limit for reply" %}" class="ui-cell-numeric">{% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}</td>
           <td data-label="{% translate "Time limits" %}" class="ui-cell-numeric">{% if row.remediation_due_date %}<span{% if row.remediation_overdue %} class="text-danger"{% endif %}>{{ row.remediation_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}</td>

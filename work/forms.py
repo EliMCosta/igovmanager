@@ -5,7 +5,12 @@ from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit
-from core.permissions import action_capability_candidates, globally_scoped, permitted_unit_ids, scope_queryset
+from core.permissions import (
+    action_capability_candidates,
+    authorized_queryset,
+    globally_scoped,
+    permitted_unit_ids,
+)
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
 from .models import Project, ProjectMember, Task, TaskPoolPolicy
@@ -154,6 +159,10 @@ class ProjectForm(StyledModelForm):
                 self.fields["unit"].queryset = self.fields["unit"].queryset.filter(
                     pk__in=permitted_unit_ids(actor, action_capabilities)
                 )
+        from core.unit_scope import suggest_analysis_unit
+
+        if actor:
+            suggest_analysis_unit(self, actor)
         from .permissions import eligible_users
 
         editing = not self.instance._state.adding
@@ -164,7 +173,7 @@ class ProjectForm(StyledModelForm):
         self.fields["manager"].widget.attrs["data-searchable"] = "true"
         for name in ("products", "services"):
             self.fields[name].queryset = (
-                scope_queryset(self.fields[name].queryset, actor).select_related("owner")
+                authorized_queryset(self.fields[name].queryset, actor).select_related("owner")
                 if actor
                 else self.fields[name].queryset.none()
             )

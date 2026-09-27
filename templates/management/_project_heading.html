@@ -8,12 +8,12 @@
       <span class="ui-badge ui-tone-{% if project.status == 'ACTIVE' %}primary{% elif project.status == 'COMPLETED' %}success{% elif project.status == 'PAUSED' %}warning{% elif project.status == 'CANCELLED' %}danger{% else %}secondary{% endif %}">{{ project.get_status_display }}</span>
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ project.manager.get_full_name|default:project.manager.username|initials }}</span>{{ project.manager.get_full_name|default:project.manager.username }}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ project.planned_start|date:"SHORT_DATE_FORMAT" }} – {{ project.planned_end|date:"SHORT_DATE_FORMAT" }}</span>
-      <span class="ui-chip">{{ project.unit.code|default:_("Organizational") }}</span>
+      <span class="ui-chip">{% record_coverage project %}</span>
       {% if project.institutional_objective %}<span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#target"></use></svg>{{ project.institutional_objective.code }}</span>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">
     {% can_view_ppm request.user project as show_ppm_link %}
-    {% if show_ppm_link %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:ppm-detail' 'project' project.pk %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}{% endif %}
+    {% if show_ppm_link %}{% module_link "management:ppm-dashboard" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:ppm-detail' 'project' project.pk %}{% endscope_link %}">{% translate "Executive summary and relations" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>

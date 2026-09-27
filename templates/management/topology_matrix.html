@@ -4,11 +4,11 @@
 {% block content %}
 <div class="content-heading">
   <div><span class="eyebrow text-primary">{% translate "Topology" %}</span><h1>{% translate "Consumer × dependency matrix" %}</h1><p>{% translate "Transitive tracing between processes, business services, CIs and contracts within its scope." %}</p></div>
-  {% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:topology' %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
+  {% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Return to graph" %}" aria-label="{% translate "Return to graph" %}">{% include "_action_icon.html" with name="back" label=_("Return to graph") %}</a>{% endmodule_link %}
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">
+<form method="get" class="filter-toolbar mb-4" aria-label="{% translate "Filter List" %}">{% scope_fields %}
   <div class="filter-search"><label class="sr-only" for="consumer-filter">{% translate "Consumer" %}</label><input class="ui-input" id="consumer-filter" name="consumer" value="{{ consumer_query }}" placeholder="{% translate "Procedure or service" %}"></div>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
@@ -19,7 +19,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% url 'management:topology-matrix' %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}{% endif %}
+  <button class="ui-button ui-button-secondary" title="{% translate "Filter" %}" aria-label="{% translate "Filter" %}">{% include "_action_icon.html" with name="search" label=_("Filter") %}</button><button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% translate "Export CSV" %}</button>{% if consumer_query or dependency_query or dependency_kind %}{% module_link "management:topology-matrix" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-matrix' %}{% endscope_link %}" title="{% translate "Clear" %}" aria-label="{% translate "Clear" %}">{% include "_action_icon.html" with name="clear" label=_("Clear") %}</a>{% endmodule_link %}{% endif %}
 </form>
 {% if matrix.truncated %}<div class="ui-alert ui-alert-info">{% translate "The view was limited to the first 50 processes, services and dependencies. The CSV exports all the relationships that correspond to the filters." %}</div>{% endif %}
 {% if matrix.services or matrix.processes %}{% if matrix.dependencies %}
