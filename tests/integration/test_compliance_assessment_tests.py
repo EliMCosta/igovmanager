@@ -593,6 +593,10 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     assert assessment.state == AssessmentState.SUBMITTED
 
     client.force_login(manager)
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    assert f'action="{url}"'.encode() in response.content or url.encode() in response.content
+
     response = client.post(url, {"reason": ""})
     assert response.status_code == 302
     assessment.refresh_from_db()
@@ -604,3 +608,7 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.RETURNED
     assert assessment.review_notes == "Preciso ajustar a evidência anexada"
+
+    response = client.get(detail_url)
+    assert response.status_code == 200
+    assert url.encode() not in response.content  # no longer SUBMITTED: button is gone
