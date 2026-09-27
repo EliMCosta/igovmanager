@@ -44,6 +44,7 @@ from work.services import (
     emit_deadline_alerts,
     remove_attachment,
     remove_project_member,
+    return_task_to_pool,
     transition_project,
     transition_task,
     update_project,
@@ -575,6 +576,28 @@ def test_deadline_alerts_are_deduplicated_per_due_date(unit, user_factory):
 
 
 @pytest.mark.django_db
+def test_deadline_field_alerts_and_overdue_escalates_to_managers(unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    worker = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(manager, unit=unit)
+    grant_work_management(worker, unit=unit)
+    today = timezone.localdate()
+    create_task(
+        actor=manager,
+        title="Tarefa com prazo final",
+        unit=unit,
+        assignee=worker,
+        due_date=today + timedelta(days=30),
+        deadline=today - timedelta(days=1),
+    )
+
+    assert emit_deadline_alerts(today=today) == {"sent": 2}
+    assert Notification.objects.filter(recipient=worker, title="Tarefa em atraso").exists()
+    assert Notification.objects.filter(recipient=manager, title="Tarefa em atraso").exists()
+    assert emit_deadline_alerts(today=today) == {"sent": 0}
+
+
+@pytest.mark.django_db
 def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
     admin = user_factory(role=Role.ADMIN)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
@@ -611,6 +634,40 @@ def test_blocking_notifies_each_follower_and_manager(unit, user_factory):
 
     assert Notification.objects.filter(recipient=manager, title="Tarefa bloqueada").count() == 1
     assert Notification.objects.filter(recipient=follower, title="Tarefa bloqueada").count() == 1
+
+
+@pytest.mark.django_db
+def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    worker = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    grant_work_management(manager, unit=unit)
+    grant_work_management(worker, unit=unit)
+    follower = user_factory(role=Role.VIEWER, unit=unit)
+    role = worker.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
+
+    task = create_task(actor=manager, unit=unit, title="Tarefa avulsa com desfechos", assignee=worker)
+    assert TaskFollower.objects.filter(task=task, user=manager).exists()
+    self_assigned = create_task(actor=worker, unit=unit, title="Tarefa própria", assignee=worker)
+    assert not TaskFollower.objects.filter(task=self_assigned, user=worker).exists()
+    TaskFollower.objects.create(task=task, user=follower)
+
+    transition_task(actor=worker, task=task, action="start")
+    transition_task(actor=worker, task=task, action="done")
+    assert Notification.objects.filter(recipient=follower, title="Tarefa concluída").count() == 1
+    assert not Notification.objects.filter(recipient=worker, title="Tarefa concluída").exists()
+
+    transition_task(actor=manager, task=task, action="reopen", justification="Retrabalho necessário")
+    assert Notification.objects.filter(recipient=follower, title="Tarefa reaberta").count() == 1
+
+    transition_task(actor=worker, task=task, action="cancel", justification="Sem necessidade")
+    assert Notification.objects.filter(recipient=follower, title="Tarefa cancelada").count() == 1
+
+    pool_task = create_task(actor=manager, unit=unit, title="Tarefa do pool", required_role=role)
+    configure_pool_policy(actor=manager, unit=unit, required_role=role, self_claim_enabled=True)
+    claim_task(actor=worker, task=pool_task)
+    TaskFollower.objects.create(task=pool_task, user=follower)
+    return_task_to_pool(actor=worker, task=pool_task, justification="Sem disponibilidade.")
+    assert Notification.objects.filter(recipient=follower, title="Tarefa devolvida à fila").count() == 1
 
 
 @pytest.mark.django_db

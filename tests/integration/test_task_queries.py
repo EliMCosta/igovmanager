@@ -42,6 +42,36 @@ def test_task_priority_order_in_queryset_page_and_api(client, user_factory):
 
 
 @pytest.mark.django_db
+def test_task_list_sort_by_priority_follows_severity_rank(client, user_factory):
+    user = user_factory()
+    today = timezone.localdate()
+    Task.objects.bulk_create(
+        [
+            Task(title=priority, assignee=user, priority=priority, due_date=today)
+            for priority in WorkPriority.values
+        ]
+    )
+    client.force_login(user)
+    expected = [WorkPriority.URGENT, WorkPriority.HIGH, WorkPriority.NORMAL, WorkPriority.LOW]
+    ascending = client.get(reverse("management:task-list"), {"sort": "priority"})
+    assert [task.priority for task in ascending.context["page"]] == expected
+    descending = client.get(reverse("management:task-list"), {"sort": "-priority"})
+    assert [task.priority for task in descending.context["page"]] == list(reversed(expected))
+
+
+@pytest.mark.django_db
+def test_task_list_sort_by_status_follows_lifecycle_rank(client, user_factory):
+    user = user_factory()
+    lifecycle = [TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.WAITING, TaskStatus.BLOCKED]
+    Task.objects.bulk_create(
+        [Task(title=status, assignee=user, status=status) for status in reversed(lifecycle)]
+    )
+    client.force_login(user)
+    response = client.get(reverse("management:task-list"), {"sort": "status"})
+    assert [task.status for task in response.context["page"]] == lifecycle
+
+
+@pytest.mark.django_db
 def test_task_list_sort_orders_by_due_date_and_ignores_unknown_keys(client, user_factory):
     user = user_factory()
     today = timezone.localdate()
@@ -66,6 +96,25 @@ def test_task_list_sort_orders_by_due_date_and_ignores_unknown_keys(client, user
     default_order = [task.pk for task in client.get(reverse("management:task-list")).context["page"]]
     unknown_key = client.get(reverse("management:task-list"), {"sort": "not-a-field"})
     assert [task.pk for task in unknown_key.context["page"]] == default_order
+
+
+@pytest.mark.django_db
+def test_task_list_deadline_filter_is_independent_from_due_date(client, user_factory):
+    user = user_factory()
+    today = timezone.localdate()
+    overdue = Task.objects.create(title="Overdue deadline", assignee=user, deadline=today - timedelta(days=1))
+    soon = Task.objects.create(title="Deadline soon", assignee=user, deadline=today + timedelta(days=3))
+    Task.objects.create(title="No deadline", assignee=user, due_date=today)
+    client.force_login(user)
+
+    overdue_page = client.get(reverse("management:task-list"), {"deadline": "overdue"})
+    assert [task.pk for task in overdue_page.context["page"]] == [overdue.pk]
+
+    soon_page = client.get(reverse("management:task-list"), {"deadline": "soon"})
+    assert [task.pk for task in soon_page.context["page"]] == [soon.pk]
+
+    html = soon_page.content.decode()
+    assert "Prazo:" in html
 
 
 @pytest.mark.django_db

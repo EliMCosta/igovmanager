@@ -492,7 +492,7 @@ class ProjectCost(TimeStampedUUIDModel):
         gettext_lazy("Estimated"), max_digits=22, decimal_places=4, validators=[MinValueValidator(0)]
     )
     actual = MoneyField(
-        gettext_lazy("Directed"),
+        gettext_lazy("Actual"),
         max_digits=22,
         decimal_places=4,
         default=0,

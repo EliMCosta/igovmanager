@@ -32,6 +32,8 @@ from .project_serializers import SchedulePreviewResponseSerializer, TaskTransiti
 from .serializers import (
     AssignmentInputSerializer,
     ChecklistInputSerializer,
+    ChecklistMoveInputSerializer,
+    ChecklistNotApplicableInputSerializer,
     CommentInputSerializer,
     FollowInputSerializer,
     ProjectListSerializer,
@@ -53,10 +55,14 @@ from .services import (
     configure_pool_policy,
     create_project,
     create_task,
+    edit_checklist_item,
     follow_task,
+    move_checklist_item,
     remove_attachment,
+    remove_checklist_item,
     remove_project_member,
     return_task_to_pool,
+    set_checklist_item_not_applicable,
     toggle_checklist_item,
     transition_project,
     transition_task,
@@ -384,6 +390,62 @@ class TaskViewSet(viewsets.ModelViewSet):
             return Response(status=status.HTTP_404_NOT_FOUND)
         item = _run(toggle_checklist_item, actor=request.user, item=item)
         return Response({"id": item.pk, "completed": item.completed})
+
+    @action(
+        detail=True,
+        methods=["patch", "delete"],
+        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)",
+    )
+    def checklist_item(self, request, pk=None, item_pk=None):
+        task = self.get_object()
+        item = TaskChecklistItem.objects.filter(pk=item_pk, task=task).first()
+        if item is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        if request.method == "DELETE":
+            _run(remove_checklist_item, actor=request.user, item=item)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        payload = ChecklistInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        item = _run(edit_checklist_item, actor=request.user, item=item, title=payload.validated_data["title"])
+        return Response({"id": item.pk, "title": item.title})
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/move",
+    )
+    def checklist_move(self, request, pk=None, item_pk=None):
+        task = self.get_object()
+        item = TaskChecklistItem.objects.filter(pk=item_pk, task=task).first()
+        if item is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        payload = ChecklistMoveInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        item = _run(
+            move_checklist_item, actor=request.user, item=item, direction=payload.validated_data["direction"]
+        )
+        return Response({"id": item.pk, "position": item.position})
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/not-applicable",
+    )
+    def checklist_not_applicable(self, request, pk=None, item_pk=None):
+        task = self.get_object()
+        item = TaskChecklistItem.objects.filter(pk=item_pk, task=task).first()
+        if item is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        payload = ChecklistNotApplicableInputSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        item = _run(
+            set_checklist_item_not_applicable,
+            actor=request.user,
+            item=item,
+            not_applicable=payload.validated_data["not_applicable"],
+            reason=payload.validated_data.get("reason", ""),
+        )
+        return Response({"id": item.pk, "not_applicable": item.not_applicable})
 
     @extend_schema(request={"multipart/form-data": {"type": "object"}})
     @action(detail=True, methods=["post"], url_path="attachments")

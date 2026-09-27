@@ -257,6 +257,21 @@ def test_switch_resets_only_defaults_and_validates_existing_tasks(project_setup)
     assert project.activities.filter(metadata__after__gantt_enabled="True").exists()
 
 
+def test_switch_from_scrum_to_traditional_creates_missing_delivery(project_setup):
+    actor, _ = project_setup
+    project = new_project(project_setup, "SCRUM")
+    assert not project.tasks.filter(structure_type="PACKAGE", parent__isnull=True).exists()
+    project = update_project(
+        actor=actor, project=project, approach="TRADITIONAL", manager_role="PROJECT_MANAGER"
+    )
+    assert project.tasks.filter(structure_type="PACKAGE", parent__isnull=True).count() == 1
+    delivery = project.tasks.get(structure_type="PACKAGE", parent__isnull=True)
+    child = create_task(
+        actor=actor, project=project, title="Primeiro pacote", parent=delivery, assignee=actor
+    )
+    assert child.parent_id == delivery.pk
+
+
 def test_traditional_and_nonproject_assignment_still_required(project_setup):
     actor, project = project_setup
     for scope in (project, None):

@@ -86,6 +86,39 @@ class TaskKind(models.TextChoices):
 TERMINAL_TASK_STATUSES = {TaskStatus.DONE, TaskStatus.CANCELLED}
 TERMINAL_PROJECT_STATUSES = {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}
 
+# Workflow lifecycle order, not the alphabetical order of TaskStatus.values.
+_STATUS_RANK_ORDER = (
+    TaskStatus.TODO,
+    TaskStatus.IN_PROGRESS,
+    TaskStatus.WAITING,
+    TaskStatus.BLOCKED,
+    TaskStatus.DONE,
+    TaskStatus.CANCELLED,
+)
+
+
+def priority_rank():
+    """URGENT..LOW as an ascending integer, for ordering/sorting by priority."""
+    return models.Case(
+        models.When(priority=WorkPriority.URGENT, then=models.Value(0)),
+        models.When(priority=WorkPriority.HIGH, then=models.Value(1)),
+        models.When(priority=WorkPriority.NORMAL, then=models.Value(2)),
+        models.When(priority=WorkPriority.LOW, then=models.Value(3)),
+        output_field=models.IntegerField(),
+    )
+
+
+def status_rank():
+    """Task status as an ascending integer in workflow lifecycle order."""
+    return models.Case(
+        *(
+            models.When(status=status, then=models.Value(rank))
+            for rank, status in enumerate(_STATUS_RANK_ORDER)
+        ),
+        output_field=models.IntegerField(),
+    )
+
+
 # Allowed status transitions for Project/Program/ManagementPortfolio records. COMPLETED -> ACTIVE is
 # a justified reopen (requires justification, audited as any other transition) rather than a normal
 # forward move.
@@ -107,6 +140,27 @@ def _scope_assignments(user, unit_id):
 
 def _user_acts_in_scope(user, unit_id) -> bool:
     return bool(user and user.is_active and _scope_assignments(user, unit_id).exists())
+
+
+def _create_main_delivery(project: Project) -> None:
+    """Create the top-level delivery a traditional project needs, whether new or just switched from Scrum."""
+    Task.objects.create(
+        project=project,
+        unit=project.unit,
+        title=gettext_lazy("Main delivery"),
+        structure_type="PACKAGE",
+        assignee=project.manager,
+        created_by=project.created_by,
+        updated_by=project.updated_by,
+        status="DONE"
+        if project.status == "COMPLETED"
+        else "CANCELLED"
+        if project.status == "CANCELLED"
+        else "TODO",
+        closed_at=project.completed_at or timezone.now()
+        if project.status in TERMINAL_PROJECT_STATUSES
+        else None,
+    )
 
 
 class Project(TimeStampedUUIDModel):
@@ -345,25 +399,20 @@ class Project(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         creating = self._state.adding
         self.code = self.code.strip().upper()
+        previous_approach = (
+            None
+            if creating
+            else type(self).objects.filter(pk=self.pk).values_list("approach", flat=True).first()
+        )
         super().save(*args, **kwargs)
-        if creating and not self.is_agile:
-            Task.objects.create(
-                project=self,
-                unit=self.unit,
-                title=gettext_lazy("Main delivery"),
-                structure_type="PACKAGE",
-                assignee=self.manager,
-                created_by=self.created_by,
-                updated_by=self.updated_by,
-                status="DONE"
-                if self.status == "COMPLETED"
-                else "CANCELLED"
-                if self.status == "CANCELLED"
-                else "TODO",
-                closed_at=self.completed_at or timezone.now()
-                if self.status in TERMINAL_PROJECT_STATUSES
-                else None,
+        if not self.is_agile and (
+            creating
+            or (
+                previous_approach == ProjectApproach.SCRUM
+                and not self.tasks.filter(structure_type="PACKAGE", parent__isnull=True).exists()
             )
+        ):
+            _create_main_delivery(self)
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("Projects cannot be deleted; end the life cycle."))
@@ -547,7 +596,7 @@ class Task(TimeStampedUUIDModel):
     )
     deadline = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Deadline"))
     start_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Scheduled start"))
-    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Scheduled finish"))
+    due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Due date"))
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -646,13 +695,7 @@ class Task(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Tasks")
         ordering = [
             "status",
-            models.Case(
-                models.When(priority=WorkPriority.URGENT, then=models.Value(0)),
-                models.When(priority=WorkPriority.HIGH, then=models.Value(1)),
-                models.When(priority=WorkPriority.NORMAL, then=models.Value(2)),
-                models.When(priority=WorkPriority.LOW, then=models.Value(3)),
-                output_field=models.IntegerField(),
-            ),
+            priority_rank(),
             "due_date",
             "title",
             "pk",
@@ -904,6 +947,7 @@ class TaskChecklistItem(TimeStampedUUIDModel):
         related_name="completed_task_checklist_items",
         verbose_name=gettext_lazy("Completed by"),
     )
+    not_applicable_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Not applicable reason"))
 
     class Meta:
         verbose_name = gettext_lazy("Task checklist item")
@@ -915,6 +959,10 @@ class TaskChecklistItem(TimeStampedUUIDModel):
     def completed(self) -> bool:
         return self.completed_at is not None
 
+    @property
+    def not_applicable(self) -> bool:
+        return bool(self.not_applicable_reason)
+
     def clean(self) -> None:
         if self.task_id and self.task.is_terminal:
             raise ValidationError(gettext("The checklist of a closed task is unchangeable."))
@@ -922,6 +970,8 @@ class TaskChecklistItem(TimeStampedUUIDModel):
             raise ValidationError(
                 gettext("Conclusion and author of the checklist should be registered together.")
             )
+        if self.not_applicable_reason and self.completed_at:
+            raise ValidationError(gettext("An item marked not applicable cannot also be completed."))
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()

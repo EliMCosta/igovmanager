@@ -29,6 +29,7 @@ from core.unit_scope import available_management_units
 from .forms import (
     AttachmentForm,
     ChecklistItemForm,
+    ChecklistNotApplicableForm,
     CommentForm,
     ProjectForm,
     ProjectMemberForm,
@@ -50,6 +51,8 @@ from .models import (
     TaskPoolPolicy,
     TaskStatus,
     WorkPriority,
+    priority_rank,
+    status_rank,
 )
 from .permissions import (
     can_claim_task,
@@ -82,10 +85,14 @@ from .services import (
     configure_pool_policy,
     create_project,
     create_task,
+    edit_checklist_item,
     follow_task,
+    move_checklist_item,
     remove_attachment,
+    remove_checklist_item,
     remove_project_member,
     return_task_to_pool,
+    set_checklist_item_not_applicable,
     toggle_checklist_item,
     transition_project,
     transition_task,
@@ -99,7 +106,7 @@ def _page(request: HttpRequest, records, *, per_page: int = 30):
     return Paginator(records, per_page).get_page(request.GET.get("page"))
 
 
-TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority", "status": "status"}
+TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority_rank", "status": "status_rank"}
 
 
 def _validation_text(exc: ValidationError) -> str:
@@ -551,6 +558,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
     domain = request.GET.get("domain", "").strip()
     kind = request.GET.get("kind", "").strip()
     due = request.GET.get("due", "").strip()
+    deadline_filter = request.GET.get("deadline", "").strip()
     assignee = request.GET.get("assignee", "").strip()
     selected_assignee = (
         get_user_model().objects.filter(pk=assignee).first()
@@ -597,6 +605,14 @@ def task_list(request: HttpRequest) -> HttpResponse:
         )
     elif due != "":
         due = ""
+    if deadline_filter == "overdue":
+        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(deadline__lt=today)
+    elif deadline_filter == "soon":
+        tasks = tasks.exclude(status__in=TERMINAL_TASK_STATUSES).filter(
+            deadline__range=(today, today + timedelta(days=7))
+        )
+    elif deadline_filter != "":
+        deadline_filter = ""
 
     access = {"claimable_only": tab == "pools", "managed_only": tab == "managed"}
     tasks = task_queryset_for_user(request.user, tasks, **access)
@@ -617,7 +633,9 @@ def task_list(request: HttpRequest) -> HttpResponse:
             raise BadRequest(gettext("Invalid analysis scope.")) from exc
         tasks = apply_analysis_scope(tasks, personal_scope)
         accessible = apply_analysis_scope(accessible, personal_scope)
-    tasks = apply_sort(tasks, request, TASK_SORT_FIELDS)
+    tasks = apply_sort(
+        tasks.annotate(priority_rank=priority_rank(), status_rank=status_rank()), request, TASK_SORT_FIELDS
+    )
     accessible = accessible.distinct()
     open_tasks = accessible.exclude(status__in=TERMINAL_TASK_STATUSES)
     context = {
@@ -632,6 +650,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_domain": domain,
         "selected_kind": kind,
         "selected_due": due,
+        "selected_deadline": deadline_filter,
         "selected_assignee": selected_assignee,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
@@ -1040,6 +1059,77 @@ def task_checklist_toggle(request: HttpRequest, pk, item_pk) -> HttpResponse:
         toggle_checklist_item(actor=request.user, item=item)
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_edit(request: HttpRequest, pk, item_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    item = get_object_or_404(TaskChecklistItem, pk=item_pk, task=task)
+    form = ChecklistItemForm(request.POST)
+    if form.is_valid():
+        try:
+            edit_checklist_item(actor=request.user, item=item, title=form.cleaned_data["title"])
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, gettext("Item updated."))
+    else:
+        messages.error(request, gettext("Enter a valid title for the item."))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_remove(request: HttpRequest, pk, item_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    item = get_object_or_404(TaskChecklistItem, pk=item_pk, task=task)
+    try:
+        remove_checklist_item(actor=request.user, item=item)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    else:
+        messages.success(request, gettext("Item removed."))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_move(request: HttpRequest, pk, item_pk, direction) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    item = get_object_or_404(TaskChecklistItem, pk=item_pk, task=task)
+    try:
+        move_checklist_item(actor=request.user, item=item, direction=direction)
+    except ValidationError as exc:
+        messages.error(request, _validation_text(exc))
+    return redirect("management:task-detail", pk=task.pk)
+
+
+@login_required
+@require_POST
+def task_checklist_not_applicable(request: HttpRequest, pk, item_pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    item = get_object_or_404(TaskChecklistItem, pk=item_pk, task=task)
+    if request.POST.get("restore") == "1":
+        try:
+            set_checklist_item_not_applicable(actor=request.user, item=item, not_applicable=False)
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        return redirect("management:task-detail", pk=task.pk)
+    form = ChecklistNotApplicableForm(request.POST)
+    if form.is_valid():
+        try:
+            set_checklist_item_not_applicable(
+                actor=request.user,
+                item=item,
+                not_applicable=True,
+                reason=form.cleaned_data["reason"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+    else:
+        messages.error(request, gettext("Inform why the item does not apply."))
     return redirect("management:task-detail", pk=task.pk)
 
 

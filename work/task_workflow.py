@@ -165,9 +165,9 @@ def evaluate_project_transition(
     if target == "DONE":
         checklist = getattr(task, "_prefetched_objects_cache", {}).get("checklist") if _checks else None
         incomplete = (
-            any(item.completed_at is None for item in checklist)
+            any(item.completed_at is None and not item.not_applicable_reason for item in checklist)
             if checklist is not None
-            else task.checklist.filter(completed_at__isnull=True).exists()
+            else task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists()
         )
         if incomplete:
             restriction("require_checklist", gettext("Complete all items in the checklist."))

@@ -731,6 +731,8 @@ def create_task(
     task.full_clean()
     task.save()
     _task_activity(task, actor, "CREATED", gettext("Task created."))
+    if not assignee or assignee.pk != actor.pk:
+        TaskFollower.objects.get_or_create(task=task, user=actor)
     if task.structure_type == "ACTIVITY" and assignee and assignee.pk != actor.pk:
         _notify(
             assignee,
@@ -982,6 +984,19 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
             ),
         },
     )
+    for recipient in {follower.user for follower in task.followers.select_related("user")} - {actor}:
+        if not can_view_task(recipient, task):
+            continue
+        _notify(
+            recipient,
+            key="work:task:{value0}:returned:{value1}:{value2}".format(
+                value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}", value2=f"{recipient.pk}"
+            ),
+            title=gettext_lazy("Task returned to the pool"),
+            message=f"{task.title}: {justification}",
+            link=_task_link(task),
+            severity=NotificationSeverity.WARNING,
+        )
     return task
 
 
@@ -1123,7 +1138,7 @@ def prepare_task_transition(
             TaskStatus.TODO,
         }:
             raise ValidationError(gettext("This task cannot be completed."))
-        if task.checklist.filter(completed_at__isnull=True).exists():
+        if task.checklist.filter(completed_at__isnull=True, not_applicable_reason="").exists():
             raise ValidationError(gettext("Complete all items in the checklist."))
         _require_task_planning(task)
         task.status = TaskStatus.DONE
@@ -1222,23 +1237,36 @@ def transition_task(
             ),
         },
     )
-    if task.status == TaskStatus.BLOCKED:
+    if action == "reopen":
+        outcome_notice = ("reopened", gettext_lazy("Task reopened"), NotificationSeverity.WARNING)
+    else:
+        outcome_notice = {
+            TaskStatus.BLOCKED: ("blocked", gettext_lazy("Task blocked"), NotificationSeverity.WARNING),
+            TaskStatus.DONE: ("done", gettext_lazy("Task completed"), NotificationSeverity.INFO),
+            TaskStatus.CANCELLED: ("cancelled", gettext_lazy("Task cancelled"), NotificationSeverity.WARNING),
+        }.get(task.status)
+    if outcome_notice:
+        tag, title, severity = outcome_notice
         recipients = {follower.user for follower in task.followers.select_related("user")}
-        recipients.update(_task_managers(task))
+        if task.status == TaskStatus.BLOCKED:
+            recipients.update(_task_managers(task))
         for recipient in recipients - {actor}:
             if not can_view_task(recipient, task):
                 continue
             _notify(
                 recipient,
                 key=(
-                    "work:task:{value0}:blocked:{value1}:{value2}".format(
-                        value0=f"{task.pk}", value1=f"{task.updated_at.isoformat()}", value2=f"{recipient.pk}"
+                    "work:task:{value0}:{value1}:{value2}:{value3}".format(
+                        value0=f"{task.pk}",
+                        value1=f"{tag}",
+                        value2=f"{task.updated_at.isoformat()}",
+                        value3=f"{recipient.pk}",
                     )
                 ),
-                title=gettext_lazy("Task blocked"),
-                message=f"{task.title}: {justification}",
+                title=title,
+                message=f"{task.title}: {justification}" if justification else task.title,
                 link=_task_link(task),
-                severity=NotificationSeverity.WARNING,
+                severity=severity,
             )
     return task
 
@@ -1274,6 +1302,83 @@ def toggle_checklist_item(*, actor, item: TaskChecklistItem) -> TaskChecklistIte
     item.full_clean()
     item.save()
     _task_activity(item.task, actor, "CHECKLIST_TOGGLED", description)
+    return item
+
+
+@transaction.atomic
+def edit_checklist_item(*, actor, item: TaskChecklistItem, title: str) -> TaskChecklistItem:
+    item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
+    _require_task_editor(actor, item.task)
+    title = title.strip()
+    if not title:
+        raise ValidationError(gettext("Inform the checklist item."))
+    item.title = title
+    item.full_clean()
+    item.save()
+    _task_activity(
+        item.task, actor, "CHECKLIST_EDITED", gettext("Item edited: {value0}").format(value0=f"{item.title}")
+    )
+    return item
+
+
+@transaction.atomic
+def remove_checklist_item(*, actor, item: TaskChecklistItem) -> None:
+    item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
+    _require_task_editor(actor, item.task, action="delete")
+    task, title = item.task, item.title
+    item.delete()
+    _task_activity(
+        task, actor, "CHECKLIST_REMOVED", gettext("Item removed: {value0}").format(value0=f"{title}")
+    )
+
+
+@transaction.atomic
+def move_checklist_item(*, actor, item: TaskChecklistItem, direction: str) -> TaskChecklistItem:
+    if direction not in {"up", "down"}:
+        raise ValidationError(gettext("Invalid move direction."))
+    item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
+    _require_task_editor(actor, item.task)
+    siblings = list(item.task.checklist.select_for_update().order_by("position"))
+    index = next(i for i, sibling in enumerate(siblings) if sibling.pk == item.pk)
+    target = index - 1 if direction == "up" else index + 1
+    if not 0 <= target < len(siblings):
+        raise ValidationError(gettext("The item is already at the edge of the checklist."))
+    other = siblings[target]
+    item_position, other_position = item.position, other.position
+    # A temporary out-of-range position avoids a transient (task, position) collision.
+    TaskChecklistItem.objects.filter(pk=item.pk).update(position=item_position + 10_000)
+    TaskChecklistItem.objects.filter(pk=other.pk).update(position=item_position)
+    TaskChecklistItem.objects.filter(pk=item.pk).update(position=other_position)
+    _task_activity(
+        item.task,
+        actor,
+        "CHECKLIST_REORDERED",
+        gettext("Item moved: {value0}").format(value0=f"{item.title}"),
+    )
+    item.refresh_from_db()
+    return item
+
+
+@transaction.atomic
+def set_checklist_item_not_applicable(
+    *, actor, item: TaskChecklistItem, not_applicable: bool, reason: str = ""
+) -> TaskChecklistItem:
+    item = TaskChecklistItem.objects.select_for_update().select_related("task").get(pk=item.pk)
+    _require_task_editor(actor, item.task)
+    if not_applicable:
+        reason = reason.strip()
+        if not reason:
+            raise ValidationError(gettext("Inform why the item does not apply."))
+        item.not_applicable_reason = reason
+        item.completed_at = None
+        item.completed_by = None
+        description = gettext("Item marked not applicable: {value0}").format(value0=f"{item.title}")
+    else:
+        item.not_applicable_reason = ""
+        description = gettext("Item applicability restored: {value0}").format(value0=f"{item.title}")
+    item.full_clean()
+    item.save()
+    _task_activity(item.task, actor, "CHECKLIST_NOT_APPLICABLE", description)
     return item
 
 
@@ -1604,32 +1709,41 @@ def _task_managers(task: Task) -> Iterable:
             yield assignment.user
 
 
-def emit_deadline_alerts(*, today=None) -> dict[str, int]:
-    today = today or timezone.localdate()
+def _deadline_alert_titles():
+    return {
+        "D-3": gettext_lazy("Task time in three days"),
+        "DUE": gettext_lazy("Task deadline expires today"),
+        "D+1": gettext_lazy("Delayed task"),
+    }
+
+
+def _emit_field_deadline_alerts(*, field: str, today) -> int:
     sent = 0
+    titles = _deadline_alert_titles()
     tasks = (
         Task.objects.filter(structure_type="ACTIVITY")
         .exclude(status__in=TERMINAL_TASK_STATUSES)
-        .filter(due_date__in=[today + timedelta(days=3), today, today - timedelta(days=1)])
+        .filter(**{f"{field}__in": [today + timedelta(days=3), today, today - timedelta(days=1)]})
         .select_related("assignee", "project__manager")
     )
     for task in tasks:
-        delta = (task.due_date - today).days
+        due = getattr(task, field)
+        delta = (due - today).days
         moment = "D-3" if delta == 3 else "DUE" if delta == 0 else "D+1"
-        title = {
-            "D-3": gettext_lazy("Task time in three days"),
-            "DUE": gettext_lazy("Task deadline expires today"),
-            "D+1": gettext_lazy("Delayed task"),
-        }[moment]
         recipients = (
             [task.assignee]
             if task.assignee_id and can_view_task(task.assignee, task)
             else list(_task_managers(task))
         )
+        if moment == "D+1":
+            recipients = list(recipients) + [
+                manager for manager in _task_managers(task) if manager not in recipients
+            ]
         for recipient in recipients:
-            dedup_key = "work:deadline:{value0}:{value1}:{value2}:{value3}".format(
+            dedup_key = "work:{value_field}:{value0}:{value1}:{value2}:{value3}".format(
+                value_field=field,
                 value0=f"{task.pk}",
-                value1=f"{task.due_date.isoformat()}",
+                value1=f"{due.isoformat()}",
                 value2=f"{moment}",
                 value3=f"{recipient.pk}",
             )
@@ -1637,10 +1751,17 @@ def emit_deadline_alerts(*, today=None) -> dict[str, int]:
             notification = _notify(
                 recipient,
                 key=dedup_key,
-                title=title,
+                title=titles[moment],
                 message=task.title,
                 link=_task_link(task),
                 severity=(NotificationSeverity.WARNING if moment != "D+1" else NotificationSeverity.CRITICAL),
             )
             sent += int(notification is not None and not existed)
+    return sent
+
+
+def emit_deadline_alerts(*, today=None) -> dict[str, int]:
+    today = today or timezone.localdate()
+    sent = _emit_field_deadline_alerts(field="due_date", today=today)
+    sent += _emit_field_deadline_alerts(field="deadline", today=today)
     return {"sent": sent}

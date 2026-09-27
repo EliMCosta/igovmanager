@@ -12,7 +12,7 @@ from core.permissions import has_action_capability, has_capability
 from governance.models import ChangeAssessment, ReferenceValue, ReferenceValueKind
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.work import grant_work_management as grant_work_management
-from work.models import ProjectStatus, Task, TaskOrigin, TaskStatus
+from work.models import ProjectStatus, Task, TaskActivity, TaskOrigin, TaskStatus
 from work.services import (
     TaskClaimConflict,
     add_checklist_item,
@@ -20,7 +20,11 @@ from work.services import (
     configure_pool_policy,
     create_project,
     create_task,
+    edit_checklist_item,
+    move_checklist_item,
+    remove_checklist_item,
     return_task_to_pool,
+    set_checklist_item_not_applicable,
     transition_project,
     transition_task,
 )
@@ -122,6 +126,93 @@ def test_project_task_checklist_and_terminal_rules(unit, user_factory):
     task.refresh_from_db()
     assert task.status == TaskStatus.DONE
     assert project.progress_percent == 100
+
+
+@pytest.mark.django_db
+def test_checklist_item_edit_remove_reorder_and_not_applicable(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
+    today = timezone.localdate()
+    project = create_project(
+        actor=admin,
+        code="prj-checklist",
+        title="Projeto checklist",
+        description="Projeto de teste.",
+        manager=manager,
+        unit=unit,
+        planned_start=today,
+        planned_end=today + timedelta(days=30),
+    )
+    plan_execution(project=project)
+    transition_project(actor=admin, project=project, target_status=ProjectStatus.ACTIVE)
+    task = create_task(
+        actor=manager,
+        project=project,
+        unit=unit,
+        title="Preparar entrega",
+        assignee=manager,
+        start_date=today,
+        due_date=today + timedelta(days=5),
+    )
+    from tests.support.task_workflow import policy
+
+    policy(admin, project, require_checklist=True)
+    first = add_checklist_item(actor=manager, task=task, title="Validar aceite")
+    second = add_checklist_item(actor=manager, task=task, title="Revisar riscos")
+
+    edit_checklist_item(actor=manager, item=first, title="Validar aceite formal")
+    first.refresh_from_db()
+    assert first.title == "Validar aceite formal"
+
+    move_checklist_item(actor=manager, item=second, direction="up")
+    assert list(task.checklist.order_by("position").values_list("pk", flat=True)) == [second.pk, first.pk]
+    with pytest.raises(ValidationError, match="borda"):
+        move_checklist_item(actor=manager, item=second, direction="up")
+
+    with pytest.raises(ValidationError, match="aplica"):
+        set_checklist_item_not_applicable(actor=manager, item=first, not_applicable=True, reason="")
+    set_checklist_item_not_applicable(
+        actor=manager, item=first, not_applicable=True, reason="Não se aplica a este escopo."
+    )
+    first.refresh_from_db()
+    assert first.not_applicable
+    assert first.not_applicable_reason == "Não se aplica a este escopo."
+
+    second.refresh_from_db()
+    second.completed_at = timezone.now()
+    second.completed_by = manager
+    second.save()
+    # The N/A item satisfies the completion gate without ever being completed.
+    transition_task(actor=manager, task=task, action="done")
+    task.refresh_from_db()
+    assert task.status == TaskStatus.DONE
+
+    events = set(TaskActivity.objects.filter(task=task).values_list("event_type", flat=True))
+    assert {"CHECKLIST_EDITED", "CHECKLIST_REORDERED", "CHECKLIST_NOT_APPLICABLE"} <= events
+
+    with pytest.raises(ValidationError, match="imutáve"):
+        edit_checklist_item(actor=manager, item=first, title="Outro título")
+    with pytest.raises(ValidationError, match="imutáve"):
+        remove_checklist_item(actor=manager, item=second)
+    with pytest.raises(ValidationError, match="imutáve"):
+        move_checklist_item(actor=manager, item=first, direction="down")
+    with pytest.raises(ValidationError, match="imutáve"):
+        set_checklist_item_not_applicable(actor=manager, item=first, not_applicable=False)
+
+
+@pytest.mark.django_db
+def test_checklist_item_removal_shrinks_the_list(unit, user_factory):
+    admin = user_factory(role=Role.ADMIN)
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    grant_work_management(admin)
+    grant_work_management(manager, unit=unit)
+    task = create_task(actor=manager, title="Tarefa pessoal", unit=unit, assignee=manager)
+    item = add_checklist_item(actor=manager, task=task, title="Item removível")
+    remove_checklist_item(actor=manager, item=item)
+    assert not task.checklist.filter(pk=item.pk).exists()
+    assert TaskActivity.objects.filter(task=task, event_type="CHECKLIST_REMOVED").exists()
 
 
 @pytest.mark.django_db(transaction=True)

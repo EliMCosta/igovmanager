@@ -296,7 +296,7 @@
   },
   "task-execution": {
     "work/services.py#claim_task": "62093dd90f44c04ca9a7b799c8b2bc202be9d1bab546e790bdd67852e2497424",
-    "work/services.py#transition_task": "d1a57ba662420aeac4547d4da7db2de0144c661ff6dcad70e875a13f85b47293",
+    "work/services.py#transition_task": "46f88a15ba8a33967e0cb4016a3f7b1d65b9e9e15b739261759be810b2c94a8b",
     "work/services.py#close_source_task": "fa42878085b18c98be4d998efba5a65c9f9829ea0c3577f7457cf7fb6bcba992",
     "work/task_workflow.py#transition_options": "fa1891fab92135a838a9b64c15212ed5a8a512038349ddd7d04ef66efa175ea6"
   }

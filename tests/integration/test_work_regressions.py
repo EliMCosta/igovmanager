@@ -123,6 +123,30 @@ def test_new_personal_task_defaults_to_current_user(client, user_factory):
     assert str(response.context["form"]["assignee"].value()) == str(owner.pk)
 
 
+def test_new_personal_task_form_uses_short_layout_without_a_project(client, user_factory):
+    from core.form_presentation import form_layout
+
+    owner = user_factory(role=Role.VIEWER)
+    grant_work_management(owner)
+    client.force_login(owner)
+    response = client.get(reverse("management:task-create"))
+    form = response.context["form"]
+    layout = form_layout(form)
+    assert {field.name for field in layout["sections"][0]["fields"]} == {
+        "title",
+        "description",
+        "assignee",
+        "priority",
+        "due_date",
+    }
+    assert layout["sections"][0]["secondary"] is False
+    assert str(layout["sections"][1]["title"]) == "Requisitos de atribuição"
+    assert layout["sections"][1]["secondary"] is True
+    assert layout["sections"][2]["secondary"] is True
+    hidden_names = {field.name for field in form.hidden_fields()}
+    assert {"parent", "position", "scheduling_mode", "working_duration", "earliest_start"} <= hidden_names
+
+
 def test_api_adds_institutional_project_member_without_optional_unit(client, user_factory):
     admin = user_factory(role=Role.ADMIN)
     grant_work_management(admin)

@@ -336,7 +336,7 @@ class TaskForm(StyledModelForm):
             "priority": gettext_lazy("Priority"),
             "kind": gettext_lazy("Task type"),
             "start_date": gettext_lazy("Scheduled start"),
-            "due_date": gettext_lazy("Scheduled finish"),
+            "due_date": gettext_lazy("Due date"),
             "assignee": gettext_lazy("Assignee"),
             "required_role": gettext_lazy("Required role"),
             "required_capability": gettext_lazy("Required permission"),
@@ -356,7 +356,7 @@ class TaskForm(StyledModelForm):
             ),
             "structure_type": (
                 gettext_lazy(
-                    "Delivery is at the bottom of the project and contains work packages, tasks and milestones. Packages do not contain other packages. Tasks correspond to schedule executable activities and milestones indicate events of zero duration on the schedule."
+                    "Delivery is at the top of the project and contains work packages, tasks and milestones. Packages do not contain other packages. Tasks correspond to schedule executable activities and milestones indicate events of zero duration on the schedule."
                 )
             ),
             "parent": gettext_lazy(
@@ -499,6 +499,34 @@ class TaskForm(StyledModelForm):
             self.fields["assignee"].help_text = gettext(
                 "Optional until execution. Eligible team members can claim unassigned tasks."
             )
+        elif current_project is None:
+            self.layout_sections = (
+                {
+                    "title": gettext_lazy("Task"),
+                    "fields": ("title", "description", "assignee", "priority", "due_date"),
+                },
+                {
+                    "title": gettext_lazy("Assignment requirements"),
+                    "fields": ("required_role", "required_capability"),
+                    "secondary": True,
+                },
+                {
+                    "title": gettext_lazy("Additional details"),
+                    "fields": (
+                        "project",
+                        "unit",
+                        "kind",
+                        "structure_type",
+                        "deadline",
+                        "acceptance_criteria",
+                    ),
+                    "secondary": True,
+                },
+            )
+            for name in ("parent", "position", "scheduling_mode", "working_duration", "earliest_start"):
+                self.fields[name].widget = forms.HiddenInput()
+            for name in ("kind", "structure_type"):
+                self.fields[name].required = False
 
     def clean(self):
         cleaned = super().clean()
@@ -589,6 +617,14 @@ class ReasonForm(StyledFormMixin, forms.Form):
 
 class ChecklistItemForm(StyledFormMixin, forms.Form):
     title = forms.CharField(label=gettext_lazy("New Item"), max_length=240)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields(aria_label=True)
+
+
+class ChecklistNotApplicableForm(StyledFormMixin, forms.Form):
+    reason = forms.CharField(label=gettext_lazy("Reason"), min_length=3, widget=forms.TextInput)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

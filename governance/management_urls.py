@@ -419,6 +419,26 @@ urlpatterns = [
         name="task-checklist-toggle",
     ),
     path(
+        "tasks/<uuid:pk>/checklist/<uuid:item_pk>/edit/",
+        work_views.task_checklist_edit,
+        name="task-checklist-edit",
+    ),
+    path(
+        "tasks/<uuid:pk>/checklist/<uuid:item_pk>/remove/",
+        work_views.task_checklist_remove,
+        name="task-checklist-remove",
+    ),
+    path(
+        "tasks/<uuid:pk>/checklist/<uuid:item_pk>/move/<str:direction>/",
+        work_views.task_checklist_move,
+        name="task-checklist-move",
+    ),
+    path(
+        "tasks/<uuid:pk>/checklist/<uuid:item_pk>/not-applicable/",
+        work_views.task_checklist_not_applicable,
+        name="task-checklist-not-applicable",
+    ),
+    path(
         "tasks/<uuid:pk>/attachments/add/",
         work_views.task_attachment_add,
         name="task-attachment-add",

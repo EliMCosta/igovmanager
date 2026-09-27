@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 15:33-0300\n"
+"POT-Creation-Date: 2026-09-27 16:43-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -9438,7 +9438,8 @@ msgstr "[%(organization_name)s] %(title)s"
 #, python-format
 msgid ""
 "You received this message because of your role in %(organization_name)s."
-msgstr "Você recebeu esta mensagem por causa do seu papel em %(organization_name)s."
+msgstr ""
+"Você recebeu esta mensagem por causa do seu papel em %(organization_name)s."
 
 msgid "The e-mail server did not confirm sending the message."
 msgstr "O servidor de e-mail não confirmou o envio da mensagem."
@@ -15949,7 +15950,8 @@ msgid "2-letter country code (e.g. BR)."
 msgstr "Código de país com 2 letras (ex.: BR)."
 
 msgid "Unit code; left blank, the contract goes to the unassigned pool."
-msgstr "Código da unidade; se em branco, o contrato vai para o pool não atribuído."
+msgstr ""
+"Código da unidade; se em branco, o contrato vai para o pool não atribuído."
 
 msgid "TRUE or FALSE."
 msgstr "TRUE ou FALSE."
@@ -23133,7 +23135,7 @@ msgstr "Não informado"
 msgid "Estimated"
 msgstr "Estimado"
 
-msgid "Directed"
+msgid "Actual"
 msgstr "Realizado"
 
 #, python-format
@@ -23365,6 +23367,10 @@ msgstr "Nenhuma tarefa encontrada."
 
 msgid "Load more —"
 msgstr "Carregar mais —"
+
+# | msgid "View all"
+msgid "View all —"
+msgstr "Ver todas —"
 
 msgid "Change status"
 msgstr "Alterar situação"
@@ -29461,9 +29467,6 @@ msgstr ""
 "A atribuição é sincronizada; conclusão, cancelamento e reabertura são "
 "controlados pelo módulo de origem."
 
-msgid "Scheduled finish"
-msgstr "Término programado"
-
 msgid "Claim task"
 msgstr "Assumir tarefa"
 
@@ -29517,6 +29520,26 @@ msgstr "Observação atual:"
 
 msgid "Checklist"
 msgstr "Checklist"
+
+# | msgid "Move Up"
+msgid "Move up"
+msgstr "Mover para cima"
+
+# | msgid "Move Down"
+msgid "Move down"
+msgstr "Mover para baixo"
+
+# | msgid "Restricted"
+msgid "Restore"
+msgstr "Restaurar"
+
+# | msgid "Not applicable"
+msgid "Mark not applicable"
+msgstr "Marcar como não aplicável"
+
+# | msgid "Inform the checklist item."
+msgid "Remove this checklist item?"
+msgstr "Remover este item do checklist?"
 
 msgid "No items."
 msgstr "Sem itens."
@@ -29585,6 +29608,10 @@ msgstr "Unidade na visão pessoal"
 
 msgid "Up to 14 days"
 msgstr "Até 14 dias"
+
+# | msgid "Up to 14 days"
+msgid "Up to 7 days"
+msgstr "Até 7 dias"
 
 msgid "Assignee"
 msgstr "Responsável"
@@ -30413,8 +30440,8 @@ msgid "A target that warns about lateness without restricting scheduled dates."
 msgstr "Uma meta que alerta sobre atrasos sem restringir as datas programadas."
 
 msgid ""
-"Delivery is at the bottom of the project and contains work packages, tasks "
-"and milestones. Packages do not contain other packages. Tasks correspond to "
+"Delivery is at the top of the project and contains work packages, tasks and "
+"milestones. Packages do not contain other packages. Tasks correspond to "
 "schedule executable activities and milestones indicate events of zero "
 "duration on the schedule."
 msgstr ""
@@ -30445,6 +30472,9 @@ msgid ""
 msgstr ""
 "Opcional até a execução. Membros elegíveis da equipe podem assumir tarefas "
 "não designadas."
+
+msgid "Additional details"
+msgstr "Detalhes adicionais"
 
 msgid "Select a parent task in the project."
 msgstr "Selecione um agrupador do projeto."
@@ -30683,6 +30713,9 @@ msgstr "Acompanhar"
 msgid "Handle alert"
 msgstr "Tratar alerta"
 
+msgid "Main delivery"
+msgstr "Entrega principal"
+
 msgid "Enable Gantt view"
 msgstr "Habilitar visualização Gantt"
 
@@ -30732,9 +30765,6 @@ msgstr "A unidade líder do projeto é imutável."
 
 msgid "Close or unlink all open tasks before the project."
 msgstr "Encerre ou desvincule todas as tarefas abertas antes do projeto."
-
-msgid "Main delivery"
-msgstr "Entrega principal"
 
 msgid "Projects cannot be deleted; end the life cycle."
 msgstr "Projetos não podem ser excluídos; encerre o ciclo de vida."
@@ -30859,6 +30889,10 @@ msgstr "Política de fila de tarefas"
 msgid "The task pool role must be active."
 msgstr "O papel da fila deve estar ativo."
 
+# | msgid "Not applicable"
+msgid "Not applicable reason"
+msgstr "Motivo da não aplicabilidade"
+
 msgid "Task checklist item"
 msgstr "Lista de tarefas"
 
@@ -30870,6 +30904,9 @@ msgstr "O checklist de uma tarefa encerrada é imutável."
 
 msgid "Conclusion and author of the checklist should be registered together."
 msgstr "Conclusão e autor do checklist devem ser registrados juntos."
+
+msgid "An item marked not applicable cannot also be completed."
+msgstr "Um item marcado como não aplicável não pode também estar concluído."
 
 msgid "Task follower"
 msgstr "Seguidor de tarefas"
@@ -32397,6 +32434,10 @@ msgstr "Você não pode devolver esta tarefa."
 msgid "Task returned to the pool."
 msgstr "Tarefa devolvida à fila."
 
+# | msgid "Task returned to the pool."
+msgid "Task returned to the pool"
+msgstr "Tarefa devolvida à fila"
+
 msgid ""
 "Only the current person responsible or the project manager can perform this "
 "action."
@@ -32463,8 +32504,20 @@ msgstr "Informe o motivo da reabertura."
 msgid "Invalid task action."
 msgstr "Ação de tarefa inválida."
 
+# | msgid "Task dependency"
+msgid "Task reopened"
+msgstr "Tarefa reaberta"
+
 msgid "Task blocked"
 msgstr "Tarefa bloqueada"
+
+# | msgid "Release completed"
+msgid "Task completed"
+msgstr "Tarefa concluída"
+
+# | msgid "Release cancelled"
+msgid "Task cancelled"
+msgstr "Tarefa cancelada"
 
 msgid "Inform the checklist item."
 msgstr "Informe o item do checklist."
@@ -32480,6 +32533,43 @@ msgstr "Item reaberto: {value0}"
 #, python-brace-format
 msgid "Item completed: {value0}"
 msgstr "Item concluído: {value0}"
+
+# | msgid "Item added: {value0}"
+#, python-brace-format
+msgid "Item edited: {value0}"
+msgstr "Item editado: {value0}"
+
+# | msgid "Item reopened: {value0}"
+#, python-brace-format
+msgid "Item removed: {value0}"
+msgstr "Item removido: {value0}"
+
+# | msgid "Invalid direction."
+msgid "Invalid move direction."
+msgstr "Direção de movimento inválida."
+
+# | msgid "The item is already allocated to a Sprint."
+msgid "The item is already at the edge of the checklist."
+msgstr "O item já está na borda do checklist."
+
+# | msgid "Item added: {value0}"
+#, python-brace-format
+msgid "Item moved: {value0}"
+msgstr "Item movido: {value0}"
+
+# | msgid "Inform the title of the delivery."
+msgid "Inform why the item does not apply."
+msgstr "Informe por que o item não se aplica."
+
+# | msgid "Item reopened: {value0}"
+#, python-brace-format
+msgid "Item marked not applicable: {value0}"
+msgstr "Item marcado como não aplicável: {value0}"
+
+# | msgid "Item completed: {value0}"
+#, python-brace-format
+msgid "Item applicability restored: {value0}"
+msgstr "Aplicabilidade do item restaurada: {value0}"
 
 msgid "You are not allowed to comment on this task."
 msgstr "Você não possui permissão para comentar nesta tarefa."
@@ -32709,6 +32799,14 @@ msgstr "Escreva um comentário."
 
 msgid "Enter a valid title for the item."
 msgstr "Informe um título válido para o item."
+
+# | msgid "Need updated."
+msgid "Item updated."
+msgstr "Item atualizado."
+
+# | msgid "Content removed."
+msgid "Item removed."
+msgstr "Item removido."
 
 msgid "Invalid comment."
 msgstr "Comentário inválido."

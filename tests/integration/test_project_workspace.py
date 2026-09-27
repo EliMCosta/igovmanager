@@ -1541,6 +1541,25 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert response.context["execution_rows"] == []
 
 
+def test_scope_row_marks_delivery_by_structure_role_in_pt_and_en(project_setup, client):
+    from core.models import UserIdentity
+
+    actor, project = project_setup
+    delivery = project.tasks.get(title="Entrega principal")
+    task_for(actor, project, "Pacote de apoio", structure_type="PACKAGE")
+    client.force_login(actor)
+    url = reverse("management:project-workspace", args=[project.pk, "management"])
+    html = client.get(url).content.decode()
+    delivery_row = html.split(f'data-hierarchy-row="{delivery.pk}"', 1)[1].split("</tr>", 1)[0]
+    assert 'class="project-scope-delivery"' in delivery_row
+
+    UserIdentity.objects.filter(user=actor).update(preferred_language="en")
+    html = client.get(url).content.decode()
+    delivery_row = html.split(f'data-hierarchy-row="{delivery.pk}"', 1)[1].split("</tr>", 1)[0]
+    assert 'class="project-scope-delivery"' in delivery_row
+    assert "Delivery/Phase" in delivery_row
+
+
 def test_optional_package_costs_can_be_created_edited_and_viewed_from_scope(project_setup, client):
     actor, project = project_setup
     package = task_for(actor, project, "Pacote com orçamento", structure_type="PACKAGE")

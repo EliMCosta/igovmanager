@@ -43,6 +43,7 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
 
 class TaskChecklistItemSerializer(serializers.ModelSerializer):
     completed = serializers.BooleanField(read_only=True)
+    not_applicable = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = TaskChecklistItem
@@ -53,6 +54,8 @@ class TaskChecklistItemSerializer(serializers.ModelSerializer):
             "completed",
             "completed_at",
             "completed_by",
+            "not_applicable",
+            "not_applicable_reason",
             "created_at",
         ]
         read_only_fields = fields
@@ -608,6 +611,15 @@ class CommentInputSerializer(serializers.Serializer):
 
 class ChecklistInputSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=240)
+
+
+class ChecklistMoveInputSerializer(serializers.Serializer):
+    direction = serializers.ChoiceField(choices=["up", "down"])
+
+
+class ChecklistNotApplicableInputSerializer(serializers.Serializer):
+    not_applicable = serializers.BooleanField(default=True)
+    reason = serializers.CharField(required=False, allow_blank=True)
 
 
 class FollowInputSerializer(serializers.Serializer):

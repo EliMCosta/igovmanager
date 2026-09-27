@@ -1,13 +1,16 @@
 """Task board presentation and versioned transitions."""
 
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Case, F, IntegerField, Value, When
+from django.db.models import F
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
@@ -16,7 +19,7 @@ from core.module_access import require_modules
 from core.permissions import apply_active_unit_scope
 
 from .gantt_services import capabilities
-from .models import Task, TaskStatus
+from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus, priority_rank
 from .permissions import can_view_task, task_queryset_for_user
 from .project_services import ProjectConflict, lock_graph
 from .services import transition_task
@@ -30,25 +33,41 @@ ACTION_LABELS = {
     "reopen": gettext_lazy("Reopen"),
 }
 
+# Terminal cards older than this clutter the board; "View all" links to the full list instead.
+RECENT_TERMINAL_WINDOW = timedelta(days=14)
+
+
+def _view_all_url(request, status):
+    query = request.GET.copy()
+    for key in list(query):
+        if key == "view" or key.startswith("page"):
+            query.pop(key)
+    query["status"] = status
+    return f"{reverse('management:task-list')}?{query.urlencode()}"
+
 
 def task_columns(request, tasks):
+    # board_position is only meaningful within one project's board (see move_card);
+    # a multi-project or unfiltered board keeps the priority/due-date rank order.
+    single_project = bool(request.GET.get("project", "").strip())
     tasks = (
         tasks.distinct()
         .select_related("project", "assignee", "unit", "required_role", "required_capability")
-        .annotate(
-            priority_order=Case(
-                When(priority="URGENT", then=Value(0)),
-                When(priority="HIGH", then=Value(1)),
-                When(priority="NORMAL", then=Value(2)),
-                default=Value(3),
-                output_field=IntegerField(),
-            )
-        )
-        .order_by("priority_order", F("due_date").asc(nulls_last=True), "pk")
+        .annotate(priority_rank=priority_rank())
+    )
+    tasks = (
+        tasks.order_by("board_position", "pk")
+        if single_project
+        else tasks.order_by("priority_rank", F("due_date").asc(nulls_last=True), "pk")
     )
     columns = []
+    recent_cutoff = timezone.now() - RECENT_TERMINAL_WINDOW
     for status, label in TaskStatus.choices:
         column_tasks = tasks.filter(status=status)
+        view_all_url = ""
+        if status in TERMINAL_TASK_STATUSES:
+            view_all_url = _view_all_url(request, status)
+            column_tasks = column_tasks.filter(updated_at__gte=recent_cutoff)
         total = column_tasks.count()
         parameter = f"page_{status.lower()}"
         try:
@@ -73,6 +92,7 @@ def task_columns(request, tasks):
                 "cards": cards,
                 "total": total,
                 "more_url": f"?{query.urlencode()}" if limit < total else "",
+                "view_all_url": view_all_url,
             }
         )
     return columns

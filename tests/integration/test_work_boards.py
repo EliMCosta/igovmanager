@@ -1,8 +1,11 @@
 # ruff: noqa: F811
 
+from datetime import timedelta
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import ModuleConfiguration
 from tests.support.project_workspace import project_setup as project_setup
@@ -13,7 +16,7 @@ from tests.support.scrum import scrum_setup as scrum_setup
 from tests.support.scrum import sprint_for as sprint_for
 from work.board_views import move_task
 from work.models import SprintItem, Task, TaskDependency
-from work.project_services import ProjectConflict
+from work.project_services import ProjectConflict, move_card
 from work.scrum_services import scrum_action
 from work.services import transition_task
 
@@ -67,6 +70,40 @@ def test_task_columns_filters_and_independent_loading(project_setup, client):
     response = client.get(url)
     assert not response.context["board_view"]
     assert done.pk not in [t.pk for t in response.context["page"]]
+
+
+def test_task_columns_hide_old_terminal_cards_with_view_all_link(project_setup, client):
+    actor, project = project_setup
+    recent = task_for(actor, project, "Concluída recente")
+    old = task_for(actor, project, "Concluída antiga")
+    transition_task(actor=actor, task=recent, action="done")
+    transition_task(actor=actor, task=old, action="done")
+    Task.objects.filter(pk=old.pk).update(updated_at=timezone.now() - timedelta(days=20))
+    client.force_login(actor)
+    url = reverse("management:task-list")
+    response = client.get(url, {"view": "kanban"})
+    columns = {c["id"]: c for c in response.context["columns"]}
+    assert columns["DONE"]["total"] == 1
+    assert [card.pk for card in columns["DONE"]["cards"]] == [recent.pk]
+    assert "status=DONE" in columns["DONE"]["view_all_url"]
+    assert not columns["TODO"]["view_all_url"]
+    all_done = client.get(columns["DONE"]["view_all_url"])
+    assert {task.pk for task in all_done.context["page"]} == {recent.pk, old.pk}
+
+
+def test_task_columns_use_board_position_only_when_filtered_to_one_project(project_setup, client):
+    actor, project = project_setup
+    high = task_for(actor, project, "Alta", priority="HIGH")
+    normal = task_for(actor, project, "Normal", priority="NORMAL")
+    move_card(actor=actor, task=normal, version=normal.updated_at.isoformat(), before=high.pk)
+    client.force_login(actor)
+    url = reverse("management:task-list")
+    filtered = client.get(url, {"view": "kanban", "project": str(project.pk)})
+    columns = {c["id"]: c for c in filtered.context["columns"]}
+    assert [card.pk for card in columns["TODO"]["cards"]] == [normal.pk, high.pk]
+    unfiltered = client.get(url, {"view": "kanban"})
+    columns = {c["id"]: c for c in unfiltered.context["columns"]}
+    assert [card.pk for card in columns["TODO"]["cards"]] == [high.pk, normal.pk]
 
 
 def test_task_board_standalone_transition_and_stale_version(project_setup, client):
