@@ -153,6 +153,7 @@ from compliance.services.findings import (
 from compliance.services.programs import (
     activate_baseline,
     add_normative_requirement,
+    apply_baseline_defaults,
     archive_program,
     baseline_diff,
     baseline_readiness,
@@ -965,57 +966,44 @@ def baseline_remove_direct(request: HttpRequest, pk) -> HttpResponse:
 def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="update")
     form = BaselineDefaultsForm(request.POST, baseline=baseline)
-    if form.is_valid():
-        updates = {
-            "owner": form.cleaned_data["owner"],
-            "target_maturity": form.cleaned_data["target_maturity"],
-            "execution_mode": form.cleaned_data["execution_mode"],
-        }
-        if form.cleaned_data["cadence"]:
-            updates["cadence"] = form.cleaned_data["cadence"]
-        with transaction.atomic():
-            baseline = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
-            if baseline.state != BaselineState.DRAFT:
-                raise PermissionDenied(gettext("The active baseline is unchangeable."))
-            updated = baseline.controls.update(**updates, updated_at=timezone.now())
-            ControlResponsibility.objects.filter(
-                program_control__baseline=baseline,
-                responsibility=ResponsibilityKind.ACCOUNTABLE,
-            ).delete()
-            responsibilities = []
-            for control in baseline.controls.all():
-                responsibilities.extend(
-                    [
-                        ControlResponsibility(
-                            program_control=control,
-                            user=updates["owner"],
-                            responsibility=ResponsibilityKind.RESPONSIBLE,
-                        ),
-                        ControlResponsibility(
-                            program_control=control,
-                            user=updates["owner"],
-                            responsibility=ResponsibilityKind.ACCOUNTABLE,
-                        ),
-                    ]
-                )
-            ControlResponsibility.objects.bulk_create(responsibilities, ignore_conflicts=True)
-            AuditEvent.append(
-                action="COMPLIANCE_BASELINE_DEFAULTS_APPLIED",
-                object_type="compliance.baselinerevision",
-                object_id=str(baseline.pk),
-                actor=request.user,
-                source="WEB",
-                after={
-                    "updated_controls": updated,
-                    "owner": str(updates["owner"].pk),
-                    "target_maturity": updates["target_maturity"],
-                    "execution_mode": updates["execution_mode"],
-                    "cadence": updates.get("cadence", ""),
-                },
-            )
-        messages.success(request, gettext("Default configuration applied to draft controls."))
-    else:
+    if not form.is_valid():
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
+        return redirect("compliance:baseline-detail", pk=baseline.pk)
+
+    options = {
+        "owner": form.cleaned_data["owner"],
+        "target_maturity": form.cleaned_data["target_maturity"],
+        "execution_mode": form.cleaned_data["execution_mode"],
+        "cadence": form.cleaned_data["cadence"] or None,
+        "only_unset": form.cleaned_data["only_unset"],
+        "domain_ids": [domain.pk for domain in form.cleaned_data["domains"]],
+    }
+
+    if not request.POST.get("confirm"):
+        affected = apply_baseline_defaults(baseline, request.user, dry_run=True, **options)
+        # Re-post the same choices with confirm=1 attached, so the second step
+        # applies exactly what was previewed here (multi-value fields included).
+        hidden_fields = [
+            (name, value)
+            for name, values in request.POST.lists()
+            if name != "csrfmiddlewaretoken"
+            for value in values
+        ]
+        return render(
+            request,
+            "compliance/_baseline_defaults_confirm.html",
+            {"baseline": baseline, "affected": affected, "hidden_fields": hidden_fields},
+        )
+
+    with transaction.atomic():
+        locked = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
+        if locked.state != BaselineState.DRAFT:
+            raise PermissionDenied(gettext("The active baseline is unchangeable."))
+        changed = apply_baseline_defaults(locked, request.user, **options)
+    messages.success(
+        request,
+        gettext("Default configuration applied to %(count)s control(s).") % {"count": changed},
+    )
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 

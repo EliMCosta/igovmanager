@@ -54,6 +54,7 @@ from compliance.models import (
     SCFCatalogImport,
     SCFCatalogRelease,
     SCFControl,
+    SCFDomain,
 )
 from compliance.permissions import can_download_evidence
 from compliance.services import catalog as catalog_service
@@ -98,6 +99,7 @@ from compliance.services.findings import (
 )
 from compliance.services.programs import (
     activate_baseline,
+    apply_baseline_defaults,
     archive_program,
     baseline_readiness,
     create_next_baseline,
@@ -1224,6 +1226,8 @@ def test_baseline_defaults_rechecks_state_before_bulk_update(
                 "target_maturity": 5,
                 "execution_mode": ExecutionMode.CENTRAL,
                 "cadence": ControlCadence.ANNUAL,
+                "only_unset": False,
+                "domains": [],
             }
 
         def is_valid(self):
@@ -1233,13 +1237,156 @@ def test_baseline_defaults_rechecks_state_before_bulk_update(
     monkeypatch.setattr("compliance.views.BaselineDefaultsForm", RacingDefaultsForm)
     client.force_login(original_owner)
 
-    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), {})
+    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), {"confirm": "1"})
 
     assert response.status_code == 403
     item.refresh_from_db()
     assert item.owner_id == original_owner.pk
     assert item.target_maturity == 3
     assert item.execution_mode == ExecutionMode.LOCAL
+
+
+@pytest.mark.django_db
+def test_apply_baseline_defaults_only_unset_and_domain_scope_and_accountable_reassignment(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    other_domain = SCFDomain.objects.create(release=release, code="RSK", name="Riscos", sort_order=2)
+    other_control = SCFControl.objects.create(
+        release=release,
+        domain=other_domain,
+        code="RSK-01",
+        source_domain_name="Risk",
+        title="Risco",
+        description="Descrição",
+        cadence=ControlCadence.ANNUAL,
+        source_cadence="Annual",
+        question="Está implementado?",
+        weight=5,
+        content_hash="f" * 64,
+    )
+    owner_a = user_factory(role=Role.GOVERNANCE_MANAGER)
+    owner_b = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-SCOPE", name="Defaults scope")
+    baseline, configured_item = configured_baseline(program, release, control, owner_a)
+    BaselineDirectControl.objects.create(baseline=baseline, control=other_control, rationale="DSR")
+    rebuild_baseline_controls(baseline)
+    unset_item = baseline.controls.get(control=other_control)
+    assert unset_item.owner_id is None
+
+    changed = apply_baseline_defaults(
+        baseline,
+        owner_a,
+        owner=owner_b,
+        target_maturity=4,
+        execution_mode=ExecutionMode.LOCAL,
+        cadence=None,
+        only_unset=True,
+        domain_ids=[other_domain.pk],
+    )
+
+    assert changed == 1
+    configured_item.refresh_from_db()
+    unset_item.refresh_from_db()
+    # Already-set control, outside the domain scope, untouched.
+    assert configured_item.owner_id == owner_a.pk
+    assert configured_item.target_maturity == 3
+    assert (
+        configured_item.responsibilities.get(responsibility=ResponsibilityKind.ACCOUNTABLE).user_id
+        == owner_a.pk
+    )
+    # Unset control inside the domain scope received the defaults, including a
+    # freshly created Accountable assignment (owner was actually applied here).
+    assert unset_item.owner_id == owner_b.pk
+    assert unset_item.target_maturity == 4
+    assert (
+        unset_item.responsibilities.get(responsibility=ResponsibilityKind.ACCOUNTABLE).user_id == owner_b.pk
+    )
+
+
+@pytest.mark.django_db
+def test_apply_baseline_defaults_skips_execution_mode_on_inherited_central_controls_and_reassigns_accountable(
+    catalog_factory, user_factory, unit
+):
+    release, control, _ = catalog_factory()
+    executor = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST-DEFAULTS", name="Institucional")
+    parent_baseline, _ = configured_baseline(
+        institutional, release, control, executor, mode=ExecutionMode.CENTRAL
+    )
+    prepare_procedures(institutional)
+
+    unit_program = ComplianceProgram.objects.create(code="UNIT-DEFAULTS", name="Unidade", unit=unit)
+    unit_baseline = BaselineRevision.objects.create(
+        program=unit_program,
+        release=release,
+        parent_revision=parent_baseline,
+        revision=1,
+        created_by=executor,
+    )
+    rebuild_baseline_controls(unit_baseline)
+    inherited_item = unit_baseline.controls.get(control=control)
+    assert inherited_item.inherited is True
+    assert inherited_item.execution_mode == ExecutionMode.CENTRAL
+    original_owner_id = inherited_item.owner_id
+
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    changed = apply_baseline_defaults(
+        unit_baseline,
+        executor,
+        owner=new_owner,
+        target_maturity=4,
+        execution_mode=ExecutionMode.LOCAL,
+        cadence=None,
+        only_unset=False,
+        domain_ids=None,
+    )
+
+    assert changed == 1
+    inherited_item.refresh_from_db()
+    # execution_mode is left alone: it stays inherited from the CENTRAL parent.
+    assert inherited_item.execution_mode == ExecutionMode.CENTRAL
+    assert inherited_item.target_maturity == 4
+    assert inherited_item.owner_id == new_owner.pk
+    assert original_owner_id != new_owner.pk
+    accountable = inherited_item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE)
+    assert accountable.count() == 1
+    assert accountable.get().user_id == new_owner.pk
+
+
+@pytest.mark.django_db
+def test_baseline_defaults_view_requires_confirmation_before_applying(client, catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    new_owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="DEFAULTS-CONFIRM", name="Defaults confirm")
+    baseline, item = configured_baseline(program, release, control, owner)
+    client.force_login(owner)
+
+    payload = {
+        "owner": str(new_owner.pk),
+        "target_maturity": "4",
+        "execution_mode": ExecutionMode.LOCAL,
+        "cadence": "",
+    }
+    response = client.post(reverse("compliance:baseline-defaults", args=[baseline.pk]), payload)
+    assert response.status_code == 200
+    from django.utils.translation import ngettext
+
+    expected_preview = ngettext(
+        "This will change %(count)s control.", "This will change %(count)s controls.", 1
+    ) % {"count": 1}
+    assert expected_preview in response.content.decode()
+    item.refresh_from_db()
+    assert item.owner_id == owner.pk  # preview only: nothing applied yet
+
+    response = client.post(
+        reverse("compliance:baseline-defaults", args=[baseline.pk]), {**payload, "confirm": "1"}
+    )
+    assert response.status_code == 302
+    item.refresh_from_db()
+    assert item.owner_id == new_owner.pk
+    assert item.target_maturity == 4
 
 
 @pytest.mark.django_db

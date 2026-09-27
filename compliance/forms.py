@@ -386,11 +386,21 @@ class BaselineDefaultsForm(forms.Form):
         choices=[("", gettext_lazy("Keep cadence imported"))]
         + list(ProgramControl._meta.get_field("cadence").choices),
     )
+    domains = forms.ModelMultipleChoiceField(
+        label=gettext_lazy("Restrict to fields (optional)"),
+        queryset=SCFDomain.objects.none(),
+        required=False,
+    )
+    only_unset = forms.BooleanField(
+        label=gettext_lazy("Only fill fields that are still unset"),
+        required=False,
+    )
 
     def __init__(self, *args, baseline=None, **kwargs):
         super().__init__(*args, **kwargs)
         if baseline:
             self.fields["owner"].queryset = _active_users_for_program(baseline.program)
+            self.fields["domains"].queryset = baseline.release.domains.all()
         for field in self.fields.values():
             field.widget.attrs["class"] = "ui-select"
 

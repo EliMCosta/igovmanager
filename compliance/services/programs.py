@@ -235,6 +235,96 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
     return retained
 
 
+def apply_baseline_defaults(
+    baseline: BaselineRevision,
+    actor,
+    *,
+    owner,
+    target_maturity: int,
+    execution_mode: str,
+    cadence: str | None,
+    only_unset: bool = False,
+    domain_ids: list | None = None,
+    dry_run: bool = False,
+) -> int:
+    """Apply default owner/maturity/execution mode/cadence to every control in
+    `baseline`'s scope (optionally narrowed by `domain_ids`). Each control is
+    saved individually via `full_clean()` (like `rebuild_baseline_controls`
+    above), instead of a raw bulk `.update()` that skips per-control
+    validation. Inherited CENTRAL controls (unit baselines) keep their
+    inherited execution mode. When `only_unset`, a field is only applied to
+    controls where it is currently empty. The Accountable RASCI assignment is
+    only replaced on controls where the owner field is actually applied to
+    that specific control -- never across the whole baseline. `dry_run`
+    counts the controls that would change without saving or auditing
+    anything.
+    """
+    items = baseline.controls.select_related("control").prefetch_related("responsibilities")
+    if domain_ids:
+        items = items.filter(control__domain_id__in=domain_ids)
+
+    changed = 0
+    for item in items:
+        apply_owner = not only_unset or item.owner_id is None
+        apply_maturity = not only_unset or item.target_maturity is None
+        apply_cadence = bool(cadence) and (not only_unset or item.cadence == ControlCadence.UNSPECIFIED)
+        apply_mode = not (item.inherited and item.execution_mode == ExecutionMode.CENTRAL)
+
+        if (
+            (not apply_owner or item.owner_id == owner.pk)
+            and (not apply_maturity or item.target_maturity == target_maturity)
+            and (not apply_mode or item.execution_mode == execution_mode)
+            and (not apply_cadence or item.cadence == cadence)
+        ):
+            continue  # nothing applicable would actually change this control
+
+        changed += 1
+        if dry_run:
+            continue
+
+        owner_changed = apply_owner and item.owner_id != owner.pk
+        if apply_owner:
+            item.owner = owner
+        if apply_maturity:
+            item.target_maturity = target_maturity
+        if apply_mode:
+            item.execution_mode = execution_mode
+        if apply_cadence:
+            item.cadence = cadence
+        item.full_clean(exclude=["services", "processes", "contracts"])
+        item.save()
+
+        if owner_changed:
+            # save() above already get_or_create's the R role and fills A when
+            # unset; here we drop a stale A left over from the previous owner.
+            item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exclude(
+                user_id=owner.pk
+            ).delete()
+            if not item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exists():
+                ControlResponsibility.objects.create(
+                    program_control=item, user=owner, responsibility=ResponsibilityKind.ACCOUNTABLE
+                )
+
+    if not dry_run:
+        AuditEvent.append(
+            action="COMPLIANCE_BASELINE_DEFAULTS_APPLIED",
+            object_type="compliance.baselinerevision",
+            object_id=str(baseline.pk),
+            actor=actor,
+            source="WEB",
+            after={
+                "updated_controls": changed,
+                "owner": str(owner.pk),
+                "target_maturity": target_maturity,
+                "execution_mode": execution_mode,
+                "cadence": cadence or "",
+                "only_unset": only_unset,
+                "domain_ids": [str(value) for value in domain_ids] if domain_ids else [],
+            },
+        )
+    return changed
+
+
 def _validate_link_scope(item: ProgramControl) -> None:
     unit_id = item.baseline.program.unit_id
     if unit_id is None:

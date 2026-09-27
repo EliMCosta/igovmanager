@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 19:36-0300\n"
+"POT-Creation-Date: 2026-09-27 19:52-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -306,6 +306,12 @@ msgstr "Cadência (opcional)"
 
 msgid "Keep cadence imported"
 msgstr "Manter cadência importada"
+
+msgid "Restrict to fields (optional)"
+msgstr "Restringir a campos (opcional)"
+
+msgid "Only fill fields that are still unset"
+msgstr "Preencher apenas campos ainda não definidos"
 
 msgid "Test definition"
 msgstr "Definição do teste"
@@ -3160,8 +3166,9 @@ msgstr "Requisito removido e controles recalculados."
 msgid "Removed DSR control and recalculated baseline."
 msgstr "Controle DSR removido e linha de base recalculada."
 
-msgid "Default configuration applied to draft controls."
-msgstr "Configuração padrão aplicada aos controles do rascunho."
+#, python-format
+msgid "Default configuration applied to %(count)s control(s)."
+msgstr "Configuração padrão aplicada a %(count)s controle(s)."
 
 msgid "Baseline activated. The review has become immutable."
 msgstr "Linha de base ativado. A revisão tornou-se imutável."
@@ -19532,6 +19539,31 @@ msgstr ""
 "  Orientações e obrigações locais são mantidas separadamente do catálogo "
 "original."
 
+msgid "Confirm defaults"
+msgstr "Confirmar padrões"
+
+msgid "Confirm default RASCI and configuration"
+msgstr "Confirmar RASCI e configuração padrão"
+
+#, python-format
+msgid "This will change %(count)s control."
+msgid_plural "This will change %(count)s controls."
+msgstr[0] "Isso vai alterar %(count)s controle."
+msgstr[1] "Isso vai alterar %(count)s controles."
+
+msgid ""
+"No control matches the chosen options and scope; applying now would have no "
+"effect."
+msgstr ""
+"Nenhum controle corresponde às opções e ao escopo escolhidos; aplicar agora "
+"não teria efeito."
+
+msgid "Confirm and apply"
+msgstr "Confirmar e aplicar"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
 msgid "late"
 msgstr "atrasada"
 
@@ -20835,9 +20867,6 @@ msgstr "Criar campanha"
 
 msgid "Save"
 msgstr "Salvar"
-
-msgid "Cancel"
-msgstr "Cancelar"
 
 msgid "Define execution, links and RASCI responsibility before activation."
 msgstr ""
