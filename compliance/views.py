@@ -1406,11 +1406,17 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
             {"missing_release": True},
         )
     query = request.GET.get("q", "").strip()
+    domain_ids = request.GET.getlist("domains")
+    source_ids = request.GET.getlist("sources")
     controls = program.current_baseline.controls.select_related("control__domain", "owner").annotate(
         active_test_count=Count("tests", filter=Q(tests__active=True)),
     )
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")
+    if domain_ids:
+        controls = controls.filter(control__domain_id__in=domain_ids)
+    if source_ids:
+        controls = controls.filter(control__reference_mappings__reference__source_id__in=source_ids)
     if query:
         controls = controls.filter(
             Q(control__code__icontains=query)
@@ -1418,28 +1424,65 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
             | Q(control__domain__code__icontains=query)
             | Q(control__domain__name__icontains=query)
         )
-    page = Paginator(
-        controls.order_by("control__source_order", "control__code"),
-        50,
-    ).get_page(request.GET.get("page"))
+    controls = controls.order_by("control__source_order", "control__code").distinct()
+    total = controls.count()
+    search_url = reverse("compliance:program-control-search", args=[program.pk])
+    if request.GET.get("add_all"):
+        # Union the matches with the caller's current selection instead of the page
+        # alone, so "Add all" never drops controls picked before the filter changed.
+        selected_ids = set(request.GET.getlist("controls")) | {
+            str(pk) for pk in controls.values_list("pk", flat=True)
+        }
+        items = (
+            program.current_baseline.controls.filter(pk__in=selected_ids)
+            .select_related("control__domain", "owner")
+            .order_by("control__source_order", "control__code")
+        )
+        return render(
+            request,
+            "management/_control_picker_chips.html",
+            {
+                "field_name": "controls",
+                "items": [
+                    {
+                        "id": str(item.pk),
+                        "code": item.control.code,
+                        "title": item.control.title,
+                        "domain": item.control.domain.name,
+                        "owner": str(item.owner) if item.owner_id else gettext("Not allocated"),
+                    }
+                    for item in items
+                ],
+            },
+        )
+    page = Paginator(controls, 50).get_page(request.GET.get("page"))
     selected = set(request.GET.getlist("controls"))
     for item in page.object_list:
         item.selected = str(item.pk) in selected
         item.code = item.control.code
         item.title = item.control.title
         item.domain = str(item.control.domain)
+    add_all_params = {"add_all": "1"}
+    if query:
+        add_all_params["q"] = query
+    if domain_ids:
+        add_all_params["domains"] = domain_ids
+    if source_ids:
+        add_all_params["sources"] = source_ids
     return render(
         request,
         "management/_control_search_results.html",
         {
             "page": page,
             "query": query,
-            "search_url": reverse(
-                "compliance:program-control-search",
-                args=[program.pk],
-            ),
+            "search_url": search_url,
             "release_id": "",
             "campaign_preparation": True,
+            "total": total,
+            # This view only backs CampaignForm's "controls" field, so the target id
+            # of its selected-controls chip container can be hardcoded here.
+            "add_all_url": f"{search_url}?{urlencode(add_all_params, doseq=True)}",
+            "add_all_target": "id_controls_selected",
         },
     )
 

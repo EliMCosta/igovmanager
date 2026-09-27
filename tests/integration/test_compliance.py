@@ -759,6 +759,54 @@ def test_campaign_rejects_mixed_local_and_central_control_selection(
 
 
 @pytest.mark.django_db
+def test_campaign_scope_by_filter_selects_all_matching_baseline_controls(
+    client, catalog_factory, user_factory
+):
+    release, control, source = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="SCOPE", name="Escopo por filtro")
+    baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    prepare_procedures(program)
+    client.force_login(manager)
+
+    response = client.post(
+        reverse("compliance:campaign-create", args=[program.pk]),
+        {
+            "name": "Campanha por domínio",
+            "starts_on": timezone.localdate().isoformat(),
+            "due_date": (timezone.localdate() + timedelta(days=10)).isoformat(),
+            "reviewer": "",
+            "domains": [str(control.domain_id)],
+        },
+    )
+    assert response.status_code == 302
+    campaign = program.campaigns.get()
+    assert list(campaign.assessments.values_list("program_control_id", flat=True)) == [item.pk]
+
+    response = client.post(
+        reverse("compliance:campaign-create", args=[program.pk]),
+        {
+            "name": "Campanha sem escopo",
+            "starts_on": timezone.localdate().isoformat(),
+            "due_date": (timezone.localdate() + timedelta(days=10)).isoformat(),
+            "reviewer": "",
+        },
+    )
+    assert response.status_code == 200
+    assert "controls" in response.context["form"].errors
+    assert program.campaigns.count() == 1
+
+    search_response = client.get(
+        reverse("compliance:program-control-search", args=[program.pk]),
+        {"domains": [str(control.domain_id)]},
+    )
+    assert search_response.status_code == 200
+    assert search_response.context["total"] == 1
+
+
+@pytest.mark.django_db
 def test_parser_supports_bom_multiline_dynamic_sources_and_hierarchy():
     parsed = parse_scf_csv(synthetic_scf_csv(bad_cadence=True))
     assert parsed.version == "2026.2"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 18:25-0300\n"
+"POT-Creation-Date: 2026-09-27 19:10-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -338,10 +338,20 @@ msgstr "No asignados"
 
 msgid ""
 "List the tests before selecting the controls. Active tests will be "
-"automatically linked to evaluations when creating the campaign."
+"automatically linked to evaluations when creating the campaign. Selecting a "
+"field or source without picking controls scopes the campaign to every "
+"matching baseline control."
 msgstr ""
 "Lista las pruebas antes de seleccionar los controles. Las pruebas activas se "
-"vincularán automáticamente a las evaluaciones al crear la campaña."
+"vincularán automáticamente a las evaluaciones al crear la campaña. Elegir un "
+"dominio o una fuente sin seleccionar controles limita la campaña a todos "
+"los controles de la línea base que coincidan."
+
+msgid "Select at least one control, or a field/source filter."
+msgstr "Seleccione al menos un control, o un filtro de dominio/fuente."
+
+msgid "No baseline control matches the selected filters."
+msgstr "Ningún control de la línea base coincide con los filtros seleccionados."
 
 msgid "List at least one active test before creating the campaign for:"
 msgstr "Lista al menos una prueba activa antes de crear la campaña para:"
@@ -3027,6 +3037,9 @@ msgstr "Brecha RASCI"
 msgid "with effective exception"
 msgstr "con excepción efectiva"
 
+msgid "retest due"
+msgstr "vencido para repetir la prueba"
+
 msgid "measured maturity"
 msgstr "vencimiento medido"
 
@@ -3058,6 +3071,9 @@ msgstr "No se aprobó el procedimiento"
 
 msgid "Effective exception"
 msgstr "Excepción efectiva"
+
+msgid "Expired / retest due"
+msgstr "Vencido / requiere nueva prueba"
 
 msgid "With measured maturity"
 msgstr "Con vencimiento medido"
@@ -13104,8 +13120,8 @@ msgstr "Los cambios de emergencia requieren justificación."
 
 msgid "Emergency changes require a post-change review deadline."
 msgstr ""
-"Los cambios de emergencia requieren un plazo para la evaluación posterior "
-"al cambio."
+"Los cambios de emergencia requieren un plazo para la evaluación posterior al "
+"cambio."
 
 msgid "The planned end must be after the beginning."
 msgstr "El fin previsto debe ser después del comienzo."
@@ -16444,12 +16460,6 @@ msgstr "Sólo se puede reasignar una medición de revisión."
 msgid "Measurement allocated for revision: {value0}"
 msgstr "Medición asignada para la revisión: {value0}"
 
-msgid "All connected measurements shall be approved."
-msgstr "Todas las mediciones conectadas serán aprobadas."
-
-msgid "All measurements shall belong to indicators of this contract."
-msgstr "Todas las mediciones pertenecen a indicadores de este contrato."
-
 msgid ""
 "Measurements shall be terminated in the reference month of the contractual "
 "review."
@@ -16462,6 +16472,12 @@ msgid ""
 msgstr ""
 "Una medición ya está vinculada a otro examen contractual presentado o "
 "aprobado."
+
+msgid "All connected measurements shall be approved."
+msgstr "Todas las mediciones conectadas serán aprobadas."
+
+msgid "All measurements shall belong to indicators of this contract."
+msgstr "Todas las mediciones pertenecen a indicadores de este contrato."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
@@ -21911,6 +21927,15 @@ msgstr "Ayuda para %(value0)s: %(value1)s"
 msgid "mandatory"
 msgstr "obligatorio"
 
+msgid "Search in catalog"
+msgstr "Búsqueda en el catálogo"
+
+msgid "Code, title or domain"
+msgstr "Código, título o dominio"
+
+msgid "Try again"
+msgstr "Inténtalo de nuevo."
+
 msgid "· Initial owner / executor:"
 msgstr "· Propietario inicial / verdugo:"
 
@@ -21924,17 +21949,20 @@ msgstr "×"
 msgid "No controls selected."
 msgstr "No hay controles seleccionados."
 
-msgid "Search in catalog"
-msgstr "Búsqueda en el catálogo"
-
-msgid "Code, title or domain"
-msgstr "Código, título o dominio"
-
-msgid "Try again"
-msgstr "Inténtalo de nuevo."
-
 msgid "Choose the SCF catalog first."
 msgstr "Elige el catálogo SCF primero."
+
+#, python-format
+msgid "%(count)s matching control"
+msgid_plural "%(count)s matching controls"
+msgstr[0] "%(count)s control coincidente"
+msgstr[1] "%(count)s controles coincidentes"
+
+#, python-format
+msgid "Add all %(count)s result"
+msgid_plural "Add all %(count)s results"
+msgstr[0] "Agregar %(count)s resultado"
+msgstr[1] "Agregar todos los %(count)s resultados"
 
 msgid "Selected"
 msgstr "Seleccionado"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 18:25-0300\n"
+"POT-Creation-Date: 2026-09-27 19:10-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -336,10 +336,20 @@ msgstr "Não atribuído"
 
 msgid ""
 "List the tests before selecting the controls. Active tests will be "
-"automatically linked to evaluations when creating the campaign."
+"automatically linked to evaluations when creating the campaign. Selecting a "
+"field or source without picking controls scopes the campaign to every "
+"matching baseline control."
 msgstr ""
 "Cadastre os testes antes de selecionar os controles. Os testes ativos serão "
-"vinculados automaticamente às avaliações ao criar a campanha."
+"vinculados automaticamente às avaliações ao criar a campanha. Selecionar um "
+"domínio ou uma fonte sem escolher controles delimita a campanha a todos os "
+"controles da linha de base correspondentes."
+
+msgid "Select at least one control, or a field/source filter."
+msgstr "Selecione ao menos um controle, ou um filtro de domínio/fonte."
+
+msgid "No baseline control matches the selected filters."
+msgstr "Nenhum controle da linha de base corresponde aos filtros selecionados."
 
 msgid "List at least one active test before creating the campaign for:"
 msgstr "Cadastre pelo menos um teste ativo antes de criar a campanha para: "
@@ -2996,6 +3006,9 @@ msgstr "Lacuna RASCI"
 msgid "with effective exception"
 msgstr "com exceção efetiva"
 
+msgid "retest due"
+msgstr "vencido para reteste"
+
 msgid "measured maturity"
 msgstr "maturidade medida"
 
@@ -3027,6 +3040,9 @@ msgstr "Sem procedimento aprovado"
 
 msgid "Effective exception"
 msgstr "Exceção efetiva"
+
+msgid "Expired / retest due"
+msgstr "Vencido / requer novo teste"
 
 msgid "With measured maturity"
 msgstr "Com maturidade medida"
@@ -16227,12 +16243,6 @@ msgstr "Somente uma medição em revisão pode ser reatribuída."
 msgid "Measurement allocated for revision: {value0}"
 msgstr "Medição atribuída para revisão: {value0}"
 
-msgid "All connected measurements shall be approved."
-msgstr "Todas as medições vinculadas devem estar aprovadas."
-
-msgid "All measurements shall belong to indicators of this contract."
-msgstr "Todas as medições devem pertencer a indicadores deste contrato."
-
 msgid ""
 "Measurements shall be terminated in the reference month of the contractual "
 "review."
@@ -16244,6 +16254,12 @@ msgid ""
 msgstr ""
 "Uma medição já está vinculada a outra revisão contratual submetida ou "
 "aprovada."
+
+msgid "All connected measurements shall be approved."
+msgstr "Todas as medições vinculadas devem estar aprovadas."
+
+msgid "All measurements shall belong to indicators of this contract."
+msgstr "Todas as medições devem pertencer a indicadores deste contrato."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "A soma das deduções não pode exceder o valor bruto."
@@ -21627,6 +21643,15 @@ msgstr "Ajuda sobre %(value0)s: %(value1)s"
 msgid "mandatory"
 msgstr "obrigatório"
 
+msgid "Search in catalog"
+msgstr "Buscar no catálogo"
+
+msgid "Code, title or domain"
+msgstr "Código, título ou domínio"
+
+msgid "Try again"
+msgstr "Tentar novamente"
+
 msgid "· Initial owner / executor:"
 msgstr "· Dono / executor inicial:"
 
@@ -21640,17 +21665,20 @@ msgstr "×"
 msgid "No controls selected."
 msgstr "Nenhum controle selecionado."
 
-msgid "Search in catalog"
-msgstr "Buscar no catálogo"
-
-msgid "Code, title or domain"
-msgstr "Código, título ou domínio"
-
-msgid "Try again"
-msgstr "Tentar novamente"
-
 msgid "Choose the SCF catalog first."
 msgstr "Escolha primeiro o catálogo SCF."
+
+#, python-format
+msgid "%(count)s matching control"
+msgid_plural "%(count)s matching controls"
+msgstr[0] "%(count)s controle correspondente"
+msgstr[1] "%(count)s controles correspondentes"
+
+#, python-format
+msgid "Add all %(count)s result"
+msgid_plural "Add all %(count)s results"
+msgstr[0] "Adicionar %(count)s resultado"
+msgstr[1] "Adicionar todos os %(count)s resultados"
 
 msgid "Selected"
 msgstr "Selecionado"

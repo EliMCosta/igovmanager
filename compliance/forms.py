@@ -447,7 +447,7 @@ class CampaignForm(ComplianceStyledForm):
         label=gettext_lazy("Fonts"), queryset=SCFReferenceSource.objects.none(), required=False
     )
     controls = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Controls"), queryset=ProgramControl.objects.none(), required=True
+        label=gettext_lazy("Controls"), queryset=ProgramControl.objects.none(), required=False
     )
 
     class Meta:
@@ -487,6 +487,8 @@ class CampaignForm(ComplianceStyledForm):
                 .select_related("control__domain")
                 .order_by("control__source_order", "control__code")
             )
+            controls_auto_id = self["controls"].auto_id
+            selected_include = f"[data-control-query], #{controls_auto_id}_selected input"
             self.control_picker = {
                 "field_name": "controls",
                 "search_url": reverse("compliance:program-control-search", args=[program.pk]),
@@ -503,27 +505,48 @@ class CampaignForm(ComplianceStyledForm):
                 "release_field_id": "",
                 "multiple": True,
                 "help": gettext(
-                    "List the tests before selecting the controls. Active tests will be automatically linked to evaluations when creating the campaign."
+                    "List the tests before selecting the controls. Active tests will be automatically linked to evaluations when creating the campaign. Selecting a field or source without picking controls scopes the campaign to every matching baseline control."
                 ),
+                "extra_include": f"#{self['domains'].auto_id}, #{self['sources'].auto_id}",
             }
+            # Changing the field/source filters re-runs the control search so the picker
+            # (and its "Add all N results" action) reflects the narrowed scope.
+            for name, other in (("domains", "sources"), ("sources", "domains")):
+                self.fields[name].widget.attrs.update(
+                    {
+                        "hx-get": self.control_picker["search_url"],
+                        "hx-target": f"#{controls_auto_id}_results",
+                        "hx-sync": "closest form:replace",
+                        "hx-trigger": "change",
+                        "hx-include": f"{selected_include}, #{self[other].auto_id}",
+                    }
+                )
         for name in ("reviewer", "domains", "sources", "controls"):
             self.fields[name].widget.attrs["class"] = "ui-select"
 
     def clean(self):
         cleaned_data = super().clean()
         if not self.errors:
-            missing_tests = list(
-                ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
-                .exclude(tests__active=True)
-                .values_list("control__code", flat=True)
-            )
-            if missing_tests:
-                self.add_error(
-                    "controls",
-                    gettext("List at least one active test before creating the campaign for:")
-                    + ", ".join(missing_tests)
-                    + ".",
+            domains = cleaned_data.get("domains")
+            sources = cleaned_data.get("sources")
+            controls = cleaned_data.get("controls")
+            if not controls and not domains and not sources:
+                self.add_error("controls", gettext("Select at least one control, or a field/source filter."))
+            elif not self.selected_controls():
+                self.add_error("controls", gettext("No baseline control matches the selected filters."))
+            else:
+                missing_tests = list(
+                    ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
+                    .exclude(tests__active=True)
+                    .values_list("control__code", flat=True)
                 )
+                if missing_tests:
+                    self.add_error(
+                        "controls",
+                        gettext("List at least one active test before creating the campaign for:")
+                        + ", ".join(missing_tests)
+                        + ".",
+                    )
         return cleaned_data
 
     def selected_controls(self):
