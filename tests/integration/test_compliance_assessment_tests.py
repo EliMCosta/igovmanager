@@ -14,7 +14,7 @@ from compliance.models import (
     ControlTest,
 )
 from compliance.services.workflow import add_assessment_test, submit_assessment, withdraw_assessment
-from core.models import Role
+from core.models import AuditEvent, Role
 from tests.support import compliance as compliance_cases
 from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
@@ -569,7 +569,12 @@ def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewe
     withdraw_assessment(assessment, manager, reason="Preciso revisar uma evidência")
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.RETURNED
-    assert assessment.review_notes == "Preciso revisar uma evidência"
+    assert assessment.review_notes == ""
+    assert AuditEvent.objects.filter(
+        action="WORKFLOW_ASSESSMENT_WITHDRAW",
+        object_id=str(assessment.pk),
+        metadata__reason="Preciso revisar uma evidência",
+    ).exists()
     assert reviewer.notifications.filter(dedup_key__startswith="compliance-withdrawn").exists()
 
     with pytest.raises(ValidationError) as exc_info:
@@ -607,7 +612,7 @@ def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, 
     assert without_analysis(response.url) == detail_url
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.RETURNED
-    assert assessment.review_notes == "Preciso ajustar a evidência anexada"
+    assert assessment.review_notes == ""
 
     response = client.get(detail_url)
     assert response.status_code == 200

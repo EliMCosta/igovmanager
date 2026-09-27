@@ -524,9 +524,9 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Inform the reason for the withdrawal."))
+    # The reason lives in the audit trail and the reviewer's notification; review_notes stays the reviewer's.
     assessment.state = AssessmentState.RETURNED
-    assessment.review_notes = reason
-    assessment.save(update_fields=["state", "review_notes", "updated_at"])
+    assessment.save(update_fields=["state", "updated_at"])
     if assessment.reviewer_id:
         notify(
             assessment.reviewer,
