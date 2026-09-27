@@ -52,16 +52,20 @@ class RequestContextMiddleware:
         from opentelemetry import trace
 
         trace.get_current_span().set_attribute("request.id", str(request_id))
-        bind_management_unit_scope(request)
         actor_token = audit_actor_id.set(request.user.pk if request.user.is_authenticated else None)
         request_token = audit_request_id.set(request_id)
         source_token = audit_source.set("API" if request.path.startswith("/api/") else "WEB")
         try:
             from .module_access import read_module_availability
-            from .permissions import read_capability_snapshot
+            from .permissions import read_capability_snapshot, unit_tree_scope
 
             read = request.method in {"GET", "HEAD"}
-            with read_capability_snapshot(request.user, enabled=read), read_module_availability(enabled=read):
+            with (
+                unit_tree_scope(),
+                read_capability_snapshot(request.user, enabled=read),
+                read_module_availability(enabled=read),
+            ):
+                bind_management_unit_scope(request)
                 response = self.get_response(request)
             if response.status_code == 403:
                 from .security_events import security_event

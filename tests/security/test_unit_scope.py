@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from types import ModuleType
 from unittest.mock import patch
 
 import pytest
-from django.core.exceptions import ValidationError
 from django.db import connection
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
@@ -17,23 +17,37 @@ from compliance.models import ComplianceProgram
 from compliance.permissions import can_view_program, scoped_programs
 from core.middleware import ModuleAvailabilityMiddleware
 from core.models import CapabilityCode, ModuleConfiguration, OrganizationUnit, Role, RoleAssignment
-from core.permissions import MANAGEMENT_UNIT_SCOPE_ATTR, scope_queryset
+from core.permissions import (
+    MANAGEMENT_UNIT_SCOPE_ATTR,
+    CapabilityGrants,
+    scope_queryset,
+    unit_tree,
+    unit_tree_scope,
+)
 from core.unit_scope import (
     MANAGEMENT_UNIT_SCOPE_SESSION_KEY,
     active_unit_scope,
     available_management_units,
     bind_management_unit_scope,
+    management_unit_options,
     resolve_unit_scope,
 )
 from governance.models import (
+    AcceptanceRecommendation,
     Contract,
+    ContractPerformanceReview,
     GovernanceBody,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
+    PerformanceIndicator,
     PlanningCycle,
     PlanningMode,
     PlanningScope,
     PlanningTemplate,
     Publication,
     PublicationResource,
+    ReferenceValueKind,
     Service,
     ServiceType,
     Supplier,
@@ -42,9 +56,12 @@ from governance.services.contracts import scoped_suppliers
 from governance.services.planning import scoped_planning_cycles
 from governance.services.publication import scoped_publications
 from governance.services.topology import scoped_topology_nodes
+from tests.support.governance_oversight import reference
 from tests.support.planning_helpers import plan_execution as plan_execution
+from tests.support.planning_helpers import planned_objective
 from tests.support.work import grant_work_management as grant_work_management
 from work.models import Project, ProjectStatus, Task
+from work.permissions import can_manage_task, can_reassign_task, can_view_task
 
 pytestmark = pytest.mark.django_db
 
@@ -122,13 +139,14 @@ def test_dashboard_and_list_consolidate_hierarchy_and_clear_selection(client, us
             for item in dashboard.context["domain_overview"][0]["items"]
             if item["label"] == "Serviços ativos"
         ) == len(expected)
+        # The permission layer's two-column tree read; the selector reads its labels apart.
         tree_reads = [
             query
             for query in queries
-            if 'SELECT "core_organizationunit"."id" AS "pk", "core_organizationunit"."parent_id"'
-            in query["sql"]
+            if 'SELECT "core_organizationunit"."id" AS "pk", '
+            '"core_organizationunit"."parent_id" AS "parent_id" FROM' in query["sql"]
         ]
-        assert len(tree_reads) == (2 if selected else 0)
+        assert len(tree_reads) == (1 if selected else 0)
         listing = client.get(reverse("management:service-list"))
         assert {item.pk for item in listing.context["page"]} == {services[key].pk for key in expected}
         if selected:
@@ -143,9 +161,9 @@ def test_scope_selector_hides_organization_root(client, user_factory, scope_tree
     user = user_factory(role=Role.SERVICE_ARCHITECT)
     client.force_login(user)
     response = client.get(reverse("management:service-list"))
-    units = list(response.context["management_unit_scope"]["units"])
-    assert scope_tree["root"] not in units
-    assert {scope_tree["tic"], scope_tree["adm"]} <= set(units)
+    units = {option.pk for option in response.context["management_unit_scope"]["units"]}
+    assert str(scope_tree["root"].pk) not in units
+    assert {str(scope_tree["tic"].pk), str(scope_tree["adm"].pk)} <= units
     assert scope_tree["root"] in available_management_units(user)
     assert (
         client.post(reverse("management:unit-scope-select"), {"unit": str(scope_tree["root"].pk)}).status_code
@@ -157,9 +175,66 @@ def test_scope_selector_keeps_distinct_roots(client, user_factory, scope_tree):
     user = user_factory(role=Role.SERVICE_ARCHITECT)
     client.force_login(user)
     response = client.get(reverse("management:service-list"))
-    assert {scope_tree["root"], scope_tree["outside"]} <= set(
-        response.context["management_unit_scope"]["units"]
+    assert {str(scope_tree["root"].pk), str(scope_tree["outside"].pk)} <= {
+        option.pk for option in response.context["management_unit_scope"]["units"]
+    }
+
+
+def assignment_rows(user):
+    return list(
+        RoleAssignment.objects.filter(user=user).values_list("role_id", "unit_id", "role__capabilities__code")
     )
+
+
+def test_scope_selector_options_follow_the_tree(user_factory, scope_tree, django_assert_num_queries):
+    rows = assignment_rows(user_factory(role=Role.VIEWER))
+    with django_assert_num_queries(1):
+        options = management_unit_options(rows)
+    # Roots and siblings by code; the inactive INFRA only appears while selected.
+    assert [option.label for option in options] == [
+        "OUT — Outra organização",
+        "ROOT — Organização",
+        "↳\u00a0ADM — Administração",
+        "↳\u00a0TIC — TIC",
+    ]
+    assert management_unit_options(rows, scope_tree["leaf"])[-1].label == (
+        "\u00a0\u00a0\u00a0↳\u00a0INFRA — Infraestrutura"
+    )
+    scope_tree["outside"].delete()
+    assert [option.label for option in management_unit_options(rows)] == [
+        "ADM — Administração",
+        "TIC — TIC",
+    ]
+    # A single option would repeat the default scope, unless it must be cleared.
+    leaf_rows = assignment_rows(user_factory(role=Role.VIEWER, unit=scope_tree["adm"]))
+    assert management_unit_options(leaf_rows) == []
+    assert [option.pk for option in management_unit_options(leaf_rows, scope_tree["adm"])] == [
+        str(scope_tree["adm"].pk)
+    ]
+    configuration_only = user_factory(role=Role.ADMIN)
+    assert management_unit_options(assignment_rows(configuration_only)) == []
+
+
+@pytest.mark.parametrize("global_grant", [True, False])
+def test_scope_selector_keeps_only_child_when_default_includes_parent(user_factory, global_grant):
+    parent = OrganizationUnit.objects.create(code="ROOT", name="Organization")
+    child = OrganizationUnit.objects.create(code="CHILD", name="Child", parent=parent)
+    user = user_factory(role=Role.VIEWER, unit=None if global_grant else parent)
+    assert set(available_management_units(user)) == {parent, child}
+    assert [option.pk for option in management_unit_options(assignment_rows(user))] == [str(child.pk)]
+
+
+def test_scope_selector_is_disabled_where_the_unit_does_not_apply(client, user_factory, scope_tree):
+    client.force_login(user_factory(role=Role.AUDITOR))
+    audit = client.get(reverse("management:audit-list")).content.decode()
+    publications = client.get(reverse("management:publication-list")).content.decode()
+    assert 'data-auto-submit disabled aria-describedby="management-unit-scope-note"' in audit
+    assert "A unidade analisada não se aplica a esta página." in audit
+    assert 'id="management-unit-scope" name="unit" data-auto-submit title=' in publications
+    assert "(inclui subordinadas)" not in publications
+
+    client.force_login(user_factory(role=Role.VIEWER, unit=scope_tree["adm"]))
+    assert 'id="management-unit-scope"' not in client.get(reverse("management:service-list")).content.decode()
 
 
 @pytest.mark.parametrize("assignment", [None, "root", "tic"])
@@ -176,26 +251,183 @@ def test_saved_organization_root_resets_to_authorized_default(client, user_facto
 
     assert response.status_code == 200
     assert MANAGEMENT_UNIT_SCOPE_SESSION_KEY not in client.session
-    assert response.context["management_unit_scope"]["selected"] is None
+    assert response.context["management_unit_scope"]["selected_id"] == ""
     assert active_unit_scope(response.wsgi_request.user) is None
-    expected = services.values() if assignment is None else [services[assignment]]
-    assert {item.pk for item in response.context["page"]} == {item.pk for item in expected}
+    subtree = {None: list(scope_tree), "root": ["root", "tic", "leaf", "adm"], "tic": ["tic", "leaf"]}
+    assert {item.pk for item in response.context["page"]} == {services[key].pk for key in subtree[assignment]}
 
 
-def test_parent_selection_never_grants_child_permissions(user_factory, scope_tree):
-    user = user_factory(role=Role.VIEWER, unit=scope_tree["root"])
+def test_parent_assignment_reads_the_subtree_and_selection_never_grants(user_factory, scope_tree):
+    user = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
     services = services_for_tree(scope_tree)
+    subtree = {services["tic"], services["leaf"]}
+    assert set(scope_queryset(Service.objects.all(), user)) == subtree
+    assert (
+        set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == subtree
+    )
+    assert set(available_management_units(user)) == {scope_tree["tic"], scope_tree["leaf"]}
     bind(user, scope_tree["root"])
-    assert set(scope_queryset(Service.objects.all(), user)) == {services["root"]}
-    assert set(available_management_units(user)) == {
-        scope_tree[key] for key in ["root", "tic", "leaf", "adm"]
+    assert set(scope_queryset(Service.objects.all(), user)) == subtree
+    bind(user, scope_tree["leaf"])
+    assert set(scope_queryset(Service.objects.all(), user)) == {services["leaf"]}
+    bind(user, scope_tree["adm"])
+    assert not scope_queryset(Service.objects.all(), user).exists()
+
+
+def indicator_at(unit, owner):
+    # An indicator measures exactly one record: a service in the unit, or an organizational objective.
+    link = (
+        {
+            "service": Service.objects.create(
+                name="Medido", service_type=ServiceType.BUSINESS, description="KPI", unit=unit
+            )
+        }
+        if unit
+        else {"objective": planned_objective(code="OBJ", owner=owner)}
+    )
+    return PerformanceIndicator.objects.create(
+        **link,
+        code=f"KPI-{unit.code if unit else 'ORG'}",
+        name="Disponibilidade",
+        description="Disponibilidade mensal",
+        unit=unit,
+        owner=owner,
+        management_level="OPERATIONAL" if unit else "STRATEGIC",
+        nature="OUTPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("99.5"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Apurado no período.",
+    )
+
+
+def measurement_of(indicator, user, end):
+    return IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=end.replace(day=1),
+        period_end=end,
+        actual_value=Decimal("98.0"),
+        measured_by=user,
+    )
+
+
+def test_parent_reads_child_indicators_but_writes_only_its_own_unit(client, user_factory, scope_tree):
+    root, tic = scope_tree["root"], scope_tree["tic"]
+    manager = user_factory(role=Role.SERVICE_ARCHITECT, unit=root)
+    recorder = user_factory(role=Role.SERVICE_ARCHITECT, unit=tic)
+    indicator = indicator_at(tic, recorder)
+    this_month = timezone.localdate().replace(day=1)
+    measurement = measurement_of(indicator, recorder, this_month - timedelta(days=1))
+    grants = CapabilityGrants(manager)
+    assert grants.units(CapabilityCode.INDICATORS_MANAGE, "update") == {str(root.pk)}
+    assert str(tic.pk) in grants.units(CapabilityCode.INDICATORS_MANAGE, "read")
+
+    client.force_login(manager)
+    assert indicator in client.get(reverse("management:indicator-list")).context["page"]
+    detail = client.get(reverse("management:indicator-detail", args=[indicator.pk]))
+    assert detail.status_code == 200
+    assert not detail.context["can_edit"] and not detail.context["can_measure"]
+    assert client.get(f"/api/v1/management/indicators/{indicator.pk}/").status_code == 200
+    payload = {
+        "indicator": str(indicator.pk),
+        "period_start": this_month.isoformat(),
+        "period_end": timezone.localdate().isoformat(),
+        "actual_value": "97.0000",
+        "deduction_amount": "0.00",
     }
-    RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
-    assert set(scope_queryset(Service.objects.all(), user)) == {services["root"], services["tic"]}
-    assert set(scope_queryset(Service.objects.all(), user, capability=CapabilityCode.SERVICES_MANAGE)) == {
-        services["root"],
-        services["tic"],
-    }
+    for response in [
+        client.get(reverse("management:indicator-edit", args=[indicator.pk])),
+        client.post(reverse("management:measurement-create", args=[indicator.pk])),
+        client.post(reverse("management:measurement-approve", args=[measurement.pk])),
+        client.patch(
+            f"/api/v1/management/indicators/{indicator.pk}/",
+            {"name": "Alterado"},
+            content_type="application/json",
+        ),
+        client.post("/api/v1/management/measurements/", payload, content_type="application/json"),
+    ]:
+        assert response.status_code in {403, 404}
+    assert PerformanceIndicator.objects.get(pk=indicator.pk).name == "Disponibilidade"
+    assert list(indicator.measurements.all()) == [measurement]
+    # The same request succeeds where the assignment is exact.
+    client.force_login(recorder)
+    assert (
+        client.post("/api/v1/management/measurements/", payload, content_type="application/json").status_code
+        == 201
+    )
+
+
+def test_parent_reads_child_tasks_but_manages_only_its_own_unit(user_factory, scope_tree):
+    manager = user_factory(role=None)
+    grant_work_management(manager, unit=scope_tree["root"])
+    task = Task.objects.create(title="Na TIC", unit=scope_tree["tic"], assignee=manager)
+    assert can_view_task(manager, task)
+    assert not can_manage_task(manager, task)
+    assert not can_reassign_task(manager, task)
+
+
+def test_parent_cannot_link_or_delete_child_records_through_the_api(client, user_factory, scope_tree):
+    root, tic = scope_tree["root"], scope_tree["tic"]
+    nodes = [
+        Service.objects.create(
+            name=name, service_type=ServiceType.BUSINESS, description=name, unit=tic
+        ).topology_node
+        for name in ("Origem", "Destino")
+    ]
+    edge = {"source": str(nodes[0].pk), "target": str(nodes[1].pk), "relation": "COMPOSED_OF"}
+    contract = Contract.objects.create(
+        number="1", year=2026, object="Suporte", supplier=Supplier.objects.create(legal_name="F"), unit=tic
+    )
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=root)
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=timezone.localdate().replace(day=1),
+        prepared_by=inspector,
+        summary="Rascunho",
+        gross_amount=Decimal("1000.00"),
+        recommendation=AcceptanceRecommendation.ACCEPT,
+    )
+    review_url = f"/api/v1/portfolio/contract-performance-reviews/{review.pk}/"
+    for unit, edge_status, delete_statuses in [(root, 403, {403, 404}), (tic, 201, {204})]:
+        client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=unit))
+        response = client.post(
+            "/api/v1/management/topology/relationships/", edge, content_type="application/json"
+        )
+        assert response.status_code == edge_status
+        if unit == tic:
+            RoleAssignment.objects.create(user=inspector, role=Role.CONTRACT_INSPECTOR, unit=tic)
+        client.force_login(inspector)
+        assert client.get(review_url).status_code == 200
+        assert client.delete(review_url).status_code in delete_statuses
+
+
+def test_direction_records_are_common_to_module_readers(client, user_factory, scope_tree):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    indicator = indicator_at(None, owner)
+    measurement = measurement_of(indicator, owner, timezone.localdate())
+    body = GovernanceBody.objects.create(code="BOARD", name="Comitê", mandate="Deliberar", chair=owner)
+    reader = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
+    outsider = user_factory(role=Role.PROJECT_MANAGER, unit=scope_tree["tic"])
+
+    def visible(user):
+        return {indicator, body} & {
+            *scope_queryset(PerformanceIndicator.objects.all(), user),
+            *scope_queryset(GovernanceBody.objects.all(), user),
+        }
+
+    assert visible(reader) == {indicator, body}
+    assert visible(outsider) == set()
+    bind(reader, scope_tree["root"])
+    assert visible(reader) == {indicator, body}
+    bind(reader, scope_tree["tic"])
+    assert visible(reader) == set()
+    client.force_login(reader)
+    assert client.get(reverse("management:indicator-detail", args=[indicator.pk])).status_code == 200
+    measurements = client.get("/api/v1/management/measurements/").json()
+    assert [item["id"] for item in measurements.get("results", measurements)] == [str(measurement.pk)]
+    client.force_login(outsider)
+    assert client.get(reverse("management:indicator-detail", args=[indicator.pk])).status_code in {403, 404}
 
 
 def test_compliance_uses_authorized_descendants_and_institutional_records(client, user_factory, scope_tree):
@@ -206,9 +438,9 @@ def test_compliance_uses_authorized_descendants_and_institutional_records(client
     user = user_factory(role=Role.SERVICE_ARCHITECT, unit=scope_tree["root"])
     RoleAssignment.objects.create(user=user, role=Role.COMPLIANCE_MANAGER, unit=scope_tree["tic"])
     bind(user, scope_tree["root"])
-    assert set(scoped_programs(user)) == {programs["tic"]}
-    assert can_view_program(user, programs["tic"])
-    assert not can_view_program(user, programs["leaf"])
+    assert set(scoped_programs(user)) == {programs["tic"], programs["leaf"]}
+    assert can_view_program(user, programs["leaf"])
+    assert not can_view_program(user, programs["adm"])
     assert not can_view_program(user, programs["institutional"])
     client.force_login(user)
     select(client, scope_tree["root"])
@@ -230,32 +462,31 @@ def test_compliance_uses_authorized_descendants_and_institutional_records(client
     assert not can_view_program(admin, programs["adm"])
 
 
-def test_shared_suppliers_and_topology_intersect_permissions_on_same_contract(user_factory, scope_tree):
+def test_supplier_registry_is_common_and_topology_follows_the_read_subtree(user_factory, scope_tree):
     services = services_for_tree(scope_tree)
     shared = Supplier.objects.create(legal_name="Compartilhado")
-    denied = Supplier.objects.create(legal_name="Outra árvore e unidade proibida")
+    other = Supplier.objects.create(legal_name="Outra árvore")
+    uncontracted = Supplier.objects.create(legal_name="Sem contrato")
     for number, supplier, unit_key in [
         ("1", shared, "tic"),
         ("2", shared, "leaf"),
-        ("3", denied, "adm"),
-        ("4", denied, "outside"),
+        ("3", other, "adm"),
+        ("4", other, "outside"),
     ]:
         Contract.objects.create(
             number=number, year=2026, object=number, supplier=supplier, unit=scope_tree[unit_key]
         )
-    user = user_factory(role=Role.VIEWER, unit=scope_tree["root"])
-    for key in ["tic", "outside"]:
-        RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree[key])
-    bind(user, scope_tree["root"])
-    assert list(scoped_suppliers(user)) == [shared]
+    user = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
+    assert set(scoped_suppliers(user)) == {shared, other, uncontracted}
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=scope_tree["tic"])
+    assert list(scoped_suppliers(inspector)) == [shared]
     nodes = scoped_topology_nodes(user)
-    assert shared.topology_node in nodes
-    assert denied.topology_node not in nodes
-    assert services["tic"].topology_node in nodes
-    assert services["leaf"].topology_node not in nodes
-    assert services["outside"].topology_node not in nodes
-    assert nodes.count() == 4  # ROOT, TIC, the authorized contract and the shared supplier.
-    assert scoped_topology_nodes(user, roles=(CapabilityCode.SERVICES_MANAGE,)).exists()
+    assert {services["tic"].topology_node, services["leaf"].topology_node, shared.topology_node} <= set(nodes)
+    assert services["root"].topology_node not in nodes
+    assert services["adm"].topology_node not in nodes
+    assert other.topology_node not in nodes
+    bind(user, scope_tree["tic"])
+    assert list(scoped_suppliers(user)) == [shared]
     admin = user_factory(superuser=True)
     RoleAssignment.objects.create(user=admin, role=Role.SERVICE_ARCHITECT, unit=None)
     RoleAssignment.objects.create(user=admin, role=Role.CONTRACT_MANAGER, unit=None)
@@ -285,10 +516,9 @@ def test_publications_respect_subtree_and_authorization(user_factory, scope_tree
         created_by=author,
         updated_by=author,
     )
-    user = user_factory(role=Role.VIEWER, unit=scope_tree["root"])
-    RoleAssignment.objects.create(user=user, role=Role.VIEWER, unit=scope_tree["tic"])
+    user = user_factory(role=Role.VIEWER, unit=scope_tree["tic"])
     bind(user, scope_tree["root"])
-    assert set(scoped_publications(user)) == {publications["root"], publications["tic"]}
+    assert set(scoped_publications(user)) == {publications["tic"], publications["leaf"]}
     admin = user_factory(role=Role.EDITOR)
     bind(admin, scope_tree["root"])
     assert set(scoped_publications(admin)) == {
@@ -299,7 +529,7 @@ def test_publications_respect_subtree_and_authorization(user_factory, scope_tree
     assert set(scoped_publications(admin)) == {publications["tic"], publications["leaf"]}
 
 
-def test_tree_is_cached_only_for_current_request_and_detects_cycles(
+def test_tree_is_cached_only_for_current_request_and_survives_cycles(
     user_factory, scope_tree, django_assert_num_queries
 ):
     user = user_factory(superuser=True)
@@ -313,8 +543,17 @@ def test_tree_is_cached_only_for_current_request_and_detects_cycles(
     bind(user, OrganizationUnit.objects.get(pk=scope_tree["root"].pk))
     assert str(scope_tree["leaf"].pk) not in active_unit_scope(user).unit_ids
     OrganizationUnit.objects.filter(pk=scope_tree["root"].pk).update(parent=scope_tree["tic"])
-    with pytest.raises(ValidationError, match="ciclos"):
-        resolve_unit_scope(OrganizationUnit.objects.get(pk=scope_tree["tic"].pk))
+    assert resolve_unit_scope(OrganizationUnit.objects.get(pk=scope_tree["tic"].pk)).unit_ids == frozenset(
+        str(scope_tree[key].pk) for key in ["tic", "root", "adm"]
+    )
+    # A request reads the tree once; a saved unit switches the rest of it to live reads.
+    adm = scope_tree["adm"]
+    with unit_tree_scope():
+        with django_assert_num_queries(1):
+            assert unit_tree() is unit_tree()
+        adm.parent = scope_tree["outside"]
+        adm.save()
+        assert str(adm.pk) in unit_tree().descendant_ids({str(scope_tree["outside"].pk)})
 
 
 def test_work_counts_lists_and_details_share_scope(client, user_factory, scope_tree):
@@ -404,6 +643,6 @@ def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(us
     assert scoped_planning_cycles(owner).count() == 2
     restricted = user_factory(role=Role.GOVERNANCE_MANAGER, unit=scope_tree["root"])
     bind(restricted, scope_tree["root"])
-    assert set(scoped_planning_cycles(restricted)) == {cycles["institutional"]}
-    RoleAssignment.objects.create(user=restricted, role=Role.GOVERNANCE_MANAGER, unit=scope_tree["tic"])
-    assert set(scoped_planning_cycles(restricted)) == {cycles["tic"], cycles["institutional"]}
+    assert set(scoped_planning_cycles(restricted)) == {cycles[key] for key in ["tic", "adm", "institutional"]}
+    leaf_reader = user_factory(role=Role.GOVERNANCE_MANAGER, unit=scope_tree["leaf"])
+    assert set(scoped_planning_cycles(leaf_reader)) == {cycles["tic"], cycles["institutional"]}

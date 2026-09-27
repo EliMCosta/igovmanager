@@ -801,9 +801,8 @@ def test_normative_owner_without_permission_cannot_receive_or_read_document(clie
     GuidingDocument.objects.filter(pk=document.pk).update(owner=owner)
     client.force_login(owner)
 
-    list_response = client.get(reverse("management:guiding-document-list"))
-    assert list_response.status_code == 200
-    assert "POL-OWNER" not in list_response.content.decode()
+    # Without governance read the list answers 403 instead of an empty page.
+    assert client.get(reverse("management:guiding-document-list")).status_code == 403
     assert client.get(reverse("management:guiding-document-detail", args=[document.pk])).status_code in {
         403,
         404,

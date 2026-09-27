@@ -15,7 +15,12 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    scope_queryset,
+)
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -51,12 +56,14 @@ LABELS = {
 }
 
 
-def processes(actor):
-    return scope_queryset(
+def processes(actor, action="read"):
+    rows = scope_queryset(
         m.ITProcess.objects.select_related("unit", "owner"),
         actor,
         roles=(CAP, CapabilityCode.PROCESSES_REVIEW),
     )
+    # Pickers of write targets offer only processes whose unit allows the action.
+    return rows if action == "read" else rows.filter(CapabilityGrants(actor).scope_q(CAP, action))
 
 
 def visible(actor):

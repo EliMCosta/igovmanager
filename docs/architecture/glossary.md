@@ -27,6 +27,8 @@
 | RTO / RPO | Recovery time objective / recovery point objective. Targets require measured recovery evidence. |
 | Capability / role | A capability authorizes an operation; a role groups capabilities. Assignments can be global or unit-scoped. |
 | Active unit | A selected context within authorized units; selecting it does not grant permissions. |
+| Read inheritance | An assignment at a unit reads that unit and every unit below it. Other actions (create, update, approve, and so on) still need an assignment at the unit itself or a global one. |
+| Direction record | Unit-less direction content (guiding documents and institutional objectives, governance bodies, organizational IT objectives and indicators with their measurements, catalog versions) that every reader of its module reads at any unit. Other unit-less records need a global assignment. |
 | Task pool | Work assigned to an eligible role/capability population and claimed under scope rules. |
 | Derived task | A task reconciled from another domain; its source controls protected fields and completion semantics. |
 | Business service | An IT service that directly supports a business process (ITIL sense), cataloged with availability and recovery targets. Business processes are *supported by* it. Not the service the organization delivers to citizens. |

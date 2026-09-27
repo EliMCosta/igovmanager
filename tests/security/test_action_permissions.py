@@ -302,7 +302,7 @@ def test_admin_requires_resource_permissions(grant, user_factory, unit, other_un
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("global_access", [True, False])
-def test_institutional_objective_choices_use_document_scope(grant, user_factory, unit, global_access):
+def test_institutional_objectives_are_common_to_document_readers(grant, user_factory, unit, global_access):
     from governance.forms import PerformanceIndicatorForm
     from governance.management_views.common import _limit_linked_choices
     from governance.models import GuidingDocument, GuidingDocumentKind, InstitutionalObjective
@@ -320,17 +320,20 @@ def test_institutional_objective_choices_use_document_scope(grant, user_factory,
     objective = InstitutionalObjective.objects.create(document=document, code="OEI-01")
     user = user_factory(role=None)
     grant(user, ["governance.guiding_documents.read"], None if global_access else unit)
+    outsider = user_factory(role=None)
+    grant(outsider, ["governance.indicators.read"], unit)
     request = RequestFactory().get("/")
-    request.user = user
-    form = PerformanceIndicatorForm()
-    _limit_linked_choices(form, request)
-    field = form.fields["institutional_objective"]
-    assert list(field.queryset) == ([objective] if global_access else [])
-    if global_access:
-        assert field.clean(str(objective.pk)) == objective
-    else:
-        with pytest.raises(ValidationError):
-            field.clean(str(objective.pk))
+    for reader, expected in [(user, [objective]), (outsider, [])]:
+        request.user = reader
+        form = PerformanceIndicatorForm()
+        _limit_linked_choices(form, request)
+        field = form.fields["institutional_objective"]
+        assert list(field.queryset) == expected
+        if expected:
+            assert field.clean(str(objective.pk)) == objective
+        else:
+            with pytest.raises(ValidationError):
+                field.clean(str(objective.pk))
 
 
 @pytest.mark.django_db

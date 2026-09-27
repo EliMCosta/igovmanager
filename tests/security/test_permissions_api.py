@@ -119,7 +119,9 @@ def test_architect_can_create_only_in_assigned_unit(client, unit, other_unit, us
 
 
 @pytest.mark.django_db
-def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, other_unit, user_factory):
+def test_supplier_registry_is_common_but_contracts_and_topology_stay_in_scope(
+    client, unit, other_unit, user_factory
+):
     visible_supplier = Supplier.objects.create(
         legal_name="Fornecedor TIC", tax_id="11222333000181", tax_country="BR"
     )
@@ -150,7 +152,7 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
     client.force_login(reader)
 
     suppliers = client.get("/api/v1/portfolio/suppliers/").json()["results"]
-    assert {item["legal_name"] for item in suppliers} == {"Fornecedor TIC"}
+    assert {item["legal_name"] for item in suppliers} == {"Fornecedor TIC", "Fornecedor ADM"}
     graph = client.get(f"/api/v1/management/topology/nodes/{visible_service.topology_node.pk}/graph/").json()
     graph_ids = {item["data"]["id"] for item in graph["nodes"]}
     assert str(visible_service.topology_node.pk) in graph_ids
@@ -163,7 +165,9 @@ def test_supplier_and_topology_reads_do_not_cross_unit_boundaries(client, unit, 
     topology_body = topology.content.decode()
     assert hidden_service.name not in topology_body
     assert "Detalhes restritos" not in topology_body
-    assert client.get(f"/manage/portfolio/suppliers/{hidden_supplier.pk}/").status_code == 404
+    supplier_page = client.get(f"/manage/portfolio/suppliers/{hidden_supplier.pk}/")
+    assert supplier_page.status_code == 200
+    assert not supplier_page.context["contracts"].exists()
 
 
 @pytest.mark.django_db
@@ -282,13 +286,10 @@ def _unit_draft_governance(owner, unit):
 
 def _assert_cannot_read_unit_drafts(client, user, instrument, body):
     client.force_login(user)
-    listed = client.get(reverse("management:guiding-document-list"))
-    assert listed.status_code == 200
-    assert "POL-DRAFT-UNIT" not in listed.content.decode()
+    # Without governance read the pages answer 403 instead of an empty list.
+    assert client.get(reverse("management:guiding-document-list")).status_code == 403
     assert client.get("/api/v1/governance/guiding-documents/").status_code == 403
-    org = client.get(reverse("management:organization"))
-    assert org.status_code == 200
-    assert "CGTIC-DRAFT" not in org.content.decode()
+    assert client.get(reverse("management:organization")).status_code == 403
     assert client.get("/api/v1/governance/organization/bodies/").status_code == 403
     dashboard_codes = set(
         _scoped_guiding_documents(user, None, _DashboardAccess(user)).values_list("code", flat=True)

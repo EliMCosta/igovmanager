@@ -10,7 +10,7 @@ from django.template.loader import render_to_string
 from django.test import Client, RequestFactory, SimpleTestCase
 from django.urls import URLResolver, get_resolver, resolve, reverse
 
-from core.models import AuditEvent, ModuleConfiguration, Role
+from core.models import AuditEvent, ModuleConfiguration, Role, RoleAssignment
 from core.module_access import (
     FIXED_ITEMS,
     HTML_EXTRA_REQUIREMENTS,
@@ -26,7 +26,10 @@ from core.navigation import ROUTES, management_navigation_state, pinned_navigati
 
 @pytest.fixture
 def admin_client(client, user_factory):
-    client.force_login(user_factory(role=Role.ADMIN))
+    # A global reader too: business pages answer 200 only when enabled and readable.
+    user = user_factory(role=Role.ADMIN)
+    RoleAssignment.objects.create(user=user, role_id=Role.VIEWER)
+    client.force_login(user)
     return client
 
 
@@ -281,31 +284,26 @@ def test_tasks_stay_disableable_and_leave_the_sidebar_when_turned_off():
     assert "tasks" not in FIXED_ITEMS
     assert MODULES["tasks"].parent == "section-management"
     state = {"item": "", "area": "", "section": ""}
-    pinned = pinned_navigation(state, global_capabilities=[], compliance_access=True)
+    pinned = pinned_navigation(state, compliance_access=True)
     assert [item["key"] for item in pinned] == ["tasks"]
     for disabled in (["tasks"], ["section-management"]):
         availability = ModuleAvailability(disabled)
         assert (
             pinned_navigation(
                 state,
-                global_capabilities=[],
                 compliance_access=True,
                 availability=availability,
             )
             == []
         )
-        sections = sidebar_navigation(
-            state, global_capabilities=[], compliance_access=True, availability=availability
-        )
+        sections = sidebar_navigation(state, compliance_access=True, availability=availability)
         assert all(item["key"] != "tasks" for section in sections for item in section["items"])
 
 
 def test_navigation_chooses_available_submenu_and_omits_empty_branches():
     availability = ModuleAvailability(["compliance-programs", "compliance-campaigns", "contracts-register"])
     state = {"item": "", "area": "", "section": ""}
-    sections = sidebar_navigation(
-        state, global_capabilities=[], compliance_access=True, availability=availability
-    )
+    sections = sidebar_navigation(state, compliance_access=True, availability=availability)
     links = {item["key"]: item["url"] for section in sections for item in section["items"]}
     assert links["compliance"] == reverse("compliance:assessment-list")
     assert links["contracts"] == reverse("management:contract-review-list")

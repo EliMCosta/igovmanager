@@ -11,8 +11,10 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.models import CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from governance.forms import StyledModelForm
+from governance.management_views.common import _limit_form_units
 from governance.service_management_api import RESOURCES, related_queryset, serializer_for
 from governance.services import service_management as services
 from governance.services.review_support import record_transition
@@ -38,9 +40,14 @@ def navigation(actor, service="", *, current_kind=None):
     ]
 
 
-@login_required
+@navigation_read_required("service-management")
 def workspace(request, kind="improvements"):
     model, title = definition(kind)
+    if not services.can_read(request.user, model):
+        tabs = navigation(request.user, request.GET.get("service", ""))
+        if not tabs:
+            raise PermissionDenied
+        return redirect(tabs[0]["url"])
     rows = services.visible(request.user, model)
     query = request.GET.get("q", "").strip()
     if query:
@@ -126,6 +133,8 @@ def edit(request, kind, pk=None):
         field.label = _(str(field.label))
         if hasattr(field, "queryset"):
             field.queryset = related_queryset(request.user, field.queryset.model)
+    # The unit owns the record, so offer only units where the action is allowed.
+    _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
     if request.method == "POST" and form.is_valid():
         data = {
             name: [str(v.pk) for v in value]

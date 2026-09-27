@@ -11,10 +11,10 @@
     <div><span class="ui-badge ui-tone-primary">{{ indicator.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ indicator.get_nature_display }}</span>{% if not indicator.active %} <span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</div>
   </div>
   <div class="flex gap-2 flex-wrap">
-    {% if 'governance.indicators.update' in capabilities %}
+    {% if can_edit %}
       {% module_link "management:indicator-edit" hide %}<a class="ui-button ui-button-secondary" href="{% url 'management:indicator-edit' indicator.pk %}" title="{% translate "Edit indicator" %}" aria-label="{% translate "Edit indicator" %}">{% include "_action_icon.html" with name="edit" label=_("Edit indicator") %}</a>{% endmodule_link %}
     {% endif %}
-    {% if indicator.active and 'governance.indicators.create' in capabilities %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:measurement-create' indicator.pk %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
+    {% if can_measure %}{% module_link "management:measurement-create" hide %}<a class="ui-button ui-button-primary" href="{% url 'management:measurement-create' indicator.pk %}">{% translate "New measurement" %}</a>{% endmodule_link %}{% endif %}
   </div>
 </div>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

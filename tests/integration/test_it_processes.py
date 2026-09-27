@@ -428,27 +428,32 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">Tarefas<",
         '<span class="sidebar-label">Governança</span>',
         ">Visão geral<",
+        ">Arquitetura Empresarial<",
         '<span class="sidebar-label">Gestão</span>',
-        ">Estratégia de TI<",
-        ">Planejamento tático<",
-        ">Riscos<",
+        ">Gestão de serviços<",
+        ">Lançamentos<",
         ">Indicadores e IMR<",
         ">Mudanças<",
         ">Continuidade<",
-        ">Desempenho de fornecedores<",
         ">Topologia e impacto<",
         '<span class="sidebar-label">Portfólio</span>',
         ">Serviços<",
+        ">Produtos<",
+        ">Itens de configuração<",
         ">Processos<",
-        ">Fornecedores<",
-        ">Contratos<",
-        '<span class="sidebar-label">Operação</span>',
-        ">Publicações<",
     )
     navigation_positions = [content.index(item) for item in expected_navigation_order]
     assert navigation_positions == sorted(navigation_positions)
-    # Governance destinations the architect cannot read stay out of the sidebar.
-    for hidden in (">Documentos direcionadores<", ">Decisões e supervisão<", ">Organização<"):
+    # Destinations the architect cannot read stay out of the sidebar.
+    for hidden in (
+        ">Documentos direcionadores<",
+        ">Decisões e supervisão<",
+        ">Organização<",
+        ">Estratégia de TI<",
+        ">Riscos<",
+        ">Contratos<",
+        '<span class="sidebar-label">Operação</span>',
+    ):
         assert hidden not in content
     management_start = content.index('<span class="sidebar-label">Gestão</span>')
     portfolio_start = content.index('<span class="sidebar-label">Portfólio</span>')

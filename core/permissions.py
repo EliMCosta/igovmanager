@@ -13,11 +13,70 @@ from .access_control import CRUD_ACTIONS, EXTRA_ACTIONS, LEGACY_ACTIONS
 from .models import (
     CONFIGURATION_CAPABILITIES,
     CapabilityCode,
+    OrganizationUnit,
     Role,
     RoleAssignment,
 )
 
 _read_capability_snapshot = ContextVar("read_capability_snapshot", default=None)
+_unit_tree = ContextVar("unit_tree", default=None)
+
+
+class UnitTree:
+    """Parent and child links of every unit; walks stop at cycles."""
+
+    def __init__(self, rows):
+        self.parent: dict[str, str | None] = {}
+        self.children: dict[str, list[str]] = {}
+        for unit_id, parent_id in rows:
+            unit_id, parent_id = str(unit_id), str(parent_id) if parent_id else None
+            self.parent[unit_id] = parent_id
+            if parent_id:
+                self.children.setdefault(parent_id, []).append(unit_id)
+
+    def descendant_ids(self, unit_ids: Iterable) -> set[str]:
+        """The given units plus every unit below them."""
+        found, pending = set(), [str(unit_id) for unit_id in unit_ids]
+        while pending:
+            unit_id = pending.pop()
+            if unit_id not in found:
+                found.add(unit_id)
+                pending.extend(self.children.get(unit_id, ()))
+        return found
+
+    def ancestor_ids(self, unit_id) -> list[str]:
+        """The units above ``unit_id``, nearest first."""
+        found, seen = [], {str(unit_id)}
+        parent = self.parent.get(str(unit_id))
+        while parent and parent not in seen:
+            found.append(parent)
+            seen.add(parent)
+            parent = self.parent.get(parent)
+        return found
+
+
+@contextmanager
+def unit_tree_scope():
+    """Read the unit tree at most once inside the block; nested blocks share it."""
+    if _unit_tree.get() is not None:
+        yield
+        return
+    token = _unit_tree.set({"tree": None, "live": False})
+    try:
+        yield
+    finally:
+        _unit_tree.reset(token)
+
+
+def unit_tree() -> UnitTree:
+    # ponytail: one full read of the unit table per scope; recursive CTE if units reach the thousands.
+    state = _unit_tree.get()
+    if state is not None and state["tree"] is not None:
+        return state["tree"]
+    tree = UnitTree(OrganizationUnit.objects.values_list("pk", "parent_id"))
+    if state is not None and not state["live"]:
+        state["tree"] = tree
+    return tree
 
 
 @contextmanager
@@ -33,8 +92,13 @@ def read_capability_snapshot(user, *, enabled=True):
 
 
 def invalidate_capability_snapshot(instance):
+    tree = _unit_tree.get()
+    if tree is not None and instance._meta.label_lower == "core.organizationunit":
+        # A changed unit may still roll back: read the tree live until the scope ends.
+        tree.update(tree=None, live=True)
     snapshot = _read_capability_snapshot.get()
     if snapshot is not None and instance._meta.label_lower in {
+        "core.organizationunit",  # Cached read decisions depend on the hierarchy too.
         "core.roleassignment",
         "core.accessrole",
         "core.capability",
@@ -80,21 +144,35 @@ def _snapshot_unit_ids(user, capabilities):
     return {unit for code in capabilities for unit in grants.get(code, ()) if unit}
 
 
-def _snapshot_has_capability(user, capabilities, unit_id):
+def _unit_key(unit_id) -> str:
+    # Preserve the ORM's UUID normalization and invalid-scope errors.
+    return str(RoleAssignment._meta.get_field("unit").target_field.get_prep_value(unit_id))
+
+
+def _covers(held: set[str], unit_id: str | None, inherit: bool) -> bool:
+    """Whether grants held at these scopes ("" is global) reach ``unit_id``.
+
+    ``None`` asks for any unit and ``""`` for a global grant. With ``inherit``
+    a grant at an ancestor reaches the unit too.
+    """
+    if not held:
+        return False
+    if unit_id is None or "" in held or unit_id in held:
+        return True
+    return inherit and unit_id != "" and not held.isdisjoint(unit_tree().ancestor_ids(unit_id))
+
+
+def _snapshot_has_capability(user, capabilities, unit_id, inherit=False):
     snapshot = _active_snapshot(user)
     if snapshot is None:
         return None
-    key = (tuple(capabilities), unit_id)
+    key = (tuple(capabilities), unit_id, inherit)
     if snapshot["grants"] is not None and key in snapshot.get("decisions", {}):
         return snapshot["decisions"][key]
     if unit_id not in (None, ""):
-        # Preserve the ORM's UUID normalization and invalid-scope errors.
-        unit_id = str(RoleAssignment._meta.get_field("unit").target_field.get_prep_value(unit_id))
+        unit_id = _unit_key(unit_id)
     grants = _load_snapshot_grants(snapshot, user, capabilities)
-    result = any(
-        code in grants and (unit_id is None or "" in grants[code] or str(unit_id) in grants[code])
-        for code in capabilities
-    )
+    result = _covers(set().union(*(grants.get(code, ()) for code in capabilities)), unit_id, inherit)
     snapshot["decisions"][key] = result
     return result
 
@@ -108,10 +186,9 @@ _LEGACY_GOVERNANCE_READ_CAPABILITIES = (
     CapabilityCode.GUIDING_DOCUMENTS_MANAGE,
     CapabilityCode.GUIDING_DOCUMENTS_REVIEW,
     CapabilityCode.COMPLIANCE_VIEW,
+    # Auditor reads governance records; editors and publishers reach their
+    # publication sources through the publication workflow instead.
     CapabilityCode.AUDIT_VIEW,
-    CapabilityCode.PAGES_MANAGE,
-    CapabilityCode.PUBLICATIONS_PREPARE,
-    CapabilityCode.PUBLICATIONS_REVIEW,
 )
 
 # Keep the legacy codes in the public tuple while also accepting the explicit
@@ -174,6 +251,28 @@ DEFAULT_SCOPE_CAPABILITIES = {
     "work.task": (CapabilityCode.TASKS_MANAGE,),
 }
 
+# Direction content without a unit is common to every user who reads its
+# module at any unit. Every other unit-less record needs a global grant.
+DIRECTION_MODELS = frozenset(
+    {
+        "governance.guidingdocument",
+        "governance.guidingdocumentrevision",
+        "governance.institutionalobjective",
+        "governance.governancebody",
+        "governance.ictstrategicobjective",
+        "governance.performanceindicator",
+        "governance.indicatormeasurement",
+        "governance.itemversion",
+    }
+)
+
+
+def direction_read_scope(label: str, unit_id) -> str | None:
+    """The ``unit_id`` for a read check of one record; unit-less direction content reads at any unit."""
+    if unit_id:
+        return str(unit_id)
+    return None if label in DIRECTION_MODELS else ""
+
 
 def active_unit_scope_id(user: AbstractBaseUser) -> str:
     """Return the unit selected for the current management request, if any."""
@@ -226,8 +325,10 @@ def is_configuration_capability(capability: str) -> bool:
     return capability in CONFIGURATION_CAPABILITIES or str(capability).startswith("settings.")
 
 
-def _assignments_in_scope(user, *, unit_id):
+def _assignments_in_scope(user, *, unit_id, ancestors_only=False):
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
+    if ancestors_only:
+        return assignments.filter(unit_id__in=unit_tree().ancestor_ids(_unit_key(unit_id)))
     if unit_id is None:
         return assignments
     if unit_id == "":
@@ -247,7 +348,10 @@ def has_role(user: AbstractBaseUser, *roles: str, unit_id: str | None = None) ->
     return _assignments_in_scope(user, unit_id=unit_id).filter(role_id__in=roles).exists()
 
 
-def has_any_capability(user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None) -> bool:
+def has_any_capability(
+    user: AbstractBaseUser, *capabilities: str, unit_id: str | None = None, inherit: bool = False
+) -> bool:
+    """Whether any of the capabilities is held at ``unit_id``, globally or, with ``inherit``, above it."""
     if not user.is_authenticated:
         return False
     # Candidates passed by ``has_action_capability`` already include the
@@ -263,16 +367,27 @@ def has_any_capability(user: AbstractBaseUser, *capabilities: str, unit_id: str 
         # assigned active role and its normal unit scope.
         if any(is_configuration_capability(capability) for capability in capabilities):
             return True
-    cached = _snapshot_has_capability(user, effective, unit_id)
+    cached = _snapshot_has_capability(user, effective, unit_id, inherit)
     if cached is not None:
         return cached
-    queryset = _assignments_in_scope(user, unit_id=unit_id).filter(role__capabilities__code__in=effective)
-    # A user holding the built-in Administrator role still cannot obtain data
-    # access through that role, even if an old database row contains legacy
-    # business capabilities.
-    if any(not is_configuration_capability(capability) for capability in effective):
-        queryset = queryset.exclude(role_id=Role.ADMIN)
-    return queryset.exists()
+
+    def granted(assignments):
+        assignments = assignments.filter(role__capabilities__code__in=effective)
+        # A user holding the built-in Administrator role still cannot obtain data
+        # access through that role, even if an old database row contains legacy
+        # business capabilities.
+        if any(not is_configuration_capability(capability) for capability in effective):
+            assignments = assignments.exclude(role_id=Role.ADMIN)
+        return assignments.exists()
+
+    if granted(_assignments_in_scope(user, unit_id=unit_id)):
+        return True
+    # Ancestors are read only when the unit's own check fails.
+    return (
+        inherit
+        and unit_id not in (None, "")
+        and granted(_assignments_in_scope(user, unit_id=unit_id, ancestors_only=True))
+    )
 
 
 def has_capability(user: AbstractBaseUser, capability: str, *, unit_id: str | None = None) -> bool:
@@ -306,12 +421,17 @@ def has_action_capability(
     *,
     unit_id: str | None = None,
 ) -> bool:
-    """Check one explicit action and require read for data-changing actions."""
+    """Check one explicit action and require read for data-changing actions.
+
+    Read reaches the descendants of the unit holding it; every other action
+    needs a grant at the unit itself or a global one.
+    """
     candidates = action_capability_candidates(capability, action)
-    if action != "read":
-        read_candidates = action_capability_candidates(capability, "read")
-        if not has_any_capability(user, *read_candidates, unit_id=unit_id):
-            return False
+    if action == "read":
+        return has_any_capability(user, *candidates, unit_id=unit_id, inherit=True)
+    read_candidates = action_capability_candidates(capability, "read")
+    if not has_any_capability(user, *read_candidates, unit_id=unit_id, inherit=True):
+        return False
     return has_any_capability(user, *candidates, unit_id=unit_id)
 
 
@@ -326,14 +446,17 @@ class CapabilityGrants:
     ALL = Q(pk__isnull=False)
     NONE = Q(pk__in=[])
 
-    def __init__(self, user: AbstractBaseUser):
+    def __init__(self, user: AbstractBaseUser, rows=None):
+        """``rows`` reuses already-loaded (role_id, unit_id, capability code) assignment rows."""
         self.superuser = bool(user.is_authenticated and user.is_superuser)
         self.all, self.business = {}, {}
         if not user.is_authenticated:
             return
-        for role, unit, code in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
-            "role_id", "unit_id", "role__capabilities__code"
-        ):
+        if rows is None:
+            rows = RoleAssignment.objects.filter(user=user, role__active=True).values_list(
+                "role_id", "unit_id", "role__capabilities__code"
+            )
+        for role, unit, code in rows:
             if code:
                 scope = str(unit) if unit is not None else ""
                 self.all.setdefault(code, set()).add(scope)
@@ -347,10 +470,22 @@ class CapabilityGrants:
         grants = self.business if any(not is_configuration_capability(c) for c in candidates) else self.all
         return set().union(*(grants.get(code, ()) for code in candidates))
 
+    def allows(self, capability: str, action: str, global_only: bool = False) -> bool:
+        """``has_action_capability`` at some unit, or with ``global_only`` globally, without queries."""
+        needed = [self._scopes(capability, "read")]
+        if action != "read":
+            needed.append(self._scopes(capability, action))
+        return all("" in scopes if global_only else bool(scopes) for scopes in needed)
+
     def units(self, capability: str, action: str) -> set[str] | None:
-        """Unit ids where the action is allowed; None means every unit (a global grant)."""
-        allowed = self._scopes(capability, action)
-        read = allowed if action == "read" else self._scopes(capability, "read")
+        """Unit ids where the action is allowed; None means every unit (a global grant).
+
+        Read reaches the descendants of each unit holding it; other actions stay exact.
+        """
+        read = self._scopes(capability, "read")
+        if read and "" not in read:
+            read = unit_tree().descendant_ids(read)
+        allowed = read if action == "read" else self._scopes(capability, action)
         if "" in allowed and "" in read:
             return None
         if "" in read:
@@ -443,13 +578,34 @@ def globally_scoped(
     return assignments.exists()
 
 
+def _is_read_scope(roles: list[str] | None, capability: str | None) -> bool:
+    """Whether a scope request asks for read, which reaches descendant units.
+
+    Action candidate tuples, role ids and the unmapped fallback stay on the
+    assigned units, so pickers of write targets never widen.
+    """
+    if capability is not None:
+        return True
+    if not roles or not all(role in CapabilityCode.values or "." in str(role) for role in roles):
+        return False
+    return any(value.endswith(".read") for value in _effective_capabilities(None, roles))
+
+
 def permitted_unit_ids(
     user: AbstractBaseUser,
     roles: Iterable[str] | None = None,
     *,
     capability: str | None = None,
 ) -> set[str]:
+    """Units the request reaches; empty for a global grant (check ``globally_scoped``) or for none."""
     role_values = list(roles) if roles is not None else None
+    unit_ids = _assigned_unit_ids(user, role_values, capability=capability)
+    if unit_ids and _is_read_scope(role_values, capability):
+        return unit_tree().descendant_ids(unit_ids)
+    return unit_ids
+
+
+def _assigned_unit_ids(user, role_values, *, capability) -> set[str]:
     if globally_scoped(user, role_values, capability=capability):
         return set()
     queryset = RoleAssignment.objects.filter(user=user, unit__isnull=False, role__active=True)
@@ -492,5 +648,12 @@ def scope_queryset(
         authorized = queryset
     else:
         unit_ids = permitted_unit_ids(user, role_values, capability=capability)
-        authorized = queryset.filter(**{f"{field}__in": unit_ids})
+        condition = Q(**{f"{field}__in": unit_ids})
+        if (
+            unit_ids
+            and queryset.model._meta.label_lower in DIRECTION_MODELS
+            and _is_read_scope(role_values, capability)
+        ):
+            condition |= Q(**{f"{field}__isnull": True})
+        authorized = queryset.filter(condition)
     return apply_active_unit_scope(authorized, user, field)

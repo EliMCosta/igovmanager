@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from core.models import OrganizationUnit
+from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
 from governance import models as m
@@ -173,7 +174,7 @@ def record_form(model, actor, *args, **kwargs):
     return form
 
 
-@login_required
+@navigation_read_required("architecture")
 def workspace(request, kind="elements"):
     service.require_module()
     model, title = resource(kind)

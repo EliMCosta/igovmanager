@@ -13,7 +13,7 @@ from core.models import (
     RoleAssignment,
     SegregationRule,
 )
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import direction_read_scope, has_action_capability, scope_queryset
 
 
 class CapabilityAdminMixin:
@@ -54,9 +54,16 @@ class CapabilityAdminMixin:
 
     def _has_read_permission(self, request, obj=None):
         capabilities = self.read_capabilities or (self.configuration_capability,)
+        label = self.model._meta.label_lower
         return all(
             any(
-                has_action_capability(request.user, capability, "read", unit_id=unit_id)
+                has_action_capability(
+                    request.user,
+                    capability,
+                    "read",
+                    # None (no object) accepts any unit; a unit-less direction record reads at any unit.
+                    unit_id=unit_id if unit_id is None else direction_read_scope(label, unit_id),
+                )
                 for capability in capabilities
             )
             for unit_id in self._permission_unit_ids(obj)

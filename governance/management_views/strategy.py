@@ -20,6 +20,7 @@ from core.models import (
     CapabilityCode,
     OrganizationUnit,
 )
+from core.navigation import navigation_read_required
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
@@ -56,7 +57,7 @@ from governance.models import (
 from governance.services.objectives import objective_catalog, objective_for_user
 
 
-@login_required
+@navigation_read_required("organization")
 def organization(request: HttpRequest) -> HttpResponse:
     from compliance.permissions import scoped_programs
 
@@ -193,7 +194,7 @@ def governance_body_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("planning-objectives")
 def objective_list(request: HttpRequest) -> HttpResponse:
     items = objective_catalog(request.user)
     query = request.GET.get("q", "").strip()
@@ -320,7 +321,7 @@ def objective_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("decisions")
 def decision_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
         GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective"),

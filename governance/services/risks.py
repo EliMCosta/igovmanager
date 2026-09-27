@@ -541,12 +541,13 @@ def eligible_risk_owners(unit_id=None, *, any_unit=False):
     from django.db.models import Q
 
     from core.models import Role, RoleAssignment
-    from core.permissions import action_capability_candidates
+    from core.permissions import action_capability_candidates, unit_tree
 
     roles = action_capability_candidates(CapabilityCode.GOVERNANCE_MANAGE, "read")
     scope = Q() if any_unit else Q(unit__isnull=True)
     if unit_id and not any_unit:
-        scope |= Q(unit_id=unit_id)
+        # Governance read held at an ancestor reaches the unit, as in validate_risk_owner.
+        scope |= Q(unit_id__in=[unit_id, *unit_tree().ancestor_ids(unit_id)])
     assignments = RoleAssignment.objects.filter(
         scope, role__active=True, role__capabilities__code__in=roles
     ).exclude(role_id=Role.ADMIN)

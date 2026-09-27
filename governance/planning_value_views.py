@@ -15,9 +15,10 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 from governance import models as m
 from governance.forms import StyledModelForm
+from governance.management_views.common import _limit_form_units
 from governance.services import planning_value as services
 from governance.services.planning import scoped_planning_cycles
 
@@ -168,6 +169,12 @@ def edit(request, kind, pk=None):
                 and not field.queryset.filter(pk=previous_id).exists()
             ):
                 form.fields.pop(name)
+    if not pk:
+        # The unit owns the new record, so offer only units where it may be created.
+        writers = (CapabilityCode.PLANNING_MANAGE,)
+        if model is m.PlanningDemand:
+            writers += (CapabilityCode.PLANNING_CONTRIBUTE,)
+        _limit_form_units(form, request.user, *writers, action="create")
     process_context = None
     if kind == "streams" and not pk and request.GET.get("process"):
         try:
@@ -445,10 +452,11 @@ def lot_command(request, pk, operation):
         fields = {
             "contract": forms.ModelChoiceField(
                 label=_("Contract"),
+                # Awarding updates the contract, so offer only contracts the user may update.
                 queryset=scope_queryset(
                     m.Contract.objects.filter(active=True).exclude(status="CLOSED"),
                     request.user,
-                    capability=CapabilityCode.CONTRACTS_MANAGE,
+                    roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
                 ),
             ),
             "awarded_on": forms.DateField(

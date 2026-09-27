@@ -146,12 +146,10 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
     }
     context["management_pinned"] = pinned_navigation(
         context["management_navigation"],
-        global_capabilities=context["global_capabilities"],
         compliance_access=False,
     )
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
-        global_capabilities=context["global_capabilities"],
         compliance_access=False,
     )
     for multiple in [True, False]:
@@ -487,12 +485,10 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         )
         fixture_context["management_pinned"] = pinned_navigation(
             fixture_context["management_navigation"],
-            global_capabilities=fixture_context["global_capabilities"],
             compliance_access=False,
         )
         fixture_context["management_sidebar"] = sidebar_navigation(
             fixture_context["management_navigation"],
-            global_capabilities=fixture_context["global_capabilities"],
             compliance_access=False,
         )
         (tmp_path / f"{filename}.html").write_text(

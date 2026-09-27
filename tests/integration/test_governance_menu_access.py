@@ -41,12 +41,14 @@ def owner():
 def test_no_permission_navigation(client):
     user = actor()
     client.force_login(user)
-    response = client.get(reverse("management:organization"))
+    response = client.get(reverse("management:task-list"))
     assert not any(g["key"] == "governance" for g in response.context["management_sidebar"])
     palette = response.context["command_palette_entries"]
     assert not any(e["url"] == reverse("management:architecture") for e in palette)
     assert not has_action_capability(user, "governance.architecture.read", "read")
-    assert client.get(reverse("management:architecture")).status_code == 200
+    # The pages the menu hides answer 403 instead of an empty list.
+    assert client.get(reverse("management:organization")).status_code == 403
+    assert client.get(reverse("management:architecture")).status_code == 403
     assert client.get(reverse("management:architecture-matrices")).status_code == 403
 
 

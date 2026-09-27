@@ -189,12 +189,15 @@ class LotViewSet(ValueViewSet):
     @decorators.action(detail=True, methods=["post"])
     def award(self, request, pk=None):
         from core.models import CapabilityCode
-        from core.permissions import scope_queryset
+        from core.permissions import action_capability_candidates, scope_queryset
 
         class Award(serializers.Serializer):
+            # Awarding updates the contract, so only contracts the user may update are valid.
             contract = serializers.PrimaryKeyRelatedField(
                 queryset=scope_queryset(
-                    m.Contract.objects.all(), request.user, capability=CapabilityCode.CONTRACTS_MANAGE
+                    m.Contract.objects.all(),
+                    request.user,
+                    roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
                 )
             )
             reason = serializers.CharField()

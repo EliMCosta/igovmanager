@@ -22,6 +22,7 @@ from django.views.decorators.vary import vary_on_headers
 from core.audit import audit_request_id, audit_source
 from core.list_filters import apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
+from core.navigation import navigation_read_required
 from core.permissions import apply_active_unit_scope, has_action_capability
 from core.unit_scope import active_unit_scope
 
@@ -145,7 +146,7 @@ def _task_for_user(user, pk) -> Task:
     return task
 
 
-@login_required
+@navigation_read_required("projects")
 def project_list(request: HttpRequest) -> HttpResponse:
     status_tabs = status_tabs_context(
         request.GET,

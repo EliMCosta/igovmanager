@@ -135,7 +135,7 @@ def cycle_form(actor, *args, create=False, **kwargs):
         args = (data, *args[1:])
     form = cls(*args, **kwargs)
     form.fields["indicator"].queryset = bpm.related(actor, m.PerformanceIndicator)
-    form.fields["participants"].queryset = bpm.processes(actor)
+    form.fields["participants"].queryset = bpm.processes(actor, "create" if create else "update")
     form.fields["priority"].initial = form.instance.priority or "NORMAL"
     form.fields["value_stream"].queryset = bpm.planning_value.visible(actor, m.ValueStream).filter(
         processes=form.instance.process
@@ -257,7 +257,7 @@ def launch(request):
         (CommandForm,),
         {
             "process": forms.ModelChoiceField(
-                label=_("Process to improve"), queryset=bpm.processes(request.user)
+                label=_("Process to improve"), queryset=bpm.processes(request.user, "create")
             )
         },
     )(request.POST or None)

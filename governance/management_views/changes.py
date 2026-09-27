@@ -15,6 +15,7 @@ from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
 )
@@ -53,7 +54,7 @@ CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
 
 
-@login_required
+@navigation_read_required("changes")
 def change_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
         ChangeAssessment.objects.select_related("unit", "owner", "change_type", "decision_by"),

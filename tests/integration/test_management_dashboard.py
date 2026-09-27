@@ -32,7 +32,7 @@ from compliance.models import (
     SCFControl,
     SCFDomain,
 )
-from core.models import BackgroundJob, JobStatus, OrganizationUnit, Role, RoleAssignment
+from core.models import BackgroundJob, JobStatus, ModuleConfiguration, OrganizationUnit, Role, RoleAssignment
 from governance.models import (
     ChangeAssessment,
     ChangeStatus,
@@ -70,7 +70,12 @@ from governance.models import (
     SupplierStatus,
     TopologyEdge,
 )
-from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _balanced_priorities
+from governance.services.dashboard import (
+    SCOPE_PRIORITY_LIMIT,
+    _balanced_priorities,
+    _breakdown_rows,
+    _unit_breakdown,
+)
 from governance.services.publication import prepare_draft, submit_for_review
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
@@ -143,7 +148,8 @@ def test_management_dashboard_renders_accessible_empty_states(client, unit, user
     assert response.context["charts"]["compliance"]["state"] == "empty"
     body = response.content.decode()
     assert response.context["overview_section"] == "management"
-    assert 'aria-label="Selecionar unidade analisada"' in body
+    # A single-unit scope offers no choice, so the selector stays hidden.
+    assert 'aria-label="Selecionar unidade analisada"' not in body
     assert "Nenhuma prioridade crítica identificada neste escopo" in body
     assert "Prioridades pessoais" not in body
     assert "Meu trabalho" not in body
@@ -992,7 +998,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
     assert compliance.context["compliance_dashboard"]["coverage"] == 100
     assert compliance.context["compliance_dashboard"]["control_count"] == 1
     assert compliance.context["compliance_dashboard"]["approved_count"] == 1
-    assert compliance.context["management_unit_scope"]["selected"] == unit
+    assert compliance.context["management_unit_scope"]["selected_id"] == str(unit.pk)
 
     root = OrganizationUnit.objects.create(code="ROOT", name="Organização inteira")
     for child in [unit, other_unit]:
@@ -1012,7 +1018,7 @@ def test_selected_unit_persists_from_management_dashboard_to_compliance(
 
 
 @pytest.mark.django_db
-def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, unit, user_factory):
+def test_dashboard_leaves_out_compliance_for_unrelated_role(client, unit, user_factory):
     architect = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
     client.force_login(architect)
 
@@ -1020,8 +1026,9 @@ def test_dashboard_marks_compliance_as_restricted_for_unrelated_role(client, uni
     response = client.get(reverse("management:management-overview"))
 
     assert response.status_code == 200
-    assert response.context["charts"]["compliance"]["state"] == "restricted"
-    assert "Módulo não autorizado" in response.content.decode()
+    # Like the menu, the overview leaves out the compliance domain the role cannot read.
+    assert "Cobertura de conformidade" not in {kpi["label"] for kpi in response.context["kpis"]}
+    assert "Módulo não autorizado" not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1469,6 +1476,41 @@ def test_dashboard_bounds_loaded_priority_records(client, unit, user_factory, mo
 
 
 @pytest.mark.django_db
+def test_risk_priorities_read_the_policy_once(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    category = _reference(ReferenceValueKind.RISK_CATEGORY, "CONTINUITY")
+    risks = [
+        GovernanceRisk.objects.create(
+            code=f"R-HIGH-{index}",
+            title="Risco alto em dia",
+            description="Risco alto com revisão em dia.",
+            category=category,
+            unit=unit,
+            owner=owner,
+            probability=level,
+            impact=level,
+            residual_probability=level,
+            residual_impact=level,
+            response=RiskResponse.MITIGATE,
+            treatment_plan="Tratar",
+            next_review=timezone.localdate() + timedelta(days=30),
+            status=RiskStatus.OPEN,
+        )
+        for index, level in enumerate((4, 4, 5))
+    ]
+    client.force_login(owner)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(reverse("management:management-overview"))
+
+    states = {item["title"]: item["state"] for item in response.context["priorities"]}
+    assert [states[f"{risk.code} · {risk.title}"] for risk in risks] == [
+        f"Risco {risk.residual_level.lower()}" for risk in risks
+    ]
+    assert sum("governance_riskpolicy" in query["sql"] for query in queries.captured_queries) == 1
+
+
+@pytest.mark.django_db
 def test_dashboard_prioritizes_the_earliest_finding_deadline_before_bounding(
     tmp_path, client, unit, user_factory
 ):
@@ -1787,6 +1829,38 @@ def test_dashboard_hides_empty_domain_overview_and_drops_priority_suffix(client,
 
 
 @pytest.mark.django_db
+def test_overviews_show_only_domains_the_user_reads(client, unit, user_factory):
+    from urllib.parse import urlsplit
+
+    from django.urls import resolve
+
+    from core.navigation import navigation_readable, route_read_key, user_allows
+
+    manager = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    allows = user_allows(manager)
+    client.force_login(manager)
+
+    def readable(url):
+        match = resolve(urlsplit(url).path)
+        return navigation_readable(route_read_key(match.namespace, match.url_name), allows)
+
+    contexts = {
+        section: client.get(reverse(f"management:{section}-overview")).context
+        for section in ("governance", "management", "portfolio")
+    }
+    for context in contexts.values():
+        urls = [item["url"] for item in context["kpis"] + context["priorities"]]
+        urls += [item["url"] for domain in context["domain_overview"] for item in domain["items"]]
+        urls += [chart["url"] for chart in context["charts"].values() if "url" in chart]
+        assert all(readable(url) for url in urls)
+        assert context["planning_overview"] == []
+    # The role reads projects, services and products only: no zero cards elsewhere.
+    assert contexts["governance"]["kpis"] == contexts["management"]["kpis"] == []
+    assert set(contexts["management"]["charts"]) <= {"compliance"}
+    assert contexts["portfolio"]["kpis"]
+
+
+@pytest.mark.django_db
 def test_removed_global_overview_returns_not_found(client, user_factory):
     from django.urls import NoReverseMatch
 
@@ -1847,3 +1921,156 @@ def test_disabled_governance_does_not_change_tasks_landing(client, user_factory)
     assert response.url == reverse("management:task-list")
     response = client.get(response.url)
     assert "governance" not in {group["key"] for group in response.context["management_sidebar"]}
+
+
+def test_unit_breakdown_rows_follow_the_tree_and_need_a_child_with_counts():
+    # (pk, parent_id, code, name), as the selector query returns them; X and Y form a cycle.
+    units = [
+        ("r", None, "ROOT", "Raiz"),
+        ("a", "r", "DIR-A", "A"),
+        ("a1", "a", "A1", "A1"),
+        ("b", "r", "DIR-B", "B"),
+        ("x", "y", "X", "X"),
+        ("y", "x", "Y", "Y"),
+    ]
+    assert [(row["label"], row["unit"]) for row in _breakdown_rows(units)] == [
+        ("Institucional", ""),
+        ("ROOT — Raiz (registros próprios)", ""),
+        ("DIR-A — A", "a"),
+        ("DIR-B — B", "b"),
+    ]
+    assert [row["unit"] for row in _breakdown_rows([*units, ("o", None, "OUT", "Fora")])] == ["", "r", "o"]
+    assert [row["unit_ids"] for row in _breakdown_rows(units, "a")] == [{None}, {"a"}, {"a1"}]
+
+    kpis = [
+        {"label": "K1", "by_unit": {None: 1, "a1": 2, "b": 1}},
+        {"label": "K2", "by_unit": lambda: {"a": 1, "outside": 5}},
+        {"label": "Percentual"},
+    ]
+    breakdown = _unit_breakdown(kpis, _breakdown_rows(units))
+    assert breakdown["columns"] == ["K1", "K2"]
+    assert [(row["label"], row["values"]) for row in breakdown["rows"]] == [
+        ("Institucional", [1, 0]),
+        ("DIR-A — A", [2, 1]),
+        ("DIR-B — B", [1, 0]),
+    ]
+    assert all("by_unit" not in kpi for kpi in kpis)
+    # One row, or no child row with counts, is no breakdown; a leaf never evaluates its columns.
+    assert _unit_breakdown([{"label": "K", "by_unit": {"a1": 1}}], _breakdown_rows(units)) is None
+    assert _unit_breakdown([{"label": "K", "by_unit": {None: 1, "r": 1}}], _breakdown_rows(units)) is None
+
+    def unexpected():
+        raise AssertionError("A leaf has nothing to break down")
+
+    leaf = _breakdown_rows([("l", None, "LEAF", "Folha")])
+    assert _unit_breakdown([{"label": "K", "by_unit": unexpected}], leaf) is None
+
+
+@pytest.fixture
+def directorates():
+    root = OrganizationUnit.objects.create(code="ROOT", name="Organização")
+    tree = {"root": root}
+    for key, parent in [
+        ("dir-a", "root"),
+        ("dir-b", "root"),
+        ("a1", "dir-a"),
+        ("a2", "dir-a"),
+        ("b1", "dir-b"),
+    ]:
+        tree[key] = OrganizationUnit.objects.create(
+            code=key.upper(), name=f"Unidade {key.upper()}", parent=tree[parent]
+        )
+    return tree
+
+
+def _critical_services(tree, counts):
+    for key, count in counts.items():
+        for index in range(count):
+            Service.objects.create(
+                name=f"Serviço {key} {index}",
+                service_type=ServiceType.BUSINESS,
+                description="Crítico",
+                unit=tree[key],
+                criticality=Criticality.CRITICAL,
+            )
+
+
+def _breakdown(response):
+    breakdown = response.context["unit_breakdown"]
+    return [
+        (row["label"], dict(zip(breakdown["columns"], row["values"], strict=True)))
+        for row in breakdown["rows"]
+    ]
+
+
+@pytest.mark.django_db
+def test_portfolio_breakdown_drills_down_one_level_at_a_time(client, user_factory, directorates):
+    tree = directorates
+    _critical_services(tree, {"root": 1, "dir-a": 1, "a1": 2, "b1": 1})
+    shared, orphan = (
+        Supplier.objects.create(legal_name=name, status=SupplierStatus.BLOCKED)
+        for name in ("Com contratos", "Sem contrato")
+    )
+    for number, key in [("1", "a1"), ("2", "a1"), ("3", "b1")]:
+        Contract.objects.create(number=number, year=2026, object=number, supplier=shared, unit=tree[key])
+    client.force_login(user_factory(role=Role.VIEWER))
+    url = reverse("management:portfolio-overview")
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(url)
+    services, suppliers = "Serviços críticos ou de alta criticidade", "Fornecedores impedidos"
+    kpis = response.context["kpis"]
+    assert response.context["unit_breakdown"]["columns"] == [kpi["label"] for kpi in kpis]
+    rows = _breakdown(response)
+    assert [(label, values[services], values[suppliers]) for label, values in rows] == [
+        ("Institucional", 0, 1),
+        ("ROOT — Organização (registros próprios)", 1, 0),
+        ("DIR-A — Unidade DIR-A", 3, 1),
+        ("DIR-B — Unidade DIR-B", 1, 1),
+    ]
+    # Rows add up to the card, except suppliers, counted in every unit where they have a contract.
+    for kpi in kpis:
+        if kpi["label"] != suppliers:
+            assert sum(values[kpi["label"]] for _, values in rows) == kpi["value"]
+    content = response.content.decode()
+    assert 'id="unit-breakdown-title"' in content
+    assert f'name="unit" value="{tree["dir-a"].pk}"' in content
+    assert "sem contrato, conta na linha Institucional" in content
+
+    target = f"{url}#unit-breakdown-title"
+    assert _select_unit(client, tree["dir-a"], next_url=target)["Location"] == target
+    assert [
+        (label, values[services], values[suppliers]) for label, values in _breakdown(client.get(url))
+    ] == [
+        ("DIR-A — Unidade DIR-A (registros próprios)", 1, 0),
+        ("A1 — Unidade A1", 2, 1),
+    ]
+
+    # More directorates cost no extra query.
+    _select_unit(client, None)
+    extra = OrganizationUnit.objects.create(code="DIR-C", name="Unidade DIR-C", parent=tree["root"])
+    tree["c1"] = OrganizationUnit.objects.create(code="C1", name="Unidade C1", parent=extra)
+    _critical_services(tree, {"c1": 1})
+    with CaptureQueriesContext(connection) as grown:
+        assert "DIR-C — Unidade DIR-C" in dict(_breakdown(client.get(url)))
+    assert len(grown) == len(queries)
+
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["processes"]})
+    columns = client.get(url).context["unit_breakdown"]["columns"]
+    assert "Revisões de processo atrasadas" not in columns and services in columns
+
+
+@pytest.mark.django_db
+def test_breakdown_follows_the_read_subtree_and_skips_leaf_units(client, user_factory, directorates):
+    tree = directorates
+    _critical_services(tree, {"dir-a": 1, "a1": 2, "b1": 1})
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT, unit=tree["dir-a"]))
+    response = client.get(reverse("management:portfolio-overview"))
+    assert [label for label, _ in _breakdown(response)] == [
+        "DIR-A — Unidade DIR-A (registros próprios)",
+        "A1 — Unidade A1",
+    ]
+    client.force_login(user_factory(role=Role.VIEWER, unit=tree["a1"]))
+    for section in ("governance", "management", "portfolio"):
+        response = client.get(reverse(f"management:{section}-overview"))
+        assert response.context["unit_breakdown"] is None
+        assert "unit-breakdown-title" not in response.content.decode()

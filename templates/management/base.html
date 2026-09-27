@@ -84,17 +84,22 @@
           <span>{% translate "ICT Governance" %}</span>
         </div>
 
-        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate "Select analyzed unit" %}">
+        {% if management_unit_scope.units %}
+        {% with exempt=management_unit_scope.exempt %}
+        <form class="management-scope-form" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate "Select analyzed unit" %}"{% if exempt %} title="{% translate "The selected unit does not apply to this page." %}"{% endif %}>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
           <label for="management-unit-scope">{% translate "Selected unit" %}</label>
-          <select class="ui-select" id="management-unit-scope" name="unit" data-auto-submit title="{% translate "Includes subordinate units, respecting their permissions" %}">
+          <select class="ui-select" id="management-unit-scope" name="unit" data-auto-submit{% if exempt %} disabled aria-describedby="management-unit-scope-note"{% else %} title="{% translate "Includes subordinate units, respecting their permissions" %}"{% endif %}>
             <option value="">{% translate "All units in my scope" %}</option>
-            {% for unit in management_unit_scope.units %}
-              <option value="{{ unit.pk }}"{% if unit == management_unit_scope.selected %} selected{% endif %}>{{ unit.code }} — {{ unit.name }} {% translate "(includes subordinates)" %}</option>
+            {% for option in management_unit_scope.units %}
+              <option value="{{ option.pk }}"{% if option.pk == management_unit_scope.selected_id %} selected{% endif %}>{{ option.label }}</option>
             {% endfor %}
           </select>
+          {% if exempt %}<span class="sr-only" id="management-unit-scope-note">{% translate "The selected unit does not apply to this page." %}</span>{% endif %}
         </form>
+        {% endwith %}
+        {% endif %}
 
         {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">

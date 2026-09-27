@@ -20,6 +20,7 @@ from core.list_filters import choice_filter, list_filter_context, search_filter,
 from core.models import (
     CapabilityCode,
 )
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
     scope_queryset,
@@ -30,6 +31,7 @@ from governance.forms import (
     SupplierForm,
 )
 from governance.management_views.common import (
+    _action_capabilities,
     _check_action_unit,
     _limit_form_units,
     _page,
@@ -57,7 +59,7 @@ from governance.services.topology import (
 )
 
 
-@login_required
+@navigation_read_required("services")
 def service_list(request: HttpRequest) -> HttpResponse:
     queryset = scope_queryset(Service.objects.select_related("unit", "owner"), request.user)
     query = request.GET.get("q", "").strip()
@@ -235,25 +237,26 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
 
 
 def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
+    action = "update" if instance else "create"
     writable_services = scope_queryset(Service.objects.all(), request.user)
-    writable_processes = scope_queryset(ITProcess.objects.all(), request.user)
+    # A parent must share the process's unit, so it comes from the units the action reaches.
+    writable_processes = scope_queryset(
+        ITProcess.objects.all(),
+        request.user,
+        roles=_action_capabilities((CapabilityCode.PROCESSES_MANAGE,), action),
+    )
     form = ITProcessForm(
         request.POST or None,
         instance=instance,
         services_queryset=writable_services,
         processes_queryset=writable_processes,
     )
-    _limit_form_units(
-        form,
-        request.user,
-        CapabilityCode.PROCESSES_MANAGE,
-        action="update" if instance else "create",
-    )
+    _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE, action=action)
     hide_retired_choices(form, ("services", "parent"))
     return form
 
 
-@login_required
+@navigation_read_required("processes")
 def process_list(request: HttpRequest) -> HttpResponse:
     queryset = scope_queryset(
         ITProcess.objects.select_related("unit", "owner", "category", "parent"),
@@ -529,7 +532,7 @@ def process_edit(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("suppliers")
 def supplier_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_suppliers(request.user)
     query = request.GET.get("q", "").strip()

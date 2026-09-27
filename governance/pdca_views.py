@@ -12,7 +12,8 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
 from compliance.permissions import scoped_programs
-from core.permissions import scope_queryset
+from core.models import CapabilityCode
+from core.permissions import CapabilityGrants, scope_queryset
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.services import pdca
@@ -242,7 +243,12 @@ def baseline_create(request, pk):
 
     revision = revision_for_user(request.user, pk, edit=True)
     form = BaselinePlanningForm(request.POST or None)
-    form.fields["program"].queryset = scoped_programs(request.user).exclude(status="ARCHIVED")
+    # The revision is created in the program's unit, so offer only programs the user may create in.
+    form.fields["program"].queryset = (
+        scoped_programs(request.user)
+        .exclude(status="ARCHIVED")
+        .filter(CapabilityGrants(request.user).scope_q(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "create"))
+    )
     form.fields["action"].queryset = visible_actions(revision, request.user)
     form.fields["parent_revision"].queryset = BaselineRevision.objects.filter(
         program__in=scoped_programs(request.user), state="ACTIVE", program__unit__isnull=True

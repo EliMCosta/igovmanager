@@ -21,10 +21,12 @@ References: [publication](../../governance/services/publication.py), [portal tes
 As an administrator, I want to assign roles and capabilities globally or by unit to limit each user's operations.
 
 - LDAP synchronizes identity and assignments; the emergency local account requires TOTP.
-- Read scope in one unit does not extend write authority elsewhere.
+- An assignment reads its unit and the units below it; write authority stays in the assigned unit.
+- The menu, page tabs, list pages, and overview cards follow one read rule per destination; a list the user cannot read answers 403 instead of an empty list.
+- Overviews of users whose scope has subordinate units add a "By unit" table; choosing a row selects that unit.
 - Built-in roles are protected; custom roles use the capability catalog. Incompatible auditor combinations are rejected.
 
-References: [access control](../../core/access_control.py), [authentication tests](../../tests/security/test_authentication.py), [scope tests](../../tests/security/test_unit_scope.py).
+References: [access control](../../core/access_control.py), [navigation](../../core/navigation.py), [dashboard](../../governance/services/dashboard.py), [authentication tests](../../tests/security/test_authentication.py), [scope tests](../../tests/security/test_unit_scope.py), [read rule tests](../../tests/security/test_navigation_read_rules.py).
 
 ## Portfolio, strategy, and execution
 

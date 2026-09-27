@@ -1,5 +1,6 @@
 {% load i18n %}
 {% load l10n govtic %}
+{% if planning_overview %}
 <section class="mb-4" aria-labelledby="planning-overview-title">
   <div class="dashboard-section-heading"><div><span class="eyebrow text-primary">{% translate "Management and monitoring" %}</span><h2 id="planning-overview-title">{% translate "IT strategy and tactical planning" %}</h2></div></div>
   <div class="grid grid-cols-12 gap-4 dashboard-metrics">
@@ -13,9 +14,12 @@
     {% endfor %}
   </div>
 </section>
+{% endif %}
 
+{% if charts.objectives or charts.indicators %}
 <h2 id="strategy-chart-title" class="sr-only">{% translate "Objectives and performance" %}</h2>
 <div class="mb-4 grid gap-4" aria-labelledby="strategy-chart-title">
-  {% include "management/_dashboard_objectives_chart.html" %}
-  {% include "management/_dashboard_indicators_chart.html" %}
+  {% if charts.objectives %}{% include "management/_dashboard_objectives_chart.html" %}{% endif %}
+  {% if charts.indicators %}{% include "management/_dashboard_indicators_chart.html" %}{% endif %}
 </div>
+{% endif %}

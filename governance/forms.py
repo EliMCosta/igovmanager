@@ -1228,7 +1228,10 @@ class AccessRoleForm(StyledModelForm):
 
 class RoleAssignmentForm(StyledModelForm):
     field_descriptions = {
-        "unit": gettext_lazy("Select the unit where the role will be valid; leave blank for global scope.")
+        "unit": gettext_lazy(
+            "Select the unit where the role will be valid; it also grants read access to the units below "
+            "it. Leave blank for global scope."
+        )
     }
 
     class Meta:

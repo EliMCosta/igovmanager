@@ -29,6 +29,7 @@ from core.list_filters import (
     status_tabs_context,
 )
 from core.models import CapabilityCode, OrganizationUnit
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
     is_access_administrator,
@@ -43,6 +44,7 @@ from governance.forms import (
     FinancialEntryForm,
 )
 from governance.management_views.common import (
+    _action_capabilities,
     _check_action_unit,
     _error_message,
     _limit_form_units,
@@ -84,7 +86,7 @@ from governance.services.planning import (
 CONTRACT_SORT_FIELDS = {"end": "current_end_date", "value": "current_value"}
 
 
-@login_required
+@navigation_read_required("contracts")
 def contract_list(request: HttpRequest) -> HttpResponse:
     today = timezone.localdate()
     renewal_settings = GovernanceSettings.load()
@@ -297,6 +299,16 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/contract_detail.html",
         {
             "contract": contract,
+            # Inherited read shows child-unit contracts; writing needs the action in their unit.
+            "can_edit": has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+            ),
+            "can_create_records": has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_INSPECT, "create", unit_id=str(contract.unit_id)
+            ),
+            "can_update_records": has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_INSPECT, "update", unit_id=str(contract.unit_id)
+            ),
             "performance_reviews": performance_reviews,
             "quality_issues": contract.quality_issues(),
             "can_view_supplier": can_view_supplier,
@@ -503,7 +515,7 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     eligible_contracts = scope_queryset(
         visible_contracts,
         request.user,
-        roles=CONTRACT_WRITE_ROLES,
+        roles=_action_capabilities(CONTRACT_WRITE_ROLES, "create"),
     ).order_by("number", "year")
     units = OrganizationUnit.objects.filter(
         pk__in=visible_contracts.values("unit_id"),

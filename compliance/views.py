@@ -174,7 +174,7 @@ from compliance.services.workflow import (
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
-from core.permissions import has_action_capability
+from core.permissions import CapabilityGrants, has_action_capability
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
 
@@ -651,13 +651,12 @@ def program_list(request: HttpRequest) -> HttpResponse:
     if focus == "active":
         programs = programs.exclude(status=ProgramStatus.ARCHIVED)
     page = _page(request, programs)
+    # Both actions create records in the program's own unit; reading it is not enough.
     manageable_program_ids = set(
-        scoped_programs(
-            request.user,
-            capability=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-        )
-        .filter(pk__in=[program.pk for program in page.object_list])
-        .values_list("pk", flat=True)
+        ComplianceProgram.objects.filter(
+            CapabilityGrants(request.user).scope_q(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "create"),
+            pk__in=[program.pk for program in page.object_list],
+        ).values_list("pk", flat=True)
     )
     for program in page.object_list:
         program.user_can_manage = (

@@ -10,7 +10,7 @@ from django.urls import resolve, reverse
 from django.utils.translation import gettext, gettext_lazy
 
 from core.module_access import availability_for_request, require_modules
-from core.permissions import has_action_capability
+from core.permissions import direction_read_scope, has_action_capability
 from core.semver import parse
 from governance import release_api as api
 from governance.release_models import DeploymentState, ItemVersion
@@ -54,7 +54,10 @@ def item_context(request, field, item, *, version_screen=False):
         raise Http404
     enabled = availability_for_request(request).enabled("releases")
     can_read = enabled and has_action_capability(
-        request.user, services.VERSION_CAP, "read", unit_id=str(item.unit_id or "")
+        request.user,
+        services.VERSION_CAP,
+        "read",
+        unit_id=direction_read_scope(item._meta.label_lower, item.unit_id),
     )
     if active == "versions":
         require_modules(request, "releases")

@@ -27,6 +27,7 @@ from core.list_filters import apply_sort, choice_filter, list_filter_context, se
 from core.models import (
     CapabilityCode,
 )
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
     scope_queryset,
@@ -85,7 +86,7 @@ RISK_SORT_FIELDS = {
 }
 
 
-@login_required
+@navigation_read_required("risks")
 def risk_list(request: HttpRequest) -> HttpResponse:
     from governance.services.institutional_risks import visible_risks
 
@@ -230,7 +231,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@global_capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
+@capabilities_required(CapabilityCode.GOVERNANCE_MANAGE)
 def risk_policy_list(request: HttpRequest) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     state = request.GET.get("state", "").strip()

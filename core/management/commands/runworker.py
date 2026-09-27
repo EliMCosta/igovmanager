@@ -16,6 +16,7 @@ from opentelemetry import metrics
 
 from core.jobs import handlers, load_handlers
 from core.models import BackgroundJob
+from core.permissions import unit_tree_scope
 from core.scheduler import schedule_periodic_jobs
 from core.telemetry import initialize, job_context, shutdown
 from core.worker_health import write_heartbeat
@@ -103,7 +104,8 @@ class Command(BaseCommand):
                     handler = handlers.get(job.job_type)
                     if not handler:
                         raise CommandError(f"Unknown handler: {job.job_type}")
-                    result = handler(job.payload) or {}
+                    with unit_tree_scope():
+                        result = handler(job.payload) or {}
                     job.succeed(result)
                 except Exception as exc:  # worker boundary: persist and retry every failure
                     outcome = "failure"

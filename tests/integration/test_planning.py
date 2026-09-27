@@ -295,6 +295,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     approver = user_factory(superuser=True, username="planning.approver")
     editor = user_factory(role=Role.EDITOR, username="planning.editor")
     publisher = user_factory(role=Role.PUBLISHER, username="planning.publisher")
+    reader = user_factory(role=Role.VIEWER, username="planning.reader")
     cycle = _cycle(mode=PlanningMode.CONSOLIDATED, manager=manager, approver=approver)
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
@@ -348,11 +349,12 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert revision.snapshot["public"]["indicators"] == []
     assert all(goal["indicators"] for goal in revision.snapshot["public"]["goals"])
     client.force_login(editor)
+    # Editors publish through the publication workflow, not the planning area.
+    assert client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/").status_code == 404
+    client.force_login(reader)
     api_revision = client.get(f"/api/v1/management/planning/plan-revisions/{revision.pk}/")
     assert api_revision.status_code == 200
     assert "CONTEUDO-RESTRITO-NAO-PUBLICAR" not in str(api_revision.json()["snapshot"])
-    client.logout()
-    client.force_login(editor)
     for tab in (
         "overview",
         "preparation",
@@ -481,7 +483,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     period.refresh_from_db()
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" in str(period.snapshot["restricted"])
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(period.snapshot["internal"])
-    client.force_login(editor)
+    client.force_login(reader)
     monitoring_api = client.get(f"/api/v1/management/planning/periods/{period.pk}/")
     assert monitoring_api.status_code == 200
     assert "ACOMPANHAMENTO-RESTRITO-NAO-EXIBIR" not in str(monitoring_api.json()["snapshot"])
@@ -1487,9 +1489,8 @@ def test_roleless_user_cannot_view_institutional_planning(client, user_factory):
     api_response = client.get("/api/v1/management/planning/")
     assert api_response.status_code == 200
     assert str(cycle.pk) not in {item["id"] for item in api_response.json()["results"]}
-    html_response = client.get(reverse("management:planning-list"))
-    assert html_response.status_code == 200
-    assert cycle.code not in html_response.content.decode()
+    # Without governance read the list answers 403 instead of an empty page.
+    assert client.get(reverse("management:planning-list")).status_code == 403
 
 
 @pytest.mark.django_db

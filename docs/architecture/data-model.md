@@ -26,7 +26,7 @@ erDiagram
 ```
 
 
-OrganizationUnit stores code, name, and parent. Hierarchy does not imply universal inheritance of every capability. RoleAssignment links user, role, optional unit, and assignment source; global and local assignments have separate uniqueness rules. Active AccessRole records group protected capabilities. UserIdentity records local/LDAP source and stable provider identity. TotpCredential and TotpEnrollmentAuthorization represent individual second-factor credentials and enrollment authorization. Language preferences are presentation settings and do not alter identity or paths.
+OrganizationUnit stores code, name, and parent. Only read inherits down the hierarchy: an assignment reads its unit and every descendant, while other actions need an assignment at the unit itself or a global one. Unit-less direction records (guiding documents and institutional objectives, governance bodies, organizational IT objectives and indicators with their measurements, catalog versions) are common to readers of their module at any unit, and so is the supplier registry; other unit-less records need a global assignment. RoleAssignment links user, role, optional unit, and assignment source; global and local assignments have separate uniqueness rules. Active AccessRole records group protected capabilities. UserIdentity records local/LDAP source and stable provider identity. TotpCredential and TotpEnrollmentAuthorization represent individual second-factor credentials and enrollment authorization. Language preferences are presentation settings and do not alter identity or paths.
 
 Sources: [core models](../../core/models.py), [permissions](../../core/permissions.py), [unit scope](../../core/unit_scope.py).
 

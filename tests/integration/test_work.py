@@ -198,7 +198,8 @@ def test_work_routes_and_api_are_authenticated(client, unit, user_factory):
 
     admin = user_factory(role=Role.ADMIN)
     client.force_login(admin)
-    assert client.get(reverse("management:project-list")).status_code == 200
+    # The Administrator role grants no project data, so the list is closed.
+    assert client.get(reverse("management:project-list")).status_code == 403
     assert client.get(reverse("management:task-list")).status_code == 200
     assert client.get("/api/v1/portfolio/projects/").status_code == 200
     assert client.get("/api/v1/tasks/").status_code == 200

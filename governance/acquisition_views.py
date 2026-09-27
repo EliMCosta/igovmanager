@@ -1,6 +1,6 @@
 import csv
 import io
-from functools import partial, wraps
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -32,15 +32,11 @@ from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 
 
-def catalog_view(fn=None, *, listing=False):
-    if fn is None:
-        return partial(catalog_view, listing=listing)
-
+def catalog_view(fn):
     @login_required
     @wraps(fn)
     def wrapped(request, *args, **kwargs):
-        if not listing:
-            service.require(request.user)
+        service.require(request.user)
         try:
             return fn(request, *args, **kwargs)
         except ObjectDoesNotExist as exc:
@@ -64,15 +60,11 @@ def _permissions(request):
     }
 
 
-@catalog_view(listing=True)
+@catalog_view
 def catalog_list(request):
     query = request.GET.get("q", "")
-    can_read = has_action_capability(request.user, service.CAPABILITY, "read")
     catalogs = AcquisitionCatalog.objects.filter(name__icontains=query)
     profiles = AcquisitionImportProfile.objects.order_by("name")
-    if not can_read:
-        catalogs = catalogs.none()
-        profiles = profiles.none()
     if request.GET.get("nature"):
         catalogs = catalogs.filter(nature=request.GET["nature"])
     return render(
@@ -81,7 +73,6 @@ def catalog_list(request):
         {
             "page": Paginator(catalogs, 50).get_page(request.GET.get("page")),
             "profiles": profiles,
-            "can_read": can_read,
             "q": query,
             **_permissions(request),
         },
@@ -266,14 +257,10 @@ def _can_edit_parent(actor, kind, parent):
         return False
 
 
-@catalog_view(listing=True)
+@catalog_view
 def items(request):
     kind, parent = _parent(request) if any(request.GET.get(k) for k in PARENT_KINDS) else ("", None)
-    scope = (
-        service.scoped_items(request.user)
-        if has_action_capability(request.user, service.CAPABILITY, "read")
-        else AcquisitionItem.objects.none()
-    )
+    scope = service.scoped_items(request.user)
     queryset = scope
     if parent:
         queryset = queryset.filter(**{kind: parent})

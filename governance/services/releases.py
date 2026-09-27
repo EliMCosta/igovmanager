@@ -99,8 +99,10 @@ def visible_versions(actor):
 
 
 def require_version(actor, version, action="read"):
-    require(actor, VERSION_CAP, action, version.unit_id)
-    if not visible_versions(actor).filter(pk=version.pk).exists():
+    # Reading follows visible_versions, where unit-less versions are common direction content.
+    if action != "read":
+        require(actor, VERSION_CAP, action, version.unit_id)
+    if not actor or not actor.is_active or not visible_versions(actor).filter(pk=version.pk).exists():
         raise PermissionDenied(gettext("The version item is not available in its scope."))
 
 

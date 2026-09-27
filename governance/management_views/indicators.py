@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
     globally_scoped,
@@ -71,7 +72,7 @@ INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
 INDICATOR_SORT_FIELDS = {"code": "code", "level": "management_level", "target": "target_value"}
 
 
-@login_required
+@navigation_read_required("indicators")
 def indicator_list(request: HttpRequest) -> HttpResponse:
     base_queryset = _scoped(
         PerformanceIndicator.objects.select_related(
@@ -378,11 +379,22 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             ),
             exclude_user_ids={measurement.measured_by_id},
         )
+    unit_scope = "" if indicator.unit_id is None else str(indicator.unit_id)
     return render(
         request,
         "management/indicator_detail.html",
         {
             "indicator": indicator,
+            # Inherited read shows child-unit indicators; writing needs the action in their unit.
+            "can_edit": any(
+                has_action_capability(request.user, capability, "update", unit_id=unit_scope)
+                for capability in INDICATOR_WRITE_ROLES
+            ),
+            "can_measure": indicator.active
+            and any(
+                has_action_capability(request.user, capability, "create", unit_id=unit_scope)
+                for capability in INDICATOR_WRITE_ROLES
+            ),
             "measurements": measurements,
             "commitments": visible_indicator_commitments(
                 indicator.planning_commitments.select_related(

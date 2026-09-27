@@ -30,7 +30,9 @@ from core.models import (
     CapabilityCode,
     OrganizationUnit,
 )
+from core.navigation import navigation_read_required
 from core.permissions import (
+    action_capability_candidates,
     has_action_capability,
     scope_queryset,
 )
@@ -254,7 +256,7 @@ def _planning_cycle_tab_url(request, cycle_pk, tab: str, revision=None, foundati
     )
 
 
-@login_required
+@navigation_read_required("planning")
 def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
     from uuid import UUID
 
@@ -923,7 +925,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["new_unit"].queryset = scope_queryset(
                 OrganizationUnit.objects.filter(active=True),
                 request.user,
-                roles=(CapabilityCode.PLANNING_MANAGE,),
+                field="pk",
+                roles=action_capability_candidates(CapabilityCode.PLANNING_MANAGE, "update"),
             )
         linked_ids = ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent).values_list(
             "objective_id", flat=True

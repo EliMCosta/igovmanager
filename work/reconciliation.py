@@ -11,6 +11,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import CatalogImportStatus, SCFCatalogImport
 from core.models import BackgroundJob, JobStatus
+from core.permissions import unit_tree_scope
 from governance.models import ImportBatch, ImportStatus
 from governance.services.responsibilities import collect_open_responsibilities
 from integrations.models import ExternalMapping, SyncState
@@ -84,6 +85,7 @@ def _sync_automatic_followers(task: Task, follower_ids: set[int], previous_ids: 
         )
 
 
+@unit_tree_scope()
 def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, int]:
     full = user_ids is None
     users = get_user_model().objects.filter(is_active=True)

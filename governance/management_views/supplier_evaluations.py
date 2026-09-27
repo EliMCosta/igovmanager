@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
 )
@@ -57,7 +58,7 @@ SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 
 
-@login_required
+@navigation_read_required("supplier-performance")
 def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
         SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator", "reviewer", "approved_by"),

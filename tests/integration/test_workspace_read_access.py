@@ -51,13 +51,16 @@ def test_workspace_renders_only_permitted_records(
         )
     client.force_login(actor)
     response = client.get(reverse("management:" + workspace))
+    if access != "own_unit":
+        assert client.get(detail).status_code in {403, 404}
+    if access == "none":
+        # Without read the workspace answers 403 instead of an empty list.
+        assert response.status_code == 403
+        return
     assert response.status_code == 200
     assert list(response.context[page_key].object_list) == ([record] if access == "own_unit" else [])
     if access != "own_unit":
         assert detail.encode() not in response.content
-        assert client.get(detail).status_code in {403, 404}
-    if access == "none":
-        assert response.context["can_create"] is False
 
 
 @pytest.mark.parametrize("workspace", ["architecture", "service-management", "release-list"])

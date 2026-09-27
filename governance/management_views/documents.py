@@ -27,6 +27,7 @@ from compliance.permissions import can_access_compliance
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
+from core.navigation import navigation_read_required
 from core.permissions import (
     apply_active_unit_scope,
     has_action_capability,
@@ -96,7 +97,7 @@ class _DocumentsWithCatalog:
         return catalog + list(self.queryset[max(start - 1, 0) : max(stop - 1, 0)])
 
 
-@login_required
+@navigation_read_required("guiding_documents")
 def guiding_document_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped_guiding_document_records(
         GuidingDocument.objects.select_related("unit", "owner", "current_revision"),

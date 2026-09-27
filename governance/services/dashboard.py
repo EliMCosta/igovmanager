@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import timedelta
 from decimal import Decimal
+from functools import cache
 from urllib.parse import urlencode, urlsplit
 
 from django.db.models import (
@@ -39,8 +40,17 @@ from compliance.models import (
 from compliance.services.dashboard import compliance_chart, compliance_posture
 from core.models import BackgroundJob, CapabilityCode, JobStatus
 from core.module_access import current_availability
-from core.navigation import ITEMS, OVERVIEW_SECTIONS, ROUTES, SECTIONS, governance_navigation_items
-from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
+from core.navigation import (
+    ITEMS,
+    OVERVIEW_SECTIONS,
+    ROUTES,
+    SECTIONS,
+    can_read_navigation,
+    navigation_readable,
+    route_read_key,
+    user_allows,
+)
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, UnitTree
 from core.unit_scope import available_management_units, resolve_unit_scope, unit_scope_query
 from governance.models import (
     ChangeAssessment,
@@ -76,6 +86,7 @@ from governance.services.attention import (
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
+    _high_risk_level,
     _present_priorities,
     _priority_item,
     _priority_sort,
@@ -211,6 +222,76 @@ def _critical_contracts_requiring_action(queryset, *, services):
     )
 
 
+def _unit_key(unit_id) -> str | None:
+    return str(unit_id) if unit_id else None
+
+
+def _unit_totals(queryset, **aggregates) -> tuple[dict, dict]:
+    """One grouped query: each aggregate's total and its non-zero values by unit."""
+    totals = dict.fromkeys(aggregates, 0)
+    by_unit = {name: Counter() for name in aggregates}
+    # Prefixed names cannot clash with model fields such as ``active``.
+    rows = (
+        queryset.order_by()
+        .values("unit_id")
+        .annotate(**{f"_by_unit_{name}": value for name, value in aggregates.items()})
+    )
+    for row in rows:
+        for name in aggregates:
+            if count := row[f"_by_unit_{name}"]:
+                totals[name] += count
+                by_unit[name][_unit_key(row["unit_id"])] += count
+    return totals, by_unit
+
+
+def _breakdown_rows(unit_rows, selected_id: str = "") -> list[dict]:
+    """Rows of the "By unit" table in tree order, from (pk, parent_id, code, name) rows.
+
+    Organizational records, the analyzed unit's own records and one row per
+    child subtree. Without a selection, the analyzed unit is the only top of
+    the user's units; several tops get one row each.
+    """
+    labels = {str(pk): f"{code} — {name}" for pk, _, code, name in unit_rows}
+    tree = UnitTree((pk, parent_id) for pk, parent_id, *_ in unit_rows)
+    tops = [str(pk) for pk, parent_id, *_ in unit_rows if str(parent_id) not in labels]
+    parent = selected_id or (tops[0] if len(tops) == 1 else "")
+    rows = [{"label": gettext("Organizational"), "unit_ids": {None}, "unit": ""}]
+    if parent:
+        own = gettext("{value0} (own records)").format(value0=labels[parent])
+        rows.append({"label": own, "unit_ids": {parent}, "unit": ""})
+    return rows + [
+        {"label": labels[child], "unit_ids": tree.descendant_ids([child]), "unit": child}
+        for child in (tree.children.get(parent, []) if parent else tops)
+    ]
+
+
+def _unit_breakdown(kpis, rows) -> dict | None:
+    """The cards' counts per row; None unless a child row has counts beside another row.
+
+    A leaf unit has no child rows, so its users never see the table.
+    """
+    columns = [
+        (kpi["label"], kpi.pop("by_unit"), kpi.pop("by_unit_note", "")) for kpi in kpis if "by_unit" in kpi
+    ]
+    if not columns or not any(row["unit"] for row in rows):
+        return None
+    owner = {unit_id: index for index, row in enumerate(rows) for unit_id in row["unit_ids"]}
+    values = [[0] * len(columns) for _ in rows]
+    for column, (_, by_unit, _) in enumerate(columns):
+        # A callable column costs a query, spent only when the table can show.
+        for unit_id, count in (by_unit() if callable(by_unit) else by_unit).items():
+            if unit_id in owner:
+                values[owner[unit_id]][column] += count
+    body = [{**row, "values": counts} for row, counts in zip(rows, values, strict=True) if any(counts)]
+    if len(body) < 2 or not any(row["unit"] for row in body):
+        return None
+    return {
+        "columns": [label for label, _, _ in columns],
+        "rows": body,
+        "notes": [note for _, _, note in columns if note],
+    }
+
+
 def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
     if section not in OVERVIEW_SECTIONS:
         raise ValueError(f"Unknown overview section: {section}")
@@ -220,8 +301,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds()
     access = _DashboardAccess(user)
-    selector_unit_ids = set(available_management_units(user).values_list("pk", flat=True))
-    units, selected_unit = _resolve_unit(raw_unit.strip(), selector_unit_ids, user)
+    unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
+    units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
 
     def resource_unit_ids(*capabilities):
         return access.capability_unit_ids(*capabilities)
@@ -244,7 +325,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     open_decision_filter = ~Q(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
     decision_priority_filter = open_decision_filter & Q(due_date__lte=horizon)
-    decision_metrics = decision_queryset.aggregate(
+    decision_metrics, decisions_by_unit = _unit_totals(
+        decision_queryset,
         open=Count("pk", filter=open_decision_filter),
         overdue=Count("pk", filter=open_decision_filter & Q(due_date__lt=today)),
     )
@@ -277,18 +359,18 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         risk_priority_filter,
         ordering=("next_review", "code", "title"),
     )
-    risk_cells = Counter(
-        {
-            (probability, impact): count
-            for probability, impact, count in risk_queryset.values("residual_probability", "residual_impact")
-            .annotate(total=Count("pk"))
-            .values_list("residual_probability", "residual_impact", "total")
-        }
-    )
+    risk_cells = Counter()
+    high_risks_by_unit = Counter()
+    for unit_id, probability, impact, count in (
+        risk_queryset.values("unit_id", "residual_probability", "residual_impact")
+        .annotate(total=Count("pk"))
+        .values_list("unit_id", "residual_probability", "residual_impact", "total")
+    ):
+        risk_cells[(probability, impact)] += count
+        if probability * impact >= high_threshold:
+            high_risks_by_unit[_unit_key(unit_id)] += count
     open_risk_count = sum(risk_cells.values())
-    high_risk_count = sum(
-        count for (probability, impact), count in risk_cells.items() if probability * impact >= high_threshold
-    )
+    high_risk_count = sum(high_risks_by_unit.values())
 
     indicator_queryset = _with_indicator_result(
         _scoped(
@@ -299,13 +381,16 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         user,
         access.capability_unit_ids(*GOVERNANCE_READ_CAPABILITIES),
     )
-    indicator_counts = Counter(
-        dict(
-            indicator_queryset.values("_dashboard_result")
-            .annotate(total=Count("pk"))
-            .values_list("_dashboard_result", "total")
-        )
-    )
+    indicator_counts = Counter()
+    indicators_attention_by_unit = Counter()
+    for unit_id, result, count in (
+        indicator_queryset.values("unit_id", "_dashboard_result")
+        .annotate(total=Count("pk"))
+        .values_list("unit_id", "_dashboard_result", "total")
+    ):
+        indicator_counts[result] += count
+        if result in {MeasurementResult.WARNING, MeasurementResult.MISSED}:
+            indicators_attention_by_unit[_unit_key(unit_id)] += count
     active_indicator_count = sum(indicator_counts.values())
     indicator_priority_filter = Q(
         _dashboard_result__in=[
@@ -375,7 +460,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         )
     )
     plan_attention_filter = Q(next_review__lt=today) | Q(status=ContinuityPlanStatus.REVIEW_REQUIRED)
-    plan_metrics = plan_queryset.aggregate(
+    plan_metrics, plans_by_unit = _unit_totals(
+        plan_queryset,
         active=Count("pk"),
         attention=Count("pk", filter=plan_attention_filter),
     )
@@ -395,7 +481,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     service_queryset = _scoped(
         Service.objects.all(), selected_unit, resource_unit_ids(CapabilityCode.SERVICES_MANAGE)
     )
-    service_counts = service_queryset.aggregate(
+    service_counts, services_by_unit = _unit_totals(
+        service_queryset,
         active=Count("pk", filter=Q(lifecycle=Lifecycle.ACTIVE)),
         critical=Count(
             "pk",
@@ -406,7 +493,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     process_queryset = _scoped(
         ITProcess.objects.all(), selected_unit, resource_unit_ids(CapabilityCode.PROCESSES_MANAGE)
     )
-    process_counts = process_queryset.aggregate(
+    process_counts, processes_by_unit = _unit_totals(
+        process_queryset,
         active=Count("pk", filter=Q(lifecycle=Lifecycle.ACTIVE)),
         critical=Count(
             "pk",
@@ -453,13 +541,15 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         active_contract_queryset,
         services=service_queryset,
     )
-    critical_action_counts = Counter(
-        dict(
-            critical_action_contract_queryset.values("_dashboard_renewal_state")
-            .annotate(total=Count("pk"))
-            .values_list("_dashboard_renewal_state", "total")
-        )
-    )
+    critical_action_counts = Counter()
+    critical_contracts_by_unit = Counter()
+    for unit_id, state, count in (
+        critical_action_contract_queryset.values("unit_id", "_dashboard_renewal_state")
+        .annotate(total=Count("pk"))
+        .values_list("unit_id", "_dashboard_renewal_state", "total")
+    ):
+        critical_action_counts[state] += count
+        critical_contracts_by_unit[_unit_key(unit_id)] += count
     critical_action_total = sum(critical_action_counts.values())
     contract_candidates = active_contract_queryset.select_related("unit", "supplier").prefetch_related(
         "assignments"
@@ -485,7 +575,13 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
 
     selected_scope = resolve_unit_scope(selected_unit) if selected_unit is not None else None
-    supplier_queryset = suppliers_for_units(contract_unit_ids, selected_scope)
+    # As in scoped_suppliers: the registry is common to supplier readers.
+    supplier_queryset = suppliers_for_units(
+        None
+        if access.has_capability(CapabilityCode.SUPPLIERS_MANAGE)
+        else access.capability_unit_ids(CapabilityCode.CONTRACTS_INSPECT),
+        selected_scope,
+    )
     supplier_metrics = supplier_queryset.aggregate(
         total=Count("pk", distinct=True),
         blocked=Count("pk", filter=Q(status=SupplierStatus.BLOCKED), distinct=True),
@@ -501,8 +597,13 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         current_revision__state=GuidingDocumentRevisionState.APPROVED,
         current_revision__effective_to__lt=today,
     )
-    guiding_documents_attention = guiding_document_queryset.filter(guiding_document_attention_filter).count()
-    guiding_document_total = guiding_document_queryset.count()
+    guiding_document_metrics, guiding_documents_by_unit = _unit_totals(
+        guiding_document_queryset,
+        total=Count("pk"),
+        attention=Count("pk", filter=guiding_document_attention_filter),
+    )
+    guiding_documents_attention = guiding_document_metrics["attention"]
+    guiding_document_total = guiding_document_metrics["total"]
     guiding_documents = _bounded_records(
         guiding_document_queryset.annotate(
             _dashboard_due_date=Case(
@@ -872,7 +973,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                 unit=item.unit,
                 state=gettext("Review overdue")
                 if item.review_overdue
-                else gettext("Risk {value0}").format(value0=f"{item.residual_level.lower()}"),
+                else gettext("Risk {value0}").format(
+                    value0=_high_risk_level(item.residual_score, critical_threshold)
+                ),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
                 due_date=item.next_review,
@@ -1095,6 +1198,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:objective-list", focus="attention"),
             "detail_url": _filtered_url("management:objective-list", focus="open"),
             "format": "number",
+            "by_unit": objective_summary["attention_by_unit"],
         },
         {
             "label": gettext("High or critical risks"),
@@ -1108,6 +1212,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:risk-list", focus="high"),
             "detail_url": _filtered_url("management:risk-list", focus="open"),
             "format": "number",
+            "by_unit": high_risks_by_unit,
         },
         {
             "label": gettext("Indicators needing attention"),
@@ -1121,6 +1226,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:indicator-list", focus="attention"),
             "detail_url": _filtered_url("management:indicator-list", result="NO_DATA"),
             "format": "number",
+            "by_unit": indicators_attention_by_unit,
         },
         {
             "label": gettext("Compliance coverage"),
@@ -1158,6 +1264,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:continuity-list", focus="attention"),
             "detail_url": _filtered_url("management:continuity-list", focus="active"),
             "format": "number",
+            "by_unit": plans_by_unit["attention"],
         },
         {
             "label": gettext("Critical contracts requiring action"),
@@ -1187,6 +1294,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:contract-list", focus="critical-action", status=""),
             "detail_url": _filtered_url("management:contract-list", focus="critical-action", status=""),
             "format": "number",
+            "by_unit": critical_contracts_by_unit,
         },
         {
             "label": gettext("Overdue decisions"),
@@ -1200,6 +1308,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:decision-list", focus="overdue"),
             "detail_url": _filtered_url("management:decision-list", focus="open"),
             "format": "number",
+            "by_unit": decisions_by_unit["overdue"],
         },
         {
             "label": gettext("Guiding documents in attention"),
@@ -1213,6 +1322,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:guiding-document-list", focus="attention"),
             "detail_url": reverse("management:guiding-document-list"),
             "format": "number",
+            "by_unit": guiding_documents_by_unit["attention"],
         },
         {
             "label": gettext("Critical or high-criticality services"),
@@ -1226,6 +1336,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:service-list", focus="high"),
             "detail_url": _filtered_url("management:service-list", focus="active"),
             "format": "number",
+            "by_unit": services_by_unit["critical"],
         },
         {
             "label": gettext("Overdue process reviews"),
@@ -1239,6 +1350,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "value_url": _filtered_url("management:process-list", focus="overdue", lifecycle=""),
             "detail_url": _filtered_url("management:process-list", focus="active"),
             "format": "number",
+            "by_unit": processes_by_unit["overdue"],
         },
         {
             "label": gettext("Blocked suppliers"),
@@ -1254,6 +1366,17 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             ),
             "detail_url": _filtered_url("management:supplier-list", focus="visible", status=""),
             "format": "number",
+            "by_unit": lambda: Counter(
+                _unit_key(unit_id)
+                for unit_id, _ in supplier_queryset.filter(status=SupplierStatus.BLOCKED)
+                .order_by()
+                .values_list("contracts__unit_id", "pk")
+                .distinct()
+            ),
+            "by_unit_note": gettext(
+                "A supplier counts in each unit where it has a contract; without a contract, "
+                "it counts in the Organizational row."
+            ),
         },
     ]
 
@@ -1407,35 +1530,42 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         },
     ]
 
-    if section:
-        availability = current_availability()
-        governance_items = governance_navigation_items(user) if section == "governance" else None
+    availability = current_availability()
+    allows = user_allows(user)
 
-        def belongs(item):
-            match = resolve(urlsplit(str(item["url"])).path)
-            owner = ROUTES[(match.namespace, match.url_name)]
-            item_section = ITEMS[owner.item].section
-            return (
-                item_section == section
-                and availability.url_enabled(item["url"])
-                and (governance_items is None or governance_items.get(owner.item, False))
-            )
+    @cache  # belongs() asks twice per card; resolve() walks the URL patterns
+    def route(url):
+        match = resolve(urlsplit(str(url)).path)
+        return match.namespace, match.url_name
 
-        kpis = [item for item in kpis if belongs(item)]
-        priorities = [item for item in priorities if belongs(item)]
-        domain_items = [item for domain in domain_overview for item in domain["items"] if belongs(item)]
-        domain_overview = [
-            {
-                "title": SECTIONS[section],
-                "icon": {"governance": "governance", "management": "briefcase", "portfolio": "chart"}[
-                    section
-                ],
-                "url": reverse(f"management:{section}-overview"),
-                "items": domain_items,
-            }
-        ]
+    def readable(url):
+        # A card the user cannot open would show a zero that means "no access".
+        return availability.url_enabled(url) and navigation_readable(route_read_key(*route(url)), allows)
+
+    def belongs(item):
+        # A restricted card names a domain the user cannot read, which the menu hides too.
+        return (
+            item.get("state") != "restricted"
+            and ITEMS[ROUTES[route(item["url"])].item].section == section
+            and readable(item["url"])
+        )
+
+    kpis = [item for item in kpis if belongs(item)]
+    priorities = [item for item in priorities if belongs(item)]
+    domain_items = [item for domain in domain_overview for item in domain["items"] if belongs(item)]
+    domain_overview = [
+        {
+            "title": SECTIONS[section],
+            "icon": {"governance": "governance", "management": "briefcase", "portfolio": "chart"}[section],
+            "url": reverse(f"management:{section}-overview"),
+            "items": domain_items,
+        }
+    ]
 
     domain_overview = [domain for domain in domain_overview if domain["items"]]
+    unit_breakdown = _unit_breakdown(
+        kpis, _breakdown_rows(unit_rows, str(selected_unit.pk) if selected_unit else "")
+    )
 
     return {
         "filters": {
@@ -1447,35 +1577,42 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             else gettext("All units in my scope"),
         },
         "kpis": kpis,
+        "unit_breakdown": unit_breakdown,
         "charts": {
-            "objectives": {
-                "total": sum(objective_counts.values()),
-                "segments": objective_segments,
-                "url": _filtered_url("management:objective-list", focus="current"),
-            },
-            "indicators": {
-                "total": active_indicator_count,
-                "measured": active_indicator_count - indicators_without_data,
-                "segments": indicator_segments,
-                "style": _donut_style(indicator_segments),
-                "url": _filtered_url("management:indicator-list", focus="active"),
-                "measured_url": _filtered_url("management:indicator-list", focus="measured"),
-            },
-            "risk_matrix": {
-                "total": open_risk_count,
-                "rows": risk_matrix,
-                "url": _filtered_url("management:risk-list", focus="open"),
-            },
-            "compliance": compliance_chart(posture, state=compliance_state),
-            "renewals": {
-                "total": contract_metrics["total"],
-                "segments": renewal_segments,
-                "url": _filtered_url("management:contract-list", focus="active", status=""),
-            },
+            name: chart
+            for name, chart in {
+                "objectives": {
+                    "total": sum(objective_counts.values()),
+                    "segments": objective_segments,
+                    "url": _filtered_url("management:objective-list", focus="current"),
+                },
+                "indicators": {
+                    "total": active_indicator_count,
+                    "measured": active_indicator_count - indicators_without_data,
+                    "segments": indicator_segments,
+                    "style": _donut_style(indicator_segments),
+                    "url": _filtered_url("management:indicator-list", focus="active"),
+                    "measured_url": _filtered_url("management:indicator-list", focus="measured"),
+                },
+                "risk_matrix": {
+                    "total": open_risk_count,
+                    "rows": risk_matrix,
+                    "url": _filtered_url("management:risk-list", focus="open"),
+                },
+                "compliance": compliance_chart(posture, state=compliance_state),
+                "renewals": {
+                    "total": contract_metrics["total"],
+                    "segments": renewal_segments,
+                    "url": _filtered_url("management:contract-list", focus="active", status=""),
+                },
+            }.items()
+            if "url" not in chart or readable(chart["url"])
         },
         "domain_overview": domain_overview,
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
-        "planning_overview": planning_overview if section == "management" else [],
+        "planning_overview": planning_overview
+        if section == "management" and readable(reverse("management:planning-list"))
+        else [],
         "generated_at": timezone.localtime(),
     }
 
@@ -1491,7 +1628,9 @@ def _operation_overview(user, raw_unit):
     summaries = []
     priorities = []
     kpis = []
-    if availability.route_enabled("management:publication-list"):
+    if availability.route_enabled("management:publication-list") and can_read_navigation(
+        user, "publications"
+    ):
         publications = scoped_publications(user)
         counts = dict(publications.values_list("state").annotate(total=Count("pk")))
         summaries.append(
@@ -1540,9 +1679,7 @@ def _operation_overview(user, raw_unit):
                     "urgency": 1,
                 }
             )
-    if availability.route_enabled("management:job-list") and has_action_capability(
-        user, CapabilityCode.JOBS_VIEW, "read", unit_id=""
-    ):
+    if availability.route_enabled("management:job-list") and can_read_navigation(user, "jobs"):
         counts = dict(BackgroundJob.objects.values_list("status").annotate(total=Count("pk")))
         if counts.get(JobStatus.DEAD):
             priorities.insert(

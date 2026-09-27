@@ -16,8 +16,10 @@ from django.views.decorators.http import require_POST
 from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import CapabilityCode
+from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
+    scope_queryset,
 )
 from governance.forms import (
     ContinuityExerciseCompletionForm,
@@ -25,6 +27,7 @@ from governance.forms import (
     ContinuityPlanForm,
 )
 from governance.management_views.common import (
+    _action_capabilities,
     _check_action_unit,
     _error_message,
     _limit_linked_choices,
@@ -58,7 +61,7 @@ CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
 CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
 
 
-@login_required
+@navigation_read_required("continuity")
 def continuity_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
         ContinuityPlan.objects.select_related("unit", "service", "process", "owner", "strategy"),
@@ -170,6 +173,13 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
             raise PermissionDenied(gettext("The plan is not available for change."))
     form = ContinuityPlanForm(request.POST or None, instance=plan)
     _limit_linked_choices(form, request, *CONTINUITY_WRITE_ROLES)
+    # The target sets the plan's unit, so offer only units where the action is allowed.
+    writable = _action_capabilities(CONTINUITY_WRITE_ROLES, action)
+    for name in ("service", "process"):
+        if name in form.fields:
+            form.fields[name].queryset = scope_queryset(
+                form.fields[name].queryset, request.user, roles=writable
+            )
     process_context = _process_creation_context(form, request, *CONTINUITY_WRITE_ROLES) if not plan else None
     if request.method == "POST" and form.is_valid():
         item = form.save(commit=False)

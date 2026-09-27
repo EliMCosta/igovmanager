@@ -24,6 +24,7 @@ from core.navigation import (
     pinned_navigation,
     sidebar_navigation,
 )
+from core.unit_scope import UnitOption
 from governance.models import GovernanceSettings
 from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 from tests.support.paths import REPO_ROOT as REPO_ROOT
@@ -60,13 +61,14 @@ def _render_management_base(route_name, *, kwargs=None, extra=None):
     )
     context["management_pinned"] = pinned_navigation(
         context["management_navigation"],
-        global_capabilities=context.get("global_capabilities", ()),
         compliance_access=context["show_compliance_navigation"],
     )
+    # Unit-level items stay visible; global-only items need a listed global capability.
+    global_capabilities = set(context.get("global_capabilities", ()))
     context["management_sidebar"] = sidebar_navigation(
         context["management_navigation"],
-        global_capabilities=context.get("global_capabilities", ()),
         compliance_access=context["show_compliance_navigation"],
+        allows=lambda capability, action, global_only: not global_only or capability in global_capabilities,
     )
     return render_to_string("management/base.html", context)
 
@@ -245,7 +247,8 @@ def test_shared_layouts_declare_the_favicon():
 
 
 def test_management_scope_selection_submits_without_a_redundant_action_button():
-    body = _render_management_base("management:index")
+    options = [UnitOption(str(uuid4()), "TIC — TIC"), UnitOption(str(uuid4()), "ADM — Administração")]
+    body = _render_management_base("management:index", extra={"management_unit_scope": {"units": options}})
     start = body.index('<form class="management-scope-form"')
     form = body[start : body.index("</form>", start)]
 
@@ -312,9 +315,9 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
     assert f'href="{reverse("management:task-list")}">\n          <svg class="icon"' in nav
     assert "#inbox" in nav
     state = {"item": "dashboard", "area": "", "section": ""}
-    pinned = pinned_navigation(state, global_capabilities=(), compliance_access=True)
+    pinned = pinned_navigation(state, compliance_access=True)
     destinations = command_palette_destinations(
-        sidebar_navigation(state, global_capabilities=(), compliance_access=True),
+        sidebar_navigation(state, compliance_access=True),
         show_settings=False,
         pinned=pinned,
     )
@@ -1138,7 +1141,7 @@ def test_governance_navigation_starts_with_documents_and_has_one_current_item(ro
 def test_programs_and_portfolios_use_the_existing_projects_menu(route_name, kwargs):
     state = management_navigation_state(_request_for(route_name, kwargs=kwargs))
     assert state["item"] == "projects"
-    sections = sidebar_navigation(state, global_capabilities=(), compliance_access=True)
+    sections = sidebar_navigation(state, compliance_access=True)
     items = [item for section in sections for item in section["items"]]
     assert not any(item["key"] == "ppm" for item in items)
     assert [item["key"] for item in items if item["active"]] == ["projects"]

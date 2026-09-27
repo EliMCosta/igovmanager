@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
-from core.navigation import governance_navigation_items
+from core.navigation import can_read_navigation
 from core.permissions import has_action_capability
 from governance import process_reference as reference
 from governance.management_views.common import _limit_form_units
@@ -25,23 +25,20 @@ from governance.services import architecture, bpm, process_reference
 
 def destination_allowed(actor, route):
     """Use the owning modules' read capabilities; execution remains on their screens."""
-    from compliance.permissions import can_access_compliance, can_import_catalog
-    from governance.management_views.operations import _can_export_contracts, _can_view_contract_imports
+    from compliance.permissions import can_access_compliance
     from governance.services import releases, service_management
 
     if route == "compliance:program-list":
         return can_access_compliance(actor)
-    if route == "management:export-list":
-        return _can_export_contracts(actor)
-    if route == "management:import-list":
-        return _can_view_contract_imports(actor) or can_import_catalog(actor)
-    governance_items = {
+    navigation_keys = {
+        "management:export-list": "exports",
+        "management:import-list": "imports",
         "management:guiding-document-list": "guiding_documents",
         "management:organization": "organization",
         "management:decision-list": "decisions",
     }
-    if route in governance_items:
-        return governance_navigation_items(actor)[governance_items[route]]
+    if route in navigation_keys:
+        return can_read_navigation(actor, navigation_keys[route])
     cap = CapabilityCode
     planning = (cap.PLANNING_MANAGE, cap.PLANNING_CONTRIBUTE, cap.PLANNING_APPROVE, cap.PLANNING_MONITOR)
     processes = (cap.PROCESSES_MANAGE, cap.PROCESSES_REVIEW)

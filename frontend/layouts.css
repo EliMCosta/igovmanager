@@ -2672,8 +2672,19 @@ dd {
   color: var(--gov-ink-soft);
 }
 
-.dashboard-priority-panel h2[id] {
+.dashboard-priority-panel h2[id],
+.dashboard-unit-breakdown h2[id] {
   scroll-margin-top: 7rem;
+}
+
+/* Row labels read as unit names, whether or not they drill down. */
+.dashboard-unit-breakdown tbody th {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.dashboard-unit-breakdown tbody th .ui-button {
+  text-align: start;
 }
 
 .dashboard-section-heading {

@@ -86,6 +86,7 @@ from governance.services.attention import (
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
+    _high_risk_level,
     _present_priorities,
     _priority_item,
     _priority_sort,
@@ -185,7 +186,7 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
-    _, high_threshold, _ = _risk_policy_thresholds()
+    _, high_threshold, critical_threshold = _risk_policy_thresholds()
     for item in records.get("risks", []):
         if item.owner_id != user.pk or (item.residual_score < high_threshold and not item.review_overdue):
             continue
@@ -199,7 +200,9 @@ def _personal_task_candidates(
                 unit=item.unit,
                 state=gettext("Review overdue")
                 if item.review_overdue
-                else gettext("Risk {value0}").format(value0=f"{item.residual_level.lower()}"),
+                else gettext("Risk {value0}").format(
+                    value0=_high_risk_level(item.residual_score, critical_threshold)
+                ),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
                 due_date=item.next_review,

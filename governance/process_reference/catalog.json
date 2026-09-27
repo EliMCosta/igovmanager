@@ -8752,7 +8752,7 @@
         }
       ],
       "rules": [
-        "Supplier and contract visibility follow their scope. Financial entries and instruments retain their own validation and effective dates.",
+        "The supplier registry is common to supplier readers; contract visibility follows the unit scope, which for reading includes subordinate units. Financial entries and instruments retain their own validation and effective dates.",
         "Maintaining the register does not approve a monthly performance review or a public publication."
       ],
       "measures": [
@@ -15883,7 +15883,7 @@
         }
       ],
       "rules": [
-        "Ownership alone grants no capability. Request authorization uses role capabilities and unit scope.",
+        "Ownership alone grants no capability. Request authorization uses role capabilities and unit scope: an assignment reads its unit and every unit below it, while other actions need an assignment at the unit itself or a global one.",
         "Global module availability and active unit selection are separate from access authorization.",
         "MFA and administrative actions use their dedicated authorization rules."
       ],

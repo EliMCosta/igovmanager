@@ -19,6 +19,12 @@ Releases from 2026-09-24 ship a consolidated migration history. A database migra
 For PostgreSQL major upgrades, create another project and empty volume, then use `restore SET_PATH --allow-major-upgrade`; downgrade is refused. Revalidate extensions, permissions, data, and performance before switching traffic. Never attach the new major image to the old physical volume.
 
 
+## Read inheritance and one read rule per page
+
+From 2026-09-26, an assignment at a unit also reads every unit below it; other actions still need an assignment at the unit itself or a global one. Before upgrading, review assignments made at units that have subordinate units, because they gain read access to the whole subtree. List them in the Django shell with `RoleAssignment.objects.filter(unit__children__isnull=False).distinct()`.
+
+List pages of modules the user cannot read now answer 403 instead of an empty list, and the menu hides them. Administrator and superuser accounts without business roles are included. The JSON API is unchanged and still answers with an empty list.
+
 ## Credential rotation and production release
 
 Rotate runtime passwords in maintenance: update protected configuration, run `python -m deploy.provision_database` through maintenance, recreate web/worker, and run preflight. Existing owner passwords must be changed in PostgreSQL as well as configuration; updating `POSTGRES_PASSWORD` alone does not alter an initialized cluster. Update recovery custody and create a fresh backup after rotation. Rotate OTLP tokens through their providers, validate connectivity, and then revoke old tokens. Changing `DJANGO_SECRET_KEY` invalidates sessions and requires login/TOTP again. Do not expose credentials in logged commands.

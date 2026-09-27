@@ -31,13 +31,16 @@ from core.models import (
     RoleAssignment,
 )
 from core.permissions import (
+    DIRECTION_MODELS,
     GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
     is_configuration_capability,
+    unit_tree,
 )
 from core.unit_scope import resolve_unit_scope, unit_scope_query
 from governance.models import (
     ContractStatus,
+    Criticality,
     GovernanceSettings,
     GuidingDocument,
     IndicatorDirection,
@@ -107,6 +110,11 @@ def _risk_policy_thresholds() -> tuple[int, int, int]:
     return policy.medium_threshold, policy.high_threshold, policy.critical_threshold
 
 
+def _high_risk_level(score: int, critical_threshold: int) -> str:
+    """``residual_level`` of a risk at or above the high threshold, without a policy query per risk."""
+    return str((Criticality.CRITICAL if score >= critical_threshold else Criticality.HIGH).label).lower()
+
+
 class _DashboardAccess:
     def __init__(self, user):
         self.user = user
@@ -156,7 +164,8 @@ class _DashboardAccess:
                 self._scope_cache[selected] = None
                 return None
             units.add(unit_id)
-        scope = units if matched else set()
+        # Read reaches every unit below an assigned one.
+        scope = unit_tree().descendant_ids(units) if matched else set()
         self._scope_cache[selected] = scope
         return scope
 
@@ -199,7 +208,12 @@ def _resolve_unit(raw_unit: str, unit_ids: set[str] | None, user):
     if raw_unit:
         try:
             bound = getattr(user, "_management_unit_scope", None)
-            if bound is not None and str(bound.pk) == raw_unit and (unit_ids is None or raw_unit in unit_ids):
+            # Callers pass UUIDs or strings; compare as strings so the bound unit is reused.
+            if (
+                bound is not None
+                and str(bound.pk) == raw_unit
+                and (unit_ids is None or raw_unit in {str(pk) for pk in unit_ids})
+            ):
                 selected = bound
             else:
                 selected = units.filter(pk=raw_unit).first()
@@ -212,7 +226,10 @@ def _resolve_unit(raw_unit: str, unit_ids: set[str] | None, user):
 
 def _scoped(queryset, selected_unit, unit_ids: set[str] | None, field: str = "unit_id"):
     if unit_ids is not None:
-        queryset = queryset.filter(**{f"{field}__in": unit_ids})
+        condition = Q(**{f"{field}__in": unit_ids})
+        if unit_ids and queryset.model._meta.label_lower in DIRECTION_MODELS:
+            condition |= Q(**{f"{field}__isnull": True})
+        queryset = queryset.filter(condition)
     if selected_unit is not None:
         queryset = queryset.filter(unit_scope_query(selected_unit, field))
     return queryset

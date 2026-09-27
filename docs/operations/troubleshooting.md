@@ -27,7 +27,7 @@ Add the TLS/integration overlays actually deployed. Acceptance uses `-f compose.
 | LDAP login rejected | TLS, stable subject/provider, normalized DN mapping, existing units, segregation | Correct the directory/configuration mismatch and retry a permitted test identity. Do not disable certificate verification. |
 | Emergency account requires enrollment/reset | Individual authorization, expiry, attempt count, existing credential | Use [bootstrap recovery](../reference/commands.md#emergency-administrator); old shared TOTP settings cannot enroll a user. |
 | MFA code rejected | Clock synchronization and whether code was already consumed | Wait for a new code and correct clock drift; do not remove MFA enforcement. |
-| Authorized-looking user sees empty lists or 403 | Read/write capabilities, unit scope, module availability, formal membership | Inspect actual assignments and workflow requirements. A selector choice or hidden menu does not grant access. |
+| Authorized-looking user sees empty lists or 403 | Read/write capabilities, unit scope, module availability, formal membership | Inspect actual assignments and workflow requirements. Read reaches subordinate units, but acting there needs an assignment in that unit. A selector choice or hidden menu does not grant access. |
 
 ## Jobs, files, and integrations
 

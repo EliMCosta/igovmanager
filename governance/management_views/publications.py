@@ -18,6 +18,7 @@ from core.list_filters import choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
 )
+from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from governance.forms import (
     InstitutionalPageForm,
@@ -62,14 +63,8 @@ from governance.services.publication import (
 )
 
 
-@login_required
+@navigation_read_required("pages")
 def page_list(request: HttpRequest) -> HttpResponse:
-    if not (
-        has_action_capability(request.user, CapabilityCode.PAGES_MANAGE, "read", unit_id="")
-        or has_action_capability(request.user, CapabilityCode.PUBLICATIONS_REVIEW, "read", unit_id="")
-        or has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "read", unit_id="")
-    ):
-        raise PermissionDenied
     queryset = InstitutionalPage.objects.all()
     query = request.GET.get("q", "").strip()
     active = request.GET.get("active", "").strip()
@@ -144,7 +139,7 @@ RESOURCE_MODELS = {
 }
 
 
-@login_required
+@navigation_read_required("publications")
 def publication_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_publications(request.user).select_related("updated_by", "submitted_by")
     state = request.GET.get("state", "").strip()

@@ -10,6 +10,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core.models import CapabilityCode
+from core.permissions import CapabilityGrants
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
@@ -63,6 +65,12 @@ def assessment_form(actor, *args, **kwargs):
     for field in form.fields.values():
         if hasattr(field, "queryset"):
             field.queryset = service.related(actor, field.queryset.model)
+    # The need's unit authorizes the assessment, so offer only needs the actor may update.
+    grants = CapabilityGrants(actor)
+    form.fields["demand"].queryset = form.fields["demand"].queryset.filter(
+        grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update")
+        | grants.scope_q(CapabilityCode.PLANNING_CONTRIBUTE, "update")
+    )
     for key in service.DIMENSIONS:
         previous = form.instance.dimensions.get(key, {})
         for name in ("applicable", "conclusion", "evidence"):

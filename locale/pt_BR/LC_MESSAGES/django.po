@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-26 10:12-0300\n"
+"POT-Creation-Date: 2026-09-26 19:45-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -6020,6 +6020,9 @@ msgstr "Um objeto relacionado está fora do seu escopo."
 msgid "The IT strategic objective is not editable."
 msgstr "O objetivo estratégico de TI não está editável."
 
+msgid "The follow-up item is restricted."
+msgstr "O item de acompanhamento é restrito."
+
 msgid "Report measurement or current_value, not both."
 msgstr "Informe measurement ou actual_value, não ambos."
 
@@ -8443,10 +8446,11 @@ msgid "Use only letters, numbers and underlined."
 msgstr "Use somente letras, números e sublinhado."
 
 msgid ""
-"Select the unit where the role will be valid; leave blank for global scope."
+"Select the unit where the role will be valid; it also grants read access to "
+"the units below it. Leave blank for global scope."
 msgstr ""
-"Selecione a unidade em que o papel será válido; deixe em branco para escopo "
-"global."
+"Selecione a unidade em que o papel será válido; ele também concede leitura "
+"às unidades subordinadas. Deixe em branco para escopo global."
 
 msgid "Leave empty only to grant global scope."
 msgstr "Deixe vazio somente para conceder escopo global."
@@ -9259,6 +9263,9 @@ msgstr "Modelo atualizado para as próximas preparações."
 
 msgid "Save Template"
 msgstr "Salvar modelo"
+
+msgid "Automatic rollback has not been authorized."
+msgstr "A reversão automática não foi autorizada."
 
 msgid "Inactive user."
 msgstr "Usuário inativo."
@@ -10125,9 +10132,6 @@ msgstr "A decisão possui evidência externa."
 
 msgid "This period is not open for updates."
 msgstr "Este período não está aberto para atualizações."
-
-msgid "The follow-up item is restricted."
-msgstr "O item de acompanhamento é restrito."
 
 msgid "Monitoring measurement recorded."
 msgstr "Medição do acompanhamento registrada."
@@ -15083,6 +15087,10 @@ msgstr "Contrato {value0} está vencido há {value1} dias"
 msgid "Contract {value0} expires in {value1} days"
 msgstr "Contrato {value0} vence em {value1} dias"
 
+#, python-brace-format
+msgid "{value0} (own records)"
+msgstr "{value0} (registros próprios)"
+
 msgid "Accessible planning cycles"
 msgstr "Ciclos acessíveis"
 
@@ -15249,6 +15257,11 @@ msgid "of {value0} displayed supplier"
 msgid_plural "of {value0} displayed suppliers"
 msgstr[0] "de {value0} fornecedor exibido"
 msgstr[1] "de {value0} fornecedores exibidos"
+
+msgid ""
+"A supplier counts in each unit where it has a contract; without a contract, "
+"it counts in the Organizational row."
+msgstr "Um fornecedor conta em cada unidade em que tem contrato; sem contrato, conta na linha Institucional."
 
 msgid "Directorate and governance"
 msgstr "Direção e governança"
@@ -18842,9 +18855,6 @@ msgstr "A origem do executor não está autorizada pela operação."
 msgid "The facilities have changed since the operation was cleared."
 msgstr "As dependências mudaram desde a autorização da operação."
 
-msgid "Automatic rollback has not been authorized."
-msgstr "A reversão automática não foi autorizada."
-
 #, python-brace-format
 msgid "Executor replied HTTP {value0}; confirm the result before proceeding."
 msgstr ""
@@ -21551,6 +21561,14 @@ msgstr "Nenhum risco aberto neste escopo."
 msgid "Executive pulse"
 msgstr "Pulso executivo"
 
+msgid "By unit"
+msgstr "Por unidade"
+
+msgid ""
+"Rows include subordinate units; units without counts are hidden. Select a "
+"unit to analyze it."
+msgstr "As linhas incluem as unidades subordinadas; unidades sem contagens ficam ocultas. Selecione uma unidade para analisá-la."
+
 msgid "Scope Priorities"
 msgstr "Prioridades do escopo"
 
@@ -22197,6 +22215,13 @@ msgstr "Nenhum item de aquisição vinculado às ações do plano."
 
 msgid "Acquisition estimate against planned budget per action"
 msgstr "Estimativa de aquisição versus orçamento previsto por ação"
+
+msgid ""
+"Amounts are grouped by currency. The budget difference is available only "
+"when all estimates use the institutional currency."
+msgstr ""
+"Os valores são agrupados por moeda. A diferença para o orçamento está "
+"disponível apenas quando todas as estimativas usam a moeda institucional."
 
 msgid "Acquisition estimate"
 msgstr "Estimativa de aquisição"
@@ -23689,14 +23714,14 @@ msgstr "Recolher menu"
 msgid "Select analyzed unit"
 msgstr "Selecionar unidade analisada"
 
+msgid "The selected unit does not apply to this page."
+msgstr "A unidade analisada não se aplica a esta página."
+
 msgid "Selected unit"
 msgstr "Unidade analisada"
 
 msgid "Includes subordinate units, respecting their permissions"
 msgstr "Inclui unidades subordinadas, respeitando suas permissões"
-
-msgid "(includes subordinates)"
-msgstr "(inclui subordinadas)"
 
 msgid "Search pages"
 msgstr "Buscar páginas"
@@ -32928,7 +32953,3 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
-
-#: templates/management/_planning_tactical_resources.html
-msgid "Amounts are grouped by currency. The budget difference is available only when all estimates use the institutional currency."
-msgstr "Os valores são agrupados por moeda. A diferença para o orçamento está disponível apenas quando todas as estimativas usam a moeda institucional."

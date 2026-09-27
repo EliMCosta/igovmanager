@@ -37,6 +37,7 @@ from core.models import (
     JobStatus,
     Notification,
 )
+from core.navigation import can_read_navigation, navigation_read_required
 from core.permissions import (
     active_unit_scope_id,
     has_action_capability,
@@ -109,7 +110,7 @@ def _can_view_job(user, job: BackgroundJob) -> bool:
 
 def _can_export_contracts(user) -> bool:
     """Export is a data action and requires an explicit contract export grant."""
-    return has_action_capability(user, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=None)
+    return can_read_navigation(user, "exports")
 
 
 _SENSITIVE_JOB_KEYS = {
@@ -209,7 +210,7 @@ def _job_links(job: BackgroundJob) -> list[dict[str, str]]:
     return links
 
 
-@global_capabilities_required(CapabilityCode.JOBS_VIEW)
+@navigation_read_required("jobs")
 def job_list(request: HttpRequest) -> HttpResponse:
     queryset = BackgroundJob.objects.all().order_by("-created_at")
     query = request.GET.get("q", "").strip()
@@ -452,12 +453,10 @@ def _can_view_contract_imports(user) -> bool:
     )
 
 
-@login_required
+@navigation_read_required("imports")
 def import_list(request: HttpRequest) -> HttpResponse:
     can_view_contract_imports = _can_view_contract_imports(request.user)
     can_view_scf_imports = can_import_catalog(request.user)
-    if not can_view_contract_imports and not can_view_scf_imports:
-        raise PermissionDenied
 
     query = request.GET.get("q", "").strip()
     import_type = request.GET.get("type", "").strip()
@@ -676,7 +675,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:import-detail", pk=pk)
 
 
-@global_capabilities_required(CapabilityCode.AUDIT_VIEW)
+@navigation_read_required("audit")
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
     query = request.GET.get("q", "").strip()

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import wraps
 from urllib.parse import urlsplit, urlunsplit
 
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
+from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
 
 
 def current_management_link(link: str) -> str:
@@ -40,7 +44,6 @@ class NavigationItem:
     area: str | None = None
     branch: str | None = None
     icon: str = ""
-    global_capabilities: tuple[str, ...] = ()
     pinned: bool = False
 
 
@@ -263,7 +266,6 @@ ITEMS = {
         "management:page-list",
         "operation",
         icon="pages",
-        global_capabilities=(CapabilityCode.PAGES_MANAGE,),
     ),
     "imports": NavigationItem(
         "imports",
@@ -271,11 +273,6 @@ ITEMS = {
         "management:import-list",
         "operation",
         icon="import",
-        global_capabilities=(
-            CapabilityCode.CONTRACT_IMPORT_VIEW,
-            CapabilityCode.CONTRACT_IMPORT_MANAGE,
-            CapabilityCode.SCF_CATALOG_IMPORT,
-        ),
     ),
     "exports": NavigationItem(
         "exports",
@@ -290,7 +287,6 @@ ITEMS = {
         "management:job-list",
         "operation",
         icon="queue",
-        global_capabilities=(CapabilityCode.JOBS_VIEW,),
     ),
     "audit": NavigationItem(
         "audit",
@@ -298,7 +294,6 @@ ITEMS = {
         "management:audit-list",
         "operation",
         icon="audit",
-        global_capabilities=(CapabilityCode.AUDIT_VIEW,),
     ),
     "notifications": NavigationItem(
         "notifications", gettext_lazy("Notifications"), "management:notification-list"
@@ -381,6 +376,132 @@ ITEMS = {
         "reference-values", gettext_lazy("Auxiliary lists"), "management:reference-value-list", "settings"
     ),
 }
+
+
+def _read(*capabilities, action="read", global_only=False):
+    return tuple((str(capability), action, global_only) for capability in capabilities)
+
+
+_GOVERNANCE_READ = _read(*GOVERNANCE_READ_CAPABILITIES)
+_CODE = CapabilityCode
+
+# One read rule per destination: the menu entry, its page and the overview cards
+# pointing at it ask the same question. A grant is (capability, action,
+# global_only) and any grant opens the destination; keys without a rule are open
+# to every signed-in user. Service management and releases list the readers of
+# their tabs.
+READ_RULES = {
+    "planning": _GOVERNANCE_READ,
+    "planning-cycles": _GOVERNANCE_READ,
+    "planning-objectives": _GOVERNANCE_READ,
+    "tactical-planning": _GOVERNANCE_READ,
+    "planning-value": _read(_CODE.PLANNING_MANAGE, _CODE.PLANNING_CONTRIBUTE),
+    "service-management": _read(
+        _CODE.SERVICES_MANAGE,
+        _CODE.CONFIGURATION_ITEMS_MANAGE,
+        _CODE.COMPLIANCE_PROGRAMS_MANAGE,
+        _CODE.PROCESSES_MANAGE,
+        _CODE.CHANGES_MANAGE,
+        _CODE.CHANGES_REVIEW,
+        _CODE.INDICATORS_MANAGE,
+        _CODE.GOVERNANCE_MANAGE,
+    ),
+    "releases": _read(
+        "governance.releases.manage",
+        "portfolio.versions.manage",
+        "portfolio.technical_documents.manage",
+        "operation.release_executors.manage",
+    ),
+    "guiding_documents": _GOVERNANCE_READ,
+    "architecture": _read(_CODE.ARCHITECTURE_MANAGE, _CODE.ARCHITECTURE_REVIEW),
+    "decisions": _read(_CODE.GOVERNANCE_MANAGE),
+    "organization": _GOVERNANCE_READ
+    + _read(_CODE.SETTINGS_UNITS_MANAGE, global_only=True)
+    + _read(_CODE.SETTINGS_REFERENCE_DATA_MANAGE, action="update", global_only=True),
+    "risks": _read(_CODE.GOVERNANCE_MANAGE, _CODE.COMPLIANCE_VIEW, _CODE.COMPLIANCE_ASSURANCE_READ),
+    "indicators": _read(_CODE.INDICATORS_MANAGE, _CODE.INDICATORS_REVIEW),
+    "changes": _read(_CODE.CHANGES_MANAGE, _CODE.CHANGES_REVIEW),
+    "continuity": _read(_CODE.CONTINUITY_MANAGE, _CODE.CONTINUITY_REVIEW),
+    "supplier-performance": _read(_CODE.SUPPLIER_EVALUATIONS_MANAGE, _CODE.SUPPLIER_EVALUATIONS_REVIEW),
+    "topology": _read(_CODE.TOPOLOGY_MANAGE),
+    "projects": _read(_CODE.PROJECTS_MANAGE, _CODE.PROGRAMS_MANAGE, _CODE.MANAGEMENT_PORTFOLIOS_MANAGE),
+    "services": _read(_CODE.SERVICES_MANAGE),
+    "products": _read(_CODE.PRODUCTS_MANAGE),
+    "applications": _read(_CODE.APPLICATIONS_MANAGE),
+    "configuration-items": _read(_CODE.CONFIGURATION_ITEMS_MANAGE),
+    "processes": _read(_CODE.PROCESSES_MANAGE, _CODE.PROCESSES_REVIEW),
+    "suppliers": _read(_CODE.SUPPLIERS_MANAGE, _CODE.CONTRACTS_INSPECT),
+    "acquisition-items": _read(_CODE.ACQUISITION_CATALOG_READ),
+    "acquisition-catalogs": _read(_CODE.ACQUISITION_CATALOG_READ),
+    "contracts": _read(_CODE.CONTRACTS_MANAGE, _CODE.CONTRACTS_INSPECT),
+    "contract-reviews": _read(_CODE.CONTRACTS_INSPECT, _CODE.CONTRACTS_INSPECT_REVIEW),
+    "publications": _read(
+        _CODE.PUBLICATIONS_PREPARE, _CODE.PUBLICATIONS_REVIEW, _CODE.PAGES_MANAGE, _CODE.AUDIT_VIEW
+    ),
+    "publication-sources": _read(_CODE.PUBLICATIONS_PREPARE),
+    "pages": _read(_CODE.PAGES_MANAGE, _CODE.PUBLICATIONS_REVIEW, _CODE.AUDIT_VIEW, global_only=True),
+    "imports": _read(_CODE.CONTRACT_IMPORT_VIEW, _CODE.CONTRACT_IMPORT_MANAGE, global_only=True)
+    + _read(_CODE.SCF_CATALOG_IMPORT, action="import", global_only=True),
+    "exports": _read(_CODE.CONTRACTS_MANAGE, action="export"),
+    "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
+    "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
+}
+
+# Entries that open a sibling page when their own page is unreadable.
+NAVIGATION_FALLBACKS = {"exports": "compliance-reports", "products": "applications"}
+
+
+def _allow_all(capability, action, global_only):
+    return True
+
+
+def navigation_readable(key: str, allows) -> bool:
+    """Whether ``allows(capability, action, global_only)`` opens the destination ``key``."""
+    rule = READ_RULES.get(key)
+    return rule is None or any(allows(*grant) for grant in rule)
+
+
+def user_allows(user):
+    return lambda capability, action, global_only: has_action_capability(
+        user, capability, action, unit_id="" if global_only else None
+    )
+
+
+def can_read_navigation(user, key: str) -> bool:
+    return navigation_readable(key, user_allows(user))
+
+
+def navigation_read_required(key: str):
+    """Sign-in plus the destination's read rule, so the page answers 403 where the menu hides it."""
+    if key not in READ_RULES:
+        raise KeyError(key)
+
+    def decorator(view):
+        @login_required
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            if not can_read_navigation(request.user, key):
+                raise PermissionDenied
+            return view(request, *args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
+
+def route_read_key(namespace: str, url_name: str) -> str:
+    """The READ_RULES key guarding a route: its tab when it has one, else its menu item."""
+    owner = ROUTES[(namespace, url_name)]
+    return owner.local_item or owner.item
+
+
+def navigation_destination(key, allows, availability, *, compliance_access):
+    for candidate in (key, NAVIGATION_FALLBACKS.get(key)):
+        if candidate and navigation_readable(candidate, allows):
+            if url := availability.destination(candidate, compliance_access=compliance_access):
+                return url
+    return ""
+
 
 ROUTES: dict[tuple[str, str], RouteOwner] = {}
 
@@ -1811,14 +1932,12 @@ _route("compliance", "report-download", "exports", local_item="compliance-report
 PINNED_ITEMS = tuple(item for item in ITEMS.values() if item.pinned)
 
 
-def _sidebar_link(item, state, *, global_capabilities, compliance_access, availability):
+def _sidebar_link(item, state, *, allows, compliance_access, availability):
     if not item.icon or item.key == "applications":
         return None
     if item.area == "compliance" and not compliance_access:
         return None
-    if item.global_capabilities and not set(item.global_capabilities).intersection(global_capabilities):
-        return None
-    url = availability.destination(item.key, compliance_access=compliance_access)
+    url = navigation_destination(item.key, allows, availability, compliance_access=compliance_access)
     if not url:
         return None
     return {
@@ -1830,7 +1949,7 @@ def _sidebar_link(item, state, *, global_capabilities, compliance_access, availa
     }
 
 
-def pinned_navigation(state, *, global_capabilities, compliance_access, availability=None):
+def pinned_navigation(state, *, compliance_access, availability=None):
     from core.module_access import ModuleAvailability
 
     availability = availability or ModuleAvailability()
@@ -1839,7 +1958,7 @@ def pinned_navigation(state, *, global_capabilities, compliance_access, availabi
         link = _sidebar_link(
             item,
             state,
-            global_capabilities=global_capabilities,
+            allows=_allow_all,
             compliance_access=compliance_access,
             availability=availability,
         )
@@ -1848,65 +1967,38 @@ def pinned_navigation(state, *, global_capabilities, compliance_access, availabi
     return links
 
 
-def governance_navigation_items(user):
-    """Resolve Governance destinations across all of the user's assigned units."""
-    from core.permissions import GOVERNANCE_READ_CAPABILITIES, has_action_capability
-
-    governance_read = any(has_action_capability(user, code, "read") for code in GOVERNANCE_READ_CAPABILITIES)
-    organization_configuration = has_action_capability(
-        user, CapabilityCode.SETTINGS_REFERENCE_DATA_MANAGE, "update", unit_id=""
-    ) or has_action_capability(user, CapabilityCode.SETTINGS_UNITS_MANAGE, "read", unit_id="")
-    return {
-        "guiding_documents": governance_read,
-        "architecture": has_action_capability(user, CapabilityCode.ARCHITECTURE_MANAGE, "read"),
-        "decisions": has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "read"),
-        "organization": governance_read or organization_configuration,
-    }
-
-
-def sidebar_navigation(state, *, global_capabilities, compliance_access, availability=None, user=None):
+def sidebar_navigation(state, *, compliance_access, allows=_allow_all, availability=None):
     from core.module_access import ModuleAvailability
 
     availability = availability or ModuleAvailability()
-    governance_items = governance_navigation_items(user) if user is not None else None
     sections = []
     for section, label in SECTIONS.items():
         links = []
         for item in ITEMS.values():
             if item.pinned or item.section != section:
                 continue
-            if (
-                governance_items is not None
-                and item.key in governance_items
-                and not governance_items[item.key]
-            ):
-                continue
             link = _sidebar_link(
                 item,
                 state,
-                global_capabilities=global_capabilities,
+                allows=allows,
                 compliance_access=compliance_access,
                 availability=availability,
             )
             if link:
                 links.append(link)
-        if (
-            section == "governance"
-            and governance_items is not None
-            and not any(link["key"] != "governance-overview" for link in links)
-        ):
-            links = []
-        if links:
-            sections.append(
-                {
-                    "key": section,
-                    "label": label,
-                    "icon": SECTION_ICONS.get(section, ""),
-                    "items": links,
-                    "active": state["section"] == section
-                    and state["item"] not in {item.key for item in PINNED_ITEMS},
-                }
-            )
+        # A section offering only its overview has nothing the user can read.
+        if all(link["key"] == f"{section}-overview" for link in links):
+            continue
+        sections.append(
+            {
+                "key": section,
+                "label": label,
+                "icon": SECTION_ICONS.get(section, ""),
+                "items": links,
+                "active": state["section"] == section
+                and state["item"] not in {item.key for item in PINNED_ITEMS},
+            }
+        )
     return sections
 
 
@@ -2156,7 +2248,9 @@ def _architecture_navigation(request, match, breadcrumbs):
     return crumbs + [{"label": label, "current": True}], navigation
 
 
-def management_navigation_state(request, *, compliance_access: bool = False) -> dict[str, object]:
+def management_navigation_state(
+    request, *, compliance_access: bool = False, allows=_allow_all
+) -> dict[str, object]:
     resolver_match = getattr(request, "catalog_navigation_match", None) or getattr(
         request, "resolver_match", None
     )
@@ -2237,11 +2331,14 @@ def management_navigation_state(request, *, compliance_access: bool = False) -> 
         state["breadcrumbs"], state["local_navigation"] = _architecture_navigation(
             request, resolver_match, breadcrumbs
         )
+    local = state["local_navigation"]
+    for level in ("primary", "secondary"):
+        if level in local:
+            local[level] = [link for link in local[level] if navigation_readable(link["key"], allows)]
     availability = getattr(request, "module_availability", None)
     if availability is not None:
         from core.module_access import MODULES
 
-        local = state["local_navigation"]
         for level in ("primary", "secondary"):
             visible = []
             for link in local.get(level, []):

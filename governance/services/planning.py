@@ -26,6 +26,7 @@ from core.localization import localized_choice_label, localized_date, organizati
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
+    action_capability_candidates,
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
@@ -691,7 +692,9 @@ def need_contributor_units(user, campaign: PlanningNeedCampaign):
     return units.filter(
         pk__in=permitted_unit_ids(
             user,
-            (CapabilityCode.PLANNING_CONTRIBUTE,),
+            action_capability_candidates(
+                CapabilityCode.PLANNING_CONTRIBUTE, _planning_action(CapabilityCode.PLANNING_CONTRIBUTE)
+            ),
         )
     )
 

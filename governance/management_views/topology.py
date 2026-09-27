@@ -18,6 +18,7 @@ from core.models import (
     AuditEvent,
     CapabilityCode,
 )
+from core.navigation import navigation_read_required
 from core.permissions import action_capability_candidates, has_action_capability
 from core.spreadsheets import CsvEcho, safe_csv_writer
 from governance.forms import (
@@ -44,7 +45,7 @@ from governance.services.topology import (
 )
 
 
-@login_required
+@navigation_read_required("topology")
 def topology(request: HttpRequest) -> HttpResponse:
     nodes = scoped_topology_nodes(request.user, TopologyNode.objects.select_related("unit"))
     query = request.GET.get("q", "").strip()

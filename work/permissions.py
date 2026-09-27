@@ -9,6 +9,7 @@ from core.permissions import (
     has_action_capability,
     read_capability_snapshot,
     scope_queryset,
+    unit_tree,
 )
 
 from .adapters import source_can_view, source_visibility_q
@@ -94,19 +95,12 @@ def can_view_project_detail(user, project: Project) -> bool:
 
 
 def can_view_project_summary(user, project: Project) -> bool:
-    if not has_action_capability(
+    return has_action_capability(
         user,
         CapabilityCode.PROJECTS_MANAGE,
         "read",
         unit_id=_scope_value(project.unit_id),
-    ):
-        return False
-    if can_view_project_detail(user, project):
-        return True
-    assignments = RoleAssignment.objects.filter(user=user, role__active=True)
-    if project.unit_id:
-        return assignments.filter(Q(unit__isnull=True) | Q(unit_id=project.unit_id)).exists()
-    return assignments.filter(unit__isnull=True).exists()
+    )
 
 
 def can_view_ppm(user, project: Project | None = None) -> bool:
@@ -134,17 +128,7 @@ def project_queryset_for_user(user, *, detail: bool = False) -> QuerySet[Project
     queryset = Project.objects.select_related("unit", "manager")
     if detail and (not user.is_authenticated or not user.is_active):
         return queryset.none()
-    # The Administrator role never grants business data, even from a legacy capability row.
-    assignments = RoleAssignment.objects.filter(user=user, role__active=True).exclude(role_id=Role.ADMIN)
-    assignments = assignments.filter(
-        role__capabilities__code__in=action_capability_candidates(CapabilityCode.PROJECTS_MANAGE, "read")
-    )
-    if assignments.filter(unit__isnull=True).exists():
-        candidate = queryset
-    else:
-        candidate = queryset.filter(
-            unit_id__in=assignments.filter(unit__isnull=False).values("unit_id")
-        ).distinct()
+    candidate = queryset.filter(CapabilityGrants(user).scope_q(CapabilityCode.PROJECTS_MANAGE, "read"))
     if detail:
         visible = (
             candidate.filter(
@@ -204,7 +188,11 @@ def pool_eligible_user_ids(
         return set()
     assignments = RoleAssignment.objects.filter(user__is_active=True, role__active=True)
     if task.unit_id:
-        assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id=task.unit_id))
+        units = [task.unit_id]
+        if not task.required_role_id and required_capability_action(task.required_capability_id) == "read":
+            # A read requirement is met from an ancestor unit, as in user_meets_task_requirement.
+            units += unit_tree().ancestor_ids(task.unit_id)
+        assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id__in=units))
     else:
         assignments = assignments.filter(unit__isnull=True)
     if task.required_role_id:
@@ -312,6 +300,17 @@ def eligible_users(unit_ids=None, *, capability=None, action="read", include=())
 
     assignments = RoleAssignment.objects.filter(user=OuterRef("pk"), role__active=True)
     if unit_ids is not None:
+        if capability is not None and action == "read":
+            # Read held at an ancestor reaches the units too, as in can_be_assigned.
+            if isinstance(unit_ids, QuerySet):
+                unit_ids = unit_ids.values_list("pk", flat=True)
+            tree = unit_tree()
+            unit_ids = {
+                unit
+                for unit_id in unit_ids
+                if unit_id
+                for unit in (str(unit_id), *tree.ancestor_ids(unit_id))
+            }
         assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id__in=unit_ids))
     if capability is not None:
         assignments = assignments.filter(

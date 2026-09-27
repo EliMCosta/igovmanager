@@ -152,7 +152,7 @@ def objective_dashboard_summary(
     if selected_unit is not None:
         identities = identities.filter(unit_scope_query(selected_unit))
     if not identities.exists():
-        return {"counts": {}, "open": 0, "attention": 0, "items": []}
+        return {"counts": {}, "open": 0, "attention": 0, "attention_by_unit": {}, "items": []}
 
     visible = _definition_queryset(user)
     planning_states = [
@@ -192,9 +192,14 @@ def objective_dashboard_summary(
             objective._visible_definitions = by_objective.get(objective.pk, [])
             resolve_objective_definition(objective, today=today)
 
+    attention_by_unit = {
+        str(unit_id) if unit_id else None: total
+        for unit_id, total in attention.order_by().values_list("unit_id").annotate(total=Count("pk"))
+    }
     return {
         "counts": counts,
         "open": open_identities.count(),
-        "attention": attention.count(),
+        "attention": sum(attention_by_unit.values()),
+        "attention_by_unit": attention_by_unit,
         "items": selected,
     }

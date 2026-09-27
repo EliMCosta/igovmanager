@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from core.list_filters import list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode
+from core.navigation import can_read_navigation
 from core.permissions import has_action_capability, scope_queryset
 from governance.forms import ApplicationForm, ConfigurationItemForm, ProductForm
 from governance.management_views.common import _check_action_unit, _limit_form_units, _page
@@ -52,6 +53,8 @@ CATALOGS = {
 
 @login_required
 def portfolio_list(request, *, kind):
+    if not can_read_navigation(request.user, f"{kind}s"):
+        raise PermissionDenied
     model, _, capability, title, create_label = CATALOGS[kind]
     records = scope_queryset(model.objects.select_related("unit", "owner"), request.user)
     query = request.GET.get("q", "").strip()

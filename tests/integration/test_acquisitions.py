@@ -544,7 +544,7 @@ def test_upload_audit_failure_removes_uncommitted_source(actor, catalog, setting
 
 
 @pytest.mark.parametrize("account", ["superuser", "administrator", "unassigned"])
-def test_acquisition_lists_without_business_permission_are_empty(
+def test_acquisition_pages_without_business_permission_are_forbidden(
     account, actor, catalog, contract, client, user_factory, monkeypatch
 ):
     from core.models import Role
@@ -558,20 +558,9 @@ def test_acquisition_lists_without_business_permission_are_empty(
         superuser=account == "superuser",
     )
     client.force_login(user)
-    for route in ("acquisition-catalog-list", "acquisition-items"):
-        response = client.get(reverse("management:" + route))
-        assert response.status_code == 200
-        assert response.context["page"].paginator.count == 0
-        assert str(item.pk) not in response.content.decode()
-        if route == "acquisition-catalog-list":
-            assert not list(response.context["profiles"])
-            assert not response.context["can_import"]
-            assert not response.context["can_publish"]
-            assert reverse("management:acquisition-template") not in response.content.decode()
-        else:
-            assert not response.context["can_edit"]
-            assert not list(response.context["totals"])
     for route, args in (
+        ("acquisition-catalog-list", []),
+        ("acquisition-items", []),
         ("acquisition-catalog-detail", [catalog.pk]),
         ("acquisition-item-detail", [item.pk]),
         ("acquisition-catalog-create", []),

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from django.utils.functional import SimpleLazyObject
+
 from compliance.permissions import can_access_compliance
 
 from .access_control import LEGACY_ACTIONS
@@ -10,8 +12,8 @@ from .navigation import (
     pinned_navigation,
     sidebar_navigation,
 )
-from .permissions import action_capability_candidates, is_configuration_capability
-from .unit_scope import selectable_management_units
+from .permissions import CapabilityGrants, action_capability_candidates, is_configuration_capability
+from .unit_scope import management_unit_options, unit_scope_exempt
 
 
 def navigation_context(request):
@@ -102,7 +104,11 @@ def navigation_context(request):
         known_roles=current_roles,
         known_capabilities=capabilities,
     )
-    management_navigation = management_navigation_state(request, compliance_access=compliance_access)
+    allows = CapabilityGrants(request.user, rows=assignment_rows).allows
+    selected_unit = getattr(request, "management_unit_scope", None)
+    management_navigation = management_navigation_state(
+        request, compliance_access=compliance_access, allows=allows
+    )
     show_settings_navigation = bool(
         can_administer_access
         or any(
@@ -117,16 +123,14 @@ def navigation_context(request):
     )
     sidebar_pinned = pinned_navigation(
         management_navigation,
-        global_capabilities=global_capabilities,
         compliance_access=compliance_access,
         availability=availability,
     )
     sidebar_sections = sidebar_navigation(
         management_navigation,
-        global_capabilities=global_capabilities,
         compliance_access=compliance_access,
+        allows=allows,
         availability=availability,
-        user=request.user,
     )
     return {
         "current_roles": current_roles,
@@ -151,8 +155,9 @@ def navigation_context(request):
         ),
         "unread_notifications": Notification.objects.filter(recipient=request.user, read_at=None).count(),
         "management_unit_scope": {
-            "units": selectable_management_units(request.user),
-            "selected": getattr(request, "management_unit_scope", None),
+            "units": SimpleLazyObject(lambda: management_unit_options(assignment_rows, selected_unit)),
+            "selected_id": str(selected_unit.pk) if selected_unit else "",
+            "exempt": unit_scope_exempt(request, management_navigation),
         },
     }
 

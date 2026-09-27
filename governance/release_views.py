@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
 from core.localization import localized_date
+from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
 from core.semver_forms import SemVerField
 from governance import release_api as api
@@ -29,6 +30,7 @@ from governance.catalog_versions import (
     version_context,
 )
 from governance.forms import FIELD_LABELS
+from governance.management_views.common import _limit_form_units
 from governance.release_models import (
     TARGET_FIELDS,
     DeploymentTarget,
@@ -58,6 +60,13 @@ RESOURCES = {
     "projects": (VersionProject, api.ContributionSerializer, gettext_lazy("Contributing projects")),
     "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
+TABS = ("releases", "versions", "documents", "targets", "executors")
+
+
+def _readable(user, kind):
+    from core.permissions import has_action_capability
+
+    return has_action_capability(user, api.MODEL_CAPABILITIES[RESOURCES[kind][0]], "read")
 
 
 def detail_url(kind, obj):
@@ -90,10 +99,15 @@ def row_data(kind, obj):
     }
 
 
-@login_required
+@navigation_read_required("releases")
 def workspace(request, kind="releases"):
     if kind not in RESOURCES:
         raise Http404
+    if not _readable(request.user, kind):
+        first = next((key for key in TABS if _readable(request.user, key)), None)
+        if first is None:
+            raise PermissionDenied
+        return redirect("management:release-workspace", first)
     model, _, title = RESOURCES[kind]
     from core.permissions import has_action_capability
 
@@ -145,11 +159,7 @@ def workspace(request, kind="releases"):
             "page": page,
             "q": query,
             "calendar": stages,
-            "tabs": [
-                (key, value[2])
-                for key, value in RESOURCES.items()
-                if key in {"releases", "versions", "documents", "targets", "executors"}
-            ],
+            "tabs": [(key, RESOURCES[key][2]) for key in TABS if _readable(request.user, key)],
             "states": Release.State.choices,
             "selected_state": request.GET.get("state", ""),
             "can_create": kind != "versions"
@@ -178,6 +188,10 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
         }.get(name, FIELD_LABELS.get(name, field.label))
         if hasattr(field, "queryset"):
             field.queryset = api.scoped(actor, field.queryset.model)
+        if name == "unit":
+            # The unit owns the record, so offer only units where the action is allowed.
+            capability = api.MODEL_CAPABILITIES[model]
+            _limit_form_units(form, actor, capability, action="update" if instance else "create")
         if isinstance(field, forms.DateTimeField):
             field.widget = forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
         if name == "secret":

@@ -20,13 +20,14 @@ PK = UUID("12345678-1234-4234-8234-123456789abc")
 
 
 @pytest.mark.django_db
-def test_risk_policy_list_requires_global_governance_read(client, unit, user_factory):
+def test_risk_policy_list_requires_governance_read_in_some_unit(client, unit, user_factory):
     url = reverse("management:risk-policy-list")
-    for denied in (user_factory(role=None), user_factory(role=Role.VIEWER, unit=unit)):
+    for denied in (user_factory(role=None), user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)):
         client.force_login(denied)
         assert client.get(url).status_code == 403
-    client.force_login(user_factory(role=Role.VIEWER))
+    client.force_login(user_factory(role=Role.VIEWER, unit=unit))
     assert client.get(url).status_code == 200
+    assert url in client.get(reverse("management:risk-list")).content.decode()
 
 
 def _dependency(unit, suffix):

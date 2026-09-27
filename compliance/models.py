@@ -15,7 +15,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
-from core.permissions import has_action_capability
+from core.permissions import action_capability_candidates, has_action_capability, has_any_capability
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
 from governance.models import (
@@ -952,10 +952,10 @@ class ControlResponsibility(TimeStampedUUIDModel):
                 {"user": gettext("The responsibility shall be assigned to an active person.")}
             )
         unit_id = self.program_control.baseline.program.unit_id
-        if not has_action_capability(
+        # Exact unit, not inherited read: the picker and baseline readiness use the program unit.
+        if not has_any_capability(
             self.user,
-            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-            "read",
+            *action_capability_candidates(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "read"),
             unit_id=str(unit_id or ""),
         ):
             raise ValidationError(

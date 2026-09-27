@@ -39,9 +39,9 @@ Date: 2026-09-26. Branch `dev`, commits `2f5c983`..`49014a5` (one per phase).
 
 ## Decisions needed
 
-- **D1** — `GOVERNANCE_READ_CAPABILITIES` (`core/permissions.py:102`) lets Editor, Publisher and Auditor read institutional (unit-less) records. Intended?
+- **D1, resolved** — `GOVERNANCE_READ_CAPABILITIES` (`core/permissions.py:102`) let Editor, Publisher and Auditor read institutional (unit-less) records. Auditor keeps it (`audit.view`); the page and publication capabilities were removed, since editors and publishers reach plans, guiding documents and pages through the publication source list and review queue, which have their own scoping.
 - **D2, resolved** — the service-management API authorized updates only inside serializer validation; it now checks the stored record in the viewset first, like the HTML view (unit is immutable, so no cross-unit write was possible).
-- **D3** — Accepted acquisition receipts never reach `planning_value.execution_evidence` or `planning_tactical.budget_execution`; both read only project costs / reported periods, by design ("evidence, never summed automatically"). Feeding the ledger into planning would be a new feature.
+- **D3, declined** — Accepted acquisition receipts never reach `planning_value.execution_evidence` or `planning_tactical.budget_execution`; both read only project costs / reported periods, by design ("evidence, never summed automatically"). Feeding the ledger into planning would be a new feature.
 - **D4 (performance), resolved** — saving a responsibility source re-synced every open item of its users at ~10 queries per item: one risk save by an owner with 2,000 open items took 5.8 s / 20,124 queries on PostgreSQL. Unchanged tasks now skip the lock/savepoint/re-read, empty follower sets skip the audited insert, and the risk policy and read checks are computed once per call: constant 130 queries, 373 ms at 2,000 items (`tests/performance/bench_reconcile.py`; guard in `tests/performance/test_reconciliation_queries.py`). Synchronous semantics are unchanged.
 
 ## Test suite

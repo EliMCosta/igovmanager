@@ -848,6 +848,14 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
             raise PermissionDenied(
                 gettext("Only those who have prepared the contractual review can delete it.")
             )
+        # The list reads inherited units; deleting needs the grant at the contract's own unit.
+        if not has_action_capability(
+            self.request.user,
+            CapabilityCode.CONTRACTS_INSPECT,
+            "delete",
+            unit_id=str(instance.contract.unit_id),
+        ):
+            raise PermissionDenied(gettext("The contract is beyond your scope of unity."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -3969,9 +3977,10 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
         )
 
     def _check_node_scope(self, serializer):
+        # Both ends need the requested action in their own unit; inherited read is not enough.
         visible_nodes = scoped_topology_nodes(
             self.request.user,
-            roles=self.write_roles,
+            roles=_required_action_capabilities(self, self.request),
         )
         for field in ("source", "target"):
             node = serializer.validated_data.get(field) or getattr(serializer.instance, field, None)
