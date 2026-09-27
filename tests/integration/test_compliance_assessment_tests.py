@@ -276,7 +276,12 @@ def test_failure_requires_risks_and_assigns_owner(client, assessment_setup, user
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.DRAFT
     risks = [create_risk(unit, owner, code=f"FAIL-{index}") for index in range(2)]
-    data = {"result": assessment.result, "actual_maturity": 0, "risks": [str(r.pk) for r in risks]}
+    data = {
+        "result": assessment.result,
+        "actual_maturity": 0,
+        "justification": "Falha identificada em teste.",
+        "risks": [str(r.pk) for r in risks],
+    }
     if api:
         response = client.patch(
             f"/api/v1/management/compliance/assessments/{assessment.pk}/",
@@ -337,6 +342,40 @@ def test_inline_risk_creation_links_to_the_failed_assessment_and_unblocks_submis
     assert client.post(submit_url).status_code == 302
     assessment.refresh_from_db()
     assert assessment.state == AssessmentState.SUBMITTED
+
+
+@pytest.mark.parametrize("result", [ConformityResult.PARTIAL, ConformityResult.NONCONFORMING])
+def test_partial_and_nonconforming_results_require_a_deficiency_justification(assessment_setup, result):
+    from django.utils.translation import gettext
+
+    from compliance.services.workflow import assessment_submission_issues
+
+    expected_issue = gettext(
+        "Report the deficiency observed, or the justification for a not applicable result."
+    )
+    assessment, manager, _reviewer = assessment_setup
+    run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+    run.result = "PASS"
+    run.save()
+    assessment.result = result
+    assessment.justification = ""
+    assessment.save()
+    assert expected_issue in assessment_submission_issues(assessment)
+
+    assessment.justification = "Falha identificada em teste."
+    assessment.save()
+    assert expected_issue not in assessment_submission_issues(assessment)
+
+
+def test_execute_page_renders_maturity_radio_buttons_with_criteria_text_and_target(client, assessment_setup):
+    assessment, manager, _reviewer = assessment_setup
+    client.force_login(manager)
+    response = client.get(reverse("compliance:assessment-execute", args=[assessment.pk]))
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "Nível 3" in content
+    assert str(assessment.snapshot["target_maturity"]) in content
+    assert 'type="radio"' in content
 
 
 def test_only_binary_test_results_are_accepted(client, assessment_setup):

@@ -349,6 +349,7 @@ def test_assessment_review_buttons_respect_the_designated_reviewer(
     assessment, executor, reviewer = execution_case
     assessment.result = "NAO_CONFORME"
     assessment.actual_maturity = 1
+    assessment.justification = "Falha identificada em teste."
     assessment.save()
     execution = assessment.test_runs.get()
     execution.result = "FAIL"

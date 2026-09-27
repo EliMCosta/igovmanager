@@ -14,6 +14,7 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceProgram,
     ComplianceReport,
+    ConformityResult,
     ControlAssessment,
     ControlException,
     ControlResponsibility,
@@ -569,6 +570,7 @@ class AssessmentForm(ComplianceStyledForm):
     class Meta:
         model = ControlAssessment
         fields = ["result", "actual_maturity", "justification", "risks"]
+        widgets = {"actual_maturity": forms.RadioSelect}
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -578,6 +580,15 @@ class AssessmentForm(ComplianceStyledForm):
         self.fields["risks"].help_text = gettext(
             "If any test fails, link one or more risks before submitting."
         )
+        criteria = self.instance.snapshot.get("maturity_criteria") or {}
+        self.fields["actual_maturity"].widget.choices = [
+            (level, f"{level} — {criteria[str(level)]}" if criteria.get(str(level)) else str(level))
+            for level in range(6)
+        ]
+        if self.instance.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}:
+            self.fields["justification"].label = gettext("Deficiency observed")
+        elif self.instance.result == ConformityResult.NOT_APPLICABLE:
+            self.fields["justification"].label = gettext("Justification")
 
 
 class TestExecutionForm(ComplianceStyledForm):

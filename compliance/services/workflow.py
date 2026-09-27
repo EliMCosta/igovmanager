@@ -383,8 +383,14 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         and not assessment.evidence.exists()
     ):
         issues.append(gettext("A compliant or partial result requires at least one piece of evidence."))
-    if assessment.result == ConformityResult.NOT_APPLICABLE and not assessment.justification.strip():
-        issues.append(gettext("Result not applicable requires justification."))
+    if (
+        assessment.result
+        in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING, ConformityResult.NOT_APPLICABLE}
+        and not assessment.justification.strip()
+    ):
+        issues.append(
+            gettext("Report the deficiency observed, or the justification for a not applicable result.")
+        )
     if assessment.test_runs.filter(Q(result="") | Q(result__isnull=True)).exists():
         issues.append(gettext("Record the results of all tests before submitting."))
     if (

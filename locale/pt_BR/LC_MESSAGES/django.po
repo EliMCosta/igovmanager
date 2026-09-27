@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 19:28-0300\n"
+"POT-Creation-Date: 2026-09-27 19:36-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -359,6 +359,12 @@ msgstr "Riscos vinculados"
 
 msgid "If any test fails, link one or more risks before submitting."
 msgstr "Se algum teste falhar, vincule um ou mais riscos antes de submeter."
+
+msgid "Deficiency observed"
+msgstr "Deficiência observada"
+
+msgid "Justification"
+msgstr "Justificativa"
 
 msgid "Evidence"
 msgstr "Evidências"
@@ -2759,8 +2765,12 @@ msgstr "Informe o resultado geral e a maturidade atual."
 msgid "A compliant or partial result requires at least one piece of evidence."
 msgstr "Resultado conforme ou parcial exige ao menos uma evidência."
 
-msgid "Result not applicable requires justification."
-msgstr "Resultado não aplicável exige justificativa."
+msgid ""
+"Report the deficiency observed, or the justification for a not applicable "
+"result."
+msgstr ""
+"Registre a deficiência observada, ou a justificativa para um resultado não "
+"aplicável."
 
 msgid "Record the results of all tests before submitting."
 msgstr "Registre o resultado de todos os testes antes de submeter."
@@ -10517,7 +10527,8 @@ msgstr "Falha no controle {value0}"
 
 #, python-brace-format
 msgid "Risk arising from a failed test on control {value0} — {value1}."
-msgstr "Risco decorrente de um teste reprovado no controle {value0} — {value1}."
+msgstr ""
+"Risco decorrente de um teste reprovado no controle {value0} — {value1}."
 
 msgid "Saved risk and recorded assessment."
 msgstr "Risco salvo e avaliação registrada."
@@ -19705,6 +19716,9 @@ msgstr "As pendências serão verificadas novamente ao salvar e submeter."
 msgid "Conclusion and risks"
 msgstr "Conclusão e riscos"
 
+msgid "Target maturity:"
+msgstr "Maturidade alvo:"
+
 msgid "Create linked risk"
 msgstr "Criar risco vinculado"
 
@@ -23829,9 +23843,6 @@ msgstr "Substituições anteriores"
 
 msgid "More replacements"
 msgstr "Mais substituições"
-
-msgid "Justification"
-msgstr "Justificativa"
 
 msgid ""
 "The decision applies to selected acquisitions only. Original classifications "
