@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-26 19:45-0300\n"
+"POT-Creation-Date: 2026-09-27 12:53-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -4011,6 +4011,16 @@ msgstr "Gestión y gobernanza de TI"
 msgid "This module has been disabled by the Administrator."
 msgstr "Este módulo ha sido desactivado por el Administrador."
 
+msgid "Invalid analysis scope."
+msgstr "Ámbito de análisis no válido."
+
+msgid ""
+"Your previous analysis scope is no longer available. Your authorized scope "
+"is shown."
+msgstr ""
+"El ámbito de análisis anterior ya no está disponible. Se muestra su ámbito "
+"autorizado."
+
 msgid "TOTP confirmation is required."
 msgstr "Confirmación obligatoria de TOTP."
 
@@ -4567,6 +4577,10 @@ msgstr ""
 "La matriz no puede crear este conflicto mientras que los usuarios {value0} "
 "tienen ambos roles."
 
+# | msgid "Staff action"
+msgid "Staff position"
+msgstr "Puesto"
+
 msgid "Role"
 msgstr "Rol"
 
@@ -4608,11 +4622,92 @@ msgstr "Última sincronización del directorio en"
 msgid "Preferred language"
 msgstr "Idioma preferido"
 
+# | msgid "Registration"
+msgid "Registration number"
+msgstr "Número de legajo"
+
 msgid "User identity"
 msgstr "Identidad del usuario"
 
 msgid "User identities"
 msgstr "Identidades de los usuarios"
+
+# | msgid "Board position"
+msgid "Career position"
+msgstr "Cargo de carrera"
+
+# | msgid "Nist function"
+msgid "Commissioned function"
+msgstr "Función de confianza"
+
+msgid "Kind"
+msgstr "Tipo"
+
+# | msgid "Create project from action"
+msgid "Career position or function"
+msgstr "Cargo o función"
+
+# | msgid "Conditions and execution"
+msgid "Career positions and functions"
+msgstr "Cargos y funciones"
+
+# | msgid "Report responsible or function required."
+# | msgid "Career position or function saved."
+msgid "A career position or function with this code already exists."
+msgstr "Ya existe un cargo o función con este código."
+
+msgid "None"
+msgstr "Ninguno"
+
+# | msgid "Unit saved."
+msgid "Unit head"
+msgstr "Jefe de la unidad"
+
+msgid "Deputy head"
+msgstr "Suplente"
+
+# | msgid "Partnership"
+msgid "Leadership"
+msgstr "Jefatura"
+
+# | msgid "Occurred at"
+msgid "Occupant"
+msgstr "Ocupante"
+
+# | msgid "Default responsible"
+msgid "Default roles"
+msgstr "Roles predeterminados"
+
+msgid "Granted to the occupant in the position's unit."
+msgstr "Concedidos al ocupante en la unidad del puesto."
+
+# | msgid "Position"
+msgid "Positions"
+msgstr "Puestos"
+
+# | msgid "The stage already has pending execution."
+msgid "The unit already has a head position."
+msgstr "La unidad ya tiene un puesto de jefatura."
+
+# | msgid "The document already has a review in progress."
+msgid "The unit already has a deputy head position."
+msgstr "La unidad ya tiene un puesto de suplente."
+
+# | msgid "Select a classification"
+msgid "Select a career position."
+msgstr "Seleccione un cargo de carrera."
+
+# | msgid "Select a classification"
+msgid "Select a commissioned function."
+msgstr "Seleccione una función de confianza."
+
+# | msgid "A file revision cannot have a link."
+msgid "An inactive position cannot have an occupant."
+msgstr "Un puesto inactivo no puede tener ocupante."
+
+# | msgid "The control must belong to an active baseline."
+msgid "The occupant must be an active user."
+msgstr "El ocupante debe ser un usuario activo."
 
 msgid "Secret"
 msgstr "Secreto"
@@ -5335,6 +5430,20 @@ msgstr "Nueva Dependencia"
 msgid "Edit unit"
 msgstr "Editar unidad"
 
+# | msgid "· position"
+msgid "New position"
+msgstr "Nuevo puesto"
+
+# | msgid "· position"
+msgid "Edit position"
+msgstr "Editar puesto"
+
+msgid "New career position or function"
+msgstr "Nuevo cargo o función"
+
+msgid "Edit career position or function"
+msgstr "Editar cargo o función"
+
 msgid "New integration"
 msgstr "Nueva integración"
 
@@ -5497,6 +5606,10 @@ msgstr "Informe de la prueba de auditoría"
 msgid "Create next tactical plan"
 msgstr "Crear siguiente plan táctico"
 
+# | msgid "Activate the project before starting the task."
+msgid "Vacate the position before deleting it."
+msgstr "Desocupe el puesto antes de eliminarlo."
+
 msgid ""
 "Use MAJOR.MINOR.PATCH, optionally followed by -alpha.N, -beta.N or -rc.N (N "
 "starts at 1)."
@@ -5585,6 +5698,33 @@ msgid ""
 msgstr ""
 "La versión no reemplaza la aprobación ni la publicación. Puede ingresar la "
 "versión directamente."
+
+msgid "All units in my scope"
+msgstr "Todo mi alcance"
+
+#, python-brace-format
+msgid "{unit} and subordinate units"
+msgstr "{unit} y unidades subordinadas"
+
+#, python-brace-format
+msgid "{unit} only"
+msgstr "Solo {unit}"
+
+msgid "In this scope"
+msgstr "En este ámbito"
+
+msgid "Shared catalog"
+msgstr "Catálogo compartido"
+
+msgid "Institutional context"
+msgstr "Contexto institucional"
+
+# | msgid "See objectives"
+msgid "ICT objectives"
+msgstr "Objetivos de TIC"
+
+msgid "Planning cycles"
+msgstr "Ciclos de planificación"
 
 msgid "The setup session has expired. Scan the new QR code."
 msgstr "La sesión de configuración ha expirado. Lea el nuevo código QR."
@@ -6241,6 +6381,10 @@ msgstr ""
 msgid "Disable the unit to preserve the history."
 msgstr "Desactivar la unidad para preservar la historia."
 
+# | msgid "Disable the person responsible to preserve the history."
+msgid "Disable the career position or function to preserve the history."
+msgstr "Desactive el cargo o función para preservar el historial."
+
 msgid "The contingency administrative account cannot be changed here."
 msgstr "La cuenta administrativa para imprevistos no puede cambiarse aquí."
 
@@ -6252,6 +6396,10 @@ msgstr "La asignación viola la Matriz de Segregación Función."
 
 msgid "LDAP assignments should be changed in the directory."
 msgstr "Las asignaciones de LDAP deben cambiarse en el directorio."
+
+# | msgid "roles synchronized by LDAP should be changed in the directory."
+msgid "Roles granted by a position should be changed on the position."
+msgstr "Los roles concedidos por un puesto deben cambiarse en el puesto."
 
 msgid ""
 "Reactivation would create a segregation conflict with existing assignments."
@@ -8567,6 +8715,10 @@ msgstr ""
 "Utilice el identificador de organización/LDAP. El registro de referencia no "
 "recibe contraseña local."
 
+# | msgid "The program already has a revision in draft."
+msgid "Another user already has this registration number."
+msgstr "Otro usuario ya tiene este número de legajo."
+
 msgid "Permissions"
 msgstr "Permisos"
 
@@ -8594,6 +8746,12 @@ msgstr ""
 
 msgid "Leave empty only to grant global scope."
 msgstr "Dejar vacío sólo para otorgar alcance global."
+
+msgid "Creates this many identical vacant positions."
+msgstr "Crea esta cantidad de puestos vacantes idénticos."
+
+msgid "Several positions at once must be vacant and without leadership."
+msgstr "Varios puestos a la vez deben estar vacantes y sin jefatura."
 
 msgid "Select the first role of the incompatible pair."
 msgstr "Seleccione el primer papel del par incompatible."
@@ -9976,8 +10134,10 @@ msgstr "de {value0}"
 msgid "up to {value0}"
 msgstr "hasta {value0}"
 
-msgid "Unit out of range available."
-msgstr "Unidad fuera de rango disponible."
+msgid "Pagination and dependent filters were reset for the new scope."
+msgstr ""
+"La paginación y los filtros dependientes se restablecieron para el nuevo "
+"ámbito."
 
 msgid "Guiding documents, architecture, decisions and governance priorities."
 msgstr ""
@@ -10493,8 +10653,41 @@ msgstr "Unidad salvada."
 msgid "Organizational unit"
 msgstr "Unidad organizacional"
 
+# | msgid "Code or text"
+msgid "Code or name"
+msgstr "Código o nombre"
+
+# | msgid "All lines"
+msgid "All kinds"
+msgstr "Todos los tipos"
+
+# | msgid "Report responsible or function required."
+msgid "Career position or function saved."
+msgstr "Cargo o función guardado."
+
+# | msgid "GLPI connection saved."
+msgid "Position saved."
+msgstr "Puesto guardado."
+
+# | msgid "Action · {value0}"
+#, python-brace-format
+msgid "Position · {value0}"
+msgstr "Puesto · {value0}"
+
+# | msgid "Position"
+msgid "Position vacated."
+msgstr "Puesto desocupado."
+
+# | msgid "Content removed."
+msgid "Position removed."
+msgstr "Puesto eliminado."
+
 msgid "View this user's open tasks"
 msgstr "Ver las tareas abiertas de este usuario"
+
+# | msgid "Baseline position"
+msgid "Open the position"
+msgstr "Abrir el puesto"
 
 msgid "Responsible saved and available in the selection fields."
 msgstr "Se ahorra responsable y disponible en los campos de selección."
@@ -11212,9 +11405,6 @@ msgstr "Fundamentos actuales"
 
 msgid "Planning cycle"
 msgstr "Ciclo de planificación"
-
-msgid "Planning cycles"
-msgstr "Ciclos de planificación"
 
 msgid ""
 "Modality, coverage and template are immutable after initializing the plans."
@@ -14619,6 +14809,13 @@ msgstr "Requiere mejora adicional"
 msgid "Action recorded."
 msgstr "Acción registrada."
 
+msgid ""
+"This observation requires reconciliation with the existing indicator "
+"measurement."
+msgstr ""
+"Esta observación requiere conciliación con la medición existente del "
+"indicador."
+
 msgid "Latest utilization (%)"
 msgstr "Última utilización (%)"
 
@@ -15018,6 +15215,9 @@ msgstr "En seguimiento"
 
 msgid "Follow"
 msgstr "Seguir"
+
+msgid "Unit out of range available."
+msgstr "Unidad fuera de rango disponible."
 
 msgid "Response"
 msgstr "Respuesta"
@@ -15465,7 +15665,9 @@ msgstr[1] "de {value0} proveedores visualizados"
 msgid ""
 "A supplier counts in each unit where it has a contract; without a contract, "
 "it counts in the Organizational row."
-msgstr "Un proveedor cuenta en cada unidad donde tiene contrato; sin contrato, cuenta en la fila Organización."
+msgstr ""
+"Un proveedor cuenta en cada unidad donde tiene contrato; sin contrato, "
+"cuenta en la fila Organización."
 
 msgid "Directorate and governance"
 msgstr "Dirección y gobernanza"
@@ -15528,9 +15730,6 @@ msgstr "Puntuación media de los proveedores"
 #, python-brace-format
 msgid "{value0} and subordinated units"
 msgstr "{value0} unidades subordinadas"
-
-msgid "All units in my scope"
-msgstr "Todo mi alcance"
 
 msgid "Publications awaiting review"
 msgstr "Publicaciones pendientes de revisión"
@@ -18616,6 +18815,13 @@ msgstr "Editar la cobertura del ciclo de planificación."
 msgid "The range of the cycle is immutable after initializing the plans."
 msgstr "El rango del ciclo es inmutable después de inicializar los planes."
 
+# | msgid "Institutional id"
+msgid "Institutional"
+msgstr "Institucional"
+
+msgid "No unit"
+msgstr "Sin unidad"
+
 msgid "Risk of plan ·"
 msgstr "Riesgo del plan ·"
 
@@ -21021,6 +21227,9 @@ msgstr "Informe restringido sobre los contratos de TIC"
 msgid "Generated by the Open Platform for ICT Governance."
 msgstr "Generada por la Plataforma Abierta para la Gobernanza de las TIC."
 
+msgid "Analysis scope"
+msgstr "Ámbito de análisis"
+
 msgid "Page"
 msgstr "Página"
 
@@ -21552,6 +21761,74 @@ msgstr "Anterior"
 msgid "Next"
 msgstr "Siguiente"
 
+msgid ""
+"This page has its own scope. The organizational analysis filter does not "
+"apply."
+msgstr ""
+"Esta página tiene un ámbito propio. El filtro de análisis organizativo no se "
+"aplica."
+
+msgid "Personal view"
+msgstr "Vista personal"
+
+msgid ""
+"All your authorized responsibilities, regardless of the organizational "
+"analysis scope."
+msgstr ""
+"Todas sus responsabilidades autorizadas, independientemente del ámbito de "
+"análisis organizativo."
+
+msgid ""
+"This record is outside your current analysis scope. Your access remains "
+"unchanged."
+msgstr ""
+"Este registro está fuera del ámbito de análisis actual. Su acceso permanece "
+"igual."
+
+msgid "Use this unit as analysis scope"
+msgstr "Analizar esta unidad"
+
+msgid "Search units"
+msgstr "Buscar unidades"
+
+msgid "Unit and subordinate units"
+msgstr "Unidad y subordinadas"
+
+msgid "This unit only"
+msgstr "Solo esta unidad"
+
+msgid "Include inactive units"
+msgstr "Incluir unidades inactivas"
+
+msgid "Apply opens a new tab, preserving any form changes in this tab."
+msgstr ""
+"Aplicar abre una nueva pestaña y conserva los cambios del formulario en esta "
+"pestaña."
+
+msgid "Apply to refresh the available units."
+msgstr "Aplique para actualizar las unidades disponibles."
+
+msgid "The scope filters analysis; it does not change your permissions."
+msgstr "El ámbito filtra el análisis; sus permisos permanecen iguales."
+
+msgid "Information coverage"
+msgstr "Alcance de la información"
+
+msgid "Authorized records before page filters"
+msgstr "Registros autorizados antes de los filtros de la página"
+
+msgid "Authorized shared information, counted separately from local results."
+msgstr ""
+"Información compartida autorizada, contabilizada por separado de los "
+"resultados locales."
+
+msgid ""
+"Your permissions for this module do not cover the selected units. Choose "
+"another scope or consult the authorized institutional context."
+msgstr ""
+"Sus permisos en este módulo no abarcan las unidades seleccionadas. Elija "
+"otro ámbito o consulte el contexto institucional autorizado."
+
 msgid "Navigation trail"
 msgstr "Sendero de navegación"
 
@@ -21849,7 +22126,9 @@ msgstr "Por unidad"
 msgid ""
 "Rows include subordinate units; units without counts are hidden. Select a "
 "unit to analyze it."
-msgstr "Las filas incluyen las unidades subordinadas; las unidades sin recuentos se ocultan. Seleccione una unidad para analizarla."
+msgstr ""
+"Las filas incluyen las unidades subordinadas; las unidades sin recuentos se "
+"ocultan. Seleccione una unidad para analizarla."
 
 msgid "Scope Priorities"
 msgstr "Prioridades de alcance"
@@ -23999,18 +24278,6 @@ msgstr "Ver portal público"
 msgid "Collapse menu"
 msgstr "Contraer menú"
 
-msgid "Select analyzed unit"
-msgstr "Unidad analizada"
-
-msgid "The selected unit does not apply to this page."
-msgstr "La unidad analizada no se aplica a esta página."
-
-msgid "Selected unit"
-msgstr "Análisis unitario"
-
-msgid "Includes subordinate units, respecting their permissions"
-msgstr "Incluye unidades subordinadas, respetando sus permisos"
-
 msgid "Search pages"
 msgstr "Buscar páginas"
 
@@ -24643,6 +24910,14 @@ msgstr "No hay decisión registrada."
 msgid "Requested in"
 msgstr "Pedido en"
 
+#, python-format
+msgid ""
+"%(count)s readable records were excluded because export permission is "
+"required for each unit."
+msgstr ""
+"Se excluyeron %(count)s registros consultables porque la exportación "
+"requiere permiso en cada unidad."
+
 msgid "File ready"
 msgstr "Lista de archivos"
 
@@ -24906,6 +25181,9 @@ msgstr ""
 
 msgid "Check it out."
 msgstr "Míralo."
+
+msgid "Selected unit"
+msgstr "Análisis unitario"
 
 msgid ""
 "in the header. The selection includes subordinate units within your "
@@ -26651,6 +26929,15 @@ msgstr "Revisé la comparación y confirmé el envío a GLPI."
 msgid "Do you confirm sending the platform version to GLPI?"
 msgstr "¿Usted confirma el envío de la versión de la plataforma a GLPI?"
 
+msgid "Invalid analysis scope"
+msgstr "Ámbito de análisis no válido"
+
+msgid ""
+"This scope is invalid or unavailable to you. No results have been loaded."
+msgstr ""
+"Este ámbito no es válido o no está disponible para usted. No se cargaron "
+"resultados."
+
 msgid "Work"
 msgstr "Trabajo"
 
@@ -26704,6 +26991,20 @@ msgstr "Tipo o clave del trabajo"
 
 msgid "No work matches the filters."
 msgstr "Ningún trabajo coincide con los filtros."
+
+# | msgid ""
+# | "Structure used to delimit records and assignments. Disable units instead
+# "
+# | "of deleting history."
+msgid ""
+"Catalog used by the positions of each unit. Disable entries instead of "
+"deleting history."
+msgstr ""
+"Catálogo usado por los puestos de cada unidad. Desactive elementos en lugar "
+"de borrar el historial."
+
+msgid "No career position or function."
+msgstr "Ningún cargo o función."
 
 msgid "Select the modules and submenus enabled for all users."
 msgstr ""
@@ -29535,6 +29836,9 @@ msgstr "Funciones de filtro"
 msgid "Title or description"
 msgstr "Título o descripción"
 
+msgid "Unit in personal view"
+msgstr "Unidad en la vista personal"
+
 msgid "Up to 14 days"
 msgstr "Hasta 14 días"
 
@@ -29710,8 +30014,59 @@ msgstr ""
 "Estructura utilizada para delimitar registros y asignaciones. Unidades "
 "deshabilitadas en lugar de borrar la historia."
 
+# | msgid "%(value0)s of %(value1)s done"
+#, python-format
+msgid "%(filled)s of %(total)s filled"
+msgstr "%(filled)s de %(total)s ocupados"
+
 msgid "No unit."
 msgstr "No hay unidad."
+
+# | msgid "Organizational units"
+msgid "Settings · Organizational units"
+msgstr "Configuración · Unidades organizativas"
+
+msgid ""
+"Seats of the unit. The occupant receives the position's default roles in "
+"this unit; the head position defines the unit manager."
+msgstr ""
+"Puestos de la unidad. El ocupante recibe los roles predeterminados del "
+"puesto en esta unidad; el puesto de jefatura define al responsable de la "
+"unidad."
+
+# | msgid "Stable"
+msgid "Staffing table"
+msgstr "Cuadro de puestos"
+
+# | msgid "Fulfilled"
+msgid "Filled"
+msgstr "Ocupados"
+
+# | msgid "Vacant"
+msgid "Vacancies"
+msgstr "Vacantes"
+
+# | msgid "No active campaigns"
+msgid "No active positions."
+msgstr "Ningún puesto activo."
+
+msgid "Vacant"
+msgstr "Vacante"
+
+msgid "Vacate this position? The occupant loses the roles granted by it."
+msgstr ""
+"¿Desocupar este puesto? El ocupante pierde los roles concedidos por él."
+
+msgid "Vacate"
+msgstr "Desocupar"
+
+# | msgid "Remove this criterion?"
+msgid "Remove this vacant position?"
+msgstr "¿Eliminar este puesto vacante?"
+
+# | msgid "No items on this Sprint."
+msgid "No positions in this unit."
+msgstr "Ningún puesto en esta unidad."
 
 msgid "Settings · Users"
 msgstr "Ajustes · Usuarios"
@@ -29753,6 +30108,14 @@ msgstr "Todos los documentos"
 
 msgid "Global Scope"
 msgstr "Ámbito mundial"
+
+# | msgid "No unit"
+msgid "Home unit"
+msgstr "Unidad de destino"
+
+# | msgid "· position"
+msgid "Without position"
+msgstr "Sin puesto"
 
 msgid "Roles"
 msgstr "Roles"
@@ -31747,9 +32110,6 @@ msgstr "Costos por entrega o paquete de trabajo"
 msgid "Requests for change"
 msgstr "Solicitudes de cambio"
 
-msgid "Project outside the unit analyzed."
-msgstr "Proyecto fuera de la unidad analizada."
-
 msgid "Invalid work package."
 msgstr "Paquete de trabajo inválido."
 
@@ -32515,11 +32875,19 @@ msgstr "La unidad realiza tareas abiertas y no puede ser deshabilitada."
 msgid "The unit has task pool policies and cannot be disabled."
 msgstr "La unidad tiene políticas de bolsas de tareas y no puede desactivarse."
 
+# | msgid "The unit leads open project and cannot be disabled."
+msgid "The unit has occupied positions and cannot be disabled."
+msgstr "La unidad tiene puestos ocupados y no puede desactivarse."
+
 msgid "Transfer the management of open projects before deactivating."
 msgstr "Transferir la gestión de proyectos abiertos antes de desactivar."
 
 msgid "Reassign open tasks before disabling the user."
 msgstr "Reasignar tareas abiertas antes de desactivar al usuario."
+
+# | msgid "Reassign open tasks before disabling the user."
+msgid "Vacate the user's position before disabling the user."
+msgstr "Desocupe el puesto del usuario antes de desactivarlo."
 
 msgid "The user is the last eligible person for an open task pool."
 msgstr "El usuario es el último elegible para una bolsa de tareas abierta."
@@ -32580,9 +32948,6 @@ msgid ""
 msgstr ""
 "Dependencia pendiente: evento de la predecesora o intervalo de días "
 "laborables no satisfecho."
-
-msgid "Task outside the analyzed unit."
-msgstr "Tarea fuera de la unidad analizada."
 
 msgid "Define the scope, the approach, the responsible and the planned period."
 msgstr "Definir el alcance, el enfoque, el responsable y el período previsto."
@@ -32671,6 +33036,12 @@ msgstr "Crear y vincular proyecto"
 #, python-format
 msgid "Unregistered Action Icon: %(value0)s"
 msgstr "Icono de acción no registrado: %(value0)s"
+
+msgid ""
+"Changing the analysis scope will leave this form. Discard unsaved changes?"
+msgstr ""
+"Cambiar el ámbito de análisis abandonará este formulario. ¿Descartar los "
+"cambios sin guardar?"
 
 msgid "Details"
 msgstr "Detalles"
@@ -32826,9 +33197,6 @@ msgstr ""
 
 msgid "Required role (task pool)"
 msgstr "Rol requerido (bolsa de tareas)"
-
-msgid "None"
-msgstr "Ninguno"
 
 msgid "Required permission (task pool)"
 msgstr "Permiso requerido (bolsa de tareas)"
@@ -33288,100 +33656,3 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
-
-msgid "Analysis scope"
-msgstr "Ámbito de análisis"
-
-msgid "Invalid analysis scope."
-msgstr "Ámbito de análisis no válido."
-
-msgid "Invalid analysis scope"
-msgstr "Ámbito de análisis no válido"
-
-msgid "Your previous analysis scope is no longer available. Your authorized scope is shown."
-msgstr "El ámbito de análisis anterior ya no está disponible. Se muestra su ámbito autorizado."
-
-msgid "Pagination and dependent filters were reset for the new scope."
-msgstr "La paginación y los filtros dependientes se restablecieron para el nuevo ámbito."
-
-msgid "{unit} and subordinate units"
-msgstr "{unit} y unidades subordinadas"
-
-msgid "{unit} only"
-msgstr "Solo {unit}"
-
-msgid "In this scope"
-msgstr "En este ámbito"
-
-msgid "Institutional context"
-msgstr "Contexto institucional"
-
-msgid "Shared catalog"
-msgstr "Catálogo compartido"
-
-msgid "Search units"
-msgstr "Buscar unidades"
-
-msgid "Unit and subordinate units"
-msgstr "Unidad y subordinadas"
-
-msgid "This unit only"
-msgstr "Solo esta unidad"
-
-msgid "Include inactive units"
-msgstr "Incluir unidades inactivas"
-
-msgid "Apply to refresh the available units."
-msgstr "Aplique para actualizar las unidades disponibles."
-
-msgid "The scope filters analysis; it does not change your permissions."
-msgstr "El ámbito filtra el análisis; sus permisos permanecen iguales."
-
-msgid "This page has its own scope. The organizational analysis filter does not apply."
-msgstr "Esta página tiene un ámbito propio. El filtro de análisis organizativo no se aplica."
-
-msgid "Personal view"
-msgstr "Vista personal"
-
-msgid "All your authorized responsibilities, regardless of the organizational analysis scope."
-msgstr "Todas sus responsabilidades autorizadas, independientemente del ámbito de análisis organizativo."
-
-msgid "This record is outside your current analysis scope. Your access remains unchanged."
-msgstr "Este registro está fuera del ámbito de análisis actual. Su acceso permanece igual."
-
-msgid "Use this unit as analysis scope"
-msgstr "Analizar esta unidad"
-
-msgid "Information coverage"
-msgstr "Alcance de la información"
-
-msgid "Authorized shared information, counted separately from local results."
-msgstr "Información compartida autorizada, contabilizada por separado de los resultados locales."
-
-msgid "This scope is invalid or unavailable to you. No results have been loaded."
-msgstr "Este ámbito no es válido o no está disponible para usted. No se cargaron resultados."
-
-msgid "Unit in personal view"
-msgstr "Unidad en la vista personal"
-
-msgid "Changing the analysis scope will leave this form. Discard unsaved changes?"
-msgstr "Cambiar el ámbito de análisis abandonará este formulario. ¿Descartar los cambios sin guardar?"
-
-msgid "%(count)s readable records were excluded because export permission is required for each unit."
-msgstr "Se excluyeron %(count)s registros consultables porque la exportación requiere permiso en cada unidad."
-
-msgid "No unit"
-msgstr "Sin unidad"
-
-msgid "Your permissions for this module do not cover the selected units. Choose another scope or consult the authorized institutional context."
-msgstr "Sus permisos en este módulo no abarcan las unidades seleccionadas. Elija otro ámbito o consulte el contexto institucional autorizado."
-
-msgid "Authorized records before page filters"
-msgstr "Registros autorizados antes de los filtros de la página"
-
-msgid "Apply opens a new tab, preserving any form changes in this tab."
-msgstr "Aplicar abre una nueva pestaña y conserva los cambios del formulario en esta pestaña."
-
-#: governance/service_management_views.py
-msgid "This observation requires reconciliation with the existing indicator measurement."
-msgstr "Esta observación requiere conciliación con la medición existente del indicador."

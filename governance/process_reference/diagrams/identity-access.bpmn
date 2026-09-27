@@ -23,12 +23,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_structure" name="Maintain units and roles">
-      <bpmn:documentation>Maintain organizational units and approved roles with their capability sets.</bpmn:documentation>
+      <bpmn:documentation>Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_assign" name="Assign scoped responsibility">
-      <bpmn:documentation>Create or revise role assignments with the intended unit scope and duration where supported.</bpmn:documentation>
+      <bpmn:documentation>Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

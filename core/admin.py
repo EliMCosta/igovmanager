@@ -8,8 +8,10 @@ from core.models import (
     BackgroundJob,
     Capability,
     CapabilityCode,
+    JobPosition,
     Notification,
     OrganizationUnit,
+    Position,
     RoleAssignment,
     SegregationRule,
 )
@@ -169,6 +171,33 @@ class OrganizationUnitAdmin(AccessConfigurationAdmin):
     list_display = ["code", "name", "parent", "active"]
     search_fields = ["code", "name"]
     list_filter = ["active"]
+
+
+@admin.register(JobPosition)
+class JobPositionAdmin(AccessConfigurationAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_UNITS_MANAGE
+    list_display = ["kind", "code", "name", "active"]
+    search_fields = ["code", "name"]
+    list_filter = ["kind", "active"]
+
+
+@admin.register(Position)
+class PositionAdmin(AccessConfigurationAdmin):
+    """Read-only: saving a seat must resync its occupant's roles (core.positions)."""
+
+    configuration_capability = CapabilityCode.SETTINGS_UNITS_MANAGE
+    list_display = ["unit", "career_position", "function", "leadership", "occupant", "active"]
+    list_filter = ["leadership", "active"]
+    search_fields = ["unit__code", "occupant__username", "career_position__name", "function__name"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(RoleAssignment)

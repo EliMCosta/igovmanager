@@ -552,6 +552,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:reference-value-list",
         "management:risk-list",
         "management:grc-report-list",
+        "management:job-position-list",
         "management:risk-policy-list",
         "management:service-list",
         "management:service-management-list",
@@ -1395,6 +1396,13 @@ _route("management", "unit-list", "settings-units")
 _route("management", "reference-data", "settings-units")
 _route("management", "unit-create", "settings-units", gettext_lazy("New Unit"))
 _route("management", "unit-edit", "settings-units", gettext_lazy("Edit unit"))
+_route("management", "unit-positions", "settings-units", gettext_lazy("Positions"))
+_route("management", "position-create", "settings-units", gettext_lazy("New position"))
+_route("management", "position-edit", "settings-units", gettext_lazy("Edit position"))
+_routes("management", "settings-units", ("position-vacate", "position-delete"))
+_route("management", "job-position-list", "settings-units", gettext_lazy("Career positions and functions"))
+_route("management", "job-position-create", "settings-units", gettext_lazy("New career position or function"))
+_route("management", "job-position-edit", "settings-units", gettext_lazy("Edit career position or function"))
 _route("management", "integration-list", "integrations")
 _route("management", "integration-create", "integrations", gettext_lazy("New integration"))
 _route("management", "integration-edit", "integrations", gettext_lazy("Edit Integration"))

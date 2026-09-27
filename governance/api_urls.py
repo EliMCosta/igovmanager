@@ -31,6 +31,7 @@ from governance.api import (
     InstitutionalThemeViewSet,
     InstrumentViewSet,
     ITProcessViewSet,
+    JobPositionViewSet,
     OrganizationUnitViewSet,
     PerformanceIndicatorViewSet,
     PlanningActionViewSet,
@@ -60,6 +61,7 @@ from governance.api import (
     PlanningStrategicThemeViewSet,
     PlanningSWOTItemViewSet,
     PlanningTeamMemberViewSet,
+    PositionViewSet,
     ProductViewSet,
     PublicationViewSet,
     ReferenceValueViewSet,
@@ -264,6 +266,8 @@ router.register("settings/assignments", RoleAssignmentViewSet)
 router.register("settings/segregation", SegregationRuleViewSet, basename="segregation-rule")
 router.register("settings/users", ResponsibleViewSet, basename="responsible")
 router.register("settings/units", OrganizationUnitViewSet)
+router.register("settings/job-positions", JobPositionViewSet)
+router.register("settings/positions", PositionViewSet)
 router.register("settings/lists", ReferenceValueViewSet)
 router.register("management/topology/nodes", TopologyNodeViewSet)
 router.register("management/topology/relationships", TopologyEdgeViewSet)

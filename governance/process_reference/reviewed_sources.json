@@ -130,7 +130,7 @@
     "core/access_control.py": "f975bcde08847f13d5ea88a76a4a091416ce2731fb3e210b76bfe8c2f167ee22",
     "core/permissions.py": "c0189d22f9a841e1485e626035d4ac6556ad5ec8acf1705d8787a48871f082f5",
     "core/mfa.py": "7f5243d50027e176312ade0695e518c0828ffb573cbf74441ca42c125e0dd0e5",
-    "governance/management_views/settings.py": "210374d830d2d8340f87c6170ecf29af27eeb7d997c43d31e3f785b20d9d873a"
+    "governance/management_views/settings.py": "84320919f54ba5f6b3a7ef69c829b7c78c3cffde4c0434f1d443060fdeedf10f"
   },
   "imports-exports": {
     "governance/services/imports.py": "c16e8fc791f1c42fb7475e024e7f6bc80f5e1ba1c22a7b4cdd882bc90a6a2210",

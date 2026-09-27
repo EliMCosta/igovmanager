@@ -13,7 +13,9 @@ from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
     Capability,
+    JobPosition,
     OrganizationUnit,
+    Position,
     RoleAssignment,
     SegregationRule,
 )
@@ -997,10 +999,49 @@ class ImportBatchSerializer(serializers.ModelSerializer):
 
 
 class OrganizationUnitSerializer(ValidatedModelSerializer):
+    head = serializers.IntegerField(source="head.pk", read_only=True, allow_null=True)
+    deputy_head = serializers.IntegerField(source="deputy_head.pk", read_only=True, allow_null=True)
+
     class Meta:
         model = OrganizationUnit
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class JobPositionSerializer(ValidatedModelSerializer):
+    class Meta:
+        model = JobPosition
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class PositionSerializer(serializers.ModelSerializer):
+    """Writes go through core.positions.save_position so occupants' roles stay in sync."""
+
+    class Meta:
+        model = Position
+        fields = "__all__"
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def _save(self, instance, validated_data):
+        from core.positions import save_position
+
+        roles = validated_data.pop("default_roles", None)
+        for key, value in validated_data.items():
+            setattr(instance, key, value)
+        try:
+            return save_position(instance, roles)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+
+    def create(self, validated_data):
+        validated_data.setdefault("default_roles", [])
+        return self._save(Position(), validated_data)
+
+    def update(self, instance, validated_data):
+        return self._save(instance, validated_data)
 
 
 class ResponsibleSerializer(serializers.ModelSerializer):

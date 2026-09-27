@@ -15808,7 +15808,7 @@
           "name": "Maintain units and roles",
           "actor": "Access administrator",
           "tasks": [
-            "Maintain organizational units and approved roles with their capability sets."
+            "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets."
           ]
         },
         {
@@ -15817,7 +15817,7 @@
           "name": "Assign scoped responsibility",
           "actor": "Access administrator",
           "tasks": [
-            "Create or revise role assignments with the intended unit scope and duration where supported."
+            "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported."
           ]
         },
         {
@@ -15907,7 +15907,8 @@
       "rules": [
         "Ownership alone grants no capability. Request authorization uses role capabilities and unit scope: an assignment reads its unit and every unit below it, while other actions need an assignment at the unit itself or a global one.",
         "Global module availability and active unit selection are separate from access authorization.",
-        "MFA and administrative actions use their dedicated authorization rules."
+        "MFA and administrative actions use their dedicated authorization rules.",
+        "Position-granted assignments follow the occupant and change only on the position; the unit head is the occupant of its head position."
       ],
       "measures": [
         {
@@ -15930,7 +15931,7 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Maintain organizational units and approved roles with their capability sets.",
+      "description": "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.",
       "purpose": "Maintain units and roles",
       "inputs": "User identity, organizational units, access roles and segregation rules.",
       "outputs": "Validated access assignment",
@@ -15946,12 +15947,12 @@
     {
       "key": "identity-access-structure-1",
       "code": "GOVTIC-7.2.1.1.1",
-      "name": "Maintain organizational units and approved roles with their capability sets.",
+      "name": "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "identity-access-structure",
       "operational_category": "OPERATION",
-      "description": "Maintain organizational units and approved roles with their capability sets.",
+      "description": "Maintain organizational units, their positions (career position, function, leadership, default roles) and approved roles with their capability sets.",
       "purpose": "Maintain units and roles",
       "inputs": "User identity, organizational units, access roles and segregation rules.",
       "outputs": "Validated access assignment",
@@ -15972,7 +15973,7 @@
       "level_label": "Activity",
       "parent": "identity-access",
       "operational_category": "OPERATION",
-      "description": "Create or revise role assignments with the intended unit scope and duration where supported.",
+      "description": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
       "purpose": "Assign scoped responsibility",
       "inputs": "User identity, organizational units, access roles and segregation rules.",
       "outputs": "Validated access assignment",
@@ -15988,12 +15989,12 @@
     {
       "key": "identity-access-assign-1",
       "code": "GOVTIC-7.2.1.2.1",
-      "name": "Create or revise role assignments with the intended unit scope and duration where supported.",
+      "name": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "identity-access-assign",
       "operational_category": "OPERATION",
-      "description": "Create or revise role assignments with the intended unit scope and duration where supported.",
+      "description": "Occupy positions, which grant their default roles in the unit, or create role assignments with the intended unit scope and duration where supported.",
       "purpose": "Assign scoped responsibility",
       "inputs": "User identity, organizational units, access roles and segregation rules.",
       "outputs": "Validated access assignment",

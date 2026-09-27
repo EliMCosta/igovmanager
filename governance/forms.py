@@ -18,7 +18,11 @@ from core.models import (
     AccessRole,
     Capability,
     CapabilityCategory,
+    JobPosition,
+    JobPositionKind,
     OrganizationUnit,
+    Position,
+    PositionLeadership,
     Role,
     RoleAssignment,
     SegregationRule,
@@ -1119,12 +1123,28 @@ class ResponsibleForm(StyledModelForm):
             )
         }
 
+    registration = forms.CharField(
+        label=gettext_lazy("Registration number"),
+        max_length=32,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "ui-input"}),
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         identity = getattr(self.instance, "identity_metadata", None) if self.instance.pk else None
+        if identity:
+            self.fields["registration"].initial = identity.registration
         if identity and identity.source == "LDAP":
             for name in ("username", "first_name", "last_name", "email"):
                 self.fields[name].disabled = True
+
+    def clean_registration(self):
+        registration = self.cleaned_data["registration"].strip()
+        taken = UserIdentity.objects.filter(registration=registration).exclude(user_id=self.instance.pk)
+        if registration and taken.exists():
+            raise forms.ValidationError(gettext("Another user already has this registration number."))
+        return registration
 
     def save(self, commit=True):
         user = super().save(commit=False)
@@ -1132,7 +1152,10 @@ class ResponsibleForm(StyledModelForm):
             user.set_unusable_password()
         if commit:
             user.save()
-            UserIdentity.objects.get_or_create(user=user)
+            identity, _created = UserIdentity.objects.get_or_create(user=user)
+            if identity.registration != self.cleaned_data["registration"]:
+                identity.registration = self.cleaned_data["registration"]
+                identity.save(update_fields=["registration", "updated_at"])
         return user
 
 
@@ -1245,6 +1268,57 @@ class RoleAssignmentForm(StyledModelForm):
         self.fields["user"].queryset = get_user_model().objects.order_by(
             "first_name", "last_name", "username"
         )
+
+
+class JobPositionForm(StyledModelForm):
+    class Meta:
+        model = JobPosition
+        fields = ["kind", "code", "name", "active"]
+
+
+class PositionForm(StyledModelForm):
+    quantity = forms.IntegerField(
+        label=gettext_lazy("Quantity"),
+        min_value=1,
+        max_value=100,
+        initial=1,
+        help_text=gettext_lazy("Creates this many identical vacant positions."),
+    )
+
+    class Meta:
+        model = Position
+        fields = ["career_position", "function", "leadership", "occupant", "default_roles", "active"]
+
+    def __init__(self, *args, unit, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.unit = unit
+        instance = self.instance
+        for name, kind in (
+            ("career_position", JobPositionKind.CAREER),
+            ("function", JobPositionKind.FUNCTION),
+        ):
+            current_id = getattr(instance, f"{name}_id", None)
+            self.fields[name].queryset = JobPosition.objects.filter(kind=kind).filter(
+                Q(active=True) | Q(pk=current_id)
+            )
+        self.fields["occupant"].queryset = self.fields["occupant"].queryset.filter(
+            Q(position__isnull=True) | Q(pk=instance.occupant_id)
+        )
+        self.fields["default_roles"].queryset = AccessRole.objects.filter(active=True).exclude(
+            code=Role.ADMIN
+        )
+        if not instance._state.adding:
+            del self.fields["quantity"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("quantity", 1) > 1 and (
+            cleaned.get("occupant") or cleaned.get("leadership") != PositionLeadership.NONE
+        ):
+            raise forms.ValidationError(
+                gettext("Several positions at once must be vacant and without leadership.")
+            )
+        return cleaned
 
 
 class SegregationRuleForm(StyledModelForm):

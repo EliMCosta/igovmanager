@@ -132,6 +132,8 @@ API_MODULES = {
     "governance.api.SegregationRuleViewSet": (),
     "governance.api.ResponsibleViewSet": (),
     "governance.api.OrganizationUnitViewSet": (),
+    "governance.api.JobPositionViewSet": (),
+    "governance.api.PositionViewSet": (),
     "governance.api.ReferenceValueViewSet": (),
     "governance.api.TopologyNodeViewSet": ("topology",),
     "governance.api.TopologyEdgeViewSet": ("topology",),

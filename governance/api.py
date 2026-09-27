@@ -22,7 +22,9 @@ from core.models import (
     BackgroundJob,
     Capability,
     CapabilityCode,
+    JobPosition,
     OrganizationUnit,
+    Position,
     RoleAssignment,
     SegregationRule,
 )
@@ -155,6 +157,7 @@ from governance.serializers import (
     InstitutionalObjectiveVersionSerializer,
     InstitutionalThemeSerializer,
     ITProcessSerializer,
+    JobPositionSerializer,
     OrganizationUnitSerializer,
     PerformanceIndicatorSerializer,
     PlanningActionSerializer,
@@ -190,6 +193,7 @@ from governance.serializers import (
     PlanningStrategicThemeSerializer,
     PlanningSWOTItemSerializer,
     PlanningTeamMemberSerializer,
+    PositionSerializer,
     PublicationSerializer,
     ReferenceValueSerializer,
     ResponsibleSerializer,
@@ -3585,6 +3589,79 @@ class OrganizationUnitViewSet(viewsets.ModelViewSet):
         raise PermissionDenied(gettext("Disable the unit to preserve the history."))
 
 
+class PositionPermission(permissions.BasePermission):
+    """A seat grants access: changing it needs the unit and the assignment capability."""
+
+    def has_permission(self, request, view):
+        action = _crud_action(request)
+        return has_action_capability(
+            request.user, CapabilityCode.SETTINGS_UNITS_MANAGE, action, unit_id=""
+        ) and (
+            action == "read"
+            or has_action_capability(
+                request.user, CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, action, unit_id=""
+            )
+        )
+
+
+class JobPositionViewSet(viewsets.ModelViewSet):
+    queryset = JobPosition.objects.all()
+    serializer_class = JobPositionSerializer
+    permission_classes = [UnitSettingsPermission]
+
+    def perform_destroy(self, instance):
+        raise PermissionDenied(gettext("Disable the career position or function to preserve the history."))
+
+
+class PositionViewSet(viewsets.ModelViewSet):
+    queryset = Position.objects.select_related(
+        "unit", "career_position", "function", "occupant"
+    ).prefetch_related("default_roles")
+    serializer_class = PositionSerializer
+    permission_classes = [PositionPermission]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        unit = self.request.query_params.get("unit")
+        return queryset.filter(unit_id=unit) if unit else queryset
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        item = serializer.save()
+        AuditEvent.append(
+            action="settings.position.created",
+            object_type="Position",
+            object_id=str(item.pk),
+            actor=self.request.user,
+        )
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        item = serializer.save()
+        AuditEvent.append(
+            action="settings.position.updated",
+            object_type="Position",
+            object_id=str(item.pk),
+            actor=self.request.user,
+        )
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        from core.positions import delete_position
+
+        object_id = str(instance.pk)
+        try:
+            delete_position(instance)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        AuditEvent.append(
+            action="settings.position.removed",
+            object_type="Position",
+            object_id=object_id,
+            actor=self.request.user,
+        )
+
+
 class ResponsibleViewSet(viewsets.ModelViewSet):
     queryset = get_user_model().objects.all().order_by("first_name", "last_name", "username")
     serializer_class = ResponsibleSerializer
@@ -3669,6 +3746,8 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         if serializer.instance.source == AssignmentSource.LDAP:
             raise PermissionDenied(gettext("LDAP assignments should be changed in the directory."))
+        if serializer.instance.source == AssignmentSource.POSITION:
+            raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
         try:
             item = serializer.save(source=AssignmentSource.LOCAL)
         except DjangoValidationError as exc:
@@ -3691,6 +3770,8 @@ class RoleAssignmentViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if instance.source == AssignmentSource.LDAP:
             raise PermissionDenied(gettext("LDAP assignments should be changed in the directory."))
+        if instance.source == AssignmentSource.POSITION:
+            raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
         object_id = str(instance.pk)
         instance.delete()
         AuditEvent.append(

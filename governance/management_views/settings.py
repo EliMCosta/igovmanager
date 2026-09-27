@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     Count,
+    Prefetch,
     Q,
 )
 from django.http import HttpRequest, HttpResponse
@@ -22,8 +23,11 @@ from core.models import (
     AssignmentSource,
     AuditEvent,
     CapabilityCode,
+    JobPosition,
+    JobPositionKind,
     ModuleConfiguration,
     OrganizationUnit,
+    Position,
     RoleAssignment,
     SegregationRule,
     UserIdentitySource,
@@ -34,9 +38,12 @@ from core.permissions import (
     has_action_capability,
     is_access_administrator,
 )
+from core.positions import delete_position, save_position
 from governance.forms import (
     AccessRoleForm,
+    JobPositionForm,
     OrganizationUnitForm,
+    PositionForm,
     ReferenceValueForm,
     ResponsibleForm,
     RoleAssignmentForm,
@@ -159,7 +166,14 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
 def unit_list(request: HttpRequest) -> HttpResponse:
-    units = OrganizationUnit.objects.select_related("parent")
+    units = (
+        OrganizationUnit.objects.select_related("parent")
+        .prefetch_related(Prefetch("positions", queryset=Position.objects.select_related("occupant")))
+        .annotate(
+            position_total=Count("positions", distinct=True),
+            position_filled=Count("positions", filter=Q(positions__occupant__isnull=False), distinct=True),
+        )
+    )
     query = request.GET.get("q", "").strip()
     active = request.GET.get("active", "").strip()
     if active not in {"", "yes", "no"}:
@@ -242,11 +256,246 @@ def unit_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def job_position_list(request: HttpRequest) -> HttpResponse:
+    items = JobPosition.objects.annotate(
+        seat_total=Count("career_seats", distinct=True) + Count("function_seats", distinct=True)
+    )
+    query = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "").strip()
+    active = request.GET.get("active", "").strip()
+    if kind not in JobPositionKind.values:
+        kind = ""
+    if active not in {"", "yes", "no"}:
+        active = ""
+    if query:
+        items = items.filter(Q(code__icontains=query) | Q(name__icontains=query))
+    if kind:
+        items = items.filter(kind=kind)
+    if active:
+        items = items.filter(active=active == "yes")
+    page = _page(request, items)
+    filters = list_filter_context(
+        clear_url=reverse("management:job-position-list"),
+        total=page.paginator.count,
+        filter_id="job-position-filters",
+        controls=[
+            search_filter("q", gettext("Search"), query, placeholder=gettext("Code or name")),
+            choice_filter(
+                "kind", gettext("Kind"), kind, JobPositionKind.choices, empty_label=gettext("All kinds")
+            ),
+            choice_filter(
+                "active",
+                gettext("Status"),
+                active,
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
+                empty_label=gettext("All situations"),
+            ),
+        ],
+        active_labels=[
+            gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            JobPositionKind(kind).label if kind else None,
+            {"yes": gettext("Active"), "no": gettext("Inactive")}.get(active),
+        ],
+    )
+    return render(request, "management/job_position_list.html", {"items": page, "page": page, **filters})
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def job_position_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    _require_config_action(request, CapabilityCode.SETTINGS_UNITS_MANAGE, action)
+    item = get_object_or_404(JobPosition, pk=pk) if pk else None
+    form = JobPositionForm(request.POST or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+            AuditEvent.append(
+                action="settings.job-position.saved",
+                object_type="JobPosition",
+                object_id=str(form.instance.pk),
+                actor=request.user,
+                after={
+                    "kind": form.instance.kind,
+                    "code": form.instance.code,
+                    "active": form.instance.active,
+                },
+            )
+        messages.success(request, gettext("Career position or function saved."))
+        return redirect("management:job-position-list")
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext_lazy("Career position or function"),
+            "cancel_url": reverse("management:job-position-list"),
+        },
+    )
+
+
+def _can_manage_positions(user, action: str) -> bool:
+    # A seat grants access, so managing it needs both the unit and the assignment capability.
+    return has_action_capability(
+        user, CapabilityCode.SETTINGS_UNITS_MANAGE, action, unit_id=""
+    ) and has_action_capability(user, CapabilityCode.SETTINGS_ACCESS_ASSIGNMENTS_MANAGE, action, unit_id="")
+
+
+def _require_position_action(request, action: str) -> None:
+    if not _can_manage_positions(request.user, action):
+        raise PermissionDenied
+
+
+def _position_audit(position: Position) -> dict:
+    return {
+        "unit": str(position.unit_id),
+        "career_position": str(position.career_position_id),
+        "function": str(position.function_id) if position.function_id else None,
+        "leadership": position.leadership,
+        "occupant": position.occupant_id,
+        "default_roles": sorted(position.default_roles.values_list("code", flat=True)),
+        "active": position.active,
+    }
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def unit_positions(request: HttpRequest, pk) -> HttpResponse:
+    unit = get_object_or_404(OrganizationUnit, pk=pk)
+    positions = (
+        unit.positions.select_related("career_position", "function", "occupant")
+        .prefetch_related("default_roles")
+        .order_by("leadership", "career_position__code", "function__code", "created_at")
+    )
+    # Staffing table: seats per career position and function, filled and vacant.
+    staffing = (
+        unit.positions.filter(active=True)
+        .values("career_position__code", "career_position__name", "function__code", "function__name")
+        .annotate(total=Count("pk"), filled=Count("occupant"))
+        .order_by("career_position__code", "function__code")
+    )
+    for row in staffing:
+        row["vacant"] = row["total"] - row["filled"]
+    return render(
+        request,
+        "management/unit_positions.html",
+        {
+            "unit": unit,
+            "positions": positions,
+            "staffing": staffing,
+            "can_create": _can_manage_positions(request.user, "create"),
+            "can_update": _can_manage_positions(request.user, "update"),
+            "can_delete": _can_manage_positions(request.user, "delete"),
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE)
+def position_edit(request: HttpRequest, unit_pk, pk=None) -> HttpResponse:
+    action = "update" if pk else "create"
+    _require_position_action(request, action)
+    unit = get_object_or_404(OrganizationUnit, pk=unit_pk)
+    position = get_object_or_404(Position, pk=pk, unit=unit) if pk else None
+    form = PositionForm(request.POST or None, instance=position, unit=unit)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                item = form.save(commit=False)
+                roles = list(form.cleaned_data["default_roles"])
+                seats = [item]
+                for _index in range(form.cleaned_data.get("quantity", 1) - 1):
+                    seats.append(
+                        Position(
+                            unit=unit,
+                            career_position=item.career_position,
+                            function=item.function,
+                            active=item.active,
+                        )
+                    )
+                for seat in seats:
+                    save_position(seat, roles)
+                    AuditEvent.append(
+                        action="settings.position.saved",
+                        object_type="Position",
+                        object_id=str(seat.pk),
+                        actor=request.user,
+                        after=_position_audit(seat),
+                    )
+        except ValidationError as exc:
+            if hasattr(exc, "error_dict"):
+                for field, errors in exc.message_dict.items():
+                    form.add_error(field if field in form.fields else None, errors)
+            else:
+                form.add_error(None, " ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Position saved."))
+            return redirect("management:unit-positions", pk=unit.pk)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext("Position · {value0}").format(value0=unit.code),
+            "cancel_url": reverse("management:unit-positions", args=[unit.pk]),
+        },
+    )
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE, action="update")
+@require_POST
+def position_vacate(request: HttpRequest, unit_pk, pk) -> HttpResponse:
+    _require_position_action(request, "update")
+    position = get_object_or_404(Position, pk=pk, unit_id=unit_pk)
+    try:
+        with transaction.atomic():
+            position.occupant = None
+            save_position(position)
+            AuditEvent.append(
+                action="settings.position.vacated",
+                object_type="Position",
+                object_id=str(position.pk),
+                actor=request.user,
+                after=_position_audit(position),
+            )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, gettext("Position vacated."))
+    return redirect("management:unit-positions", pk=unit_pk)
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_UNITS_MANAGE, action="delete")
+@require_POST
+def position_delete(request: HttpRequest, unit_pk, pk) -> HttpResponse:
+    _require_position_action(request, "delete")
+    position = get_object_or_404(Position, pk=pk, unit_id=unit_pk)
+    before = _position_audit(position)
+    try:
+        with transaction.atomic():
+            delete_position(position)
+            AuditEvent.append(
+                action="settings.position.removed",
+                object_type="Position",
+                object_id=str(pk),
+                actor=request.user,
+                before=before,
+            )
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+    else:
+        messages.success(request, gettext("Position removed."))
+    return redirect("management:unit-positions", pk=unit_pk)
+
+
 @global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def user_list(request: HttpRequest) -> HttpResponse:
     queryset = (
         get_user_model()
-        .objects.select_related("identity_metadata")
+        .objects.select_related(
+            "identity_metadata",
+            "position__unit",
+            "position__career_position",
+            "position__function",
+        )
         .prefetch_related("role_assignments__role", "role_assignments__unit")
         .order_by("first_name", "last_name", "username")
     )
@@ -255,6 +504,7 @@ def user_list(request: HttpRequest) -> HttpResponse:
     source = request.GET.get("source", "").strip()
     role = request.GET.get("role", "").strip()
     unit = request.GET.get("unit", "").strip()
+    home_unit = request.GET.get("home_unit", "").strip()
     if query:
         queryset = queryset.filter(
             Q(username__icontains=query)
@@ -272,6 +522,10 @@ def user_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(role_assignments__unit__isnull=True)
     elif unit:
         queryset = queryset.filter(role_assignments__unit_id=unit)
+    if home_unit == "none":
+        queryset = queryset.filter(position__isnull=True)
+    elif home_unit:
+        queryset = queryset.filter(position__unit_id=home_unit)
     return render(
         request,
         "management/user_list.html",
@@ -282,6 +536,7 @@ def user_list(request: HttpRequest) -> HttpResponse:
             "source_filter": source,
             "role_filter": role,
             "unit_filter": unit,
+            "home_unit_filter": home_unit,
             "roles": AccessRole.objects.all(),
             "units": OrganizationUnit.objects.all(),
             "identity_sources": UserIdentitySource.choices,
@@ -291,7 +546,15 @@ def user_list(request: HttpRequest) -> HttpResponse:
 
 @global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def user_detail(request: HttpRequest, pk) -> HttpResponse:
-    user = get_object_or_404(get_user_model().objects.select_related("identity_metadata"), pk=pk)
+    user = get_object_or_404(
+        get_user_model().objects.select_related(
+            "identity_metadata",
+            "position__unit",
+            "position__career_position",
+            "position__function",
+        ),
+        pk=pk,
+    )
     assignments = user.role_assignments.select_related("role", "unit")
     return render(
         request,
@@ -366,6 +629,14 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     error,
                     f"{reverse('management:task-list')}?tab=managed&assignee={form.instance.pk}",
                     gettext("View this user's open tasks"),
+                )
+            elif getattr(exc, "code", None) == "occupied_position":
+                position = form.instance.position
+                error = format_html(
+                    '{} <a href="{}">{}</a>',
+                    error,
+                    reverse("management:position-edit", args=[position.unit_id, position.pk]),
+                    gettext("Open the position"),
                 )
             form.add_error(None, error)
         else:
@@ -758,6 +1029,8 @@ def role_assignment_edit(request: HttpRequest, pk=None) -> HttpResponse:
     assignment = get_object_or_404(RoleAssignment, pk=pk) if pk else None
     if assignment and assignment.source == AssignmentSource.LDAP:
         raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
+    if assignment and assignment.source == AssignmentSource.POSITION:
+        raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
     form = RoleAssignmentForm(request.POST or None, instance=assignment)
     if request.method == "POST" and form.is_valid():
         _require_config_action(
@@ -812,6 +1085,8 @@ def role_assignment_delete(request: HttpRequest, pk) -> HttpResponse:
     assignment = get_object_or_404(RoleAssignment, pk=pk)
     if assignment.source == AssignmentSource.LDAP:
         raise PermissionDenied(gettext("roles synchronized by LDAP should be changed in the directory."))
+    if assignment.source == AssignmentSource.POSITION:
+        raise PermissionDenied(gettext("Roles granted by a position should be changed on the position."))
     user_id = assignment.user_id
     before = {
         "user": user_id,

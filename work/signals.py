@@ -10,7 +10,7 @@ from django.db.models.signals import post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
-from core.models import AccessRole, OrganizationUnit, RoleAssignment
+from core.models import AccessRole, OrganizationUnit, Position, RoleAssignment
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
@@ -264,6 +264,8 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
         raise ValidationError(gettext("The unit performs open tasks and cannot be disabled."))
     if TaskPoolPolicy.objects.filter(unit=instance).exists():
         raise ValidationError(gettext("The unit has task pool policies and cannot be disabled."))
+    if instance.positions.filter(occupant__isnull=False).exists():
+        raise ValidationError(gettext("The unit has occupied positions and cannot be disabled."))
 
 
 @receiver(pre_save, sender=get_user_model())
@@ -276,6 +278,10 @@ def protect_user_deactivation(sender, instance, raw=False, **kwargs):
         raise ValidationError(gettext("Transfer the management of open projects before deactivating."))
     if _open_tasks().filter(assignee=instance).exists():
         raise ValidationError(gettext("Reassign open tasks before disabling the user."), code="open_tasks")
+    if Position.objects.filter(occupant=instance).exists():
+        raise ValidationError(
+            gettext("Vacate the user's position before disabling the user."), code="occupied_position"
+        )
     for task in _open_pool_tasks().select_related("project"):
         if instance.pk in pool_eligible_user_ids(task) and _pool_loses_last_eligible(
             task, exclude_user_id=instance.pk

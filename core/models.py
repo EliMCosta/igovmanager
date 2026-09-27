@@ -95,6 +95,23 @@ class OrganizationUnit(TimeStampedUUIDModel):
     def __str__(self) -> str:
         return f"{self.code} — {self.name}"
 
+    def _leader(self, leadership: str):
+        # Lists prefetch "positions" (with occupant) to avoid one query per unit.
+        cache = getattr(self, "_prefetched_objects_cache", {})
+        if "positions" in cache:
+            positions = [p for p in cache["positions"] if p.leadership == leadership]
+            return positions[0].occupant if positions else None
+        position = self.positions.select_related("occupant").filter(leadership=leadership).first()
+        return position.occupant if position else None
+
+    @property
+    def head(self):
+        return self._leader("HEAD")
+
+    @property
+    def deputy_head(self):
+        return self._leader("DEPUTY")
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         super().save(*args, **kwargs)
@@ -781,6 +798,7 @@ RoleIncompatibility = SegregationRule
 class AssignmentSource(models.TextChoices):
     LOCAL = "LOCAL", gettext_lazy("Local")
     LDAP = "LDAP", "LDAP"
+    POSITION = "POSITION", gettext_lazy("Staff position")
 
 
 class RoleAssignmentManager(models.Manager):
@@ -944,6 +962,9 @@ class UserIdentity(TimeStampedUUIDModel):
         blank=True,
         verbose_name=gettext_lazy("Preferred language"),
     )
+    registration = models.CharField(
+        max_length=32, blank=True, verbose_name=gettext_lazy("Registration number")
+    )
 
     class Meta:
         verbose_name = gettext_lazy("User identity")
@@ -953,11 +974,144 @@ class UserIdentity(TimeStampedUUIDModel):
                 fields=["provider", "subject"],
                 condition=~Q(subject=""),
                 name="uniq_directory_identity_subject",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["registration"],
+                condition=~Q(registration=""),
+                name="uniq_identity_registration",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.get_source_display()})"
+
+
+class JobPositionKind(models.TextChoices):
+    CAREER = "CAREER", gettext_lazy("Career position")
+    FUNCTION = "FUNCTION", gettext_lazy("Commissioned function")
+
+
+class JobPosition(TimeStampedUUIDModel):
+    kind = models.CharField(max_length=12, choices=JobPositionKind.choices, verbose_name=gettext_lazy("Kind"))
+    code = models.CharField(max_length=32, verbose_name=gettext_lazy("Code"))
+    name = models.CharField(max_length=180, verbose_name=gettext_lazy("Name"))
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Career position or function")
+        verbose_name_plural = gettext_lazy("Career positions and functions")
+        ordering = ["kind", "code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "code"],
+                name="uniq_job_position_kind_code",
+                violation_error_message=gettext_lazy(
+                    "A career position or function with this code already exists."
+                ),
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.name}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def clean(self) -> None:
+        self.code = self.code.strip().upper()
+
+
+class PositionLeadership(models.TextChoices):
+    NONE = "NONE", gettext_lazy("None")
+    HEAD = "HEAD", gettext_lazy("Unit head")
+    DEPUTY = "DEPUTY", gettext_lazy("Deputy head")
+
+
+class Position(TimeStampedUUIDModel):
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        related_name="positions",
+        verbose_name=gettext_lazy("Unit"),
+    )
+    career_position = models.ForeignKey(
+        JobPosition,
+        on_delete=models.PROTECT,
+        related_name="career_seats",
+        limit_choices_to={"kind": JobPositionKind.CAREER},
+        verbose_name=gettext_lazy("Career position"),
+    )
+    function = models.ForeignKey(
+        JobPosition,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="function_seats",
+        limit_choices_to={"kind": JobPositionKind.FUNCTION},
+        verbose_name=gettext_lazy("Commissioned function"),
+    )
+    leadership = models.CharField(
+        max_length=8,
+        choices=PositionLeadership.choices,
+        default=PositionLeadership.NONE,
+        verbose_name=gettext_lazy("Leadership"),
+    )
+    occupant = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="position",
+        verbose_name=gettext_lazy("Occupant"),
+    )
+    default_roles = models.ManyToManyField(
+        AccessRole,
+        blank=True,
+        related_name="positions",
+        verbose_name=gettext_lazy("Default roles"),
+        help_text=gettext_lazy("Granted to the occupant in the position's unit."),
+    )
+    active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Staff position")
+        verbose_name_plural = gettext_lazy("Positions")
+        ordering = ["unit__code", "leadership", "career_position__code", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit"],
+                condition=Q(leadership="HEAD"),
+                name="uniq_position_unit_head",
+                violation_error_message=gettext_lazy("The unit already has a head position."),
+            ),
+            models.UniqueConstraint(
+                fields=["unit"],
+                condition=Q(leadership="DEPUTY"),
+                name="uniq_position_unit_deputy",
+                violation_error_message=gettext_lazy("The unit already has a deputy head position."),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        label = str(self.career_position.name)
+        if self.function_id:
+            label = f"{label} / {self.function.name}"
+        return f"{self.unit.code} — {label}"
+
+    def clean(self) -> None:
+        errors: dict[str, str] = {}
+        if self.career_position_id and self.career_position.kind != JobPositionKind.CAREER:
+            errors["career_position"] = gettext("Select a career position.")
+        if self.function_id and self.function.kind != JobPositionKind.FUNCTION:
+            errors["function"] = gettext("Select a commissioned function.")
+        if self.occupant_id:
+            if not self.active:
+                errors["occupant"] = gettext("An inactive position cannot have an occupant.")
+            elif not self.occupant.is_active:
+                errors["occupant"] = gettext("The occupant must be an active user.")
+        if errors:
+            raise ValidationError(errors)
 
 
 class TotpCredential(TimeStampedUUIDModel):
