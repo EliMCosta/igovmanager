@@ -216,6 +216,7 @@ def test_contextual_lists_keep_search_and_navigation(client, user_factory, route
     assert 'aria-current="page"' in body
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("route_name", "kwargs"),
     [
@@ -232,6 +233,7 @@ def test_public_navigation_marks_list_and_detail_as_current(route_name, kwargs):
     ) in body
 
 
+@pytest.mark.django_db
 def test_public_home_marks_the_brand_as_current():
     body = render_to_string("base.html", {"request": _request_for("public:home")})
 
@@ -239,6 +241,7 @@ def test_public_home_marks_the_brand_as_current():
     assert 'class="public-brand flex items-center gap-2 active" aria-current="page"' in body
 
 
+@pytest.mark.django_db
 def test_shared_layouts_declare_the_favicon():
     favicon = '<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">'
 
@@ -655,7 +658,9 @@ def test_export_tabs_follow_compliance_access(client, user_factory, role, can_ac
     client.force_login(user)
     response = client.get(reverse("management:export-list"))
     assert response.status_code == 200
-    assert "<h1>Exportações e relatórios</h1>" in response.content.decode()
+    assert (
+        '<h1 id="management-export-list-heading">Exportações e relatórios</h1>' in response.content.decode()
+    )
     navigation = response.context["management_navigation"]["local_navigation"]
     assert [link["label"] for link in navigation["primary"]] == (
         ["Contratos", "Conformidade"] if can_access else []
@@ -666,7 +671,10 @@ def test_export_tabs_follow_compliance_access(client, user_factory, role, can_ac
     compliance = client.get(reverse("compliance:report-list"))
     assert compliance.status_code == (200 if can_access else 403)
     if can_access:
-        assert "<h1>Exportações e relatórios</h1>" in compliance.content.decode()
+        assert (
+            '<h1 id="compliance-report-list-heading">Exportações e relatórios</h1>'
+            in compliance.content.decode()
+        )
 
 
 def test_local_navigation_has_one_current_item_per_visible_navigation_row():

@@ -537,7 +537,14 @@ def snapshot_status(value, resource_type):
 
 @register.simple_tag
 def public_pages():
+    from django.db import DatabaseError
+
     from governance.models import PublicationResource
     from governance.services.publication import published_snapshots
 
-    return list(published_snapshots(PublicationResource.PAGE))
+    try:
+        return list(published_snapshots(PublicationResource.PAGE))
+    except DatabaseError:
+        # Error pages (403/404/500) and the login screen extend base.html too;
+        # the footer pages menu must not break the page it is rendered on.
+        return []
