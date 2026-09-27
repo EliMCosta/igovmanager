@@ -13,7 +13,7 @@ from compliance.models import (
     ConformityResult,
     ControlTest,
 )
-from compliance.services.workflow import add_assessment_test, submit_assessment
+from compliance.services.workflow import add_assessment_test, submit_assessment, withdraw_assessment
 from core.models import Role
 from tests.support import compliance as compliance_cases
 from tests.support.client import institutional_url, without_analysis, without_analysis_html
@@ -545,3 +545,62 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     assert run.test_id == test.pk
     assert run.test_snapshot["procedure"] == test.procedure
     assert run.result == ""
+
+
+def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewer(assessment_setup):
+    from django.utils.translation import gettext
+
+    assessment, manager, reviewer = assessment_setup
+    run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+    run.result = "PASS"
+    run.save()
+    submit_assessment(assessment, manager)
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+
+    with pytest.raises(ValidationError) as exc_info:
+        withdraw_assessment(assessment, reviewer, reason="Não sou o executor")
+    assert gettext("Only the designated executor may withdraw the evaluation.") in exc_info.value.messages
+
+    with pytest.raises(ValidationError) as exc_info:
+        withdraw_assessment(assessment, manager, reason="   ")
+    assert gettext("Inform the reason for the withdrawal.") in exc_info.value.messages
+
+    withdraw_assessment(assessment, manager, reason="Preciso revisar uma evidência")
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.RETURNED
+    assert assessment.review_notes == "Preciso revisar uma evidência"
+    assert reviewer.notifications.filter(dedup_key__startswith="compliance-withdrawn").exists()
+
+    with pytest.raises(ValidationError) as exc_info:
+        withdraw_assessment(assessment, manager, reason="Já não está mais submetida")
+    assert gettext("Only submitted evaluations can be withdrawn.") in exc_info.value.messages
+
+
+def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, assessment_setup):
+    assessment, manager, reviewer = assessment_setup
+    run = add_assessment_test(assessment, manager, create_test(assessment).pk)
+    run.result = "PASS"
+    run.save()
+    submit_assessment(assessment, manager)
+    url = reverse("compliance:assessment-withdraw", args=[assessment.pk])
+    detail_url = reverse("compliance:assessment-detail", args=[assessment.pk])
+
+    client.force_login(reviewer)
+    response = client.post(url, {"reason": "Tentativa indevida"})
+    assert response.status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+
+    client.force_login(manager)
+    response = client.post(url, {"reason": ""})
+    assert response.status_code == 302
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.SUBMITTED
+
+    response = client.post(url, {"reason": "Preciso ajustar a evidência anexada"})
+    assert response.status_code == 302
+    assert without_analysis(response.url) == detail_url
+    assessment.refresh_from_db()
+    assert assessment.state == AssessmentState.RETURNED
+    assert assessment.review_notes == "Preciso ajustar a evidência anexada"

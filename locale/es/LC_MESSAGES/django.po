@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 19:52-0300\n"
+"POT-Creation-Date: 2026-09-27 20:03-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -2858,6 +2858,19 @@ msgstr "No se permite al usuario revisar las evaluaciones en este ámbito."
 msgid "Returned assessment: {value0}"
 msgstr "Evaluación devuelta: {value0}"
 
+msgid "Only the designated executor may withdraw the evaluation."
+msgstr "Solo el ejecutor designado puede retirar la evaluación."
+
+msgid "Only submitted evaluations can be withdrawn."
+msgstr "Solo las evaluaciones presentadas pueden ser retiradas."
+
+msgid "Inform the reason for the withdrawal."
+msgstr "Informe la razón de la retirada."
+
+#, python-brace-format
+msgid "Evaluation withdrawn: {value0}"
+msgstr "Evaluación retirada: {value0}"
+
 msgid "Only submitted evaluation can be approved."
 msgstr "Sólo se puede aprobar la evaluación presentada."
 
@@ -2936,6 +2949,14 @@ msgstr "Excired exception: {value0}"
 
 msgid "Control's back to demanding an evaluation."
 msgstr "El control ha vuelto a exigir una evaluación."
+
+#, python-brace-format
+msgid "Exception expiring soon: {value0}"
+msgstr "Excepción por expirar pronto: {value0}"
+
+#, python-brace-format
+msgid "The exception is valid until {value0}."
+msgstr "La excepción es válida hasta {value0}."
 
 msgid "Delayed diligence"
 msgstr "Diligencia tardía"
@@ -3364,6 +3385,9 @@ msgstr "Revisión registrada."
 
 msgid "No more evaluations awaiting your review."
 msgstr "No hay más evaluaciones pendientes de su revisión."
+
+msgid "Evaluation withdrawn back to draft for adjustments."
+msgstr "Evaluación retirada de vuelta a borrador para ajustes."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidencia grabada con hash SHA-256."
@@ -19983,6 +20007,21 @@ msgstr ""
 
 msgid "Submit evaluation"
 msgstr "Presentación de la evaluación"
+
+msgid "Withdraw from review"
+msgstr "Retirar de la revisión"
+
+msgid ""
+"Pull this evaluation back to make adjustments instead of waiting for the "
+"reviewer."
+msgstr ""
+"Retire esta evaluación para hacer ajustes en lugar de esperar al revisor."
+
+msgid "Reason for withdrawal"
+msgstr "Motivo de la retirada"
+
+msgid "Confirm withdrawing this evaluation from review?"
+msgstr "¿Confirma la retirada de esta evaluación de la revisión?"
 
 msgid "2nd Line Compliance Review"
 msgstr "Revisión de cumplimiento de segunda línea"

@@ -172,6 +172,7 @@ from compliance.services.workflow import (
     revoke_exception,
     start_campaign,
     submit_assessment,
+    withdraw_assessment,
 )
 from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
@@ -1804,6 +1805,8 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None) -> HttpResp
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and assessment.executor_id != request.user.pk
             and assessment.reviewer_id in {None, request.user.pk},
+            "can_withdraw": assessment.executor_id == request.user.pk
+            and assessment.state == AssessmentState.SUBMITTED,
             "evidence_form": EvidenceForm(assessment=assessment),
             "review_form": review_form
             or AssessmentReviewForm(
@@ -2004,6 +2007,19 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                 return redirect(f"{reverse('compliance:assessment-list')}?focus=review")
             return redirect("compliance:assessment-detail", pk=assessment.pk)
     return assessment_detail(request, pk, review_form=form)
+
+
+@login_required
+@require_POST
+def assessment_withdraw(request: HttpRequest, pk) -> HttpResponse:
+    assessment = _assessment_for_user(request, pk)
+    try:
+        withdraw_assessment(assessment, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Evaluation withdrawn back to draft for adjustments."))
+    return redirect("compliance:assessment-detail", pk=assessment.pk)
 
 
 @login_required

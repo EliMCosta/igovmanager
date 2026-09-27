@@ -1629,7 +1629,7 @@ _route(
 _routes(
     "compliance",
     "compliance-assessments",
-    ("assessment-add-test", "assessment-submit", "assessment-review"),
+    ("assessment-add-test", "assessment-submit", "assessment-review", "assessment-withdraw"),
 )
 _route("compliance", "evidence-list", "compliance-evidence")
 _routes(

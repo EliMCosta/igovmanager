@@ -1535,6 +1535,50 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     assert unit_manager.notifications.filter(dedup_key__startswith="compliance-exception-expired").exists()
 
 
+@pytest.mark.django_db
+def test_schedule_compliance_work_sends_pre_expiry_exception_reminders(catalog_factory, user_factory, unit):
+    # Exceptions only apply to inherited (unit-adopted) controls, so reuse the
+    # institutional-parent + unit-child setup already used for exception tests.
+    item, owner = _institutional_and_child_exception_setup(catalog_factory, user_factory, unit)
+    requester = user_factory(role=Role.COMPLIANCE_MANAGER)
+    decider = user_factory(role=Role.GOVERNANCE_MANAGER)
+    exception = ControlException(
+        program_control=item,
+        justification="Aguardando substituição do fornecedor",
+        compensating_controls="Monitoramento manual",
+        valid_until=timezone.localdate() + timedelta(days=3),
+        requested_by=requester,
+        status=ExceptionStatus.APPROVED,
+        decided_by=decider,
+        decided_at=timezone.now(),
+    )
+    exception.full_clean()
+    exception.save()
+
+    schedule_compliance_work()
+    assert owner.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 1
+    assert requester.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 1
+
+    # Same day, same valid_until: re-running must not duplicate the reminder.
+    schedule_compliance_work()
+    assert owner.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 1
+
+    # Two days later valid_until is 1 day out -- still in {7,3,1,0}, so a second,
+    # distinct reminder fires (dedup key includes valid_until).
+    ControlException.objects.filter(pk=exception.pk).update(
+        valid_until=timezone.localdate() + timedelta(days=1)
+    )
+    schedule_compliance_work()
+    assert owner.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 2
+
+    # 2 days out is not in {7,3,1,0}: no further reminder.
+    ControlException.objects.filter(pk=exception.pk).update(
+        valid_until=timezone.localdate() + timedelta(days=2)
+    )
+    schedule_compliance_work()
+    assert owner.notifications.filter(dedup_key__startswith="compliance-exception-expiring").count() == 2
+
+
 def _institutional_and_child_exception_setup(catalog_factory, user_factory, unit):
     release, control, _ = catalog_factory()
     global_manager = user_factory(role=Role.GOVERNANCE_MANAGER)

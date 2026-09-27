@@ -508,6 +508,41 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str) -> Contr
 
 
 @transaction.atomic
+def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) -> ControlAssessment:
+    """Let the executor pull a SUBMITTED evaluation back for adjustments,
+    without waiting on a reviewer. Mirrors withdraw_plan_revision: only the
+    submitter, only from the pending-review state, reason required."""
+    assessment = (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    if assessment.executor_id != actor.pk:
+        raise ValidationError(gettext("Only the designated executor may withdraw the evaluation."))
+    if assessment.state != AssessmentState.SUBMITTED:
+        raise ValidationError(gettext("Only submitted evaluations can be withdrawn."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the withdrawal."))
+    assessment.state = AssessmentState.RETURNED
+    assessment.review_notes = reason
+    assessment.save(update_fields=["state", "review_notes", "updated_at"])
+    if assessment.reviewer_id:
+        notify(
+            assessment.reviewer,
+            key=f"compliance-withdrawn:{assessment.pk}:{assessment.updated_at.isoformat()}",
+            title=format_lazy(
+                gettext_lazy("Evaluation withdrawn: {value0}"),
+                value0=f"{assessment.program_control.control.code}",
+            ),
+            message=reason,
+            link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
+        )
+    record_transition(assessment, actor, "ASSESSMENT_WITHDRAW", metadata={"reason": reason})
+    return assessment
+
+
+@transaction.atomic
 def approve_assessment(
     assessment: ControlAssessment,
     actor,
@@ -853,6 +888,33 @@ def schedule_compliance_work() -> dict:
             link=assessment_list_url,
             severity=NotificationSeverity.WARNING,
         )
+    for exception in (
+        ControlException.objects.select_related(
+            "requested_by", "program_control__control", "program_control__owner"
+        )
+        .filter(status=ExceptionStatus.APPROVED, valid_until__gte=today)
+        .exclude(program_control__baseline__program__status=ProgramStatus.ARCHIVED)
+    ):
+        days = (exception.valid_until - today).days
+        if days not in {7, 3, 1, 0}:
+            continue
+        recipients = {exception.requested_by}
+        if exception.program_control.owner_id:
+            recipients.add(exception.program_control.owner)
+        for recipient in recipients:
+            notify(
+                recipient,
+                key=f"compliance-exception-expiring:{exception.pk}:{exception.valid_until}:{recipient.pk}",
+                title=format_lazy(
+                    gettext_lazy("Exception expiring soon: {value0}"),
+                    value0=f"{exception.program_control.control.code}",
+                ),
+                message=gettext("The exception is valid until {value0}.").format(
+                    value0=localized_date(exception.valid_until)
+                ),
+                link=assessment_list_url,
+                severity=NotificationSeverity.WARNING,
+            )
     open_diligence_statuses = {
         ExternalAuditDiligenceStatus.RECEIVED,
         ExternalAuditDiligenceStatus.IN_PROGRESS,
