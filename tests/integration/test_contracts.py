@@ -179,6 +179,50 @@ def test_alerts_reach_substitute_inspector(contract, user_factory):
 
 
 @pytest.mark.django_db
+def test_assignment_form_derives_name_from_user_and_warns_when_no_user(client, contract, user_factory):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=contract.unit)
+    person = user_factory(role=None)
+    person.first_name, person.last_name = "Maria", "Souza"
+    person.save()
+    client.force_login(inspector)
+    create_url = reverse("management:assignment-create", args=[contract.pk])
+
+    # A selected user derives the name automatically; the name field is not required.
+    response = client.post(create_url, {"role": "MANAGER", "name": "", "user": person.pk, "active": "on"})
+    assert response.status_code == 302
+    managed = ContractAssignment.objects.get(role="MANAGER")
+    assert managed.name == "Maria Souza"
+
+    # Without a user, the name is required for the external person responsible.
+    response = client.post(
+        create_url,
+        {"role": "INSPECTOR", "name": "", "active": "on", "starts_on": "2026-02-01", "ends_on": "2026-01-01"},
+    )
+    assert response.status_code == 200
+    assert "name" in response.context["form"].errors
+    assert "ends_on" in response.context["form"].errors
+
+    response = client.post(
+        create_url,
+        {
+            "role": "INSPECTOR",
+            "name": "Fiscal externo",
+            "active": "on",
+            "act_reference": "Portaria 12/2026",
+            "starts_on": "2026-01-01",
+            "ends_on": "2026-12-31",
+        },
+    )
+    assert response.status_code == 302
+    external = ContractAssignment.objects.get(role="INSPECTOR")
+    assert external.name == "Fiscal externo"
+    assert external.act_reference == "Portaria 12/2026"
+
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk]))
+    assert "ui-tone-warning" in detail.content.decode()
+
+
+@pytest.mark.django_db
 def test_alerts_catch_up_after_a_missed_milestone(contract, user_factory):
     manager = user_factory(role=None)
     ContractAssignment.objects.create(

@@ -81,6 +81,7 @@ from tests.support.governance_oversight import reference as reference
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import planned_objective as planned_objective
 from tests.support.planning_workspace import planning_case as planning_case
+from tests.support.portfolio import product as product
 
 
 @pytest.mark.django_db
@@ -1093,6 +1094,59 @@ def test_continuity_exercise_and_supplier_evaluation(client, unit, user_factory)
     client.force_login(owner)
     assert client.get(reverse("management:continuity-detail", args=[plan.pk])).status_code == 200
     assert client.get(reverse("management:supplier-evaluation-list")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_continuity_exercise_completion_hides_rto_rpo_for_product_plan(client, unit, user_factory):
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    prod = product(unit, owner)
+    plan = ContinuityPlan.objects.create(
+        code="PC-PROD",
+        title="Recuperação do produto",
+        product=prod,
+        unit=unit,
+        owner=owner,
+        strategy=reference(ReferenceValueKind.CONTINUITY_STRATEGY, "RESTORE"),
+        activation_criteria="Indisponibilidade superior a 30 minutos.",
+        recovery_procedure="Restaurar e validar.",
+        communication_plan="Acionar gestores.",
+        next_review=timezone.localdate() + timedelta(days=180),
+    )
+    submit_continuity_plan(plan, owner, approver)
+    approve_continuity_plan(plan, approver)
+    plan_execution(continuity=plan)
+    exercise = ContinuityExercise.objects.create(
+        plan=plan,
+        exercise_type=reference(ReferenceValueKind.EXERCISE_TYPE, "TECHNICAL"),
+        scheduled_for=timezone.localdate(),
+        led_by=owner,
+    )
+    client.force_login(owner)
+    complete_url = reverse("management:continuity-exercise-complete", args=[exercise.pk])
+    response = client.get(complete_url)
+    assert response.status_code == 200
+    assert "achieved_rto_hours" not in response.context["form"].fields
+    assert "achieved_rpo_hours" not in response.context["form"].fields
+
+    response = client.post(
+        complete_url,
+        {
+            "outcome": "SUCCESS",
+            "occurred_on": timezone.localdate().isoformat(),
+            "findings": "",
+            "corrective_actions": "",
+        },
+    )
+    assert response.status_code == 302
+    exercise.refresh_from_db()
+    assert exercise.outcome == "SUCCESS"
+    assert exercise.achieved_rto_hours is None
+    assert exercise.achieved_rpo_hours is None
+
+    detail = client.get(reverse("management:continuity-detail", args=[plan.pk])).content.decode()
+    thead = detail.split("<thead>")[1].split("</thead>")[0]
+    assert thead.count("<th>") == 4
 
 
 @pytest.mark.django_db

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 17:50-0300\n"
+"POT-Creation-Date: 2026-09-27 18:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -8645,8 +8645,14 @@ msgid ""
 msgstr "Informe o valor financeiro definido pelo instrumento contratual."
 
 msgid ""
-"Please state the full name of the person designated to act in the contract."
-msgstr "Informe o nome completo da pessoa designada para atuar no contrato."
+"Required for a person without a system user. Filled in automatically when a "
+"user is selected."
+msgstr ""
+"Obrigatório para uma pessoa sem usuário no sistema. Preenchido "
+"automaticamente quando um usuário é selecionado."
+
+msgid "Inform the name of the person without a system user."
+msgstr "Informe o nome da pessoa sem usuário no sistema."
 
 msgid "Financial entry"
 msgstr "Lançamento financeiro"
@@ -8934,6 +8940,9 @@ msgstr "Meta operacional"
 
 msgid "Authorization policy"
 msgstr "Política de autorização"
+
+msgid "Required for emergency changes."
+msgstr "Obrigatório para mudanças emergenciais."
 
 msgid "Date of implementation"
 msgstr "Data de execução"
@@ -11038,11 +11047,23 @@ msgstr "Revisor técnico"
 msgid "Alternate reviewer"
 msgstr "Revisor substituto"
 
+msgid "Designation act"
+msgstr "Ato de designação"
+
+msgid "Starts on"
+msgstr "Início em"
+
+msgid "Ends on"
+msgstr "Término em"
+
 msgid "Contract assignment"
 msgstr "cessão de contratos"
 
 msgid "Contract assignments"
 msgstr "Tarefas contratuais"
+
+msgid "The end date cannot precede the start date."
+msgstr "A data final não pode anteceder a data inicial."
 
 msgid "Original contract"
 msgstr "Contrato original"
@@ -12903,6 +12924,12 @@ msgstr "A política pertence a outra unidade."
 msgid "Select a standard change and its policy."
 msgstr "Selecione uma mudança padrão e sua política."
 
+msgid "Emergency changes require a justification."
+msgstr "Mudanças emergenciais exigem justificativa."
+
+msgid "Emergency changes require a post-change review deadline."
+msgstr "Mudanças emergenciais exigem prazo para avaliação posterior à mudança."
+
 msgid "The planned end must be after the beginning."
 msgstr "O fim planejado deve ser posterior ao início."
 
@@ -12962,7 +12989,7 @@ msgstr "Informe a data de realização do exercício."
 msgid "A planned exercise can't be closed yet."
 msgstr "Um exercício planejado ainda não pode estar encerrado."
 
-msgid "RTO/PPO unfulfilled requires partial result or failed."
+msgid "RTO/RPO unfulfilled requires partial result or failed."
 msgstr "RTO/RPO descumprido exige resultado parcial ou falhou."
 
 msgid "Quality (1–5)"
@@ -18471,6 +18498,18 @@ msgstr "Projeção de capacidade acima do limiar de alerta"
 
 msgid "Restore capacity headroom and verify effectiveness."
 msgstr "Restabelecer a folga de capacidade e verificar a eficácia."
+
+#, python-brace-format
+msgid "Change policy review overdue: {value0}"
+msgstr "Revisão da política de mudança vencida: {value0}"
+
+#, python-brace-format
+msgid "Post-change review overdue: {value0}"
+msgstr "Avaliação posterior à mudança vencida: {value0}"
+
+#, python-brace-format
+msgid "Improvement action overdue: {value0}"
+msgstr "Ação de melhoria vencida: {value0}"
 
 msgid "Service governance review due"
 msgstr "Revisão de governança de serviços pendente"
@@ -24479,6 +24518,9 @@ msgstr "Responsáveis"
 msgid "No enrollment"
 msgstr "sem matrícula"
 
+msgid "Will not receive alerts"
+msgstr "Não receberá alertas"
+
 msgid "No one responsible."
 msgstr "Nenhum responsável."
 
@@ -24688,6 +24730,9 @@ msgstr "Nenhuma exportação corresponde aos filtros."
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Os campos obrigatórios são marcados com um asterisco (*)."
+
+msgid "Active indicators without an approved measurement for this month:"
+msgstr "Indicadores ativos sem medição aprovada para este mês:"
 
 msgid "Form sections"
 msgstr "Seções do formulário"

@@ -179,6 +179,49 @@ def test_emergency_requires_review_deadline(release_setup, unit):
         decide_change(change, s["reviewer"], approve=True, notes="Urgent")
 
 
+def test_emergency_change_form_requires_reason_and_deadline_at_save(client, release_setup, unit):
+    s = release_setup
+    client.force_login(s["actor"])
+    reference = ReferenceValue.objects.get_or_create(
+        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+    )[0]
+    values = dict(
+        title="Emergency fix",
+        description="Restore the failed service",
+        unit=str(unit.pk),
+        owner=s["actor"].pk,
+        requester=s["actor"].pk,
+        change_type=str(reference.pk),
+        planned_start=timezone.now().isoformat(),
+        planned_end=(timezone.now() + timedelta(minutes=30)).isoformat(),
+        likelihood=1,
+        operational_class="EMERGENCY",
+        target_nodes=[str(TopologyNode.objects.get(product=s["new"].product).pk)],
+    )
+    response = client.post(reverse("management:change-create"), values)
+    assert response.status_code == 200
+    assert "emergency_reason" in response.context["form"].errors
+    assert "review_due" in response.context["form"].errors
+    assert ChangeAssessment.objects.count() == 0
+
+
+def test_emergency_change_api_requires_reason_and_deadline(client, release_setup, unit):
+    s = release_setup
+    change = make_change(s, unit)
+    client.force_login(s["actor"])
+    response = client.patch(
+        f"/api/v1/management/changes/{change.pk}/",
+        {"operational_class": "EMERGENCY"},
+        content_type="application/json",
+    )
+    assert response.status_code == 400
+    detail = response.json()["error"]["detail"]
+    assert "emergency_reason" in detail
+    assert "review_due" in detail
+    change.refresh_from_db()
+    assert change.operational_class == "NORMAL"
+
+
 def test_external_activation_does_not_publish_on_functional_acceptance(release_setup):
     s = release_setup
     s["executor"].protocol_version = 2
@@ -311,7 +354,11 @@ def test_schedule_reviews_reminds_once_per_overdue_milestone(release_setup, unit
 
     services.schedule_reviews()
     services.schedule_reviews()
-    assert Notification.objects.filter(dedup_key=key(0)).count() == 1
+    notification = Notification.objects.get(dedup_key=key(0))
+    assert notification.link == reverse(
+        "management:service-management-detail", args=["improvements", item.pk]
+    )
+    assert item.title in notification.title
 
     monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=3))
     services.schedule_reviews()
@@ -333,6 +380,47 @@ def test_schedule_reviews_reminds_once_per_overdue_milestone(release_setup, unit
     monkeypatch.setattr(timezone, "localdate", lambda: postponed)
     services.schedule_reviews()
     assert Notification.objects.filter(dedup_key=key(0, postponed)).count() == 1
+
+
+def test_schedule_reviews_links_each_kind_to_its_own_detail_page(release_setup, unit):
+    s = release_setup
+    today = timezone.localdate()
+    policy = ChangePolicy.objects.create(
+        title="Rotina vencida",
+        unit=unit,
+        owner=s["actor"],
+        code="EXPIRED",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=40),
+        valid_until=timezone.now() + timedelta(days=40),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup verified",
+        test_plan="Health check",
+        rollback_plan="Restore snapshot",
+        review_due=today,
+        approved_by=s["reviewer"],
+        approved_at=timezone.now(),
+    )
+    change = make_change(s, unit)
+    review = ChangeReview.objects.create(
+        title="Revisão pós-mudança",
+        unit=unit,
+        owner=s["actor"],
+        change=change,
+        due_date=today,
+    )
+    services.schedule_reviews()
+    for model_name, record, kind in (
+        ("changepolicy", policy, "policies"),
+        ("changereview", review, "reviews"),
+    ):
+        notification = Notification.objects.get(
+            dedup_key__startswith=f"service-review:{model_name}:{record.pk}:overdue:"
+        )
+        assert notification.link == reverse("management:service-management-detail", args=[kind, record.pk])
+        assert record.title in notification.title
 
 
 def test_glpi_projection_retains_local_governance_and_ignores_old_events(release_setup, unit):

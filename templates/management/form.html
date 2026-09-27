@@ -16,6 +16,7 @@
   <form method="post" enctype="multipart/form-data" novalidate data-track-unsaved{% if form_kind == 'glpi' %} data-glpi-form data-version="{{ form_version }}"{% endif %}>
     {% csrf_token %}
     {% if form.schedule_preview %}{% include "management/_schedule_preview.html" with preview=form.schedule_preview %}{% endif %}
+    {% if unmeasured_indicators %}<div class="ui-alert ui-alert-warning"><strong>{% translate "Active indicators without an approved measurement for this month:" %}</strong> {% for item in unmeasured_indicators %}{{ item.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
     {% include "management/_form_errors.html" %}
     <div class="form-sections-layout">
       {% if layout.sections|length > 1 %}

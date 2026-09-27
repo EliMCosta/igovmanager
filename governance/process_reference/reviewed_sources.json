@@ -64,7 +64,7 @@
   },
   "contract-administration": {
     "governance/services/contracts.py": "0001e5040a62bf88fd3019b2c2fa5ba84bd78e46b535ff741fe3c9c55b00376d",
-    "governance/management_views/contracts.py": "544e3168403887c0c7944448412443d48ba2dd303e7bd6c49d6764427252fcf2"
+    "governance/management_views/contracts.py": "d24f5a11c4011d0df0ebef159a427d2180effca13a8a152ee03e5a05b896cffc"
   },
   "contract-review": {
     "governance/services/oversight.py#submit_contract_review": "a5b867830f90e988478d1d6f57e14869af976e31ece2439a2a4fa831bacc6e84",
@@ -287,7 +287,7 @@
   "service-practices": {
     "governance/services/service_management.py#approve_record": "afdad28f62794912cf16ea66dd2ec90623bdca560f48f096cd9eff84d437716c",
     "governance/services/service_management.py#revoke_policy": "d4b208bd0f9ca999f1976399bf1a7bfbe62a7f34f2c76089b1e7024ff076dae0",
-    "governance/services/service_management.py#schedule_reviews": "cf24492beb803375d3acfcf2ea8dc3997ce5e3cf802ee2a7a8dcf8958b60880e"
+    "governance/services/service_management.py#schedule_reviews": "1e6c47eaedb93e31be01a36368772836ecd8e984aaf144c9b5325a838a8ba661"
   },
   "supplier-evaluation": {
     "governance/services/oversight.py#submit_supplier_evaluation": "07700a7656c7035e70807c10fca6b38d5016f4e36e65421054216230b84c3caa",

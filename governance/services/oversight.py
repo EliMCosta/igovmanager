@@ -699,6 +699,59 @@ def _contract_review_totals(review):
     return measurements, deduction
 
 
+def eligible_review_measurements(contract, reference_month, *, exclude_review=None):
+    """Approved measurements of ``contract`` usable in a review for ``reference_month``.
+
+    Mirrors the month and reuse checks enforced at submission by
+    ``_contract_review_totals`` so the edit form only offers choices that will
+    pass them.
+    """
+    qs = IndicatorMeasurement.objects.filter(
+        indicator__contract=contract,
+        state=MeasurementState.APPROVED,
+        period_end__year=reference_month.year,
+        period_end__month=reference_month.month,
+    )
+    linked_elsewhere = ContractPerformanceReview.objects.filter(
+        state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED]
+    )
+    if exclude_review is not None and exclude_review.pk:
+        linked_elsewhere = linked_elsewhere.exclude(pk=exclude_review.pk)
+    return qs.exclude(contract_reviews__in=linked_elsewhere).distinct()
+
+
+def indicators_missing_review_measurement(contract, reference_month):
+    """Active indicators of ``contract`` without an eligible measurement for ``reference_month``."""
+    covered = eligible_review_measurements(contract, reference_month).values_list("indicator_id", flat=True)
+    return contract.indicators.filter(active=True).exclude(pk__in=covered)
+
+
+def review_measurement_errors(review, reference_month, measurements) -> list[str]:
+    """Form-time mirror of the month/reuse checks in ``_contract_review_totals``.
+
+    # ponytail: duplicates two conditions instead of refactoring the tracked
+    # service function (which would force a process-reference re-record);
+    # consolidate if the two drift out of sync.
+    """
+    errors = []
+    if any(
+        item.period_end.year != reference_month.year or item.period_end.month != reference_month.month
+        for item in measurements
+    ):
+        errors.append(
+            gettext("Measurements shall be terminated in the reference month of the contractual review.")
+        )
+    if (
+        ContractPerformanceReview.objects.exclude(pk=review.pk)
+        .filter(measurements__in=measurements, state__in=[MeasurementState.REVIEW, MeasurementState.APPROVED])
+        .exists()
+    ):
+        errors.append(
+            gettext("A measurement is already linked to another contractual review submitted or approved.")
+        )
+    return errors
+
+
 @transaction.atomic
 def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
     review = (

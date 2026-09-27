@@ -1074,6 +1074,9 @@ class ContractAssignment(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("User"),
     )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
+    act_reference = models.CharField(max_length=80, blank=True, verbose_name=gettext_lazy("Designation act"))
+    starts_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Starts on"))
+    ends_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Ends on"))
 
     class Meta:
         verbose_name = gettext_lazy("Contract assignment")
@@ -1082,6 +1085,10 @@ class ContractAssignment(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["contract", "role", "name"], name="uniq_contract_role_person")
         ]
+
+    def clean(self) -> None:
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValidationError({"ends_on": gettext("The end date cannot precede the start date.")})
 
 
 class InstrumentType(models.TextChoices):
@@ -7802,6 +7809,14 @@ class ChangeAssessment(TimeStampedUUIDModel):
             raise ValidationError({"policy": gettext("The policy belongs to another unit.")})
         if self.operational_class == "STANDARD" and not self.policy_id:
             raise ValidationError({"policy": gettext("Select a standard change and its policy.")})
+        if self.operational_class == "EMERGENCY":
+            errors = {}
+            if not self.emergency_reason.strip():
+                errors["emergency_reason"] = gettext("Emergency changes require a justification.")
+            if not self.review_due:
+                errors["review_due"] = gettext("Emergency changes require a post-change review deadline.")
+            if errors:
+                raise ValidationError(errors)
         _validate_reference(
             self.change_type if self.change_type_id else None, ReferenceValueKind.CHANGE_TYPE, "change_type"
         )
@@ -8213,7 +8228,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
         if self.outcome == ExerciseOutcome.SUCCESS and self.plan_id:
             if self.met_rto is False or self.met_rpo is False:
                 raise ValidationError(
-                    {"outcome": gettext("RTO/PPO unfulfilled requires partial result or failed.")}
+                    {"outcome": gettext("RTO/RPO unfulfilled requires partial result or failed.")}
                 )
 
     @property

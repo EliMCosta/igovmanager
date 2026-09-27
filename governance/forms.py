@@ -1426,12 +1426,27 @@ class ContractInstrumentForm(StyledModelForm):
 
 class ContractAssignmentForm(StyledModelForm):
     field_descriptions = {
-        "name": gettext_lazy("Please state the full name of the person designated to act in the contract.")
+        "name": gettext_lazy(
+            "Required for a person without a system user. Filled in automatically when a user is selected."
+        )
     }
 
     class Meta:
         model = ContractAssignment
         exclude = ["contract"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        user = cleaned_data.get("user")
+        if user:
+            cleaned_data["name"] = user.get_full_name() or user.username
+        elif not (cleaned_data.get("name") or "").strip():
+            self.add_error("name", gettext("Inform the name of the person without a system user."))
+        return cleaned_data
 
 
 class FinancialEntryForm(StyledModelForm):
@@ -1511,6 +1526,17 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "approved_at",
         ]
         widgets = {"summary": forms.Textarea(attrs={"rows": 6})}
+
+    def clean(self):
+        from governance.services.oversight import review_measurement_errors
+
+        cleaned_data = super().clean()
+        reference_month = cleaned_data.get("reference_month")
+        measurements = cleaned_data.get("measurements")
+        if reference_month and measurements:
+            for error in review_measurement_errors(self.instance, reference_month, measurements):
+                self.add_error("measurements", error)
+        return cleaned_data
 
 
 class ICTStrategicObjectiveVersionForm(StyledModelForm):
@@ -2452,6 +2478,10 @@ class IndicatorMeasurementForm(StyledModelForm):
 class ChangeAssessmentForm(StyledModelForm):
     layout_sections = (
         {
+            "title": gettext_lazy("Identification"),
+            "fields": ("external_reference", "title", "description", "glpi_url"),
+        },
+        {
             "title": gettext_lazy("Authorization policy"),
             "fields": (
                 "operational_class",
@@ -2461,10 +2491,6 @@ class ChangeAssessmentForm(StyledModelForm):
                 "emergency_reason",
                 "review_due",
             ),
-        },
-        {
-            "title": gettext_lazy("Identification"),
-            "fields": ("external_reference", "title", "description", "glpi_url"),
         },
         {
             "title": gettext_lazy("Scope and responsibility"),
@@ -2498,6 +2524,10 @@ class ChangeAssessmentForm(StyledModelForm):
             "implementation_notes": forms.Textarea(attrs={"rows": 3}),
             "planned_start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
             "planned_end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        }
+        help_texts = {
+            "emergency_reason": gettext_lazy("Required for emergency changes."),
+            "review_due": gettext_lazy("Required for emergency changes."),
         }
 
     def __init__(self, *args, **kwargs):
@@ -2608,6 +2638,9 @@ class ContinuityExerciseCompletionForm(StyledModelForm):
             for choice in ExerciseOutcome.choices
             if choice[0] not in {ExerciseOutcome.PLANNED, ExerciseOutcome.CANCELLED}
         ]
+        if self.instance.plan_id and self.instance.plan.product_id:
+            del self.fields["achieved_rto_hours"]
+            del self.fields["achieved_rpo_hours"]
 
 
 class SupplierEvaluationForm(StyledModelForm):

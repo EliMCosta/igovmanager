@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 from uuid import UUID
 
 from django.contrib import messages
@@ -69,6 +70,8 @@ from governance.services.dashboard import (
 )
 from governance.services.oversight import (
     approve_contract_review,
+    eligible_review_measurements,
+    indicators_missing_review_measurement,
     reassign_contract_review,
     return_contract_review,
     submit_contract_review,
@@ -484,6 +487,13 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _parsed_reference_month(value: str):
+    match = re.fullmatch(r"(\d{4})-(\d{2})", (value or "").strip())
+    if not match or not 1 <= int(match.group(2)) <= 12:
+        return None
+    return date(int(match.group(1)), int(match.group(2)), 1)
+
+
 @capabilities_required(*CONTRACT_WRITE_ROLES)
 def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpResponse:
     contract = get_object_or_404(Contract, pk=pk)
@@ -513,12 +523,17 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             raise PermissionDenied(
                 gettext("Only those who have prepared the contractual review can change it.")
             )
+    reference_month = (
+        review.reference_month if review else _parsed_reference_month(request.POST.get("reference_month"))
+    )
     form = ContractPerformanceReviewForm(request.POST or None, instance=review)
+    measurements_queryset = (
+        eligible_review_measurements(contract, reference_month, exclude_review=review)
+        if reference_month
+        else IndicatorMeasurement.objects.none()
+    )
     form.fields["measurements"].queryset = visible_indicator_measurements_for_units(
-        IndicatorMeasurement.objects.filter(
-            indicator__contract=contract,
-            state=MeasurementState.APPROVED,
-        ),
+        measurements_queryset,
         request.user,
         {str(contract.unit_id)},
     ).select_related("indicator")
@@ -547,6 +562,9 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             "cancel_url": reverse("management:contract-detail", args=[contract.pk]),
             "contract": contract,
             "review": review,
+            "unmeasured_indicators": (
+                indicators_missing_review_measurement(contract, reference_month) if reference_month else []
+            ),
             "navigation_review_label": (
                 gettext("Contract revision {value0}").format(value0=f"{review.reference_month:%m/%Y}")
                 if review

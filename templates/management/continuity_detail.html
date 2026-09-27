@@ -56,15 +56,15 @@
   <h2>{% translate "Exercises" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
-      <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th>{% translate "Result" %}</th><th>{% translate "RTO achieved" %}</th><th>{% translate "RPO achieved" %}</th><th>{% translate "Actions" %}</th></tr></thead>
+      <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th>{% translate "Result" %}</th>{% if not plan.product %}<th>{% translate "RTO achieved" %}</th><th>{% translate "RPO achieved" %}</th>{% endif %}<th>{% translate "Actions" %}</th></tr></thead>
       <tbody>
         {% for item in plan.exercises.all %}
           <tr>
             <td data-label="{% translate "Date" %}">{{ item.occurred_on|default:item.scheduled_for|date:"SHORT_DATE_FORMAT" }}<small class="block">{% translate "Planned:" %} {{ item.scheduled_for|date:"SHORT_DATE_FORMAT" }}</small></td>
             <td data-label="{% translate "Type" %}">{{ item.exercise_type.display_label }}</td>
             <td data-label="{% translate "Result" %}">{{ item.get_outcome_display }}{% if item.legacy_unplanned %}<small class="block">{% translate "Registration prior to integrated planning; plan the next exercises." %}</small>{% endif %}</td>
-            <td data-label="{% translate "RTO achieved" %}">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
-            <td data-label="{% translate "RPO achieved" %}">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            {% if not plan.product %}<td data-label="{% translate "RTO achieved" %}">{{ item.achieved_rto_hours|default:"—" }} h {% if item.met_rto is True %}✓{% elif item.met_rto is False %}<span class="text-danger">✕</span>{% endif %}</td>
+            <td data-label="{% translate "RPO achieved" %}">{{ item.achieved_rpo_hours|default:"—" }} h {% if item.met_rpo is True %}✓{% elif item.met_rpo is False %}<span class="text-danger">✕</span>{% endif %}</td>{% endif %}
             <td data-label="{% translate "Actions" %}">
               {% if item.outcome == 'PLANNED' and can_operate %}
                 <div class="flex gap-2 flex-wrap">
@@ -85,7 +85,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6">{% translate "No recorded exercise." %}</td></tr>
+          <tr><td colspan="{% if plan.product %}4{% else %}6{% endif %}">{% translate "No recorded exercise." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

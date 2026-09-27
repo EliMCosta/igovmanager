@@ -591,11 +591,10 @@ def ingest_capacity(*, actor, values):
 
 def schedule_reviews():
     today = timezone.localdate()
-    review_url = reverse("management:service-management")
-    for model, field in (
-        (ChangePolicy, "review_due"),
-        (ChangeReview, "due_date"),
-        (ServiceImprovement, "due_date"),
+    for model, field, kind, title_template in (
+        (ChangePolicy, "review_due", "policies", _("Change policy review overdue: {value0}")),
+        (ChangeReview, "due_date", "reviews", _("Post-change review overdue: {value0}")),
+        (ServiceImprovement, "due_date", "improvements", _("Improvement action overdue: {value0}")),
     ):
         records = model.objects.filter(**{f"{field}__lte": today})
         if model is ChangePolicy:
@@ -614,9 +613,9 @@ def schedule_reviews():
                     f"service-review:{record._meta.model_name}:{record.pk}:overdue:"
                     f"{getattr(record, field)}:{milestone}:{record.owner_id}"
                 ),
-                title=_("Service governance review due"),
+                title=title_template.format(value0=record.title),
                 message=record.title,
-                link=review_url,
+                link=reverse("management:service-management-detail", kwargs={"kind": kind, "pk": record.pk}),
             )
     for practice in ProcessPractice.objects.all():
         assessed_on = (

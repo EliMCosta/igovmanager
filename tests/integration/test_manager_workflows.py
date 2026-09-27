@@ -468,6 +468,49 @@ def test_review_rejects_measurement_from_another_month(review_case, contract):
     assert measurement.contract_reviews.filter(state="APPROVED").count() == 1
 
 
+def test_contract_review_edit_filters_measurements_to_reference_month(review_case, contract, client):
+    inspector, reviewer, measurement = review_case
+    client.force_login(inspector)
+    url = reverse("management:contract-review-create", args=[contract.pk])
+    payload = {
+        "reference_month": "2026-02",
+        "summary": "Fevereiro",
+        "gross_amount": "1000",
+        "recommendation": "ACCEPT_WITH_DEDUCTION",
+        "measurements": [str(measurement.pk)],
+    }
+    response = client.post(url, payload)
+    assert response.status_code == 200
+    assert "measurements" in response.context["form"].errors
+    assert not m.ContractPerformanceReview.objects.exists()
+    assert measurement.indicator in response.context["unmeasured_indicators"]
+
+    payload["reference_month"] = "2026-01"
+    response = client.post(url, payload)
+    assert response.status_code == 302
+    review = m.ContractPerformanceReview.objects.get()
+    assert list(review.measurements.all()) == [measurement]
+
+
+def test_contract_performance_review_form_rejects_month_mismatch_and_reuse(review_case, contract):
+    from governance.forms import ContractPerformanceReviewForm
+
+    inspector, reviewer, measurement = review_case
+    form = ContractPerformanceReviewForm(
+        data={
+            "reference_month": "2026-02",
+            "summary": "Fevereiro",
+            "gross_amount": "1000",
+            "recommendation": "ACCEPT_WITH_DEDUCTION",
+            "measurements": [str(measurement.pk)],
+        }
+    )
+    # Bypass the view's queryset restriction to exercise the form's own month/reuse checks.
+    form.fields["measurements"].queryset = m.IndicatorMeasurement.objects.all()
+    assert not form.is_valid()
+    assert "measurements" in form.errors
+
+
 def test_plan_editorial_preview_shows_public_content_and_pdf():
     pub = m.Publication(
         resource_type="PLAN",

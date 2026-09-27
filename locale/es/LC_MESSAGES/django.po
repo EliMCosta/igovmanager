@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 17:50-0300\n"
+"POT-Creation-Date: 2026-09-27 18:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -8788,10 +8788,14 @@ msgstr ""
 "contractual."
 
 msgid ""
-"Please state the full name of the person designated to act in the contract."
+"Required for a person without a system user. Filled in automatically when a "
+"user is selected."
 msgstr ""
-"Sírvanse indicar el nombre completo de la persona designada para actuar en "
-"el contrato."
+"Obligatorio para una persona sin usuario en el sistema. Se completa "
+"automáticamente cuando se selecciona un usuario."
+
+msgid "Inform the name of the person without a system user."
+msgstr "Informe el nombre de la persona sin usuario en el sistema."
 
 msgid "Financial entry"
 msgstr "Registro financiero"
@@ -9082,6 +9086,9 @@ msgstr "Objetivo operacional"
 
 msgid "Authorization policy"
 msgstr "Política de autorización"
+
+msgid "Required for emergency changes."
+msgstr "Obligatorio para cambios de emergencia."
 
 msgid "Date of implementation"
 msgstr "Fecha de aplicación"
@@ -11197,11 +11204,23 @@ msgstr "Revisor técnico"
 msgid "Alternate reviewer"
 msgstr "Revisor suplente"
 
+msgid "Designation act"
+msgstr "Acto de designación"
+
+msgid "Starts on"
+msgstr "Inicio el"
+
+msgid "Ends on"
+msgstr "Fin el"
+
 msgid "Contract assignment"
 msgstr "Traje de contratos"
 
 msgid "Contract assignments"
 msgstr "cesión de contratos"
+
+msgid "The end date cannot precede the start date."
+msgstr "La fecha final no puede preceder a la fecha inicial."
 
 msgid "Original contract"
 msgstr "Contrato original"
@@ -13080,6 +13099,14 @@ msgstr "La política pertenece a otra unidad."
 msgid "Select a standard change and its policy."
 msgstr "Seleccione un cambio estándar y su política."
 
+msgid "Emergency changes require a justification."
+msgstr "Los cambios de emergencia requieren justificación."
+
+msgid "Emergency changes require a post-change review deadline."
+msgstr ""
+"Los cambios de emergencia requieren un plazo para la evaluación posterior "
+"al cambio."
+
 msgid "The planned end must be after the beginning."
 msgstr "El fin previsto debe ser después del comienzo."
 
@@ -13142,8 +13169,8 @@ msgstr "Informe la fecha en que se realizó el ejercicio."
 msgid "A planned exercise can't be closed yet."
 msgstr "Aún no se puede cerrar un ejercicio planeado."
 
-msgid "RTO/PPO unfulfilled requires partial result or failed."
-msgstr "RTO/PPO sin rellenar requiere resultado parcial o fallado."
+msgid "RTO/RPO unfulfilled requires partial result or failed."
+msgstr "RTO/RPO sin rellenar requiere resultado parcial o fallado."
 
 msgid "Quality (1–5)"
 msgstr "Calidad (1–5)"
@@ -18738,6 +18765,18 @@ msgstr "Proyección de capacidad por encima del umbral de alerta"
 
 msgid "Restore capacity headroom and verify effectiveness."
 msgstr "Restablecer el margen de capacidad y verificar la eficacia."
+
+#, python-brace-format
+msgid "Change policy review overdue: {value0}"
+msgstr "Revisión de la política de cambio vencida: {value0}"
+
+#, python-brace-format
+msgid "Post-change review overdue: {value0}"
+msgstr "Evaluación posterior al cambio vencida: {value0}"
+
+#, python-brace-format
+msgid "Improvement action overdue: {value0}"
+msgstr "Acción de mejora atrasada: {value0}"
 
 msgid "Service governance review due"
 msgstr "Revisión pendiente de gobernanza de servicios"
@@ -24772,6 +24811,9 @@ msgstr "Responsable"
 msgid "No enrollment"
 msgstr "Sin matrícula"
 
+msgid "Will not receive alerts"
+msgstr "No recibirá alertas"
+
 msgid "No one responsible."
 msgstr "Nadie responsable."
 
@@ -24982,6 +25024,9 @@ msgstr "No hay exportaciones que coincidan con los filtros."
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Los campos obligatorios están marcados con un asterisco (*)."
+
+msgid "Active indicators without an approved measurement for this month:"
+msgstr "Indicadores activos sin medición aprobada para este mes:"
 
 msgid "Form sections"
 msgstr "Secciones del formulario"
