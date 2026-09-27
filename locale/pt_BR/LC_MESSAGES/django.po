@@ -14529,7 +14529,7 @@ msgid "Utilization (%)"
 msgstr "Utilização (%)"
 
 msgid "Due date"
-msgstr "Prazo"
+msgstr "Data prevista"
 
 msgid "Effectiveness evidence"
 msgstr "Evidência de eficácia"

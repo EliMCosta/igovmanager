@@ -14718,7 +14718,7 @@ msgid "Utilization (%)"
 msgstr "Utilización (%)"
 
 msgid "Due date"
-msgstr "Plazo"
+msgstr "Fecha prevista"
 
 msgid "Effectiveness evidence"
 msgstr "Evidencia de eficacia"

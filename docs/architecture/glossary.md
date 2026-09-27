@@ -52,6 +52,8 @@ English source strings were machine-translated and are full of false friends (fo
 | --- | --- | --- | --- |
 | Finding | Achado | Hallazgo | Compliance/audit finding, not the verb "to find". |
 | Overdue | Atrasado | Atrasado | Past its deadline; distinct from "Expired" (Vencido/Vencido), which means no longer valid. |
+| Due date | Data prevista | Fecha prevista | Planned finish of a task (`due_date`). |
+| Deadline | Prazo | Fecha límite | Hard limit of a task (`deadline`); shown next to the due date, so the two terms must stay distinct. |
 | Unit | Unidade | Unidad | Organization unit. |
 | Process | Processo | Proceso | BPM process. |
 | Move | Mover | Mover | Relocate a task, card, or document. |
