@@ -332,7 +332,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     available_sources = sorted({value for row in rows for value in row["sources"]})
     if source not in {"", *available_sources}:
         source = ""
-    if issue not in {"", "no-test", "no-approved-test", "rasci-gap", "exception"}:
+    if issue not in {"", "no-test", "no-approved-test", "rasci-gap", "exception", "retest-due"}:
         issue = ""
     allowed_maturity = {"", "measured", "target-defined", "below-target", *map(str, range(6))}
     if maturity not in allowed_maturity:
@@ -377,6 +377,8 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
         rows = [row for row in rows if row["rasci_gap"]]
     elif issue == "exception":
         rows = [row for row in rows if row["exception"]]
+    elif issue == "retest-due":
+        rows = [row for row in rows if row["retest_due"]]
     if maturity == "measured":
         rows = [row for row in rows if row["actual_maturity"] is not None]
     elif maturity == "target-defined":
@@ -408,6 +410,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 "no-approved-test": gettext("without approved procedure"),
                 "rasci-gap": gettext("RASCI gap"),
                 "exception": gettext("with effective exception"),
+                "retest-due": gettext("retest due"),
             }.get(issue),
             {
                 "measured": gettext("measured maturity"),
@@ -456,6 +459,7 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
                 ("no-approved-test", gettext("No approved procedure")),
                 ("rasci-gap", gettext("RASCI gap")),
                 ("exception", gettext("Effective exception")),
+                ("retest-due", gettext("Expired / retest due")),
             ],
             "maturity_choices": [
                 ("measured", gettext("With measured maturity")),

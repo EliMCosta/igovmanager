@@ -996,6 +996,76 @@ def test_baseline_activation_validates_configuration_and_becomes_immutable(catal
 
 
 @pytest.mark.django_db
+def test_effective_control_list_flags_and_filters_controls_due_for_retest(
+    client, catalog_factory, user_factory
+):
+    from compliance.permissions import scoped_programs
+    from compliance.services.dashboard import compliance_posture
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="RETEST", name="Reteste")
+    baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    prepare_procedures(program)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=manager,
+        reviewer=reviewer,
+    )
+    assessment = campaign.assessments.get()
+    complete_control_test(assessment, manager)
+    assessment.result = ConformityResult.CONFORMS
+    assessment.actual_maturity = 3
+    assessment.save()
+    create_evidence(
+        actor=manager,
+        program=program,
+        assessment=assessment,
+        title="Evidência",
+        url="https://example.org/evidencia",
+    )
+    submit_assessment(assessment, manager)
+    approve_assessment(assessment, reviewer)
+
+    posture = compliance_posture(scoped_programs(manager))
+    assert posture["evaluated_count"] == 1
+    assert posture["retest_due_count"] == 0
+
+    item.refresh_from_db()
+    item.next_due = timezone.localdate() - timedelta(days=1)
+    item.save(update_fields=["next_due"])
+
+    posture = compliance_posture(scoped_programs(manager))
+    assert posture["evaluated_count"] == 0
+    assert posture["retest_due_count"] == 1
+    assert posture["rows"][0]["retest_due"] is True
+    assert posture["rows"][0]["assessment"].pk == assessment.pk
+
+    client.force_login(manager)
+    response = client.get(
+        reverse("compliance:effective-control-list"),
+        {"issue": "retest-due", "scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert response.status_code == 200
+    assert response.context["total"] == 1
+    assert response.context["page"].object_list[0]["program_control"] == item
+    assert response.context["posture"]["retest_due_count"] == 1
+
+    unfiltered = client.get(
+        reverse("compliance:effective-control-list"),
+        {"scope_content": "institutional", "scope_unit": "all"},
+    )
+    assert unfiltered.context["total"] == 1
+    assert unfiltered.context["posture"]["evaluated_count"] == 0
+
+
+@pytest.mark.django_db
 def test_baseline_defaults_rechecks_state_before_bulk_update(
     client,
     catalog_factory,

@@ -104,6 +104,7 @@ def effective_control_rows(programs) -> list[dict]:
     ).values_list("user_id", "unit_id"):
         valid_assignment_scopes[user_id].add(str(unit_id) if unit_id else "")
 
+    today = timezone.localdate()
     rows = []
     for item in controls:
         source_names = sorted({origin.get("source") for origin in item.origins if origin.get("source")})
@@ -155,6 +156,7 @@ def effective_control_rows(programs) -> list[dict]:
                 "test_count": item.test_count,
                 "approved_test_count": item.approved_test_count,
                 "active_test_count": item.active_test_count,
+                "retest_due": bool(item.next_due and item.next_due < today),
                 "rasci_gap": not {
                     ResponsibilityKind.RESPONSIBLE,
                     ResponsibilityKind.ACCOUNTABLE,
@@ -174,7 +176,11 @@ def compliance_posture(programs) -> dict:
         classification[row["classification"]]["total"] += 1
         for source in row["sources"]:
             source_results[source]["total"] += 1
-        if not row["assessment"]:
+        # A control whose retest is due still shows its last approved result on the row,
+        # but it does not count as "current" here: it is excluded from evaluated/coverage
+        # and tallied separately in retest_due_count instead, so totals still add up
+        # (evaluated + retest_due + pending == control_count).
+        if not row["assessment"] or row["retest_due"]:
             continue
         classification[row["classification"]]["evaluated"] += 1
         classification[row["classification"]]["results"][row["result"]] += 1
@@ -186,11 +192,13 @@ def compliance_posture(programs) -> dict:
         if row["target_maturity"] is not None:
             maturity_target.append(row["target_maturity"])
 
-    evaluated = sum(1 for row in rows if row["assessment"])
+    evaluated = sum(1 for row in rows if row["assessment"] and not row["retest_due"])
+    retest_due_count = sum(1 for row in rows if row["assessment"] and row["retest_due"])
     return {
         "rows": rows,
         "control_count": len(rows),
         "evaluated_count": evaluated,
+        "retest_due_count": retest_due_count,
         "coverage": round(evaluated * 100 / len(rows)) if rows else 0,
         "classification_rows": [
             {"name": name, **values, "results": dict(values["results"])}
