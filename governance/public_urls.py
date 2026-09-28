@@ -14,6 +14,8 @@ urlpatterns = [
     path("suppliers/<slug:slug>/", public_views.supplier_detail, name="supplier-detail"),
     path("contracts/", public_views.contracts, name="contracts"),
     path("published-contracts.csv", public_views.contracts_csv, name="contracts-csv"),
+    path("open-data/<str:resource>.<str:extension>", public_views.open_data, name="open-data"),
+    path("accessibility/", public_views.accessibility, name="accessibility"),
     path("contracts/<slug:slug>/", public_views.contract_detail, name="contract-detail"),
     path(
         "guiding-documents/",

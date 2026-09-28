@@ -1552,6 +1552,18 @@ class GovernanceSettings(ImmutableIdentityModel):
     institutional_description = models.TextField(
         blank=True, verbose_name=gettext_lazy("Institutional description")
     )
+    access_to_information_url = models.URLField(
+        blank=True,
+        verbose_name=gettext_lazy("Access to information service address"),
+        help_text=gettext_lazy(
+            "Linked in the public portal footer (e.g. the access to information service)."
+        ),
+    )
+    ombudsman_url = models.URLField(
+        blank=True,
+        verbose_name=gettext_lazy("Ombudsman address"),
+        help_text=gettext_lazy("Linked in the public portal footer."),
+    )
     default_language = models.CharField(
         max_length=35, choices=language_choices, default="en", verbose_name=gettext_lazy("Default language")
     )

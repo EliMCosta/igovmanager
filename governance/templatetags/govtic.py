@@ -536,6 +536,19 @@ def snapshot_status(value, resource_type):
 
 
 @register.simple_tag
+def organization_profile():
+    """The organization settings for the public header and footer; None when unavailable."""
+    from django.db import DatabaseError
+
+    from core.localization import organization_settings
+
+    try:
+        return organization_settings()
+    except DatabaseError:
+        return None
+
+
+@register.simple_tag
 def public_pages():
     from django.db import DatabaseError
 

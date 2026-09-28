@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Accessibility" %} {% translate "· ICT Governance" %}{% endblock %}
+{% block content %}
+{% organization_profile as organization %}
+<section class="page-heading">
+  <div class="page-container">
+    <span class="eyebrow">{% translate "Transparency" %}</span>
+    <h1>{% translate "Accessibility" %}</h1>
+    <p>{% translate "This portal follows the Brazilian Government Electronic Accessibility Model (e-MAG) and WCAG 2.1 level AA." %}</p>
+  </div>
+</section>
+<section class="page-container section-space">
+  <div class="panel">
+    <h2>{% translate "Keyboard shortcuts" %}</h2>
+    <p>{% translate "Every page starts with shortcuts that move focus. Use the browser's access key combination (Alt, Alt+Shift or Control+Option, depending on the browser) with the number:" %}</p>
+    <ul>
+      <li><strong>1</strong> — {% translate "Go to content" %}</li>
+      <li><strong>2</strong> — {% translate "Go to menu" %}</li>
+      <li><strong>4</strong> — {% translate "Go to footer" %}</li>
+    </ul>
+    <h2>{% translate "What we do" %}</h2>
+    <ul>
+      <li>{% translate "Pages keep a logical heading order, landmarks and labelled forms and tables." %}</li>
+      <li>{% translate "Color is never the only way information is conveyed, and the light and dark themes keep text contrast." %}</li>
+      <li>{% translate "Content can be enlarged with the browser zoom without losing information." %}</li>
+      <li>{% translate "Published lists can be downloaded as open data in CSV and JSON." %}</li>
+    </ul>
+    <h2>{% translate "Report a barrier" %}</h2>
+    <p>{% translate "If something on this portal is hard to use with your assistive technology, tell us so we can fix it." %}{% if organization.ombudsman_url %} <a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a>{% endif %}{% if organization.access_to_information_url %} · <a href="{{ organization.access_to_information_url }}" rel="noopener">{% translate "Access to information" %}</a>{% endif %}</p>
+  </div>
+</section>
+{% endblock %}

@@ -29,6 +29,9 @@
         {% translate "Download CSV" %}
       </a>
     {% endif %}
+    {% if open_data %}
+      <p class="catalog-meta shrink-0">{% translate "Open data:" %} {% if resource_type != 'CONTRACT' %}<a href="{% url 'public:open-data' open_data 'csv' %}">CSV</a> · {% endif %}<a href="{% url 'public:open-data' open_data 'json' %}">JSON</a></p>
+    {% endif %}
   </div>
 
   {% if search_error %}<div class="ui-alert ui-alert-danger" role="alert">{{ search_error }}</div>{% endif %}

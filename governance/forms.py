@@ -1696,7 +1696,15 @@ class GovernanceDecisionForm(StyledModelForm):
 
 class GovernanceProfileForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Organization"), "fields": ("organization_name", "institutional_description")},
+        {
+            "title": gettext_lazy("Organization"),
+            "fields": (
+                "organization_name",
+                "institutional_description",
+                "access_to_information_url",
+                "ombudsman_url",
+            ),
+        },
         {
             "title": gettext_lazy("Language and regional settings"),
             "fields": ("default_language", "time_zone", "currency"),
@@ -1751,6 +1759,8 @@ class GovernanceProfileForm(StyledModelForm):
         fields = [
             "organization_name",
             "institutional_description",
+            "access_to_information_url",
+            "ombudsman_url",
             "default_language",
             "time_zone",
             "currency",

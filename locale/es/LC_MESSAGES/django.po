@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:51-0300\n"
+"POT-Creation-Date: 2026-09-28 08:59-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -5024,6 +5024,19 @@ msgstr "Nombre de la Organización"
 
 msgid "Institutional description"
 msgstr "Descripción institucional"
+
+msgid "Access to information service address"
+msgstr "Dirección del servicio de acceso a la información"
+
+msgid ""
+"Linked in the public portal footer (e.g. the access to information service)."
+msgstr "Se muestra en el pie del portal público (por ejemplo, el servicio de acceso a la información)."
+
+msgid "Ombudsman address"
+msgstr "Dirección de la defensoría"
+
+msgid "Linked in the public portal footer."
+msgstr "Se muestra en el pie del portal público."
 
 msgid "Default language"
 msgstr "Idioma predeterminado"
@@ -14189,6 +14202,9 @@ msgstr "Inicio"
 msgid "End"
 msgstr "Fin"
 
+msgid "Exports exceed the limit of 10,000 records."
+msgstr "La exportación supera el límite de 10.000 registros."
+
 msgid "ICT Plan"
 msgstr "Plan de TIC"
 
@@ -20122,8 +20138,17 @@ msgstr ""
 msgid "ICT Governance"
 msgstr "Gobernanza de TIC"
 
+msgid "Accessibility shortcuts"
+msgstr "Atajos de accesibilidad"
+
 msgid "Go to content"
 msgstr "Ir al contenido"
+
+msgid "Go to menu"
+msgstr "Ir al menú"
+
+msgid "Go to footer"
+msgstr "Ir al pie de página"
 
 msgid "Main navigation"
 msgstr "Navegación principal"
@@ -20136,6 +20161,15 @@ msgstr "Abrir menú"
 
 msgid "Open governance platform"
 msgstr "Plataforma de gobernanza abierta"
+
+msgid "Access to information"
+msgstr "Acceso a la información"
+
+msgid "Ombudsman"
+msgstr "Defensoría"
+
+msgid "Accessibility"
+msgstr "Accesibilidad"
 
 msgid "Free Software · AGPL-3.0"
 msgstr "Software libre · AGPL-3.0"
@@ -30940,6 +30974,50 @@ msgstr "No hay elementos del catálogo disponibles dentro de su acceso."
 msgid "· ICT Governance"
 msgstr "· Gobernanza de las TIC"
 
+msgid "Transparency"
+msgstr "La transparencia"
+
+msgid ""
+"This portal follows the Brazilian Government Electronic Accessibility Model "
+"(e-MAG) and WCAG 2.1 level AA."
+msgstr "Este portal sigue el Modelo de Accesibilidad en Gobierno Electrónico de Brasil (e-MAG) y las WCAG 2.1 nivel AA."
+
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
+
+msgid ""
+"Every page starts with shortcuts that move focus. Use the browser's access "
+"key combination (Alt, Alt+Shift or Control+Option, depending on the browser) "
+"with the number:"
+msgstr "Cada página empieza con atajos que mueven el foco. Use la combinación de teclas de acceso del navegador (Alt, Alt+Mayús o Control+Opción, según el navegador) con el número:"
+
+msgid "What we do"
+msgstr "Lo que hacemos"
+
+msgid ""
+"Pages keep a logical heading order, landmarks and labelled forms and tables."
+msgstr "Las páginas mantienen un orden lógico de títulos, puntos de referencia y formularios y tablas etiquetados."
+
+msgid ""
+"Color is never the only way information is conveyed, and the light and dark "
+"themes keep text contrast."
+msgstr "El color nunca es la única forma de transmitir información, y los temas claro y oscuro mantienen el contraste del texto."
+
+msgid ""
+"Content can be enlarged with the browser zoom without losing information."
+msgstr "El contenido puede ampliarse con el zoom del navegador sin perder información."
+
+msgid "Published lists can be downloaded as open data in CSV and JSON."
+msgstr "Las listas publicadas pueden descargarse como datos abiertos en CSV y JSON."
+
+msgid "Report a barrier"
+msgstr "Informe una barrera"
+
+msgid ""
+"If something on this portal is hard to use with your assistive technology, "
+"tell us so we can fix it."
+msgstr "Si algo en este portal es difícil de usar con su tecnología de apoyo, avísenos para que podamos corregirlo."
+
 #, python-format
 msgid "Editorial version %(revision)s · published in %(published)s"
 msgstr "Versión editorial %(revision)s · publicado en %(published)s"
@@ -31102,9 +31180,6 @@ msgstr "Regresar a los proveedores"
 msgid "Return to contracts"
 msgstr "Regreso a contratos"
 
-msgid "Transparency"
-msgstr "La transparencia"
-
 msgid "Information validated and approved by ICT governance."
 msgstr "Información validada y aprobada por la gobernanza de TIC."
 
@@ -31114,6 +31189,9 @@ msgstr "Búsqueda en %(resource)s"
 
 msgid "Search by name, object or number"
 msgstr "Búsqueda por nombre, objeto o número"
+
+msgid "Open data:"
+msgstr "Datos abiertos:"
 
 msgid "for “"
 msgstr "para “"

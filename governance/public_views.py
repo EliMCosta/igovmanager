@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -156,6 +157,9 @@ def resource_list(request: HttpRequest, resource_type: str, title: str) -> HttpR
                 "resource_type": resource_type,
                 "title": title,
                 "query": query,
+                "open_data": next(
+                    (key for key, value in OPEN_DATA_RESOURCES.items() if value == resource_type), None
+                ),
             },
         ),
     )
@@ -256,6 +260,73 @@ def contracts_csv(request: HttpRequest) -> HttpResponse:
     version = _public_corpus_last_modified()
     checksum = hashlib.sha256(f"contracts:{count}:{version}:{get_language()}".encode()).hexdigest()
     return _cache_response(request, response, checksum, include_last_modified=False)
+
+
+OPEN_DATA_RESOURCES = {
+    "services": PublicationResource.SERVICE,
+    "processes": PublicationResource.PROCESS,
+    "suppliers": PublicationResource.SUPPLIER,
+    "contracts": PublicationResource.CONTRACT,
+}
+
+
+def _open_data_value(value):
+    if isinstance(value, dict | list):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return "" if value is None else value
+
+
+def open_data(request: HttpRequest, resource: str, extension: str) -> HttpResponse:
+    """Every published record of a public list as CSV or JSON, straight from its snapshot."""
+    resource_type = OPEN_DATA_RESOURCES.get(resource)
+    if resource_type is None or extension not in {"csv", "json"}:
+        raise Http404
+    if request.GET:
+        return _cache_response(
+            request,
+            HttpResponse(gettext("This export does not accept query parameters."), status=400),
+        )
+    snapshots = published_snapshots(resource_type)
+    count = snapshots.count()
+    if count > PUBLIC_CONTRACT_EXPORT_MAX_ITEMS:
+        return _cache_response(
+            request,
+            HttpResponse(gettext("Exports exceed the limit of 10,000 records."), status=413),
+        )
+    records = [
+        {
+            "slug": snapshot.slug,
+            "title": snapshot.title,
+            "published_at": snapshot.published_at.isoformat() if snapshot.published_at else "",
+            **snapshot.payload,
+        }
+        for snapshot in snapshots.iterator(chunk_size=200)
+    ]
+    version = _public_corpus_last_modified()
+    checksum = hashlib.sha256(f"{resource}:{extension}:{count}:{version}".encode()).hexdigest()
+    if extension == "json":
+        response = HttpResponse(
+            json.dumps({"resource": resource, "count": count, "records": records}, ensure_ascii=False),
+            content_type="application/json; charset=utf-8",
+        )
+    else:
+        columns = ["slug", "title", "published_at"]
+        columns += sorted({key for record in records for key in record} - set(columns))
+        output = CsvEcho()
+        writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
+        lines = [writer.writerow(columns)]
+        lines += [
+            writer.writerow([_open_data_value(record.get(key)) for key in columns]) for record in records
+        ]
+        response = HttpResponse(
+            ("\ufeff" + "".join(lines)).encode("utf-8"), content_type="text/csv; charset=utf-8"
+        )
+    response["Content-Disposition"] = content_disposition_header(True, f"{resource}.{extension}")
+    return _cache_response(request, response, checksum, include_last_modified=False)
+
+
+def accessibility(request: HttpRequest) -> HttpResponse:
+    return _cache_response(request, render(request, "public/accessibility.html"), include_last_modified=False)
 
 
 def resource_detail(request: HttpRequest, resource_type: str, slug: str) -> HttpResponse:
