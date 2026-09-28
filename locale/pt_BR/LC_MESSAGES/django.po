@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:07-0300\n"
+"POT-Creation-Date: 2026-09-28 09:10-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -30720,6 +30720,9 @@ msgstr ""
 "de acesso do navegador (Alt, Alt+Shift ou Control+Option, conforme o "
 "navegador) com o número:"
 
+msgid "Go to search (on pages with a search box)"
+msgstr "Ir para a busca (nas páginas com campo de busca)"
+
 msgid "What we do"
 msgstr "O que fazemos"
 
@@ -30776,6 +30779,9 @@ msgstr "Voltar aos documentos direcionadores"
 
 msgid "Guiding documents · ICT governance"
 msgstr "Documentos direcionadores · Governança de TIC"
+
+msgid "Go to search"
+msgstr "Ir para a busca"
 
 msgid ""
 "Organizational plans, policies, standards, procedures and regulations "

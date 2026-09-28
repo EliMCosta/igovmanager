@@ -51,3 +51,12 @@ def test_public_portal_shows_organization_and_accessibility_links(client):
     assert "https://ouvidoria.example.gov.br/" in home
     assert reverse("public:accessibility") in home
     assert client.get(reverse("public:accessibility")).status_code == 200
+
+
+def test_open_data_omits_internal_id_lists(client, unit, user_factory):
+    from governance.models import PublishedSnapshot
+
+    _published_service(unit, user_factory)
+    PublishedSnapshot.objects.update(payload={"name": "Published e-mail", "service_ids": ["secret"]})
+    data = json.loads(client.get(reverse("public:open-data", args=["services", "json"])).content)
+    assert "service_ids" not in data["records"][0]

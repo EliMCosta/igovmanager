@@ -298,7 +298,8 @@ def open_data(request: HttpRequest, resource: str, extension: str) -> HttpRespon
             "slug": snapshot.slug,
             "title": snapshot.title,
             "published_at": snapshot.published_at.isoformat() if snapshot.published_at else "",
-            **snapshot.payload,
+            # Internal id lists (e.g. a process's linked services) may name unpublished records.
+            **{key: value for key, value in snapshot.payload.items() if not key.endswith("_ids")},
         }
         for snapshot in snapshots.iterator(chunk_size=200)
     ]

@@ -46,6 +46,12 @@
     });
     desktop.addEventListener('change', () => setOpen(false));
     setOpen(false);
+    // The "Go to menu" shortcut opens the collapsed menu and focuses its first link.
+    document.querySelectorAll(`a[href="#${menu.id}"]`).forEach(link => link.addEventListener('click', event => {
+      event.preventDefault();
+      if (menu.hidden) setOpen(true);
+      menu.querySelector('a, button')?.focus();
+    }));
   }
   document.addEventListener('click', event => {
     const dismiss = event.target.closest('[data-dismiss-message]');

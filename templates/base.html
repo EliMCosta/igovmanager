@@ -22,6 +22,7 @@
   <nav class="skip-links" aria-label="{% translate "Accessibility shortcuts" %}">
     <a class="skip-link" href="#content" accesskey="1">{% translate "Go to content" %} [1]</a>
     <a class="skip-link" href="#publicNav" accesskey="2">{% translate "Go to menu" %} [2]</a>
+    {% block search_shortcut %}{% endblock %}
     <a class="skip-link" href="#footer" accesskey="4">{% translate "Go to footer" %} [4]</a>
   </nav>
   <header class="public-header">
