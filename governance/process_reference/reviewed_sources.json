@@ -153,7 +153,7 @@
   "needs-inventory": {
     "governance/services/planning.py#triage_need": "096f5e260c6944dd731e989d4f32e87886d45e85063d254b4f625bf0a4ddd615",
     "governance/services/planning.py#score_need": "2e7e6935091549b7ad07c866d5146b59f7a42595f89c3ef797783d2129036130",
-    "governance/services/planning.py#consolidate_need_campaign": "1630043669b512be0659adcc1efb718ed436d68b7b8b7d3194894d9d58db0845",
+    "governance/services/planning.py#consolidate_need_campaign": "30543153440065efe084e6eadf9cbbe3f1713e1e86eae41790e9ea10395e0017",
     "governance/services/planning.py#decide_inventory": "7dfa6c5f41ea46dbfe725dff199ada16c591ebfa15c6efebefa53b15645790fc",
     "governance/services/planning.py#_validate_decision_recorder": "a57995ed25ea558fd88e66cbcfc4df789e96f1da82372445742e62986c338259",
     "governance/services/planning.py#close_need_campaign": "42b9b4d384cd39c4dda0169f1b005c45c1e4119f766136e12eaf2df125312668",

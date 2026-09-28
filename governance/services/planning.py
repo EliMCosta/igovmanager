@@ -14,7 +14,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -2683,6 +2683,59 @@ def _validate_criteria(foundation: PlanningFoundationRevision) -> list[PlanningP
     return criteria
 
 
+# GUT matrix (Gravity, Urgency, Tendency): the usual SISP prioritization when a cycle has none.
+DEFAULT_PRIORITY_CRITERIA = (
+    (
+        "G",
+        gettext_lazy("Gravity"),
+        gettext_lazy("Impact on the organization if the need is not met (0 none – 5 extremely serious)."),
+        Decimal("34"),
+    ),
+    (
+        "U",
+        gettext_lazy("Urgency"),
+        gettext_lazy("How soon it must be met (0 can wait – 5 immediate)."),
+        Decimal("33"),
+    ),
+    (
+        "T",
+        gettext_lazy("Tendency"),
+        gettext_lazy("How the problem evolves if nothing is done (0 stays – 5 worsens quickly)."),
+        Decimal("33"),
+    ),
+)
+
+
+@transaction.atomic
+def add_default_priority_criteria(foundation: PlanningFoundationRevision, actor) -> list:
+    foundation = (
+        PlanningFoundationRevision.objects.select_for_update(of=("self",))
+        .select_related("cycle")
+        .get(pk=foundation.pk)
+    )
+    ensure_cycle_manager(actor, foundation.cycle, action="create")
+    if foundation.state not in {
+        PlanningFoundationState.DIAGNOSIS_DRAFT,
+        PlanningFoundationState.INVENTORY_RETURNED,
+    }:
+        raise ValidationError(gettext("The diagnosis is not editable."))
+    if foundation.priority_criteria.exists():
+        raise ValidationError(gettext("The cycle already has prioritization criteria."))
+    created = [
+        PlanningPriorityCriterion.objects.create(
+            foundation=foundation,
+            code=code,
+            name=str(name),
+            description=str(description),
+            weight=weight,
+            sort_order=index,
+        )
+        for index, (code, name, description, weight) in enumerate(DEFAULT_PRIORITY_CRITERIA, start=1)
+    ]
+    record_transition(foundation, actor, "PLANNING_DEFAULT_CRITERIA")
+    return created
+
+
 @transaction.atomic
 def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) -> PlanningNeed:
     need = (
@@ -2781,11 +2834,17 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
     if not accepted.exists():
         raise ValidationError(gettext("The inventory needs to have at least one accepted need."))
-    for need in accepted:
-        if need.scores.count() != len(criteria):
-            raise ValidationError(
-                gettext("Need {value0} does not have all the scores.").format(value0=f"{need.code}")
+    unscored = sorted(
+        need.code
+        for need in accepted.annotate(score_count=Count("scores"))
+        if need.score_count != len(criteria)
+    )
+    if unscored:
+        raise ValidationError(
+            gettext("These needs don't have all their scores yet: {value0}.").format(
+                value0=", ".join(unscored)
             )
+        )
     ordered = sorted(accepted, key=lambda item: (-item.weighted_score, item.code))
     manually_ranked = [
         need

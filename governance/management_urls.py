@@ -707,6 +707,11 @@ urlpatterns = [
         name="planning-ict-alignment-delete",
     ),
     path(
+        "management/planning/campaigns/<uuid:campaign_pk>/scores/",
+        planning.planning_need_scores,
+        name="planning-need-scores",
+    ),
+    path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/import/",
         planning.planning_need_import,
         name="planning-need-import",

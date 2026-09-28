@@ -1352,6 +1352,10 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             )
         elif action == "consolidate-campaign":
             consolidate_need_campaign(foundation.need_campaign, request.user)
+        elif action == "default-criteria":
+            from governance.services.planning import add_default_priority_criteria
+
+            add_default_priority_criteria(foundation, request.user)
         else:
             raise Http404
         messages.success(request, gettext("Planning stage updated."))
@@ -1367,6 +1371,7 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
         "close-campaign": "needs",
         "extend-campaign": "needs",
         "consolidate-campaign": "needs",
+        "default-criteria": "needs",
     }[action]
     return redirect(
         _planning_cycle_tab_url(request, foundation.cycle_id, destination_tab, foundation=foundation)
@@ -2402,5 +2407,94 @@ def planning_need_import(request: HttpRequest, campaign_pk) -> HttpResponse:
             "title": gettext_lazy("Import needs"),
             "cancel_url": cancel_url,
             "navigation_cycle": campaign.foundation.cycle,
+        },
+    )
+
+
+@login_required
+def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
+    """Score every accepted need against every criterion on one grid."""
+    from core.bulk import report_bulk, run_bulk
+    from governance.services.planning import score_need
+    from governance.services.planning_workspace import visible
+
+    campaign = get_object_or_404(
+        PlanningNeedCampaign.objects.select_related("foundation__cycle"),
+        pk=campaign_pk,
+        foundation__cycle__in=scoped_planning_cycles(request.user),
+    )
+    cycle = campaign.foundation.cycle
+    ensure_cycle_manager(request.user, cycle, action="execute")
+    criteria = list(
+        visible(campaign.foundation.priority_criteria.order_by("sort_order", "code"), request.user, cycle)
+    )
+    needs = list(
+        visible(
+            campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
+            .select_related("unit")
+            .prefetch_related("scores"),
+            request.user,
+            cycle,
+        ).order_by("code")
+    )
+    posted = request.POST if request.method == "POST" else None
+    if posted is not None:
+
+        def values_for(need):
+            return {
+                criterion.code: (
+                    int(posted.get(f"score_{need.pk}_{criterion.code}", "") or -1),
+                    posted.get(f"rationale_{need.pk}_{criterion.code}", ""),
+                )
+                for criterion in criteria
+            }
+
+        filled = [
+            need
+            for need in needs
+            if any(posted.get(f"score_{need.pk}_{criterion.code}", "") != "" for criterion in criteria)
+        ]
+
+        def score(need):
+            try:
+                values = values_for(need)
+            except ValueError:
+                raise ValidationError(gettext("Scores must be whole numbers from 0 to 5.")) from None
+            return score_need(need, request.user, values)
+
+        outcome = run_bulk(filled, score)
+        report_bulk(request, outcome, label=lambda need: need.code)
+        if not outcome.failed:
+            return redirect("management:planning-need-scores", campaign_pk=campaign.pk)
+        # Failed rows stay on screen with what was typed.
+    rows = []
+    for need in needs:
+        saved = {score.criterion_id: score for score in need.scores.all()}
+        cells = []
+        for criterion in criteria:
+            score = saved.get(criterion.pk)
+            value = posted.get(f"score_{need.pk}_{criterion.code}") if posted is not None else None
+            rationale = posted.get(f"rationale_{need.pk}_{criterion.code}") if posted is not None else None
+            cells.append(
+                {
+                    "criterion": criterion,
+                    "value": value if value is not None else (score.value if score else ""),
+                    "rationale": rationale if rationale is not None else (score.rationale if score else ""),
+                }
+            )
+        rows.append({"need": need, "cells": cells, "complete": len(saved) == len(criteria)})
+    return render(
+        request,
+        "management/planning_need_scores.html",
+        {
+            "campaign": campaign,
+            "criteria": criteria,
+            "rows": rows,
+            "unscored": sum(1 for row in rows if not row["complete"]),
+            "editable": campaign.state
+            in {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
+            and campaign.foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"},
+            "back_url": _planning_cycle_tab_url(request, cycle.pk, "needs", foundation=campaign.foundation),
+            "navigation_cycle": cycle,
         },
     )

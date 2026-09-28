@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 13:40-0300\n"
+"POT-Creation-Date: 2026-09-28 13:44-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -5389,6 +5389,9 @@ msgstr "Nueva necesidad"
 
 msgid "Import needs"
 msgstr "Importar necesidades"
+
+msgid "Score needs"
+msgstr "Puntuar necesidades"
 
 msgid "Edit Need"
 msgstr "Editar necesidad"
@@ -10912,6 +10915,9 @@ msgstr "El archivo es demasiado grande. Divídalo en archivos más pequeños."
 #, python-brace-format
 msgid "{value0} needs imported as drafts."
 msgstr "{value0} necesidades importadas como borrador."
+
+msgid "Scores must be whole numbers from 0 to 5."
+msgstr "Las notas deben ser números enteros de 0 a 5."
 
 msgid "New product"
 msgstr "Nuevo producto"
@@ -17726,6 +17732,33 @@ msgstr "Lista al menos un criterio de priorización."
 msgid "The weights of the criteria must be 100; current total: {value0}."
 msgstr "Los pesos de los criterios deben ser 100; total actual: {value0}."
 
+msgid "Gravity"
+msgstr "Gravedad"
+
+msgid ""
+"Impact on the organization if the need is not met (0 none – 5 extremely "
+"serious)."
+msgstr "Impacto en la organización si no se atiende la necesidad (0 ninguno – 5 extremadamente grave)."
+
+msgid "Urgency"
+msgstr "Urgencia"
+
+msgid "How soon it must be met (0 can wait – 5 immediate)."
+msgstr "Qué tan pronto debe atenderse (0 puede esperar – 5 inmediata)."
+
+msgid "Tendency"
+msgstr "Tendencia"
+
+msgid ""
+"How the problem evolves if nothing is done (0 stays – 5 worsens quickly)."
+msgstr "Cómo evoluciona el problema si no se hace nada (0 se mantiene – 5 empeora rápidamente)."
+
+msgid "The diagnosis is not editable."
+msgstr "El diagnóstico no es editable."
+
+msgid "The cycle already has prioritization criteria."
+msgstr "El ciclo ya tiene criterios de priorización."
+
 msgid "Only accepted needs can be scored."
 msgstr "Sólo se pueden anotar las necesidades aceptadas."
 
@@ -17758,14 +17791,11 @@ msgid "The inventory needs to have at least one accepted need."
 msgstr "El inventario debe tener al menos una necesidad aceptada."
 
 #, python-brace-format
-msgid "Need {value0} does not have all the scores."
-msgstr "Necesidad {value0} no tiene todas las notas."
+msgid "These needs don't have all their scores yet: {value0}."
+msgstr "Estas necesidades aún no tienen todas las notas: {value0}."
 
 msgid "Manual classification cannot repeat positions."
 msgstr "La clasificación manual no puede repetir posiciones."
-
-msgid "The diagnosis is not editable."
-msgstr "El diagnóstico no es editable."
 
 #, python-brace-format
 msgid "Inventory awaiting deliberation: {value0}"
@@ -23507,6 +23537,17 @@ msgstr "Nueva fecha de fin"
 msgid "Extend"
 msgstr "Prorrogar"
 
+msgid "Score all needs"
+msgstr "Puntuar todas las necesidades"
+
+msgid ""
+"Gravity, Urgency and Tendency, weighted 34/33/33; edit them afterwards if "
+"needed."
+msgstr "Gravedad, Urgencia y Tendencia, con pesos 34/33/33; ajústelos después si es necesario."
+
+msgid "Use the GUT criteria"
+msgstr "Usar los criterios GUT"
+
 msgid "Consolidate inventory and classification"
 msgstr "Inventario y clasificación consolidados"
 
@@ -28975,6 +29016,36 @@ msgstr "Coordinador del ciclo:"
 msgid "Close period and submit"
 msgstr "Período cercano y presentar"
 
+msgid ""
+"Score each accepted need from 0 to 5 on every criterion. Rows you leave "
+"blank are not saved; a row with an error keeps what you typed."
+msgstr "Puntúe cada necesidad aceptada de 0 a 5 en cada criterio. Las filas en blanco no se guardan; una fila con error conserva lo escrito."
+
+msgid "Back to needs"
+msgstr "Volver a las necesidades"
+
+#, python-format
+msgid "%(count)s need still lacks scores."
+msgid_plural "%(count)s needs still lack scores."
+msgstr[0] "%(count)s necesidad aún sin todas las notas."
+msgstr[1] "%(count)s necesidades aún sin todas las notas."
+
+msgid "Define the prioritization criteria first."
+msgstr "Defina primero los criterios de priorización."
+
+#, python-format
+msgid "weight %(weight)s"
+msgstr "peso %(weight)s"
+
+msgid "incomplete"
+msgstr "incompleta"
+
+msgid "No accepted need yet."
+msgstr "Aún no hay necesidades aceptadas."
+
+msgid "Save scores"
+msgstr "Guardar notas"
+
 msgid "PDCA —"
 msgstr "PDCA —"
 
@@ -30999,7 +31070,9 @@ msgstr "Evidencia medida en el periodo"
 msgid ""
 "You have no access to this supplier's contracts, so their measured evidence "
 "isn't shown."
-msgstr "No tiene acceso a los contratos de este proveedor, por eso no se muestra la evidencia medida."
+msgstr ""
+"No tiene acceso a los contratos de este proveedor, por eso no se muestra la "
+"evidencia medida."
 
 #, python-format
 msgid ""
