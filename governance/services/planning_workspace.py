@@ -17,6 +17,7 @@ from core.permissions import scope_queryset
 from governance import models as m
 from governance.forms import FIELD_LABELS
 from governance.services import planning as domain
+from governance.services.planning_spreadsheets import can_export_planning
 
 TABS = (
     ("overview", gettext_lazy("Overview")),
@@ -879,6 +880,7 @@ def workspace(request, cycle):
         ),
         "campaign": campaign,
         "needs": needs,
+        "can_export_planning": can_export_planning(user),
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,

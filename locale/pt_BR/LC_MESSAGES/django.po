@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:11-0300\n"
+"POT-Creation-Date: 2026-09-28 10:22-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -375,7 +375,9 @@ msgstr "Nenhum controle da linha de base corresponde aos filtros selecionados."
 msgid ""
 "These controls need an active test with an approved procedure before the "
 "campaign: {value0}."
-msgstr "Estes controles precisam de um teste ativo com procedimento aprovado antes da campanha: {value0}."
+msgstr ""
+"Estes controles precisam de um teste ativo com procedimento aprovado antes "
+"da campanha: {value0}."
 
 msgid "Linked risks"
 msgstr "Riscos vinculados"
@@ -2791,7 +2793,9 @@ msgstr "Nenhum controle local foi selecionado para a campanha."
 
 #, python-brace-format
 msgid "These controls require at least one approved test procedure: {value0}."
-msgstr "Estes controles exigem pelo menos um procedimento de teste aprovado: {value0}."
+msgstr ""
+"Estes controles exigem pelo menos um procedimento de teste aprovado: "
+"{value0}."
 
 msgid ""
 "The reviewer shall have the role of Conformity Manager within the scope of "
@@ -5250,6 +5254,9 @@ msgstr "Editar conteúdo"
 
 msgid "New Need"
 msgstr "Nova necessidade"
+
+msgid "Import needs"
+msgstr "Importar necessidades"
 
 msgid "Edit Need"
 msgstr "Editar necessidade"
@@ -10626,6 +10633,19 @@ msgstr "Nenhuma necessidade sem decisão está abaixo desta posição."
 
 msgid "Disposition recorded."
 msgstr "Encaminhamento registrado."
+
+msgid "You are not allowed to export planning spreadsheets."
+msgstr "Você não tem permissão para exportar planilhas do planejamento."
+
+msgid ""
+"UTF-8, separated by ; or ,. Columns: code, unit (unit code), category, "
+"title, description, justification, expected_outcome. Needs are created as "
+"your drafts; any invalid line rejects the whole file."
+msgstr "UTF-8, separado por ; ou ,. Colunas: code, unit (sigla da unidade), category, title, description, justification, expected_outcome. As necessidades são criadas como seus rascunhos; qualquer linha inválida rejeita o arquivo inteiro."
+
+#, python-brace-format
+msgid "{value0} needs imported as drafts."
+msgstr "{value0} necessidades importadas como rascunho."
 
 msgid "New product"
 msgstr "Novo produto"
@@ -18006,6 +18026,62 @@ msgstr ""
 "Preserve o encaminhamento existente; registre outra necessidade para um "
 "destino diferente."
 
+msgid "Rank"
+msgstr "Posição"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "Covered by an action"
+msgstr "Atendida por uma ação"
+
+msgid "Goal"
+msgstr "Meta"
+
+msgid "Execution unit"
+msgstr "Unidade executora"
+
+msgid "Estimated effort (person-days)"
+msgstr "Esforço estimado (pessoas-dia)"
+
+msgid "Needs"
+msgstr "Necessidades"
+
+msgid "Needs inventory"
+msgstr "Inventário de necessidades"
+
+msgid "Action plan"
+msgstr "Plano de ação"
+
+msgid "The file is too large. Split it into smaller files."
+msgstr "O arquivo é grande demais. Divida-o em arquivos menores."
+
+#, python-brace-format
+msgid "Import at most {value0} needs at a time."
+msgstr "Importe no máximo {value0} necessidades por vez."
+
+msgid "The file has no need to import."
+msgstr "O arquivo não tem necessidades para importar."
+
+#, python-brace-format
+msgid "The CSV header must contain the columns: {value0}."
+msgstr "O cabeçalho do CSV deve conter as colunas: {value0}."
+
+#, python-brace-format
+msgid "Line {value0}: unit {value1} is not one you can contribute for."
+msgstr "Linha {value0}: a unidade {value1} não é uma para a qual você pode contribuir."
+
+#, python-brace-format
+msgid "Line {value0}: unknown category {value1}."
+msgstr "Linha {value0}: categoria desconhecida {value1}."
+
+msgid "Duplicate code."
+msgstr "Código duplicado."
+
+#, python-brace-format
+msgid "Line {value0}: {value1}"
+msgstr "Linha {value0}: {value1}"
+
 #, python-format
 msgid ""
 "Average days from the start of preparation to contracting of %(count)s "
@@ -18161,9 +18237,6 @@ msgstr "Selecione como o lote foi concluído."
 msgid "Only a lot under supplier selection can end without an award."
 msgstr ""
 "Somente um lote em seleção do fornecedor pode terminar sem adjudicação."
-
-msgid "Needs"
-msgstr "Necessidades"
 
 msgid "History and publication"
 msgstr "Histórico e publicação"
@@ -20614,7 +20687,9 @@ msgstr "Hash da linha de base:"
 msgid ""
 "Every control needs an approved procedure before a campaign. Start from the "
 "SCF text, then submit and approve several at once."
-msgstr "Todo controle precisa de um procedimento aprovado antes de uma campanha. Parta do texto do SCF e depois submeta e aprove vários de uma vez."
+msgstr ""
+"Todo controle precisa de um procedimento aprovado antes de uma campanha. "
+"Parta do texto do SCF e depois submeta e aprove vários de uma vez."
 
 msgid "Back to baseline"
 msgstr "Voltar à linha de base"
@@ -20628,7 +20703,9 @@ msgstr[1] "%(count)s controles ainda não têm teste"
 msgid ""
 "Drafts use the SCF question as the procedure and the maturity criteria of "
 "the target level as the expected result. You become their author."
-msgstr "Os rascunhos usam a pergunta do SCF como procedimento e o critério de maturidade do nível-alvo como resultado esperado. Você passa a ser o autor."
+msgstr ""
+"Os rascunhos usam a pergunta do SCF como procedimento e o critério de "
+"maturidade do nível-alvo como resultado esperado. Você passa a ser o autor."
 
 msgid "Create draft procedures from SCF"
 msgstr "Criar rascunhos de procedimentos a partir do SCF"
@@ -20647,9 +20724,6 @@ msgstr "Submeter selecionados"
 
 msgid "Select all drafts"
 msgstr "Selecionar todos os rascunhos"
-
-msgid "State"
-msgstr "Estado"
 
 #, python-format
 msgid "Select %(code)s"
@@ -22364,8 +22438,12 @@ msgid ""
 msgid_plural ""
 "%(count)s tests awaiting procedure approval — approve before creating the "
 "campaign."
-msgstr[0] "%(count)s teste aguardando aprovação do procedimento — aprove antes de criar a campanha."
-msgstr[1] "%(count)s testes aguardando aprovação do procedimento — aprove antes de criar a campanha."
+msgstr[0] ""
+"%(count)s teste aguardando aprovação do procedimento — aprove antes de criar "
+"a campanha."
+msgstr[1] ""
+"%(count)s testes aguardando aprovação do procedimento — aprove antes de "
+"criar a campanha."
 
 msgid "No active test — register before creating the campaign."
 msgstr "Sem teste ativo — cadastre antes de criar a campanha."
@@ -22883,6 +22961,9 @@ msgstr ""
 msgid "Close Collection"
 msgstr "Encerrar coleta"
 
+msgid "Import needs (CSV)"
+msgstr "Importar necessidades (CSV)"
+
 msgid "Consolidate inventory and classification"
 msgstr "Consolidar inventário e classificação"
 
@@ -23076,6 +23157,12 @@ msgstr "Aceitar nova definição"
 
 msgid "Link catalog indicators to objectives."
 msgstr "Vincule indicadores do catálogo aos objetivos."
+
+msgid "Needs inventory (XLSX)"
+msgstr "Inventário de necessidades (XLSX)"
+
+msgid "Action plan (XLSX)"
+msgstr "Plano de ação (XLSX)"
 
 msgid "Destination of accepted needs"
 msgstr "Destinação das necessidades aceitas"
@@ -28594,9 +28681,6 @@ msgstr ""
 msgid "Planning and value"
 msgstr "Planejamento e valor"
 
-msgid "Needs inventory"
-msgstr "Inventário de necessidades"
-
 msgid ""
 "Voluntary assignment remains disabled until explicit authorization by scope "
 "and function."
@@ -30317,9 +30401,6 @@ msgstr "Aprovar avaliação"
 
 msgid "Quality"
 msgstr "Qualidade"
-
-msgid "Action plan"
-msgstr "Plano de ação"
 
 msgid "Completion of the action plan"
 msgstr "Conclusão do plano de ação"

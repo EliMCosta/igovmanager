@@ -1402,7 +1402,6 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
             "title": gettext_lazy("Register deliberation"),
             "cancel_url": parent_url,
             "navigation_cycle": foundation.cycle,
-            "multipart": True,
         },
     )
 
@@ -1585,7 +1584,6 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             ),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
-            "multipart": True,
             "description": gettext(
                 "Approving this strategy revision reassesses these tactical plans: {plans}"
             ).format(
@@ -1744,7 +1742,6 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
             "cancel_url": _planning_cycle_tab_url(request, plan.cycle_id, "versions", plan=plan),
             "navigation_cycle": plan.cycle,
             "navigation_plan": plan,
-            "multipart": True,
         },
     )
 
@@ -1780,7 +1777,6 @@ def planning_artifact_upload(request: HttpRequest, revision_pk) -> HttpResponse:
             ),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
-            "multipart": True,
         },
     )
 
@@ -2249,7 +2245,6 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
             "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
-            "multipart": True,
         },
     )
 
@@ -2307,3 +2302,84 @@ def planning_need_disposition(request, revision_pk, need_pk):
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "actions", revision=revision))
+
+
+@login_required
+def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) -> HttpResponse:
+    """XLSX of a plan revision's prioritized needs inventory or action plan."""
+    from core.models import AuditEvent
+    from governance.services import planning_spreadsheets as sheets
+
+    builders = {"inventory": sheets.inventory_workbook, "actions": sheets.action_plan_workbook}
+    if kind not in builders:
+        raise Http404
+    revision = get_object_or_404(
+        ICTPlanRevision.objects.select_related("plan__cycle", "foundation"),
+        pk=revision_pk,
+        plan__cycle__in=scoped_planning_cycles(request.user),
+    )
+    if not sheets.can_export_planning(request.user):
+        raise PermissionDenied(gettext("You are not allowed to export planning spreadsheets."))
+    content = builders[kind](revision, request.user)
+    AuditEvent.append(
+        action="EXPORT",
+        object_type="governance.ictplanrevision",
+        object_id=str(revision.pk),
+        actor=request.user,
+        metadata={"spreadsheet": kind},
+    )
+    response = HttpResponse(
+        content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    filename = f"govtic-{revision.plan.code}-r{revision.revision}-{kind}.xlsx".replace(" ", "_")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+class PlanningNeedImportForm(forms.Form):
+    file = forms.FileField(
+        label=gettext_lazy("CSV file"),
+        help_text=gettext_lazy(
+            "UTF-8, separated by ; or ,. Columns: code, unit (unit code), category, title, description, "
+            "justification, expected_outcome. Needs are created as your drafts; any invalid line rejects "
+            "the whole file."
+        ),
+    )
+
+
+@login_required
+def planning_need_import(request: HttpRequest, campaign_pk) -> HttpResponse:
+    from governance.services.planning_spreadsheets import import_draft_needs
+
+    campaign = get_object_or_404(
+        PlanningNeedCampaign.objects.select_related("foundation__cycle"),
+        pk=campaign_pk,
+        foundation__cycle__in=scoped_planning_cycles(request.user),
+    )
+    if not need_contributor_units(request.user, campaign).exists():
+        raise PermissionDenied(gettext("You can't contribute to this campaign."))
+    cancel_url = _planning_cycle_tab_url(
+        request, campaign.foundation.cycle_id, "needs", foundation=campaign.foundation
+    )
+    form = PlanningNeedImportForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            created = import_draft_needs(campaign, request.user, form.cleaned_data["file"].read())
+        except (ValidationError, PermissionDenied) as exc:
+            for message in exc.messages if isinstance(exc, ValidationError) else [str(exc)]:
+                form.add_error(None, message)
+        else:
+            messages.success(
+                request, gettext("{value0} needs imported as drafts.").format(value0=len(created))
+            )
+            return redirect(cancel_url)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext_lazy("Import needs"),
+            "cancel_url": cancel_url,
+            "navigation_cycle": campaign.foundation.cycle,
+        },
+    )

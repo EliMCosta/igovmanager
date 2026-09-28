@@ -374,6 +374,11 @@ urlpatterns = [
         name="planning-improvement-verify",
     ),
     path(
+        "management/planning/revisions/<uuid:revision_pk>/spreadsheets/<str:kind>.xlsx",
+        planning.planning_revision_spreadsheet,
+        name="planning-revision-spreadsheet",
+    ),
+    path(
         "management/planning/revisions/<uuid:revision_pk>/needs/defer-below/",
         planning.planning_need_defer_below,
         name="planning-need-defer-below",
@@ -700,6 +705,11 @@ urlpatterns = [
         "management/strategy/objective-alignments/<uuid:pk>/delete/",
         planning.planning_ict_alignment_delete,
         name="planning-ict-alignment-delete",
+    ),
+    path(
+        "management/planning/campaigns/<uuid:campaign_pk>/needs/import/",
+        planning.planning_need_import,
+        name="planning-need-import",
     ),
     path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/create/",
