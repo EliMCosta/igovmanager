@@ -24,9 +24,7 @@ from governance.services.exports import _xlsx
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
 MAX_IMPORT_ROWS = 500
 IMPORT_COLUMNS = ("code", "unit", "category", "title", "description", "justification", "expected_outcome")
-REQUIRED_IMPORT_COLUMNS = frozenset(
-    {"code", "unit", "title", "description", "justification", "expected_outcome"}
-)
+REQUIRED_IMPORT_COLUMNS = frozenset(IMPORT_COLUMNS)
 
 INVENTORY_HEADERS = (
     gettext_lazy("Rank"),
@@ -52,15 +50,22 @@ ACTION_HEADERS = (
 )
 
 
-def can_export_planning(user) -> bool:
+EXPORT_CAPABILITIES = (
+    CapabilityCode.PLANNING_MANAGE,
+    CapabilityCode.PLANNING_MONITOR,
+    CapabilityCode.PLANNING_APPROVE,
+)
+
+
+def can_export_planning(user, cycle=None) -> bool:
+    """An export grant that reaches the cycle: organization-wide, or held by a member of its team."""
+    if not any(has_action_capability(user, capability, "export") for capability in EXPORT_CAPABILITIES):
+        return False
+    if cycle is None:
+        return True
     return any(
-        has_action_capability(user, capability, "export")
-        for capability in (
-            CapabilityCode.PLANNING_MANAGE,
-            CapabilityCode.PLANNING_MONITOR,
-            CapabilityCode.PLANNING_APPROVE,
-        )
-    )
+        has_action_capability(user, capability, "export", unit_id="") for capability in EXPORT_CAPABILITIES
+    ) or domain._is_cycle_team_member(user, cycle)
 
 
 def _visible(queryset, user, cycle):
@@ -85,11 +90,11 @@ def inventory_workbook(revision, user) -> bytes:
     )
     rows = []
     ranked = domain.need_disposition_rows(revision, needs)
-    for position, row in enumerate(ranked, start=1):
+    for row in ranked:
         need = row["need"]
         rows.append(
             [
-                row["rank"] if row["rank"] is not None else position,
+                row["rank"] if row["rank"] is not None else "",
                 need.code,
                 need.title,
                 need.unit.code,
@@ -100,8 +105,10 @@ def inventory_workbook(revision, user) -> bytes:
                 gettext("Yes") if row["covered"] else gettext("No"),
             ]
         )
+    # Unsent drafts are outside the inventory; other triaged needs follow the accepted ones.
     listed = {row["need"].pk for row in ranked}
-    for need in sorted((n for n in needs if n.pk not in listed), key=lambda n: n.code):
+    others = (n for n in needs if n.pk not in listed and n.state != PlanningNeedState.DRAFT)
+    for need in sorted(others, key=lambda n: n.code):
         rows.append(
             [
                 "",
@@ -119,14 +126,28 @@ def inventory_workbook(revision, user) -> bytes:
 
 
 def action_plan_workbook(revision, user) -> bytes:
-    actions = _visible(
-        PlanningAction.objects.filter(plan_revision=revision)
-        .select_related("goal", "owner", "execution_unit")
-        .prefetch_related("needs")
-        .order_by("code"),
-        user,
-        revision.plan.cycle,
+    from governance.models import ICTStrategicObjectiveVersion, PlanningGoal
+    from governance.services.planning_workspace import related_items
+
+    cycle = revision.plan.cycle
+    # Same tree as the plan tab: actions under goals and ICT objectives the user may see.
+    objectives = _visible(ICTStrategicObjectiveVersion.objects.all(), user, cycle)
+    goals = _visible(
+        PlanningGoal.objects.filter(plan_revision=revision, strategic_objective__in=objectives), user, cycle
     )
+    actions = list(
+        _visible(
+            PlanningAction.objects.filter(plan_revision=revision, goal__in=goals)
+            .select_related("goal", "owner", "execution_unit")
+            .order_by("code"),
+            user,
+            cycle,
+        )
+    )
+    need_codes = {
+        action.pk: sorted(related_items(action, "needs", user, cycle).values_list("code", flat=True))
+        for action in actions
+    }
     rows = [
         [
             action.code,
@@ -137,7 +158,7 @@ def action_plan_workbook(revision, user) -> bytes:
             format_date(action.planned_start),
             format_date(action.planned_end),
             float(action.estimated_person_days) if action.estimated_person_days is not None else "",
-            ", ".join(sorted(need.code for need in action.needs.all())),
+            ", ".join(need_codes[action.pk]),
         ]
         for action in actions
     ]
@@ -196,13 +217,13 @@ def import_draft_needs(campaign, actor, content: bytes) -> list[PlanningNeed]:
     units = {unit.code.upper(): unit for unit in domain.need_contributor_units(actor, campaign)}
     if not units:
         raise PermissionDenied(gettext("You can't contribute to this campaign."))
-    categories = {value: value for value in PlanningNeedCategory.values}
+    categories = {value.casefold(): value for value in PlanningNeedCategory.values}
     categories.update({str(label).casefold(): value for value, label in PlanningNeedCategory.choices})
     errors, created = [], []
     for number, values in _import_rows(content):
         unit = units.get(values.get("unit", "").upper())
         category_text = values.get("category", "")
-        category = categories.get(category_text) or categories.get(category_text.casefold())
+        category = categories.get(category_text.casefold())
         if unit is None:
             errors.append(
                 gettext("Line {value0}: unit {value1} is not one you can contribute for.").format(
@@ -210,7 +231,7 @@ def import_draft_needs(campaign, actor, content: bytes) -> list[PlanningNeed]:
                 )
             )
             continue
-        if category_text and category is None:
+        if category is None:
             errors.append(
                 gettext("Line {value0}: unknown category {value1}.").format(
                     value0=number, value1=category_text
@@ -222,7 +243,7 @@ def import_draft_needs(campaign, actor, content: bytes) -> list[PlanningNeed]:
             unit=unit,
             requester=actor,
             code=values.get("code", ""),
-            category=category or PlanningNeedCategory.OTHER,
+            category=category,
             title=values.get("title", ""),
             description=values.get("description", ""),
             justification=values.get("justification", ""),

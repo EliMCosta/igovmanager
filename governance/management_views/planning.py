@@ -2318,7 +2318,7 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
         pk=revision_pk,
         plan__cycle__in=scoped_planning_cycles(request.user),
     )
-    if not sheets.can_export_planning(request.user):
+    if not sheets.can_export_planning(request.user, revision.plan.cycle):
         raise PermissionDenied(gettext("You are not allowed to export planning spreadsheets."))
     content = builders[kind](revision, request.user)
     AuditEvent.append(
@@ -2331,8 +2331,10 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
     response = HttpResponse(
         content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
-    filename = f"govtic-{revision.plan.code}-r{revision.revision}-{kind}.xlsx".replace(" ", "_")
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    from django.utils.http import content_disposition_header
+
+    filename = f"govtic-{revision.plan.code}-r{revision.revision}-{kind}.xlsx"
+    response["Content-Disposition"] = content_disposition_header(True, filename)
     return response
 
 
@@ -2345,6 +2347,14 @@ class PlanningNeedImportForm(forms.Form):
             "the whole file."
         ),
     )
+
+    def clean_file(self):
+        from governance.services.planning_spreadsheets import MAX_IMPORT_BYTES
+
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_IMPORT_BYTES:
+            raise ValidationError(gettext("The file is too large. Split it into smaller files."))
+        return upload
 
 
 @login_required

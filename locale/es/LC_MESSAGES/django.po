@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:28-0300\n"
+"POT-Creation-Date: 2026-09-28 10:36-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -10817,6 +10817,9 @@ msgstr ""
 "necesidades se crean como sus borradores; cualquier línea no válida rechaza "
 "todo el archivo."
 
+msgid "The file is too large. Split it into smaller files."
+msgstr "El archivo es demasiado grande. Divídalo en archivos más pequeños."
+
 #, python-brace-format
 msgid "{value0} needs imported as drafts."
 msgstr "{value0} necesidades importadas como borrador."
@@ -18318,9 +18321,6 @@ msgstr "Inventario de necesidades"
 
 msgid "Action plan"
 msgstr "Plan de acción"
-
-msgid "The file is too large. Split it into smaller files."
-msgstr "El archivo es demasiado grande. Divídalo en archivos más pequeños."
 
 #, python-brace-format
 msgid "Import at most {value0} needs at a time."

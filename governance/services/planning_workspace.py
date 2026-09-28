@@ -880,7 +880,7 @@ def workspace(request, cycle):
         ),
         "campaign": campaign,
         "needs": needs,
-        "can_export_planning": can_export_planning(user),
+        "can_export_planning": can_export_planning(user, cycle),
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,

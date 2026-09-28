@@ -34,8 +34,15 @@ def test_inventory_and_action_plan_download_as_spreadsheets(client, planning_cas
     actions = client.get(reverse("management:planning-revision-spreadsheet", args=[revision.pk, "actions"]))
     rows = _sheet(actions)
     [row] = [row for row in rows[1:] if row[0] == action.code]
-    assert need.code in row[-1]
+    # The needs column shows what the plan tab shows this user under the action.
+    from governance.services.planning_workspace import related_items
+
+    shown = sorted(
+        related_items(action, "needs", manager, revision.plan.cycle).values_list("code", flat=True)
+    )
+    assert (row[-1] or "") == ", ".join(shown)
     assert AuditEvent.objects.filter(action="EXPORT", object_id=str(revision.pk)).count() == 2
+    assert actions["Content-Disposition"].startswith("attachment; filename=")
     assert (
         client.get(
             reverse("management:planning-revision-spreadsheet", args=[revision.pk, "other"])
@@ -74,7 +81,7 @@ def test_draft_needs_import_from_csv_all_or_nothing(client, planning_case):
     client.force_login(manager)
     url = reverse("management:planning-need-import", args=[campaign.pk])
     upload = SimpleUploadedFile(
-        "needs.csv", _csv(f"IMP-1;{unit};SERVICE;Portal;Desc;Why;Outcome", f"imp-2;{unit};;Other;D;W;O")
+        "needs.csv", _csv(f"IMP-1;{unit};SERVICE;Portal;Desc;Why;Outcome", f"imp-2;{unit};other;Other;D;W;O")
     )
     response = client.post(url, {"file": upload})
     assert response.status_code == 302
@@ -83,3 +90,10 @@ def test_draft_needs_import_from_csv_all_or_nothing(client, planning_case):
         ("IMP-1", "DRAFT", manager.pk, "SERVICE"),
         ("IMP-2", "DRAFT", manager.pk, "OTHER"),
     ]
+
+
+def test_import_requires_a_known_category(planning_case):
+    manager, _approver, _cycle, _foundation, need, _revision, _action = planning_case
+    campaign = _open_campaign(need)
+    with pytest.raises(ValidationError):
+        import_draft_needs(campaign, manager, _csv(f"IMP-9;{need.unit.code};;Portal;Desc;Why;Outcome"))
