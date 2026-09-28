@@ -352,6 +352,8 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
                 "overview_label": "Gestão",
                 "kpis": context["kpis"][:1],
                 "domain_overview": [context["domain_overview"][2]],
+                "charts": context["charts"]
+                | {"objectives": {"total": 0, "url": "/services.html"}, "indicators": {"total": 0}},
             },
         ),
         ("help", "management/help.html", "/manage/help/", {}),

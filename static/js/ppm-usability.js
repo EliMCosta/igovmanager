@@ -25,12 +25,4 @@
       if (select.selectedOptions[0]?.hidden) select.value = '';
     });
   });
-  const group = document.querySelector('[data-ppm-group-status]');
-  if (group) group.querySelector('form').addEventListener('submit', event => {
-    const status = document.getElementById('id_status');
-    if (status.value !== group.dataset.ppmGroupStatus && ['COMPLETED', 'CANCELLED'].includes(status.value)) {
-      const title = document.getElementById('id_title').value;
-      if (!window.confirm(interpolate(gettext("Set %(value1)s to %(value0)s?"), {value0: status.selectedOptions[0].textContent, value1: title}, true))) {event.preventDefault(); event.stopPropagation();}
-    }
-  });
 })();

@@ -31,7 +31,7 @@
   "catalog-topology": {
     "governance/services/topology.py": "d4ba2abb32ffc7df675f303d4c34db117d7211f7532a482be19a6e290acf29aa",
     "governance/signals.py": "b1175269a80087d6f34f97aabd959ca598194c9610c4bf9461d7303b43ebe726",
-    "governance/management_views/portfolio.py": "4bc3252bbd686bf05e7a3f71946ee80ddd106a12eb3a04e9e51b99dba5671953"
+    "governance/management_views/portfolio.py": "0f0cfbdad5250f8cbf9451d26f99239481630c7596d7d245f1c8be2deba4cf13"
   },
   "change-control": {
     "governance/services/oversight.py#assess_change": "6c577f55c550848edd582e1f68bf109f3ac8da9ed42f948eefe59b45aa5fd6a3",
@@ -119,7 +119,7 @@
     "integrations/operations.py#import_service_measurement": "db5d4da28ebf8a76469eb3ab550ea87a9786aac00d10a76b7c0b876cf1862cd1"
   },
   "governance-decisions": {
-    "governance/management_views/strategy.py": "7b4993fb04e6ea0238fd404a75910209e809fbf0d3dd9e138ba62179abf8f5b5"
+    "governance/management_views/strategy.py": "107424d07e7126bd1625f7af10f1b275fda8fb8416492bb24e353ffee5b1f931"
   },
   "guiding-documents": {
     "governance/services/guiding_documents.py#submit_revision": "8075a57923fc7db59f6c3be8ca3aa9bce7bf196cd545b89ee5ed05e60b555a83",
@@ -130,7 +130,7 @@
     "core/access_control.py": "f975bcde08847f13d5ea88a76a4a091416ce2731fb3e210b76bfe8c2f167ee22",
     "core/permissions.py": "c0189d22f9a841e1485e626035d4ac6556ad5ec8acf1705d8787a48871f082f5",
     "core/mfa.py": "7f5243d50027e176312ade0695e518c0828ffb573cbf74441ca42c125e0dd0e5",
-    "governance/management_views/settings.py": "84320919f54ba5f6b3a7ef69c829b7c78c3cffde4c0434f1d443060fdeedf10f"
+    "governance/management_views/settings.py": "d2d0b2a8a2cc331eef70a433ef29ac3d19a8d7da2e0adf2ff3af3e3058b4da29"
   },
   "imports-exports": {
     "governance/services/imports.py": "b08bbc09727cb79602fefc96e9c1648fdf395c96e24caae9261d3dea08c96be1",
@@ -141,7 +141,7 @@
   "job-processing": {
     "core/jobs.py": "714cc199606445da4817bb903a4b3ac85074bf867bc6782e3793f9d442fbdfd2",
     "core/management/commands/runworker.py": "25d2a3ad1e93b8eb37df8daa4a7781b87acd1d3ea790f3c759e97689ebe0eb7c",
-    "governance/management_views/operations.py": "2cc91cba40d5fa9d9cae2f8ba24268e73c5b380cb0ca6a3159da43eca0f7f935",
+    "governance/management_views/operations.py": "9a553c33e4542c7ae4dbb95625fc259f32ea186d0fa63305156d252e6f8ca960",
     "core/models.py#BackgroundJob": "07e4777d3c5b91bcdffcdc9cb16a54adf892e359bce0d29d0bd6b61284cf91e5"
   },
   "measurement-approval": {

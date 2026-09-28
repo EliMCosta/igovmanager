@@ -485,4 +485,4 @@ def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, c
     )
     response = client.post(url, values)
     assert response.status_code == 302, response.context["form"].errors
-    assert [str(message) for message in get_messages(response.wsgi_request)] == ["Handover saved."]
+    assert [str(message) for message in get_messages(response.wsgi_request)] == ["Passagem para operação salva."]

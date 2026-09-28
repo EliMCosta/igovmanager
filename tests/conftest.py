@@ -2,13 +2,43 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.servers.basehttp import ThreadedWSGIServer
+from django.test.testcases import LiveServerThread
 
 from core.models import OrganizationUnit, Role, RoleAssignment
 
 pytest_plugins = ["tests.support.planning_workspace", "tests.support.unit_scope"]
+
+
+class SerializedWSGIServer(ThreadedWSGIServer):
+    """The live server shares the in-memory SQLite connection with every request thread.
+
+    Concurrent browser requests would interleave savepoints on that single
+    connection ("no such savepoint", broken atomic blocks), so each request is
+    handled and its response consumed and closed under one lock.
+    """
+
+    def set_app(self, application):
+        lock = threading.Lock()
+
+        def app(environ, start_response):
+            # ponytail: buffers whole responses; stream if a test ever needs SSE.
+            with lock:
+                response = application(environ, start_response)
+                try:
+                    return [b"".join(response)]
+                finally:
+                    if hasattr(response, "close"):
+                        response.close()
+
+        super().set_app(app)
+
+
+LiveServerThread.server_class = SerializedWSGIServer
 
 
 @pytest.fixture
@@ -161,7 +191,6 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
 
     from django.apps import apps
     from django.core import management
-    from django.core.management.sql import emit_post_migrate_signal
     from django.db import connections
 
     original = management.call_command
@@ -185,12 +214,49 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
                 for stale in template.parent.glob("govtic-test-template-*"):
                     if not stale.name.startswith(template.name):
                         stale.unlink(missing_ok=True)
+                _template.append(template)
                 return None
-        with closing(sqlite3.connect(template)) as source:
-            source.backup(connection.connection)
-        emit_post_migrate_signal(0, False, connection.alias, apps=apps, plan=[])
+        _template.append(template)
+        _load_template(connection)
         return None
 
     management.call_command = call_command
     yield
     management.call_command = original
+
+
+_template: list = []  # the migrated SQLite template path, once the test DB is built
+
+
+def _load_template(connection):
+    import sqlite3
+    from contextlib import closing
+
+    from django.apps import apps
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.management.sql import emit_post_migrate_signal
+
+    with closing(sqlite3.connect(_template[0])) as source:
+        source.backup(connection.connection)
+    ContentType.objects.clear_cache()
+    emit_post_migrate_signal(0, False, connection.alias, apps=apps, plan=[])
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """A transactional test's flush drops migration-seeded rows (access roles, reference data).
+
+    Reload the template so later tests on this worker see the migrated state again.
+    """
+    result = yield
+    if _template and nextitem is not None:
+        from pytest_django.plugin import blocking_manager_key
+
+        from tests.support.planning_workspace import _transactional
+
+        if _transactional(item):
+            from django.db import connection
+
+            with item.config.stash[blocking_manager_key].unblock():
+                _load_template(connection)
+    return result

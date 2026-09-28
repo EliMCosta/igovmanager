@@ -34,7 +34,7 @@ const { chromium, expect } = require('@playwright/test');
       await page.locator('[name=decision]').selectOption('KEEP');
       await page.locator('[name=rationale]').fill('Planejamento permanece adequado; corrigir na execução.');
       await page.getByRole('button',{name:'Registrar destinação',exact:true}).click();
-      await expect(page).toHaveURL(/\/findings\/[\w-]+\/$/);
+      await expect(page).toHaveURL(/\/findings\/[\w-]+\/(\?.*)?$/);
       await page.goto(s.treatmentURL);
       const send = page.locator('form').filter({has:page.locator('[name=action][value=send]')});
       await send.locator('[name=authority]').fill('DIGER');

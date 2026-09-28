@@ -49,6 +49,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const defaults = page.locator('form').filter({ has: page.getByRole('button', { name: 'Aplicar a todos', exact: true }) });
     await fields({ owner: data.manager, target_maturity: '3', execution_mode: 'LOCAL', cadence: 'ANNUAL' }, defaults);
     await defaults.getByRole('button', { name: 'Aplicar a todos', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirmar e aplicar', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Ativar revisão', exact: true })).toBeDisabled();
     await go(data.approval);
     await page.locator('#recorder-plan').selectOption(data.approver);

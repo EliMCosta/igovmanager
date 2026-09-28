@@ -2,6 +2,12 @@ const fs = require('node:fs');
 const { chromium, firefox, webkit, expect } = require('@playwright/test');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 let lastPage;
+// Links and redirects carry the analysis scope (scope_unit/scope_mode/scope_content); compare without it.
+const unscoped = href => {
+  const url = new URL(href, 'http://x');
+  for (const key of ['scope_unit', 'scope_mode', 'scope_content']) url.searchParams.delete(key);
+  return url.pathname + url.search;
+};
 
 (async () => {
   for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
@@ -45,17 +51,21 @@ let lastPage;
       };
       for (const [index, list] of data.lists.entries()) {
         await visit(list);
+        // Collections redirect to an explicit analysis scope; compare against the scoped URL.
+        const scoped = new URL(page.url());
+        const listURL = scoped.pathname + scoped.search;
         await expect(page.locator('.page-header-eyebrow')).toHaveText('Management');
-        const newCycle = page.getByRole('link', { name: 'New Cycle', exact: true });
+        // The empty state repeats the header action; use the header one.
+        const newCycle = page.locator('.page-header-actions').getByRole('link', { name: 'New Cycle', exact: true });
         const create = new URL(await newCycle.getAttribute('href'), data.base).href;
         await keyboard(newCycle);
         await expect(page).toHaveURL(create);
         await keyboard(page.getByRole('link', { name: 'Cancel', exact: true }));
-        await expect(page).toHaveURL(data.base + list);
+        await expect(page).toHaveURL(data.base + listURL);
         await page.goto(create);
         await save();
         await expect(page).toHaveURL(create);
-        await expect(page.locator('.form-actions-sticky').getByRole('link', { name: 'Cancel', exact: true })).toHaveAttribute('href', list);
+        await expect(page.locator('.form-actions-sticky').getByRole('link', { name: 'Cancel', exact: true })).toHaveAttribute('href', listURL);
         for (const [field, value] of Object.entries({ ...data.createData, code: `NAV-${name}-${width}-${index}` })) {
           const controls = page.locator(`[name="${field}"]`);
           const control = controls.first();
@@ -81,12 +91,12 @@ let lastPage;
       for (const form of data.forms) {
         await visit(form.path);
         const cancel = page.getByRole('link', { name: 'Cancel', exact: true });
-        await expect(cancel).toHaveAttribute('href', form.destination);
+        expect(unscoped(await cancel.getAttribute('href'))).toBe(form.destination);
         await keyboard(cancel);
-        await expect(page).toHaveURL(data.base + form.destination);
+        await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
         await visit(form.path);
         await save();
-        await expect(page).toHaveURL(data.base + form.destination);
+        await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
         await selected('Cycles and plans');
       }
       for (const path of data.service) {
@@ -95,13 +105,13 @@ let lastPage;
           const nav = page.locator('nav[aria-label="Service management"]');
           await keyboard(page.locator('details').filter({ has: nav }).locator('summary'));
           await expect(nav.locator('[aria-current="page"]')).toHaveText('Continual improvement');
-          if (suffix) await expect(nav.getByRole('link', { name: 'Continual improvement', exact: true })).toHaveAttribute('href', new RegExp(`service=${data.serviceFilter}$`));
+          if (suffix) expect(unscoped(await nav.getByRole('link', { name: 'Continual improvement', exact: true }).getAttribute('href'))).toMatch(new RegExp(`\\?service=${data.serviceFilter}$`));
         }
       }
       for (const route of data.compliance) {
         await visit(route.path);
         await selected(route.selected);
-        await expect(page.locator(`.management-breadcrumbs a[href="${route.parent}"]`)).toBeVisible();
+        await expect(page.locator(`.management-breadcrumbs a[href="${route.parent}"], .management-breadcrumbs a[href^="${route.parent}?scope_unit="]`)).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-${route.selected}.png`, fullPage: true });
       }
       for (const [language, board, table, management] of [

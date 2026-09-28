@@ -703,9 +703,9 @@ def workspace(request, cycle):
     )
     issue_links = []
     for message in issues:
-        section = getattr(message, "section", None) or "approvals"
+        target = getattr(message, "section", None) or "approvals"
         # "preparation"/"needs" are top-level tabs; the other sections live inside "plan".
-        destination = url(section) if section in {"preparation", "needs"} else url("plan", section)
+        destination = url(target) if target in {"preparation", "needs"} else url("plan", target)
         issue_links.append((message, destination))
     overview_pending = [
         {"message": message, "owner": cycle.owner, "url": destination} for message, destination in issue_links

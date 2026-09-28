@@ -305,6 +305,7 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
     manager = user_factory()
     grant_work_management(manager)
     today = timezone.localdate()
+    today -= timedelta(days=today.weekday())  # Monday: the dates below stay on working days
 
     def add(count):
         for _ in range(count):
@@ -315,7 +316,7 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
                 description="Teste",
                 manager=manager,
                 planned_start=today,
-                planned_end=today + timedelta(days=30),
+                planned_end=today + timedelta(days=28),
             )
             create_task(
                 actor=manager,
@@ -323,7 +324,7 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
                 assignee=manager,
                 project=project,
                 start_date=today,
-                due_date=today + timedelta(days=40),
+                due_date=today + timedelta(days=42),
             )
 
     client.force_login(manager)
@@ -339,4 +340,4 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
     assert detail["tasks"]
     for field in ("forecast_finish", "forecast_variance", "progress", "health"):
         assert detail[field] == rows[0][field]
-    assert rows[0]["forecast_variance"] == 10
+    assert rows[0]["forecast_variance"] == 14

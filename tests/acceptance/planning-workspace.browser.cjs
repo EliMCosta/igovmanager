@@ -79,7 +79,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.locator(`form[action*="/PLAN/${data.publicationPlan}/"] button`).click();
       await expect(page.getByRole('heading',{name:'Prévia pública',exact:true})).toBeVisible();
       const submission = page.locator('.workflow-action').filter({
-        has: page.locator('form[action$="/send/"]'),
+        has: page.locator('form[action*="/send/"]'),
       });
       await submission.locator('summary').click();
       await submission.locator('select[name="reviewer"]').selectOption(data.approver);
@@ -174,7 +174,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
     await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');
     await save({unit:data.unit,fiscal_year:data.today.slice(0,4),available_budget:'100000',available_person_days:'100',operating_person_days:'20',assumptions:'Capacidade confirmada, com reserva para operação.',visibility:'PUBLIC'});
-    await go(assuranceUrl);await page.locator('a[href$="/assessments/create/"]').click();
+    await go(assuranceUrl);await page.locator('a[href*="/assessments/create/?"], a[href$="/assessments/create/"]').click();
     const assessmentUrl = page.url();
     const demandId = await page.locator('[name="demand"] option').filter({hasText:'Disponibilidade dos serviços'}).first().getAttribute('value');
     await go('/manage/management/planning/value/options/create/?need='+demandId);
@@ -187,7 +187,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await input.fill(name.endsWith('_evidence')?'Evidência da oficina, inventário e medições do serviço.':'Alternativa examinada; manter situação atual com acompanhamento neste ciclo.');
     }
     await save({});
-    await page.locator('form[action$="/consolidate/"] button').click();
+    await page.locator('form[action*="/consolidate/"] button').click();
     await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
     // A classified budget item and a training action feed the tactical Resources panels.
     await go('/manage/management/planning/content/budget/'+revisionId+'/create/');

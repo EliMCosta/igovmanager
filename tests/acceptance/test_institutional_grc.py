@@ -45,7 +45,7 @@ def test_grc_browser_journey(request, settings, tmp_path):
     live = request.getfixturevalue("live_server")
     payload = {
         "base": live.url,
-        "procedureVersion": procedure_revision.version,
+        "procedureVersion": str(procedure_revision.semver),
         "ownerSession": sessions[0],
         "reviewerSession": sessions[1],
         "reportReviewerSession": sessions[2],

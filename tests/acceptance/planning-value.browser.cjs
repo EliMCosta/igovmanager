@@ -30,7 +30,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     expect(accessibility.violations.map(v => ({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
     await go(data.select);
     await save({option:data.option,reason:'Reuso atende à necessidade com menor custo total.'});
-    await expect(page).toHaveURL(new URL(data.detail,data.base).href);
+    await expect(page).toHaveURL(url => url.pathname === data.detail);
     for (const width of [768,390]) {
       await page.setViewportSize({width,height:844});
       await expect(page.locator('h1')).toBeVisible();
@@ -39,13 +39,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     }
     await go(data.review);
     await save({measurement:data.measurement,outcome:'MET',analysis:'A medição aprovada confirma a melhoria para os usuários.'});
-    await expect(page).toHaveURL(new URL(data.detail,data.base).href);
+    await expect(page).toHaveURL(url => url.pathname === data.detail);
     await expect(page.locator('main')).toContainText('A medição aprovada confirma a melhoria');
     await go(data.benefit);
     expect(await page.title()).not.toContain('<');
     await page.getByRole('link',{name:'Avaliar benefício realizado',exact:true}).click();
     await save({measurement:data.measurement,outcome:'MET',analysis:'Aceite operacional e benefício confirmados.'});
-    await expect(page).toHaveURL(new URL(data.benefit,data.base).href);
+    await expect(page).toHaveURL(url => url.pathname === data.benefit);
     await expect(page.locator('main')).toContainText('Aceite operacional e benefício confirmados.');
     await page.screenshot({path:'/artifacts/benefit-mobile.png',fullPage:true});
     await go(data.list);

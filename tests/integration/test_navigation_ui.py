@@ -212,7 +212,7 @@ def test_contextual_lists_keep_search_and_navigation(client, user_factory, route
     response = client.get(reverse(route_name, kwargs={"kind": kind}), {"q": "verification"})
     assert response.status_code == 200
     body = response.content.decode()
-    assert 'name="q" value="verification"' in body
+    assert re.search(r'<input\b(?=[^>]*\bname="q")(?=[^>]*\bvalue="verification")', body)
     assert 'aria-current="page"' in body
 
 

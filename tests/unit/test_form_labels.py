@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from compliance.forms import ExternalAuditEngagementForm, ProgramForm
 from core.form_presentation import field_presentation, form_layout
-from core.models import Role
+from core.models import OrganizationUnit, Role
 from governance.forms import (
     ContractForm,
     ContractInstrumentForm,
@@ -17,6 +17,7 @@ from governance.forms import (
     InstitutionalPageForm,
     ITProcessForm,
     PlanningCycleForm,
+    PositionForm,
     ServiceForm,
     StyledModelForm,
     SupplierForm,
@@ -83,7 +84,7 @@ def test_management_forms_keep_useful_guidance_without_repeating_labels() -> Non
     for form_class in form_classes:
         if issubclass(form_class, forms.ModelForm) and form_class._meta.model is None:
             continue  # Abstract form bases may be imported by other modules in the suite.
-        form = form_class()
+        form = form_class(unit=OrganizationUnit()) if form_class is PositionForm else form_class()
         layout = form_layout(form)
         fields = [field.name for section in layout["sections"] for field in section["fields"]]
         assert sorted(fields) == sorted(field.name for field in form.visible_fields())

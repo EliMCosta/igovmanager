@@ -22,13 +22,15 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     const sidebar = page.locator('.sidebar');
     await expect(sidebar.getByRole('link', {name:'Gestão de portfólios', exact:true})).toHaveCount(0);
     await sidebar.getByRole('link', {name:'Projetos', exact:true}).click();
-    await page.locator('summary').filter({hasText:'Programas e portfólios'}).click();
-    await expect(page.locator(`a[href="${new URL(portfolioURL).pathname}"]`)).toBeVisible();
+    const programs = page.locator('details').filter({has:page.locator('summary', {hasText:'Programas e portfólios'})});
+    await programs.locator('summary').click();
+    // Links carry the organizational analysis scope query.
+    await expect(programs.locator(`a[href^="${new URL(portfolioURL).pathname}?"]`)).toBeVisible();
     await page.goto(new URL(data.projectURL, data.base).href);
     await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
     await page.locator('#id_code').fill('UI-PDTI-PROJECT');
     await page.getByRole('button', {name:'Criar e vincular projeto', exact:true}).click();
-    await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/$/);
+    await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/(\?[^#]*)?$/);
     await page.goto(portfolioURL);
     await page.getByRole('link', {name:'Lista', exact:true}).click();
     await expect(page.locator('[aria-label="Resumo executivo"] strong').first()).toHaveText('1');
