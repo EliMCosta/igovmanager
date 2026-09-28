@@ -33,6 +33,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ContractStatus,
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
@@ -933,6 +934,22 @@ class ContractSerializer(ValidatedModelSerializer):
 
     def get_quality_issues(self, obj) -> list[str]:
         return obj.quality_issues()
+
+    def validate_status(self, value):
+        # Closing/reopening are actions with a reason and an audit trail (Contract.close/reopen
+        # actions); mirror ContractForm, which never offers CLOSED as a plain field choice.
+        current = self.instance.status if self.instance else None
+        if value == ContractStatus.CLOSED and current != ContractStatus.CLOSED:
+            raise serializers.ValidationError(
+                gettext(
+                    "Use the close action to close the contract, so the reason and warnings are recorded."
+                )
+            )
+        if current == ContractStatus.CLOSED and value != ContractStatus.CLOSED:
+            raise serializers.ValidationError(
+                gettext("Use the reopen action to reopen the contract, so the reason is recorded.")
+            )
+        return value
 
 
 class TopologyNodeSerializer(ValidatedModelSerializer):

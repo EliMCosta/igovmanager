@@ -206,7 +206,12 @@ from governance.serializers import (
     TopologyEdgeSerializer,
     TopologyNodeSerializer,
 )
-from governance.services.contracts import scoped_suppliers
+from governance.services.contracts import (
+    close_contract,
+    close_contract_warnings,
+    reopen_contract,
+    scoped_suppliers,
+)
 from governance.services.guiding_documents import (
     approve_revision,
     clone_institutional_content,
@@ -725,6 +730,33 @@ class ContractViewSet(ScopedModelViewSet):
     serializer_class = ContractSerializer
     write_roles = (CapabilityCode.CONTRACTS_MANAGE,)
     read_roles = (CapabilityCode.CONTRACTS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+    action_permission_names = {"close": "update", "reopen": "update"}
+
+    @decorators.action(detail=True, methods=["post"])
+    def close(self, request, pk=None):
+        contract = self.get_object()
+        warnings = [str(issue) for issue in close_contract_warnings(contract)]
+        try:
+            contract = close_contract(actor=request.user, contract=contract, reason=_request_reason(request))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        data = self.get_serializer(contract).data
+        data["warnings"] = warnings
+        return response.Response(data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def reopen(self, request, pk=None):
+        try:
+            contract = reopen_contract(
+                actor=request.user, contract=self.get_object(), reason=_request_reason(request)
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return response.Response(self.get_serializer(contract).data)
 
 
 class ContractChildViewSet(viewsets.ModelViewSet):

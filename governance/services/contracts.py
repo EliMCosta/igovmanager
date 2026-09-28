@@ -9,7 +9,7 @@ from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from core.issues import Issue
 from core.localization import format_money
-from core.models import CapabilityCode, Notification, NotificationSeverity
+from core.models import AuditEvent, CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
@@ -288,10 +288,16 @@ def close_contract(*, actor, contract: Contract, reason: str) -> Contract:
     if not reason:
         raise ValidationError(gettext("Please state the reason for closing the contract."))
     previous = contract.status
+    previous_phase = contract.phase
     contract.status = ContractStatus.CLOSED
     contract.full_clean()
     contract.save()
-    record_transition(contract, actor, "CLOSE", metadata={"from": previous, "reason": reason})
+    record_transition(
+        contract,
+        actor,
+        "CLOSE",
+        metadata={"from": previous, "previous_phase": previous_phase, "reason": reason},
+    )
     return contract
 
 
@@ -309,11 +315,24 @@ def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
         raise ValidationError(gettext("Please state the reason for reopening the contract."))
     contract.status = ContractStatus.NORMAL
     # Closing forces phase to CLOSED (Contract.save); reopening must move it off CLOSED too,
-    # otherwise recalculate()'s guard would leave it stuck there. Execution is the sensible
-    # default while recalculate() below immediately re-derives it for lot-backed contracts.
-    contract.phase = ContractPhase.EXECUTION
+    # otherwise recalculate()'s guard would leave it stuck there. Restore whatever phase the
+    # contract was in right before it was closed (recorded on the CLOSE audit event), falling
+    # back to Execution when there is none (e.g. a contract closed directly by the CSV import).
+    last_close = (
+        AuditEvent.objects.filter(
+            object_type=contract._meta.label_lower, object_id=str(contract.pk), action="WORKFLOW_CLOSE"
+        )
+        .order_by("-occurred_at")
+        .first()
+    )
+    restored_phase = last_close.metadata.get("previous_phase") if last_close else None
+    if restored_phase not in ContractPhase.values:
+        restored_phase = ContractPhase.EXECUTION
+    contract.phase = restored_phase
     contract.full_clean()
     contract.save()
     contract.recalculate()
-    record_transition(contract, actor, "REOPEN", metadata={"reason": reason})
+    record_transition(
+        contract, actor, "REOPEN", metadata={"reason": reason, "restored_phase": restored_phase}
+    )
     return contract

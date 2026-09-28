@@ -192,6 +192,68 @@ def test_close_contract_requires_reason_warns_and_derives_active_and_phase(contr
 
 
 @pytest.mark.django_db
+def test_reopen_contract_restores_the_phase_it_had_before_closing(contract, unit, user_factory):
+    from governance.models import ContractPhase
+    from governance.services.contracts import close_contract, reopen_contract
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    contract.phase = ContractPhase.PROCUREMENT
+    contract.save(update_fields=["phase", "updated_at"])
+
+    closed = close_contract(actor=manager, contract=contract, reason="Objeto entregue e aceito.")
+    assert closed.phase == ContractPhase.CLOSED
+
+    reopened = reopen_contract(actor=manager, contract=closed, reason="Retomada de execução.")
+    assert reopened.phase == ContractPhase.PROCUREMENT
+
+
+@pytest.mark.django_db
+def test_contract_api_rejects_status_bypass_and_close_reopen_actions_require_reason(
+    client, contract, unit, user_factory
+):
+    from core.models import AuditEvent
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    client.force_login(manager)
+    detail_url = f"/api/v1/portfolio/contracts/{contract.pk}/"
+    close_url = f"{detail_url}close/"
+    reopen_url = f"{detail_url}reopen/"
+
+    bypass_close = client.patch(
+        detail_url, {"status": ContractStatus.CLOSED}, content_type="application/json"
+    )
+    assert bypass_close.status_code == 400
+    contract.refresh_from_db()
+    assert contract.status == ContractStatus.NORMAL
+
+    missing_reason = client.post(close_url, {}, content_type="application/json")
+    assert missing_reason.status_code == 400
+
+    closed = client.post(close_url, {"reason": "Objeto entregue e aceito."}, content_type="application/json")
+    assert closed.status_code == 200, closed.content
+    body = closed.json()
+    assert (body["status"], body["active"]) == (ContractStatus.CLOSED, False)
+    assert "warnings" in body
+    contract.refresh_from_db()
+    assert contract.status == ContractStatus.CLOSED
+    assert AuditEvent.objects.filter(
+        object_type="governance.contract", object_id=str(contract.pk), action="WORKFLOW_CLOSE"
+    ).exists()
+
+    bypass_reopen = client.patch(
+        detail_url, {"status": ContractStatus.NORMAL}, content_type="application/json"
+    )
+    assert bypass_reopen.status_code == 400
+
+    reopened = client.post(reopen_url, {"reason": "Retomada de execução."}, content_type="application/json")
+    assert reopened.status_code == 200, reopened.content
+    assert reopened.json()["status"] == ContractStatus.NORMAL
+    assert AuditEvent.objects.filter(
+        object_type="governance.contract", object_id=str(contract.pk), action="WORKFLOW_REOPEN"
+    ).exists()
+
+
+@pytest.mark.django_db
 def test_alerts_reach_substitute_inspector(contract, user_factory):
     substitute = user_factory(role=None)
     substitute.email = "substituto@example.gov.br"

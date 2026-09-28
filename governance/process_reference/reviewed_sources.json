@@ -63,7 +63,7 @@
     "governance/services/oversight.py#retire_continuity_plan": "98232c8e6d56ce508256169d9078534806a874734b8485511a176fab1c5f4520"
   },
   "contract-administration": {
-    "governance/services/contracts.py": "f0658574f817b732bc8ad8186ddb65368870c8b731159266f6ccce813da2805d",
+    "governance/services/contracts.py": "5ca4010684ded1b20e460608405e460de2e98f6e68f2a9193ffc10a881fbb866",
     "governance/management_views/contracts.py": "6a113d42a23386943d7a0a6656d11756d958dfa4993dce66e99c79dd900c6766"
   },
   "contract-review": {

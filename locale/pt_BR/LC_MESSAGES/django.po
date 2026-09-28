@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 21:56-0300\n"
+"POT-Creation-Date: 2026-09-27 22:56-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -9797,7 +9797,8 @@ msgid "Reopen"
 msgstr "Reabrir"
 
 msgid "Closed contracts are read-only; reopen it to make changes."
-msgstr "Contratos encerrados são somente leitura; reabra-o para fazer alterações."
+msgstr ""
+"Contratos encerrados são somente leitura; reabra-o para fazer alterações."
 
 msgid "Contract up-to-date."
 msgstr "Contrato atualizado."
@@ -14364,6 +14365,19 @@ msgstr "Informe uma lista de identificadores de serviços."
 msgid "One or more informed services do not exist."
 msgstr "Um ou mais serviços informados não existem."
 
+msgid ""
+"Use the close action to close the contract, so the reason and warnings are "
+"recorded."
+msgstr ""
+"Use a ação de encerramento para encerrar o contrato, para que o motivo e os "
+"avisos sejam registrados."
+
+msgid ""
+"Use the reopen action to reopen the contract, so the reason is recorded."
+msgstr ""
+"Use a ação de reabertura para reabrir o contrato, para que o motivo seja "
+"registrado."
+
 msgid "Identity fields synchronized by LDAP are read-only."
 msgstr "Campos de identidade sincronizados pelo LDAP são somente leitura."
 
@@ -15437,16 +15451,19 @@ msgstr "Contrato {value0} está vencido há {value1} dias"
 msgid "Contract {value0} expires in {value1} days"
 msgstr "Contrato {value0} vence em {value1} dias"
 
+#, python-brace-format
 msgid "There is {value0} pending obligation."
 msgid_plural "There are {value0} pending obligations."
 msgstr[0] "Há {value0} obrigação pendente."
 msgstr[1] "Há {value0} obrigações pendentes."
 
+#, python-brace-format
 msgid "There is {value0} open performance review."
 msgid_plural "There are {value0} open performance reviews."
 msgstr[0] "Há {value0} revisão de desempenho em aberto."
 msgstr[1] "Há {value0} revisões de desempenho em aberto."
 
+#, python-brace-format
 msgid "There is an unsettled amount of {value0}."
 msgstr "Há um valor não liquidado de {value0}."
 
@@ -24721,7 +24738,9 @@ msgstr "Nenhum plano cadastrado."
 msgid ""
 "Closing marks the contract as finished; reopening it afterwards also needs a "
 "reason."
-msgstr "Encerrar marca o contrato como finalizado; reabri-lo depois também exige um motivo."
+msgstr ""
+"Encerrar marca o contrato como finalizado; reabri-lo depois também exige um "
+"motivo."
 
 msgid "Reopening returns the contract to its active status."
 msgstr "A reabertura retorna o contrato à situação ativa."
