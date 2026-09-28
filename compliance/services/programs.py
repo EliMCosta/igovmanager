@@ -536,6 +536,14 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
     ]
 
 
+def schedulable_controls(baseline: BaselineRevision):
+    """Recurring controls the program itself assesses (a unit program doesn't run CENTRAL ones)."""
+    items = baseline.controls.exclude(cadence=ControlCadence.ON_DEMAND)
+    if baseline.program.unit_id:
+        items = items.exclude(execution_mode=ExecutionMode.CENTRAL)
+    return items
+
+
 @transaction.atomic
 def schedule_baseline_controls(
     baseline: BaselineRevision,
@@ -559,7 +567,7 @@ def schedule_baseline_controls(
         raise ValidationError(gettext("Schedule assessments on the active baseline."))
     if spread_days < 0:
         raise ValidationError(gettext("The spread cannot be negative."))
-    items = baseline.controls.exclude(cadence=ControlCadence.ON_DEMAND)
+    items = schedulable_controls(baseline)
     if domain_ids:
         items = items.filter(control__domain_id__in=domain_ids)
     if only_unscheduled:

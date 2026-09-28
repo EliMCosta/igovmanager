@@ -160,6 +160,7 @@ from compliance.services.programs import (
     baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
+    schedulable_controls,
     schedule_baseline_controls,
 )
 from compliance.services.workflow import (
@@ -891,7 +892,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
                 baseline=baseline, initial={"first_due": timezone.localdate() + timedelta(days=7)}
             ),
             "unscheduled_count": (
-                baseline.controls.filter(next_due__isnull=True).exclude(cadence="ON_DEMAND").count()
+                schedulable_controls(baseline).filter(next_due__isnull=True).count()
                 if baseline.state == BaselineState.ACTIVE
                 else 0
             ),
@@ -1407,6 +1408,13 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Campaign initiated and executors notified."))
+            if campaign.skipped_control_codes:
+                messages.warning(
+                    request,
+                    gettext("Left out because already open in another active campaign: {value0}.").format(
+                        value0=", ".join(campaign.skipped_control_codes)
+                    ),
+                )
             return redirect("compliance:campaign-detail", pk=campaign.pk)
     return render(
         request,

@@ -160,15 +160,14 @@ def start_campaign(
         .values("program_control__control_id")
     )
     busy = queryset.filter(control_id__in=open_assessments)
-    if controls is not None and busy.exists():
+    busy_codes = sorted(set(busy.values_list("control__code", flat=True)))
+    items = list(queryset.exclude(pk__in=busy.values("pk")))
+    if not items and busy_codes:
         raise ValidationError(
             gettext("These controls are already open in another active campaign: {value0}.").format(
-                value0=", ".join(
-                    busy.order_by("control__code").values_list("control__code", flat=True).distinct()
-                )
+                value0=", ".join(busy_codes)
             )
         )
-    items = list(queryset.exclude(pk__in=busy.values("pk")))
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
     plan = {}
@@ -196,6 +195,8 @@ def start_campaign(
         status=CampaignStatus.ACTIVE,
         created_by=actor,
     )
+    # Callers tell the user which selected controls were left out because they're already open.
+    campaign.skipped_control_codes = busy_codes
     for item in items:
         active_tests, executor = plan[item.pk]
         assessment = ControlAssessment.objects.create(

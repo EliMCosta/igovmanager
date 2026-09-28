@@ -59,3 +59,49 @@ def test_missing_procedure_reminder_is_weekly(catalog_factory, user_factory, uni
     )
     year, week, _ = timezone.localdate().isocalendar()
     assert keys == [f"procedure-required:{item.pk}:{year}-W{week}"]
+
+
+def test_unit_programs_do_not_schedule_central_controls(catalog_factory, user_factory, unit):
+    from compliance.models import ExecutionMode
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    institutional = ComplianceProgram.objects.create(code="INST", name="Institutional")
+    parent, _item = configured_baseline(institutional, release, control, manager, mode=ExecutionMode.CENTRAL)
+    plan_execution(baseline=parent)
+    activate_baseline(parent, manager)
+    program = ComplianceProgram.objects.create(code="UNIT", name="Unit", unit=unit, parent=institutional)
+    baseline, item = configured_baseline(
+        program, release, control, manager, parent_revision=parent, mode=ExecutionMode.CENTRAL
+    )
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+
+    assert schedule_baseline_controls(baseline, manager, first_due=timezone.localdate()) == 0
+    item.refresh_from_db()
+    assert item.next_due is None
+
+
+def test_campaign_skips_controls_already_open_elsewhere(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import start_campaign
+    from tests.support.procedure_helpers import prepare_procedures
+
+    manager, baseline, item = _active(catalog_factory, user_factory, unit)
+    prepare_procedures(baseline.program)
+    today = timezone.localdate()
+    start_campaign(
+        program=baseline.program,
+        name="First",
+        starts_on=today,
+        due_date=today + timedelta(days=5),
+        actor=manager,
+    )
+    with pytest.raises(Exception, match=item.control.code):
+        start_campaign(
+            program=baseline.program,
+            name="Second",
+            starts_on=today,
+            due_date=today + timedelta(days=5),
+            actor=manager,
+            controls=[item],
+        )
