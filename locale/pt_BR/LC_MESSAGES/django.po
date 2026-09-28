@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 13:35-0300\n"
+"POT-Creation-Date: 2026-09-28 13:40-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -6586,6 +6586,9 @@ msgstr "Conclua ou cancele o exercício para preservar seu histórico."
 msgid "The supplier is out of its scope."
 msgstr "O fornecedor está fora do seu escopo."
 
+msgid "The contract is out of your scope."
+msgstr "O contrato está fora do seu escopo."
+
 msgid "Only editable evaluations can be changed."
 msgstr "Somente avaliações editáveis podem ser alteradas."
 
@@ -12438,7 +12441,9 @@ msgstr ""
 msgid ""
 "The periodicity of the indicator must be the plan's monitoring cadence or a "
 "multiple of it."
-msgstr "A periodicidade do indicador deve ser a cadência de monitoramento do plano ou um múltiplo dela."
+msgstr ""
+"A periodicidade do indicador deve ser a cadência de monitoramento do plano "
+"ou um múltiplo dela."
 
 msgid "The indicator is outside the organizational scope of the cycle."
 msgstr "O indicador está fora do escopo organizacional do ciclo."
@@ -30685,6 +30690,11 @@ msgstr "Qualidade"
 
 msgid "Measured evidence for the period"
 msgstr "Evidências medidas no período"
+
+msgid ""
+"You have no access to this supplier's contracts, so their measured evidence "
+"isn't shown."
+msgstr "Você não tem acesso aos contratos deste fornecedor, por isso as evidências medidas não são exibidas."
 
 #, python-format
 msgid ""

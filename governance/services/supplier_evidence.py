@@ -13,20 +13,31 @@ from governance.models import (
     MeasurementState,
     ObligationStatus,
 )
+from governance.services.oversight import visible_contract_reviews
 
 
 def supplier_period_evidence(evaluation, user) -> dict:
     """Approved contract reviews and obligations of the supplier's contracts in the evaluation period.
 
-    Limited to the contracts the user may see, and to the evaluated contract when one is set.
+    Limited to the contracts (and review measurements) the user may see, and to the evaluated
+    contract when one is set.
     """
     contracts = scope_queryset(evaluation.supplier.contracts.all(), user)
     if evaluation.contract_id:
         contracts = contracts.filter(pk=evaluation.contract_id)
+    visible_units = {str(unit_id) for unit_id in contracts.values_list("unit_id", flat=True)}
     start, end = evaluation.period_start, evaluation.period_end
+    # reference_month is the first day of the month: a period starting mid-month includes it.
     reviews = list(
-        ContractPerformanceReview.objects.filter(
-            contract__in=contracts, state=MeasurementState.APPROVED, reference_month__range=(start, end)
+        visible_contract_reviews(
+            ContractPerformanceReview.objects.filter(
+                contract__in=contracts,
+                state=MeasurementState.APPROVED,
+                reference_month__gte=start.replace(day=1),
+                reference_month__lte=end,
+            ),
+            user,
+            visible_units,
         )
         .select_related("contract")
         .prefetch_related("measurements__indicator")
@@ -35,13 +46,16 @@ def supplier_period_evidence(evaluation, user) -> dict:
     results = Counter()
     deductions = Decimal("0")
     for review in reviews:
-        rows = review.deduction_rows()
-        deductions += review.total_deduction(rows)
+        # Approved reviews keep the deduction frozen at approval, whatever the bands say today.
+        deductions += review.calculated_deduction_amount or Decimal("0")
         results.update(measurement.result for measurement in review.measurements.all())
-    obligations = ContractObligation.objects.filter(contract__in=contracts, due_date__range=(start, end))
+    obligations = ContractObligation.objects.filter(
+        contract__in=contracts, due_date__range=(start, end)
+    ).exclude(status=ObligationStatus.WAIVED)
     obligation_counts = Counter(obligations.values_list("status", flat=True))
     labels = dict(MeasurementResult.choices)
     return {
+        "contracts_visible": bool(visible_units),
         "reviews": reviews,
         "results": [(labels[key], results[key]) for key in MeasurementResult.values if results[key]],
         "measured": sum(results.values()),

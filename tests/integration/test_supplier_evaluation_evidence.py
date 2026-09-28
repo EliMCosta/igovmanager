@@ -70,3 +70,13 @@ def test_evaluated_contract_must_belong_to_the_supplier(unit, user_factory):
     )
     with pytest.raises(ValidationError):
         evaluation.full_clean()
+
+
+def test_evaluator_without_contract_access_is_told_so(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    evaluation = _evaluation(unit, manager, supplier)
+    client.force_login(manager)
+    page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
+    assert page.context["evidence"]["contracts_visible"] is False

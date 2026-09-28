@@ -3413,6 +3413,13 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
         supplier = serializer.validated_data.get("supplier") or getattr(serializer.instance, "supplier", None)
         if not supplier or not scoped_suppliers(self.request.user).filter(pk=supplier.pk).exists():
             raise PermissionDenied(gettext("The supplier is out of its scope."))
+        contract = serializer.validated_data.get("contract")
+        if contract is not None and (
+            serializer.instance is None or serializer.instance.contract_id != contract.pk
+        ):
+            # Same choices as the form: only contracts the user may see.
+            if not scope_queryset(Contract.objects.filter(pk=contract.pk), self.request.user).exists():
+                raise PermissionDenied(gettext("The contract is out of your scope."))
 
     def perform_create(self, serializer):
         self._check_supplier(serializer)
