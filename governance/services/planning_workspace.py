@@ -647,14 +647,7 @@ def workspace(request, cycle):
                 action.ui_key_results = list(
                     domain.visible_indicator_commitments(action.served_key_results(), user)
                 )
-    dispositions = (
-        {d.need_id: d for d in m.PlanningNeedDisposition.objects.filter(plan_revision=revision)}
-        if revision
-        else {}
-    )
-    disposition_rows = [
-        {"need": n, "decision": dispositions.get(n.pk)} for n in needs if n.state == "ACCEPTED"
-    ]
+    disposition_rows = domain.need_disposition_rows(revision, needs) if revision else []
     preparation_editable = can_manage and editable_foundation(foundation, "preparation")
     diagnosis_editable = can_manage and editable_foundation(foundation, "needs")
     groups = (

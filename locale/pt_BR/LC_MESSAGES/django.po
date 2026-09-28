@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 07:57-0300\n"
+"POT-Creation-Date: 2026-09-28 08:03-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -10502,6 +10502,12 @@ msgstr "Relatório consolidado enviado ao comitê."
 
 msgid "Monitoring decision recorded."
 msgstr "Deliberação do acompanhamento registrada."
+
+msgid "Enter the rank of the cut-off line."
+msgstr "Informe a posição da linha de corte."
+
+msgid "No undecided need is ranked below this position."
+msgstr "Nenhuma necessidade sem decisão está abaixo desta posição."
 
 msgid "Disposition recorded."
 msgstr "Encaminhamento registrado."
@@ -22753,8 +22759,32 @@ msgstr ""
 "Aceitar reconhece a validade da demanda. Incluir assume o compromisso de "
 "atendê-la neste plano."
 
+msgid ""
+"Needs covered by an action are included automatically; only the others need "
+"a decision."
+msgstr "Necessidades atendidas por uma ação são incluídas automaticamente; só as demais precisam de decisão."
+
+msgid "Postpone undecided needs ranked below"
+msgstr "Adiar necessidades sem decisão abaixo da posição"
+
 msgid "Justification (required to postpone)"
 msgstr "Justificativa (obrigatória para adiar)"
+
+msgid ""
+"Postpone every undecided need that no action covers and that is ranked below "
+"this position?"
+msgstr "Adiar todas as necessidades sem decisão, não atendidas por ações e classificadas abaixo desta posição?"
+
+#, python-format
+msgid "Rank %(rank)s"
+msgstr "Posição %(rank)s"
+
+#, python-format
+msgid "score %(score)s"
+msgstr "pontuação %(score)s"
+
+msgid "covered by an action"
+msgstr "atendida por uma ação"
 
 msgid "Save Decision"
 msgstr "Salvar decisão"

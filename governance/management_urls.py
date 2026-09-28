@@ -374,6 +374,11 @@ urlpatterns = [
         name="planning-improvement-verify",
     ),
     path(
+        "management/planning/revisions/<uuid:revision_pk>/needs/defer-below/",
+        planning.planning_need_defer_below,
+        name="planning-need-defer-below",
+    ),
+    path(
         "management/planning/revisions/<uuid:revision_pk>/needs/<uuid:need_pk>/disposition/",
         planning.planning_need_disposition,
         name="planning-need-disposition",

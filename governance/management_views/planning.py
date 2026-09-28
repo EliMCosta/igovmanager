@@ -2256,6 +2256,36 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
 @require_POST
+def planning_need_defer_below(request, revision_pk):
+    from core.bulk import report_bulk
+    from governance.services.planning import defer_needs_below_rank
+    from governance.services.planning_workspace import visible
+
+    revision = get_object_or_404(
+        ICTPlanRevision.objects.select_related("plan__cycle", "foundation"), pk=revision_pk
+    )
+    campaign = getattr(revision.foundation, "need_campaign", None)
+    try:
+        rank = int(request.POST.get("rank", ""))
+    except ValueError:
+        messages.error(request, gettext("Enter the rank of the cut-off line."))
+    else:
+        needs = visible(campaign.needs.all(), request.user, revision.plan.cycle) if campaign else []
+        try:
+            outcome = defer_needs_below_rank(
+                revision, request.user, rank=rank, reason=request.POST.get("reason", ""), needs=needs
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            if not outcome.succeeded and not outcome.failed:
+                messages.info(request, gettext("No undecided need is ranked below this position."))
+            report_bulk(request, outcome, label=lambda need: need.code)
+    return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "actions", revision=revision))
+
+
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
+@require_POST
 def planning_need_disposition(request, revision_pk, need_pk):
     from governance.services.planning import set_need_disposition
 

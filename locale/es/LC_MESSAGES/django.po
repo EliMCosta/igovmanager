@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 07:57-0300\n"
+"POT-Creation-Date: 2026-09-28 08:03-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -10664,6 +10664,12 @@ msgstr "Informe consolidado enviado al comité."
 msgid "Monitoring decision recorded."
 msgstr "Deliberación del seguimiento registrado."
 
+msgid "Enter the rank of the cut-off line."
+msgstr "Indique la posición de la línea de corte."
+
+msgid "No undecided need is ranked below this position."
+msgstr "Ninguna necesidad sin decisión está por debajo de esta posición."
+
 msgid "Disposition recorded."
 msgstr "Derivación registrada."
 
@@ -12195,7 +12201,7 @@ msgid "Included"
 msgstr "Incluido"
 
 msgid "Postponed"
-msgstr "Puestos asignados"
+msgstr "Aplazada"
 
 msgid "Planning need disposition"
 msgstr "Disposición de las necesidades de planificación"
@@ -23041,8 +23047,32 @@ msgstr ""
 "Aceptar reconoce la validez de la demanda. Incluir asume el compromiso de "
 "cumplirla en este plan."
 
+msgid ""
+"Needs covered by an action are included automatically; only the others need "
+"a decision."
+msgstr "Las necesidades cubiertas por una acción se incluyen automáticamente; solo las demás requieren una decisión."
+
+msgid "Postpone undecided needs ranked below"
+msgstr "Aplazar las necesidades sin decisión por debajo de la posición"
+
 msgid "Justification (required to postpone)"
 msgstr "Justificación (requerido para posponer)"
+
+msgid ""
+"Postpone every undecided need that no action covers and that is ranked below "
+"this position?"
+msgstr "¿Aplazar todas las necesidades sin decisión, no cubiertas por acciones y clasificadas por debajo de esta posición?"
+
+#, python-format
+msgid "Rank %(rank)s"
+msgstr "Posición %(rank)s"
+
+#, python-format
+msgid "score %(score)s"
+msgstr "puntuación %(score)s"
+
+msgid "covered by an action"
+msgstr "cubierta por una acción"
 
 msgid "Save Decision"
 msgstr "Decisión de salvaguarda"

@@ -171,6 +171,53 @@ def _visible(queryset, *, public: bool, restricted: bool = True):
     return queryset
 
 
+def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> list[dict]:
+    decided = _visible(
+        PlanningNeedDisposition.objects.filter(plan_revision=revision).exclude(
+            state=PlanningNeedDispositionState.PENDING, need__in=_covered_needs(revision)
+        ),
+        public=public,
+        restricted=restricted,
+    ).select_related("need")
+    rows = [
+        {
+            "need": item.need.code,
+            "state": item.state,
+            "reason": item.reason,
+            "visibility": item.need.visibility,
+        }
+        for item in decided
+    ]
+    # A need an action covers is included even without an explicit decision.
+    implicit = _visible(
+        PlanningNeed.objects.filter(
+            pk__in=_covered_needs(revision), state=PlanningNeedState.ACCEPTED
+        ).exclude(
+            pk__in=PlanningNeedDisposition.objects.filter(plan_revision=revision)
+            .exclude(state=PlanningNeedDispositionState.PENDING)
+            .values("need_id")
+        ),
+        public=public,
+        restricted=restricted,
+    )
+    rows += [
+        {
+            "need": need.code,
+            "state": PlanningNeedDispositionState.INCLUDED,
+            "reason": "",
+            "visibility": need.visibility,
+        }
+        for need in implicit
+    ]
+    return rows
+
+
+def _covered_needs(revision):
+    return PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values(
+        "planningneed_id"
+    )
+
+
 def _narrative(
     value: str,
     visibility: str,
@@ -1850,19 +1897,7 @@ def plan_payload(
                 revision.no_budget_reason, revision.narrative_visibility, public=public, restricted=restricted
             ),
         },
-        "need_dispositions": [
-            {
-                "need": item.need.code,
-                "state": item.state,
-                "reason": item.reason,
-                "visibility": item.need.visibility,
-            }
-            for item in _visible(
-                PlanningNeedDisposition.objects.filter(plan_revision=revision).select_related("need"),
-                public=public,
-                restricted=restricted,
-            )
-        ],
+        "need_dispositions": _need_disposition_payload(revision, public=public, restricted=restricted),
         "sections": [
             {"title": item.title, "body": item.body, "visibility": item.visibility} for item in sections
         ],
@@ -3096,7 +3131,11 @@ def plan_content_issues(
         }
         for need in PlanningNeed.objects.filter(pk__in=accepted_need_ids):
             decision = dispositions.get(need.pk)
-            if decision is None or decision.state == PlanningNeedDispositionState.PENDING:
+            pending = decision is None or decision.state == PlanningNeedDispositionState.PENDING
+            if pending and need.pk in covered_need_ids:
+                # Covering a need with an action includes it; only uncovered needs need a decision.
+                continue
+            if pending:
                 errors.append(
                     Issue(
                         gettext("Define the destination of the need {value0}: include or postpone.").format(
@@ -5437,6 +5476,57 @@ def register_legacy_plan(
 
 
 @transaction.atomic
+def need_disposition_rows(revision, needs) -> list[dict]:
+    """Accepted needs in priority order with their decision and whether an action covers them."""
+    dispositions = {d.need_id: d for d in PlanningNeedDisposition.objects.filter(plan_revision=revision)}
+    covered = set(
+        PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values_list(
+            "planningneed_id", flat=True
+        )
+    )
+    accepted = [need for need in needs if need.state == PlanningNeedState.ACCEPTED]
+    accepted.sort(
+        key=lambda need: (
+            need.manual_rank if need.manual_rank is not None else 10**9,
+            -need.weighted_score,
+            need.code,
+        )
+    )
+    return [
+        {
+            "need": need,
+            "decision": dispositions.get(need.pk),
+            "rank": need.manual_rank,
+            "score": need.weighted_score,
+            "covered": need.pk in covered,
+        }
+        for need in accepted
+    ]
+
+
+def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
+    """Postpone every undecided, uncovered accepted need ranked below ``rank`` (SISP cut-off line)."""
+    from core.bulk import run_bulk
+
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Justify the delay of necessity."))
+    targets = [
+        row["need"]
+        for row in need_disposition_rows(revision, needs)
+        if row["rank"] is not None
+        and row["rank"] > rank
+        and not row["covered"]
+        and (row["decision"] is None or row["decision"].state == PlanningNeedDispositionState.PENDING)
+    ]
+    return run_bulk(
+        targets,
+        lambda need: set_need_disposition(
+            revision, need, actor, state=PlanningNeedDispositionState.DEFERRED, reason=reason
+        ),
+    )
+
+
 def set_need_disposition(revision, need, actor, *, state, reason=""):
     revision = ICTPlanRevision.objects.select_for_update().select_related("plan__cycle").get(pk=revision.pk)
     ensure_cycle_manager(actor, revision.plan.cycle, action="update")
