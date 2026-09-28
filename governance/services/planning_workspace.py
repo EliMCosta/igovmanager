@@ -1127,6 +1127,14 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
     planned = executed = Decimal("0")
     plans = 0
     closed = {m.PlanningActionStatus.COMPLETED, m.PlanningActionStatus.CANCELLED}
+    restricted_by_cycle = {}
+
+    def seen(queryset, cycle):
+        # can_view_cycle costs queries; ask once per cycle, not once per list.
+        if cycle.pk not in restricted_by_cycle:
+            restricted_by_cycle[cycle.pk] = domain.can_view_cycle(user, cycle, restricted=True)
+        return domain._visible(queryset, public=False, restricted=restricted_by_cycle[cycle.pk])
+
     for plan in m.ICTPlan.objects.filter(cycle__in=cycles, current_revision__isnull=False).select_related(
         "cycle", "current_revision"
     ):
@@ -1135,7 +1143,7 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
         if period is None:
             continue
         plans += 1
-        actions = list(visible(m.PlanningAction.objects.filter(plan_revision=revision), user, cycle))
+        actions = list(seen(m.PlanningAction.objects.filter(plan_revision=revision), cycle))
         latest = {
             update.action_id: update.status
             for update in m.PlanningActionUpdate.objects.filter(
@@ -1151,13 +1159,13 @@ def execution_panel(user, cycles, *, today=None) -> dict | None:
                 overdue += 1
         progress += list(
             period.objective_updates.filter(
-                objective_version__in=visible(
-                    m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision), user, cycle
+                objective_version__in=seen(
+                    m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision), cycle
                 )
             ).values_list("progress_percent", flat=True)
         )
-        items = visible(
-            m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), user, cycle
+        items = seen(
+            m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
         )
         planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
         executed += m.PlanningBudgetExecution.objects.filter(

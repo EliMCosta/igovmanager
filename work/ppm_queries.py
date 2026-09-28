@@ -271,7 +271,13 @@ class ManagementData:
                 for t in tasks
                 if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
             ]
-            forecast = max((t.due_date for t in leaves if t.due_date and t.status != "DONE"), default=None)
+            # As on the project page (Project.forecast_finish): the latest due date of any
+            # task that isn't cancelled; open work already overdue can't finish before today.
+            forecast = max(
+                (t.due_date for t in tasks if t.due_date and t.status != "CANCELLED"), default=None
+            )
+            if any(t.due_date and t.due_date < today and t.status != "DONE" for t in leaves):
+                forecast = max(forecast, today)
             self.project_metrics[pk] = {
                 "deliveries_total": len(deliveries),
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),

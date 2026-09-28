@@ -833,3 +833,19 @@ def test_first_activation_records_a_schedule_baseline(ppm):
     plan_execution(project=project)
     transition_project(actor=actor, project=project, target_status=ProjectStatus.ACTIVE)
     assert project.schedule_baselines.count() == 1
+
+
+def test_overdue_open_work_cannot_forecast_a_finish_before_today(ppm):
+    from work.services import create_task
+
+    actor, project, *_ = ppm
+    today = timezone.localdate()
+    task = create_task(
+        actor=actor, project=project, title="Overdue", assignee=actor, start_date=today, due_date=today
+    )
+    Task.objects.filter(pk=task.pk).update(
+        due_date=today - timedelta(days=10), start_date=today - timedelta(days=12)
+    )
+    data = ManagementData(actor)
+    data.load_task_facts({project.pk})
+    assert data.row(project)["metrics"]["finish_variance_days"] == (today - project.planned_end).days
