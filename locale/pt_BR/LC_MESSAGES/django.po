@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:38-0300\n"
+"POT-Creation-Date: 2026-09-28 08:51-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -3290,7 +3290,8 @@ msgstr "Campanha iniciada e executores notificados."
 
 #, python-brace-format
 msgid "Left out because already open in another active campaign: {value0}."
-msgstr "Deixados de fora por já estarem abertos em outra campanha ativa: {value0}."
+msgstr ""
+"Deixados de fora por já estarem abertos em outra campanha ativa: {value0}."
 
 msgid "Reevaluate control"
 msgstr "Reavaliar controle"
@@ -22346,6 +22347,28 @@ msgstr "Direção e acompanhamento"
 msgid "IT strategy and tactical planning"
 msgstr "Estratégia de TI e planejamento tático"
 
+#, python-format
+msgid "Latest approved monitoring of %(count)s plan"
+msgid_plural "Latest approved monitoring of %(count)s plans"
+msgstr[0] "Último monitoramento aprovado de %(count)s plano"
+msgstr[1] "Último monitoramento aprovado de %(count)s planos"
+
+msgid "Plan execution"
+msgstr "Execução dos planos"
+
+msgid "Actions by status"
+msgstr "Ações por situação"
+
+msgid "Actions past their planned end"
+msgstr "Ações após o término planejado"
+
+msgid "Average objective progress"
+msgstr "Progresso médio dos objetivos"
+
+#, python-format
+msgid "Budget executed in %(year)s"
+msgstr "Orçamento executado em %(year)s"
+
 msgid "Objectives and performance"
 msgstr "Objetivos e desempenho"
 
@@ -23143,6 +23166,19 @@ msgstr[1] "%(count)s projetos atrasados"
 msgid "· Dependence pending"
 msgstr "· Dependência pendente"
 
+#, python-format
+msgid "Forecast end %(days)s days vs plan"
+msgstr "Término previsto %(days)s dias em relação ao planejado"
+
+msgid "No open dated tasks"
+msgstr "Sem tarefas abertas com prazo"
+
+msgid "Cost"
+msgstr "Custo"
+
+msgid "Outdated report"
+msgstr "Relatório desatualizado"
+
 msgid "Project / Program"
 msgstr "Projeto / Programa"
 
@@ -23151,6 +23187,9 @@ msgstr "Avaliação e alertas"
 
 msgid "Deliverables"
 msgstr "Entregas"
+
+msgid "Variance"
+msgstr "Desvio"
 
 msgid "Planned period"
 msgstr "Período planejado"
@@ -31743,6 +31782,9 @@ msgstr "Relações de gestão"
 msgid "Next steps"
 msgstr "Próximos passos"
 
+msgid "Metrics when reported"
+msgstr "Indicadores no momento do relatório"
+
 msgid "Executive report"
 msgstr "Relatório executivo"
 
@@ -33016,6 +33058,12 @@ msgstr "Rejeitada automaticamente: o projeto foi cancelado."
 #, python-brace-format
 msgid "Situation changed from {value0} to {value1}."
 msgstr "Situação alterada de {value0} para {value1}."
+
+msgid "Activation baseline"
+msgstr "Linha de base da ativação"
+
+msgid "Recorded automatically when the project was activated."
+msgstr "Registrada automaticamente na ativação do projeto."
 
 msgid "You cannot manage the team of this project."
 msgstr "Você não pode administrar a equipe deste projeto."

@@ -1108,3 +1108,73 @@ def planning_form_sections(form):
             {"title": gettext_lazy("Links and additional information"), "fields": optional, "secondary": True}
         )
     return result
+
+
+def execution_panel(user, cycles, *, today=None) -> dict | None:
+    """Execution health of the current plans, from each plan's latest approved monitoring period.
+
+    Counts only the actions, objectives and budget items the user may see in each cycle.
+    """
+    from decimal import Decimal
+
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    statuses = {value: 0 for value in m.PlanningActionStatus.values}
+    overdue = 0
+    progress = []
+    planned = executed = Decimal("0")
+    plans = 0
+    closed = {m.PlanningActionStatus.COMPLETED, m.PlanningActionStatus.CANCELLED}
+    for plan in m.ICTPlan.objects.filter(cycle__in=cycles, current_revision__isnull=False).select_related(
+        "cycle", "current_revision"
+    ):
+        revision, cycle = plan.current_revision, plan.cycle
+        period = revision.monitoring_periods.filter(state="APPROVED").order_by("-period_end").first()
+        if period is None:
+            continue
+        plans += 1
+        actions = list(visible(m.PlanningAction.objects.filter(plan_revision=revision), user, cycle))
+        latest = {
+            update.action_id: update.status
+            for update in m.PlanningActionUpdate.objects.filter(
+                period__plan_revision=revision,
+                period__state="APPROVED",
+                period__period_end__lte=period.period_end,
+            ).order_by("period__period_end")
+        }
+        for action in actions:
+            status = latest.get(action.pk, m.PlanningActionStatus.PLANNED)
+            statuses[status] += 1
+            if action.planned_end < today and status not in closed:
+                overdue += 1
+        progress += list(
+            period.objective_updates.filter(
+                objective_version__in=visible(
+                    m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision), user, cycle
+                )
+            ).values_list("progress_percent", flat=True)
+        )
+        items = visible(
+            m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), user, cycle
+        )
+        planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
+        executed += m.PlanningBudgetExecution.objects.filter(
+            budget_item__in=items, period__state="APPROVED"
+        ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
+    if not plans:
+        return None
+    return {
+        "plans": plans,
+        "statuses": [
+            {"key": key, "label": m.PlanningActionStatus(key).label, "count": count}
+            for key, count in statuses.items()
+        ],
+        "overdue": overdue,
+        "objective_progress": round(sum(progress) / len(progress)) if progress else None,
+        "budget_planned": planned,
+        "budget_executed": executed,
+        "budget_percent": round(executed * 100 / planned) if planned else None,
+        "fiscal_year": today.year,
+    }

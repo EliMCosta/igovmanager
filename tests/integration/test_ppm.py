@@ -781,3 +781,55 @@ def test_ppm_action_transition_endpoint_updates_group_and_rejects_projects(ppm, 
     # The dedicated project-transition view/service owns projects; this generic action does not.
     project_url = reverse("management:ppm-action", args=["project", project.pk, "transition"])
     assert client.post(project_url, {"target": "ACTIVE"}).status_code == 404
+
+
+def test_rows_show_finish_and_cost_variance_and_stale_reports(ppm):
+    from decimal import Decimal
+
+    from work.project_models import ProjectCost
+    from work.services import create_task
+
+    actor, project, *_ = ppm
+    late = project.planned_end + timedelta(days=12)
+    create_task(
+        actor=actor,
+        project=project,
+        title="Late activity",
+        assignee=actor,
+        due_date=late,
+        start_date=project.planned_start,
+    )
+    delivery = Task.objects.filter(project=project, structure_type="PACKAGE").first()
+    ProjectCost.objects.create(
+        project=project,
+        delivery=delivery,
+        description="Licences",
+        estimated=Decimal("100"),
+        actual=Decimal("130"),
+    )
+    data = ManagementData(actor)
+    data.load_task_facts({project.pk})
+    metrics = data.row(project)["metrics"]
+    assert metrics["finish_variance_days"] == 12
+    assert (metrics["cost_estimated"], metrics["cost_actual"], metrics["cost_variance"]) == (
+        Decimal("100"),
+        Decimal("130"),
+        Decimal("30"),
+    )
+
+    report = publish_report(actor=actor, subject=project, comment="Supplier late", health="ATTENTION")
+    assert report.metrics_snapshot["finish_variance_days"] == 12
+    assert report.metrics_snapshot["cost_actual"] == "130"
+    ExecutiveReport.objects.filter(pk=report.pk).update(created_at=timezone.now() - timedelta(days=45))
+    assert ManagementData(actor).row(project)["report"]["stale"] is True
+
+
+def test_first_activation_records_a_schedule_baseline(ppm):
+    from tests.support.planning_helpers import plan_execution
+    from work.models import ProjectStatus
+    from work.services import transition_project
+
+    actor, project, *_ = ppm
+    plan_execution(project=project)
+    transition_project(actor=actor, project=project, target_status=ProjectStatus.ACTIVE)
+    assert project.schedule_baselines.count() == 1

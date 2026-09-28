@@ -109,6 +109,7 @@ from governance.services.planning import (
     planning_cycles_for_units,
     planning_cycles_in_attention,
 )
+from governance.services.planning_workspace import execution_panel as planning_execution_panel
 
 SCOPE_PRIORITY_LIMIT = 12
 
@@ -1616,6 +1617,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
         else [],
+        "planning_execution": planning_execution_panel(user, visible_cycles, today=today)
+        if section == "management" and readable(reverse("management:planning-list"))
+        else None,
         "generated_at": timezone.localtime(),
     }
 
@@ -1742,5 +1746,6 @@ def _operation_overview(user, raw_unit):
         "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
         "domain_overview": summaries,
         "planning_overview": [],
+        "planning_execution": None,
         "generated_at": timezone.localtime(),
     }

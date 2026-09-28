@@ -290,6 +290,9 @@ class ExecutiveReport(TimeStampedUUIDModel):
         ],
     )
     next_steps = models.TextField(gettext_lazy("Next steps"), blank=True)
+    metrics_snapshot = models.JSONField(
+        default=dict, blank=True, editable=False, verbose_name=gettext_lazy("Metrics when reported")
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
     )

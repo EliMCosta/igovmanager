@@ -197,7 +197,7 @@
   "portfolio-programs": {
     "work/ppm_services.py#associate": "40ceb561795ba8d68873a70850a08ace276f9c5f52ddc9d6b1cffc4afbf930cb",
     "work/ppm_services.py#add_relation": "17964824dfa36d871efa7dc5da82bf6c5079bb763fb8988119b1013fd4d2314e",
-    "work/ppm_services.py#publish_report": "997d4998a0609585ed5b61b2966a16d20bdcb64a199fca71cc80cc1b804181c6"
+    "work/ppm_services.py#publish_report": "5480f068fc0d5a930e67be1146720801c706bcb52a9740389d0acd4ea407112e"
   },
   "process-improvement": {
     "governance/services/bpm.py#start": "35e94793f9135d60c6e086a35f219e6fe57f731468c2e56abbc295d391361cad",
@@ -216,7 +216,7 @@
   },
   "project-delivery": {
     "work/services.py#create_project": "cb7c400a1ca18ec77fd5402af309c2e58add3311e6e226fa292cf87c4bda23eb",
-    "work/services.py#transition_project": "7754621096dce412621460cf6a17fcd1c74bd67f398ca681451ec49f055bc3a7",
+    "work/services.py#transition_project": "4383d52a60f43b50147e17985883f8fde0f941873c886aa729800202c1ccb7b5",
     "governance/services/pdca.py#require_project": "884b939fd0fdb4ea98d15a8bd003f5473d2c678c77673a43fb040221e4b796bd"
   },
   "project-objectives": {

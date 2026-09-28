@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:38-0300\n"
+"POT-Creation-Date: 2026-09-28 08:51-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -22635,6 +22635,28 @@ msgstr "Gestión y supervisión"
 msgid "IT strategy and tactical planning"
 msgstr "Estrategia de TI y planificación táctica"
 
+#, python-format
+msgid "Latest approved monitoring of %(count)s plan"
+msgid_plural "Latest approved monitoring of %(count)s plans"
+msgstr[0] "Último seguimiento aprobado de %(count)s plan"
+msgstr[1] "Último seguimiento aprobado de %(count)s planes"
+
+msgid "Plan execution"
+msgstr "Ejecución de los planes"
+
+msgid "Actions by status"
+msgstr "Acciones por estado"
+
+msgid "Actions past their planned end"
+msgstr "Acciones pasado su fin planificado"
+
+msgid "Average objective progress"
+msgstr "Avance medio de los objetivos"
+
+#, python-format
+msgid "Budget executed in %(year)s"
+msgstr "Presupuesto ejecutado en %(year)s"
+
 msgid "Objectives and performance"
 msgstr "Objetivos y descomposición"
 
@@ -23434,6 +23456,19 @@ msgstr[1] "%(count)s proyectos atrasados"
 msgid "· Dependence pending"
 msgstr "· Dependencia pendiente"
 
+#, python-format
+msgid "Forecast end %(days)s days vs plan"
+msgstr "Fin previsto %(days)s días respecto a lo planificado"
+
+msgid "No open dated tasks"
+msgstr "Sin tareas abiertas con plazo"
+
+msgid "Cost"
+msgstr "Costo"
+
+msgid "Outdated report"
+msgstr "Informe desactualizado"
+
 msgid "Project / Program"
 msgstr "Proyecto / Programa"
 
@@ -23442,6 +23477,9 @@ msgstr "Evaluación y alertas"
 
 msgid "Deliverables"
 msgstr "Entregables"
+
+msgid "Variance"
+msgstr "Desviación"
 
 msgid "Planned period"
 msgstr "Período previsto"
@@ -32069,6 +32107,9 @@ msgstr "Relaciones de gestión"
 msgid "Next steps"
 msgstr "Siguientes pasos"
 
+msgid "Metrics when reported"
+msgstr "Indicadores al momento del informe"
+
 msgid "Executive report"
 msgstr "Informe ejecutivo"
 
@@ -33353,6 +33394,12 @@ msgstr "Rechazada automáticamente: el proyecto fue cancelado."
 #, python-brace-format
 msgid "Situation changed from {value0} to {value1}."
 msgstr "La situación cambió de {value0} a {value1}."
+
+msgid "Activation baseline"
+msgstr "Línea base de la activación"
+
+msgid "Recorded automatically when the project was activated."
+msgstr "Registrada automáticamente al activar el proyecto."
 
 msgid "You cannot manage the team of this project."
 msgstr "No puedes manejar el equipo de este proyecto."

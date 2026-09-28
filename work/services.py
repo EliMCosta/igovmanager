@@ -578,6 +578,7 @@ def transition_project(
         if titles := _task_titles(open_project_tasks(project)):
             blockers.append(gettext("Still open: {titles}.").format(titles=titles))
         raise ValidationError(blockers)
+    first_activation = target_status == ProjectStatus.ACTIVE and project.status == ProjectStatus.PLANNED
     previous = project.status
     project.status = target_status
     project.status_note = justification.strip()
@@ -623,7 +624,26 @@ def transition_project(
         ),
         metadata={"from": previous, "to": target_status, "justification": justification.strip()},
     )
+    if first_activation and not project.schedule_baselines.exists():
+        _activation_baseline(actor, project)
     return project
+
+
+def _activation_baseline(actor, project) -> None:
+    """Record the approved plan as the first schedule baseline, so later variance has a reference."""
+    from .project_services import create_baseline
+
+    try:
+        with transaction.atomic():
+            create_baseline(
+                actor=actor,
+                project=project,
+                title=gettext("Activation baseline"),
+                justification=gettext("Recorded automatically when the project was activated."),
+            )
+    except (ValidationError, PermissionDenied):
+        # The activator may not see every task; a manager can still record the baseline by hand.
+        pass
 
 
 @transaction.atomic

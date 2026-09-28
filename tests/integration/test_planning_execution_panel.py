@@ -1,0 +1,44 @@
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+
+from governance.models import (
+    ICTPlan,
+    ICTPlanRevision,
+    PlanningActionStatus,
+    PlanningActionUpdate,
+    PlanningMonitoringPeriod,
+)
+from governance.services.planning import create_monitoring_periods
+from governance.services.planning_workspace import execution_panel
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
+pytestmark = pytest.mark.django_db
+
+
+def test_execution_panel_reads_the_latest_approved_period(planning_case):
+    manager, _approver, cycle, _foundation, _need, revision, action = planning_case
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    assert execution_panel(manager, [cycle]) is None
+
+    period = create_monitoring_periods(revision)[0]
+    PlanningActionUpdate.objects.create(
+        period=period,
+        action=action,
+        status=PlanningActionStatus.AT_RISK,
+        progress_percent=30,
+        narrative="Delayed supplier.",
+        updated_by=manager,
+    )
+    PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+
+    panel = execution_panel(manager, [cycle], today=action.planned_end + timedelta(days=1))
+    counts = {row["key"]: row["count"] for row in panel["statuses"]}
+    assert counts[PlanningActionStatus.AT_RISK] >= 1
+    assert panel["overdue"] >= 1
+    assert panel["plans"] == 1
+    assert isinstance(panel["budget_planned"], Decimal)
