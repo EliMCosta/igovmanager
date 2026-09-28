@@ -506,10 +506,10 @@ def record_detail(request, kind="releases", pk=None):
             ("items", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
             ("stages", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
         ):
-            child_rows = list(queryset)
-            rows = [row_data(child_kind, row) for row in child_rows]
+            rows = [row_data(child_kind, row) for row in queryset]
             if child_kind == "stages":
-                for data, row in zip(rows, child_rows, strict=True):
+                for data in rows:
+                    row = data["object"]
                     if services.stage_requires_missing_change(row) and services.can_create_change_from_stage(
                         request.user, row
                     ):

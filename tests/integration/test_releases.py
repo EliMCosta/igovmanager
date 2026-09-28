@@ -468,10 +468,10 @@ def test_production_requires_change_and_prior_homologation(release_setup):
     assert any("Homologação" in msg for msg in report["blockers"])
 
 
-def _conflicting_stage(s):
+def _conflicting_stage(s, code="R2", title="Etapa conflitante"):
     other_release = Release.objects.create(
-        code="R2",
-        title="Outra release",
+        code=code,
+        title=f"Outra release {code}",
         unit=s["target"].unit,
         owner=s["actor"],
         justification="Evolução",
@@ -485,7 +485,7 @@ def _conflicting_stage(s):
     other_stage = ReleaseStage.objects.create(
         release=other_release,
         position=1,
-        title="Etapa conflitante",
+        title=title,
         target=s["target"],
         executor=s["executor"],
         planned_start=s["stage"].planned_start,
@@ -498,25 +498,29 @@ def _conflicting_stage(s):
     return other_stage
 
 
-def _conflicting_change(s):
+def _conflicting_change(s, title="Service change"):
     change = make_change(s, s["target"].unit)
-    ChangeAssessment.objects.filter(pk=change.pk).update(status="ASSESSED")
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="ASSESSED", title=title)
     change.refresh_from_db()
     return change
 
 
 def test_readiness_lists_every_conflicting_stage_and_change(release_setup):
     s = release_setup
-    other_stage = _conflicting_stage(s)
-    change = _conflicting_change(s)
+    other_stage_1 = _conflicting_stage(s, code="R2", title="Etapa conflitante 1")
+    other_stage_2 = _conflicting_stage(s, code="R3", title="Etapa conflitante 2")
+    change_1 = _conflicting_change(s, title="Mudança conflitante 1")
+    change_2 = _conflicting_change(s, title="Mudança conflitante 2")
 
     report = readiness(s["stage"])
     stage_hits = [msg for msg in report["blockers"] if "outra etapa de release" in msg]
     change_hits = [msg for msg in report["blockers"] if "uma mudança" in msg]
-    assert len(stage_hits) == 1
-    assert other_stage.title in stage_hits[0]
-    assert len(change_hits) == 1
-    assert change.title in change_hits[0]
+    assert len(stage_hits) == 2
+    assert any(other_stage_1.title in msg for msg in stage_hits)
+    assert any(other_stage_2.title in msg for msg in stage_hits)
+    assert len(change_hits) == 2
+    assert any(change_1.title in msg for msg in change_hits)
+    assert any(change_2.title in msg for msg in change_hits)
 
 
 def test_readiness_links_conflicts_only_for_readable_items(release_setup, user_factory):
