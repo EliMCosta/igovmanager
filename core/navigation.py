@@ -1670,7 +1670,7 @@ _route("compliance", "evidence-list", "compliance-evidence")
 _routes(
     "compliance",
     "compliance-evidence",
-    ("evidence-upload", "evidence-download", "evidence-remove"),
+    ("evidence-upload", "evidence-reuse", "evidence-download", "evidence-remove"),
 )
 
 _route("compliance", "external-audit-engagement-list", "compliance-external-audits")

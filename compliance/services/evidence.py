@@ -12,6 +12,7 @@ from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -229,6 +230,7 @@ def create_evidence(
     shared=False,
     test_execution=None,
     supersedes=None,
+    valid_until=None,
 ):
     if assessment.executor_id != actor.pk:
         raise ValidationError(gettext("Only the designated executor can add evidence."))
@@ -277,7 +279,89 @@ def create_evidence(
         shared_with_descendants=shared,
         uploaded_by=actor,
         supersedes=supersedes,
+        valid_until=valid_until,
     )
+    item.full_clean()
+    item.save()
+    return item
+
+
+def reusable_evidence(assessment, *, limit: int = 20):
+    """Program evidence the executor may attach again: not expired, newest per content first.
+
+    Evidence of the same SCF control comes first (carry forward), then the rest of the program's
+    library (e.g. a policy that supports several controls).
+    """
+    from django.db.models import Case, IntegerField, Q, Value, When
+
+    today = timezone.localdate()
+    already = assessment.evidence.values_list("sha256", flat=True)
+    return (
+        EvidenceArtifact.objects.filter(program_id=assessment.campaign.program_id, assessment__isnull=False)
+        .exclude(assessment=assessment)
+        .exclude(sha256__in=already)
+        .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
+        .select_related("assessment__program_control__control", "uploaded_by")
+        .annotate(
+            same_control=Case(
+                When(
+                    assessment__program_control__control_id=assessment.program_control.control_id,
+                    then=Value(0),
+                ),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("same_control", "-created_at")[:limit]
+    )
+
+
+@transaction.atomic
+def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceArtifact:
+    """Attach existing program evidence to ``assessment`` without uploading it again."""
+    assessment = (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .select_related("campaign__program", "program_control__control")
+        .get(pk=assessment.pk)
+    )
+    if assessment.executor_id != actor.pk:
+        raise ValidationError(gettext("Only the designated executor can add evidence."))
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError(gettext("The campaign is not running."))
+    if not can_execute_assessment(actor, assessment):
+        raise ValidationError(
+            gettext("The executable is not allowed to perform the evaluation in this scope.")
+        )
+    source = EvidenceArtifact.objects.get(pk=source.pk)
+    if source.program_id != assessment.campaign.program_id or source.assessment_id is None:
+        raise ValidationError(gettext("Only evidence of this program's assessments can be reused."))
+    if source.expired:
+        raise ValidationError(gettext("Expired evidence cannot be reused; attach a current version."))
+    erl_code = (
+        source.erl_code
+        if source.erl_code
+        and assessment.program_control.control.evidence_requests.filter(code=source.erl_code).exists()
+        else ""
+    )
+    item = EvidenceArtifact(
+        program=assessment.campaign.program,
+        assessment=assessment,
+        kind=source.kind,
+        title=source.title,
+        description=source.description,
+        url=source.url,
+        original_name=source.original_name,
+        mime_type=source.mime_type,
+        size=source.size,
+        sha256=source.sha256,
+        erl_code=erl_code,
+        shared_with_descendants=source.shared_with_descendants,
+        uploaded_by=actor,
+        valid_until=source.valid_until,
+        reused_from=source,
+    )
+    # The same stored file serves both records; deletion keeps it while another record uses it.
+    item.file.name = source.file.name if source.file else ""
     item.full_clean()
     item.save()
     return item
@@ -365,8 +449,11 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
         raise ValidationError(gettext("This evidence does not have an editable origin."))
     if evidence.successors.exists():
         raise ValidationError(gettext("The evidence has a successor and must remain in history."))
+    if evidence.reuses.exists():
+        raise ValidationError(gettext("Other assessments reuse this evidence; it must remain in history."))
     storage = evidence.file.storage if evidence.file else None
     stored_name = evidence.file.name if evidence.file else ""
     evidence.delete()
-    if storage and stored_name:
+    # A reused record shares its source's file: only remove the file when nothing else points at it.
+    if storage and stored_name and not EvidenceArtifact.objects.filter(file=stored_name).exists():
         transaction.on_commit(lambda: storage.delete(stored_name))

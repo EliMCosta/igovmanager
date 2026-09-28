@@ -136,6 +136,8 @@ from compliance.services.evidence import (
     create_action_evidence,
     create_evidence,
     delete_evidence,
+    reusable_evidence,
+    reuse_evidence,
 )
 from compliance.services.findings import (
     cancel_finding_action,
@@ -1947,6 +1949,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                             erl_code=data["erl_code"],
                             shared=data["shared_with_descendants"],
                             supersedes=data["supersedes"],
+                            valid_until=data["valid_until"],
                         )
             except ValidationError as exc:
                 form.add_error(None, _error_message(exc))
@@ -1979,6 +1982,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "formset": formset,
             "evidence_form": evidence_form,
+            "reusable_evidence": reusable_evidence(assessment),
             "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
         },
     )
@@ -2105,6 +2109,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
                 erl_code=form.cleaned_data["erl_code"],
                 shared=form.cleaned_data["shared_with_descendants"],
                 supersedes=form.cleaned_data["supersedes"],
+                valid_until=form.cleaned_data["valid_until"],
             )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
@@ -2113,6 +2118,22 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
+
+
+@login_required
+@require_POST
+def evidence_reuse(request: HttpRequest, pk, source_pk) -> HttpResponse:
+    assessment = _assessment_for_user(request, pk)
+    source = get_object_or_404(
+        EvidenceArtifact.objects.filter(program_id=assessment.campaign.program_id), pk=source_pk
+    )
+    try:
+        reuse_evidence(actor=request.user, assessment=assessment, source=source)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Evidence attached without a new upload."))
+    return redirect("compliance:assessment-execute", pk=assessment.pk)
 
 
 @login_required

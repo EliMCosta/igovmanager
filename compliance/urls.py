@@ -71,6 +71,11 @@ urlpatterns = [
     path("assessments/<uuid:pk>/execute/", views.assessment_execute, name="assessment-execute"),
     path("assessments/<uuid:pk>/submit/", views.assessment_submit, name="assessment-submit"),
     path("assessments/<uuid:pk>/evidence/", views.evidence_upload, name="evidence-upload"),
+    path(
+        "assessments/<uuid:pk>/evidence/reuse/<uuid:source_pk>/",
+        views.evidence_reuse,
+        name="evidence-reuse",
+    ),
     path("assessments/<uuid:pk>/withdraw/", views.assessment_withdraw, name="assessment-withdraw"),
     path("assessments/<uuid:pk>/<str:decision>/", views.assessment_review, name="assessment-review"),
     path("evidence/<uuid:pk>/download/", views.evidence_download, name="evidence-download"),

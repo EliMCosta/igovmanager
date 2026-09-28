@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:15-0300\n"
+"POT-Creation-Date: 2026-09-28 09:25-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -391,6 +391,13 @@ msgstr "Justificación"
 
 msgid "Evidence"
 msgstr "Evidencias"
+
+msgid "Valid until"
+msgstr "Válido hasta"
+
+msgid ""
+"Leave blank when the evidence does not expire (e.g. a policy until revised)."
+msgstr "Déjelo en blanco cuando la evidencia no vence (por ejemplo, una política hasta su revisión)."
 
 msgid "Private file"
 msgstr "Archivo privado"
@@ -1064,9 +1071,6 @@ msgstr "Vencido"
 msgid "Compensating controls"
 msgstr "Controles compensatorios"
 
-msgid "Valid until"
-msgstr "Válido hasta"
-
 msgid "Requested by"
 msgstr "Solicitada por"
 
@@ -1269,6 +1273,9 @@ msgstr "Compartido con descendientes"
 
 msgid "Supersedes"
 msgstr "Sustituye a"
+
+msgid "Reused from"
+msgstr "Reutilizada de"
 
 msgid "Evidence artifact"
 msgstr "Artefacto de evidencia"
@@ -2288,6 +2295,12 @@ msgstr "No se permite al ejecutable realizar la evaluación en este ámbito."
 msgid "The evaluation shall be part of the informed program."
 msgstr "La evaluación formará parte del programa informado."
 
+msgid "Only evidence of this program's assessments can be reused."
+msgstr "Solo se pueden reutilizar evidencias de evaluaciones de este programa."
+
+msgid "Expired evidence cannot be reused; attach a current version."
+msgstr "Una evidencia vencida no se puede reutilizar; adjunte una versión vigente."
+
 msgid "The user cannot add evidence to this action."
 msgstr "El usuario no puede añadir evidencia a esta providencia."
 
@@ -2305,6 +2318,9 @@ msgstr "Esta evidencia no tiene un origen editable."
 
 msgid "The evidence has a successor and must remain in history."
 msgstr "La evidencia tiene un sucesor y debe permanecer en la historia."
+
+msgid "Other assessments reuse this evidence; it must remain in history."
+msgstr "Otras evaluaciones reutilizan esta evidencia; debe permanecer en el historial."
 
 msgid "The user cannot link risks to this finding."
 msgstr "El usuario no puede vincular los riesgos con este hallazgo."
@@ -3428,6 +3444,9 @@ msgstr "Evaluación retirada de vuelta a borrador para ajustes."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidencia grabada con hash SHA-256."
+
+msgid "Evidence attached without a new upload."
+msgstr "Evidencia adjuntada sin una nueva carga."
 
 msgid "Draft evidence deleted."
 msgstr "Evidencia del borrador eliminada."
@@ -20482,6 +20501,12 @@ msgstr ""
 msgid "Adjust tests"
 msgstr "Pruebas ajustadas"
 
+msgid "Expired on"
+msgstr "Venció el"
+
+msgid "Reused"
+msgstr "Reutilizada"
+
 msgid "No evidence attached."
 msgstr "No hay evidencia adjunta."
 
@@ -20503,6 +20528,18 @@ msgstr "Volver a la revisión"
 
 msgid "Changes not yet saved"
 msgstr "Cambios que aún no se han salvado"
+
+msgid "Reuse evidence from this program"
+msgstr "Reutilizar evidencias de este programa"
+
+msgid ""
+"Current evidence already collected in this program, starting with this "
+"control's earlier assessments. Reusing attaches the same file or link with "
+"its hash; nothing is uploaded again."
+msgstr "Evidencias vigentes ya reunidas en este programa, empezando por las evaluaciones anteriores de este control. Reutilizar adjunta el mismo archivo o enlace con su hash; no se vuelve a cargar nada."
+
+msgid "Reuse"
+msgstr "Reutilizar"
 
 msgid "Control Assessments"
 msgstr "Evaluaciones de control"

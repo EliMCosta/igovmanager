@@ -645,12 +645,20 @@ class EvidenceForm(forms.Form):
         {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "url")},
         {
             "title": gettext_lazy("Related information"),
-            "fields": ("erl_code", "supersedes", "shared_with_descendants"),
+            "fields": ("valid_until", "erl_code", "supersedes", "shared_with_descendants"),
             "secondary": True,
         },
     )
 
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
+    valid_until = forms.DateField(
+        label=gettext_lazy("Valid until"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text=gettext_lazy(
+            "Leave blank when the evidence does not expire (e.g. a policy until revised)."
+        ),
+    )
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )

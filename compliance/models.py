@@ -1455,11 +1455,31 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         related_name="successors",
         verbose_name=gettext_lazy("Supersedes"),
     )
+    valid_until = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Valid until"),
+        help_text=gettext_lazy(
+            "Leave blank when the evidence does not expire (e.g. a policy until revised)."
+        ),
+    )
+    reused_from = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reuses",
+        verbose_name=gettext_lazy("Reused from"),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Evidence artifact")
         verbose_name_plural = gettext_lazy("Evidence artifacts")
         ordering = ["-created_at"]
+
+    @property
+    def expired(self) -> bool:
+        return bool(self.valid_until and self.valid_until < timezone.localdate())
 
     @property
     def access_url(self) -> str:
