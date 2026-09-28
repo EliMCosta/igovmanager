@@ -58,6 +58,7 @@ from governance.models import (
     Contract,
     ContractPerformanceReview,
     ContractStatus,
+    FinancialEntryType,
     GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
@@ -242,7 +243,7 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
                 "submitted_by",
                 "returned_by",
                 "approved_by",
-            ).prefetch_related("measurements"),
+            ).prefetch_related("measurements__indicator"),
             request.user,
             {str(contract.unit_id)},
         )
@@ -341,7 +342,7 @@ def contract_reopen(request: HttpRequest, pk) -> HttpResponse:
     return redirect("management:contract-detail", pk=contract.pk)
 
 
-def _contract_child(request, pk, form_class, label: str, child_pk=None):
+def _contract_child(request, pk, form_class, label: str, child_pk=None, *, initial=None, after_save=None):
     contract = get_object_or_404(Contract, pk=pk)
     action = "update" if child_pk else "create"
     _check_action_unit(
@@ -352,7 +353,7 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
     )
     model = form_class._meta.model
     child = get_object_or_404(model, pk=child_pk, contract=contract) if child_pk else model(contract=contract)
-    form = form_class(request.POST or None, instance=child)
+    form = form_class(request.POST or None, instance=child, initial=None if child_pk else initial)
     if request.method == "POST" and form.is_valid():
         child = form.save(commit=False)
         try:
@@ -364,6 +365,8 @@ def _contract_child(request, pk, form_class, label: str, child_pk=None):
             form.add_error(None, "; ".join(exc.messages))
         else:
             messages.success(request, gettext("Record saved."))
+            for warning in after_save(contract) if after_save else []:
+                messages.warning(request, warning)
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
@@ -391,9 +394,60 @@ def assignment_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
     return _contract_child(request, pk, ContractAssignmentForm, gettext("Owner"), child_pk)
 
 
+def _settlement_initial(request: HttpRequest, contract_pk) -> dict | None:
+    """Prefill a recognized obligation from an approved monthly review (``?review=``)."""
+    review_pk = request.GET.get("review", "").strip()
+    if not review_pk:
+        return None
+    contract = Contract.objects.filter(pk=contract_pk).only("unit_id").first()
+    if contract is None:
+        return None
+    try:
+        review = visible_contract_reviews(
+            ContractPerformanceReview.objects.filter(contract=contract, state=MeasurementState.APPROVED),
+            request.user,
+            {str(contract.unit_id)},
+        ).get(pk=review_pk)
+    except (ContractPerformanceReview.DoesNotExist, ValidationError, ValueError):
+        return None
+    today = timezone.localdate()
+    return {
+        "entry_type": FinancialEntryType.SETTLEMENT,
+        "reference": gettext("Review {value0}").format(value0=f"{review.reference_month:%m/%Y}"),
+        "amount": review.accepted_amount,
+        "occurred_on": today,
+        "fiscal_year": today.year,
+        "notes": gettext(
+            "Recognized from the approved monthly review of {value0}: gross {value1}, deduction {value2}."
+        ).format(
+            value0=f"{review.reference_month:%m/%Y}",
+            value1=review.gross_amount,
+            value2=review.deduction_amount,
+        ),
+    }
+
+
+def financial_consistency_warnings(contract) -> list[str]:
+    committed, settled, paid = contract.committed_amount, contract.settled_amount, contract.paid_amount
+    warnings = []
+    if settled > committed:
+        warnings.append(gettext("Recognized obligations exceed the committed amount."))
+    if paid > settled:
+        warnings.append(gettext("Payments exceed the recognized obligations."))
+    return warnings
+
+
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    return _contract_child(request, pk, FinancialEntryForm, gettext("Financial entry"), child_pk)
+    return _contract_child(
+        request,
+        pk,
+        FinancialEntryForm,
+        gettext("Financial entry"),
+        child_pk,
+        initial=_settlement_initial(request, pk),
+        after_save=financial_consistency_warnings,
+    )
 
 
 @capabilities_required(CapabilityCode.CONTRACTS_INSPECT)
@@ -459,7 +513,7 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
             "returned_by",
             "approved_by",
         )
-        .prefetch_related("measurements"),
+        .prefetch_related("measurements__indicator"),
         request.user,
         visible_unit_ids,
     )
@@ -606,6 +660,7 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             "unmeasured_indicators": (
                 indicators_missing_review_measurement(contract, reference_month) if reference_month else []
             ),
+            "deduction_rows": review.deduction_rows() if review else [],
             "navigation_review_label": (
                 gettext("Contract revision {value0}").format(value0=f"{review.reference_month:%m/%Y}")
                 if review

@@ -1468,12 +1468,23 @@ class FinancialEntryForm(StyledModelForm):
 
     field_labels = {"occurred_on": gettext_lazy("Release date")}
     field_descriptions = {
-        "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred.")
+        "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
+        "fiscal_year": gettext_lazy("Leave blank to use the year of the release date."),
     }
 
     class Meta:
         model = FinancialEntry
         exclude = ["contract"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fiscal_year"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
+            cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
+        return cleaned_data
 
 
 class ContractObligationForm(StyledModelForm):
@@ -1504,6 +1515,9 @@ class ContractPerformanceReviewForm(StyledModelForm):
         "measurements": gettext_lazy(
             "Select measurements ending in the reference month and have not yet been used in another contractual review submitted or approved."
         ),
+        "deduction_override_reason": gettext_lazy(
+            "Required when a measurement's deduction differs from the amount its indicator's band computes."
+        ),
     }
 
     reference_month = forms.DateField(
@@ -1529,7 +1543,10 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "approved_by",
             "approved_at",
         ]
-        widgets = {"summary": forms.Textarea(attrs={"rows": 6})}
+        widgets = {
+            "summary": forms.Textarea(attrs={"rows": 6}),
+            "deduction_override_reason": forms.Textarea(attrs={"rows": 3}),
+        }
 
     def clean(self):
         from governance.services.oversight import review_measurement_errors
@@ -2409,6 +2426,8 @@ class PerformanceIndicatorForm(StyledModelForm):
                 "unit_of_measure",
                 "periodicity",
                 "deduction_rule",
+                "warning_deduction_percent",
+                "missed_deduction_percent",
             ),
         },
         {
@@ -2444,6 +2463,8 @@ class PerformanceIndicatorForm(StyledModelForm):
             "warning_value",
             "periodicity",
             "deduction_rule",
+            "warning_deduction_percent",
+            "missed_deduction_percent",
             "weight",
             "active",
         ]

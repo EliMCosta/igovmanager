@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 06:54-0300\n"
+"POT-Creation-Date: 2026-09-28 07:10-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -8758,6 +8758,9 @@ msgstr "Data do lançamento"
 msgid "Please state the date on which the financial entry occurred."
 msgstr "Informe a data em que o lançamento financeiro ocorreu."
 
+msgid "Leave blank to use the year of the release date."
+msgstr "Deixe em branco para usar o ano da data do lançamento."
+
 msgid "Obligation"
 msgstr "Obrigação"
 
@@ -8780,6 +8783,11 @@ msgid ""
 msgstr ""
 "Selecione medições que encerram no mês de referência e ainda não foram "
 "usadas em outra revisão contratual submetida ou aprovada."
+
+msgid ""
+"Required when a measurement's deduction differs from the amount its "
+"indicator's band computes."
+msgstr "Obrigatória quando a dedução de uma medição difere do valor calculado pela faixa do seu indicador."
 
 msgid "Responsibility and schedule"
 msgstr "Responsabilidade e cronograma"
@@ -9829,6 +9837,22 @@ msgstr "Registro salvo."
 #, python-brace-format
 msgid "Add {value0}"
 msgstr "Adicionar {value0}"
+
+#, python-brace-format
+msgid "Review {value0}"
+msgstr "Revisão {value0}"
+
+#, python-brace-format
+msgid ""
+"Recognized from the approved monthly review of {value0}: gross {value1}, "
+"deduction {value2}."
+msgstr "Liquidação da revisão mensal aprovada de {value0}: valor bruto {value1}, dedução {value2}."
+
+msgid "Recognized obligations exceed the committed amount."
+msgstr "As liquidações excedem o valor empenhado."
+
+msgid "Payments exceed the recognized obligations."
+msgstr "Os pagamentos excedem as liquidações."
 
 msgid "Contract review saved as draft."
 msgstr "Revisão contratual contratual salva como rascunho."
@@ -12877,6 +12901,22 @@ msgstr ""
 msgid "Contractual rule of deduction, where applicable."
 msgstr "Regra contratual de dedução, se aplicável."
 
+msgid "Deduction in the attention range (%)"
+msgstr "Dedução na faixa de atenção (%)"
+
+msgid ""
+"Share of the review's gross value deducted when a measurement falls in the "
+"attention range."
+msgstr "Percentual do valor bruto da revisão deduzido quando uma medição cai na faixa de atenção."
+
+msgid "Deduction when the target is missed (%)"
+msgstr "Dedução quando a meta não é atendida (%)"
+
+msgid ""
+"Share of the review's gross value deducted when a measurement misses the "
+"target."
+msgstr "Percentual do valor bruto da revisão deduzido quando uma medição não atende a meta."
+
 msgid "Performance indicator"
 msgstr "Indicador de desempenho"
 
@@ -12943,6 +12983,9 @@ msgstr "Medida por"
 msgid "Indicator measurements"
 msgstr "Medições do indicador"
 
+msgid "A measurement that meets the target cannot carry a deduction."
+msgstr "Uma medição que atende a meta não pode ter dedução."
+
 msgid "An approved measurement shall record the approval holder."
 msgstr "Uma medição aprovada deve registrar o aprovador."
 
@@ -12969,6 +13012,9 @@ msgstr "Não aceitar"
 
 msgid "Please inform the first day of the reference month."
 msgstr "Informe o primeiro dia do mês de referência."
+
+msgid "Justification for deductions that differ from the indicator bands"
+msgstr "Justificativa para deduções diferentes das faixas dos indicadores"
 
 msgid "Evidence snapshot"
 msgstr "Snapshot evidência"
@@ -16424,6 +16470,10 @@ msgstr "Todas as medições vinculadas devem estar aprovadas."
 
 msgid "All measurements shall belong to indicators of this contract."
 msgstr "Todas as medições devem pertencer a indicadores deste contrato."
+
+#, python-brace-format
+msgid "Justify the deductions that differ from the indicator bands: {codes}."
+msgstr "Justifique as deduções que diferem das faixas dos indicadores: {codes}."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "A soma das deduções não pode exceder o valor bruto."
@@ -24860,8 +24910,14 @@ msgstr "Recomendação"
 msgid "IMR attainment"
 msgstr "Atingimento do IMR"
 
+msgid "Record settlement"
+msgstr "Registrar liquidação"
+
 msgid "Report:"
 msgstr "Relatório:"
+
+msgid "Deductions differ from the indicator bands:"
+msgstr "Deduções diferentes das faixas dos indicadores:"
 
 msgid "evidence"
 msgstr "evidência"
@@ -25016,6 +25072,16 @@ msgstr "Nenhuma exportação corresponde aos filtros."
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Os campos obrigatórios são marcados com um asterisco (*)."
+
+msgid "Deductions by measurement (saved values)"
+msgstr "Deduções por medição (valores salvos)"
+
+#, python-format
+msgid "band %(percent)s%% of the gross value"
+msgstr "faixa de %(percent)s%% do valor bruto"
+
+msgid "typed amount overrides the band"
+msgstr "o valor informado substitui a faixa"
 
 msgid "Active indicators without an approved measurement for this month:"
 msgstr "Indicadores ativos sem medição aprovada para este mês:"

@@ -6929,6 +6929,28 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         help_text=gettext_lazy("Contractual rule of deduction, where applicable."),
         verbose_name=gettext_lazy("Rule of Deduction"),
     )
+    warning_deduction_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Deduction in the attention range (%)"),
+        help_text=gettext_lazy(
+            "Share of the review's gross value deducted when a measurement falls in the attention range."
+        ),
+    )
+    missed_deduction_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Deduction when the target is missed (%)"),
+        help_text=gettext_lazy(
+            "Share of the review's gross value deducted when a measurement misses the target."
+        ),
+    )
     weight = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -7391,6 +7413,15 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
             )
+        if (
+            self.deduction_amount
+            and self.indicator_id
+            and self.actual_value is not None
+            and self.result == MeasurementResult.MET
+        ):
+            raise ValidationError(
+                {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
+            )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved measurement shall record the approval holder.")}
@@ -7480,6 +7511,10 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Recommendation for acceptance"),
     )
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    deduction_override_reason = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Justification for deductions that differ from the indicator bands"),
+    )
     state = models.CharField(
         max_length=12,
         choices=MeasurementState.choices,
@@ -7565,11 +7600,47 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             raise ValidationError(gettext("Approved contractual reviews cannot be deleted."))
         return super().delete(*args, **kwargs)
 
+    def deduction_rows(self, measurements=None) -> list[dict]:
+        """Deduction applied to each measurement of the review.
+
+        When the indicator defines a band for the measurement's result, the deduction is
+        that share of the review's gross value. A different amount typed on the
+        measurement overrides the band and must be justified on the review. Without a
+        band, the typed amount applies as before.
+        """
+        rows = []
+        for measurement in self.measurements.all() if measurements is None else measurements:
+            result = measurement.result
+            indicator = measurement.indicator
+            percent = {
+                MeasurementResult.WARNING: indicator.warning_deduction_percent,
+                MeasurementResult.MISSED: indicator.missed_deduction_percent,
+            }.get(result)
+            computed = (
+                (self.gross_amount * percent / 100).quantize(Decimal("0.01"))
+                if percent is not None and self.gross_amount is not None
+                else None
+            )
+            typed = measurement.deduction_amount or Decimal("0")
+            override = computed is not None and bool(typed) and typed != computed
+            rows.append(
+                {
+                    "measurement": measurement,
+                    "result": result,
+                    "percent": percent,
+                    "computed": computed,
+                    "typed": typed,
+                    "override": override,
+                    "applied": typed if computed is None or override else computed,
+                }
+            )
+        return rows
+
     @property
     def calculated_deduction_amount(self) -> Decimal:
         if self.state == MeasurementState.APPROVED:
             return self.deduction_amount
-        return sum((item.deduction_amount for item in self.measurements.all()), Decimal("0"))
+        return sum((row["applied"] for row in self.deduction_rows()), Decimal("0"))
 
     @property
     def accepted_amount(self) -> Decimal:

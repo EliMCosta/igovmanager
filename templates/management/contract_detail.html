@@ -57,9 +57,10 @@
               {% url 'management:contract-review-approve' item.pk as approve_url %}
               {% url 'management:contract-review-reassign' item.pk as reassign_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
+              {% if can_create_records and item.state == 'APPROVED' %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% endif %}
             </td>
           </tr>
-          <tr class="workflow-note-row"><td colspan="9"><strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}</td></tr>
+          <tr class="workflow-note-row"><td colspan="9"><strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> {{ item.deduction_override_reason }}{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}</td></tr>
         {% empty %}
           <tr><td colspan="9">{% translate "No contractual revisions registered." %}</td></tr>
         {% endfor %}

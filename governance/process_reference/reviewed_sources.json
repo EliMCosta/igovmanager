@@ -64,11 +64,11 @@
   },
   "contract-administration": {
     "governance/services/contracts.py": "5ca4010684ded1b20e460608405e460de2e98f6e68f2a9193ffc10a881fbb866",
-    "governance/management_views/contracts.py": "6a113d42a23386943d7a0a6656d11756d958dfa4993dce66e99c79dd900c6766"
+    "governance/management_views/contracts.py": "fc729a4d9a74f7043c963cc17cf1e78945570b00ad352aaf921edb75cbc3aaf7"
   },
   "contract-review": {
     "governance/services/oversight.py#submit_contract_review": "a5b867830f90e988478d1d6f57e14869af976e31ece2439a2a4fa831bacc6e84",
-    "governance/services/oversight.py#approve_contract_review": "f99511485a7d8ea47a5da35f5dc4319c9da54ddaab3c6504430c86df14caa330"
+    "governance/services/oversight.py#approve_contract_review": "b1f2c46b39fcc298f112778fc745abf9f899d6ad38b01a471ab3e4f6d28150f2"
   },
   "control-assessment": {
     "compliance/services/workflow.py#start_campaign": "7da94197572f1b26491540d1e06ed8c58302e4a7606a327936136dce629d3563",

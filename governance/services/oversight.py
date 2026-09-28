@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -699,7 +701,15 @@ def _contract_review_totals(review):
     conflicts = _review_measurement_conflicts(review, review.reference_month, measurements)
     if conflicts:
         raise ValidationError(conflicts[0])
-    deduction = sum((item.deduction_amount for item in measurements), start=0)
+    rows = review.deduction_rows(measurements)
+    overrides = [row["measurement"].indicator.code for row in rows if row["override"]]
+    if overrides and not review.deduction_override_reason.strip():
+        raise ValidationError(
+            gettext("Justify the deductions that differ from the indicator bands: {codes}.").format(
+                codes=", ".join(overrides)
+            )
+        )
+    deduction = sum((row["applied"] for row in rows), start=Decimal("0"))
     if deduction > review.gross_amount:
         raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
     if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
@@ -708,7 +718,7 @@ def _contract_review_totals(review):
         raise ValidationError(
             gettext("The recommendation to accept with deduction requires a deduction amount.")
         )
-    return measurements, deduction
+    return rows, deduction
 
 
 def eligible_review_measurements(contract, reference_month, *, exclude_review=None):
@@ -851,25 +861,28 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
         exclude_user_ids={review.prepared_by_id},
     )
     _ensure_contract_measurements_visible(review, actor)
-    measurements, deduction = _contract_review_totals(review)
+    rows, deduction = _contract_review_totals(review)
     review.deduction_amount = deduction
     attainment = review.weighted_attainment
     review.evidence_snapshot = {
         "captured_at": timezone.now().isoformat(),
         "measurements": [
             {
-                "id": str(item.pk),
-                "indicator_code": item.indicator.code,
-                "period_start": item.period_start.isoformat(),
-                "period_end": item.period_end.isoformat(),
-                "actual_value": str(item.actual_value),
-                "result": item.result,
-                "deduction_amount": str(item.deduction_amount),
-                "evidence_url": item.evidence_url,
-                "source_reference": item.source_reference,
+                "id": str(row["measurement"].pk),
+                "indicator_code": row["measurement"].indicator.code,
+                "period_start": row["measurement"].period_start.isoformat(),
+                "period_end": row["measurement"].period_end.isoformat(),
+                "actual_value": str(row["measurement"].actual_value),
+                "result": row["result"],
+                "deduction_amount": str(row["applied"]),
+                "typed_deduction_amount": str(row["typed"]),
+                "deduction_percent": str(row["percent"]) if row["percent"] is not None else None,
+                "evidence_url": row["measurement"].evidence_url,
+                "source_reference": row["measurement"].source_reference,
             }
-            for item in measurements
+            for row in rows
         ],
+        "deduction_override_reason": review.deduction_override_reason,
         "gross_amount": str(review.gross_amount),
         "deduction_amount": str(deduction),
         "accepted_amount": str(review.accepted_amount),
