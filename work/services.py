@@ -462,7 +462,6 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     return project
 
 
-@transaction.atomic
 def open_project_tasks(project: Project):
     """Open leaf tasks: the ones closed directly; parent statuses roll up from them."""
     return (
@@ -505,6 +504,7 @@ def _cancel_open_project_tasks(*, actor, project: Project, justification: str) -
         raise ValidationError(failures)
 
 
+@transaction.atomic
 def transition_project(
     *,
     actor,

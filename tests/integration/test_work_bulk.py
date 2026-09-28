@@ -231,3 +231,31 @@ def test_project_settings_offers_to_cancel_open_tasks(client, unit, user_factory
     )
     project.refresh_from_db()
     assert project.status == ProjectStatus.CANCELLED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refused_task_leaves_the_project_and_every_task_unchanged(unit, user_factory, monkeypatch):
+    from work import services
+
+    admin, project, tasks = _project_with_tasks(unit, user_factory)
+    original = services.transition_task
+
+    def refuse_second(*, task, **kwargs):
+        if task.title == "Train the team":
+            raise ValidationError("Refused for the test.")
+        return original(task=task, **kwargs)
+
+    monkeypatch.setattr(services, "transition_task", refuse_second)
+    with pytest.raises(ValidationError, match="Train the team: Refused for the test."):
+        transition_project(
+            actor=admin,
+            project=project,
+            target_status=ProjectStatus.CANCELLED,
+            justification="Descoped",
+            cancel_open_tasks=True,
+        )
+    project.refresh_from_db()
+    assert project.status == ProjectStatus.ACTIVE
+    assert set(Task.objects.filter(pk__in=[t.pk for t in tasks]).values_list("status", flat=True)) == {
+        TaskStatus.TODO
+    }
