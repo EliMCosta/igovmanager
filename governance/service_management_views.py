@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -101,7 +103,7 @@ def workspace(request, kind="improvements"):
             "improvement_queue": improvement_queue(request.user) if kind == "improvements" else [],
             **list_filter_context(
                 clear_url=reverse("management:service-management-list", args=[kind])
-                + (f"?service={service}" if service else ""),
+                + (f"?{urlencode({'service': service})}" if service else ""),
                 total=page.paginator.count,
                 filter_id="service-record-filters",
                 controls=[search_filter("q", _("Search"), query)],

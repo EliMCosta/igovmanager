@@ -1150,3 +1150,7 @@ def test_service_management_list_uses_shared_filters_and_empty_state(client, rel
     assert response.context["active_filter"]
     assert b'id="list-filter-q"' in response.content
     assert b"empty-state" in response.content
+    unsafe = client.get(
+        "/manage/management/service-management/policies/", {"service": "x&q=kept", "q": "kept"}
+    )
+    assert unsafe.context["clear_filter_url"].endswith("?service=x%26q%3Dkept")
