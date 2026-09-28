@@ -4148,6 +4148,36 @@ def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitor
     return periods
 
 
+def commitment_due_in_period(commitment, period) -> bool:
+    """Whether the plan expects a measurement of the commitment's indicator in this period.
+
+    An indicator measured every N monitoring periods (e.g. annual in a quarterly plan) falls due in
+    every Nth period counted from the plan's start, and always in the plan's last period.
+    """
+    revision = period.plan_revision
+    periodicity = (commitment.definition_snapshot or {}).get(
+        "periodicity"
+    ) or commitment.indicator.periodicity
+    if periodicity not in MonitoringCadence.values:
+        return False
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    every = max(cadence_months(periodicity) // cadence, 1)
+    if every == 1 or period.period_end >= revision.end_date:
+        return True
+    elapsed = (period.period_start.year - revision.start_date.year) * 12 + (
+        period.period_start.month - revision.start_date.month
+    )
+    return (elapsed // cadence + 1) % every == 0
+
+
+def due_indicator_commitments(period):
+    return [
+        commitment
+        for commitment in applicable_indicator_commitments(period.plan_revision).select_related("indicator")
+        if commitment_due_in_period(commitment, period)
+    ]
+
+
 def applicable_indicator_commitments(revision: ICTPlanRevision):
     queryset = PlanningIndicatorCommitment.objects.filter(plan_revision=revision)
     if revision.plan.kind != ICTPlanKind.PDTI or not revision.strategic_plan_revision_id:
@@ -4456,13 +4486,13 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
                 value0=_visible_codes(period, actor, "action", missing_actions, "code")
             )
         )
-    commitments = applicable_indicator_commitments(period.plan_revision)
-    missing_commitments = commitments.exclude(pk__in=period.indicator_measurements.values("commitment_id"))
-    if missing_commitments.exists():
-        codes = ", ".join(
-            commitment.definition_snapshot["code"]
-            for commitment in missing_commitments.order_by("sort_order", "created_at", "pk")
-        )
+    measured = set(period.indicator_measurements.values_list("commitment_id", flat=True))
+    missing_commitments = sorted(
+        (commitment for commitment in due_indicator_commitments(period) if commitment.pk not in measured),
+        key=lambda commitment: (commitment.sort_order, commitment.created_at, str(commitment.pk)),
+    )
+    if missing_commitments:
+        codes = ", ".join(commitment.definition_snapshot["code"] for commitment in missing_commitments)
         raise ValidationError(
             gettext("Record measurement of all indicators before closing the period: {value0}.").format(
                 value0=f"{codes}"

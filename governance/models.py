@@ -3964,11 +3964,17 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                         )
                     }
                 )
-            if self.indicator.periodicity != self.plan_revision.plan.cycle.monitoring_cadence:
+            # Annual indices (iGG, iGovTI) fit a quarterly plan: the periodicity must be the plan's
+            # cadence or a multiple of it, and a measurement is required only when it falls due.
+            months = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
+            indicator_months = months.get(self.indicator.periodicity)
+            cadence = months[self.plan_revision.plan.cycle.monitoring_cadence]
+            if not indicator_months or indicator_months % cadence:
                 raise ValidationError(
                     {
                         "indicator": gettext(
-                            "The periodicity of the indicator shall coincide with the cadence of the plan."
+                            "The periodicity of the indicator must be the plan's monitoring cadence or a "
+                            "multiple of it."
                         )
                     }
                 )
