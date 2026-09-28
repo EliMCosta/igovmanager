@@ -216,7 +216,7 @@
   },
   "project-delivery": {
     "work/services.py#create_project": "cb7c400a1ca18ec77fd5402af309c2e58add3311e6e226fa292cf87c4bda23eb",
-    "work/services.py#transition_project": "d2672f104ef01a1ef094cbe44ac2eccbe1795cb05a341b0472527a459080e5e1",
+    "work/services.py#transition_project": "27a29d653bf2f83c5472ce2605e9bfb64f9231206cf24831bbe8879ceb4d3707",
     "governance/services/pdca.py#require_project": "884b939fd0fdb4ea98d15a8bd003f5473d2c678c77673a43fb040221e4b796bd"
   },
   "project-objectives": {

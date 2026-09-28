@@ -401,6 +401,7 @@ urlpatterns = [
     path("tasks/", work_views.task_list, name="task-list"),
     path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move"),
     path("tasks/create/", work_views.task_create, name="task-create"),
+    path("tasks/bulk/", work_views.task_bulk, name="task-bulk"),
     path("tasks/<uuid:pk>/", work_views.task_detail, name="task-detail"),
     path("tasks/<uuid:pk>/edit/", work_views.task_edit, name="task-edit"),
     path(

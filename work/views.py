@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -88,6 +88,7 @@ from .services import (
     edit_checklist_item,
     follow_task,
     move_checklist_item,
+    open_project_tasks,
     remove_attachment,
     remove_checklist_item,
     remove_project_member,
@@ -456,6 +457,8 @@ def project_edit(request: HttpRequest, pk) -> HttpResponse:
                 unit_id=str(project.unit_id) if project.unit_id else "",
             ),
             "team_members": project_team(project, request.user),
+            "open_task_count": open_project_tasks(project).filter(source_managed=False).count(),
+            "source_task_count": open_project_tasks(project).filter(source_managed=True).count(),
             "member_form": ProjectMemberForm(auto_id="id_project_member_%s"),
             "portfolio_rows": portfolio_rows(project, request.user),
             "portfolio_issues": portfolio_issues(project, request.user),
@@ -487,6 +490,8 @@ def project_transition(request: HttpRequest, pk, action: str) -> HttpResponse:
             project=project,
             target_status=target,
             justification=request.POST.get("justification", ""),
+            cancel_open_tasks=target == ProjectStatus.CANCELLED
+            and request.POST.get("cancel_open_tasks") == "1",
         )
     except ValidationError as exc:
         messages.error(request, _validation_text(exc))
@@ -677,6 +682,14 @@ def task_list(request: HttpRequest) -> HttpResponse:
         from .board_views import task_columns
 
         context["columns"] = task_columns(request, tasks)
+    elif context["page"]:
+        from .permissions import eligible_users
+
+        context["bulk_actions"] = TASK_BULK_ACTIONS.items()
+        context["bulk_assignees"] = eligible_users(
+            {task.unit_id for task in context["page"] if task.unit_id},
+            capability=CapabilityCode.TASKS_MANAGE,
+        )
     return render(request, "management/task_list.html", context)
 
 
@@ -989,6 +1002,84 @@ def task_assign(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.error(request, gettext("Select a valid owner and state the reason."))
     return redirect("management:task-detail", pk=task.pk)
+
+
+TASK_BULK_ACTIONS = {
+    "claim": gettext_lazy("Claim"),
+    "assign": gettext_lazy("Assign to"),
+    "complete": gettext_lazy("Complete"),
+    "cancel": gettext_lazy("Cancel"),
+}
+
+
+@login_required
+@require_POST
+def task_bulk(request: HttpRequest) -> HttpResponse:
+    from core.bulk import report_bulk, return_url, run_bulk, selected_ids
+
+    from .permissions import task_assignee_queryset
+
+    target = return_url(request, "management:task-list")
+    action = request.POST.get("action", "")
+    if action not in TASK_BULK_ACTIONS:
+        raise BadRequest(gettext("Invalid bulk action."))
+    ids = selected_ids(request)
+    if not ids:
+        messages.error(request, gettext("Select at least one task."))
+        return redirect(target)
+    reason = request.POST.get("justification", "").strip()
+    if action in {"assign", "cancel"} and len(reason) < 3:
+        messages.error(request, gettext("State the reason for this bulk action."))
+        return redirect(target)
+    assignee = None
+    if action == "assign":
+        assignee_id = request.POST.get("assignee", "").strip()
+        assignee = (
+            get_user_model().objects.filter(pk=assignee_id, is_active=True).first()
+            if assignee_id.isascii() and assignee_id.isdigit()
+            else None
+        )
+        if assignee is None:
+            messages.error(request, gettext("Select the person responsible."))
+            return redirect(target)
+    tasks = {
+        task.pk: task
+        for task in Task.objects.select_related("project", "required_role", "required_capability").filter(
+            pk__in=ids
+        )
+    }
+    # Rows the viewer may not see are refused without revealing their titles.
+    visible = [tasks[pk] for pk in ids if pk in tasks and can_view_task(request.user, tasks[pk])]
+    hidden = len(ids) - len(visible)
+
+    def apply(task):
+        if action == "claim":
+            claim_task(actor=request.user, task=task)
+        elif action == "assign":
+            if not task_assignee_queryset(task).filter(pk=assignee.pk).exists():
+                raise ValidationError(gettext("This person can't be assigned to this task."))
+            assign_task(actor=request.user, task=task, assignee=assignee, reason=reason)
+        else:
+            transition_task(
+                actor=request.user,
+                task=task,
+                target_status=TaskStatus.DONE if action == "complete" else TaskStatus.CANCELLED,
+                justification=reason,
+            )
+
+    outcome = run_bulk(visible, apply)
+    report_bulk(request, outcome, label=lambda task: task.title)
+    if hidden:
+        messages.error(
+            request,
+            ngettext(
+                "%(count)s selected task is no longer available to you.",
+                "%(count)s selected tasks are no longer available to you.",
+                hidden,
+            )
+            % {"count": hidden},
+        )
+    return redirect(target)
 
 
 @login_required

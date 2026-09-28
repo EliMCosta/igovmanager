@@ -463,7 +463,56 @@ def update_project(*, actor, project: Project, **changes) -> Project:
 
 
 @transaction.atomic
-def transition_project(*, actor, project: Project, target_status: str, justification: str = "") -> Project:
+def open_project_tasks(project: Project):
+    """Open leaf tasks: the ones closed directly; parent statuses roll up from them."""
+    return (
+        project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
+        .filter(children__isnull=True)
+        .exclude(structure_type="PACKAGE")
+        .order_by("title", "pk")
+    )
+
+
+def _task_titles(tasks, limit: int = 5) -> str:
+    titles = [task.title for task in tasks[: limit + 1]]
+    text = ", ".join(titles[:limit])
+    if len(titles) > limit:
+        text += gettext(" and others")
+    return text
+
+
+def _cancel_open_project_tasks(*, actor, project: Project, justification: str) -> None:
+    from core.bulk import error_text
+
+    open_tasks = open_project_tasks(project)
+    managed = open_tasks.filter(source_managed=True)
+    if managed.exists():
+        raise ValidationError(
+            gettext("Close these tasks in their source module first: {titles}.").format(
+                titles=_task_titles(managed)
+            )
+        )
+    failures = []
+    for task in open_tasks:
+        try:
+            with transaction.atomic():
+                transition_task(
+                    actor=actor, task=task, target_status=TaskStatus.CANCELLED, justification=justification
+                )
+        except (ValidationError, PermissionDenied) as exc:
+            failures.append(f"{task.title}: {error_text(exc)}")
+    if failures:
+        raise ValidationError(failures)
+
+
+def transition_project(
+    *,
+    actor,
+    project: Project,
+    target_status: str,
+    justification: str = "",
+    cancel_open_tasks: bool = False,
+) -> Project:
     from .project_services import lock_graph
 
     lock_graph()
@@ -487,6 +536,8 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} or reopening
     ) and not justification.strip():
         raise ValidationError(gettext("Please state the justification for this transition."))
+    if target_status == ProjectStatus.CANCELLED and cancel_open_tasks:
+        _cancel_open_project_tasks(actor=actor, project=project, justification=justification.strip())
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup
@@ -523,7 +574,10 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         target_status in TERMINAL_PROJECT_STATUSES
         and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
     ):
-        raise ValidationError(gettext("Close all tasks before closing the project."))
+        blockers = [gettext("Close all tasks before closing the project.")]
+        if titles := _task_titles(open_project_tasks(project)):
+            blockers.append(gettext("Still open: {titles}.").format(titles=titles))
+        raise ValidationError(blockers)
     previous = project.status
     project.status = target_status
     project.status_note = justification.strip()

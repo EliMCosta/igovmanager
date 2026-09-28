@@ -75,13 +75,27 @@
 {% if board_view %}
 {% include "management/_task_board.html" %}
 {% else %}
+{% if bulk_actions %}{% module_link "management:task-bulk" hide %}
+<form id="task-bulk-form" method="post" action="{% scope_link %}{% url 'management:task-bulk' %}{% endscope_link %}" class="filter-toolbar mb-4" aria-label="{% translate "Bulk actions on the selected tasks" %}" data-bulk-form>
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="text-sm text-muted" data-bulk-count aria-live="polite">{% translate "Select tasks in the table to act on several at once." %}</span>
+  <label class="sr-only" for="task-bulk-action">{% translate "Bulk action" %}</label>
+  <select class="ui-select" id="task-bulk-action" name="action" required><option value="">{% translate "Bulk action" %}</option>{% for value, label in bulk_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+  <label class="sr-only" for="task-bulk-assignee">{% translate "Owner (for Assign to)" %}</label>
+  <select class="ui-select" id="task-bulk-assignee" name="assignee" data-searchable="true"><option value="">{% translate "Owner (for Assign to)" %}</option>{% for person in bulk_assignees %}<option value="{{ person.pk }}">{{ person.get_full_name|default:person.username }}</option>{% endfor %}</select>
+  <label class="sr-only" for="task-bulk-reason">{% translate "Reason (required to assign or cancel)" %}</label>
+  <input class="ui-input" id="task-bulk-reason" name="justification" maxlength="500" placeholder="{% translate "Reason (required to assign or cancel)" %}">
+  <button class="ui-button ui-button-secondary" type="submit">{% translate "Apply to selected" %}</button>
+</form>
+{% endmodule_link %}{% endif %}
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="management-task-list-heading">
-      <thead><tr><th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Assignee or requirement" %}</th>{% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}</tr></thead>
+      <thead><tr>{% if bulk_actions %}<th scope="col"><input class="ui-choice" type="checkbox" form="task-bulk-form" data-bulk-select-all aria-label="{% translate "Select all tasks on this page" %}"></th>{% endif %}<th>{% translate "Task" %}</th><th>{% translate "Project" %}</th><th>{% translate "Assignee or requirement" %}</th>{% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}</tr></thead>
       <tbody>
         {% for task in page %}
           <tr>
+            {% if bulk_actions %}<td><input class="ui-choice" type="checkbox" name="ids" value="{{ task.pk }}" form="task-bulk-form" data-bulk-item aria-label="{% blocktranslate with title=task.title %}Select {{ title }}{% endblocktranslate %}"></td>{% endif %}
             <td data-label="{% translate "Task" %}"><div>{% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small></div></td>
             <td data-label="{% translate "Project" %}">{% if task.project %}{% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}">{{ task.project.code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">{% translate "Standalone" %}</span>{% endif %}</td>
             <td data-label="{% translate "Assignee or requirement" %}">{% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{{ task.unassigned_label }}{% endif %}</td>
@@ -89,7 +103,7 @@
             <td data-label="{% translate "Priority" %}">{{ task.get_priority_display }}</td>
             <td data-label="{% translate "Due date" %}" class="ui-cell-numeric">{% if task.due_date %}<time datetime="{{ task.due_date|date:'Y-m-d' }}"{% if task.is_overdue %} class="text-danger font-semibold"{% endif %}>{{ task.due_date|date:"SHORT_DATE_FORMAT" }}</time>{% else %}<span class="text-muted">{% translate "No date" %}</span>{% endif %}{% if task.deadline %}<small class="block text-muted">{% translate "Deadline" %}: {{ task.deadline|date:"SHORT_DATE_FORMAT" }}</small>{% endif %}</td>
           </tr>
-        {% empty %}<tr><td colspan="6">{% if query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="{% if bulk_actions %}7{% else %}6{% endif %}">{% if query or selected_status or selected_priority or selected_due or selected_deadline or selected_project or selected_domain or selected_kind or selected_assignee or personal_scope.unit_id != 'all' and personal_scope %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") variant="compact" %}{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
@@ -98,6 +112,6 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if board_view %}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if board_view %}<script src="{% static 'js/kanban-drag-preview.js' %}" defer></script><script src="{% static 'js/work-boards.js' %}" defer></script>{% elif bulk_actions %}<script src="{% static 'js/bulk-select.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

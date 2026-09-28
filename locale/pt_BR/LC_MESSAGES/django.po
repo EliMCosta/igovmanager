@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 00:15-0300\n"
+"POT-Creation-Date: 2026-09-28 06:41-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -3847,6 +3847,26 @@ msgstr ""
 msgid "Many authentication attempts. Wait before you try again."
 msgstr "Muitas tentativas de autenticação. Aguarde antes de tentar novamente."
 
+msgid "You are not allowed to change this record."
+msgstr "Você não tem permissão para alterar este registro."
+
+#, python-format
+msgid "Select at most %(limit)s rows at a time."
+msgstr "Selecione no máximo %(limit)s linhas por vez."
+
+msgid "Invalid selection."
+msgstr "Seleção inválida."
+
+#, python-format
+msgid "%(count)s record updated."
+msgid_plural "%(count)s records updated."
+msgstr[0] "%(count)s registro atualizado."
+msgstr[1] "%(count)s registros atualizados."
+
+#, python-format
+msgid "Not updated: %(record)s — %(reason)s"
+msgstr "Não atualizado: %(record)s — %(reason)s"
+
 msgid "Main data"
 msgstr "Dados principais"
 
@@ -5874,12 +5894,6 @@ msgstr "Coluna do código"
 
 msgid "Name column"
 msgstr "Coluna do nome"
-
-msgid "Level"
-msgstr "Nível"
-
-msgid "Remove a trailing .0 from codes"
-msgstr "Remover o .0 final dos códigos"
 
 msgid "A source status cannot be both selectable and inactive."
 msgstr ""
@@ -9956,6 +9970,9 @@ msgstr "Ativos com medição aprovada"
 
 msgid "All results"
 msgstr "Todos os resultados"
+
+msgid "Level"
+msgstr "Nível"
 
 msgid "All levels"
 msgstr "Todos os níveis"
@@ -18338,9 +18355,6 @@ msgstr "Reatribua o responsável apenas enquanto o lançamento estiver aberto."
 msgid "Select a different owner from the current one."
 msgstr "Selecione um responsável diferente do atual."
 
-msgid "Release reassigned"
-msgstr "Lançamento reatribuído"
-
 msgid "Destination has a pending operation; wait for confirmation."
 msgstr "O destino possui uma operação pendente; aguarde a confirmação."
 
@@ -25977,9 +25991,9 @@ msgid "If you can't decide:"
 msgstr "Se não puder decidir:"
 
 msgid ""
-"check out the stage and segregation between request, evaluation and "
-"decision.The decision in GovTIC does not replace the operational monitoring "
-"of the call in GLPI."
+"check out the stage and segregation between request, evaluation and decision."
+"The decision in GovTIC does not replace the operational monitoring of the "
+"call in GLPI."
 msgstr ""
 "confira a etapa e a segregação entre solicitação, avaliação e decisão. A "
 "decisão no GovTIC não substitui o acompanhamento operacional do chamado no "
@@ -28880,6 +28894,22 @@ msgstr ""
 msgid "Reason for cancellation (required)"
 msgstr "Motivo do cancelamento (obrigatório)"
 
+#, python-format
+msgid "Also cancel the %(count)s open task with this reason"
+msgid_plural "Also cancel the %(count)s open tasks with this reason"
+msgstr[0] "Cancelar também a %(count)s tarefa aberta com este motivo"
+msgstr[1] "Cancelar também as %(count)s tarefas abertas com este motivo"
+
+#, python-format
+msgid ""
+"%(count)s open task is managed by another module and must be closed there "
+"first."
+msgid_plural ""
+"%(count)s open tasks are managed by other modules and must be closed there "
+"first."
+msgstr[0] "%(count)s tarefa aberta é gerida por outro módulo e precisa ser encerrada lá primeiro."
+msgstr[1] "%(count)s tarefas abertas são geridas por outros módulos e precisam ser encerradas lá primeiro."
+
 msgid "Do you confirm the cancellation of the project?"
 msgstr "Confirma o cancelamento do projeto?"
 
@@ -29914,8 +29944,33 @@ msgstr "Até 7 dias"
 msgid "Assignee"
 msgstr "Responsável"
 
+msgid "Bulk actions on the selected tasks"
+msgstr "Ações em lote nas tarefas selecionadas"
+
+msgid "Select tasks in the table to act on several at once."
+msgstr "Selecione tarefas na tabela para agir em várias de uma vez."
+
+msgid "Bulk action"
+msgstr "Ação em lote"
+
+msgid "Owner (for Assign to)"
+msgstr "Responsável (para Atribuir a)"
+
+msgid "Reason (required to assign or cancel)"
+msgstr "Motivo (obrigatório para atribuir ou cancelar)"
+
+msgid "Apply to selected"
+msgstr "Aplicar às selecionadas"
+
+msgid "Select all tasks on this page"
+msgstr "Selecionar todas as tarefas desta página"
+
 msgid "Assignee or requirement"
 msgstr "Responsável ou requisito"
+
+#, python-format
+msgid "Select %(title)s"
+msgstr "Selecionar %(title)s"
 
 msgid "No tasks found for the active filters."
 msgstr "Nenhuma tarefa encontrada para os filtros ativos."
@@ -32625,6 +32680,13 @@ msgstr ""
 msgid "Project data updated."
 msgstr "Dados do projeto atualizados."
 
+msgid " and others"
+msgstr " e outras"
+
+#, python-brace-format
+msgid "Close these tasks in their source module first: {titles}."
+msgstr "Encerre primeiro estas tarefas no módulo de origem: {titles}."
+
 msgid "Register the accepted and lessons learned at the closing term."
 msgstr "Registre o aceite e as lições aprendidas no termo de encerramento."
 
@@ -32639,6 +32701,10 @@ msgstr "Cancelada automaticamente: o projeto foi encerrado."
 
 msgid "Close all tasks before closing the project."
 msgstr "Encerre todas as tarefas antes de encerrar o projeto."
+
+#, python-brace-format
+msgid "Still open: {titles}."
+msgstr "Ainda abertas: {titles}."
 
 msgid "Rejected automatically: the project was cancelled."
 msgstr "Rejeitada automaticamente: o projeto foi cancelado."
@@ -33092,6 +33158,33 @@ msgstr "Responsável atualizado."
 msgid "Select a valid owner and state the reason."
 msgstr "Selecione um responsável válido e informe o motivo."
 
+msgid "Claim"
+msgstr "Assumir"
+
+msgid "Assign to"
+msgstr "Atribuir a"
+
+msgid "Invalid bulk action."
+msgstr "Ação em lote inválida."
+
+msgid "Select at least one task."
+msgstr "Selecione ao menos uma tarefa."
+
+msgid "State the reason for this bulk action."
+msgstr "Informe o motivo desta ação em lote."
+
+msgid "Select the person responsible."
+msgstr "Selecione o responsável."
+
+msgid "This person can't be assigned to this task."
+msgstr "Esta pessoa não pode ser atribuída a esta tarefa."
+
+#, python-format
+msgid "%(count)s selected task is no longer available to you."
+msgid_plural "%(count)s selected tasks are no longer available to you."
+msgstr[0] "%(count)s tarefa selecionada não está mais disponível para você."
+msgstr[1] "%(count)s tarefas selecionadas não estão mais disponíveis para você."
+
 msgid "Monitoring updated."
 msgstr "Acompanhamento atualizado."
 
@@ -33178,6 +33271,15 @@ msgstr "Não foi possível buscar os controles. Tente novamente."
 
 msgid "Search complete."
 msgstr "Busca concluída."
+
+#, python-format
+msgid "%s row selected"
+msgid_plural "%s rows selected"
+msgstr[0] "%s linha selecionada"
+msgstr[1] "%s linhas selecionadas"
+
+msgid "Select at least one row."
+msgstr "Selecione ao menos uma linha."
 
 msgid "Recent"
 msgstr "Recentes"
@@ -33268,11 +33370,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to %"
-"(value5)s. Enter to edit."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to "
+"%(value5)s. Enter to edit."
 msgstr ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% concluído, %(value4)s a %"
-"(value5)s. Enter para editar."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% concluído, %(value4)s a "
+"%(value5)s. Enter para editar."
 
 #, python-format
 msgid "%(point)s of %(task)s"
@@ -33771,3 +33873,9 @@ msgstr "Movimentação indisponível para esta situação."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabra a entrega antes de transferi-la para outra sprint."
+
+msgid "Remove a trailing .0 from codes"
+msgstr "Remover o .0 final dos códigos"
+
+msgid "Release reassigned"
+msgstr "Lançamento reatribuído"

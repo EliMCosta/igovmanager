@@ -630,6 +630,7 @@ _routes(
     "tasks",
     (
         "task-transition",
+        "task-bulk",
         "task-board-move",
         "task-claim",
         "task-assign",
