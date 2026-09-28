@@ -128,6 +128,14 @@
     updateManagerRoles();
   }
 
+  // The sticky topbar wraps to several rows on narrow screens; scroll-padding-top reads its height.
+  const topbar = document.querySelector(".topbar");
+  if (topbar) {
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--gov-topbar-height", `${topbar.offsetHeight}px`);
+    }).observe(topbar);
+  }
+
   const sidebar = document.querySelector(".sidebar");
   const toggle = document.querySelector("[data-sidebar-toggle]");
 

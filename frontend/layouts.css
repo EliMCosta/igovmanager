@@ -29,6 +29,8 @@ html {
   min-width: 0;
   scrollbar-gutter: stable;
   scroll-behavior: smooth;
+  /* Anchors, focus and scrollIntoView clear the sticky topbar, whose height app.js publishes. */
+  scroll-padding-top: calc(var(--gov-topbar-height, 0px) + 1rem);
 }
 
 body {
@@ -1394,10 +1396,6 @@ dd {
   max-width: 75rem;
 }
 
-.help-center [id] {
-  scroll-margin-top: 7rem;
-}
-
 .help-center li + li {
   margin-top: .5rem;
 }
@@ -2672,11 +2670,6 @@ dd {
   color: var(--gov-ink-soft);
 }
 
-.dashboard-priority-panel h2[id],
-.dashboard-unit-breakdown h2[id] {
-  scroll-margin-top: 7rem;
-}
-
 /* Row labels read as unit names, whether or not they drill down. */
 .dashboard-unit-breakdown tbody th {
   text-transform: none;
@@ -3053,7 +3046,7 @@ dd {
 .management-content .form-panel { --panel-padding: 1.5rem; }
 form:has(.form-fields-grid), .form-fields-block { container: form-layout / inline-size; }
 .form-fields-block { margin-block: var(--gov-space-4); }
-.form-section { min-width: 0; scroll-margin-block: 7rem; }
+.form-section { min-width: 0; scroll-margin-bottom: 7rem; }
 .form-section + .form-section { margin-top: var(--gov-space-8); padding-top: var(--gov-space-6); border-top: 1px solid var(--gov-border); }
 .form-section h2, .form-section > summary { margin: 0 0 var(--gov-space-5); color: var(--gov-ink); font-size: var(--gov-text-md); font-weight: var(--gov-font-semibold); line-height: var(--gov-leading-normal); scroll-margin-block: 7rem; }
 .form-section > summary { cursor: pointer; min-height: 2.75rem; align-content: center; margin-bottom: 0; }
@@ -3062,7 +3055,7 @@ form:has(.form-fields-grid), .form-fields-block { container: form-layout / inlin
 .form-sections-layout-main { min-width: 0; }
 .form-fields-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gov-space-5) var(--gov-space-6); align-items: start; }
 .form-field { min-width: 0; grid-column: 1 / -1; }
-.form-field > :is(input, select, textarea) { max-width: 100%; scroll-margin-block: 7rem; }
+.form-field > :is(input, select, textarea) { max-width: 100%; scroll-margin-bottom: 7rem; }
 .form-size-compact > :is(.ui-input, .ui-select) { max-width: min(100%, 14rem); }
 .form-field .ui-label { font-size: var(--gov-text-sm); color: var(--gov-ink-soft); }
 .form-field .ui-hint { max-width: 70ch; }
@@ -4325,7 +4318,9 @@ a.panel:focus-visible {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
+    /* 0s, not .01ms: with the initial transition-property "all", any duration would animate every
+       property on every element, including inherited visibility (a drawer opens with hidden links). */
+    transition-duration: 0s !important;
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
   }

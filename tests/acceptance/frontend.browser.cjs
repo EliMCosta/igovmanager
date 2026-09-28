@@ -6,7 +6,8 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
     const endpoint = process.env[`PLAYWRIGHT_${name.toUpperCase()}_WS_ENDPOINT`];
     const browser = endpoint ? await engine.connect(endpoint) : await engine.launch();
     try {
-      const page = await browser.newPage();
+      // Instant scrolling: a smooth error-summary scroll can move the next link mid-click.
+      const page = await browser.newPage({ reducedMotion: 'reduce' });
       page.setDefaultTimeout(10000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
