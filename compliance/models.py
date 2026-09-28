@@ -2232,6 +2232,13 @@ class ComplianceFinding(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Risk disposition"),
     )
     risk_justification = models.TextField(blank=True, verbose_name=gettext_lazy("Risk justification"))
+    related_controls = models.ManyToManyField(
+        SCFControl,
+        blank=True,
+        related_name="linked_findings",
+        verbose_name=gettext_lazy("Related controls"),
+        help_text=gettext_lazy("Controls whose later assessments verify that the finding was remediated."),
+    )
     risks = models.ManyToManyField(
         GovernanceRisk, blank=True, related_name="compliance_findings", verbose_name=gettext_lazy("Risks")
     )

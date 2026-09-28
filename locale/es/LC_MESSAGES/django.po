@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 13:00-0300\n"
+"POT-Creation-Date: 2026-09-28 13:14-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -529,6 +529,9 @@ msgstr "Hallazgo"
 
 msgid "Response and remediation"
 msgstr "Respuesta y corrección"
+
+msgid "Related controls"
+msgstr "Controles relacionados"
 
 msgid "Reference of finding in the report"
 msgstr "Referencia de la búsqueda en el informe"
@@ -1635,6 +1638,10 @@ msgstr "Disposición de riesgos"
 msgid "Risk justification"
 msgstr "Justificación del riesgo"
 
+msgid ""
+"Controls whose later assessments verify that the finding was remediated."
+msgstr "Controles cuyas evaluaciones posteriores verifican que el hallazgo se subsanó."
+
 msgid "Compliance finding"
 msgstr "Determinación del cumplimiento"
 
@@ -2395,6 +2402,9 @@ msgid "Only the second line can record external audit findings."
 msgstr ""
 "Sólo la segunda línea puede registrar los resultados de auditoría externa."
 
+msgid "Select controls of the program's current baseline."
+msgstr "Seleccione controles de la línea base vigente del programa."
+
 #, python-brace-format
 msgid "External finding attributed: {value0}"
 msgstr "Determinación externa atribuida: {value0}"
@@ -2475,6 +2485,9 @@ msgid ""
 "The current deadline changed after the request; register a new extension."
 msgstr ""
 "El plazo actual cambió después de la solicitud; registre una nueva prórroga."
+
+msgid "You cannot change this finding."
+msgstr "No puede cambiar este hallazgo."
 
 msgid "There's a review pending decision."
 msgstr "Hay una revisión pendiente de decisión."
@@ -2904,7 +2917,8 @@ msgid "Explain why the campaign closes with open assessments."
 msgstr "Explique por qué la campaña se cierra con evaluaciones abiertas."
 
 msgid "No assessment was approved; cancel the campaign instead of closing it."
-msgstr "No se aprobó ninguna evaluación; cancele la campaña en lugar de cerrarla."
+msgstr ""
+"No se aprobó ninguna evaluación; cancele la campaña en lugar de cerrarla."
 
 msgid "Only the program executable or manager can add tests."
 msgstr "Sólo el programa ejecutable o gerente puede añadir pruebas."
@@ -3656,6 +3670,9 @@ msgstr "Clasificar el hallazgo y fijar plazos"
 
 msgid "Finding sent to the central risk register."
 msgstr "Hallazgo enviado al registro central de riesgos."
+
+msgid "Related controls saved."
+msgstr "Controles relacionados guardados."
 
 msgid "Action added to the finding."
 msgstr "Acción añadida al hallazgo."
@@ -20541,6 +20558,12 @@ msgstr "%(value0)s de %(value1)s completadas"
 msgid "Adjust or clear the filters to see more results."
 msgstr "Ajuste o borre los filtros para ver más resultados."
 
+msgid "Not verified"
+msgstr "No verificado"
+
+msgid "Awaiting verification"
+msgstr "En espera de verificación"
+
 msgid "Export RTA"
 msgstr "Exportar RTA"
 
@@ -21207,8 +21230,10 @@ msgid ""
 msgid_plural ""
 "%(count)s open assessments will be removed from the campaign with this "
 "reason."
-msgstr[0] "%(count)s evaluación abierta se retirará de la campaña con este motivo."
-msgstr[1] "%(count)s evaluaciones abiertas se retirarán de la campaña con este motivo."
+msgstr[0] ""
+"%(count)s evaluación abierta se retirará de la campaña con este motivo."
+msgstr[1] ""
+"%(count)s evaluaciones abiertas se retirarán de la campaña con este motivo."
 
 msgid "Rationale *"
 msgstr "Justificación *"
@@ -21860,6 +21885,25 @@ msgstr "Enviado:"
 msgid "No response submitted."
 msgstr "No se ha presentado respuesta."
 
+msgid "Verification"
+msgstr "Verificación"
+
+msgid "Verified once a later assessment of its controls is approved."
+msgstr "Verificado cuando se apruebe una evaluación posterior de sus controles."
+
+msgid ""
+"Link the controls this finding concerns so later assessments can verify it."
+msgstr "Vincule los controles a los que se refiere este hallazgo para que evaluaciones posteriores puedan verificarlo."
+
+msgid "Related controls:"
+msgstr "Controles relacionados:"
+
+msgid "Link controls"
+msgstr "Vincular controles"
+
+msgid "Save"
+msgstr "Guardar"
+
 msgid "Forwarding to risk management"
 msgstr "Hacia la gestión del riesgo"
 
@@ -22002,9 +22046,6 @@ msgstr ""
 
 msgid "Create Campaign"
 msgstr "Crear una campaña"
-
-msgid "Save"
-msgstr "Guardar"
 
 msgid "Define execution, links and RASCI responsibility before activation."
 msgstr ""
@@ -30548,9 +30589,6 @@ msgstr "Sin servicio."
 
 msgid "No contract."
 msgstr "No hay contrato."
-
-msgid "Related controls"
-msgstr "Controles relacionados"
 
 #, python-format
 msgid "%(count)s recorded finding"

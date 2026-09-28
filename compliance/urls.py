@@ -179,6 +179,7 @@ urlpatterns = [
     path("findings/<uuid:pk>/edit/", views.finding_edit, name="finding-edit"),
     path("findings/<uuid:pk>/reassess/", views.finding_reassess, name="finding-reassess"),
     path("findings/<uuid:pk>/risks/", views.finding_link_risks, name="finding-link-risks"),
+    path("findings/<uuid:pk>/controls/", views.finding_link_controls, name="finding-link-controls"),
     path(
         "findings/<uuid:finding_pk>/actions/create/",
         views.finding_action_create,

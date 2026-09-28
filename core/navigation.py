@@ -1964,6 +1964,7 @@ _routes(
     "compliance-findings",
     (
         "finding-link-risks",
+        "finding-link-controls",
         "finding-action-move",
         "finding-action-cancel",
         "finding-action-evidence-upload",

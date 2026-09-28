@@ -148,6 +148,8 @@ from compliance.services.findings import (
     create_finding_action,
     decide_deadline_extension,
     edit_finding_action,
+    finding_control_choices,
+    finding_verifications,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -265,6 +267,7 @@ def _finding_for_user(request, pk):
             "responses__prepared_by",
             "deadline_extensions__requested_by",
             "deadline_extensions__decided_by",
+            "related_controls",
         ),
         pk=pk,
     )
@@ -2894,6 +2897,7 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
                 owner=form.cleaned_data["owner"],
                 response_due_date=form.cleaned_data["response_due_date"],
                 remediation_due_date=form.cleaned_data["remediation_due_date"],
+                related_controls=list(form.cleaned_data["related_controls"]),
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2994,6 +2998,16 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         external_queryset,
         parameter="external_page",
     )
+    # Verification comes from later approved assessments of the finding's controls.
+    for page in (internal_findings, external_findings):
+        page.object_list = list(
+            page.object_list.select_related("assessment__program_control").prefetch_related(
+                "related_controls", "actions"
+            )
+        )
+        verifications = finding_verifications(page.object_list)
+        for item in page.object_list:
+            item.verification = verifications[item.pk]["state"]
     total = internal_findings.paginator.count + external_findings.paginator.count
     filters = list_filter_context(
         clear_url=reverse("compliance:finding-list"),
@@ -3097,6 +3111,11 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
+            "verification": finding_verifications([finding])[finding.pk],
+            "control_choices": finding_control_choices(finding)
+            if can_coordinate_findings(request.user, finding.program, action="update")
+            else None,
+            "linked_control_ids": {control.pk for control in finding.related_controls.all()},
         },
     )
 
@@ -3141,6 +3160,26 @@ def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
             messages.success(request, gettext("Finding sent to the central risk register."))
     else:
         messages.error(request, _error_message(ValidationError(form.errors.as_text())))
+    return redirect("compliance:finding-detail", pk=finding.pk)
+
+
+@login_required
+@require_POST
+def finding_link_controls(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.models import SCFControl
+    from compliance.services.findings import link_finding_controls
+
+    finding = _finding_for_user(request, pk)
+    ids = request.POST.getlist("controls")
+    try:
+        controls = list(SCFControl.objects.filter(pk__in=ids))
+        if len(controls) != len(set(ids)):
+            raise ValidationError(gettext("Select controls of the program's current baseline."))
+        link_finding_controls(finding, request.user, controls)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Related controls saved."))
     return redirect("compliance:finding-detail", pk=finding.pk)
 
 

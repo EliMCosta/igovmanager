@@ -105,7 +105,7 @@ flowchart TB
 
 ## 10. External audits, diligences, findings, exceptions, and reports
 
-Diligences and external reports progress independently. Findings support coordination triage and formal responses separately from corrective actions. Actors include first-line owners, second-line reviewers, finding coordinators, local/global managers, and the worker.
+Diligences and external reports progress independently. Findings support coordination triage and formal responses separately from corrective actions. A finding is verified by later evidence, not by closing its actions: for its assessment's control and any related controls (external findings can be linked to controls of the current baseline), the newest assessment approved after the finding decides. All compliant or not applicable marks it Verified, a partial or nonconforming result marks it Not verified, and a finding whose actions are all done waits as Awaiting verification until then. Actors include first-line owners, second-line reviewers, finding coordinators, local/global managers, and the worker.
 
 Compliance and risk management are distinct, integrated responsibilities; see the [SCF GRC fundamentals](https://securecontrolsframework.com/grc-fundamentals). Compliance identifies obligations, assesses controls, records findings, and verifies correction. Every finding creates or links at least one central risk. Findings preserve the source assessment and have no completion/closure lifecycle. Likelihood, impact, treatment, acceptance, and residual-risk monitoring belong to risk management.
 

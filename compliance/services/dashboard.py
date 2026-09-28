@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
+    CLOSED_ASSESSMENT_STATES,
     AssessmentState,
     CampaignStatus,
     ConformityResult,
@@ -290,7 +291,7 @@ def build_compliance_dashboard(user) -> dict:
     posture = compliance_posture(programs)
     today = timezone.localdate()
     operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-        state=AssessmentState.APPROVED
+        state__in=CLOSED_ASSESSMENT_STATES
     )
     pending_findings = pending_finding_followups(findings)
     open_diligences = diligences.filter(status__in=open_diligence_statuses)

@@ -158,6 +158,7 @@ def create_external_finding(
     owner=None,
     response_due_date=None,
     remediation_due_date=None,
+    related_controls=(),
 ) -> ComplianceFinding:
     report = (
         ExternalAuditReport.objects.select_for_update(of=("self",))
@@ -182,6 +183,11 @@ def create_external_finding(
     )
     finding.full_clean()
     finding.save()
+    if related_controls:
+        allowed = set(finding_control_choices(finding).values_list("pk", flat=True))
+        if any(control.pk not in allowed for control in related_controls):
+            raise ValidationError(gettext("Select controls of the program's current baseline."))
+        finding.related_controls.set(related_controls)
     notify(
         recipient=finding.owner,
         key=f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}",
@@ -659,3 +665,107 @@ def decide_deadline_extension(
         severity=NotificationSeverity.WARNING,
     )
     return extension
+
+
+VERIFIED = "verified"
+NOT_VERIFIED = "not_verified"
+AWAITING_VERIFICATION = "awaiting"
+
+
+def finding_control_ids(finding) -> set:
+    ids = {control.pk for control in finding.related_controls.all()}
+    if finding.assessment_id:
+        ids.add(finding.assessment.program_control.control_id)
+    return ids
+
+
+def finding_verifications(findings) -> dict:
+    """Whether later approved assessments confirm each finding's remediation.
+
+    For every control tied to a finding (its assessment's control and any linked control), the
+    newest assessment of the same program approved after the finding was raised decides:
+    all conforming → verified; any partial or nonconforming → not verified. With no later
+    assessment yet, a finding whose actions are all done is awaiting verification.
+    """
+    from compliance.models import AssessmentState, ConformityResult, ControlAssessment
+
+    findings = list(findings)
+    if not findings:
+        return {}
+    controls = {finding.pk: finding_control_ids(finding) for finding in findings}
+    wanted = set().union(*controls.values())
+    earliest = min(finding.created_at for finding in findings)
+    later = (
+        ControlAssessment.objects.filter(
+            state=AssessmentState.APPROVED,
+            approved_at__gt=earliest,
+            program_control__control_id__in=wanted,
+            campaign__program_id__in={finding.program_id for finding in findings},
+        )
+        .select_related("program_control__control", "campaign")
+        .order_by("-approved_at")
+    )
+    by_key = {}
+    for assessment in later:
+        by_key.setdefault((assessment.campaign.program_id, assessment.program_control.control_id), []).append(
+            assessment
+        )
+    result = {}
+    for finding in findings:
+        actions = [action for action in finding.actions.all() if action.status != "CANCELLED"]
+        remediated = bool(actions) and all(action.status == "COMPLETED" for action in actions)
+        latest = []
+        for control_id in controls[finding.pk]:
+            candidates = [
+                assessment
+                for assessment in by_key.get((finding.program_id, control_id), [])
+                if assessment.approved_at > finding.created_at and assessment.pk != finding.assessment_id
+            ]
+            if candidates:
+                latest.append(candidates[0])
+        if not controls[finding.pk]:
+            state = None
+        elif (
+            latest
+            and len(latest) == len(controls[finding.pk])
+            and all(
+                item.result in {ConformityResult.CONFORMS, ConformityResult.NOT_APPLICABLE} for item in latest
+            )
+        ):
+            state = VERIFIED
+        elif any(
+            item.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING} for item in latest
+        ):
+            state = NOT_VERIFIED
+        elif remediated:
+            state = AWAITING_VERIFICATION
+        else:
+            state = None
+        result[finding.pk] = {"state": state, "assessments": latest}
+    return result
+
+
+@transaction.atomic
+def link_finding_controls(finding: ComplianceFinding, actor, controls) -> ComplianceFinding:
+    finding = (
+        ComplianceFinding.objects.select_for_update(of=("self",)).select_related("program").get(pk=finding.pk)
+    )
+    if not can_coordinate_findings(actor, finding.program, action="update"):
+        raise ValidationError(gettext("You cannot change this finding."))
+    allowed = set(finding_control_choices(finding).values_list("pk", flat=True))
+    controls = list(controls)
+    chosen = [control for control in controls if control.pk in allowed]
+    if len(chosen) != len(controls):
+        raise ValidationError(gettext("Select controls of the program's current baseline."))
+    finding.related_controls.set(chosen)
+    record_transition(finding, actor, "LINK_CONTROLS", metadata={"controls": [c.code for c in chosen]})
+    return finding
+
+
+def finding_control_choices(finding):
+    from compliance.models import SCFControl
+
+    baseline_id = finding.program.current_baseline_id
+    if not baseline_id:
+        return SCFControl.objects.none()
+    return SCFControl.objects.filter(program_controls__baseline_id=baseline_id).order_by("code").distinct()

@@ -979,6 +979,7 @@ class ExternalFindingForm(ComplianceStyledForm):
             "title": gettext_lazy("Response and remediation"),
             "fields": ("severity", "owner", "response_due_date", "remediation_due_date"),
         },
+        {"title": gettext_lazy("Related controls"), "fields": ("related_controls",), "secondary": True},
     )
     field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
 
@@ -993,6 +994,7 @@ class ExternalFindingForm(ComplianceStyledForm):
             "owner",
             "response_due_date",
             "remediation_due_date",
+            "related_controls",
         ]
         widgets = {
             "response_due_date": forms.DateInput(attrs={"type": "date"}),
@@ -1011,6 +1013,10 @@ class ExternalFindingForm(ComplianceStyledForm):
         self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["response_due_date"].initial = report.response_due_date
         self.fields["remediation_due_date"].label = gettext("Initial period of action")
+        from compliance.services.findings import finding_control_choices
+
+        self.fields["related_controls"].queryset = finding_control_choices(self.instance)
+        self.fields["related_controls"].widget.attrs["data-searchable"] = "true"
 
 
 class FindingActionForm(ComplianceStyledForm):
