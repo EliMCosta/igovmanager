@@ -1000,6 +1000,9 @@ def test_authorization_context_is_internal_and_incident_association_is_rechecked
 
     s = release_setup
     change = make_change(s, unit)
+    # The change overlaps the stage window, so it must govern the stage rather than conflict with it.
+    s["stage"].change = change
+    s["stage"].save()
     change = assess_change(change, s["actor"], s["reviewer"])
     change = decide_change(change, s["reviewer"], approve=True, notes="Authorized")
     data = ChangeAssessmentSerializer(change).data
