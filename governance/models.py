@@ -7869,28 +7869,54 @@ class ContractObligation(TimeStampedUUIDModel):
         return self.RECURRENCE_MONTHS.get(self.frequency.code) if self.frequency_id else None
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        previous_status = (
-            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
-            if self.pk
-            else None
-        )
-        super().save(*args, **kwargs)
-        if self.status == ObligationStatus.COMPLIANT and previous_status != ObligationStatus.COMPLIANT:
-            self.schedule_next_occurrence()
+        update_fields = kwargs.get("update_fields")
+        status_saved = update_fields is None or "status" in update_fields
+        with transaction.atomic():
+            previous_status = (
+                type(self)
+                .objects.select_for_update()
+                .filter(pk=self.pk)
+                .values_list("status", flat=True)
+                .first()
+                if self.pk
+                else None
+            )
+            super().save(*args, **kwargs)
+            if not status_saved or self.status == previous_status:
+                return
+            if self.status == ObligationStatus.COMPLIANT:
+                self.schedule_next_occurrence()
+            elif previous_status == ObligationStatus.COMPLIANT:
+                # Undoing a fulfilment withdraws the occurrence it generated, if nobody acted on it yet.
+                type(self).objects.filter(
+                    previous_occurrence=self, status=ObligationStatus.PENDING, evidence_url="", notes=""
+                ).delete()
+
+    def next_due_date(self):
+        from dateutil.relativedelta import relativedelta
+
+        months = self.recurrence_months
+        if not months or not self.due_date:
+            return None
+        next_due = self.due_date + relativedelta(months=months)
+        # A duty due at month end stays at month end (31 Mar → 30 Jun → 30 Sep → 31 Dec).
+        if (self.due_date + timedelta(days=1)).month != self.due_date.month:
+            next_due += relativedelta(day=31)
+        return next_due
 
     def schedule_next_occurrence(self):
         """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""
-        months = self.recurrence_months
-        if not months or not self.due_date or not self.contract.active:
+        next_due = self.next_due_date()
+        if not next_due or not self.contract.active:
+            return None
+        if self.contract.current_end_date and next_due > self.contract.current_end_date:
             return None
         existing = type(self).objects.filter(previous_occurrence=self).first()
         if existing:
+            if existing.status == ObligationStatus.PENDING and existing.due_date != next_due:
+                existing.due_date = next_due
+                existing.save(update_fields=["due_date", "updated_at"])
             return existing
-        from dateutil.relativedelta import relativedelta
-
-        next_due = self.due_date + relativedelta(months=months)
-        if self.contract.current_end_date and next_due > self.contract.current_end_date:
-            return None
         return type(self).objects.create(
             contract=self.contract,
             title=self.title,

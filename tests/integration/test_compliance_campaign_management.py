@@ -19,9 +19,7 @@ catalog_factory = compliance_cases.catalog_factory
 pytestmark = pytest.mark.django_db
 
 
-def test_removing_the_last_open_assessment_completes_the_campaign(
-    client, catalog_factory, user_factory, unit
-):
+def test_removing_every_assessment_cancels_the_campaign(client, catalog_factory, user_factory, unit):
     manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
     with pytest.raises(ValidationError):
         close_campaign_with_open_items(campaign, manager, reason="Budget")
@@ -34,7 +32,11 @@ def test_removing_the_last_open_assessment_completes_the_campaign(
     assessment.refresh_from_db()
     campaign.refresh_from_db()
     assert (assessment.state, assessment.removal_reason) == ("REMOVIDA", "Out of scope")
-    assert campaign.status == "COMPLETED"
+    assert campaign.status == "CANCELLED" and campaign.cancellation_reason
+    from compliance.services.workflow import reassign_assessment_executor
+
+    with pytest.raises(ValidationError):
+        reassign_assessment_executor(assessment, manager, manager, reason="Cover")
 
 
 def test_approved_exception_takes_the_control_out_of_running_campaigns(catalog_factory, user_factory, unit):

@@ -2319,29 +2319,46 @@ def _remember_list_query(request, url_name: str) -> None:
     if session is None or request.method != "GET" or request.headers.get("HX-Request"):
         return
     params = request.GET.copy()
-    # The analysis scope travels separately (scope_link adds it to every link).
-    for key in [key for key in params if key.startswith("scope_")]:
+    # The analysis scope travels separately (scope_link adds it to every link); the page number
+    # is not worth restoring once records change.
+    for key in [key for key in params if key.startswith("scope_") or key == "page"]:
         params.pop(key)
     query = params.urlencode()
-    stored = dict(session.get(LIST_QUERY_SESSION_KEY, {}))
+    entry = {"query": query, "scope": _scope_signature(request)}
+    stored = session.get(LIST_QUERY_SESSION_KEY, {})
     if query and len(query) <= LIST_QUERY_MAX_LENGTH:
-        stored.pop(url_name, None)
-        stored[url_name] = query
+        if stored.get(url_name) == entry:
+            return
+        stored = {key: value for key, value in stored.items() if key != url_name}
+        stored[url_name] = entry
         while len(stored) > LIST_QUERY_MAX_ROUTES:
             stored.pop(next(iter(stored)))
     elif url_name in stored:
-        stored.pop(url_name)
+        stored = {key: value for key, value in stored.items() if key != url_name}
     else:
         return
     session[LIST_QUERY_SESSION_KEY] = stored
+
+
+def _scope_signature(request) -> str:
+    """The analysis scope in effect, so remembered filters are only reused under the same scope."""
+    scope = getattr(request, "analysis_scope", None)
+    if scope is None:
+        return ""
+    unit_ids = getattr(scope, "unit_ids", None)
+    units = "all" if unit_ids is None else ",".join(sorted(str(unit_id) for unit_id in unit_ids))
+    return f"{units}|{getattr(scope, 'content', '')}"
 
 
 def list_url(request, url_name: str) -> str:
     """The list's URL with the filters the user last applied to it in this session."""
     url = reverse(url_name)
     session = getattr(request, "session", None)
-    query = (session.get(LIST_QUERY_SESSION_KEY, {}) if session is not None else {}).get(url_name, "")
-    return f"{url}?{query}" if query else url
+    entry = (session.get(LIST_QUERY_SESSION_KEY, {}) if session is not None else {}).get(url_name)
+    # Filters chosen under another analysis scope (a unit or project outside it) are not reused.
+    if not isinstance(entry, dict) or entry.get("scope") != _scope_signature(request):
+        return url
+    return f"{url}?{entry['query']}" if entry.get("query") else url
 
 
 def management_navigation_state(

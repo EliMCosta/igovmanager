@@ -49,3 +49,27 @@ def test_one_off_obligation_does_not_recur_and_waiver_needs_a_reason(unit):
     obligation.evidence_url = "https://docs.example/x.pdf"
     obligation.save()
     assert not ContractObligation.objects.filter(previous_occurrence=obligation).exists()
+
+
+def test_month_end_duties_stay_at_month_end_and_undoing_withdraws_the_next(unit):
+    obligation = _obligation(unit, evidence_url="https://docs.example/g.pdf")
+    dates = []
+    current = obligation
+    for _ in range(3):
+        current.status = "COMPLIANT"
+        current.evidence_url = "https://docs.example/g.pdf"
+        current.save()
+        current = ContractObligation.objects.get(previous_occurrence=current)
+        dates.append(current.due_date)
+    assert dates == [date(2026, 6, 30), date(2026, 9, 30), date(2026, 12, 31)]
+
+
+def test_undoing_a_fulfilment_withdraws_the_untouched_next_occurrence(unit):
+    obligation = _obligation(unit)
+    obligation.status = "COMPLIANT"
+    obligation.evidence_url = "https://docs.example/g.pdf"
+    obligation.save()
+    assert ContractObligation.objects.filter(previous_occurrence=obligation).exists()
+    obligation.status = "PENDING"
+    obligation.save()
+    assert not ContractObligation.objects.filter(previous_occurrence=obligation).exists()

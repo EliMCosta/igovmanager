@@ -304,6 +304,8 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state == AssessmentState.APPROVED:
         raise ValidationError(gettext("Approved evaluations are immutable."))
+    if assessment.state == AssessmentState.REMOVED:
+        raise ValidationError(gettext("Removed assessments are kept for history only."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Inform the reason for the reassignment."))
@@ -357,15 +359,24 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
 
 
 def _complete_if_done(campaign) -> bool:
+    """Close a running campaign once nothing is open: completed with approvals, else cancelled."""
+    campaign = AssessmentCampaign.objects.select_for_update(of=("self",)).get(pk=campaign.pk)
     if (
-        campaign.status == CampaignStatus.ACTIVE
-        and not campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).exists()
+        campaign.status != CampaignStatus.ACTIVE
+        or campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).exists()
     ):
+        return False
+    if campaign.assessments.filter(state=AssessmentState.APPROVED).exists():
         campaign.status = CampaignStatus.COMPLETED
         campaign.completed_at = timezone.now()
         campaign.save(update_fields=["status", "completed_at", "updated_at"])
-        return True
-    return False
+    else:
+        # Every assessment was removed: nothing was assessed, so the campaign didn't happen.
+        campaign.status = CampaignStatus.CANCELLED
+        campaign.cancelled_at = timezone.now()
+        campaign.cancellation_reason = gettext("All assessments were removed.")
+        campaign.save(update_fields=["status", "cancelled_at", "cancellation_reason", "updated_at"])
+    return True
 
 
 def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
@@ -376,6 +387,11 @@ def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
     assessment.removal_reason = reason
     assessment.save(update_fields=["state", "removed_by", "removed_at", "removal_reason", "updated_at"])
     record_transition(assessment, actor, "REMOVE", metadata={"reason": reason})
+    # Removal skips this cycle: the daily recurrence must not bring the control straight back.
+    item = assessment.program_control
+    if item.next_due and item.next_due <= timezone.localdate():
+        item.next_due = next_due_date(item.cadence, timezone.localdate())
+        item.save(update_fields=["next_due", "updated_at"])
     from work.reconciliation import reconcile_responsibilities
 
     # The executor and reviewer tasks derive from open assessments; this closes them.
@@ -979,7 +995,7 @@ def decide_exception(
             value0=localized_date(exception.valid_until)
         )
         for assessment in (
-            ControlAssessment.objects.select_for_update(of=("self",))
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
             .filter(program_control=exception.program_control, campaign__status=CampaignStatus.ACTIVE)
             .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .select_related("campaign")

@@ -76,10 +76,10 @@
     "compliance/services/workflow.py#approve_assessment": "123836fa8badedd7d51ee2c226a456342c22e0644bdfaf8a72e86fecb2d88182",
     "compliance/services/workflow.py#cancel_campaign": "ab6fdbeb3749f9e7126541a65985546c1332850529e67e6525080b2451b42a98",
     "compliance/services/workflow.py#reassign_assessment_reviewer": "1c6b3a10f0a8f2c33d8f947b25639cd95597c7a6bf1eb4b026488042dffea9e6",
-    "compliance/services/workflow.py#_reassign_assessment": "928d5949bb32ad0a1468479408ecc0713ed1e809260f32d66ca03267f0de7799"
+    "compliance/services/workflow.py#_reassign_assessment": "59ca983edae494ecdde12d1769fbff1abb21889e3886b01c20b750f92b5e75c3"
   },
   "control-exception": {
-    "compliance/services/workflow.py#decide_exception": "f0d4f6a6fb5b48018e7965f97fa32f03af2ae620edb5c89ab59e1fbd7de4a874",
+    "compliance/services/workflow.py#decide_exception": "cc2781e3e61d5ea47d2590d1a1cebd55e0a1f81a51a96de22f0daacd4a3d95bf",
     "compliance/services/workflow.py#request_exception": "0dd83bec787ff52f250fa838d91e1f797b9f892d89522851e22a9e2b447f4560",
     "compliance/services/workflow.py#revoke_exception": "03371aad938d6b257775f75c652cd8bc19f0fdefc9f6200205bab3b8fd5d626d"
   },

@@ -1294,7 +1294,7 @@ class ControlAssessment(TimeStampedUUIDModel):
 
     @property
     def overdue(self) -> bool:
-        return self.state != AssessmentState.APPROVED and self.due_date < timezone.localdate()
+        return self.state not in CLOSED_ASSESSMENT_STATES and self.due_date < timezone.localdate()
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:

@@ -1690,7 +1690,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(campaign_id=campaign_id)
     if focus in {"open", "overdue"}:
         queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-            state=AssessmentState.APPROVED
+            state__in=CLOSED_ASSESSMENT_STATES
         )
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
