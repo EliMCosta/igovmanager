@@ -3803,7 +3803,7 @@ msgid "Consult data in the assigned scope."
 msgstr "Consultar datos en el ámbito asignado."
 
 msgid "The record is outside the scope of your unit."
-msgstr "El registro está más allá de su alcance de unidad."
+msgstr "El registro está fuera de su alcance de unidad."
 
 msgid "This record has protected links and cannot be deleted."
 msgstr "Este registro tiene vínculos protegidos y no se puede eliminar."
@@ -6201,7 +6201,7 @@ msgid "Suppliers require global scope."
 msgstr "Los proveedores requieren un alcance global."
 
 msgid "The contract is outside the scope of your unit."
-msgstr "El contrato está más allá de su alcance de unidad."
+msgstr "El contrato está fuera de su alcance de unidad."
 
 msgid ""
 "A linked measurement is outside the visible scope of the contractual review."
