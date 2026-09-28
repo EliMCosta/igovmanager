@@ -775,6 +775,10 @@ def record_action(request, pk, kind, record_pk):
             )
         else:
             raise Http404
+    except PermissionDenied as exc:
+        # E.g. an approver who can't see a connected project's schedule: explain on the list.
+        messages.error(request, str(exc) or gettext("You're not allowed to take this action."))
+        return redirect("management:project-records", pk=pk, kind=kind)
     except ValidationError as exc:
         from .scheduling import SchedulePreviewRequired
 

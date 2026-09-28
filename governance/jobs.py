@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from smtplib import SMTPRecipientsRefused
 from urllib.parse import urljoin
 
 from django.conf import settings
@@ -177,6 +178,12 @@ def send_notification_digests(payload: dict) -> dict:
             send_mail(
                 subject, "\n".join(lines) + f"\n\n{footer}\n{notifications_url}", None, [recipient.email]
             )
+        except SMTPRecipientsRefused as exc:
+            # The address itself is refused: retrying can't help, so the items stop waiting.
+            Notification.objects.filter(pk__in=ids).update(
+                email_state=EmailState.FAILED, email_error=str(exc)[:8000]
+            )
+            continue
         except Exception as exc:
             # Kept for the digest: the job retry (or tomorrow's run) sends them; sent digests are not repeated.
             Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])

@@ -79,3 +79,22 @@ def test_drawer_lists_unread_before_newer_read_notifications(client, user_factor
     client.force_login(user)
     response = client.get(reverse("management:notification-list") + "?_fragment=drawer")
     assert "Old unread" in response.content.decode()
+
+
+def test_refused_digest_address_fails_without_retrying(user_factory, monkeypatch):
+    from smtplib import SMTPRecipientsRefused
+
+    from governance import jobs
+
+    user = user_factory(role=Role.VIEWER)
+    type(user).objects.filter(pk=user.pk).update(email="gone@example.org")
+    NotificationPreference.objects.create(user=user, category="PLANNING", delivery="DIGEST")
+    item = notify(user, key="planning-test:10", title="Plan", message="m", link="/manage/")
+
+    def refused(*args, **kwargs):
+        raise SMTPRecipientsRefused({"gone@example.org": (550, b"No such user")})
+
+    monkeypatch.setattr(jobs, "send_mail", refused)
+    assert send_notification_digests({}) == {"digests": 0}
+    item.refresh_from_db()
+    assert item.email_state == "FAILED"

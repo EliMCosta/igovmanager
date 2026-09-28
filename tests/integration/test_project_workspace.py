@@ -1934,3 +1934,42 @@ def test_members_request_changes_and_only_deciders_see_decision_buttons(project_
     assert 'value="approve"' in client.get(records).content.decode()
     _change_request(actor, project, proposed_scope="Narrower")
     assert client.get(records).content.decode().count('value="approve"') == 1
+
+
+def test_approver_without_schedule_access_gets_a_message_not_a_403(project_setup, client, user_factory):
+    from core.models import AccessRole
+
+    actor, project = project_setup
+    # A dependency on another team's project the approver doesn't manage or see.
+    other = create_project(
+        actor=actor,
+        code="OTHER",
+        title="Outro",
+        description="Outro",
+        manager=user_factory(),
+        planned_start=project.planned_start,
+        planned_end=project.planned_end,
+    )
+    ProjectMember.objects.create(project=other, user=actor, added_by=actor)
+    save_dependency(
+        actor=actor,
+        predecessor=task_for(actor, other, "Segredo"),
+        successor=task_for(actor, project, "Atividade"),
+    )
+    role = AccessRole.objects.create(code="TEST_PROJECT_APPROVER", name="Project approver")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["portfolio.projects.read", "portfolio.projects.approve"])
+    )
+    approver = user_factory()
+    RoleAssignment.objects.create(user=approver, role=role, unit=project.unit)
+    ProjectMember.objects.create(project=project, user=approver, added_by=actor)
+    change = _change_request(actor, project, planned_end=project.planned_end + timedelta(days=30))
+    client.force_login(approver)
+    response = client.post(
+        reverse("management:project-record-action", args=[project.pk, "changes", change.pk]),
+        {"action": "approve", "justification": "Agreed"},
+    )
+    assert response.status_code == 302
+    assert [m.level_tag for m in get_messages(response.wsgi_request)] == ["error"]
+    change.refresh_from_db()
+    assert change.state == "PENDING"
