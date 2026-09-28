@@ -279,7 +279,7 @@ Continuity plans and supplier assessments use designated independent reviewers a
 
 RETIRED ends a plan after planned exercises have been handled; authorized administrators can reassign reviewers. Exercise execution requires planning coverage and does not change plan status. RTO/RPO violations prevent SUCCESS; inconsistent historical results also require a PDCA deviation decision. CANCELLED cancels an exercise.
 
-Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval.
+Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval. An evaluation can name the contract it covers; its page lists the period's measured evidence (approved contract reviews with indicator attainment and deductions, and obligations due with the noncompliant ones) from the contracts the user can see.
 
 Blocking a supplier records the sanction of Lei 14.133 art. 156 (legal basis, sanctioning process, reason, optional end date). While the block lasts, the supplier cannot be chosen for a new contract (form or API) or receive a lot award; existing contracts stay editable and show a "Supplier blocked" badge, and the supplier page warns about its active contracts. Imported or synchronized blocks without a recorded basis stay valid until edited.
 

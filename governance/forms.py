@@ -2709,7 +2709,7 @@ class SupplierEvaluationForm(StyledModelForm):
     layout_sections = (
         {
             "title": gettext_lazy("Evaluation"),
-            "fields": ("supplier", "unit", "evaluator", "period_start", "period_end"),
+            "fields": ("supplier", "contract", "unit", "evaluator", "period_start", "period_end"),
         },
         {
             "title": gettext_lazy("Performance"),

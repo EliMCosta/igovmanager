@@ -8543,6 +8543,15 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         related_name="supplier_evaluations",
         verbose_name=gettext_lazy("Unit"),
     )
+    contract = models.ForeignKey(
+        Contract,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="supplier_evaluations",
+        verbose_name=gettext_lazy("Contract"),
+        help_text=gettext_lazy("Optional: evaluate the supplier on one contract."),
+    )
     period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
     period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
     evaluator = models.ForeignKey(
@@ -8650,6 +8659,8 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
             )
+        if self.contract_id and self.supplier_id and self.contract.supplier_id != self.supplier_id:
+            raise ValidationError({"contract": gettext("Select a contract of this supplier.")})
         validate_evaluator = bool(self.evaluator_id)
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
             previous = type(self).objects.filter(pk=self.pk).only("state", "evaluator_id", "unit_id").first()

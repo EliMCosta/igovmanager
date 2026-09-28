@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 13:21-0300\n"
+"POT-Creation-Date: 2026-09-28 13:31-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -13508,6 +13508,9 @@ msgstr "Um exercício planejado ainda não pode estar encerrado."
 msgid "RTO/RPO unfulfilled requires partial result or failed."
 msgstr "RTO/RPO descumprido exige resultado parcial ou falhou."
 
+msgid "Optional: evaluate the supplier on one contract."
+msgstr "Opcional: avalie o fornecedor em um contrato."
+
 msgid "Quality (1–5)"
 msgstr "Qualidade (1–5)"
 
@@ -13525,6 +13528,9 @@ msgstr "Ação concluída em"
 
 msgid "Supplier evaluation"
 msgstr "Avaliação do fornecedor"
+
+msgid "Select a contract of this supplier."
+msgstr "Selecione um contrato deste fornecedor."
 
 msgid "The selected appraiser is not active."
 msgstr "O avaliador selecionado não está ativo."
@@ -30675,6 +30681,38 @@ msgstr "Aprovar avaliação"
 
 msgid "Quality"
 msgstr "Qualidade"
+
+msgid "Measured evidence for the period"
+msgstr "Evidências medidas no período"
+
+#, python-format
+msgid ""
+"Contract %(contract)s: approved contract reviews and obligations due in the "
+"period."
+msgstr "Contrato %(contract)s: revisões contratuais aprovadas e obrigações com prazo no período."
+
+msgid ""
+"The supplier's contracts you can see: approved contract reviews and "
+"obligations due in the period."
+msgstr "Contratos do fornecedor que você pode ver: revisões contratuais aprovadas e obrigações com prazo no período."
+
+#, python-format
+msgid "%(met)s of %(total)s met the target"
+msgstr "%(met)s de %(total)s atingiram a meta"
+
+msgid "Deductions applied"
+msgstr "Glosas aplicadas"
+
+msgid "Obligations due"
+msgstr "Obrigações com prazo"
+
+# | msgid "%(value0)s of %(value1)s done"
+#, python-format
+msgid "%(done)s of %(total)s fulfilled"
+msgstr "%(done)s de %(total)s cumpridas"
+
+msgid "Noncompliant obligations"
+msgstr "Obrigações descumpridas"
 
 msgid "Completion of the action plan"
 msgstr "Conclusão do plano de ação"
