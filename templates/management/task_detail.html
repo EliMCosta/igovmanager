@@ -16,7 +16,7 @@
       {% if task.project %}{% module_link "management:project-detail" %}<a class="ui-chip" href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#link"></use></svg>{{ task.project.code }}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link task %}
     {% if can_edit_task %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-edit' task.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if task.source_url %}{% module_link task.source_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ task.source_url }}{% endscope_link %}">{% translate "Open at source" %}</a>{% endmodule_link %}{% endif %}
   </div>

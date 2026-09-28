@@ -1272,6 +1272,7 @@ urlpatterns = [
         name="scf-import-confirm",
     ),
     path("operation/audit/", operations.audit_list, name="audit-list"),
+    path("operation/audit/<int:pk>/", operations.audit_detail, name="audit-detail"),
     path("settings/integrations/", integrations.integration_list, name="integration-list"),
     path("settings/integrations/glpi/create/", integrations.integration_edit, name="integration-create"),
     path("settings/integrations/glpi/<uuid:pk>/", integrations.integration_edit, name="integration-edit"),

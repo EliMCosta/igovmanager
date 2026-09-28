@@ -12,7 +12,7 @@
       <span class="ui-chip">{{ contract.unit }}</span>
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link contract %}
     {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Plan renewal as a need" %}</button></form>{% endmodule_link %}{% endif %}
     {% if can_edit and contract.status != 'CLOSED' %}{% module_link "management:contract-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
       {% module_link "management:contract-close" hide %}{% include "management/_lifecycle_action.html" with targets=close_targets url=close_url summary_label=_("Close contract") hint=_("Closing marks the contract as finished; reopening it afterwards also needs a reason.") reason_required=True %}{% endmodule_link %}

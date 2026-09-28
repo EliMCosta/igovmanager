@@ -1459,6 +1459,13 @@ for _route_name, _label in (
 ):
     _route("management", _route_name, "reference-values", _label)
 _route("management", "audit-list", "audit")
+_route(
+    "management",
+    "audit-detail",
+    "audit",
+    gettext_lazy("Audit event"),
+    parents=((gettext_lazy("Audit trail"), "management:audit-list"),),
+)
 
 _route("compliance", "catalog-list", "guiding_documents", gettext_lazy("SCF catalog"))
 _route(

@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from datetime import date
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib import messages
@@ -710,6 +711,27 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 
 
 @navigation_read_required("audit")
+def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
+    from governance.services.audit_presentation import action_label, event_changes, object_label
+
+    event = get_object_or_404(AuditEvent.objects.select_related("actor"), pk=pk)
+    return render(
+        request,
+        "management/audit_detail.html",
+        {
+            "event": event,
+            "action_label": action_label(event.action),
+            "object_label": object_label(event.object_type),
+            "changes": event_changes(event),
+            "metadata": sorted((event.metadata or {}).items()) if isinstance(event.metadata, dict) else [],
+            "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id})}"
+            if event.object_id
+            else "",
+        },
+    )
+
+
+@navigation_read_required("audit")
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
     query = request.GET.get("q", "").strip()
@@ -728,6 +750,9 @@ def audit_list(request: HttpRequest) -> HttpResponse:
                     date_from = ""
                 else:
                     date_to = ""
+    object_id = request.GET.get("object", "").strip()[:64]
+    if object_id:
+        queryset = queryset.filter(object_id=object_id)
     if query:
         queryset = queryset.filter(
             Q(action__icontains=query)
@@ -766,6 +791,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            gettext("record: {value0}").format(value0=object_id) if object_id else None,
             gettext("origin: {value0}").format(value0=source) if source else None,
             gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
             if date_from

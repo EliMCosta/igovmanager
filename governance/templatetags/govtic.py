@@ -535,6 +535,33 @@ def snapshot_status(value, resource_type):
     return snapshot_label(value, "SupplierStatus" if resource_type == "SUPPLIER" else "ContractStatus")
 
 
+@register.filter
+def audit_action(action):
+    from governance.services.audit_presentation import action_label
+
+    return action_label(action)
+
+
+@register.filter
+def audit_object(object_type):
+    from governance.services.audit_presentation import object_label
+
+    return object_label(object_type)
+
+
+@register.inclusion_tag("management/_audit_history_link.html", takes_context=True)
+def audit_history_link(context, record):
+    """A link to the audit trail of ``record`` for users who may read the audit trail."""
+    from core.navigation import can_read_navigation
+
+    request = context.get("request")
+    allowed = bool(request and record is not None and can_read_navigation(request.user, "audit"))
+    return {
+        "request": request,
+        "url": f"{reverse('management:audit-list')}?object={record.pk}" if allowed else "",
+    }
+
+
 @register.simple_tag
 def organization_profile():
     """The organization settings for the public header and footer; None when unavailable."""
