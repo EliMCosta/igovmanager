@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from governance import models as m
@@ -98,7 +99,7 @@ def workspace(request, kind="needs"):
         {
             "kind": kind,
             "title": title,
-            "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
+            "page_obj": Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")),
             "query": query,
             "states": m.PlanningDemand._meta.get_field("state").choices,
             "selected_state": request.GET.get("state", ""),

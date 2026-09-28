@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
+{% load govtic %}
 {% block title %}{% translate "External audits" %}{% endblock %}
 {% block content %}
 
@@ -13,7 +14,7 @@
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-external-audit-engagement-list-heading">
-    <thead><tr><th>{% translate "Reference" %}</th><th>{% translate "Company" %}</th><th>{% translate "Program" %}</th><th class="ui-cell-numeric">{% translate "Start" %}</th><th class="ui-cell-numeric">{% translate "Diligences" %}</th><th class="ui-cell-numeric">{% translate "Reports" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <thead><tr>{% sort_header "reference" _("Reference") %}{% sort_header "company" _("Company") %}<th>{% translate "Program" %}</th>{% sort_header "start" _("Start") "ui-cell-numeric" %}<th class="ui-cell-numeric">{% translate "Diligences" %}</th><th class="ui-cell-numeric">{% translate "Reports" %}</th>{% sort_header "status" _("Status") %}</tr></thead>
     <tbody>
       {% for item in engagements %}
         <tr>

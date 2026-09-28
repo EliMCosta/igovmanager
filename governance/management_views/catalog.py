@@ -16,7 +16,13 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
-from core.list_filters import choice_filter, list_filter_context, search_filter, status_tabs_context
+from core.list_filters import (
+    apply_sort,
+    choice_filter,
+    list_filter_context,
+    search_filter,
+    status_tabs_context,
+)
 from core.models import (
     CapabilityCode,
 )
@@ -256,6 +262,9 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
     return form
 
 
+PROCESS_SORT_FIELDS = {"code": "code", "name": "name", "review": "next_review"}
+
+
 @navigation_read_required("processes")
 def process_list(request: HttpRequest) -> HttpResponse:
     queryset = scope_queryset(
@@ -334,6 +343,7 @@ def process_list(request: HttpRequest) -> HttpResponse:
                 raise Http404
             queryset = queryset.filter(**{key: "" if value == "unclassified" else value})
             extra_labels.append(f"{filter_titles[key]}: {options[value]}")
+    queryset = apply_sort(queryset, request, PROCESS_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {
         "active": gettext("active processes"),
@@ -532,6 +542,14 @@ def process_edit(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+SUPPLIER_SORT_FIELDS = {
+    "name": "legal_name",
+    "trade_name": "trade_name",
+    "tax_id": "tax_id",
+    "status": "status",
+}
+
+
 @navigation_read_required("suppliers")
 def supplier_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_suppliers(request.user)
@@ -557,6 +575,7 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(status=status)
     if focus == "blocked":
         queryset = queryset.filter(status=SupplierStatus.BLOCKED)
+    queryset = apply_sort(queryset, request, SUPPLIER_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {
         "visible": gettext("all visible suppliers"),

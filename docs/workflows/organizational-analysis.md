@@ -8,6 +8,7 @@ O seletor **Escopo de análise** restringe consultas, sem conceder nem retirar p
 - Copie a URL para reproduzir uma consulta. Cada aba conserva seu recorte. Abrir um link não muda a preferência usada para iniciar novas consultas.
 - **No recorte** reúne resultados locais. **Contexto institucional** reúne conteúdo institucional autorizado, com contagem própria. Fornecedores oferecem acesso separado ao catálogo compartilhado. Percentuais continuam sendo calculados pelo domínio, sem somar percentuais entre unidades.
 - **Limpar filtros** conserva o recorte. A troca de recorte reinicia a paginação e retira seleções incompatíveis de unidade, projeto, contrato, programa e portfólio; busca e ordenação permanecem.
+- As listas mostram 30 linhas por página, com links para a primeira e a última página. Nas listas principais, clicar no cabeçalho de uma coluna ordena (e inverte) a lista; a ordenação acompanha os filtros e reinicia a paginação.
 - Detalhes autorizados abrem mesmo fora do recorte, com aviso. Os formulários preservam a autorização das referências e só sugerem a unidade escolhida quando ela é um destino permitido.
 - **Minhas** e **Acompanhando** mostram todas as responsabilidades autorizadas. O filtro **Unidade na visão pessoal** é independente. Lista, Kanban e contadores utilizam a mesma consulta da aba ativa.
 - Páginas de configuração e processamento global explicam que têm escopo próprio. Escopos inválidos retornam erro com recuperação explícita; nunca ampliam silenciosamente a consulta.

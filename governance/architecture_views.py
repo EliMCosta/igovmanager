@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core.list_filters import PAGE_SIZE
 from core.models import OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
@@ -196,7 +197,7 @@ def workspace(request, kind="elements"):
             "kind": kind,
             "query": query,
             "resources": service.RESOURCES,
-            "page_obj": Paginator(rows, 30).get_page(request.GET.get("page")),
+            "page_obj": Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")),
             "domains": m.ArchitectureElement.Kind.choices,
             "can_create": kind != "snapshots" and action_units(request.user, "create").exists(),
             "can_read": has_action_capability(request.user, service.CAP, "read"),

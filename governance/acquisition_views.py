@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from core.list_filters import PAGE_SIZE
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from governance.acquisition_forms import CatalogForm, ItemForm, ProfileForm, UploadForm
@@ -71,7 +72,7 @@ def catalog_list(request):
         request,
         "management/acquisition_catalogs.html",
         {
-            "page": Paginator(catalogs, 50).get_page(request.GET.get("page")),
+            "page": Paginator(catalogs, PAGE_SIZE).get_page(request.GET.get("page")),
             "profiles": profiles,
             "q": query,
             **_permissions(request),
@@ -123,8 +124,8 @@ def _browse(request, version):
     if query:
         items = items.filter(Q(normalized_code__icontains=query) | Q(description__icontains=query))
     return {
-        "page": Paginator(items, 50).get_page(request.GET.get("page")),
-        "nodes": Paginator(nodes, 50).get_page(request.GET.get("nodes_page")),
+        "page": Paginator(items, PAGE_SIZE).get_page(request.GET.get("page")),
+        "nodes": Paginator(nodes, PAGE_SIZE).get_page(request.GET.get("nodes_page")),
         "node": node,
         "q": query,
     }
@@ -138,7 +139,9 @@ def catalog_detail(request, pk):
         "management/acquisition_catalog.html",
         {
             "catalog": catalog,
-            "versions": Paginator(catalog.versions.all(), 20).get_page(request.GET.get("versions_page")),
+            "versions": Paginator(catalog.versions.all(), PAGE_SIZE).get_page(
+                request.GET.get("versions_page")
+            ),
             **_browse(request, catalog.current_version),
             **_permissions(request),
         },
@@ -277,7 +280,7 @@ def items(request):
         request.GET.get("history") == "1",
         scope=scope,
     )
-    page = Paginator(queryset, 50).get_page(request.GET.get("page"))
+    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)
     from governance.acquisition_models import AcquisitionOperation
 
@@ -407,8 +410,8 @@ def item_edit(request, pk=None):
             "kind": kind,
             "parent": parent,
             "q": query,
-            "page": Paginator(choices, 50).get_page(request.GET.get("page")),
-            "planned_page": Paginator(planned, 25).get_page(request.GET.get("planned_page")),
+            "page": Paginator(choices, PAGE_SIZE).get_page(request.GET.get("page")),
+            "planned_page": Paginator(planned, PAGE_SIZE).get_page(request.GET.get("planned_page")),
             "planned_q": planned_query,
             "selected_planned": selected_planned,
             "candidates": candidates,
@@ -479,7 +482,7 @@ def resolve(request, pk):
         records = records.filter(compatibilities__version=version, compatibilities__result="PENDING")
     if request.GET.get("code"):
         records = records.filter(original_item__normalized_code=request.GET["code"])
-    page = Paginator(records, 50).get_page(request.GET.get("page"))
+    page = Paginator(records, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)
     query = request.GET.get("q", "")
     targets = AcquisitionCatalogItem.objects.filter(version=version, selectable=True)
@@ -491,7 +494,7 @@ def resolve(request, pk):
         {
             "version": version,
             "page": page,
-            "targets": Paginator(targets, 50).get_page(request.GET.get("targets_page")),
+            "targets": Paginator(targets, PAGE_SIZE).get_page(request.GET.get("targets_page")),
             "q": query,
             "error": error,
             "selected_ids": ids,
@@ -576,7 +579,7 @@ def item_detail(request, pk):
                 service.scoped_items(request.user).filter(
                     Q(source_item=item) | Q(planned_item=item) | Q(predecessor=item)
                 ),
-                20,
+                PAGE_SIZE,
             ).get_page(request.GET.get("related_page")),
             "term": execution.at(item.supply_terms, timezone.localdate()),
             "ceiling": execution.at(item.contract.acquisition_ceilings, timezone.localdate())
@@ -599,7 +602,7 @@ def item_detail(request, pk):
                 )
                 for key in sources
             ],
-            "page": Paginator(rows, 50).get_page(request.GET.get("page")),
+            "page": Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page")),
         },
     )
 

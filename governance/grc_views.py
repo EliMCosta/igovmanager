@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.list_filters import PAGE_SIZE
 from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
 from core.semver_forms import SuccessorVersionForm
@@ -72,7 +73,7 @@ def institutional_program(request):
         "grc/program.html",
         {
             "program": program,
-            "page": Paginator(rows.order_by("institutional_id"), 30).get_page(request.GET.get("page")),
+            "page": Paginator(rows.order_by("institutional_id"), PAGE_SIZE).get_page(request.GET.get("page")),
             "query": query,
             "central": risks.central_manager(request.user),
             "triage": triage,
@@ -193,7 +194,7 @@ def report_list(request):
         for p in GRCReportProfile.objects.all()
         if reports.can_report(request.user, kind=p.kind, unit_id=p.unit_id)
     ]
-    page = Paginator(items, 30).get_page(request.GET.get("page"))
+    page = Paginator(items, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
         "grc/report_list.html",

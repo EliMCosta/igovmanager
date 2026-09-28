@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext
 
+from core.list_filters import PAGE_SIZE
 from core.localization import localized_date
 from core.permissions import apply_active_unit_scope
 from core.unit_scope import authorization_only
@@ -635,7 +636,7 @@ def dashboard_data(actor, params, subject=None):
     # Summary, rows and timeline read only the filtered projects.
     data.load_task_facts(ids)
     ordered = sorted(ids, key=lambda pk: (data.objects["project"][pk].code, str(pk)))
-    page = Paginator(ordered, 25).get_page(params.get("page"))
+    page = Paginator(ordered, PAGE_SIZE).get_page(params.get("page"))
     page_ids = set(page.object_list)
     programs = list(data.objects["program"].values())
     if subject and kind_of(subject) == "project":
@@ -655,7 +656,7 @@ def dashboard_data(actor, params, subject=None):
     )
     if has_project_filter:
         programs = [p for p in programs if data.program_projects[p.pk] & ids]
-    group_page = Paginator(programs, 20).get_page(params.get("groups"))
+    group_page = Paginator(programs, PAGE_SIZE).get_page(params.get("groups"))
     rows, grouped = [], set()
     for program in group_page:
         children = data.program_projects[program.pk] & page_ids

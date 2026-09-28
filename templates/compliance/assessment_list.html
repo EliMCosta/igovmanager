@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
+{% load govtic %}
 {% block title %}{% translate "Evaluations" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -15,7 +16,7 @@
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky align-middle" aria-labelledby="compliance-assessment-list-heading">
-    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "Campaign" %}</th><th>{% translate "Executor" %}</th><th class="ui-cell-numeric">{% translate "Time limit" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
+    <thead><tr>{% sort_header "control" _("Control") %}<th>{% translate "Campaign" %}</th>{% sort_header "executor" _("Executor") %}{% sort_header "due" _("Time limit") "ui-cell-numeric" %}<th>{% translate "Result" %}</th>{% sort_header "status" _("Status") %}<th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in assessments %}
         <tr>

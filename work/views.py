@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from core.audit import audit_request_id, audit_source
-from core.list_filters import apply_sort, status_tabs_context
+from core.list_filters import PAGE_SIZE, apply_sort, status_tabs_context
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import apply_active_unit_scope, has_action_capability
@@ -106,11 +106,12 @@ from .services import (
 from .task_workflow import transition_options
 
 
-def _page(request: HttpRequest, records, *, per_page: int = 30):
+def _page(request: HttpRequest, records, *, per_page: int = PAGE_SIZE):
     return Paginator(records, per_page).get_page(request.GET.get("page"))
 
 
 TASK_SORT_FIELDS = {"due": "due_date", "priority": "priority_rank", "status": "status_rank"}
+PROJECT_SORT_FIELDS = {"code": "code", "unit": "unit__code", "status": "status", "end": "planned_end"}
 
 
 def _validation_text(exc: ValidationError) -> str:
@@ -207,7 +208,13 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 data.filter_ids(filter_form.cleaned_data),
                 key=lambda pk: (data.objects["project"][pk].code, str(pk)),
             )
-        page = Paginator(project_ids, 30).get_page(request.GET.get("page"))
+            if request.GET.get("sort", "").removeprefix("-") in PROJECT_SORT_FIELDS:
+                project_ids = list(
+                    apply_sort(
+                        Project.objects.filter(pk__in=project_ids), request, PROJECT_SORT_FIELDS
+                    ).values_list("pk", flat=True)
+                )
+        page = Paginator(project_ids, PAGE_SIZE).get_page(request.GET.get("page"))
         data.load_task_facts(page.object_list)
         projects = [data.objects["project"][pk] for pk in page.object_list]
         page.object_list = projects
@@ -255,6 +262,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
             queryset = queryset.filter(status=selected_status)
         if unit_id:
             queryset = queryset.filter(unit_id=unit_id)
+        queryset = apply_sort(queryset, request, PROJECT_SORT_FIELDS)
         projects = list(queryset) if automatic_health else queryset
         if automatic_health == "ACTION_REQUIRED":
             projects = [project for project in projects if project.health in {"OVERDUE", "ATTENTION"}]

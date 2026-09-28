@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -54,6 +54,9 @@ CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
 
 
+CHANGE_SORT_FIELDS = {"reference": "external_reference", "window": "planned_start", "status": "status"}
+
+
 @navigation_read_required("changes")
 def change_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
@@ -80,6 +83,7 @@ def change_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(status=status)
     if focus == "action-required":
         queryset = queryset.filter(status=ChangeStatus.ASSESSED)
+    queryset = apply_sort(queryset, request, CHANGE_SORT_FIELDS)
     page = _page(request, queryset)
     focus_label = gettext("changes awaiting decision") if focus else None
     filters = list_filter_context(

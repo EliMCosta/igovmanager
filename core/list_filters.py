@@ -5,6 +5,9 @@ from urllib.parse import urlencode
 
 from django.utils.translation import gettext
 
+# Rows per page on every management list, so paging feels the same everywhere.
+PAGE_SIZE = 30
+
 
 def search_filter(
     name: str,

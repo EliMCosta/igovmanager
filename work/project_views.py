@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
 from core.permissions import has_action_capability
@@ -190,7 +191,7 @@ def workspace(request, pk, tab):
     page = None
     column_pages = {}
     if tab == "work":
-        page = Paginator([row for row in rows if row["type"] != "PACKAGE"], 30).get_page(
+        page = Paginator([row for row in rows if row["type"] != "PACKAGE"], PAGE_SIZE).get_page(
             request.GET.get("page")
         )
         rows = hydrate_workspace_rows(project, request.user, data["tasks"], list(page))
@@ -202,7 +203,7 @@ def workspace(request, pk, tab):
                 (row for row in rows if row["status"] == status and not row["group"]),
                 key=lambda row: (row["board_position"], row["id"]),
             )
-            column = Paginator(cards, 30).get_page(request.GET.get("page_" + status))
+            column = Paginator(cards, PAGE_SIZE).get_page(request.GET.get("page_" + status))
             column_pages[status] = column
             selected.extend(column)
         rows = hydrate_workspace_rows(project, request.user, data["tasks"], selected)
@@ -293,7 +294,7 @@ def workspace(request, pk, tab):
             )
         ),
         "history_page": Paginator(
-            project.activities.select_related("actor").order_by("-created_at", "-pk"), 30
+            project.activities.select_related("actor").order_by("-created_at", "-pk"), PAGE_SIZE
         ).get_page(request.GET.get("page"))
         if tab == "history"
         else None,

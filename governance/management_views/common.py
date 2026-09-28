@@ -10,6 +10,7 @@ from django.db.models import (
 )
 from django.http import HttpRequest
 
+from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import (
     GOVERNANCE_READ_CAPABILITIES,
@@ -163,7 +164,7 @@ def global_capabilities_required(*capabilities: str, action: str = "read"):
     )
 
 
-def _page(request: HttpRequest, queryset, per_page: int = 30):
+def _page(request: HttpRequest, queryset, per_page: int = PAGE_SIZE):
     return Paginator(queryset, per_page).get_page(request.GET.get("page"))
 
 

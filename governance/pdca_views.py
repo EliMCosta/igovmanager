@@ -13,6 +13,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import BaselineRevision, ComplianceProgram, SCFCatalogRelease, SCFControl, SCFDomain
 from compliance.permissions import scoped_programs
+from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.permissions import CapabilityGrants, authorized_queryset
 from governance import models as m
@@ -296,7 +297,7 @@ def copy_controls(request, pk, baseline_pk):
         except ValidationError as exc:
             raise BadRequest(gettext("Invalid domain.")) from exc
         controls = controls.filter(domain=domain)
-    page = Paginator(controls, 50).get_page(request.GET.get("page"))
+    page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     form = CopyControlsForm(request.POST or None)
     form.fields["controls"].queryset = SCFControl.objects.filter(release=baseline.release)
     if request.method == "POST" and form.is_valid():

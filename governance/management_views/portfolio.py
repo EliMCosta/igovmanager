@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import list_filter_context, search_filter, status_tabs_context
+from core.list_filters import apply_sort, list_filter_context, search_filter, status_tabs_context
 from core.models import CapabilityCode
 from core.navigation import can_read_navigation
 from core.permissions import has_action_capability, scope_queryset
@@ -51,6 +51,13 @@ CATALOGS = {
 }
 
 
+PORTFOLIO_SORT_FIELDS = {
+    "name": "name",
+    "owner": ("owner__first_name", "owner__last_name", "owner__username"),
+    "lifecycle": "lifecycle",
+}
+
+
 @login_required
 def portfolio_list(request, *, kind):
     if not can_read_navigation(request.user, f"{kind}s"):
@@ -71,6 +78,7 @@ def portfolio_list(request, *, kind):
         records = records.none()
     elif lifecycle:
         records = records.filter(lifecycle=lifecycle)
+    records = apply_sort(records, request, PORTFOLIO_SORT_FIELDS)
     page = _page(request, records)
     filters = list_filter_context(
         clear_url=reverse(f"management:{kind}-list"),

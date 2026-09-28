@@ -10,6 +10,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.list_filters import PAGE_SIZE
 from core.permissions import has_action_capability
 
 from .models import PROJECT_TRANSITIONS, ManagementMembership
@@ -126,7 +127,7 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
 
             if scoped_planning_cycles(request.user).filter(pk=subject.planning_plan.cycle_id).exists():
                 context["planning_plan"] = subject.planning_plan
-        reports_page = Paginator(subject.executive_reports.select_related("created_by"), 20).get_page(
+        reports_page = Paginator(subject.executive_reports.select_related("created_by"), PAGE_SIZE).get_page(
             request.GET.get("reports")
         )
         context["reports"] = [report_data(report) for report in reports_page]

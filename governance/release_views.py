@@ -17,6 +17,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 from rest_framework.exceptions import ValidationError as APIValidationError
 
+from core.list_filters import PAGE_SIZE, apply_sort
 from core.localization import localized_date
 from core.navigation import navigation_read_required
 from core.semver import automatic, suggest
@@ -61,6 +62,7 @@ RESOURCES = {
     "deliveries": (ReleaseDelivery, api.DeliverySerializer, gettext_lazy("Deliveries and milestones")),
 }
 TABS = ("releases", "versions", "documents", "targets", "executors")
+RELEASE_SORT_FIELDS = {"code": "code", "status": "state"}
 
 
 def _readable(user, kind):
@@ -145,7 +147,9 @@ def workspace(request, kind="releases"):
             queryset = queryset.filter(project_links__project_id=request.GET["project"])
     if kind == "versions":
         queryset = queryset.select_related(*TARGET_FIELDS)
-    page = Paginator(queryset.order_by("-created_at", "-pk"), 30).get_page(request.GET.get("page"))
+    sort_fields = RELEASE_SORT_FIELDS if kind == "releases" else {}
+    queryset = apply_sort(queryset, request, sort_fields, ("-created_at", "-pk"))
+    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
     stages = (
         api.scoped(request.user, ReleaseStage).order_by("planned_start")[:100] if kind == "releases" else []
     )

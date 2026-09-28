@@ -25,7 +25,7 @@ from compliance.permissions import (
     can_import_catalog,
 )
 from compliance.services.catalog import create_catalog_import
-from core.list_filters import list_filter_context, search_filter
+from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
 from core.models import BackgroundJob, JobStatus
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
@@ -96,7 +96,7 @@ def catalog_detail(request: HttpRequest, pk) -> HttpResponse:
         controls = controls.filter(Q(code__icontains=query) | Q(title__icontains=query))
     if domain:
         controls = controls.filter(domain_id=domain)
-    page = Paginator(controls, 50).get_page(request.GET.get("page"))
+    page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
         "compliance/catalog_detail.html",

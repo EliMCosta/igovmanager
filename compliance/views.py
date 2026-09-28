@@ -183,7 +183,7 @@ from compliance.services.workflow import (
     submit_assessment,
     withdraw_assessment,
 )
-from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
+from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
 from core.permissions import CapabilityGrants, has_action_capability
@@ -667,6 +667,9 @@ def tracking_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+PROGRAM_SORT_FIELDS = {"code": "code", "name": "name", "status": "status"}
+
+
 @compliance_access
 def program_list(request: HttpRequest) -> HttpResponse:
     programs = scoped_programs(request.user)
@@ -688,6 +691,7 @@ def program_list(request: HttpRequest) -> HttpResponse:
         programs = programs.filter(status=status)
     if focus == "active":
         programs = programs.exclude(status=ProgramStatus.ARCHIVED)
+    programs = apply_sort(programs, request, PROGRAM_SORT_FIELDS)
     page = _page(request, programs)
     # Both actions create records in the program's own unit; reading it is not enough.
     manageable_program_ids = set(
@@ -875,7 +879,7 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
     query = request.GET.get("q", "").strip()
     if query:
         controls = controls.filter(Q(control__code__icontains=query) | Q(control__title__icontains=query))
-    page = Paginator(controls, 50).get_page(request.GET.get("page"))
+    page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     for item in page.object_list:
         item.central_result = inherited_result(item)
         item.shared_evidence = (
@@ -1256,6 +1260,9 @@ def exception_revoke(request: HttpRequest, pk) -> HttpResponse:
     return redirect("compliance:program-detail", pk=exception.program_control.baseline.program_id)
 
 
+CAMPAIGN_SORT_FIELDS = {"name": "name", "program": "program__code", "due": "due_date", "status": "status"}
+
+
 @compliance_access
 def campaign_list(request: HttpRequest) -> HttpResponse:
     from compliance.permissions import authorized_programs
@@ -1304,6 +1311,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
         for program in manageable_programs
         if program.current_baseline_id and program.current_baseline.state == BaselineState.ACTIVE
     ]
+    campaigns = apply_sort(campaigns, request, CAMPAIGN_SORT_FIELDS)
     page = _page(request, campaigns)
     deadline_labels = {
         "overdue": gettext("deadline expired"),
@@ -1510,7 +1518,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
                 ],
             },
         )
-    page = Paginator(controls, 50).get_page(request.GET.get("page"))
+    page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     selected = set(request.GET.getlist("controls"))
     for item in page.object_list:
         item.selected = str(item.pk) in selected
@@ -1655,6 +1663,14 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+ASSESSMENT_SORT_FIELDS = {
+    "control": "program_control__control__code",
+    "executor": ("executor__first_name", "executor__last_name", "executor__username"),
+    "due": "due_date",
+    "status": "state",
+}
+
+
 @compliance_access
 def assessment_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_assessments(request.user)
@@ -1723,6 +1739,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         and program.status != ProgramStatus.ARCHIVED
         and program.current_baseline.state == BaselineState.ACTIVE
     ]
+    queryset = apply_sort(queryset, request, ASSESSMENT_SORT_FIELDS)
     page = _page(request, queryset)
     focus_labels = {
         "open": gettext("open evaluations of ongoing campaigns"),
@@ -1810,6 +1827,9 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+EVIDENCE_SORT_FIELDS = {"title": "title", "program": "program__code", "kind": "kind", "erl": "erl_code"}
+
+
 @compliance_access
 def evidence_list(request: HttpRequest) -> HttpResponse:
     evidence = scoped_evidence(request.user)
@@ -1854,6 +1874,7 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         }
         for assessment in editable_assessments
     ]
+    evidence = apply_sort(evidence, request, EVIDENCE_SORT_FIELDS)
     page = _page(request, evidence)
     filters = list_filter_context(
         clear_url=reverse("compliance:evidence-list"),
@@ -2249,6 +2270,14 @@ def evidence_download(request: HttpRequest, pk) -> HttpResponse:
     return response
 
 
+ENGAGEMENT_SORT_FIELDS = {
+    "reference": "reference",
+    "company": "audit_firm",
+    "start": "starts_on",
+    "status": "status",
+}
+
+
 @compliance_access
 def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
     visible_findings = scoped_findings(request.user)
@@ -2286,6 +2315,7 @@ def external_audit_engagement_list(request: HttpRequest) -> HttpResponse:
         for program in eligible_programs
         if can_manage_external_audit(request.user, program, action="create")
     ]
+    engagements = apply_sort(engagements, request, ENGAGEMENT_SORT_FIELDS)
     page = _page(request, engagements)
     filters = list_filter_context(
         clear_url=reverse("compliance:external-audit-engagement-list"),
@@ -3510,6 +3540,9 @@ def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -
     return redirect("compliance:finding-detail", pk=extension.finding_id)
 
 
+REPORT_SORT_FIELDS = {"program": "program__code", "status": "status", "date": "created_at"}
+
+
 @compliance_access
 def report_list(request: HttpRequest) -> HttpResponse:
     programs = list(scoped_programs(request.user))
@@ -3546,6 +3579,7 @@ def report_list(request: HttpRequest) -> HttpResponse:
         reports = reports.filter(status=status)
     if report_format:
         reports = reports.filter(format=report_format)
+    reports = apply_sort(reports, request, REPORT_SORT_FIELDS)
     page = _page(request, reports)
     filters = list_filter_context(
         clear_url=reverse("compliance:report-list"),

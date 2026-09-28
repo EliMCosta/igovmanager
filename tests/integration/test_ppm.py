@@ -432,7 +432,9 @@ def test_api_does_not_expose_hidden_relations_or_grant_permissions(ppm, user_fac
 
 def test_report_pagination_and_unique_field_ids(ppm, client):
     actor, project, _, _, _, _ = ppm
-    for number in range(21):
+    from core.list_filters import PAGE_SIZE
+
+    for number in range(PAGE_SIZE + 1):
         publish_report(actor=actor, subject=project, comment=f"Histórico {number}", health="ON_TRACK")
     client.force_login(actor)
     url = reverse("management:ppm-detail", args=["project", project.pk])

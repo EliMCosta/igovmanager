@@ -10,13 +10,14 @@ from django.http import HttpRequest
 from compliance.permissions import (
     can_access_compliance,
 )
+from core.list_filters import PAGE_SIZE
 
 
 def _error_message(exc: ValidationError) -> str:
     return "; ".join(exc.messages)
 
 
-def _page(request: HttpRequest, items, per_page: int = 30, *, parameter: str = "page"):
+def _page(request: HttpRequest, items, per_page: int = PAGE_SIZE, *, parameter: str = "page"):
     return Paginator(items, per_page).get_page(request.GET.get(parameter))
 
 

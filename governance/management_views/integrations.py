@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.admission import AdmissionLimited, limited_response
+from core.list_filters import PAGE_SIZE
 from core.models import (
     BackgroundJob,
     CapabilityCode,
@@ -72,7 +73,7 @@ def integration_list(request: HttpRequest) -> HttpResponse:
         "management/integration_list.html",
         {
             "connections": connections,
-            "conflict_page": Paginator(conflicts, 30).get_page(request.GET.get("page")),
+            "conflict_page": Paginator(conflicts, PAGE_SIZE).get_page(request.GET.get("page")),
             "query": query,
             "connection_filter": connection_filter,
             "can_view_synced_data": can_view_synced_data,

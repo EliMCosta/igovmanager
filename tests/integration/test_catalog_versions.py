@@ -165,7 +165,8 @@ def test_item_pagination_and_availability(client, actor, catalog_item, unit):
         "0.1.0-alpha.30",
         "0.1.0-alpha.29",
     ]
-    assert "q=retained" in response.context["version_page_query"]
+    # The shared pager keeps the tab and the search on its links.
+    assert "tab=versions&amp;page=1&amp;q=retained" in response.content.decode()
     for environment, audience in [("TEST", "Pilot"), ("PRODUCTION", "Public")]:
         destination = DeploymentTarget.objects.create(unit=unit, environment=environment, audience=audience)
         DeploymentState.objects.create(
@@ -368,3 +369,19 @@ def test_service_api_list_version_summary_matches_detail_with_flat_queries(clien
         detail = client.get(f"/api/v1/portfolio/services/{row['id']}/").json()
         assert row["version_summary"] == detail["version_summary"]
         assert len(row["version_summary"]["versions"]) == len(row["version_summary"]["deployments"]) == 1
+
+
+def test_shared_pager_links_first_and_last_pages(rf, actor):
+    from django.core.paginator import Paginator
+    from django.template.loader import render_to_string
+
+    request = rf.get("/manage/list/", {"q": "x", "page": 2})
+    request.user = actor
+    page = Paginator(range(90), 30).get_page(2)
+    html = render_to_string("management/_pagination.html", {"page": page, "request": request})
+    assert 'href="?q=x&amp;page=1"' in html
+    assert 'href="?q=x&amp;page=3"' in html
+    first = render_to_string(
+        "management/_pagination.html", {"page": Paginator(range(90), 30).get_page(1), "request": request}
+    )
+    assert 'href="?q=x&amp;page=1"' not in first

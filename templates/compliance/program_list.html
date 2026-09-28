@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
+{% load govtic %}
 {% block title %}{% translate "Compliance programs" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -21,7 +22,7 @@
 </div>
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-program-list-heading">
-    <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Program" %}</th><th>{% translate "Scope" %}</th><th>{% translate "Baseline" %}</th><th>{% translate "Status" %}</th><th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
+    <thead><tr>{% sort_header "code" _("Code") %}{% sort_header "name" _("Program") %}<th>{% translate "Scope" %}</th><th>{% translate "Baseline" %}</th>{% sort_header "status" _("Status") %}<th class="ui-cell-actions">{% translate "Actions" %}</th></tr></thead>
     <tbody>
       {% for item in programs %}
         <tr>

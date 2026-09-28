@@ -24,7 +24,7 @@ from compliance.models import (
     SCFCatalogRelease,
 )
 from compliance.permissions import can_access_compliance
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import PAGE_SIZE, apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
@@ -97,6 +97,13 @@ class _DocumentsWithCatalog:
         return catalog + list(self.queryset[max(start - 1, 0) : max(stop - 1, 0)])
 
 
+GUIDING_DOCUMENT_SORT_FIELDS = {
+    "code": "code",
+    "kind": "kind",
+    "owner": ("owner__first_name", "owner__last_name", "owner__username"),
+}
+
+
 @navigation_read_required("guiding_documents")
 def guiding_document_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped_guiding_document_records(
@@ -157,6 +164,7 @@ def guiding_document_list(request: HttpRequest) -> HttpResponse:
         and request.analysis_scope.content == "institutional"
         and (not query or query.casefold() in catalog_search_text.casefold())
     )
+    queryset = apply_sort(queryset, request, GUIDING_DOCUMENT_SORT_FIELDS)
     page = _page(request, _DocumentsWithCatalog(queryset) if show_scf_catalog else queryset)
     filters = list_filter_context(
         clear_url=reverse("management:guiding-document-list"),
@@ -265,7 +273,7 @@ def control_search(request: HttpRequest) -> HttpResponse:
             | Q(domain__name__icontains=query)
             | Q(domain__code__icontains=query)
         )
-    page = Paginator(controls.order_by("source_order", "code"), 50).get_page(request.GET.get("page"))
+    page = Paginator(controls.order_by("source_order", "code"), PAGE_SIZE).get_page(request.GET.get("page"))
     selected = set(request.GET.getlist("controls") + request.GET.getlist("control"))
     for item in page.object_list:
         item.selected = str(item.pk) in selected

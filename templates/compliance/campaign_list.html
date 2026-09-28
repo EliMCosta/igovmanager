@@ -1,5 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n %}
+{% load govtic %}
 {% block title %}{% translate "Campaigns" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -20,7 +21,7 @@
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-campaign-list-heading">
-    <thead><tr><th>{% translate "Campaign" %}</th><th>{% translate "Program" %}</th><th>{% translate "Baseline" %}</th><th class="ui-cell-numeric">{% translate "Time limit" %}</th><th class="ui-cell-numeric">{% translate "Evaluations" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <thead><tr>{% sort_header "name" _("Campaign") %}{% sort_header "program" _("Program") %}<th>{% translate "Baseline" %}</th>{% sort_header "due" _("Time limit") "ui-cell-numeric" %}<th class="ui-cell-numeric">{% translate "Evaluations" %}</th>{% sort_header "status" _("Status") %}</tr></thead>
     <tbody>{% for item in campaigns %}<tr><td>{% module_link "compliance:campaign-detail" %}<a href="{% scope_link %}{% url 'compliance:campaign-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}</td><td>{{ item.program.code }}</td><td>r{{ item.baseline.revision }}</td><td class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-numeric">{{ item.assessments.count }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No campaign.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No campaign.") variant="compact" %}{% endif %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>

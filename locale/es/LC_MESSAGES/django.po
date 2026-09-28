@@ -35543,3 +35543,9 @@ msgstr "No se pudieron enviar {count} resúmenes; el trabajo se reintentará."
 #, python-brace-format
 msgid "{code} is active: request a change to move its planned dates."
 msgstr "{code} está activo: solicite un cambio para mover sus fechas planificadas."
+
+msgid "First page"
+msgstr "Primera página"
+
+msgid "Last page"
+msgstr "Última página"

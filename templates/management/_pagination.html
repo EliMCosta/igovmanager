@@ -4,17 +4,23 @@
 <nav class="list-pagination mt-4" aria-label="{% translate "Pagination" %}">
   <ul class="ui-pagination mb-0">
     {% if page.has_previous %}
+      {% page_url page_parameter|default:"page" 1 as first_url %}
       {% page_url page_parameter|default:"page" page.previous_page_number as previous_url %}
+      <li class="ui-page-item">{% module_link first_url %}<a class="ui-page-link" href="{% scope_link %}{{ first_url }}{% endscope_link %}">{% translate "First page" %}</a>{% endmodule_link %}</li>
       <li class="ui-page-item">{% module_link previous_url %}<a class="ui-page-link" href="{% scope_link %}{{ previous_url }}{% endscope_link %}" aria-label="{% translate "Prev" %}" title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</a>{% endmodule_link %}</li>
     {% else %}
+      <li class="ui-page-item disabled"><span class="ui-page-link" aria-disabled="true">{% translate "First page" %}</span></li>
       <li class="ui-page-item disabled"><span class="ui-page-link" aria-disabled="true" aria-label="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</span></li>
     {% endif %}
     <li class="ui-page-item active" aria-current="page"><span class="ui-page-link">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span></li>
     {% if page.has_next %}
       {% page_url page_parameter|default:"page" page.next_page_number as next_url %}
+      {% page_url page_parameter|default:"page" page.paginator.num_pages as last_url %}
       <li class="ui-page-item">{% module_link next_url %}<a class="ui-page-link" href="{% scope_link %}{{ next_url }}{% endscope_link %}" aria-label="{% translate "Next" %}" title="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</a>{% endmodule_link %}</li>
+      <li class="ui-page-item">{% module_link last_url %}<a class="ui-page-link" href="{% scope_link %}{{ last_url }}{% endscope_link %}">{% translate "Last page" %}</a>{% endmodule_link %}</li>
     {% else %}
       <li class="ui-page-item disabled"><span class="ui-page-link" aria-disabled="true" aria-label="{% translate "Next" %}">{% include "_action_icon.html" with name="next" label=_("Next") %}</span></li>
+      <li class="ui-page-item disabled"><span class="ui-page-link" aria-disabled="true">{% translate "Last page" %}</span></li>
     {% endif %}
   </ul>
 </nav>

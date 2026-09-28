@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -59,6 +59,13 @@ SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 
 
 SUPPLIER_EVALUATION_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
+
+
+SUPPLIER_EVALUATION_SORT_FIELDS = {
+    "supplier": "supplier__legal_name",
+    "period": "period_start",
+    "status": "state",
+}
 
 
 @navigation_read_required("supplier-performance")
@@ -116,6 +123,7 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
         else []
     )
     average_score = sum(sum(values) / 4 for values in score_rows) / len(score_rows) if score_rows else None
+    queryset = apply_sort(queryset, request, SUPPLIER_EVALUATION_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {
         "action-required": gettext("Approved evaluations pending action"),

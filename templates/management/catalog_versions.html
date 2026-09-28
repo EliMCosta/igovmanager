@@ -9,7 +9,7 @@
 <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th scope="col">{% translate "Version identifier" %}</th><th scope="col">{% translate "Release phase" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Created at" %}</th></tr></thead><tbody>
 {% for version in version_page %}<tr><td><a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}">{{ version.label }}</a>{% if version.legacy_label %}<small class="block">{% translate "Original identifier" %}: {{ version.legacy_label }}</small>{% endif %}</td><td>{{ version.get_semver_phase_display }}</td><td>{{ version.get_state_display }}</td><td>{{ version.created_at|date:"SHORT_DATETIME_FORMAT" }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No versions yet." %}</td></tr>{% endfor %}
 </tbody></table></div>
-{% if version_page.has_other_pages %}<nav class="flex gap-4 mt-4" aria-label="{% translate 'Pagination' %}">{% if version_page.has_previous %}<a href="{% scope_link %}?{{ version_page_query }}&amp;page={{ version_page.previous_page_number }}{% endscope_link %}">{% translate "Prev" %}</a>{% endif %}<span>{% blocktranslate with number=version_page.number total=version_page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>{% if version_page.has_next %}<a href="{% scope_link %}?{{ version_page_query }}&amp;page={{ version_page.next_page_number }}{% endscope_link %}">{% translate "Next" %}</a>{% endif %}</nav>{% endif %}
+{% include "management/_pagination.html" with page=version_page %}
 </section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

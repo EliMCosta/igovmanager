@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
 )
@@ -139,6 +139,9 @@ RESOURCE_MODELS = {
 }
 
 
+PUBLICATION_SORT_FIELDS = {"title": "title", "status": "state", "updated": "updated_at"}
+
+
 @navigation_read_required("publications")
 def publication_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_publications(request.user).select_related("updated_by", "submitted_by")
@@ -150,6 +153,7 @@ def publication_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(state=state)
     if query:
         queryset = queryset.filter(title__icontains=query)
+    queryset = apply_sort(queryset, request, PUBLICATION_SORT_FIELDS)
     page = _page(request, queryset)
     filters = list_filter_context(
         clear_url=reverse("management:publication-list"),
@@ -300,7 +304,7 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/publication_source_list.html",
         {
-            "page": _page(request, candidates, per_page=25),
+            "page": _page(request, candidates),
             "query": query,
             "selected_type": selected_type,
             "selected_unit": selected_unit,

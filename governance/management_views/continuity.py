@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.localization import localized_date
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
@@ -61,6 +61,9 @@ CONTINUITY_WRITE_ROLES = (CapabilityCode.CONTINUITY_MANAGE,)
 CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
 
 
+CONTINUITY_SORT_FIELDS = {"code": "code", "title": "title", "review": "next_review", "status": "status"}
+
+
 @navigation_read_required("continuity")
 def continuity_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
@@ -96,6 +99,7 @@ def continuity_list(request: HttpRequest) -> HttpResponse:
         )
     elif focus == "overdue":
         queryset = queryset.filter(next_review__lt=timezone.localdate())
+    queryset = apply_sort(queryset, request, CONTINUITY_SORT_FIELDS)
     page = _page(request, queryset)
     labels = {
         "active": gettext("current continuity plans"),

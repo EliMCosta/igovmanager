@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import resolve, reverse
 from django.utils.translation import gettext, gettext_lazy
 
+from core.list_filters import PAGE_SIZE
 from core.module_access import availability_for_request, require_modules
 from core.permissions import direction_read_scope, has_action_capability
 from core.semver import parse
@@ -97,12 +98,8 @@ def item_context(request, field, item, *, version_screen=False):
             get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=project_id)
             versions = versions.filter(project_links__project_id=project_id)
         context["version_page"] = Paginator(
-            sorted(versions, key=lambda version: parse(version.label), reverse=True), 30
+            sorted(versions, key=lambda version: parse(version.label), reverse=True), PAGE_SIZE
         ).get_page(request.GET.get("page"))
-        query = request.GET.copy()
-        query["tab"] = "versions"
-        query.pop("page", None)
-        context["version_page_query"] = query.urlencode()
     elif active == "overview" and can_read:
         context["catalog_deployments"] = (
             api.scoped(request.user, DeploymentState)

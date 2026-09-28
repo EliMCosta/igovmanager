@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from compliance.models import (
     ProgramControl,
 )
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
     CapabilityCode,
     OrganizationUnit,
@@ -320,6 +320,15 @@ def objective_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+DECISION_SORT_FIELDS = {
+    "reference": "reference",
+    "date": "decided_on",
+    "owner": ("owner__first_name", "owner__last_name", "owner__username"),
+    "due": "due_date",
+    "status": "status",
+}
+
+
 @navigation_read_required("decisions")
 def decision_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
@@ -349,6 +358,7 @@ def decision_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
+    queryset = apply_sort(queryset, request, DECISION_SORT_FIELDS)
     page = _page(request, queryset)
     for item in page:
         item.can_edit = _can_edit_decision(request.user, item)

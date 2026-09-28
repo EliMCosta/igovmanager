@@ -17,7 +17,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
-from core.list_filters import choice_filter, list_filter_context, search_filter
+from core.list_filters import apply_sort, choice_filter, list_filter_context, search_filter
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -486,6 +486,9 @@ def position_delete(request: HttpRequest, unit_pk, pk) -> HttpResponse:
     return redirect("management:unit-positions", pk=unit_pk)
 
 
+USER_SORT_FIELDS = {"name": ("first_name", "last_name", "username"), "status": "is_active"}
+
+
 @global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
 def user_list(request: HttpRequest) -> HttpResponse:
     queryset = (
@@ -530,7 +533,7 @@ def user_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/user_list.html",
         {
-            "page": _page(request, queryset.distinct()),
+            "page": _page(request, apply_sort(queryset.distinct(), request, USER_SORT_FIELDS)),
             "query": query,
             "state_filter": state,
             "source_filter": source,

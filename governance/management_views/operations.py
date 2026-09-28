@@ -30,7 +30,14 @@ from compliance.models import (
     SCFCatalogImport,
 )
 from compliance.permissions import can_import_catalog
-from core.list_filters import choice_filter, date_filter, list_filter_context, search_filter
+from core.list_filters import (
+    PAGE_SIZE,
+    apply_sort,
+    choice_filter,
+    date_filter,
+    list_filter_context,
+    search_filter,
+)
 from core.localization import localized_date
 from core.models import (
     AuditEvent,
@@ -223,7 +230,7 @@ def job_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(Q(job_type__icontains=query) | Q(unique_key__icontains=query))
     if selected_status in JobStatus.values:
         queryset = queryset.filter(status=selected_status)
-    page = Paginator(queryset, 30).get_page(request.GET.get("page"))
+    page = Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
     connections_by_id = GLPIConnection.objects.in_bulk(
         connection_id for job in page if (connection_id := _job_connection_id(job)) is not None
     )
@@ -366,7 +373,7 @@ def export_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/export_list.html",
         {
-            "page": Paginator(queryset, 30).get_page(request.GET.get("page")),
+            "page": Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page")),
             "query": query,
             "selected_status": selected_status,
             "selected_format": selected_format,
@@ -576,7 +583,7 @@ def import_list(request: HttpRequest) -> HttpResponse:
     imports = projections[0]
     if len(projections) == 2:
         imports = imports.union(projections[1], all=True)
-    page = Paginator(imports.order_by("-created_at"), 30).get_page(request.GET.get("page"))
+    page = Paginator(imports.order_by("-created_at"), PAGE_SIZE).get_page(request.GET.get("page"))
     contract_status_labels = dict(ImportStatus.choices)
     scf_status_labels = dict(CatalogImportStatus.choices)
     for item in page.object_list:
@@ -668,7 +675,7 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     rows = batch.rows.select_related("contract")
     if row_status in ImportRowStatus.values:
         rows = rows.filter(status=row_status)
-    page = Paginator(rows, 30).get_page(request.GET.get("page"))
+    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
         "management/import_detail.html",
@@ -732,6 +739,9 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
     )
 
 
+AUDIT_SORT_FIELDS = {"date": "occurred_at", "actor": "actor_identifier", "action": "action"}
+
+
 @navigation_read_required("audit")
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
@@ -771,6 +781,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(occurred_at__date__gte=date_from)
     if date_to:
         queryset = queryset.filter(occurred_at__date__lte=date_to)
+    queryset = apply_sort(queryset, request, AUDIT_SORT_FIELDS)
     page = _page(request, queryset)
     filters = list_filter_context(
         clear_url=reverse("management:audit-list"),

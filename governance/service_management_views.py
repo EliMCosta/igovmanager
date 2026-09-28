@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError as APIValidationError
 
+from core.list_filters import PAGE_SIZE
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
@@ -58,7 +59,7 @@ def workspace(request, kind="improvements"):
             rows = rows.filter(service_id=service)
         except ValidationError:
             raise Http404 from None
-    page = Paginator(rows.select_related("unit", "owner"), 30).get_page(request.GET.get("page"))
+    page = Paginator(rows.select_related("unit", "owner"), PAGE_SIZE).get_page(request.GET.get("page"))
     can_create = kind not in {"operations", "reviews"} and has_action_capability(
         request.user, services.CAPABILITIES[model], "create"
     )
