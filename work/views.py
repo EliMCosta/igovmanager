@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, Sum
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -37,6 +37,7 @@ from .forms import (
     TaskAssignmentForm,
     TaskForm,
     TaskPoolPolicyForm,
+    TimeEntryForm,
 )
 from .models import (
     TERMINAL_TASK_STATUSES,
@@ -87,6 +88,7 @@ from .services import (
     create_task,
     edit_checklist_item,
     follow_task,
+    log_time,
     move_checklist_item,
     open_project_tasks,
     remove_attachment,
@@ -808,6 +810,11 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "transitions": transition_options(request.user, task),
         "reason_form": ReasonForm(),
         "checklist_form": ChecklistItemForm(),
+        "time_entries": list(task.time_entries.select_related("user")[:20]),
+        "logged_hours": task.time_entries.aggregate(total=Sum("hours"))["total"],
+        "can_log_time": task.status != TaskStatus.CANCELLED
+        and (task.assignee_id == request.user.pk or can_manage_task(request.user, task)),
+        "time_entry_form": TimeEntryForm(initial={"spent_on": timezone.localdate()}),
         "comment_form": CommentForm(),
         "attachment_form": AttachmentForm(),
         "can_edit_content": not task.is_terminal
@@ -1081,6 +1088,23 @@ def task_bulk(request: HttpRequest) -> HttpResponse:
             % {"count": hidden},
         )
     return redirect(target)
+
+
+@login_required
+@require_POST
+def task_log_time(request: HttpRequest, pk) -> HttpResponse:
+    task = _task_for_user(request.user, pk)
+    form = TimeEntryForm(request.POST)
+    if form.is_valid():
+        try:
+            log_time(actor=request.user, task=task, **form.cleaned_data)
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, _validation_text(exc) if isinstance(exc, ValidationError) else str(exc))
+        else:
+            messages.success(request, gettext("Time logged."))
+    else:
+        messages.error(request, gettext("Review the date and hours."))
+    return redirect("management:task-detail", pk=task.pk)
 
 
 @login_required

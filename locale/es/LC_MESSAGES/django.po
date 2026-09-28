@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:25-0300\n"
+"POT-Creation-Date: 2026-09-28 09:53-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -397,7 +397,9 @@ msgstr "Válido hasta"
 
 msgid ""
 "Leave blank when the evidence does not expire (e.g. a policy until revised)."
-msgstr "Déjelo en blanco cuando la evidencia no vence (por ejemplo, una política hasta su revisión)."
+msgstr ""
+"Déjelo en blanco cuando la evidencia no vence (por ejemplo, una política "
+"hasta su revisión)."
 
 msgid "Private file"
 msgstr "Archivo privado"
@@ -2299,7 +2301,8 @@ msgid "Only evidence of this program's assessments can be reused."
 msgstr "Solo se pueden reutilizar evidencias de evaluaciones de este programa."
 
 msgid "Expired evidence cannot be reused; attach a current version."
-msgstr "Una evidencia vencida no se puede reutilizar; adjunte una versión vigente."
+msgstr ""
+"Una evidencia vencida no se puede reutilizar; adjunte una versión vigente."
 
 msgid "The user cannot add evidence to this action."
 msgstr "El usuario no puede añadir evidencia a esta providencia."
@@ -2320,7 +2323,9 @@ msgid "The evidence has a successor and must remain in history."
 msgstr "La evidencia tiene un sucesor y debe permanecer en la historia."
 
 msgid "Other assessments reuse this evidence; it must remain in history."
-msgstr "Otras evaluaciones reutilizan esta evidencia; debe permanecer en el historial."
+msgstr ""
+"Otras evaluaciones reutilizan esta evidencia; debe permanecer en el "
+"historial."
 
 msgid "The user cannot link risks to this finding."
 msgstr "El usuario no puede vincular los riesgos con este hallazgo."
@@ -20536,7 +20541,10 @@ msgid ""
 "Current evidence already collected in this program, starting with this "
 "control's earlier assessments. Reusing attaches the same file or link with "
 "its hash; nothing is uploaded again."
-msgstr "Evidencias vigentes ya reunidas en este programa, empezando por las evaluaciones anteriores de este control. Reutilizar adjunta el mismo archivo o enlace con su hash; no se vuelve a cargar nada."
+msgstr ""
+"Evidencias vigentes ya reunidas en este programa, empezando por las "
+"evaluaciones anteriores de este control. Reutilizar adjunta el mismo archivo "
+"o enlace con su hash; no se vuelve a cargar nada."
 
 msgid "Reuse"
 msgstr "Reutilizar"
@@ -28430,6 +28438,14 @@ msgstr "No se aprobaron resultados."
 msgid "Recorded project cost (may support multiple actions)"
 msgstr "Costo registrado del proyecto (puede apoyar varias acciones)"
 
+#, python-format
+msgid "%(logged)s person-days logged"
+msgstr "%(logged)s días-persona registrados"
+
+#, python-format
+msgid "(action estimate: %(planned)s)"
+msgstr "(estimación de la acción: %(planned)s)"
+
 msgid "Operational execution:"
 msgstr "Ejecución operacional:"
 
@@ -30607,6 +30623,20 @@ msgstr "Dejar de seguir"
 msgid "Current remark:"
 msgstr "Observación actual:"
 
+msgid "Effort"
+msgstr "Esfuerzo"
+
+#, python-format
+msgid "%(logged)s h logged"
+msgstr "%(logged)s h registradas"
+
+#, python-format
+msgid "%(estimate)s h estimated"
+msgstr "%(estimate)s h estimadas"
+
+msgid "Log time"
+msgstr "Registrar horas"
+
 msgid "Checklist"
 msgstr "Lista de verificación"
 
@@ -31680,6 +31710,12 @@ msgstr "Informar a una persona responsable o a una función requerida."
 msgid "Select the person responsible"
 msgstr "Seleccione la persona responsable"
 
+msgid "Hours"
+msgstr "Horas"
+
+msgid "Note"
+msgstr "Nota"
+
 msgid "New Item"
 msgstr "Nuevo tema"
 
@@ -31989,6 +32025,13 @@ msgstr "Orden en jerarquía"
 msgid "Board position"
 msgstr "Posición de la Junta"
 
+msgid "Estimated effort (hours)"
+msgstr "Esfuerzo estimado (horas)"
+
+msgid "Optional. Logged time is compared with it and rolls up to the project."
+msgstr ""
+"Opcional. Las horas registradas se comparan con ella y se suman al proyecto."
+
 msgid "Duration (working days)"
 msgstr "Duración (días laborables)"
 
@@ -32080,6 +32123,12 @@ msgstr "Política de bolsa de tareas"
 
 msgid "The task pool role must be active."
 msgstr "El rol de la bolsa de tareas debe estar activo."
+
+msgid "Time entry"
+msgstr "Registro de horas"
+
+msgid "Time entries"
+msgstr "Registros de horas"
 
 # | msgid "Not applicable"
 msgid "Not applicable reason"
@@ -33750,6 +33799,19 @@ msgstr "Tarea completada"
 msgid "Task cancelled"
 msgstr "Tarea cancelada"
 
+msgid "Only the assignee or a task manager can log time."
+msgstr "Solo el responsable o un gestor de tareas puede registrar horas."
+
+msgid "Time cannot be logged on a cancelled task."
+msgstr "No se pueden registrar horas en una tarea cancelada."
+
+msgid "Time cannot be logged for a future date."
+msgstr "No se pueden registrar horas en una fecha futura."
+
+#, python-brace-format
+msgid "{value0} h logged on {value1}."
+msgstr "{value0} h registradas el {value1}."
+
 msgid "Inform the checklist item."
 msgstr "Informar el artículo de la lista de verificación."
 
@@ -34052,6 +34114,12 @@ msgid "%(count)s selected task is no longer available to you."
 msgid_plural "%(count)s selected tasks are no longer available to you."
 msgstr[0] "%(count)s tarea seleccionada ya no está disponible para usted."
 msgstr[1] "%(count)s tareas seleccionadas ya no están disponibles para usted."
+
+msgid "Time logged."
+msgstr "Horas registradas."
+
+msgid "Review the date and hours."
+msgstr "Revise la fecha y las horas."
 
 msgid "Monitoring updated."
 msgstr "Seguimiento actualizado."

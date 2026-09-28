@@ -763,18 +763,28 @@ def ensure_inventory_entry(need):
 
 
 def execution_evidence(actor, action):
-    from work.models import ProjectCost
+    from work.models import ProjectCost, TaskTimeEntry
     from work.permissions import can_view_project_detail
     from work.planning import project_references
 
     projects = list(project_references(action, actor))
     evidence = []
     for project in projects:
-        row = {"project": project, "progress": project.progress_percent, "actual_cost": None}
+        row = {
+            "project": project,
+            "progress": project.progress_percent,
+            "actual_cost": None,
+            "logged_person_days": None,
+        }
         if can_view_project_detail(actor, project):
             row["actual_cost"] = ProjectCost.objects.filter(project=project).aggregate(total=Sum("actual"))[
                 "total"
             ]
+            logged = TaskTimeEntry.objects.filter(task__project=project).aggregate(total=Sum("hours"))[
+                "total"
+            ]
+            # Person-days of 8 hours, the unit PDTI actions use for estimated effort.
+            row["logged_person_days"] = round(logged / 8, 1) if logged else None
         evidence.append(row)
     # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.
     return evidence

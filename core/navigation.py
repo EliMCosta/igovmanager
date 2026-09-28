@@ -643,6 +643,7 @@ _routes(
         "task-claim",
         "task-assign",
         "task-return",
+        "task-log-time",
         "task-follow",
         "task-comment",
         "task-checklist-add",

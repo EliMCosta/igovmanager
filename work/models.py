@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -542,6 +543,15 @@ class Task(TimeStampedUUIDModel):
         default=0, editable=False, verbose_name=gettext_lazy("Board position")
     )
     acceptance_criteria = models.TextField(gettext_lazy("Acceptance criteria"), blank=True)
+    estimated_hours = models.DecimalField(
+        gettext_lazy("Estimated effort (hours)"),
+        max_digits=7,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        help_text=gettext_lazy("Optional. Logged time is compared with it and rolls up to the project."),
+    )
     project = models.ForeignKey(
         Project,
         on_delete=models.PROTECT,
@@ -926,6 +936,35 @@ class TaskPoolPolicy(TimeStampedUUIDModel):
             raise ValidationError(gettext("Select exactly a role or permission."))
         if self.required_role_id and not self.required_role.active:
             raise ValidationError({"required_role": gettext("The task pool role must be active.")})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class TaskTimeEntry(TimeStampedUUIDModel):
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="time_entries", verbose_name=gettext_lazy("Task")
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="task_time_entries",
+        verbose_name=gettext_lazy("Person"),
+    )
+    spent_on = models.DateField(verbose_name=gettext_lazy("Date"))
+    hours = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.25")), MaxValueValidator(Decimal("24"))],
+        verbose_name=gettext_lazy("Hours"),
+    )
+    note = models.CharField(max_length=240, blank=True, verbose_name=gettext_lazy("Note"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Time entry")
+        verbose_name_plural = gettext_lazy("Time entries")
+        ordering = ["-spent_on", "-created_at"]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.full_clean()

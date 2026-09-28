@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
@@ -290,6 +292,7 @@ class TaskForm(StyledModelForm):
                 "working_duration",
                 "earliest_start",
                 "deadline",
+                "estimated_hours",
             ),
         },
         {
@@ -324,6 +327,7 @@ class TaskForm(StyledModelForm):
             "working_duration",
             "earliest_start",
             "deadline",
+            "estimated_hours",
             "assignee",
             "required_role",
             "required_capability",
@@ -472,6 +476,7 @@ class TaskForm(StyledModelForm):
                         "working_duration",
                         "earliest_start",
                         "deadline",
+                        "estimated_hours",
                     ),
                     "secondary": True,
                     "open": any(
@@ -482,6 +487,7 @@ class TaskForm(StyledModelForm):
                             "working_duration",
                             "earliest_start",
                             "deadline",
+                            "estimated_hours",
                         )
                     )
                     or self["scheduling_mode"].value() == "AUTO",
@@ -518,6 +524,7 @@ class TaskForm(StyledModelForm):
                         "kind",
                         "structure_type",
                         "deadline",
+                        "estimated_hours",
                         "acceptance_criteria",
                     ),
                     "secondary": True,
@@ -609,6 +616,18 @@ class ReasonForm(StyledFormMixin, forms.Form):
         min_length=3,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+
+
+class TimeEntryForm(StyledFormMixin, forms.Form):
+    spent_on = forms.DateField(label=gettext_lazy("Date"), widget=forms.DateInput(attrs={"type": "date"}))
+    hours = forms.DecimalField(
+        label=gettext_lazy("Hours"), min_value=Decimal("0.25"), max_value=Decimal("24"), decimal_places=2
+    )
+    note = forms.CharField(label=gettext_lazy("Note"), max_length=240, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

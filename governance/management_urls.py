@@ -418,6 +418,7 @@ urlpatterns = [
     path("tasks/<uuid:pk>/claim/", work_views.task_claim, name="task-claim"),
     path("tasks/<uuid:pk>/assign/", work_views.task_assign, name="task-assign"),
     path("tasks/<uuid:pk>/return/", work_views.task_return, name="task-return"),
+    path("tasks/<uuid:pk>/time/", work_views.task_log_time, name="task-log-time"),
     path("tasks/<uuid:pk>/watch/", work_views.task_follow, name="task-follow"),
     path("tasks/<uuid:pk>/comment/", work_views.task_comment, name="task-comment"),
     path(

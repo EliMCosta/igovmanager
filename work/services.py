@@ -40,6 +40,7 @@ from .models import (
     TaskOrigin,
     TaskPoolPolicy,
     TaskStatus,
+    TaskTimeEntry,
 )
 from .permissions import (
     can_be_assigned,
@@ -732,6 +733,7 @@ def create_task(
     earliest_start=None,
     deadline=None,
     preview_token=None,
+    estimated_hours=None,
 ) -> Task:
     from .project_services import lock_graph
 
@@ -757,6 +759,7 @@ def create_task(
         deadline=deadline,
         start_date=start_date,
         due_date=due_date,
+        estimated_hours=estimated_hours,
         assignee=assignee,
         required_role=required_role,
         required_capability=required_capability,
@@ -862,6 +865,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "structure_type",
         "position",
         "acceptance_criteria",
+        "estimated_hours",
     }
     actual_changes = {
         field: value
@@ -1343,6 +1347,28 @@ def transition_task(
                 severity=severity,
             )
     return task
+
+
+@transaction.atomic
+def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeEntry:
+    """Record time spent on a task by its assignee (or a task manager, on their behalf)."""
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+    if task.assignee_id != actor.pk and not can_manage_task(actor, task):
+        raise PermissionDenied(gettext("Only the assignee or a task manager can log time."))
+    if task.status == TaskStatus.CANCELLED:
+        raise ValidationError(gettext("Time cannot be logged on a cancelled task."))
+    if spent_on > timezone.localdate():
+        raise ValidationError(gettext("Time cannot be logged for a future date."))
+    entry = TaskTimeEntry(task=task, user=actor, spent_on=spent_on, hours=hours, note=note.strip())
+    entry.save()
+    _task_activity(
+        task,
+        actor,
+        "TIME_LOGGED",
+        gettext("{value0} h logged on {value1}.").format(value0=hours, value1=spent_on.isoformat()),
+        metadata={"hours": str(hours), "spent_on": spent_on.isoformat()},
+    )
+    return entry
 
 
 @transaction.atomic
