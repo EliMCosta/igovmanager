@@ -2630,7 +2630,7 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     for need in accepted:
         if need.scores.count() != len(criteria):
             raise ValidationError(
-                gettext("Necessity {value0} does not have all the notes.").format(value0=f"{need.code}")
+                gettext("Need {value0} does not have all the scores.").format(value0=f"{need.code}")
             )
     ordered = sorted(accepted, key=lambda item: (-item.weighted_score, item.code))
     manually_ranked = [

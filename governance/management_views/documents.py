@@ -660,7 +660,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
         "management/form.html",
         {
             "form": form,
-            "title": format_lazy(gettext_lazy("Review of {value0}"), value0=f"{document.code}"),
+            "title": format_lazy(gettext_lazy("Revision of {value0}"), value0=f"{document.code}"),
             "cancel_url": reverse("management:guiding-document-detail", args=[document.pk]),
         },
     )

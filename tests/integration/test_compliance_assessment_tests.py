@@ -13,7 +13,13 @@ from compliance.models import (
     ConformityResult,
     ControlTest,
 )
-from compliance.services.workflow import add_assessment_test, submit_assessment, withdraw_assessment
+from compliance.services.programs import activate_baseline
+from compliance.services.workflow import (
+    add_assessment_test,
+    start_campaign,
+    submit_assessment,
+    withdraw_assessment,
+)
 from core.models import AuditEvent, Role
 from tests.support import compliance as compliance_cases
 from tests.support.client import institutional_url, without_analysis, without_analysis_html
@@ -580,6 +586,68 @@ def test_withdraw_assessment_returns_it_to_the_executor_and_notifies_the_reviewe
     with pytest.raises(ValidationError) as exc_info:
         withdraw_assessment(assessment, manager, reason="Já não está mais submetida")
     assert gettext("Only submitted evaluations can be withdrawn.") in exc_info.value.messages
+
+
+def test_start_campaign_assigns_the_test_default_executor_when_eligible(catalog_factory, user_factory):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    designated = user_factory(role=Role.GOVERNANCE_MANAGER, username="designated.executor")
+    program = ComplianceProgram.objects.create(code="DEFEXEC", name="Executor padrão")
+    baseline, item = configured_baseline(program, release, control, owner)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, owner)
+    test = ControlTest.objects.create(
+        program_control=item,
+        name="Verificar controle",
+        objective="Verificar implementação",
+        procedure="Inspecionar evidências",
+        expected_result="Controle implementado",
+        default_executor=designated,
+    )
+    approve_test(test)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha com executor padrão",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=owner,
+    )
+    assessment = campaign.assessments.get()
+    assert assessment.executor == designated
+    assert designated.notifications.filter(dedup_key=f"compliance-assigned:{assessment.pk}").exists()
+    assert not owner.notifications.filter(dedup_key=f"compliance-assigned:{assessment.pk}").exists()
+
+
+def test_start_campaign_falls_back_to_the_owner_when_the_default_executor_is_inactive(
+    catalog_factory, user_factory
+):
+    release, control, _ = catalog_factory()
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER)
+    designated = user_factory(role=Role.GOVERNANCE_MANAGER, username="inactive.executor")
+    designated.is_active = False
+    designated.save()
+    program = ComplianceProgram.objects.create(code="DEFEXEC2", name="Executor padrão inativo")
+    baseline, item = configured_baseline(program, release, control, owner)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, owner)
+    test = ControlTest.objects.create(
+        program_control=item,
+        name="Verificar controle",
+        objective="Verificar implementação",
+        procedure="Inspecionar evidências",
+        expected_result="Controle implementado",
+        default_executor=designated,
+    )
+    approve_test(test)
+    campaign = start_campaign(
+        program=program,
+        name="Campanha com executor padrão inativo",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=owner,
+    )
+    assessment = campaign.assessments.get()
+    assert assessment.executor == owner
 
 
 def test_assessment_withdraw_view_requires_reason_and_only_the_executor(client, assessment_setup):

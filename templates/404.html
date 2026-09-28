@@ -11,7 +11,7 @@
     <h1>{% translate "We can't find this page" %}</h1>
     <p>{% translate "The address may have changed or the content is not available in its scope." %}</p>
     <div class="error-page-actions">
-      {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:index' %}">{% translate "Return to the management area" %}</a><a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to top" %}</a>{% endif %}
+      {% if request.user.is_authenticated %}<a class="ui-button ui-button-primary" href="{% url 'management:index' %}">{% translate "Return to the management area" %}</a><a class="ui-button ui-button-secondary" href="{% url 'public:home' %}">{% translate "Go to the public portal" %}</a>{% else %}<a class="ui-button ui-button-primary" href="{% url 'public:home' %}">{% translate "Go to home page" %}</a>{% endif %}
     </div>
   </div>
 </section>

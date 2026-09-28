@@ -115,7 +115,7 @@
   {% if snapshot.goals or snapshot.actions %}
   <h2>{% translate "Strategic instrument alignment" %}</h2>
   {% for reference in snapshot.strategic_references %}<p>{{ reference.instrument }} · {{ reference.reference }} · {{ reference.document }} · {{ reference.goal }}<br>{{ reference.contribution }}</p>{% endfor %}
-  <h2 class="break">{% translate "Targets and actions" %}</h2>
+  <h2 class="break">{% translate "Goals and actions" %}</h2>
   <table><thead><tr><th>{% translate "Target" %}</th><th>{% translate "Strategic ICT Goal" %}</th><th>{% translate "Result" %}</th><th>{% translate "Time limit" %}</th></tr></thead><tbody>
     {% for item in snapshot.goals %}<tr><td>{{ item.code }} — {{ item.title }}</td><td>{{ item.strategic_objective }}</td><td>{{ item.target_description }}{% for indicator in item.indicators %}<br>{{ indicator.code }}: {{ indicator.target|localized_number }} {{ indicator.unit }} · {{ indicator.deadline|localized_date }}{% endfor %}</td><td>{{ item.target_date|localized_date }}</td></tr>{% endfor %}
   </tbody></table>

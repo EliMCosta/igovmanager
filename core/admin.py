@@ -90,9 +90,9 @@ class CapabilityAdminMixin:
         if change:
             original = self.model.objects.get(pk=obj.pk)
             if not self._has_permission(request, action, original):
-                raise PermissionDenied(gettext("The record is beyond your scope of unity."))
+                raise PermissionDenied(gettext("The record is outside the scope of your unit."))
         if not self._has_permission(request, action, obj):
-            raise PermissionDenied(gettext("The record is beyond your scope of unity."))
+            raise PermissionDenied(gettext("The record is outside the scope of your unit."))
         super().save_model(request, obj, form, change)
 
     def has_module_permission(self, request):

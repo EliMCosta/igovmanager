@@ -342,7 +342,7 @@ def set_process_services(
         else set(Service.objects.values_list("pk", flat=True))
     )
     if not requested_ids <= editable_ids:
-        raise ValidationError(gettext("A linked service is outside your scope of unity."))
+        raise ValidationError(gettext("A linked service is outside the scope of your unit."))
 
     source = process.topology_node
     current = TopologyEdge.objects.filter(

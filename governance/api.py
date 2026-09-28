@@ -587,7 +587,7 @@ class ScopedModelViewSet(viewsets.ModelViewSet):
             has_action_capability(self.request.user, role, action, unit_id=unit_id)
             for role in self.write_roles
         ):
-            raise PermissionDenied(gettext("The record is beyond your scope of unity."))
+            raise PermissionDenied(gettext("The record is outside the scope of your unit."))
 
     def perform_create(self, serializer):
         self._check_write_scope(serializer)
@@ -676,7 +676,7 @@ class ITProcessViewSet(ScopedModelViewSet):
             if services is not serializers.empty and any(
                 not allowed.filter(pk=item.pk).exists() for item in services
             ):
-                raise PermissionDenied(gettext("A linked service is outside your scope of unity."))
+                raise PermissionDenied(gettext("A linked service is outside the scope of your unit."))
 
     def perform_create(self, serializer):
         self._check_services(serializer)
@@ -755,7 +755,7 @@ class ContractChildViewSet(viewsets.ModelViewSet):
             )
             for role in self.write_roles
         ):
-            raise PermissionDenied(gettext("The contract is beyond your scope of unity."))
+            raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
 
     def perform_create(self, serializer):
         self._check_contract_scope(serializer)
@@ -860,7 +860,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
             "delete",
             unit_id=str(instance.contract.unit_id),
         ):
-            raise PermissionDenied(gettext("The contract is beyond your scope of unity."))
+            raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"])
@@ -4067,7 +4067,7 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
         for field in ("source", "target"):
             node = serializer.validated_data.get(field) or getattr(serializer.instance, field, None)
             if not node or not visible_nodes.filter(pk=node.pk).exists():
-                raise PermissionDenied(gettext("One of the nodes is out of its scope of unity."))
+                raise PermissionDenied(gettext("One of the nodes is outside the scope of its unit."))
 
     def perform_create(self, serializer):
         self._check_node_scope(serializer)

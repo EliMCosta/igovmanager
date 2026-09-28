@@ -28,7 +28,7 @@ TABS = (
 )
 SECTIONS = (
     ("strategy", gettext_lazy("Strategy")),
-    ("actions", gettext_lazy("Targets and actions")),
+    ("actions", gettext_lazy("Goals and actions")),
     ("resources", gettext_lazy("Resources and risks")),
     ("approvals", gettext_lazy("Review and submit")),
 )
@@ -123,7 +123,7 @@ GROUPS = {
             gettext_lazy("Proposals for improvement received"),
         ),
         ("commitment", m.PlanningManagementCommitment, gettext_lazy("Control commitments and continuity")),
-        ("goal", m.PlanningGoal, gettext_lazy("Targets")),
+        ("goal", m.PlanningGoal, gettext_lazy("Goals")),
         ("action", m.PlanningAction, gettext_lazy("Actions")),
         ("milestone", m.PlanningMilestone, gettext_lazy("Milestones")),
     ),
@@ -461,7 +461,7 @@ def workspace(request, cycle):
     if selected_id and revision is None:
         from django.http import Http404
 
-        raise Http404(gettext("Nonexistent review in this cycle."))
+        raise Http404(gettext("Nonexistent revision in this cycle."))
     focused_plan = getattr(request, "planning_plan", None)
     if revision and focused_plan and revision.plan_id != focused_plan.pk:
         from django.http import Http404
@@ -741,7 +741,7 @@ def workspace(request, cycle):
                 "message": gettext_lazy(
                     "Select an eligible decision recorder; internal decisions require a recorder other than the submitter."
                 ),
-                "owner": gettext("Administration of accesses and colleges"),
+                "owner": gettext("Access and governing bodies administration"),
                 "url": url(
                     "preparation" if preparation_editable else "needs" if diagnosis_editable else "plan",
                     "approvals",
@@ -882,7 +882,7 @@ def workspace(request, cycle):
         "triage_actions": (
             ("return", gettext("Return")),
             ("reject", gettext("Reject")),
-            ("merge", gettext("Blend")),
+            ("merge", gettext("Merge")),
         ),
         "campaign": campaign,
         "needs": needs,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 20:03-0300\n"
+"POT-Creation-Date: 2026-09-27 20:58-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -175,8 +175,8 @@ msgstr "Modo de execução"
 msgid "Expected result"
 msgstr "Resultado esperado"
 
-msgid "Local Orientation in Portuguese"
-msgstr "Orientação local em português"
+msgid "Local implementation guidance"
+msgstr "Orientação local de implementação"
 
 msgid "Local title"
 msgstr "Título local"
@@ -250,8 +250,8 @@ msgstr "Título"
 msgid "Unit"
 msgstr "Unidade"
 
-msgid "E-mail"
-msgstr "Endereço eletrônico"
+msgid "URL"
+msgstr "URL"
 
 msgid "Validity"
 msgstr "Validade"
@@ -328,10 +328,10 @@ msgstr "Campanha"
 msgid "Controls in scope"
 msgstr "Controles no escopo"
 
-msgid "Fields"
+msgid "Domains"
 msgstr "Domínios"
 
-msgid "Fonts"
+msgid "Sources"
 msgstr "Fontes"
 
 msgid "Controls"
@@ -3764,7 +3764,7 @@ msgstr "Leitor"
 msgid "Consult data in the assigned scope."
 msgstr "Consulta dados no escopo atribuído."
 
-msgid "The record is beyond your scope of unity."
+msgid "The record is outside the scope of your unit."
 msgstr "O registro está fora do seu escopo de unidade."
 
 msgid "This record has protected links and cannot be deleted."
@@ -4853,14 +4853,8 @@ msgstr "Notificação"
 msgid "Notifications"
 msgstr "Notificações"
 
-msgid "Executing"
-msgstr "Executando"
-
-msgid "New attempt"
-msgstr "Nova tentativa"
-
-msgid "Definitive error"
-msgstr "Erro definitivo"
+msgid "Retry"
+msgstr "Repetir"
 
 msgid "Job type"
 msgstr "Tipo de trabalho"
@@ -6144,13 +6138,13 @@ msgstr "Informe exatamente uma evidência da decisão: arquivo PDF ou URL."
 msgid "The selected decision recorder is inactive."
 msgstr "O registrador informado não está ativo."
 
-msgid "A linked service is outside your scope of unity."
+msgid "A linked service is outside the scope of your unit."
 msgstr "Um serviço vinculado está fora do seu escopo de unidade."
 
 msgid "Suppliers require global scope."
 msgstr "Fornecedores exigem escopo global."
 
-msgid "The contract is beyond your scope of unity."
+msgid "The contract is outside the scope of your unit."
 msgstr "O contrato está fora do seu escopo de unidade."
 
 msgid ""
@@ -6428,7 +6422,7 @@ msgstr "Desative o valor para preservar o histórico."
 msgid "Depth must be a number between 1 and 6."
 msgstr "depth deve ser um número entre 1 e 6."
 
-msgid "One of the nodes is out of its scope of unity."
+msgid "One of the nodes is outside the scope of its unit."
 msgstr "Um dos nós está fora do seu escopo de unidade."
 
 msgid "Select an active publisher."
@@ -9850,7 +9844,7 @@ msgid "Review of the document saved as draft."
 msgstr "Revisão do documento salva como rascunho."
 
 #, python-brace-format
-msgid "Review of {value0}"
+msgid "Revision of {value0}"
 msgstr "Revisão de {value0}"
 
 msgid "Review sent for independent approval."
@@ -10281,7 +10275,7 @@ msgstr "Necessidade de TIC"
 msgid "Need updated."
 msgstr "Necessidade atualizada."
 
-msgid "Stage of the updated planning."
+msgid "Planning stage updated."
 msgstr "Etapa do planejamento atualizada."
 
 msgid "Sign up for the campaign."
@@ -10293,10 +10287,10 @@ msgstr "Deliberação registrada e bloqueada para edição."
 msgid "Register deliberation"
 msgstr "Registrar deliberação"
 
-msgid "The review is not editable."
+msgid "The revision is not editable."
 msgstr "A revisão não está editável."
 
-msgid "Review of the saved plan."
+msgid "Revision of the saved plan."
 msgstr "Revisão do plano salva."
 
 msgid ""
@@ -10414,8 +10408,8 @@ msgstr "Relatório consolidado enviado ao comitê."
 msgid "Monitoring decision recorded."
 msgstr "Deliberação do acompanhamento registrada."
 
-msgid "Destination's registered."
-msgstr "Destinação registrada."
+msgid "Disposition recorded."
+msgstr "Encaminhamento registrado."
 
 msgid "New product"
 msgstr "Novo produto"
@@ -16929,7 +16923,7 @@ msgid "The inventory needs to have at least one accepted need."
 msgstr "O inventário precisa possuir ao menos uma necessidade aceita."
 
 #, python-brace-format
-msgid "Necessity {value0} does not have all the notes."
+msgid "Need {value0} does not have all the scores."
 msgstr "A necessidade {value0} não possui todas as notas."
 
 msgid "Manual classification cannot repeat positions."
@@ -17754,7 +17748,7 @@ msgstr "Necessidades"
 msgid "History and publication"
 msgstr "Histórico e publicação"
 
-msgid "Targets and actions"
+msgid "Goals and actions"
 msgstr "Metas e ações"
 
 msgid "Resources and risks"
@@ -17824,7 +17818,7 @@ msgstr "Propostas de melhoria recebidas"
 msgid "Control commitments and continuity"
 msgstr "Compromissos de controles e continuidade"
 
-msgid "Targets"
+msgid "Goals"
 msgstr "Metas"
 
 msgid "Milestones"
@@ -17839,7 +17833,7 @@ msgstr "Orçamento"
 msgid "Critical success factors"
 msgstr "Fatores críticos de sucesso"
 
-msgid "Nonexistent review in this cycle."
+msgid "Nonexistent revision in this cycle."
 msgstr "Revisão inexistente neste ciclo."
 
 msgid "The revision does not belong to this plan."
@@ -17858,13 +17852,13 @@ msgstr ""
 "Selecione um responsável elegível para registrar a decisão; nas decisões "
 "internas, quem registra deve ser diferente de quem submete."
 
-msgid "Administration of accesses and colleges"
+msgid "Access and governing bodies administration"
 msgstr "Administração de acessos e colegiado"
 
 msgid "Reject"
 msgstr "Rejeitar"
 
-msgid "Blend"
+msgid "Merge"
 msgstr "Fundir"
 
 msgid "Links and additional information"
@@ -19448,8 +19442,8 @@ msgid ""
 msgstr ""
 "O endereço pode ter mudado ou o conteúdo não está disponível no seu escopo."
 
-msgid "Go to top"
-msgstr "Ir ao início"
+msgid "Go to home page"
+msgstr "Ir para a página inicial"
 
 msgid "Temporary unavailability · GovTIC"
 msgstr "Indisponibilidade temporária · GovTIC"
@@ -20099,6 +20093,9 @@ msgstr "· vigência"
 
 msgid "to"
 msgstr "para"
+
+msgid "Open-ended"
+msgstr "Indeterminado"
 
 msgid "Do you confirm the removal of this requirement from the draft?"
 msgstr "Confirma a remoção deste requisito do rascunho?"
@@ -21813,6 +21810,9 @@ msgstr "Paginação dos controles"
 
 msgid "Prev"
 msgstr "Anterior"
+
+msgid "Page %(number)s of %(total)s"
+msgstr "Página %(number)s de %(total)s"
 
 msgid "Programs in scope"
 msgstr "Programas no escopo"
@@ -26754,9 +26754,6 @@ msgstr "Nova conexão"
 msgid "Configure"
 msgstr "Configurar"
 
-msgid "URL"
-msgstr "URL"
-
 msgid "Direction"
 msgstr "Direção"
 
@@ -26899,7 +26896,7 @@ msgstr "Trabalho"
 msgid "Queue ·"
 msgstr "Fila ·"
 
-msgid "Back in line"
+msgid "Back to the queue"
 msgstr "Voltar à fila"
 
 msgid "Attempted"
@@ -27136,7 +27133,7 @@ msgstr "Conteúdo público submetido ao mesmo fluxo de revisão."
 msgid "Slug"
 msgstr "Slug"
 
-msgid "Yeah, no."
+msgid "Yes,No"
 msgstr "Sim,Não"
 
 msgid "No organizational pages."
@@ -27251,9 +27248,6 @@ msgstr "Copiar controles selecionados"
 
 msgid "Catalog pages"
 msgstr "Páginas do catálogo"
-
-msgid "· Page"
-msgstr "· Página"
 
 msgid "Configure controls, guardians and evaluations"
 msgstr "Configurar controles, responsáveis e avaliações"
@@ -31960,7 +31954,7 @@ msgstr "Posição de destino inválida."
 msgid "Busy card."
 msgstr "Cartão movimentado."
 
-msgid "Registration of another project."
+msgid "This record belongs to a different project."
 msgstr "Registro de outro projeto."
 
 msgid "Register a fix to preserve the history."
@@ -33142,6 +33136,9 @@ msgstr "Esta tarefa não permite reagendamento."
 
 msgid "0 selected · Ctrl + click to select"
 msgstr "0 selecionadas · Ctrl + clique para selecionar"
+
+msgid "Locate %(value0)s"
+msgstr "Localizar %(value0)s"
 
 msgid ""
 "No item programmed in this selection. Use New task or select an item without "

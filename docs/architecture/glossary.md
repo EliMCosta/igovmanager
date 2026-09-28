@@ -72,6 +72,14 @@ English source strings were machine-translated and are full of false friends (fo
 | Administrative change | Apostilamento | Modificación administrativa | Unilateral record (e.g. price adjustment) that never changes the term. Stored code `APOSTILLE`. |
 | Deduction | Glosa | Deducción | Amount withheld from a period's payment after a performance review; never "glosa" in English source. |
 | Task pool | Fila de tarefas | Bolsa de tareas | Unclaimed work available to an eligible role/capability population. |
+| Revision | Revisão | Revisión | A plan/document revision (not the generic "Review" action or the `REVIEW` work state). |
+| Merge | Fundir / Combinar | Combinar | Consolidate need-triage records into one; not "Blend". |
+| Goal | Meta | Meta | A `PlanningGoal`; distinct from a "target date" or KPI/KR target value. |
+| Disposition | Encaminhamento | Derivación | The routing decision recorded for a planning need (`PlanningNeedDisposition`). |
+| Retry | Repetir | Reintentar | `BackgroundJob`/`JobStatus.RETRY` state. |
+| Failed | Falhou | Fallido | `JobStatus.DEAD`/terminal job or email-delivery failure; distinct in wording from a control's non-conforming result. |
+| Domains (SCF) | Domínios | Dominios | `SCFDomain` grouping of controls, not generic form "Fields". |
+| Sources (SCF) | Fontes | Fuentes | `SCFReferenceSource` external references, not "Fonts". |
 
 To find rename candidates, search msgids by word or regex alongside their current pt_BR translation:
 

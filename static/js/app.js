@@ -528,7 +528,10 @@
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.controlRemove = "";
-    button.setAttribute("aria-label", `Remover ${option.dataset.controlCode}`);
+    button.setAttribute(
+      "aria-label",
+      interpolate(gettext("Remove %(value0)s"), { value0: option.dataset.controlCode }, true),
+    );
     button.textContent = gettext("×");
     label.append(checkbox, copy, button);
     picker.querySelector("[data-control-selected]").appendChild(label);

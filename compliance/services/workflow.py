@@ -156,18 +156,21 @@ def start_campaign(
     items = list(queryset)
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
+    plan = {}
     for item in items:
-        if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+        active_tests = list(item.tests.filter(active=True, approved_revision__state="APPROVED"))
+        if not active_tests:
             raise ValidationError(
                 gettext("Control {value0} requires at least one approved test procedure.").format(
                     value0=f"{item.control.code}"
                 )
             )
+        plan[item.pk] = (active_tests, _campaign_executor(active_tests, item.owner, program))
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError(
             gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
         )
-    if reviewer and any(item.owner_id == reviewer.pk for item in items):
+    if reviewer and any(executor.pk == reviewer.pk for _tests, executor in plan.values()):
         raise ValidationError(gettext("The reviewer cannot run a campaign control."))
     campaign = AssessmentCampaign.objects.create(
         program=program,
@@ -179,21 +182,22 @@ def start_campaign(
         created_by=actor,
     )
     for item in items:
+        active_tests, executor = plan[item.pk]
         assessment = ControlAssessment.objects.create(
             campaign=campaign,
             program_control=item,
-            executor=item.owner,
+            executor=executor,
             reviewer=reviewer,
             due_date=due_date,
             snapshot=assessment_snapshot(
                 item,
-                executor=item.owner,
+                executor=executor,
                 reviewer=reviewer,
                 starts_on=starts_on,
                 due_date=due_date,
             ),
         )
-        for test in item.tests.filter(active=True, approved_revision__state="APPROVED"):
+        for test in active_tests:
             TestExecution.objects.create(
                 assessment=assessment,
                 test=test,
@@ -201,7 +205,7 @@ def start_campaign(
                 test_snapshot=test_snapshot(test),
             )
         notify(
-            item.owner,
+            executor,
             key=f"compliance-assigned:{assessment.pk}",
             title=format_lazy(gettext_lazy("Assigned assessment: {value0}"), value0=f"{item.control.code}"),
             message=format_lazy(
@@ -212,6 +216,15 @@ def start_campaign(
             link=reverse("compliance:assessment-detail", kwargs={"pk": assessment.pk}),
         )
     return campaign
+
+
+def _campaign_executor(active_tests, owner, program):
+    """The control owner runs the assessment unless its primary test names a default
+    executor who is still active and eligible to execute in this program."""
+    candidate = active_tests[0].default_executor
+    if candidate and candidate.is_active and can_execute_program(candidate, program):
+        return candidate
+    return owner
 
 
 @transaction.atomic

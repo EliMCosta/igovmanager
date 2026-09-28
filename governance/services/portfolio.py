@@ -75,7 +75,7 @@ def transition_lifecycle(item, actor, target: str, *, reason: str = ""):
     model = type(item)
     item = model.objects.select_for_update(of=("self",)).get(pk=item.pk)
     if not has_action_capability(actor, LIFECYCLE_CAPABILITIES[model], "update", unit_id=str(item.unit_id)):
-        raise PermissionDenied(gettext("The record is beyond your scope of unity."))
+        raise PermissionDenied(gettext("The record is outside the scope of your unit."))
     if target not in LIFECYCLE_TRANSITIONS.get(item.lifecycle, ()):
         raise ValidationError(
             gettext("{value0} cannot move to {value1}.").format(

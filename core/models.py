@@ -1345,10 +1345,10 @@ class Notification(TimeStampedUUIDModel):
 
 class JobStatus(models.TextChoices):
     PENDING = "PENDING", gettext_lazy("Pending")
-    RUNNING = "RUNNING", gettext_lazy("Executing")
-    RETRY = "RETRY", gettext_lazy("New attempt")
+    RUNNING = "RUNNING", gettext_lazy("Running")
+    RETRY = "RETRY", gettext_lazy("Retry")
     SUCCEEDED = "SUCCEEDED", gettext_lazy("Completed")
-    DEAD = "DEAD", gettext_lazy("Definitive error")
+    DEAD = "DEAD", gettext_lazy("Failed")
 
 
 class BackgroundJob(ImmutableIdentityModel):

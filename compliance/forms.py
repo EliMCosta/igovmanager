@@ -105,7 +105,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "erl_code": gettext_lazy("Reference ERL"),
         "execution_mode": gettext_lazy("Execution mode"),
         "expected_result": gettext_lazy("Expected result"),
-        "implementation_guidance": gettext_lazy("Local Orientation in Portuguese"),
+        "implementation_guidance": gettext_lazy("Local implementation guidance"),
         "local_title": gettext_lazy("Local title"),
         "maturity": gettext_lazy("Maturity"),
         "name": gettext_lazy("Name"),
@@ -130,7 +130,7 @@ class ComplianceStyledForm(forms.ModelForm):
         "target_maturity": gettext_lazy("Target maturity (0–5)"),
         "title": gettext_lazy("Title"),
         "unit": gettext_lazy("Unit"),
-        "url": gettext_lazy("E-mail"),
+        "url": gettext_lazy("URL"),
         "valid_until": gettext_lazy("Validity"),
     }
 
@@ -452,10 +452,10 @@ class CampaignForm(ComplianceStyledForm):
         label=gettext_lazy("Second-line reviewer"), queryset=get_user_model().objects.none(), required=False
     )
     domains = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Fields"), queryset=SCFDomain.objects.none(), required=False
+        label=gettext_lazy("Domains"), queryset=SCFDomain.objects.none(), required=False
     )
     sources = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Fonts"), queryset=SCFReferenceSource.objects.none(), required=False
+        label=gettext_lazy("Sources"), queryset=SCFReferenceSource.objects.none(), required=False
     )
     controls = forms.ModelMultipleChoiceField(
         label=gettext_lazy("Controls"), queryset=ProgramControl.objects.none(), required=False

@@ -1689,7 +1689,7 @@ def _operation_overview(user, raw_unit):
                 0,
                 {
                     "domain": gettext("Processing queue · all units"),
-                    "title": gettext("Definitive error"),
+                    "title": gettext("Failed"),
                     "state": str(counts[JobStatus.DEAD]),
                     "url": _filtered_url("management:job-list", status=JobStatus.DEAD),
                     "unit": "—",

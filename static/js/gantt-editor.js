@@ -201,7 +201,7 @@
       description.append([task.structure_label, task.status_label, task.assignee_name || (task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned"))].filter(Boolean).join(" · "));
       copy.append(title, description);
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
-      locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", `Localizar ${task.title}`);
+      locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", interpolate(gettext("Locate %(value0)s"), { value0: task.title }, true));
       row.append(copy, locate);
       row.addEventListener("click", event => { if (!event.target.closest("button")) choose(task.id, false, event.ctrlKey); });
       row.addEventListener("dblclick", event => { if (!event.ctrlKey && !connection) taskPanel(task.id); });

@@ -1258,7 +1258,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     if instance:
         instance = model.objects.select_for_update().get(pk=instance.pk)
         if resource_project(instance).pk != project.pk:
-            raise PermissionDenied(gettext("Registration of another project."))
+            raise PermissionDenied(gettext("This record belongs to a different project."))
         if model == OKRCheckIn:
             raise ValidationError(gettext("Register a fix to preserve the history."))
         if model == ProjectChange:
@@ -1588,7 +1588,7 @@ def remove_resource(*, actor, project, kind, instance, justification, preview_to
         raise ValidationError(gettext("This record must be preserved in history."))
     instance = RESOURCE_MODELS[kind].objects.select_for_update().get(pk=instance.pk)
     if resource_project(instance).pk != project.pk:
-        raise PermissionDenied(gettext("Registration of another project."))
+        raise PermissionDenied(gettext("This record belongs to a different project."))
     if not justification.strip():
         raise ValidationError(gettext("Please state the justification for the removal."))
     cycle = resource_cycle(instance)

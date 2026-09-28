@@ -1344,7 +1344,7 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             consolidate_need_campaign(foundation.need_campaign, request.user)
         else:
             raise Http404
-        messages.success(request, gettext("Stage of the updated planning."))
+        messages.success(request, gettext("Planning stage updated."))
     except (ValidationError, PlanningNeedCampaign.DoesNotExist) as exc:
         message = (
             _error_message(exc) if isinstance(exc, ValidationError) else gettext("Sign up for the campaign.")
@@ -1418,7 +1418,7 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         ICTPlanRevisionState.DRAFT,
         ICTPlanRevisionState.RETURNED,
     }:
-        raise PermissionDenied(gettext("The review is not editable."))
+        raise PermissionDenied(gettext("The revision is not editable."))
     draft = revision or ICTPlanRevision(
         plan=plan,
         foundation=plan.cycle.current_foundation,
@@ -1446,14 +1446,14 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
-            messages.success(request, gettext("Review of the saved plan."))
+            messages.success(request, gettext("Revision of the saved plan."))
             return redirect(_planning_cycle_tab_url(request, plan.cycle_id, section, revision=item))
     return render(
         request,
         "management/form.html",
         {
             "form": form,
-            "title": format_lazy(gettext_lazy("Review of {value0}"), value0=f"{plan.code}"),
+            "title": format_lazy(gettext_lazy("Revision of {value0}"), value0=f"{plan.code}"),
             "cancel_url": _planning_cycle_tab_url(
                 request, plan.cycle_id, section, revision=revision, plan=plan
             ),
@@ -2236,7 +2236,7 @@ def planning_need_disposition(request, revision_pk, need_pk):
             state=request.POST.get("state", ""),
             reason=request.POST.get("reason", ""),
         )
-        messages.success(request, gettext("Destination's registered."))
+        messages.success(request, gettext("Disposition recorded."))
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "actions", revision=revision))

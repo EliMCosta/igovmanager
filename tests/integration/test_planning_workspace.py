@@ -198,8 +198,8 @@ def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
 
 @pytest.mark.django_db
 def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planning_case):
-    # PL6: a goal issue must route to "Targets and actions" (not "Strategy"), and a
-    # need-disposition issue must route to "Targets and actions" too, not the "Approvals"
+    # PL6: a goal issue must route to "Goals and actions" (not "Strategy"), and a
+    # need-disposition issue must route to "Goals and actions" too, not the "Approvals"
     # fallback — both are edited under the tactical "actions" section.
     from governance.models import PlanningNeedDisposition
 
