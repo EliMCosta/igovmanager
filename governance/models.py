@@ -2763,7 +2763,8 @@ class PlanningNeed(TimeStampedUUIDModel):
 
     @property
     def weighted_score(self) -> Decimal:
-        scores = list(self.scores.select_related("criterion"))
+        prefetched = "scores" in getattr(self, "_prefetched_objects_cache", {})
+        scores = list(self.scores.all() if prefetched else self.scores.select_related("criterion"))
         total_weight = sum((item.criterion.weight for item in scores), Decimal("0"))
         if not total_weight:
             return Decimal("0")

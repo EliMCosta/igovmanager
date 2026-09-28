@@ -2270,7 +2270,11 @@ def planning_need_defer_below(request, revision_pk):
     except ValueError:
         messages.error(request, gettext("Enter the rank of the cut-off line."))
     else:
-        needs = visible(campaign.needs.all(), request.user, revision.plan.cycle) if campaign else []
+        needs = (
+            visible(campaign.needs.prefetch_related("scores__criterion"), request.user, revision.plan.cycle)
+            if campaign
+            else []
+        )
         try:
             outcome = defer_needs_below_rank(
                 revision, request.user, rank=rank, reason=request.POST.get("reason", ""), needs=needs

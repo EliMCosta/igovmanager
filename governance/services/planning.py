@@ -5475,7 +5475,6 @@ def register_legacy_plan(
     return revision
 
 
-@transaction.atomic
 def need_disposition_rows(revision, needs) -> list[dict]:
     """Accepted needs in priority order with their decision and whether an action covers them."""
     dispositions = {d.need_id: d for d in PlanningNeedDisposition.objects.filter(plan_revision=revision)}
@@ -5484,12 +5483,12 @@ def need_disposition_rows(revision, needs) -> list[dict]:
             "planningneed_id", flat=True
         )
     )
-    accepted = [need for need in needs if need.state == PlanningNeedState.ACCEPTED]
-    accepted.sort(
-        key=lambda need: (
-            need.manual_rank if need.manual_rank is not None else 10**9,
-            -need.weighted_score,
-            need.code,
+    scored = [(need, need.weighted_score) for need in needs if need.state == PlanningNeedState.ACCEPTED]
+    scored.sort(
+        key=lambda pair: (
+            pair[0].manual_rank if pair[0].manual_rank is not None else 10**9,
+            -pair[1],
+            pair[0].code,
         )
     )
     return [
@@ -5497,10 +5496,10 @@ def need_disposition_rows(revision, needs) -> list[dict]:
             "need": need,
             "decision": dispositions.get(need.pk),
             "rank": need.manual_rank,
-            "score": need.weighted_score,
+            "score": score,
             "covered": need.pk in covered,
         }
-        for need in accepted
+        for need, score in scored
     ]
 
 
@@ -5527,6 +5526,7 @@ def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
     )
 
 
+@transaction.atomic
 def set_need_disposition(revision, need, actor, *, state, reason=""):
     revision = ICTPlanRevision.objects.select_for_update().select_related("plan__cycle").get(pk=revision.pk)
     ensure_cycle_manager(actor, revision.plan.cycle, action="update")
