@@ -71,9 +71,9 @@
     "governance/services/oversight.py#approve_contract_review": "5c2209b136f25a79a54bcc42cf8cd743477c01b2c1f336f5c62ff8c0f9dcbec3"
   },
   "control-assessment": {
-    "compliance/services/workflow.py#start_campaign": "20fdc21bb195b0009f94e0373d16f7c9a82cb329a3649b42a37ac8e118495240",
+    "compliance/services/workflow.py#start_campaign": "42135b0ae09c8376393882b0e28fc8593c5d533468a0011a586da33dd27fb716",
     "compliance/services/workflow.py#submit_assessment": "f137e8a2eb08c7d252d13c77bcf36721509bf4dc8cff8e5d501045d4205a0313",
-    "compliance/services/workflow.py#approve_assessment": "4f090be1286a0a6f0599e0c5f793064c38f22b37e272e49d24f198115081488d",
+    "compliance/services/workflow.py#approve_assessment": "123836fa8badedd7d51ee2c226a456342c22e0644bdfaf8a72e86fecb2d88182",
     "compliance/services/workflow.py#cancel_campaign": "ab6fdbeb3749f9e7126541a65985546c1332850529e67e6525080b2451b42a98",
     "compliance/services/workflow.py#reassign_assessment_reviewer": "1c6b3a10f0a8f2c33d8f947b25639cd95597c7a6bf1eb4b026488042dffea9e6",
     "compliance/services/workflow.py#_reassign_assessment": "928d5949bb32ad0a1468479408ecc0713ed1e809260f32d66ca03267f0de7799"

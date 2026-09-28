@@ -7849,7 +7849,9 @@ class ContractObligation(TimeStampedUUIDModel):
             "frequency",
         )
         previous_status = (
-            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            if self.pk
+            else None
         )
         # Only a status change is checked, so records closed before this rule stay editable.
         if self.status != previous_status:
@@ -7858,7 +7860,9 @@ class ContractObligation(TimeStampedUUIDModel):
                     {"evidence_url": gettext("Link the evidence that the obligation was fulfilled.")}
                 )
             if self.status == ObligationStatus.WAIVED and not self.notes.strip():
-                raise ValidationError({"notes": gettext("Explain in the notes why the obligation was waived.")})
+                raise ValidationError(
+                    {"notes": gettext("Explain in the notes why the obligation was waived.")}
+                )
 
     @property
     def recurrence_months(self) -> int | None:
@@ -7866,7 +7870,9 @@ class ContractObligation(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous_status = (
-            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            if self.pk
+            else None
         )
         super().save(*args, **kwargs)
         if self.status == ObligationStatus.COMPLIANT and previous_status != ObligationStatus.COMPLIANT:

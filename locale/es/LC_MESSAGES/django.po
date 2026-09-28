@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 12:51-0300\n"
+"POT-Creation-Date: 2026-09-28 13:00-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -1145,6 +1145,12 @@ msgstr "Cancelada"
 msgid "Cancellation reason"
 msgstr "Razón de cancelación"
 
+msgid "Closing note"
+msgstr "Nota de cierre"
+
+msgid "Why it closed with open items."
+msgstr "Por qué se cerró con elementos abiertos."
+
 msgid "Assessment campaign"
 msgstr "Campaña de evaluación"
 
@@ -1162,6 +1168,9 @@ msgstr "Presentado"
 
 msgid "Returned"
 msgstr "Regresados"
+
+msgid "Removed from campaign"
+msgstr "Retirada de la campaña"
 
 msgid "Compliant"
 msgstr "Conforme"
@@ -1205,6 +1214,15 @@ msgstr "Aprobado el"
 msgid "Review notes"
 msgstr "Notas de examen"
 
+msgid "Removed by"
+msgstr "Retirada por"
+
+msgid "Removed at"
+msgstr "Retirada"
+
+msgid "Reason for removal"
+msgstr "Motivo del retiro"
+
 msgid "Control assessment"
 msgstr "Evaluación del control"
 
@@ -1213,6 +1231,9 @@ msgstr "Evaluaciones de control"
 
 msgid "Approved evaluations are immutable."
 msgstr "Las evaluaciones aprobadas son inmutables."
+
+msgid "Removed assessments are kept for history only."
+msgstr "Las evaluaciones retiradas se conservan solo como historial."
 
 msgid "Invalid evaluation status transition."
 msgstr "Transición del estado de evaluación inválida."
@@ -2867,6 +2888,24 @@ msgstr ""
 "La responsabilidad fue salvada, pero su tarea central no pudo ser "
 "sincronizada."
 
+msgid "You cannot remove assessments from this campaign."
+msgstr "No puede retirar evaluaciones de esta campaña."
+
+msgid "Only open assessments can be removed."
+msgstr "Solo se pueden retirar evaluaciones abiertas."
+
+msgid "Inform the reason for the removal."
+msgstr "Indique el motivo del retiro."
+
+msgid "You cannot close this campaign."
+msgstr "No puede cerrar esta campaña."
+
+msgid "Explain why the campaign closes with open assessments."
+msgstr "Explique por qué la campaña se cierra con evaluaciones abiertas."
+
+msgid "No assessment was approved; cancel the campaign instead of closing it."
+msgstr "No se aprobó ninguna evaluación; cancele la campaña en lugar de cerrarla."
+
 msgid "Only the program executable or manager can add tests."
 msgstr "Sólo el programa ejecutable o gerente puede añadir pruebas."
 
@@ -3031,6 +3070,10 @@ msgid ""
 "The validity of the exception has already ended; register a new request."
 msgstr ""
 "La validez de la excepción ya ha terminado; registre una nueva solicitud."
+
+#, python-brace-format
+msgid "Exception approved until {value0}."
+msgstr "Excepción aprobada hasta {value0}."
 
 #, python-brace-format
 msgid "The request was {value0}."
@@ -3402,6 +3445,12 @@ msgstr "Campaña cancelada con historia preservada."
 
 msgid "Program's on file."
 msgstr "El programa está archivado."
+
+msgid "Campaign closed; open assessments were removed with the reason."
+msgstr "Campaña cerrada; las evaluaciones abiertas se retiraron con el motivo."
+
+msgid "Assessment removed from the campaign."
+msgstr "Evaluación retirada de la campaña."
 
 msgid "open evaluations of ongoing campaigns"
 msgstr "evaluaciones abiertas de las campañas en curso"
@@ -21149,11 +21198,26 @@ msgstr "· Base de referencia r"
 msgid "Export Results"
 msgstr "Resultados de la exportación"
 
-msgid "Cancel campaign"
-msgstr "Campaña de cancelación"
+msgid "Close with open items"
+msgstr "Cerrar con elementos abiertos"
+
+#, python-format
+msgid ""
+"%(count)s open assessment will be removed from the campaign with this reason."
+msgid_plural ""
+"%(count)s open assessments will be removed from the campaign with this "
+"reason."
+msgstr[0] "%(count)s evaluación abierta se retirará de la campaña con este motivo."
+msgstr[1] "%(count)s evaluaciones abiertas se retirarán de la campaña con este motivo."
 
 msgid "Rationale *"
 msgstr "Justificación *"
+
+msgid "Close campaign"
+msgstr "Cerrar campaña"
+
+msgid "Cancel campaign"
+msgstr "Campaña de cancelación"
 
 msgid ""
 "Open reviews will be preserved for history only. Can you confirm the "
@@ -21170,6 +21234,22 @@ msgstr "Para"
 
 msgid ","
 msgstr ","
+
+msgid "Closed with open items."
+msgstr "Cerrada con elementos abiertos."
+
+msgid "Progress"
+msgstr "Progresos"
+
+msgid "Approved assessments"
+msgstr "Evaluaciones aprobadas"
+
+#, python-format
+msgid "%(approved)s of %(total)s assessments approved"
+msgstr "%(approved)s de %(total)s evaluaciones aprobadas"
+
+msgid "Remove from campaign"
+msgstr "Retirar de la campaña"
 
 msgid "No reviews in this campaign."
 msgstr "No hay reseñas en esta campaña."
@@ -23167,9 +23247,6 @@ msgstr "Buscar %(label)s"
 #, python-format
 msgid "About %(label)s"
 msgstr "Acerca de %(label)s"
-
-msgid "Progress"
-msgstr "Progresos"
 
 msgid "Record the reference value to measure progress."
 msgstr "Informe el valor de referencia para medir el progreso."
@@ -32510,12 +32587,6 @@ msgstr "Los comentarios pertenecen a la historia y no pueden ser eliminados."
 
 msgid "Attachment"
 msgstr "Adjunto"
-
-msgid "Removed at"
-msgstr "Retirada"
-
-msgid "Removed by"
-msgstr "Retirada por"
 
 msgid "Task attachment"
 msgstr "Adjunción de tareas"

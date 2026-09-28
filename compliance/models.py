@@ -1157,6 +1157,11 @@ class AssessmentCampaign(TimeStampedUUIDModel):
     )
     cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Cancelled at"))
     cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
+    closure_note = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Closing note"),
+        help_text=gettext_lazy("Why it closed with open items."),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Assessment campaign")
@@ -1176,7 +1181,11 @@ class AssessmentState(models.TextChoices):
     SUBMITTED = "SUBMETIDA", gettext_lazy("Submitted")
     RETURNED = "DEVOLVIDA", gettext_lazy("Returned")
     APPROVED = "APROVADA", gettext_lazy("Approved")
+    REMOVED = "REMOVIDA", gettext_lazy("Removed from campaign")
 
+
+# Assessments no longer open: approved, or taken out of their campaign with a reason.
+CLOSED_ASSESSMENT_STATES = (AssessmentState.APPROVED, AssessmentState.REMOVED)
 
 # States in which the assessment sits with the executor (drafting or redoing it),
 # as opposed to SUBMITTED (with the reviewer) or APPROVED (closed). Late alerts and
@@ -1258,6 +1267,16 @@ class ControlAssessment(TimeStampedUUIDModel):
     )
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="removed_control_assessments",
+        verbose_name=gettext_lazy("Removed by"),
+    )
+    removed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Removed at"))
+    removal_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason for removal"))
 
     class Meta:
         verbose_name = gettext_lazy("Control assessment")
@@ -1282,24 +1301,30 @@ class ControlAssessment(TimeStampedUUIDModel):
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
             if previous and previous.state == AssessmentState.APPROVED:
                 raise ValidationError(gettext("Approved evaluations are immutable."))
+            if previous and previous.state == AssessmentState.REMOVED:
+                raise ValidationError(gettext("Removed assessments are kept for history only."))
             allowed_transitions = {
                 AssessmentState.DRAFT: {
                     AssessmentState.DRAFT,
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.IN_PROGRESS: {
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.RETURNED: {
                     AssessmentState.RETURNED,
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.SUBMITTED: {
                     AssessmentState.RETURNED,
                     AssessmentState.APPROVED,
+                    AssessmentState.REMOVED,
                 },
             }
             if previous and self.state not in allowed_transitions.get(previous.state, set()):

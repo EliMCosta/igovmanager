@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
@@ -52,6 +53,7 @@ from compliance.forms import (
     TestExecutionFormSet,
 )
 from compliance.models import (
+    CLOSED_ASSESSMENT_STATES,
     AssessmentCampaign,
     AssessmentState,
     BaselineDirectControl,
@@ -1575,18 +1577,75 @@ def program_archive(request: HttpRequest, pk) -> HttpResponse:
     return redirect("compliance:program-detail", pk=pk)
 
 
+@login_required
+@require_POST
+def campaign_close(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.services.workflow import close_campaign_with_open_items
+
+    campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program"), pk=pk)
+    ensure_program_access(request.user, campaign.program, manage=True, action="update")
+    try:
+        close_campaign_with_open_items(campaign, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Campaign closed; open assessments were removed with the reason."))
+    return redirect("compliance:campaign-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def assessment_remove(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.services.workflow import remove_assessment
+
+    assessment = get_object_or_404(
+        scoped_assessments(request.user).select_related("campaign__program"), pk=pk
+    )
+    ensure_program_access(request.user, assessment.campaign.program, manage=True, action="delete")
+    try:
+        remove_assessment(assessment, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Assessment removed from the campaign."))
+    return redirect("compliance:campaign-detail", pk=assessment.campaign_id)
+
+
 @compliance_access
 def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program", "baseline"), pk=pk)
     ensure_program_access(request.user, campaign.program)
+    assessments = list(
+        campaign.assessments.select_related("program_control__control", "executor", "reviewer", "removed_by")
+    )
+    labels = dict(AssessmentState.choices)
+    counts = Counter(item.state for item in assessments)
+    in_scope = len(assessments) - counts[AssessmentState.REMOVED]
+    progress = {
+        "total": in_scope,
+        "approved": counts[AssessmentState.APPROVED],
+        "percent": round(100 * counts[AssessmentState.APPROVED] / in_scope) if in_scope else 0,
+        "states": [
+            (labels[state], counts[state])
+            for state in (
+                AssessmentState.DRAFT,
+                AssessmentState.IN_PROGRESS,
+                AssessmentState.SUBMITTED,
+                AssessmentState.RETURNED,
+                AssessmentState.APPROVED,
+                AssessmentState.REMOVED,
+            )
+            if counts[state]
+        ],
+    }
     return render(
         request,
         "compliance/campaign_detail.html",
         {
             "campaign": campaign,
-            "assessments": campaign.assessments.select_related(
-                "program_control__control", "executor", "reviewer"
-            ),
+            "assessments": assessments,
+            "progress": progress,
+            "open_count": in_scope - counts[AssessmentState.APPROVED],
             "can_manage": can_manage_program(request.user, campaign.program),
             "can_export": can_export_program(request.user, campaign.program),
         },
@@ -1647,7 +1706,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(
             executor=request.user,
             campaign__status=CampaignStatus.ACTIVE,
-        ).exclude(state=AssessmentState.APPROVED)
+        ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
     elif focus == "review":
         queryset = queryset.filter(pk__in=review_queue_assessments(request.user).values("pk"))
     eligible_programs = [

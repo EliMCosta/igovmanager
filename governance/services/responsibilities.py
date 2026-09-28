@@ -20,6 +20,7 @@ from django.utils.translation import gettext, gettext_lazy
 from compliance.models import (
     ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
+    CLOSED_ASSESSMENT_STATES,
     AssessmentState,
     CampaignStatus,
     ExternalAuditDiligenceStatus,
@@ -1378,7 +1379,7 @@ def collect_open_responsibilities(
             )
         open_assessments = (
             personal_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
-            .exclude(state=AssessmentState.APPROVED)
+            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .distinct()
         )
         # C5: the executor task/alerts exist only while the assessment is with the

@@ -1607,6 +1607,8 @@ _route(
     ),
 )
 _route("compliance", "campaign-cancel", "compliance-campaigns")
+_route("compliance", "campaign-close", "compliance-campaigns")
+_route("compliance", "assessment-remove", "compliance-campaigns")
 _route("compliance", "assessment-list", "compliance-assessments")
 _route(
     "compliance",

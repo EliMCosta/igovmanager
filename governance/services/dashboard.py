@@ -30,7 +30,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from compliance.models import (
-    AssessmentState,
+    CLOSED_ASSESSMENT_STATES,
     CampaignStatus,
     ComplianceFinding,
     ComplianceProgram,
@@ -811,7 +811,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         )
         assessment_candidates = _bounded_records(
             all_scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
-            .exclude(state=AssessmentState.APPROVED)
+            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .select_related("campaign__program__unit", "program_control__control"),
             Q(due_date__lte=horizon),
             ordering=("due_date", "program_control__control__code"),

@@ -9,6 +9,18 @@
     <p>{{ campaign.starts_on|date:"SHORT_DATE_FORMAT" }} {% translate "to" %} {{ campaign.due_date|date:"SHORT_DATE_FORMAT" }} · {{ campaign.get_status_display }}</p>
   </div>
   {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export Results" %}" aria-label="{% translate "Export Results" %}">{% include "_action_icon.html" with name="download" label=_("Export Results") %}</a>{% endmodule_link %}{% endif %}
+  {% if can_manage and campaign.status == 'ACTIVE' and open_count and progress.approved %}
+    <details class="sensitive-action">
+      <summary class="ui-button ui-button-secondary">{% translate "Close with open items" %}</summary>
+      {% module_link "compliance:campaign-close" hide %}<form class="panel mt-2" method="post" action="{% scope_link %}{% url 'compliance:campaign-close' campaign.pk %}{% endscope_link %}">
+        {% csrf_token %}
+        <p class="text-sm text-muted">{% blocktranslate count count=open_count %}{{ count }} open assessment will be removed from the campaign with this reason.{% plural %}{{ count }} open assessments will be removed from the campaign with this reason.{% endblocktranslate %}</p>
+        <label class="ui-label" for="campaign-close-reason">{% translate "Rationale *" %}</label>
+        <textarea class="ui-input" id="campaign-close-reason" name="reason" rows="3" required></textarea>
+        <button class="ui-button ui-button-primary ui-button-small mt-4">{% translate "Close campaign" %}</button>
+      </form>{% endmodule_link %}
+    </details>
+  {% endif %}
   {% if can_manage and campaign.status == 'ACTIVE' %}
     <details class="sensitive-action">
       <summary class="ui-button ui-button-destructive">{% translate "Cancel campaign" %}</summary>
@@ -28,10 +40,12 @@
   <div class="ui-alert ui-alert-secondary"><strong>{% translate "Campaign cancelled." %}</strong> {{ campaign.cancellation_reason }}{% if campaign.cancelled_by %}<br><small>{% translate "For" %} {{ campaign.cancelled_by.get_full_name|default:campaign.cancelled_by.username }}{% translate "," %} {{ campaign.cancelled_at|date:"SHORT_DATETIME_FORMAT" }}.</small>{% endif %}</div>
 {% endif %}
 
+{% if campaign.closure_note %}<div class="ui-alert ui-alert-secondary"><strong>{% translate "Closed with open items." %}</strong> {{ campaign.closure_note }}</div>{% endif %}
+{% if progress.total %}<section class="panel mb-4" aria-labelledby="campaign-progress-title"><h2 class="text-base" id="campaign-progress-title">{% translate "Progress" %}</h2><div class="ui-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress.percent }}" aria-label="{% translate "Approved assessments" %}"><div class="ui-progress-bar" style="width: {{ progress.percent }}%"></div></div><p class="text-sm mt-2">{% blocktranslate with approved=progress.approved total=progress.total %}{{ approved }} of {{ total }} assessments approved{% endblocktranslate %}{% for label, count in progress.states %} · {{ label }}: {{ count }}{% endfor %}</p></section>{% endif %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table">
-    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "First-line executor" %}</th><th>{% translate "Second-line reviewer" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th></tr></thead>
-    <tbody>{% for item in assessments %}<tr><td data-label="{% translate "Control" %}">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="{% translate "Executor" %}">{{ item.executor }}</td><td data-label="{% translate "Reviewer" %}">{{ item.reviewer|default:_("Not allocated") }}</td><td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td><td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No reviews in this campaign." %}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>{% translate "Control" %}</th><th>{% translate "First-line executor" %}</th><th>{% translate "Second-line reviewer" %}</th><th>{% translate "Result" %}</th><th>{% translate "Status" %}</th>{% if can_manage and campaign.status == 'ACTIVE' %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}</tr></thead>
+    <tbody>{% for item in assessments %}<tr><td data-label="{% translate "Control" %}">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code }} — {{ item.program_control.control.title }}</a>{% endmodule_link %}</td><td data-label="{% translate "Executor" %}">{{ item.executor }}</td><td data-label="{% translate "Reviewer" %}">{{ item.reviewer|default:_("Not allocated") }}</td><td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td><td data-label="{% translate "Status" %}">{{ item.get_state_display }}{% if item.removal_reason %}<small class="block text-muted">{{ item.removal_reason }}</small>{% endif %}</td>{% if can_manage and campaign.status == 'ACTIVE' %}<td>{% if item.state != 'APROVADA' and item.state != 'REMOVIDA' %}{% module_link "compliance:assessment-remove" hide %}<details><summary class="ui-button ui-button-small ui-button-secondary">{% translate "Remove" %}</summary><form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button class="ui-button ui-button-small ui-button-destructive mt-2">{% translate "Remove from campaign" %}</button></form></details>{% endmodule_link %}{% endif %}</td>{% endif %}</tr>{% empty %}<tr><td colspan="6">{% translate "No reviews in this campaign." %}</td></tr>{% endfor %}</tbody>
   </table>
 </div>
 {% endblock %}

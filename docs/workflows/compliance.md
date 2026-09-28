@@ -59,7 +59,7 @@ flowchart TB
 
 ## 9. Control campaigns and assessments
 
-Program managers select controls, the first line executes, and the second line returns or approves. Campaigns complete when all assessments are APPROVED.
+Program managers select controls, the first line executes, and the second line returns or approves. Campaigns complete when every assessment is approved or removed. A manager can remove an open assessment with a reason, or close a campaign that already has approvals "with open items", which removes the remaining ones with the closing reason. Approving an exception removes the control's open assessments from running campaigns. Removed assessments stay in the campaign for history, and the campaign page shows progress by state.
 
 A designated reviewer is optional; otherwise any scoped second-line reviewer other than the executor can decide. CONFORME/PARCIAL require evidence; NÃO CONFORME can submit without evidence, while N/A requires justification. CONFORME requires all existing tests to pass at submission and approval.
 
