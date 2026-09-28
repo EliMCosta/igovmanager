@@ -5,10 +5,10 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from compliance.models import ControlTest, ControlTestRevision
+from compliance.models import BaselineState, ControlTest, ControlTestRevision
 from compliance.permissions import (
     can_export_program,
     can_manage_program,
@@ -166,10 +166,17 @@ def baseline_procedures(request, pk):
     """Prepare procedures for a whole baseline: generate SCF drafts, submit and approve in bulk."""
     from compliance.models import BaselineRevision
     from core.bulk import report_bulk, run_bulk, selected_ids
+    from core.models import CapabilityCode
+    from governance.services.review_support import reviewer_queryset
 
     baseline = get_object_or_404(BaselineRevision.objects.select_related("program"), pk=pk)
     program = baseline.program
     ensure_program_access(request.user, program)
+    reviewers = reviewer_queryset(
+        roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
+        unit_id=program.unit_id,
+        exclude_user_ids=[request.user.pk],
+    )
     revisions = ControlTestRevision.objects.filter(test__program_control__baseline=baseline).select_related(
         "test__program_control__control", "author", "reviewer"
     )
@@ -180,15 +187,25 @@ def baseline_procedures(request, pk):
                 created = procedures.generate_draft_procedures(baseline, request.user)
             except ValidationError as exc:
                 messages.error(request, " ".join(exc.messages))
+            except PermissionDenied:
+                messages.error(request, gettext("You are not allowed to create procedures in this program."))
             else:
                 messages.success(
                     request,
-                    gettext("{value0} draft procedures created from SCF.").format(value0=len(created)),
+                    ngettext(
+                        "%(count)s draft procedure created from SCF.",
+                        "%(count)s draft procedures created from SCF.",
+                        len(created),
+                    )
+                    % {"count": len(created)},
                 )
         elif action in {"submit", "approve"}:
             chosen = list(revisions.filter(pk__in=selected_ids(request)))
             if action == "submit":
-                reviewer = get_user_model().objects.filter(pk=request.POST.get("reviewer") or None).first()
+                reviewer_id = request.POST.get("reviewer", "")
+                reviewer = (
+                    next((u for u in reviewers if str(u.pk) == reviewer_id), None) if reviewer_id else None
+                )
                 outcome = run_bulk(
                     chosen, lambda revision: procedures.submit_revision(revision, request.user, reviewer)
                 )
@@ -202,27 +219,26 @@ def baseline_procedures(request, pk):
         else:
             raise PermissionDenied
         return redirect("compliance:baseline-procedures", pk=baseline.pk)
-    reviewers = [
-        u
-        for u in get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
-        if can_review_program(u, program)
-    ]
-    can_manage = can_manage_program(request.user, program)
-    untested = baseline.controls.filter(tests__isnull=True)
-    if program.unit_id:
-        untested = untested.filter(execution_mode="LOCAL")
+    can_manage = (
+        can_manage_program(request.user, program, action="create")
+        and baseline.state != BaselineState.SUPERSEDED
+    )
+    untested = procedures.controls_without_active_test(baseline)
+    drafts = list(
+        revisions.filter(state__in=["DRAFT", "RETURNED"], author=request.user).order_by(
+            "test__program_control__control__code"
+        )
+    )
     return render(
         request,
         "compliance/baseline_procedures.html",
         {
             "baseline": baseline,
-            "drafts": revisions.filter(state__in=["DRAFT", "RETURNED"], author=request.user).order_by(
-                "test__program_control__control__code"
-            ),
+            "drafts": drafts,
             "reviews": revisions.filter(state="REVIEW", reviewer=request.user).order_by(
                 "test__program_control__control__code"
             ),
-            "reviewers": reviewers,
+            "reviewers": list(reviewers) if drafts else [],
             "can_manage": can_manage,
             "untested_count": untested.count() if can_manage else 0,
         },

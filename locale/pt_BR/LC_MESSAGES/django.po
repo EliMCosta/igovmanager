@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:22-0300\n"
+"POT-Creation-Date: 2026-09-28 10:28-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -1791,9 +1791,14 @@ msgid "RTA requested. The file will be available in Exports and reports."
 msgstr ""
 "RTA solicitado. O arquivo estará disponível em Exportações e relatórios."
 
-#, python-brace-format
-msgid "{value0} draft procedures created from SCF."
-msgstr "{value0} rascunhos de procedimento criados a partir do SCF."
+msgid "You are not allowed to create procedures in this program."
+msgstr "Você não tem permissão para criar procedimentos neste programa."
+
+#, python-format
+msgid "%(count)s draft procedure created from SCF."
+msgid_plural "%(count)s draft procedures created from SCF."
+msgstr[0] "%(count)s rascunho de procedimento criado a partir do SCF."
+msgstr[1] "%(count)s rascunhos de procedimento criados a partir do SCF."
 
 msgid "Select at least one control for the campaign."
 msgstr "Selecione ao menos um controle para a campanha."
@@ -2477,6 +2482,9 @@ msgstr "Teste de {value0}"
 #, python-brace-format
 msgid "The control operates as described: {value0}"
 msgstr "O controle opera conforme descrito: {value0}"
+
+msgid "A replaced baseline no longer receives procedures."
+msgstr "Uma linha de base substituída não recebe mais procedimentos."
 
 msgid "Only draft baselines accept requirements."
 msgstr "Somente linhas de base em rascunho aceitam requisitos."
@@ -5761,8 +5769,8 @@ msgstr "Acompanhar relatório"
 msgid "Communication document"
 msgstr "Documento de comunicação"
 
-msgid "Procedures"
-msgstr "Processo contratação"
+msgid "Test procedures"
+msgstr "Procedimentos de teste"
 
 msgid "Review of the procedure"
 msgstr "Revisões do procedimento"
@@ -10641,7 +10649,11 @@ msgid ""
 "UTF-8, separated by ; or ,. Columns: code, unit (unit code), category, "
 "title, description, justification, expected_outcome. Needs are created as "
 "your drafts; any invalid line rejects the whole file."
-msgstr "UTF-8, separado por ; ou ,. Colunas: code, unit (sigla da unidade), category, title, description, justification, expected_outcome. As necessidades são criadas como seus rascunhos; qualquer linha inválida rejeita o arquivo inteiro."
+msgstr ""
+"UTF-8, separado por ; ou ,. Colunas: code, unit (sigla da unidade), "
+"category, title, description, justification, expected_outcome. As "
+"necessidades são criadas como seus rascunhos; qualquer linha inválida "
+"rejeita o arquivo inteiro."
 
 #, python-brace-format
 msgid "{value0} needs imported as drafts."
@@ -16050,6 +16062,9 @@ msgstr "Gestores"
 msgid "Reviewers"
 msgstr "Revisores"
 
+msgid "Procedures"
+msgstr "Processo contratação"
+
 msgid "Outstanding items"
 msgstr "Pendências"
 
@@ -18069,7 +18084,9 @@ msgstr "O cabeçalho do CSV deve conter as colunas: {value0}."
 
 #, python-brace-format
 msgid "Line {value0}: unit {value1} is not one you can contribute for."
-msgstr "Linha {value0}: a unidade {value1} não é uma para a qual você pode contribuir."
+msgstr ""
+"Linha {value0}: a unidade {value1} não é uma para a qual você pode "
+"contribuir."
 
 #, python-brace-format
 msgid "Line {value0}: unknown category {value1}."
@@ -20433,9 +20450,6 @@ msgstr "· SCF"
 
 msgid "controls"
 msgstr "controles"
-
-msgid "Test procedures"
-msgstr "Procedimentos de teste"
 
 msgid ""
 "Activation makes this revision unchangeable. Can you confirm the activation "

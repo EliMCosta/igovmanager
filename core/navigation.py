@@ -2450,7 +2450,7 @@ _route(
     "compliance",
     "baseline-procedures",
     "compliance-programs",
-    current_label=gettext_lazy("Procedures"),
+    current_label=gettext_lazy("Test procedures"),
     context_parents=(
         BreadcrumbSpec(
             gettext_lazy("Program"),

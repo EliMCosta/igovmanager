@@ -42,7 +42,7 @@ def test_drafts_start_from_scf_and_are_approved_in_bulk(client, catalog_factory,
     url = reverse("compliance:baseline-procedures", args=[baseline.pk])
     page = client.get(url)
     assert page.status_code == 200
-    revision = page.context["drafts"].get()
+    [revision] = page.context["drafts"]
     client.post(url, {"action": "submit", "ids": [revision.pk], "reviewer": reviewer.pk})
     revision.refresh_from_db()
     assert revision.state == "REVIEW"
@@ -76,3 +76,23 @@ def test_new_test_form_is_prefilled_from_scf(client, catalog_factory, user_facto
     response = client.get(reverse("compliance:control-test-create", args=[item.pk]))
     assert response.status_code == 200
     assert item.control.code in response.context["form"].initial["name"]
+
+
+def test_bulk_page_rejects_bad_input_and_replaced_baselines(client, catalog_factory, user_factory, unit):
+    from compliance.models import BaselineRevision
+
+    manager, program, baseline, item = _baseline(catalog_factory, user_factory, unit)
+    [test] = generate_draft_procedures(baseline, manager)
+    client.force_login(manager)
+    url = reverse("compliance:baseline-procedures", args=[baseline.pk])
+    revision = test.revisions.get()
+    response = client.post(url, {"action": "submit", "ids": [revision.pk], "reviewer": "abc"})
+    assert response.status_code == 302
+    revision.refresh_from_db()
+    assert revision.state == "DRAFT"
+
+    ControlTest.objects.filter(pk=test.pk).update(active=False)
+    BaselineRevision.objects.filter(pk=baseline.pk).update(state="SUPERSEDED")
+    with pytest.raises(ValidationError):
+        generate_draft_procedures(baseline, manager)
+    assert client.get(url).context["untested_count"] == 0
