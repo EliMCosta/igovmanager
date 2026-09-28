@@ -67,9 +67,7 @@ def test_import_rejects_a_new_contract_for_a_blocked_supplier(unit, user_factory
         sanction="UNFIT",
         sanction_reason="Fraud",
     )
-    content = (
-        "number;year;supplier_name;tax_id;tax_country;object;unit\n7;2026;Blocked Co;11222333000181;BR;Obj;TIC\n"
-    ).encode()
+    content = b"number;year;supplier_name;tax_id;tax_country;object;unit\n7;2026;Blocked Co;11222333000181;BR;Obj;TIC\n"
     batch = stage_csv(content, "blocked.csv", user_factory(role=Role.ADMIN))
     row = batch.rows.get()
     assert row.status == "INVALID"
