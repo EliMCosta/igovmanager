@@ -196,6 +196,38 @@ def notification_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+def notification_settings(request: HttpRequest) -> HttpResponse:
+    """How each kind of notification reaches the user's inbox: each one, a daily digest, or not at all."""
+    from core.models import EmailDelivery, NotificationCategory, NotificationPreference
+
+    stored = dict(
+        NotificationPreference.objects.filter(user=request.user).values_list("category", "delivery")
+    )
+    if request.method == "POST":
+        for category in NotificationCategory.values:
+            delivery = request.POST.get(category, EmailDelivery.IMMEDIATE)
+            if delivery not in EmailDelivery.values:
+                delivery = EmailDelivery.IMMEDIATE
+            if stored.get(category, EmailDelivery.IMMEDIATE) != delivery:
+                NotificationPreference.objects.update_or_create(
+                    user=request.user, category=category, defaults={"delivery": delivery}
+                )
+        messages.success(request, gettext("Notification settings saved."))
+        return redirect("management:notification-settings")
+    return render(
+        request,
+        "management/notification_settings.html",
+        {
+            "rows": [
+                (value, label, stored.get(value, EmailDelivery.IMMEDIATE))
+                for value, label in NotificationCategory.choices
+            ],
+            "deliveries": EmailDelivery.choices,
+        },
+    )
+
+
+@login_required
 @require_POST
 def notification_read_all(request: HttpRequest) -> HttpResponse:
     now = timezone.now()

@@ -1,0 +1,17 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Notification settings" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main"><h1 id="notification-settings-heading">{% translate "Notification settings" %}</h1><p class="page-header-description">{% translate "Every notification stays in the platform. Choose how each kind also reaches your e-mail." %}</p></div>
+  <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% translate "Back to notifications" %}</a></div>
+</header>
+<form method="post" class="panel">{% csrf_token %}
+  <table class="ui-table" aria-labelledby="notification-settings-heading">
+    <thead><tr><th scope="col">{% translate "Notifications about" %}</th><th scope="col">{% translate "E-mail" %}</th></tr></thead>
+    <tbody>{% for value, label, current in rows %}<tr><th scope="row"><label for="delivery-{{ value }}">{{ label }}</label></th><td><select class="ui-select" id="delivery-{{ value }}" name="{{ value }}">{% for option, option_label in deliveries %}<option value="{{ option }}"{% if option == current %} selected{% endif %}>{{ option_label }}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody>
+  </table>
+  <button class="ui-button ui-button-primary mt-4">{% translate "Save" %}</button>
+</form>
+{% endblock %}
+{% block local_navigation %}{% endblock %}

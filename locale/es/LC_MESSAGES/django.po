@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 14:08-0300\n"
+"POT-Creation-Date: 2026-09-28 14:22-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -5074,8 +5074,44 @@ msgstr "Información"
 msgid "Warning"
 msgstr "Advertencia"
 
+msgid "Waiting for the daily digest"
+msgstr "En espera del resumen diario"
+
 msgid "Ignored"
 msgstr "Ignorado"
+
+msgid "Tasks, projects and releases"
+msgstr "Tareas, proyectos e implantaciones"
+
+msgid "ICT planning"
+msgstr "Planificación de TIC"
+
+msgid "Compliance and audits"
+msgstr "Cumplimiento y auditorías"
+
+msgid "Risks, decisions and other governance"
+msgstr "Riesgos, decisiones y otros temas de gobernanza"
+
+msgid "System and integrations"
+msgstr "Sistema e integraciones"
+
+msgid "E-mail each notification"
+msgstr "Un correo por notificación"
+
+msgid "One daily digest"
+msgstr "Un resumen diario"
+
+msgid "No e-mail (in-app only)"
+msgstr "Sin correo (solo en la plataforma)"
+
+msgid "E-mail delivery"
+msgstr "Envío por correo"
+
+msgid "Notification preference"
+msgstr "Preferencia de notificación"
+
+msgid "Notification preferences"
+msgstr "Preferencias de notificación"
 
 msgid "Recipient"
 msgstr "Recipiente"
@@ -5347,6 +5383,9 @@ msgstr "Proyecto"
 
 msgid "Project settings"
 msgstr "Configuración del proyecto"
+
+msgid "Notification settings"
+msgstr "Configuración de notificaciones"
 
 msgid "Cycle"
 msgstr "Ciclo"
@@ -9923,6 +9962,13 @@ msgstr "Recibió este mensaje debido a su función en %(organization_name)s."
 msgid "The e-mail server did not confirm sending the message."
 msgstr "El servidor de correo electrónico no confirmó el envío del mensaje."
 
+#, python-format
+msgid "[%(organization_name)s] %(count)s notifications today"
+msgstr "[%(organization_name)s] %(count)s notificaciones hoy"
+
+msgid "You receive this digest because of your notification settings."
+msgstr "Recibe este resumen por su configuración de notificaciones."
+
 msgid "active services"
 msgstr "servicios activos"
 
@@ -10556,6 +10602,9 @@ msgstr "sin leer"
 
 msgid "read"
 msgstr "leídas"
+
+msgid "Notification settings saved."
+msgstr "Configuración de notificaciones guardada."
 
 msgid "Select a valid strategy cycle."
 msgstr "Seleccione un ciclo estratégico válido."
@@ -28354,11 +28403,28 @@ msgstr "Volver a Ajustes"
 msgid "Renewal alerts and events that require your attention."
 msgstr "Alertas y eventos de renovación que requieren tu atención."
 
+msgid "E-mail settings"
+msgstr "Configuración de correo"
+
 msgid "Mark all my notifications as read"
 msgstr "Marcar todas mis notificaciones como leídas"
 
 msgid "No linked record."
 msgstr "No hay ningún registro vinculado."
+
+msgid ""
+"Every notification stays in the platform. Choose how each kind also reaches "
+"your e-mail."
+msgstr "Toda notificación permanece en la plataforma. Elija cómo cada tipo llega también a su correo."
+
+msgid "Back to notifications"
+msgstr "Volver a las notificaciones"
+
+msgid "Notifications about"
+msgstr "Notificaciones sobre"
+
+msgid "E-mail"
+msgstr "Correo"
 
 msgid "Strategic ICT Objective (strategic IT objective) ·"
 msgstr "Objetivo estratégico de TIC (objetivo estratégico de TI) ·"
@@ -29044,8 +29110,12 @@ msgid ""
 msgid_plural ""
 "%(count)s accepted needs have restricted visibility and must be scored by "
 "someone who can see them."
-msgstr[0] "%(count)s necesidad aceptada tiene visibilidad restringida y debe puntuarla alguien que pueda verla."
-msgstr[1] "%(count)s necesidades aceptadas tienen visibilidad restringida y debe puntuarlas alguien que pueda verlas."
+msgstr[0] ""
+"%(count)s necesidad aceptada tiene visibilidad restringida y debe puntuarla "
+"alguien que pueda verla."
+msgstr[1] ""
+"%(count)s necesidades aceptadas tienen visibilidad restringida y debe "
+"puntuarlas alguien que pueda verlas."
 
 #, python-format
 msgid "%(count)s need still lacks scores."
