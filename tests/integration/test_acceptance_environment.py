@@ -545,7 +545,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
         assert seeded_project.costs.get().delivery.structure_type == "PACKAGE"
         assert seeded_project.project_risks.get().response
         assert seeded_project.change_requests.get().state == "PENDING"
-        assert seeded_project.schedule_baselines.get().snapshot
+        assert seeded_project.schedule_baselines.get(title="Reference acceptance schedule").snapshot
         assert TaskDependency.objects.filter(predecessor__project=seeded_project).count() >= 3
         for view, extra_args in (
             ("project-workspace", ["work"]),
