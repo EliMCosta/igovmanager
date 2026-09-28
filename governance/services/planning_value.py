@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 from governance import models as m
 from governance.performance import MET, evaluate
 from governance.services import planning
@@ -827,6 +827,25 @@ def _conclude_procurement(actor, procurement):
         record_transition(procurement, actor, "PROCUREMENT_CONTRACTED")
 
 
+def award_unit_ids(procurement) -> set[str]:
+    """Units whose contracts may receive the procurement's lots: the need units and those below them."""
+    from core.permissions import unit_tree
+
+    units = {procurement.demand.unit_id, *procurement.participating_demands.values_list("unit_id", flat=True)}
+    return unit_tree().descendant_ids(unit for unit in units if unit)
+
+
+def award_contracts(actor, lot):
+    """Open contracts the actor may update in the lot's award units: the award form's choices."""
+    return scope_queryset(
+        m.Contract.objects.filter(active=True, unit_id__in=award_unit_ids(lot.procurement)).exclude(
+            status="CLOSED"
+        ),
+        actor,
+        roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
+    )
+
+
 @transaction.atomic
 def award_lot(actor, lot, contract, reason, awarded_on=None):
     from governance.acquisition_models import AcquisitionItem
@@ -840,6 +859,8 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
     contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
     if not contract.active or contract.status == "CLOSED":
         raise ValidationError(_("Select an active contract."))
+    if str(contract.unit_id) not in award_unit_ids(procurement):
+        raise ValidationError(_("Select a contract of the procurement's need units or the units below them."))
     planning_assurance.require_procurement(procurement)
     lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
     lot.save()

@@ -64,7 +64,7 @@
   },
   "contract-administration": {
     "governance/services/contracts.py": "5ca4010684ded1b20e460608405e460de2e98f6e68f2a9193ffc10a881fbb866",
-    "governance/management_views/contracts.py": "c2283d93faf44097ebadbb96352d92c549692e19651ba77a031bb500258b76ee"
+    "governance/management_views/contracts.py": "3f33db28654af45b4ecb53b71f49c3a83b927b33af397ca34e9b4fa9d5de70eb"
   },
   "contract-review": {
     "governance/services/oversight.py#submit_contract_review": "0c5a390776cb47a6a1d51698367619e829a991b348a597d61d96d9e2f15fd997",

@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.models import CapabilityCode
-from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
+from core.permissions import has_action_capability
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.management_views.common import _limit_form_units
@@ -451,17 +451,8 @@ def lot_command(request, pk, operation):
     initial = {}
     if operation == "award":
         title = _("Award the lot")
-        procurement = lot.procurement
-        units = {
-            procurement.demand.unit_id,
-            *procurement.participating_demands.values_list("unit_id", flat=True),
-        }
-        # Awarding updates the contract, so offer only contracts the user may update, in the demand units.
-        contracts = scope_queryset(
-            m.Contract.objects.filter(active=True, unit_id__in=units).exclude(status="CLOSED"),
-            request.user,
-            roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
-        )
+        # Awarding updates the contract: only contracts the user may update, in the award units.
+        contracts = services.award_contracts(request.user, lot)
         fields = {
             "contract": forms.ModelChoiceField(label=_("Contract"), queryset=contracts),
             "awarded_on": forms.DateField(

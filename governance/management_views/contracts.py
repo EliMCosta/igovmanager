@@ -208,6 +208,14 @@ def _lot_for_contract(request: HttpRequest):
         return None
 
 
+def _can_award_with(user, lot, contract) -> bool:
+    try:
+        planning_value.require(user, lot)
+    except PermissionDenied:
+        return False
+    return planning_value.award_contracts(user, lot).filter(pk=contract.pk).exists()
+
+
 @capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="create")
 def contract_create(request: HttpRequest) -> HttpResponse:
     lot = _lot_for_contract(request)
@@ -218,7 +226,9 @@ def contract_create(request: HttpRequest) -> HttpResponse:
             "unit": procurement.demand.unit_id,
             "year": timezone.localdate().year,
             "object": f"{procurement.title} — {lot.title}",
-            "procurement_process": procurement.pca_reference,
+            "procurement_process": procurement.pca_reference[
+                : Contract._meta.get_field("procurement_process").max_length
+            ],
             "document_url": procurement.external_url,
         }
     form = ContractForm(request.POST or None, initial=initial)
@@ -231,10 +241,15 @@ def contract_create(request: HttpRequest) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         contract = form.save()
         messages.success(request, gettext("Contract created."))
-        if lot:
+        if lot and _can_award_with(request.user, lot, contract):
             # Back to the award, with the new contract selected.
             return redirect(
                 f"{reverse('management:planning-lot-command', args=[lot.pk, 'award'])}?contract={contract.pk}"
+            )
+        if lot:
+            messages.info(
+                request,
+                gettext("The lot award doesn't offer this contract: check its unit and your permissions."),
             )
         return redirect("management:contract-detail", pk=contract.pk)
     return render(
