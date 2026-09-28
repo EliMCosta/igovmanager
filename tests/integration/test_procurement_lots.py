@@ -321,3 +321,45 @@ def test_lots_without_award_keep_supplier_selection(allocated, client):
     assert page.context["lots_unawarded"]
     with pytest.raises(ValidationError, match="history"):
         value.close_lot(manager, first, "CANCELLED", "Again")
+
+
+def test_contract_created_from_a_lot_returns_to_the_award_preselected(allocated, unit, other_unit, client):
+    manager, record, first, *_ = allocated
+    role = AccessRole.objects.create(code="LOT_CONTRACTS_2", name="Lot contracts")
+    role.capabilities.set(Capability.objects.all())
+    RoleAssignment.objects.create(user=manager, role=role)
+    value.save_record(manager, record, {"state": "SELECTION"})
+    elsewhere = contract(other_unit, "elsewhere")
+    client.force_login(manager)
+    command = reverse("management:planning-lot-command", args=[first.pk, "award"])
+
+    page = client.get(command)
+    choices = {str(pk) for pk, _label in page.context["form"].fields["contract"].choices if pk}
+    assert str(elsewhere.pk) not in choices
+    create_url = f"{reverse('management:contract-create')}?lot={first.pk}"
+    assert create_url in page.content.decode()
+
+    form = client.get(create_url).context["form"]
+    assert form.initial["unit"] == record.demand.unit_id
+    assert first.title in form.initial["object"]
+    assert client.get(f"{reverse('management:contract-create')}?lot=not-a-uuid").status_code == 200
+
+    supplier = m.Supplier.objects.create(legal_name="Winner", tax_id="11444777000161", tax_country="BR")
+    response = client.post(
+        create_url,
+        {
+            "number": "77",
+            "year": "2026",
+            "supplier": supplier.pk,
+            "object": form.initial["object"],
+            "unit": record.demand.unit_id,
+            "status": "NORMAL",
+            "phase": form.initial.get("phase") or "PLANNING",
+        },
+    )
+    created = m.Contract.objects.get(number="77")
+    assert response.status_code == 302
+    assert response["Location"].startswith(f"{command}?contract={created.pk}")
+    award = client.get(f"{command}?contract={created.pk}")
+    assert str(award.context["form"].initial["contract"]) == str(created.pk)
+    assert client.get(f"{command}?contract=bogus").status_code == 200

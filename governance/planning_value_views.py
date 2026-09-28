@@ -447,29 +447,46 @@ def command(request, pk, operation):
 def lot_command(request, pk, operation):
     lot = get_object_or_404(services.visible(request.user, m.ProcurementLot), pk=pk)
     services.require(request.user, lot)
+    heading_links = []
+    initial = {}
     if operation == "award":
         title = _("Award the lot")
+        procurement = lot.procurement
+        units = {
+            procurement.demand.unit_id,
+            *procurement.participating_demands.values_list("unit_id", flat=True),
+        }
+        # Awarding updates the contract, so offer only contracts the user may update, in the demand units.
+        contracts = scope_queryset(
+            m.Contract.objects.filter(active=True, unit_id__in=units).exclude(status="CLOSED"),
+            request.user,
+            roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
+        )
         fields = {
-            "contract": forms.ModelChoiceField(
-                label=_("Contract"),
-                # Awarding updates the contract, so offer only contracts the user may update.
-                queryset=scope_queryset(
-                    m.Contract.objects.filter(active=True).exclude(status="CLOSED"),
-                    request.user,
-                    roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
-                ),
-            ),
+            "contract": forms.ModelChoiceField(label=_("Contract"), queryset=contracts),
             "awarded_on": forms.DateField(
                 label=_("Award date"), required=False, widget=forms.DateInput(attrs={"type": "date"})
             ),
         }
+        try:
+            if contracts.filter(pk=request.GET.get("contract") or None).exists():
+                initial["contract"] = request.GET["contract"]
+        except ValidationError:
+            pass
+        if has_action_capability(request.user, CapabilityCode.CONTRACTS_MANAGE, "create"):
+            heading_links.append(
+                {
+                    "url": f"{reverse('management:contract-create')}?lot={lot.pk}",
+                    "label": _("Create the contract from this lot"),
+                }
+            )
     elif operation == "close":
         title = _("Conclude the lot without an award")
         fields = {"state": forms.ChoiceField(label=_("Outcome"), choices=m.ProcurementLot.State.choices[2:])}
     else:
         raise Http404
     fields["reason"] = forms.CharField(label=_("Rationale"), widget=forms.Textarea)
-    form = type("LotCommandForm", (CommandForm,), fields)(request.POST or None)
+    form = type("LotCommandForm", (CommandForm,), fields)(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             if operation == "award":
@@ -482,7 +499,9 @@ def lot_command(request, pk, operation):
             messages.success(request, _("Decision recorded."))
             return redirect(url("procurements", lot.procurement_id))
     return render(
-        request, "management/form.html", {"title": title, "form": form, "cancel_url": url("lots", lot.pk)}
+        request,
+        "management/form.html",
+        {"title": title, "form": form, "cancel_url": url("lots", lot.pk), "heading_links": heading_links},
     )
 
 

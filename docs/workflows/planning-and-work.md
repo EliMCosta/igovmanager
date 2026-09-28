@@ -29,7 +29,7 @@ The Resources tab shows:
 
 The renewal schedule joins the snapshot but stays out of the content hash, because contract terms keep changing.
 
-Procurements stamp the date they enter preparation, supplier selection, contracting, or cancellation. These dates give the procurement cycle time.
+Procurements stamp the date they enter preparation, supplier selection, contracting, or cancellation. These dates give the procurement cycle time. Awarding a lot offers only open contracts of the procurement's need units that the user may update; when the contract does not exist yet, "Create the contract from this lot" prefills it (unit, object, procurement plan item, record link) and returns to the award with it selected.
 
 Monitoring periods also collect staff action updates, including people reached. These updates are optional and join the period report only when present. Each period shows:
 - budget execution, adding approved periods to the current report;

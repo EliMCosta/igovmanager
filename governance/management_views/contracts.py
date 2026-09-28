@@ -6,7 +6,7 @@ from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     Prefetch,
@@ -190,9 +190,38 @@ def contract_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _lot_for_contract(request: HttpRequest):
+    """The open procurement lot a new contract is being created for (``?lot=``), if visible."""
+    from governance import planning_value_models as value_models
+
+    lot_pk = request.GET.get("lot", "").strip()
+    if not lot_pk:
+        return None
+    try:
+        return (
+            planning_value.visible(request.user, value_models.ProcurementLot)
+            .select_related("procurement__demand")
+            .filter(state=value_models.ProcurementLot.State.OPEN)
+            .get(pk=lot_pk)
+        )
+    except (ObjectDoesNotExist, ValidationError, ValueError):
+        return None
+
+
 @capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="create")
 def contract_create(request: HttpRequest) -> HttpResponse:
-    form = ContractForm(request.POST or None)
+    lot = _lot_for_contract(request)
+    initial = {}
+    if lot:
+        procurement = lot.procurement
+        initial = {
+            "unit": procurement.demand.unit_id,
+            "year": timezone.localdate().year,
+            "object": f"{procurement.title} — {lot.title}",
+            "procurement_process": procurement.pca_reference,
+            "document_url": procurement.external_url,
+        }
+    form = ContractForm(request.POST or None, initial=initial)
     _limit_form_units(
         form,
         request.user,
@@ -202,6 +231,11 @@ def contract_create(request: HttpRequest) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         contract = form.save()
         messages.success(request, gettext("Contract created."))
+        if lot:
+            # Back to the award, with the new contract selected.
+            return redirect(
+                f"{reverse('management:planning-lot-command', args=[lot.pk, 'award'])}?contract={contract.pk}"
+            )
         return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
@@ -209,7 +243,18 @@ def contract_create(request: HttpRequest) -> HttpResponse:
         {
             "form": form,
             "title": gettext_lazy("New contract"),
-            "cancel_url": reverse("management:contract-list"),
+            "description": (
+                gettext("Prefilled from lot {value0} of {value1}.").format(
+                    value0=lot.number, value1=lot.procurement.title
+                )
+                if lot
+                else ""
+            ),
+            "cancel_url": (
+                reverse("management:planning-lot-command", args=[lot.pk, "award"])
+                if lot
+                else reverse("management:contract-list")
+            ),
         },
     )
 
