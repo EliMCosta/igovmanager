@@ -55,3 +55,12 @@ def test_user_list_sorts_by_name_both_ways(client, user_factory):
     assert [item.username for item in ascending.context["page"]] == ["sort-a", "sort-b"]
     assert [item.username for item in descending.context["page"]] == ["sort-b", "sort-a"]
     assert 'aria-sort="descending"' in descending.content.decode()
+
+
+def test_release_registration_header_sorts_only_on_the_releases_tab(client, user_factory):
+    client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
+    releases = _get(client, reverse("management:release-list"), "code")
+    documents = _get(client, reverse("management:release-workspace", args=["documents"]), "code")
+
+    assert 'aria-sort="ascending"' in releases.content.decode()
+    assert "aria-sort" not in documents.content.decode()
