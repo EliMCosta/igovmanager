@@ -1573,8 +1573,10 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
     elif focus == "latest-approved":
+        # Keyed by program and SCF control, so a new baseline revision doesn't hide earlier results.
         latest_approved = ControlAssessment.objects.filter(
-            program_control_id=OuterRef("program_control_id"),
+            program_control__baseline__program_id=OuterRef("program_control__baseline__program_id"),
+            program_control__control_id=OuterRef("program_control__control_id"),
             state=AssessmentState.APPROVED,
         ).order_by("-approved_at", "-pk")
         queryset = queryset.filter(

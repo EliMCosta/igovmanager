@@ -45,7 +45,7 @@
     "compliance/services/programs.py#create_next_baseline": "39014046f0c9b48e22cbb6b64aac81e9931e1c031e449163c6c7a362c1090b36"
   },
   "compliance-reports": {
-    "compliance/services/reports.py": "6845338b5ef5198783dccab622fe7247e15bfccaf16f2cc7fe9d59473a405a4c",
+    "compliance/services/reports.py": "5271be7d9d792ed738417fccd797d13af2c721370fb50d8a214773cdb71b459c",
     "governance/services/grc_reports.py": "48af8eddf51800bec55bb711e480f114c22c20db11415c95f8dbab4e780c1953"
   },
   "configuration-verification": {
@@ -216,7 +216,7 @@
   },
   "project-delivery": {
     "work/services.py#create_project": "cb7c400a1ca18ec77fd5402af309c2e58add3311e6e226fa292cf87c4bda23eb",
-    "work/services.py#transition_project": "27a29d653bf2f83c5472ce2605e9bfb64f9231206cf24831bbe8879ceb4d3707",
+    "work/services.py#transition_project": "7754621096dce412621460cf6a17fcd1c74bd67f398ca681451ec49f055bc3a7",
     "governance/services/pdca.py#require_project": "884b939fd0fdb4ea98d15a8bd003f5473d2c678c77673a43fb040221e4b796bd"
   },
   "project-objectives": {

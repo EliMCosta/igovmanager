@@ -15,7 +15,6 @@ from compliance.models import (
     ComplianceFinding,
     ComplianceReport,
     ControlAssessment,
-    ExecutionMode,
     ProgramControl,
     ReportFormat,
     ReportStatus,
@@ -48,45 +47,27 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             )
         ]
     elif baseline:
-        controls = list(baseline.controls.select_related("control").prefetch_related("exceptions").all())
-        latest_local = {}
-        for assessment in assessment_queryset.filter(program_control__baseline=baseline).order_by(
-            "program_control_id", "-approved_at"
-        ):
-            latest_local.setdefault(str(assessment.program_control_id), assessment)
-        central_control_ids = {
-            item.control_id
-            for item in controls
-            if item.execution_mode == ExecutionMode.CENTRAL and baseline.parent_revision_id
-        }
-        latest_central = {}
-        if central_control_ids:
-            central_queryset = (
-                ControlAssessment.objects.filter(
-                    program_control__baseline=baseline.parent_revision,
-                    program_control__control_id__in=central_control_ids,
-                    state=AssessmentState.APPROVED,
-                )
-                .select_related(
-                    "campaign",
-                    "program_control__control",
-                    "approved_by",
-                    "executor",
-                )
-                .prefetch_related("evidence")
-                .order_by("program_control__control_id", "-approved_at")
+        from compliance.services.dashboard import latest_approved_assessments
+
+        controls = list(
+            baseline.controls.select_related("control", "baseline__parent_revision").prefetch_related(
+                "exceptions"
             )
-            for assessment in central_queryset:
-                latest_central.setdefault(str(assessment.program_control.control_id), assessment)
+        )
+        latest = latest_approved_assessments(
+            [
+                item
+                for item in controls
+                if not any(exception.effective for exception in item.exceptions.all())
+            ],
+            ControlAssessment.objects.select_related(
+                "campaign", "program_control__control", "approved_by", "executor"
+            ).prefetch_related("evidence"),
+        )
         for item in controls:
-            if any(exception.effective for exception in item.exceptions.all()):
-                continue
-            inherited = item.execution_mode == ExecutionMode.CENTRAL and baseline.parent_revision_id
-            assessment = (
-                latest_central.get(str(item.control_id)) if inherited else latest_local.get(str(item.pk))
-            )
-            if assessment:
-                selected.append((assessment, item, bool(inherited)))
+            if item.pk in latest:
+                assessment, inherited, _revision = latest[item.pk]
+                selected.append((assessment, item, inherited))
     results = []
     evidence_manifest = []
     for assessment, effective_control, inherited in selected:

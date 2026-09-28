@@ -6,7 +6,7 @@
 
 Unit programs inherit the institutional baseline, define RASCI, and activate through authorized program management. Source changes are detected on read.
 
-Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment.
+Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment. Results approved under an earlier revision of the same program and SCF control keep counting in posture, reports and the latest-approved list, labelled with the revision they were assessed under, until the control is retested.
 
 Staleness is calculated on read without a timer. Auditors do not operate compliance. A program permits only one DRAFT revision.
 
