@@ -347,17 +347,26 @@ def create_project(
     return project
 
 
-_change_approved = ContextVar("project_change_approved", default=False)
+_change_approved = ContextVar("project_change_approved", default=None)
 
 
 @contextmanager
-def approved_change():
-    """Dates applied by an approved change request may move an active project's baseline."""
-    token = _change_approved.set(True)
+def approved_change(project):
+    """Applying a change request already authorized for this project may move its baseline dates."""
+    token = _change_approved.set(project.pk)
     try:
         yield
     finally:
         _change_approved.reset(token)
+
+
+def change_approved_for(project) -> bool:
+    return _change_approved.get() == project.pk
+
+
+def baseline_dates_locked(project) -> bool:
+    """An active or paused project's planned dates move only through an approved change request."""
+    return project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED} and not change_approved_for(project)
 
 
 @transaction.atomic
@@ -366,7 +375,8 @@ def update_project(*, actor, project: Project, **changes) -> Project:
 
     lock_catalog_links()
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if not can_manage_project(actor, project, action="update"):
+    # A decided change request was authorized by decide_change (portfolio approvers included).
+    if not change_approved_for(project) and not can_manage_project(actor, project, action="update"):
         raise PermissionDenied(gettext("You can't run this project."))
     require_open_project(project)
     if (
@@ -402,7 +412,7 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     }
     if "product_manager" in changes:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
-    if project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED} and not _change_approved.get():
+    if baseline_dates_locked(project):
         for field in ("planned_start", "planned_end"):
             if field in changes and changes[field] != getattr(project, field):
                 raise ValidationError(

@@ -35191,3 +35191,11 @@ msgstr "Remover o .0 final dos códigos"
 
 msgid "Release reassigned"
 msgstr "Lançamento reatribuído"
+
+#, python-brace-format
+msgid "{count} digests could not be sent; the job will retry."
+msgstr "{count} resumos não puderam ser enviados; o trabalho será repetido."
+
+#, python-brace-format
+msgid "{code} is active: request a change to move its planned dates."
+msgstr "{code} está ativo: solicite uma mudança para alterar as datas planejadas."

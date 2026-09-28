@@ -111,6 +111,7 @@ def review_mutation(
         schedule_snapshot,
         schedule_tasks,
     )
+    from .services import change_approved_for
 
     if _applying.get():
         return None
@@ -123,7 +124,8 @@ def review_mutation(
         if closed and item.pk != project.pk:
             # Closed projects only hold terminal tasks, which calculate_schedule keeps fixed.
             continue
-        require_manager(actor, item)
+        if not change_approved_for(item):
+            require_manager(actor, item)
         if closed and not remove:
             raise ValidationError(gettext("A connected project is closed."))
     tasks = schedule_tasks(projects)

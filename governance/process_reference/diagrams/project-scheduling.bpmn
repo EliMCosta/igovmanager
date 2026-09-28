@@ -28,7 +28,7 @@
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_simulate" name="Simulate schedule changes">
-      <bpmn:documentation>Preview schedule effects and inspect conflicts before applying changes.</bpmn:documentation>
+      <bpmn:documentation>Preview schedule effects and inspect conflicts before applying changes; the dates of an active or paused project move only through a change request.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

@@ -152,11 +152,15 @@ def send_notification_digests(payload: dict) -> dict:
     organization_name = organization_settings().organization_name or "GovTIC"
     notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
     sent = 0
+    failures = []
     for recipient, items in pending.items():
         ids = [item.pk for item in items]
         if not recipient.is_active or not recipient.email:
             Notification.objects.filter(pk__in=ids).update(
-                email_state=EmailState.SKIPPED, email_error=gettext("User without e-mail address.")
+                email_state=EmailState.SKIPPED,
+                email_error=gettext("Inactive user.")
+                if not recipient.is_active
+                else gettext("User without e-mail address."),
             )
             continue
         with organization_locale(language=user_language(recipient)):
@@ -174,12 +178,16 @@ def send_notification_digests(payload: dict) -> dict:
                 subject, "\n".join(lines) + f"\n\n{footer}\n{notifications_url}", None, [recipient.email]
             )
         except Exception as exc:
-            Notification.objects.filter(pk__in=ids).update(
-                email_state=EmailState.FAILED, email_error=str(exc)[:8000]
-            )
+            # Kept for the digest: the job retry (or tomorrow's run) sends them; sent digests are not repeated.
+            Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
+            failures.append(exc)
             continue
         Notification.objects.filter(pk__in=ids).update(email_state=EmailState.SENT, email_error="")
         sent += 1
+    if failures:
+        raise RuntimeError(
+            gettext("{count} digests could not be sent; the job will retry.").format(count=len(failures))
+        ) from failures[0]
     return {"digests": sent}
 
 

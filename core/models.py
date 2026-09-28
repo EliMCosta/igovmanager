@@ -1331,6 +1331,7 @@ NOTIFICATION_CATEGORY_PREFIXES = (
     ("scf", NotificationCategory.COMPLIANCE),
     ("baseline", NotificationCategory.COMPLIANCE),
     ("contract", NotificationCategory.CONTRACTS),
+    ("renewal", NotificationCategory.CONTRACTS),
     ("supplier", NotificationCategory.CONTRACTS),
     ("measurement", NotificationCategory.CONTRACTS),
     ("glpi", NotificationCategory.SYSTEM),

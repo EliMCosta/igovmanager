@@ -36,3 +36,46 @@ def test_categories_and_delivery_preferences(client, user_factory):
     assert send_notification_digests({}) == {"digests": 1}
     assert len(mail.outbox) == 1 and "Plan 2" in mail.outbox[0].body
     assert not Notification.objects.filter(email_state="DIGEST").exists()
+
+
+def test_contract_renewals_are_contract_notifications_and_backfill_matches():
+    import importlib
+
+    from core.models import NOTIFICATION_CATEGORY_PREFIXES, notification_category
+
+    assert notification_category("renewal:1:2026-01-01:90:2") == "CONTRACTS"
+    migration = importlib.import_module("core.migrations.0009_notification_preferences")
+    assert migration.CATEGORY_PREFIXES == tuple((p, str(c)) for p, c in NOTIFICATION_CATEGORY_PREFIXES)
+
+
+def test_failed_digest_stays_queued_and_the_job_retries(user_factory, monkeypatch):
+    from governance import jobs
+
+    user = user_factory(role=Role.VIEWER)
+    type(user).objects.filter(pk=user.pk).update(email="person@example.org")
+    NotificationPreference.objects.create(user=user, category="PLANNING", delivery="DIGEST")
+    item = notify(user, key="planning-test:9", title="Plan", message="m", link="/manage/")
+
+    def broken(*args, **kwargs):
+        raise OSError("SMTP down")
+
+    monkeypatch.setattr(jobs, "send_mail", broken)
+    with pytest.raises(RuntimeError):
+        send_notification_digests({})
+    item.refresh_from_db()
+    assert (item.email_state, item.email_error) == ("DIGEST", "SMTP down")
+    monkeypatch.undo()
+    assert send_notification_digests({}) == {"digests": 1}
+
+
+def test_drawer_lists_unread_before_newer_read_notifications(client, user_factory):
+    from django.utils import timezone
+
+    user = user_factory(role=Role.VIEWER)
+    unread = notify(user, key="work:old", title="Old unread", message="m", link="")
+    for index in range(10):
+        notify(user, key=f"work:new:{index}", title=f"Read {index}", message="m", link="")
+    Notification.objects.exclude(pk=unread.pk).update(read_at=timezone.now())
+    client.force_login(user)
+    response = client.get(reverse("management:notification-list") + "?_fragment=drawer")
+    assert "Old unread" in response.content.decode()

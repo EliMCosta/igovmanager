@@ -47,6 +47,8 @@ from .project_services import (
     ProjectConflict,
     apply_schedule,
     baseline_visible,
+    can_decide_change,
+    can_request_change,
     carry_objective,
     create_baseline,
     decide_change,
@@ -472,6 +474,8 @@ def resource_list(request, pk, kind):
             values.append((field.verbose_name, value))
             if name == "impact":
                 values.append((gettext("Exposure (probability × impact)"), obj.exposure))
+        if kind == "changes":
+            obj.can_decide = obj.state == "PENDING" and can_decide_change(request.user, obj)
         rows.append((obj, values))
     return render(
         request,
@@ -487,6 +491,8 @@ def resource_list(request, pk, kind):
             "can_add": (
                 checkin_results(project, request.user).exists()
                 if kind == "check-ins"
+                else can_request_change(request.user, project)
+                if kind == "changes"
                 else can_manage_project(request.user, project)
             )
             and not (kind == "charter" and records)
@@ -503,7 +509,10 @@ def resource_edit(request, pk, kind, record_pk=None):
     if kind not in RESOURCE_MODELS or (kind == "check-ins" and record_pk is not None):
         raise Http404
     project = project_for_request(request, pk)
-    if kind != "check-ins" and not can_manage_project(request.user, project):
+    if kind == "changes":
+        if record_pk is not None or not can_request_change(request.user, project):
+            raise PermissionDenied
+    elif kind != "check-ins" and not can_manage_project(request.user, project):
         raise PermissionDenied
     if kind in OKR_RESOURCES and not project.okr_enabled:
         raise PermissionDenied(gettext("Enable OKRs in project settings to edit these records."))

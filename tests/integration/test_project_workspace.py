@@ -1853,3 +1853,84 @@ def test_active_project_baseline_changes_only_through_a_decided_request(project_
     decide_change(actor=actor, change=change, approve=True, justification="Agreed")
     charter.refresh_from_db()
     assert charter.scope == "Wider"
+
+
+def _change_request(actor, project, **values):
+    return save_resource(
+        actor=actor,
+        project=project,
+        kind="changes",
+        values={
+            "title": "Move the finish",
+            "justification": "Demand",
+            "scope_impact": "None",
+            "schedule_impact": "Later",
+            "cost_impact": "None",
+            **values,
+        },
+    )
+
+
+def test_portfolio_approver_applies_a_date_change(project_setup, user_factory):
+    from core.models import AccessRole
+
+    actor, project = project_setup
+    role = AccessRole.objects.create(code="TEST_PROJECT_APPROVER", name="Project approver")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=["portfolio.projects.read", "portfolio.projects.approve", "management.tasks.read"]
+        )
+    )
+    approver = user_factory()
+    RoleAssignment.objects.create(user=approver, role=role, unit=project.unit)
+    # A team member who approves, but doesn't manage the project; the schedule preview needs task access.
+    ProjectMember.objects.create(project=project, user=approver, added_by=actor)
+    target = project.planned_end + timedelta(days=30)
+    change = _change_request(actor, project, planned_end=target)
+    decide_change(actor=approver, change=change, approve=True, justification="Agreed")
+    project.refresh_from_db()
+    assert project.planned_end == target
+
+
+def test_schedule_simulation_cannot_move_an_active_project_dates(project_setup):
+    actor, project = project_setup
+    task = task_for(actor, project, "Atividade")
+    with pytest.raises(ValidationError):
+        simulate_schedule(
+            actor=actor,
+            project=project,
+            changes={str(task.pk): {"start": task.start_date, "end": task.due_date}},
+            project_dates={
+                str(project.pk): {
+                    "start": project.planned_start,
+                    "end": project.planned_end + timedelta(days=9),
+                }
+            },
+        )
+
+
+def test_members_request_changes_and_only_deciders_see_decision_buttons(project_setup, client, user_factory):
+    actor, project = project_setup
+    member = user_factory()
+    ProjectMember.objects.create(project=project, user=member, added_by=actor)
+    client.force_login(member)
+    records = reverse("management:project-records", args=[project.pk, "changes"])
+    create = reverse("management:project-resource-create", args=[project.pk, "changes"])
+    assert create in client.get(records).content.decode()
+    response = client.post(
+        create,
+        {
+            "title": "Wider scope",
+            "justification": "Demand",
+            "scope_impact": "More",
+            "schedule_impact": "None",
+            "cost_impact": "None",
+            "proposed_scope": "Wider",
+        },
+    )
+    assert response.status_code == 302
+    assert 'value="approve"' not in client.get(records).content.decode()
+    client.force_login(actor)
+    assert 'value="approve"' in client.get(records).content.decode()
+    _change_request(actor, project, proposed_scope="Narrower")
+    assert client.get(records).content.decode().count('value="approve"') == 1

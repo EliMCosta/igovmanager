@@ -932,8 +932,21 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
 
 def simulate_schedule(*, actor, project, changes, project_dates=None):
     projects = connected_projects(project)
+    from .services import baseline_dates_locked
+
     for item in projects:
         require_manager(actor, item)
+        dates = (project_dates or {}).get(str(item.pk))
+        if (
+            dates
+            and baseline_dates_locked(item)
+            and (dates["start"], dates["end"]) != (item.planned_start, item.planned_end)
+        ):
+            raise ValidationError(
+                gettext("{code} is active: request a change to move its planned dates.").format(
+                    code=item.code
+                )
+            )
     tasks = schedule_tasks(projects)
     if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(
@@ -1276,7 +1289,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     model = RESOURCE_MODELS[kind]
     if model == ProjectChange and not instance:
         # Any project member may ask for a change; a different person decides it.
-        if not (can_manage_project(actor, project) or project.memberships.filter(user=actor).exists()):
+        if not can_request_change(actor, project):
             raise PermissionDenied(gettext("Only project members can request changes."))
     elif model != OKRCheckIn:
         require_manager(actor, project)
@@ -1510,7 +1523,10 @@ def carry_objective(*, actor, objective, target_cycle):
     return copied
 
 
-@transaction.atomic
+def can_request_change(user, project) -> bool:
+    return can_manage_project(user, project) or project.memberships.filter(user=user).exists()
+
+
 def project_is_baselined(project) -> bool:
     return project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED}
 
@@ -1550,6 +1566,7 @@ def change_deciders(change):
     return [user for user in candidates.distinct() if can_decide_change(user, change)]
 
 
+@transaction.atomic
 def decide_change(*, actor, change, approve, justification, preview_token=None):
     from .services import approved_change, update_project
 
@@ -1563,44 +1580,46 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         raise ValidationError(gettext("The decision requires pending request and justification."))
     calculation = None
     if approve:
-        from copy import copy
+        # decide_change authorized the actor; the project's own manager checks don't apply again.
+        with approved_change(change.project):
+            from copy import copy
 
-        from .scheduling import applying_schedule, persist_calculation, review_mutation
+            from .scheduling import applying_schedule, persist_calculation, review_mutation
 
-        dates = {
-            key: getattr(change, key) for key in ("planned_start", "planned_end") if getattr(change, key)
-        }
-        if dates:
-            candidate = copy(change.project)
-            for key, value in dates.items():
-                setattr(candidate, key, value)
-            candidate.full_clean()
-            calculation = review_mutation(
-                actor=actor,
-                project=change.project,
-                project_override=candidate,
-                preview_token=preview_token,
-                request_values={
-                    "change": str(change.pk),
-                    "version": change.updated_at.isoformat(),
-                    "justification": justification,
-                    **dates,
-                },
-            )
-        if change.proposed_scope:
-            charter = ProjectCharter.objects.select_for_update().filter(project=change.project).first()
-            if charter is None:
-                raise ValidationError(gettext("List the opening term before changing its scope."))
-            charter.scope = change.proposed_scope
-            charter.save()
-        if dates:
-            with applying_schedule(), approved_change():
-                update_project(actor=actor, project=change.project, **dates)
-        if change.cost_id:
-            cost = ProjectCost.objects.select_for_update().get(pk=change.cost_id)
-            cost.estimated = change.proposed_estimated
-            cost.full_clean()
-            cost.save()
+            dates = {
+                key: getattr(change, key) for key in ("planned_start", "planned_end") if getattr(change, key)
+            }
+            if dates:
+                candidate = copy(change.project)
+                for key, value in dates.items():
+                    setattr(candidate, key, value)
+                candidate.full_clean()
+                calculation = review_mutation(
+                    actor=actor,
+                    project=change.project,
+                    project_override=candidate,
+                    preview_token=preview_token,
+                    request_values={
+                        "change": str(change.pk),
+                        "version": change.updated_at.isoformat(),
+                        "justification": justification,
+                        **dates,
+                    },
+                )
+            if change.proposed_scope:
+                charter = ProjectCharter.objects.select_for_update().filter(project=change.project).first()
+                if charter is None:
+                    raise ValidationError(gettext("List the opening term before changing its scope."))
+                charter.scope = change.proposed_scope
+                charter.save()
+            if dates:
+                with applying_schedule():
+                    update_project(actor=actor, project=change.project, **dates)
+            if change.cost_id:
+                cost = ProjectCost.objects.select_for_update().get(pk=change.cost_id)
+                cost.estimated = change.proposed_estimated
+                cost.full_clean()
+                cost.save()
     if approve:
         persist_calculation(actor, change.project, calculation)
     change.state = "APPROVED" if approve else "REJECTED"

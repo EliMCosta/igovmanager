@@ -8,18 +8,43 @@ from django.db import migrations, models
 from core.database_protection import ensure_identity_triggers
 
 
-def categorize_existing(apps, schema_editor):
-    from core.models import notification_category
+# Frozen copy of core.models.NOTIFICATION_CATEGORY_PREFIXES; the first matching prefix wins.
+CATEGORY_PREFIXES = (
+    ("work", "WORK"),
+    ("release", "WORK"),
+    ("bpm", "WORK"),
+    ("capacity", "WORK"),
+    ("planning", "PLANNING"),
+    ("compliance", "COMPLIANCE"),
+    ("procedure", "COMPLIANCE"),
+    ("external", "COMPLIANCE"),
+    ("finding", "COMPLIANCE"),
+    ("grc", "COMPLIANCE"),
+    ("scf", "COMPLIANCE"),
+    ("baseline", "COMPLIANCE"),
+    ("contract", "CONTRACTS"),
+    ("renewal", "CONTRACTS"),
+    ("supplier", "CONTRACTS"),
+    ("measurement", "CONTRACTS"),
+    ("glpi", "SYSTEM"),
+    ("export", "SYSTEM"),
+    ("dead", "SYSTEM"),
+    ("email", "SYSTEM"),
+)
 
+
+def categorize_existing(apps, schema_editor):
+    """One UPDATE per prefix: rows still at the default were matched by no earlier prefix."""
     Notification = apps.get_model("core", "Notification")
-    for notification in Notification.objects.only("pk", "dedup_key").iterator():
-        category = notification_category(notification.dedup_key)
-        if category != "GOVERNANCE":
-            Notification.objects.filter(pk=notification.pk).update(category=category)
+    for prefix, category in CATEGORY_PREFIXES:
+        Notification.objects.filter(category="GOVERNANCE", dedup_key__istartswith=prefix).update(
+            category=category
+        )
 
 
 class Migration(migrations.Migration):
     dependencies = [
+        ("core", "0003_database_protection"),
         ("core", "0008_public_portal_links"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

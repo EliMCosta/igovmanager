@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import (
+    F,
     Q,
 )
 from django.http import HttpRequest, HttpResponse
@@ -133,7 +134,10 @@ def help_center(request: HttpRequest) -> HttpResponse:
 
 def _notification_drawer_context(user) -> dict:
     return {
-        "notifications": Notification.objects.filter(recipient=user)[:10],
+        # Unread first: the pill counts them, so the drawer must not hide them behind read ones.
+        "notifications": Notification.objects.filter(recipient=user).order_by(
+            F("read_at").desc(nulls_first=True), "-created_at"
+        )[:10],
         "unread_count": Notification.objects.filter(recipient=user, read_at=None).count(),
     }
 

@@ -5163,7 +5163,7 @@
           "name": "Simulate schedule changes",
           "actor": "Project manager",
           "tasks": [
-            "Preview schedule effects and inspect conflicts before applying changes."
+            "Preview schedule effects and inspect conflicts before applying changes; the dates of an active or paused project move only through a change request."
           ]
         },
         {
@@ -5354,7 +5354,7 @@
       "level_label": "Activity",
       "parent": "project-scheduling",
       "operational_category": "OPERATION",
-      "description": "Preview schedule effects and inspect conflicts before applying changes.",
+      "description": "Preview schedule effects and inspect conflicts before applying changes; the dates of an active or paused project move only through a change request.",
       "purpose": "Simulate schedule changes",
       "inputs": "Project tasks, durations, calendars, dependencies and current schedule version.",
       "outputs": "Validated schedule or baseline",
@@ -5370,12 +5370,12 @@
     {
       "key": "project-scheduling-simulate-1",
       "code": "GOVTIC-3.1.4.2.1",
-      "name": "Preview schedule effects and inspect conflicts before applying changes.",
+      "name": "Preview schedule effects and inspect conflicts before applying changes; the dates of an active or paused project move only through a change request.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "project-scheduling-simulate",
       "operational_category": "OPERATION",
-      "description": "Preview schedule effects and inspect conflicts before applying changes.",
+      "description": "Preview schedule effects and inspect conflicts before applying changes; the dates of an active or paused project move only through a change request.",
       "purpose": "Simulate schedule changes",
       "inputs": "Project tasks, durations, calendars, dependencies and current schedule version.",
       "outputs": "Validated schedule or baseline",
