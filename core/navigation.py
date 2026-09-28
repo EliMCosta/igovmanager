@@ -2305,6 +2305,42 @@ def _architecture_navigation(request, match, breadcrumbs):
     return crumbs + [{"label": label, "current": True}], navigation
 
 
+LIST_QUERY_SESSION_KEY = "list_queries"
+LIST_QUERY_MAX_LENGTH = 1000
+LIST_QUERY_MAX_ROUTES = 40
+
+
+def _remember_list_query(request, url_name: str) -> None:
+    """Keep the filters of the list just shown, so breadcrumbs lead back to the same view."""
+    session = getattr(request, "session", None)
+    if session is None or request.method != "GET" or request.headers.get("HX-Request"):
+        return
+    params = request.GET.copy()
+    # The analysis scope travels separately (scope_link adds it to every link).
+    for key in [key for key in params if key.startswith("scope_")]:
+        params.pop(key)
+    query = params.urlencode()
+    stored = dict(session.get(LIST_QUERY_SESSION_KEY, {}))
+    if query and len(query) <= LIST_QUERY_MAX_LENGTH:
+        stored.pop(url_name, None)
+        stored[url_name] = query
+        while len(stored) > LIST_QUERY_MAX_ROUTES:
+            stored.pop(next(iter(stored)))
+    elif url_name in stored:
+        stored.pop(url_name)
+    else:
+        return
+    session[LIST_QUERY_SESSION_KEY] = stored
+
+
+def list_url(request, url_name: str) -> str:
+    """The list's URL with the filters the user last applied to it in this session."""
+    url = reverse(url_name)
+    session = getattr(request, "session", None)
+    query = (session.get(LIST_QUERY_SESSION_KEY, {}) if session is not None else {}).get(url_name, "")
+    return f"{url}?{query}" if query else url
+
+
 def management_navigation_state(
     request, *, compliance_access: bool = False, allows=_allow_all
 ) -> dict[str, object]:
@@ -2355,12 +2391,15 @@ def management_navigation_state(
     if item.branch:
         breadcrumbs.append({"label": BRANCHES[item.branch]})
 
+    route_name = f"{resolver_match.namespace}:{resolver_match.url_name}" if resolver_match.namespace else ""
     if owner.current_label is None:
         breadcrumbs.append({"label": item.label, "current": True})
+        if route_name == item.url_name:
+            _remember_list_query(request, item.url_name)
     else:
-        breadcrumbs.append({"label": item.label, "url": reverse(item.url_name)})
+        breadcrumbs.append({"label": item.label, "url": list_url(request, item.url_name)})
         for parent_label, parent_url_name in owner.parents:
-            breadcrumbs.append({"label": parent_label, "url": reverse(parent_url_name)})
+            breadcrumbs.append({"label": parent_label, "url": list_url(request, parent_url_name)})
         for parent in owner.context_parents:
             breadcrumbs.append(
                 {
