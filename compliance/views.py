@@ -1157,7 +1157,10 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
         if assessment
         else reverse("compliance:baseline-detail", args=[item.baseline_id])
     )
-    form = ControlTestForm(request.POST or None)
+    from compliance.services.procedures import scf_procedure_defaults
+
+    # The form starts from the imported SCF question and maturity criteria, for the team to adapt.
+    form = ControlTestForm(request.POST or None, initial=scf_procedure_defaults(item))
     if request.method == "POST" and form.is_valid():
         test = form.save(commit=False)
         test.program_control = item
@@ -1454,6 +1457,9 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
     source_ids = request.GET.getlist("sources")
     controls = program.current_baseline.controls.select_related("control__domain", "owner").annotate(
         active_test_count=Count("tests", filter=Q(tests__active=True)),
+        approved_test_count=Count(
+            "tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED")
+        ),
     )
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:01-0300\n"
+"POT-Creation-Date: 2026-09-28 10:11-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -371,8 +371,11 @@ msgstr "Selecione ao menos um controle, ou um filtro de domínio/fonte."
 msgid "No baseline control matches the selected filters."
 msgstr "Nenhum controle da linha de base corresponde aos filtros selecionados."
 
-msgid "List at least one active test before creating the campaign for:"
-msgstr "Cadastre pelo menos um teste ativo antes de criar a campanha para: "
+#, python-brace-format
+msgid ""
+"These controls need an active test with an approved procedure before the "
+"campaign: {value0}."
+msgstr "Estes controles precisam de um teste ativo com procedimento aprovado antes da campanha: {value0}."
 
 msgid "Linked risks"
 msgstr "Riscos vinculados"
@@ -1786,6 +1789,10 @@ msgid "RTA requested. The file will be available in Exports and reports."
 msgstr ""
 "RTA solicitado. O arquivo estará disponível em Exportações e relatórios."
 
+#, python-brace-format
+msgid "{value0} draft procedures created from SCF."
+msgstr "{value0} rascunhos de procedimento criados a partir do SCF."
+
 msgid "Select at least one control for the campaign."
 msgstr "Selecione ao menos um controle para a campanha."
 
@@ -2278,13 +2285,15 @@ msgid "The evaluation shall be part of the informed program."
 msgstr "A avaliação deve pertencer ao programa informado."
 
 msgid "Only evidence of this program's approved assessments can be reused."
-msgstr "Só é possível reaproveitar evidências de avaliações aprovadas deste programa."
+msgstr ""
+"Só é possível reaproveitar evidências de avaliações aprovadas deste programa."
 
 msgid "Expired evidence cannot be reused; attach a current version."
 msgstr "Evidência vencida não pode ser reaproveitada; anexe uma versão atual."
 
 msgid "A newer version of this evidence exists; reuse that one instead."
-msgstr "Existe uma versão mais recente desta evidência; reaproveite essa versão."
+msgstr ""
+"Existe uma versão mais recente desta evidência; reaproveite essa versão."
 
 msgid "This assessment already has this evidence."
 msgstr "Esta avaliação já possui esta evidência."
@@ -2451,6 +2460,21 @@ msgid ""
 msgstr ""
 "O teste precisa de procedimento aprovado antes de ser usado em nova "
 "avaliação."
+
+msgid "Verify that the control is implemented as described."
+msgstr "Verifique se o controle está implementado conforme descrito."
+
+#, python-brace-format
+msgid "Evidence requested (SCF ERL): {value0}."
+msgstr "Evidências solicitadas (ERL do SCF): {value0}."
+
+#, python-brace-format
+msgid "Test of {value0}"
+msgstr "Teste de {value0}"
+
+#, python-brace-format
+msgid "The control operates as described: {value0}"
+msgstr "O controle opera conforme descrito: {value0}"
 
 msgid "Only draft baselines accept requirements."
 msgstr "Somente linhas de base em rascunho aceitam requisitos."
@@ -2766,9 +2790,8 @@ msgid "No local control was selected for the campaign."
 msgstr "Nenhum controle local foi selecionado para a campanha."
 
 #, python-brace-format
-msgid "Control {value0} requires at least one approved test procedure."
-msgstr ""
-"O controle {value0} exige pelo menos um procedimento de teste aprovado."
+msgid "These controls require at least one approved test procedure: {value0}."
+msgstr "Estes controles exigem pelo menos um procedimento de teste aprovado: {value0}."
 
 msgid ""
 "The reviewer shall have the role of Conformity Manager within the scope of "
@@ -2824,7 +2847,8 @@ msgstr "Informe o resultado geral e a maturidade atual."
 msgid ""
 "A compliant or partial result requires at least one piece of evidence that "
 "has not expired."
-msgstr "Resultado conforme ou parcial exige ao menos uma evidência não vencida."
+msgstr ""
+"Resultado conforme ou parcial exige ao menos uma evidência não vencida."
 
 msgid ""
 "Report the deficiency observed, or the justification for a not applicable "
@@ -5729,6 +5753,9 @@ msgstr "Acompanhar relatório"
 
 msgid "Communication document"
 msgstr "Documento de comunicação"
+
+msgid "Procedures"
+msgstr "Processo contratação"
 
 msgid "Review of the procedure"
 msgstr "Revisões do procedimento"
@@ -16003,9 +16030,6 @@ msgstr "Gestores"
 msgid "Reviewers"
 msgstr "Revisores"
 
-msgid "Procedures"
-msgstr "Processo contratação"
-
 msgid "Outstanding items"
 msgstr "Pendências"
 
@@ -20337,6 +20361,9 @@ msgstr "· SCF"
 msgid "controls"
 msgstr "controles"
 
+msgid "Test procedures"
+msgstr "Procedimentos de teste"
+
 msgid ""
 "Activation makes this revision unchangeable. Can you confirm the activation "
 "of the baseline?"
@@ -20583,6 +20610,68 @@ msgstr ""
 
 msgid "Baseline hash:"
 msgstr "Hash da linha de base:"
+
+msgid ""
+"Every control needs an approved procedure before a campaign. Start from the "
+"SCF text, then submit and approve several at once."
+msgstr "Todo controle precisa de um procedimento aprovado antes de uma campanha. Parta do texto do SCF e depois submeta e aprove vários de uma vez."
+
+msgid "Back to baseline"
+msgstr "Voltar à linha de base"
+
+#, python-format
+msgid "%(count)s control has no test yet"
+msgid_plural "%(count)s controls have no test yet"
+msgstr[0] "%(count)s controle ainda não tem teste"
+msgstr[1] "%(count)s controles ainda não têm teste"
+
+msgid ""
+"Drafts use the SCF question as the procedure and the maturity criteria of "
+"the target level as the expected result. You become their author."
+msgstr "Os rascunhos usam a pergunta do SCF como procedimento e o critério de maturidade do nível-alvo como resultado esperado. Você passa a ser o autor."
+
+msgid "Create draft procedures from SCF"
+msgstr "Criar rascunhos de procedimentos a partir do SCF"
+
+msgid "My drafts"
+msgstr "Meus rascunhos"
+
+msgid "Select drafts to submit them for review."
+msgstr "Selecione rascunhos para submetê-los à revisão."
+
+msgid "Internal reviewer"
+msgstr "Revisor interno"
+
+msgid "Submit selected"
+msgstr "Submeter selecionados"
+
+msgid "Select all drafts"
+msgstr "Selecionar todos os rascunhos"
+
+msgid "State"
+msgstr "Estado"
+
+#, python-format
+msgid "Select %(code)s"
+msgstr "Selecionar %(code)s"
+
+msgid "No draft of yours in this baseline."
+msgstr "Nenhum rascunho seu nesta linha de base."
+
+msgid "Open a procedure to return it with a reason."
+msgstr "Abra um procedimento para devolvê-lo com justificativa."
+
+msgid "Approve selected"
+msgstr "Aprovar selecionados"
+
+msgid "Select all procedures awaiting review"
+msgstr "Selecionar todos os procedimentos aguardando revisão"
+
+msgid "Prepared by:"
+msgstr "Elaborador:"
+
+msgid "Nothing awaits your review in this baseline."
+msgstr "Nada aguarda sua revisão nesta linha de base."
 
 msgid "· baseline r"
 msgstr "· linha de base r"
@@ -21918,9 +22007,6 @@ msgstr "Voltar aos relatórios"
 msgid "Edit Info"
 msgstr "Editar informações"
 
-msgid "Internal reviewer"
-msgstr "Revisor interno"
-
 msgid "Select another IT user"
 msgstr "Selecione outro usuário da TI"
 
@@ -22038,9 +22124,6 @@ msgstr "· Revisão aprovada:"
 
 msgid "Back to control"
 msgstr "Voltar ao controle"
-
-msgid "Prepared by:"
-msgstr "Elaborador:"
 
 msgid "Previous log"
 msgstr "Registro anterior"
@@ -22267,6 +22350,22 @@ msgstr[1] "Adicionar todos os %(count)s resultados"
 
 msgid "Selected"
 msgstr "Selecionado"
+
+#, python-format
+msgid "%(count)s approved test"
+msgid_plural "%(count)s approved tests"
+msgstr[0] "%(count)s teste aprovado"
+msgstr[1] "%(count)s testes aprovados"
+
+#, python-format
+msgid ""
+"%(count)s test awaiting procedure approval — approve before creating the "
+"campaign."
+msgid_plural ""
+"%(count)s tests awaiting procedure approval — approve before creating the "
+"campaign."
+msgstr[0] "%(count)s teste aguardando aprovação do procedimento — aprove antes de criar a campanha."
+msgstr[1] "%(count)s testes aguardando aprovação do procedimento — aprove antes de criar a campanha."
 
 msgid "No active test — register before creating the campaign."
 msgstr "Sem teste ativo — cadastre antes de criar a campanha."
@@ -33472,7 +33571,8 @@ msgid "Time cannot be logged on a cancelled task."
 msgstr "Não é possível registrar horas em tarefa cancelada."
 
 msgid "Only people executing or managing this open task can log time on it."
-msgstr "Apenas quem executa ou gerencia esta tarefa aberta pode registrar horas nela."
+msgstr ""
+"Apenas quem executa ou gerencia esta tarefa aberta pode registrar horas nela."
 
 msgid "Time cannot be logged for a future date."
 msgstr "Não é possível registrar horas em data futura."

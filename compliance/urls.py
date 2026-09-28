@@ -7,6 +7,7 @@ app_name = "compliance"
 
 urlpatterns = [
     path("tests/<uuid:pk>/revisions/", review_views.test_revisions, name="test-revisions"),
+    path("baselines/<uuid:pk>/procedures/", review_views.baseline_procedures, name="baseline-procedures"),
     path("findings/<uuid:pk>/disposition/", review_views.finding_disposition, name="finding-disposition"),
     path("assessments/<uuid:pk>/rta/", review_views.request_rta, name="assessment-rta"),
     path("effective-controls/", views.effective_control_list, name="effective-control-list"),

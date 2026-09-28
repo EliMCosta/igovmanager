@@ -575,17 +575,20 @@ class CampaignForm(ComplianceStyledForm):
             elif not self.selected_controls():
                 self.add_error("controls", gettext("No baseline control matches the selected filters."))
             else:
+                approved = ControlTest.objects.filter(active=True, approved_revision__state="APPROVED")
                 missing_tests = list(
                     ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
-                    .exclude(tests__active=True)
+                    .exclude(pk__in=approved.values("program_control_id"))
+                    .order_by("control__code")
                     .values_list("control__code", flat=True)
                 )
                 if missing_tests:
                     self.add_error(
                         "controls",
-                        gettext("List at least one active test before creating the campaign for:")
-                        + ", ".join(missing_tests)
-                        + ".",
+                        gettext(
+                            "These controls need an active test with an approved procedure before the "
+                            "campaign: {value0}."
+                        ).format(value0=", ".join(missing_tests)),
                     )
         return cleaned_data
 

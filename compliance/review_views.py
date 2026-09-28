@@ -159,3 +159,71 @@ def request_rta(request, pk):
     create_rta(a, request.user)
     messages.success(request, gettext("RTA requested. The file will be available in Exports and reports."))
     return redirect("compliance:report-list")
+
+
+@login_required
+def baseline_procedures(request, pk):
+    """Prepare procedures for a whole baseline: generate SCF drafts, submit and approve in bulk."""
+    from compliance.models import BaselineRevision
+    from core.bulk import report_bulk, run_bulk, selected_ids
+
+    baseline = get_object_or_404(BaselineRevision.objects.select_related("program"), pk=pk)
+    program = baseline.program
+    ensure_program_access(request.user, program)
+    revisions = ControlTestRevision.objects.filter(test__program_control__baseline=baseline).select_related(
+        "test__program_control__control", "author", "reviewer"
+    )
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "generate":
+            try:
+                created = procedures.generate_draft_procedures(baseline, request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+            else:
+                messages.success(
+                    request,
+                    gettext("{value0} draft procedures created from SCF.").format(value0=len(created)),
+                )
+        elif action in {"submit", "approve"}:
+            chosen = list(revisions.filter(pk__in=selected_ids(request)))
+            if action == "submit":
+                reviewer = get_user_model().objects.filter(pk=request.POST.get("reviewer") or None).first()
+                outcome = run_bulk(
+                    chosen, lambda revision: procedures.submit_revision(revision, request.user, reviewer)
+                )
+            else:
+                outcome = run_bulk(
+                    chosen, lambda revision: procedures.review_revision(revision, request.user, approve=True)
+                )
+            report_bulk(
+                request, outcome, label=lambda revision: f"{revision.test.program_control.control.code}"
+            )
+        else:
+            raise PermissionDenied
+        return redirect("compliance:baseline-procedures", pk=baseline.pk)
+    reviewers = [
+        u
+        for u in get_user_model().objects.filter(is_active=True).exclude(pk=request.user.pk)
+        if can_review_program(u, program)
+    ]
+    can_manage = can_manage_program(request.user, program)
+    untested = baseline.controls.filter(tests__isnull=True)
+    if program.unit_id:
+        untested = untested.filter(execution_mode="LOCAL")
+    return render(
+        request,
+        "compliance/baseline_procedures.html",
+        {
+            "baseline": baseline,
+            "drafts": revisions.filter(state__in=["DRAFT", "RETURNED"], author=request.user).order_by(
+                "test__program_control__control__code"
+            ),
+            "reviews": revisions.filter(state="REVIEW", reviewer=request.user).order_by(
+                "test__program_control__control__code"
+            ),
+            "reviewers": reviewers,
+            "can_manage": can_manage,
+            "untested_count": untested.count() if can_manage else 0,
+        },
+    )

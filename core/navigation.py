@@ -2445,6 +2445,27 @@ for _grc_route, _grc_label in (
 
 _route(
     "compliance",
+    "baseline-procedures",
+    "compliance-programs",
+    current_label=gettext_lazy("Procedures"),
+    context_parents=(
+        BreadcrumbSpec(
+            gettext_lazy("Program"),
+            "compliance:program-detail",
+            label_source="baseline.program.code",
+            url_arg_sources=("baseline.program_id",),
+        ),
+        BreadcrumbSpec(
+            gettext_lazy("Baseline"),
+            "compliance:baseline-detail",
+            label_source="baseline.revision",
+            label_prefix=gettext_lazy("Baseline r"),
+            url_arg_sources=("baseline.pk",),
+        ),
+    ),
+)
+_route(
+    "compliance",
     "test-revisions",
     "compliance-programs",
     current_label=gettext_lazy("Review of the procedure"),

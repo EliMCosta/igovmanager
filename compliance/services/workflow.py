@@ -171,15 +171,19 @@ def start_campaign(
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
     plan = {}
+    missing = []
     for item in items:
         active_tests = list(item.tests.filter(active=True, approved_revision__state="APPROVED"))
         if not active_tests:
-            raise ValidationError(
-                gettext("Control {value0} requires at least one approved test procedure.").format(
-                    value0=f"{item.control.code}"
-                )
-            )
+            missing.append(item.control.code)
+            continue
         plan[item.pk] = (active_tests, _campaign_executor(active_tests, item.owner, program))
+    if missing:
+        raise ValidationError(
+            gettext("These controls require at least one approved test procedure: {value0}.").format(
+                value0=", ".join(sorted(missing))
+            )
+        )
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError(
             gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")

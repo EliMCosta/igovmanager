@@ -633,6 +633,10 @@ def test_new_assessments_require_approved_procedures_and_recurrence_does_not_cre
             starts_on=timezone.localdate(),
             due_date=timezone.localdate() + timedelta(days=2),
         )
+    # Activation leaves scheduling to the baseline's schedule step; make the control due now.
+    type(test.program_control).objects.filter(pk=test.program_control_id).update(
+        next_due=timezone.localdate()
+    )
     assert schedule_compliance_work()["created"] == 0
     assert not baseline.program.campaigns.exists()
     assert Notification.objects.filter(dedup_key__startswith="procedure-required:").exists()
