@@ -506,10 +506,18 @@ def record_detail(request, kind="releases", pk=None):
             ("items", api.scoped(request.user, ReleaseItem).filter(release=obj), "release"),
             ("stages", api.scoped(request.user, ReleaseStage).filter(release=obj), "release"),
         ):
+            child_rows = list(queryset)
+            rows = [row_data(child_kind, row) for row in child_rows]
+            if child_kind == "stages":
+                for data, row in zip(rows, child_rows, strict=True):
+                    if services.stage_requires_missing_change(row) and services.can_create_change_from_stage(
+                        request.user, row
+                    ):
+                        data["create_change_url"] = reverse("management:change-create") + f"?stage={row.pk}"
             groups.append(
                 {
                     "title": RESOURCES[child_kind][2],
-                    "rows": [row_data(child_kind, row) for row in queryset],
+                    "rows": rows,
                     "create": reverse("management:release-create", args=[child_kind])
                     + f"?{parameter}={obj.pk}"
                     if obj.state == "DRAFT"
@@ -550,7 +558,7 @@ def record_detail(request, kind="releases", pk=None):
         ):
             actions.append(("close", gettext("Accept results and close"), True))
     elif kind == "stages":
-        context["readiness"] = services.readiness(obj, actor=request.user)
+        context["readiness"] = services.readiness(obj, actor=request.user, viewer=request.user)
         context["graph"] = services.version_graph(actor=request.user, stage=obj)
         groups.append(
             {

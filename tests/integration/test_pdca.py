@@ -20,6 +20,7 @@ from tests.support.pdca import _dashboard_authorization as _dashboard_authorizat
 from tests.support.pdca import _executive_metrics as _executive_metrics
 from tests.support.pdca import approve as approve
 from tests.support.pdca import commitment_case as commitment_case
+from tests.support.planning import _blank_pdf as _blank_pdf
 from tests.support.planning import _decision as _decision
 from tests.support.planning import _grant_legacy_capability as _grant_legacy_capability
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
@@ -222,6 +223,73 @@ def test_urgent_authorization_is_segregated_bounded_and_definition_specific(plan
     action.description = "Escopo ampliado"
     action.save()
     assert not pdca.action_authorized(action)
+
+
+def test_urgent_authorization_decision_accepts_pdf_only_evidence(planning_case, catalog_factory, client):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    auth = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Urgência demonstrada",
+        scope="Executar o compromisso definido",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    decided_on = timezone.localdate()
+    client.force_login(approver)
+    response = client.post(
+        reverse("management:planning-authorization-decide", args=[revision.pk, auth.pk]),
+        {
+            "outcome": "yes",
+            "reference": "URG-PDF",
+            "decided_on": decided_on.isoformat(),
+            "opinion": "Aprovado em reunião extraordinária.",
+            "evidence": _blank_pdf("ata-urgencia.pdf"),
+        },
+    )
+    assert response.status_code == 302, (
+        response.context["form"].errors if response.status_code == 200 else None
+    )
+    auth.refresh_from_db()
+    assert auth.decision == "APPROVED"
+    assert auth.decided_on == decided_on
+    assert auth.opinion == "Aprovado em reunião extraordinária."
+    assert auth.evidence
+    assert auth.evidence_name == "ata-urgencia.pdf"
+    assert auth.evidence_sha256
+    assert not auth.evidence_url
+
+
+def test_urgent_authorization_evidence_download_is_protected(
+    planning_case, catalog_factory, client, user_factory
+):
+    manager, approver, revision, action, _, _, _ = commitment_case(planning_case, catalog_factory)
+    auth = pdca.request_authorization(
+        actor=manager,
+        action=action,
+        justification="Urgência demonstrada",
+        scope="Executar o compromisso definido",
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    pdca.decide_authorization(
+        actor=approver,
+        authorization=auth,
+        approve=True,
+        reference="URG-DOWNLOAD",
+        decided_on=timezone.localdate(),
+        opinion="Aprovado.",
+        evidence=_blank_pdf("ata-download.pdf"),
+    )
+    url = reverse("management:planning-authorization-evidence", args=[revision.pk, auth.pk])
+
+    outsider = user_factory(role=None)
+    client.force_login(outsider)
+    assert client.get(url).status_code in {403, 404}
+
+    client.force_login(manager)
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Disposition"].endswith('ata-download.pdf"')
+    assert b"".join(response.streaming_content).startswith(b"%PDF")
 
 
 def test_annex_is_part_of_plan_and_frozen_with_approval(planning_case, catalog_factory):

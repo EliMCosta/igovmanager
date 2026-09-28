@@ -5,6 +5,7 @@ from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,7 +16,7 @@ from compliance.permissions import scoped_programs
 from core.models import CapabilityCode
 from core.permissions import CapabilityGrants, authorized_queryset
 from governance import models as m
-from governance.forms import StyledModelForm
+from governance.forms import PlanningDecisionForm, StyledModelForm
 from governance.services import pdca
 from governance.services.planning import (
     can_view_cycle,
@@ -104,14 +105,13 @@ class AuthorizationForm(forms.Form):
     )
 
 
-class AuthorizationDecisionForm(forms.Form):
-    approve = forms.TypedChoiceField(
+class AuthorizationDecisionForm(PlanningDecisionForm):
+    outcome = forms.TypedChoiceField(
         label=gettext_lazy("Decision"),
         choices=[("yes", gettext_lazy("Authorize")), ("no", gettext_lazy("Refuse"))],
         coerce=lambda value: value == "yes",
+        widget=forms.Select(attrs={"class": "ui-select"}),
     )
-    reference = forms.CharField(label=gettext_lazy("Decision reference"), max_length=180)
-    evidence_url = forms.URLField(label=gettext_lazy("Evidence of deliberation"))
 
 
 class ReviewForm(StyledModelForm):
@@ -355,15 +355,39 @@ def authorization_decide(request, pk, authorization_pk):
         pk=authorization_pk,
         action__in=visible_actions(revision, request.user),
     )
-    form = AuthorizationDecisionForm(request.POST or None)
+    form = AuthorizationDecisionForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data.copy()
         try:
-            pdca.decide_authorization(actor=request.user, authorization=authorization, **form.cleaned_data)
+            pdca.decide_authorization(
+                actor=request.user, authorization=authorization, approve=data.pop("outcome"), **data
+            )
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
             return redirect("management:planning-pdca", pk=pk)
     return form_response(request, form, gettext("Deliberate Urgent Start"), revision)
+
+
+@login_required
+def authorization_evidence(request, pk, authorization_pk):
+    revision = revision_for_user(request.user, pk)
+    authorization = get_object_or_404(
+        m.PlanningExecutionAuthorization,
+        pk=authorization_pk,
+        action__in=visible_actions(revision, request.user),
+    )
+    if not authorization.evidence:
+        raise Http404(gettext("The authorization has external evidence."))
+    response = FileResponse(
+        authorization.evidence.open("rb"),
+        as_attachment=True,
+        filename=authorization.evidence_name or "evidencia.pdf",
+        content_type="application/pdf",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required

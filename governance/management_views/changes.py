@@ -143,8 +143,27 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
             raise PermissionDenied(gettext("Replan the change before changing the scope or window."))
     source = None
+    stage = None
     initial = {}
-    if not change and request.GET.get("source"):
+    if not change and request.GET.get("stage"):
+        from governance.release_models import ReleaseStage
+        from governance.services.releases import can_create_change_from_stage, impacted_nodes, stage_versions
+
+        stage = get_object_or_404(ReleaseStage, pk=request.GET["stage"])
+        if not can_create_change_from_stage(request.user, stage):
+            raise PermissionDenied
+        if stage.change_id:
+            return redirect("management:release-record", "releases", stage.release_id)
+        initial = {
+            "title": stage.title,
+            "unit": stage.unit_id,
+            "owner": request.user.pk,
+            "requester": request.user.pk,
+            "planned_start": stage.planned_start,
+            "planned_end": stage.planned_end,
+            "target_nodes": list(impacted_nodes(stage_versions(stage))),
+        }
+    elif not change and request.GET.get("source"):
         from governance.services.service_management import visible
         from integrations.operational_models import OperationalRecord
 
@@ -194,12 +213,21 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
                     source = type(source).objects.select_for_update().get(pk=source.pk)
                     if source.change_id:
                         return redirect("management:change-detail", pk=source.change_id)
+                elif stage:
+                    stage = type(stage).objects.select_for_update().get(pk=stage.pk)
+                    if stage.change_id:
+                        return redirect("management:release-record", "releases", stage.release_id)
                 item = form.save()
                 if source:
                     from integrations.operations import refer_to_change
 
                     refer_to_change(actor=request.user, record=source, change=item)
+                elif stage:
+                    stage.change = item
+                    stage.save()
             messages.success(request, gettext("Change saved. Execute evaluation to freeze impact."))
+            if stage:
+                return redirect("management:release-record", "releases", stage.release_id)
             return redirect("management:change-detail", pk=item.pk)
         except ValidationError as exc:
             form.add_error(None, exc)

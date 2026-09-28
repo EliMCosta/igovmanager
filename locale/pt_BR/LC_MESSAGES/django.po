@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 22:56-0300\n"
+"POT-Creation-Date: 2026-09-28 00:15-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -13404,6 +13404,9 @@ msgstr "Solicitar início urgente"
 msgid "Deliberate Urgent Start"
 msgstr "Deliberar início urgente"
 
+msgid "The authorization has external evidence."
+msgstr "A autorização possui evidência externa."
+
 msgid "Verify results and record decision"
 msgstr "Verificar resultados e registrar decisão"
 
@@ -16676,8 +16679,8 @@ msgid ""
 msgstr ""
 "A solicitação venceu ou o compromisso mudou. Registre nova solicitação."
 
-msgid "Inform reference and evidence of deliberation."
-msgstr "Informe referência e evidência da deliberação."
+msgid "Inform the decision reference."
+msgstr "Informe a referência da decisão."
 
 msgid "Register PDCA analysis of all control commitments and continuity."
 msgstr ""
@@ -18291,11 +18294,13 @@ msgstr "O escopo da mudança não cobre os itens da etapa."
 msgid "Previous approval of all versions is mandatory."
 msgstr "Homologação anterior de todas as versões é obrigatória."
 
-msgid "There is operational conflict with another release stage."
-msgstr "Existe conflito operacional com outra etapa de release."
+#, python-format
+msgid "There is operational conflict with another release stage: %(item)s."
+msgstr "Existe conflito operacional com outra etapa de release: %(item)s."
 
-msgid "There is operational conflict with a change."
-msgstr "Existe conflito operacional com uma mudança."
+#, python-format
+msgid "There is operational conflict with a change: %(item)s."
+msgstr "Existe conflito operacional com uma mudança: %(item)s."
 
 msgid "An earlier step has unconfirmed execution."
 msgstr "Uma etapa anterior possui execução sem confirmação."
@@ -29159,6 +29164,9 @@ msgstr "Prontidão"
 msgid "Prerequisites met. Execution will revalidate the conditions and window."
 msgstr ""
 "Pré-requisitos atendidos. A execução revalidará as condições e a janela."
+
+msgid "Create change from this stage"
+msgstr "Criar mudança a partir desta etapa"
 
 msgid "No associated records."
 msgstr "Nenhum registro associado."

@@ -10,7 +10,7 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from core.models import Capability, Notification, RoleAssignment
-from governance.models import Product, Service
+from governance.models import ChangeAssessment, Product, ReferenceValue, Service
 from governance.release_models import (
     DeploymentState,
     DeploymentTarget,
@@ -29,16 +29,19 @@ from governance.services.releases import (
     confirm_baseline,
     create_version,
     event,
+    impacted_nodes,
     readiness,
     reassign_release_owner,
     replan_release,
+    stage_versions,
     start_execution,
 )
 from integrations.release_models import ReleaseExecution, ReleaseExecutor
 from integrations.release_transport import dispatch_release, resolve_execution, signature
-from tests.support.client import without_analysis_html
+from tests.support.client import without_analysis, without_analysis_html
 from tests.support.releases import callback as callback
 from tests.support.releases import dispatch as dispatch
+from tests.support.releases import make_change as make_change
 from tests.support.releases import release_actor as _fixture_release_actor
 from tests.support.releases import release_reviewer as _fixture_release_reviewer
 from tests.support.releases import release_setup as _fixture_release_setup
@@ -463,6 +466,136 @@ def test_production_requires_change_and_prior_homologation(release_setup):
     assert not report["ready"]
     assert any("mudança aprovada" in msg for msg in report["blockers"])
     assert any("Homologação" in msg for msg in report["blockers"])
+
+
+def _conflicting_stage(s):
+    other_release = Release.objects.create(
+        code="R2",
+        title="Outra release",
+        unit=s["target"].unit,
+        owner=s["actor"],
+        justification="Evolução",
+        acceptance_criteria="Teste aprovado",
+        communication="Avisar usuários",
+        deployment_plan="Implantar",
+        rollback_plan="Restaurar versão anterior",
+        state="DRAFT",
+    )
+    other_item = ReleaseItem.objects.create(release=other_release, version=s["new"])
+    other_stage = ReleaseStage.objects.create(
+        release=other_release,
+        position=1,
+        title="Etapa conflitante",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=s["stage"].planned_start,
+        planned_end=s["stage"].planned_end,
+    )
+    StageItem.objects.create(stage=other_stage, item=other_item)
+    # Bypass full_clean (which forbids adding items/stages once approved): the
+    # readiness conflict check only cares about the release's state column.
+    Release.objects.filter(pk=other_release.pk).update(state="APPROVED")
+    return other_stage
+
+
+def _conflicting_change(s):
+    change = make_change(s, s["target"].unit)
+    ChangeAssessment.objects.filter(pk=change.pk).update(status="ASSESSED")
+    change.refresh_from_db()
+    return change
+
+
+def test_readiness_lists_every_conflicting_stage_and_change(release_setup):
+    s = release_setup
+    other_stage = _conflicting_stage(s)
+    change = _conflicting_change(s)
+
+    report = readiness(s["stage"])
+    stage_hits = [msg for msg in report["blockers"] if "outra etapa de release" in msg]
+    change_hits = [msg for msg in report["blockers"] if "uma mudança" in msg]
+    assert len(stage_hits) == 1
+    assert other_stage.title in stage_hits[0]
+    assert len(change_hits) == 1
+    assert change.title in change_hits[0]
+
+
+def test_readiness_links_conflicts_only_for_readable_items(release_setup, user_factory):
+    from django.urls import reverse
+
+    s = release_setup
+    other_stage = _conflicting_stage(s)
+    change = _conflicting_change(s)
+
+    report = readiness(s["stage"], viewer=s["actor"])
+    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
+    change_issue = next(msg for msg in report["blockers"] if "uma mudança" in msg)
+    assert stage_issue.url == reverse("management:release-record", args=["stages", other_stage.pk])
+    assert change_issue.url == reverse("management:change-detail", args=[change.pk])
+
+    outsider = user_factory(role=None)
+    report = readiness(s["stage"], viewer=outsider)
+    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
+    change_issue = next(msg for msg in report["blockers"] if "uma mudança" in msg)
+    assert stage_issue.url is None
+    assert change_issue.url is None
+
+    report = readiness(s["stage"])
+    stage_issue = next(msg for msg in report["blockers"] if "outra etapa de release" in msg)
+    assert stage_issue.url is None
+
+
+def test_create_change_from_stage_prefills_links_the_stage_and_is_authorized(
+    client, release_setup, user_factory, other_unit
+):
+    from django.urls import reverse
+
+    s = release_setup
+    prod = DeploymentTarget.objects.create(unit=s["target"].unit, environment="PRODUCTION")
+    s["stage"].target = prod
+    s["stage"].save()
+    url = reverse("management:change-create") + f"?stage={s['stage'].pk}"
+
+    outsider = user_factory(role="GOVERNANCE_MANAGER", unit=other_unit)
+    client.force_login(outsider)
+    assert client.get(url).status_code == 403
+
+    client.force_login(s["actor"])
+    response = client.get(url)
+    assert response.status_code == 200
+    initial = response.context["form"].initial
+    assert initial["title"] == s["stage"].title
+    assert initial["unit"] == s["stage"].unit_id
+    assert initial["planned_start"] == s["stage"].planned_start
+    assert initial["planned_end"] == s["stage"].planned_end
+    nodes = impacted_nodes(stage_versions(s["stage"]))
+    assert set(initial["target_nodes"]) == nodes
+
+    reference = ReferenceValue.objects.get_or_create(
+        kind="CHANGE_TYPE", code="NORMAL", defaults={"label": "Normal"}
+    )[0]
+    values = dict(
+        title=s["stage"].title,
+        description="Mudança planejada a partir da etapa",
+        unit=str(s["stage"].unit_id),
+        owner=s["actor"].pk,
+        requester=s["actor"].pk,
+        change_type=str(reference.pk),
+        planned_start=s["stage"].planned_start.strftime("%Y-%m-%dT%H:%M"),
+        planned_end=s["stage"].planned_end.strftime("%Y-%m-%dT%H:%M"),
+        likelihood=1,
+        operational_class="NORMAL",
+        target_nodes=[str(pk) for pk in nodes],
+    )
+    response = client.post(url, values)
+    if response.status_code != 302:
+        assert response.status_code == 200, response.status_code
+        pytest.fail(response.context["form"].errors)
+    assert without_analysis(response.url) == reverse(
+        "management:release-record", args=["releases", s["release"].pk]
+    )
+    s["stage"].refresh_from_db()
+    assert s["stage"].change_id is not None
+    assert s["stage"].change.title == s["stage"].title
 
 
 def test_replanning_clears_approval(release_setup):

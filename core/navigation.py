@@ -2398,6 +2398,7 @@ for _pdca_route in (
     "planning-copy-controls",
     "planning-authorization-request",
     "planning-authorization-decide",
+    "planning-authorization-evidence",
     "planning-review-create",
     "planning-review-edit",
     "planning-improvement-create",

@@ -349,6 +349,11 @@ urlpatterns = [
         name="planning-authorization-decide",
     ),
     path(
+        "management/planning/revisions/<uuid:pk>/urgency/<uuid:authorization_pk>/evidence/",
+        pdca_views.authorization_evidence,
+        name="planning-authorization-evidence",
+    ),
+    path(
         "management/planning/revisions/<uuid:pk>/period/<uuid:period_pk>/review/",
         pdca_views.review_edit,
         name="planning-review-create",

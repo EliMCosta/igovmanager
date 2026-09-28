@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import TimeStampedUUIDModel
-from governance.models import ICTPlanRevisionContent, PlanningMonitoringPeriod
+from governance.models import ICTPlanRevisionContent, PlanningMonitoringPeriod, planning_decision_upload_path
 
 
 class PlanningAnnex(ICTPlanRevisionContent):
@@ -143,6 +143,18 @@ class PlanningExecutionAuthorization(TimeStampedUUIDModel):
     )
     reference = models.CharField(gettext_lazy("Decision reference"), max_length=180, blank=True)
     evidence_url = models.URLField(gettext_lazy("Evidence of deliberation"), blank=True)
+    evidence = models.FileField(
+        upload_to=planning_decision_upload_path,
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("Evidence"),
+    )
+    evidence_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Evidence name"))
+    evidence_sha256 = models.CharField(
+        max_length=64, blank=True, editable=False, verbose_name=gettext_lazy("Evidence sha256")
+    )
+    decided_on = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Date of decision"))
+    opinion = models.TextField(blank=True, verbose_name=gettext_lazy("Opinion"))
     decided_at = models.DateTimeField(
         null=True, blank=True, editable=False, verbose_name=gettext_lazy("Decided at")
     )

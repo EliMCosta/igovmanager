@@ -518,9 +518,11 @@ def request_authorization(*, actor, action, justification, scope, regularize_by)
 
 
 @transaction.atomic
-def decide_authorization(*, actor, authorization, approve, reference, evidence_url):
+def decide_authorization(
+    *, actor, authorization, approve, reference, evidence_url="", decided_on=None, opinion="", evidence=None
+):
     from governance.services.grc_work import finish_task
-    from governance.services.planning import _validate_decision_recorder
+    from governance.services.planning import _validate_decision_recorder, apply_deliberation_evidence
     from governance.services.review_support import record_transition
 
     item = (
@@ -538,12 +540,14 @@ def decide_authorization(*, actor, authorization, approve, reference, evidence_u
         raise ValidationError(
             gettext("The request has expired or the commitment has changed. Register new request.")
         )
-    if not reference.strip() or not evidence_url.strip():
-        raise ValidationError(gettext("Inform reference and evidence of deliberation."))
+    if not reference.strip():
+        raise ValidationError(gettext("Inform the decision reference."))
     item.decision = "APPROVED" if approve else "REJECTED"
     item.recorded_by = actor
     item.reference = reference
-    item.evidence_url = evidence_url
+    item.decided_on = decided_on
+    item.opinion = opinion
+    apply_deliberation_evidence(item, upload=evidence, url=evidence_url)
     item.decided_at = timezone.now()
     item.save()
     finish_task(item)

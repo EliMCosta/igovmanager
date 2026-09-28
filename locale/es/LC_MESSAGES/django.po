@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 22:56-0300\n"
+"POT-Creation-Date: 2026-09-28 00:15-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -13587,6 +13587,9 @@ msgstr "Solicitud de inicio urgente"
 msgid "Deliberate Urgent Start"
 msgstr "Inicio Urgente Deliberado"
 
+msgid "The authorization has external evidence."
+msgstr "La autorización tiene pruebas externas."
+
 msgid "Verify results and record decision"
 msgstr "Verificar los resultados y registrar la decisión"
 
@@ -14557,8 +14560,8 @@ msgid ""
 "Use the close action to close the contract, so the reason and warnings are "
 "recorded."
 msgstr ""
-"Use la acción de cierre para cerrar el contrato, de modo que el motivo y "
-"las advertencias queden registrados."
+"Use la acción de cierre para cerrar el contrato, de modo que el motivo y las "
+"advertencias queden registrados."
 
 msgid ""
 "Use the reopen action to reopen the contract, so the reason is recorded."
@@ -16899,8 +16902,8 @@ msgid ""
 "The request has expired or the commitment has changed. Register new request."
 msgstr "La solicitud ha expirado o el compromiso ha cambiado."
 
-msgid "Inform reference and evidence of deliberation."
-msgstr "Informar referencia y evidencia de deliberación."
+msgid "Inform the decision reference."
+msgstr "Informe la referencia de la decisión."
 
 msgid "Register PDCA analysis of all control commitments and continuity."
 msgstr ""
@@ -18547,11 +18550,14 @@ msgstr "El alcance del cambio no abarca los elementos del paso."
 msgid "Previous approval of all versions is mandatory."
 msgstr "La aprobación previa de todas las versiones es obligatoria."
 
-msgid "There is operational conflict with another release stage."
-msgstr "Existe un conflicto operacional con otra etapa de liberación."
+#, python-format
+msgid "There is operational conflict with another release stage: %(item)s."
+msgstr ""
+"Existe un conflicto operacional con otra etapa de liberación: %(item)s."
 
-msgid "There is operational conflict with a change."
-msgstr "Existe un conflicto operacional con un cambio."
+#, python-format
+msgid "There is operational conflict with a change: %(item)s."
+msgstr "Existe un conflicto operacional con un cambio: %(item)s."
 
 msgid "An earlier step has unconfirmed execution."
 msgstr "Un paso anterior no ha confirmado la ejecución."
@@ -29456,6 +29462,9 @@ msgstr "Listos"
 
 msgid "Prerequisites met. Execution will revalidate the conditions and window."
 msgstr "La ejecución revalidará las condiciones y la ventana."
+
+msgid "Create change from this stage"
+msgstr "Crear cambio a partir de esta etapa"
 
 msgid "No associated records."
 msgstr "No hay registros asociados."

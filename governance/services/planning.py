@@ -2004,17 +2004,27 @@ def monitoring_payload(
     return payload
 
 
-def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = "") -> None:
+def apply_deliberation_evidence(target: Any, *, upload=None, url: str = "") -> None:
+    """Store PDF-or-URL evidence on ``target`` (fields: evidence, evidence_name, evidence_sha256, evidence_url).
+
+    Shared by every deliberation-style record (planning decisions, urgent execution
+    authorizations) so the hashing and the exactly-one-piece-of-evidence rule stay
+    in one place.
+    """
     if upload and not url:
         name, _size, _mime, digest = inspect_safe_pdf(upload, document_label=gettext("act of deliberation"))
-        decision.evidence = upload
-        decision.evidence_name = name
-        decision.evidence_sha256 = digest
+        target.evidence = upload
+        target.evidence_name = name
+        target.evidence_sha256 = digest
     elif url and not upload:
-        decision.evidence_url = url
-        decision.evidence_sha256 = hashlib.sha256(url.encode()).hexdigest()
+        target.evidence_url = url
+        target.evidence_sha256 = hashlib.sha256(url.encode()).hexdigest()
     else:
         raise ValidationError(gettext("Provide exactly one PDF of the minutes or an evidence URL."))
+
+
+def _decision_evidence(decision: PlanningDecision, *, upload=None, url: str = "") -> None:
+    apply_deliberation_evidence(decision, upload=upload, url=url)
 
 
 def _create_decision(

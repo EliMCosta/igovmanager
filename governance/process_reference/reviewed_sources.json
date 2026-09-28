@@ -91,7 +91,7 @@
   },
   "execution-authorization": {
     "governance/services/pdca.py#request_authorization": "8a626056915ea9605899fb0b61c3331c1701d935f625f770b6fe87eb8ac8f82d",
-    "governance/services/pdca.py#decide_authorization": "59bae113be85e959b9b00d76d48a3573c72a69542b03fe539653a037715984a0",
+    "governance/services/pdca.py#decide_authorization": "410b38bcae362869ae917e060f5cebe6406c185478bcfd97c3aef305b8068763",
     "governance/services/pdca.py#action_authorized": "2a6a2ff6b942f1d3de2354348d01d55be925a151d86f486dbeda60a2a5297bdb"
   },
   "finding-response": {

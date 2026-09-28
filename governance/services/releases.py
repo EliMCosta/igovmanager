@@ -11,9 +11,10 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.audit import json_value
-from core.models import AuditEvent, BackgroundJob
+from core.issues import Issue
+from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability, scope_queryset
-from governance.models import Application, ConfigurationItem, Product, Service
+from governance.models import Application, ChangeAssessment, ConfigurationItem, Product, Service
 from governance.release_models import (
     TARGET_FIELDS,
     DeploymentState,
@@ -487,7 +488,7 @@ def version_readiness(versions, *, on_date, actor=None):
     return errors
 
 
-def readiness(stage, *, execution=False, actor=None):
+def readiness(stage, *, execution=False, actor=None, viewer=None):
     versions = stage_versions(stage)
     errors = version_readiness(versions, on_date=timezone.localdate(stage.planned_start), actor=actor)
     if execution:
@@ -564,18 +565,35 @@ def readiness(stage, *, execution=False, actor=None):
         if other.target.environment == stage.target.environment and impacts & impacted_nodes(
             stage_versions(other)
         ):
-            errors.append(gettext("There is operational conflict with another release stage."))
-            break
-    from governance.models import ChangeAssessment
+            url = None
+            if viewer and visible(viewer, Release, RELEASE_CAP).filter(pk=other.release_id).exists():
+                url = reverse("management:release-record", args=["stages", other.pk])
+            errors.append(
+                Issue(
+                    gettext("There is operational conflict with another release stage: %(item)s.")
+                    % {"item": str(other)},
+                    url=url,
+                )
+            )
 
     for change in ChangeAssessment.objects.filter(
         status__in=["ASSESSED", "APPROVED"],
         planned_start__lt=stage.planned_end,
         planned_end__gt=stage.planned_start,
-    ).exclude(pk__in=stage.release.stages.values("change_id")):
+    ).exclude(pk__in=stage.release.stages.exclude(change_id=None).values("change_id")):
         if impacts & set(change.target_nodes.values_list("pk", flat=True)):
-            errors.append(gettext("There is operational conflict with a change."))
-            break
+            url = None
+            if (
+                viewer
+                and scope_queryset(ChangeAssessment.objects.all(), viewer).filter(pk=change.pk).exists()
+            ):
+                url = reverse("management:change-detail", args=[change.pk])
+            errors.append(
+                Issue(
+                    gettext("There is operational conflict with a change: %(item)s.") % {"item": str(change)},
+                    url=url,
+                )
+            )
     if execution:
         require(stage.release.approved_by, RELEASE_CAP, "approve", stage.unit_id)
         if stage.release.stages.filter(
@@ -596,6 +614,18 @@ def readiness(stage, *, execution=False, actor=None):
         if release_snapshot(stage.release) != stage.release.approval_snapshot:
             errors.append(gettext("Planning changed after approval; replan release."))
     return {"ready": not errors, "blockers": list(dict.fromkeys(errors)), "bindings": bindings}
+
+
+def stage_requires_missing_change(stage):
+    return stage.target.environment == DeploymentTarget.Environment.PRODUCTION and not stage.change_id
+
+
+def can_create_change_from_stage(actor, stage):
+    return (
+        stage.release.state == Release.State.DRAFT
+        and has_action_capability(actor, RELEASE_CAP, "update", unit_id=str(stage.unit_id))
+        and has_action_capability(actor, CapabilityCode.CHANGES_MANAGE, "create", unit_id=str(stage.unit_id))
+    )
 
 
 @transaction.atomic
