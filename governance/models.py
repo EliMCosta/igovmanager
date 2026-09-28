@@ -2601,7 +2601,14 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
             if previous and previous.state != PlanningNeedCampaignState.DRAFT:
-                frozen = ("foundation_id", "title", "instructions", "starts_on", "ends_on")
+                frozen = ["foundation_id", "title", "instructions", "starts_on", "ends_on"]
+                # extend_need_campaign may push the deadline of an open campaign (recorded with a reason).
+                if (
+                    getattr(self, "_extension_allowed", False)
+                    and previous.state == PlanningNeedCampaignState.OPEN
+                    and self.ends_on > previous.ends_on
+                ):
+                    frozen.remove("ends_on")
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
                     raise ValidationError(gettext("The configuration of an open campaign is unchangeable."))
         self.full_clean()

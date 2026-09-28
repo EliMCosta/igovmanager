@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django import forms
 from django.contrib import messages
@@ -1340,6 +1340,16 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             open_need_campaign(foundation.need_campaign, request.user)
         elif action == "close-campaign":
             close_need_campaign(foundation.need_campaign, request.user)
+        elif action == "extend-campaign":
+            from governance.services.planning import extend_need_campaign
+
+            try:
+                ends_on = date.fromisoformat(request.POST.get("ends_on", ""))
+            except ValueError:
+                raise ValidationError(gettext("Enter the new end date.")) from None
+            extend_need_campaign(
+                foundation.need_campaign, request.user, ends_on=ends_on, reason=request.POST.get("reason", "")
+            )
         elif action == "consolidate-campaign":
             consolidate_need_campaign(foundation.need_campaign, request.user)
         else:
@@ -1355,6 +1365,7 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
         "submit-inventory": "needs",
         "open-campaign": "needs",
         "close-campaign": "needs",
+        "extend-campaign": "needs",
         "consolidate-campaign": "needs",
     }[action]
     return redirect(

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 12:01-0300\n"
+"POT-Creation-Date: 2026-09-28 12:08-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -10498,6 +10498,9 @@ msgstr "Necessidade de TIC"
 msgid "Need updated."
 msgstr "Necessidade atualizada."
 
+msgid "Enter the new end date."
+msgstr "Informe a nova data de término."
+
 msgid "Planning stage updated."
 msgstr "Etapa do planejamento atualizada."
 
@@ -17296,11 +17299,36 @@ msgstr "A campanha não pode ser aberta neste estado."
 msgid "The campaign can only be opened within the collection period."
 msgstr "A campanha só pode ser aberta dentro do período de coleta."
 
+#, python-brace-format
+msgid "Need collection open: {value0}"
+msgstr "Coleta de necessidades aberta: {value0}"
+
+#, python-brace-format
+msgid "Submit your unit's ICT needs by {value0}."
+msgstr "Envie as necessidades de TIC da sua unidade até {value0}."
+
+msgid "Only an open campaign can be extended."
+msgstr "Somente uma campanha aberta pode ser prorrogada."
+
+msgid "Justify the extension."
+msgstr "Justifique a prorrogação."
+
+msgid "The new end must be later than the current end and not in the past."
+msgstr "O novo término deve ser posterior ao atual e não pode estar no passado."
+
+#, python-brace-format
+msgid "Need collection extended: {value0}"
+msgstr "Coleta de necessidades prorrogada: {value0}"
+
+#, python-brace-format
+msgid "New deadline {value0}. {value1}"
+msgstr "Novo prazo {value0}. {value1}"
+
 msgid "Only an open campaign can be closed."
 msgstr "Somente uma campanha aberta pode ser encerrada."
 
-msgid "Only the requester can submit the need."
-msgstr "Somente o solicitante pode submeter a necessidade."
+msgid "Only the requester or a cycle coordinator can submit the need."
+msgstr "Somente o solicitante ou um coordenador do ciclo pode submeter a necessidade."
 
 msgid "The need is not editable."
 msgstr "A necessidade não está editável."
@@ -17312,6 +17340,14 @@ msgstr "Necessidade submetida: {value0}"
 #, python-brace-format
 msgid "{value0} submitted a need for {value1}."
 msgstr "{value0} submeteu uma necessidade por {value1}."
+
+#, python-brace-format
+msgid "Your need was submitted: {value0}"
+msgstr "Sua necessidade foi submetida: {value0}"
+
+#, python-brace-format
+msgid "Submitted on your behalf by {value0}."
+msgstr "Submetida em seu nome por {value0}."
 
 msgid "The campaign doesn't allow triage in this state."
 msgstr "A campanha não permite triagem neste estado."
@@ -23020,6 +23056,15 @@ msgstr "Encerrar coleta"
 
 msgid "Import needs (CSV)"
 msgstr "Importar necessidades (CSV)"
+
+msgid "Extend collection"
+msgstr "Prorrogar coleta"
+
+msgid "New end date"
+msgstr "Nova data de término"
+
+msgid "Extend"
+msgstr "Prorrogar"
 
 msgid "Consolidate inventory and classification"
 msgstr "Consolidar inventário e classificação"

@@ -10,6 +10,7 @@ from typing import Any
 
 from babel.numbers import get_currency_precision
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -2383,7 +2384,85 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
     campaign.opened_at = timezone.now()
     campaign.save(update_fields=["state", "opened_at", "updated_at"])
     record_transition(campaign, actor, "PLANNING_NEEDS_OPEN")
+    for contributor in need_campaign_contributors(campaign):
+        notify(
+            contributor,
+            key=f"planning-campaign-open:{campaign.pk}:{campaign.opened_at.isoformat()}:{contributor.pk}",
+            title=format_lazy(gettext_lazy("Need collection open: {value0}"), value0=campaign.title),
+            message=format_lazy(
+                gettext_lazy("Submit your unit's ICT needs by {value0}."),
+                value0=localized_date(campaign.ends_on),
+            ),
+            link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+        )
     return campaign
+
+
+def need_campaign_contributors(campaign: PlanningNeedCampaign):
+    """Active coordinators and collaborators of the cycle: the people who submit needs."""
+    return (
+        get_user_model()
+        .objects.filter(
+            is_active=True,
+            planning_team_memberships__cycle=campaign.foundation.cycle,
+            planning_team_memberships__active=True,
+            planning_team_memberships__role__in=[PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR],
+        )
+        .distinct()
+    )
+
+
+@transaction.atomic
+def extend_need_campaign(
+    campaign: PlanningNeedCampaign, actor, *, ends_on, reason: str
+) -> PlanningNeedCampaign:
+    """Push the collection deadline of an open campaign, with a recorded justification."""
+    campaign = (
+        PlanningNeedCampaign.objects.select_for_update(of=("self",))
+        .select_related("foundation__cycle")
+        .get(pk=campaign.pk)
+    )
+    ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
+    if campaign.state != PlanningNeedCampaignState.OPEN:
+        raise ValidationError(gettext("Only an open campaign can be extended."))
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError(gettext("Justify the extension."))
+    if ends_on is None or ends_on <= campaign.ends_on or ends_on < timezone.localdate():
+        raise ValidationError(gettext("The new end must be later than the current end and not in the past."))
+    previous = campaign.ends_on
+    campaign.ends_on = ends_on
+    campaign._extension_allowed = True
+    campaign.save(update_fields=["ends_on", "updated_at"])
+    record_transition(
+        campaign,
+        actor,
+        "PLANNING_NEEDS_EXTEND",
+        metadata={"previous_end": previous.isoformat(), "ends_on": ends_on.isoformat(), "reason": reason},
+    )
+    for contributor in need_campaign_contributors(campaign):
+        notify(
+            contributor,
+            key=f"planning-campaign-extended:{campaign.pk}:{ends_on}:{contributor.pk}",
+            title=format_lazy(gettext_lazy("Need collection extended: {value0}"), value0=campaign.title),
+            message=format_lazy(
+                gettext_lazy("New deadline {value0}. {value1}"), value0=localized_date(ends_on), value1=reason
+            ),
+            link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+        )
+    return campaign
+
+
+def can_submit_need_for(actor, need: PlanningNeed) -> bool:
+    """The requester, or a cycle coordinator for the need's unit submitting on their behalf."""
+    if actor.pk == need.requester_id:
+        return True
+    return need.campaign.foundation.cycle.team_memberships.filter(
+        Q(unit__isnull=True) | Q(unit=need.unit_id),
+        user=actor,
+        active=True,
+        role=PlanningTeamRole.COORDINATOR,
+    ).exists()
 
 
 @transaction.atomic
@@ -2413,8 +2492,8 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         .get(pk=need.pk)
     )
     ensure_need_contributor(actor, need.campaign, need.unit)
-    if actor.pk != need.requester_id:
-        raise PermissionDenied(gettext("Only the requester can submit the need."))
+    if not can_submit_need_for(actor, need):
+        raise PermissionDenied(gettext("Only the requester or a cycle coordinator can submit the need."))
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
         raise ValidationError(gettext("The need is not editable."))
@@ -2439,7 +2518,22 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
     )
-    record_transition(need, actor, "PLANNING_NEED_SUBMIT")
+    record_transition(
+        need,
+        actor,
+        "PLANNING_NEED_SUBMIT",
+        metadata={"on_behalf_of": need.requester_id} if actor.pk != need.requester_id else None,
+    )
+    if actor.pk != need.requester_id:
+        notify(
+            need.requester,
+            key=f"planning-need-submitted-for:{need.pk}:{submission_time.isoformat()}",
+            title=format_lazy(gettext_lazy("Your need was submitted: {value0}"), value0=f"{need.code}"),
+            message=format_lazy(gettext_lazy("Submitted on your behalf by {value0}."), value0=f"{actor}"),
+            link=_planning_cycle_link(
+                need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
+            ),
+        )
     return need
 
 
@@ -5277,6 +5371,26 @@ def schedule_planning_alerts() -> dict[str, int]:
             severity=NotificationSeverity.WARNING,
         )
         counts["campaigns"] += 1
+        if days <= 3:
+            # Contributors hear it too, close to the deadline, once per deadline.
+            for contributor in need_campaign_contributors(campaign):
+                notify(
+                    contributor,
+                    key=f"planning-campaign-closing:{campaign.pk}:{campaign.ends_on}:{contributor.pk}",
+                    title=format_lazy(
+                        ngettext_lazy(
+                            "Need collection closes in {days} day",
+                            "Need collection closes in {days} days",
+                            days,
+                        ),
+                        days=days,
+                    ),
+                    message=campaign.title,
+                    link=_planning_cycle_link(
+                        campaign.foundation.cycle_id, "needs", foundation=campaign.foundation
+                    ),
+                    severity=NotificationSeverity.WARNING,
+                )
     actions = PlanningAction.objects.filter(
         plan_revision__state=ICTPlanRevisionState.APPROVED,
         planned_end__lt=today,

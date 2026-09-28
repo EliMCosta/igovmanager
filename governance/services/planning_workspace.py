@@ -581,6 +581,7 @@ def workspace(request, cycle):
     criteria = list(visible(foundation.priority_criteria.all(), user, cycle)) if foundation else []
     for need in needs:
         need.ui_can_edit = False
+        need.ui_can_submit = False
         need.ui_can_align = False
         # Rework after a return: same triage controls as a submitted need, just also
         # shown for a prior decision while the foundation is back for correction.
@@ -594,11 +595,14 @@ def workspace(request, cycle):
             need.ui_can_align = True
         except (PermissionDenied, ValidationError):
             pass
-        if need.requester_id == user.pk and need.state in {"DRAFT", "RETURNED"}:
+        if need.state in {"DRAFT", "RETURNED"} and (
+            need.requester_id == user.pk or domain.can_submit_need_for(user, need)
+        ):
             try:
                 domain.ensure_need_campaign_collecting(campaign, need=need)
                 domain.ensure_need_contributor(user, campaign, need.unit)
-                need.ui_can_edit = True
+                need.ui_can_submit = True
+                need.ui_can_edit = need.requester_id == user.pk
             except (PermissionDenied, ValidationError):
                 pass
         scores = {score.criterion_id: score for score in need.scores.all()}
