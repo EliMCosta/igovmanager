@@ -62,6 +62,7 @@ from .project_services import (
     simulate_schedule,
     transition_cycle,
 )
+from .scheduling import critical_task_ids
 
 RESOURCE_LABELS = {
     "calendar": gettext_lazy("Project calendar"),
@@ -132,6 +133,10 @@ def workspace(request, pk, tab):
         else workspace_outline(project, request.user, unit_scope=unit_scope)
     )
     rows = data["tasks"]
+    # On the whole schedule, before filters hide links of the chain.
+    critical = critical_task_ids(project, rows, data["dependencies"]) if tab == "gantt" else set()
+    for row in rows:
+        row["critical"] = row["id"] in critical
     by_id = {row["id"]: row for row in rows}
     for row in rows:
         ancestors = []
@@ -238,6 +243,7 @@ def workspace(request, pk, tab):
             "parent": row["parent"],
             "group": row["group"],
             "overdue": row["overdue"],
+            "critical": row["critical"],
             "blocked_by_dependency": row["blocked_by_dependency"],
             "blocked_start": row["blocked_start"],
             "blocked_finish": row["blocked_finish"],

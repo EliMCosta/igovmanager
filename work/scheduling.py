@@ -290,3 +290,60 @@ def mark_schedule_dirty(task):
     Project.objects.filter(pk__in=connected_project_ids({task.project_id})).update(
         schedule_needs_recalculation=True
     )
+
+
+def critical_task_ids(project, rows, dependencies) -> set[str]:
+    """Open leaf tasks with no float: a backward pass from the latest planned finish over
+    in-project dependencies, inverting dependency_bound on the project calendar."""
+    from .project_services import WorkCalendar
+
+    calendar = WorkCalendar(project)
+    tasks = {
+        row["id"]: (date.fromisoformat(row["start"]), date.fromisoformat(row["end"]))
+        for row in rows
+        if row["start"] and row["end"] and not row["group"] and row["status"] != "CANCELLED"
+    }
+    if not tasks:
+        return set()
+    successors = {}
+    for dep in dependencies:
+        if not dep["external"] and dep["predecessor"] in tasks and dep["successor"] in tasks:
+            successors.setdefault(dep["predecessor"], []).append(dep)
+    finish = max(end for _, end in tasks.values())
+    late_start, late_finish = {}, {}
+
+    def span(task_id):
+        start, end = tasks[task_id]
+        return max(calendar.duration(start, end), 1) - 1
+
+    # Successors before predecessors (Kahn on the reversed graph); tasks caught in a
+    # dependency cycle, which the engine rejects, are never reached and stay unflagged.
+    pending = {task_id: len(successors.get(task_id, [])) for task_id in tasks}
+    predecessors = {}
+    for items in successors.values():
+        for dep in items:
+            predecessors.setdefault(dep["successor"], []).append(dep["predecessor"])
+    ready = [task_id for task_id, count in pending.items() if not count]
+    while ready:
+        task_id = ready.pop()
+        latest = finish
+        for dep in successors.get(task_id, []):
+            successor = dep["successor"]
+            event = late_start[successor] if dep["dependency_type"][1] == "S" else late_finish[successor]
+            origin = calendar.add(event, -(dep["lag"] + (dep["dependency_type"] == "FS")))
+            if dep["dependency_type"][0] == "S":
+                origin = calendar.add(origin, span(task_id))
+            latest = min(latest, origin)
+        late_finish[task_id] = latest
+        late_start[task_id] = calendar.add(latest, -span(task_id))
+        for predecessor in predecessors.get(task_id, []):
+            pending[predecessor] -= 1
+            if not pending[predecessor]:
+                ready.append(predecessor)
+    return {
+        row["id"]
+        for row in rows
+        if row["id"] in late_start
+        and row["status"] != "DONE"
+        and late_start[row["id"]] <= calendar.next_working(tasks[row["id"]][0])
+    }

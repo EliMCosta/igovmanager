@@ -790,15 +790,30 @@ def execution_evidence(actor, action):
             "progress": project.progress_percent,
             "actual_cost": None,
             "logged_person_days": None,
+            "logged_hours": None,
         }
         if project.pk in detailed:
             row["actual_cost"] = costs.get(project.pk)
-            logged = hours.get(project.pk)
+            logged = row["logged_hours"] = hours.get(project.pk)
             # Person-days of 8 hours, the unit PDTI actions use for estimated effort.
             row["logged_person_days"] = round(logged / 8, 1) if logged else None
         evidence.append(row)
     # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.
     return evidence
+
+
+def logged_effort(evidence, estimated_person_days) -> dict | None:
+    """Person-days logged on an action's linked projects, against the action's estimate.
+    Projects may serve several actions, so this is evidence, not the action's own effort."""
+    hours = [row["logged_hours"] for row in evidence if row["logged_hours"]]
+    if not hours:
+        return None
+    logged = sum(hours) / 8
+    return {
+        "logged": round(logged, 1),
+        "estimated": estimated_person_days,
+        "percent": round(logged * 100 / estimated_person_days) if estimated_person_days else None,
+    }
 
 
 def linked_project_progress(evidence) -> int | None:

@@ -98,6 +98,30 @@ _STATUS_RANK_ORDER = (
 )
 
 
+def leaf_done_share(total, done, estimated=0, hours=0, done_estimated=0, done_hours=0):
+    """Done leaves in leaf units. Once any leaf has an estimate, leaves weigh their estimated
+    hours (unestimated ones weigh the average estimate); otherwise each leaf weighs one."""
+    if not estimated or not hours:
+        return done
+    average = Decimal(hours) / estimated
+    done_weight = Decimal(done_hours) + (done - done_estimated) * average
+    return float(total * done_weight / (Decimal(hours) + (total - estimated) * average))
+
+
+def leaves_done_share(leaves):
+    """leaf_done_share for loaded leaf tasks (anything with status and estimated_hours)."""
+    estimated = [leaf for leaf in leaves if leaf.estimated_hours is not None]
+    done = [leaf for leaf in estimated if leaf.status == TaskStatus.DONE]
+    return leaf_done_share(
+        len(leaves),
+        sum(leaf.status == TaskStatus.DONE for leaf in leaves),
+        len(estimated),
+        sum(leaf.estimated_hours for leaf in estimated),
+        len(done),
+        sum(leaf.estimated_hours for leaf in done),
+    )
+
+
 def priority_rank():
     """URGENT..LOW as an ascending integer, for ordering/sorting by priority."""
     return models.Case(
@@ -421,13 +445,22 @@ class Project(TimeStampedUUIDModel):
     @property
     def progress_percent(self) -> int:
         if "_leaf_total" in self.__dict__:  # with_schedule_rollups
-            total, done = self._leaf_total, self._leaf_done
-        else:
-            tasks = self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
-                status=TaskStatus.CANCELLED
+            total = self._leaf_total
+            done = leaf_done_share(
+                total,
+                self._leaf_done,
+                self._leaf_estimated,
+                self._leaf_hours,
+                self._leaf_done_estimated,
+                self._leaf_done_hours,
             )
-            total = tasks.count()
-            done = tasks.filter(status=TaskStatus.DONE).count() if total else 0
+        else:
+            leaves = list(
+                self.tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True)
+                .exclude(status=TaskStatus.CANCELLED)
+                .only("status", "estimated_hours")
+            )
+            total, done = len(leaves), leaves_done_share(leaves)
         if not total:
             return 100 if self.status == ProjectStatus.COMPLETED else 0
         return round(done * 100 / total)
@@ -1253,19 +1286,33 @@ from .scrum_models import BacklogItem, Sprint, SprintItem  # noqa: E402, F401
 
 def with_schedule_rollups(queryset):
     """Annotate what forecast_finish and progress_percent would otherwise query per project."""
-    from django.db.models import Count, Max, OuterRef, Subquery
+    from django.db.models import Count, Max, OuterRef, Subquery, Sum
     from django.db.models.functions import Coalesce
 
     tasks = Task.objects.filter(project=OuterRef("pk")).order_by().values("project")
     leaves = tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
         status=TaskStatus.CANCELLED
     )
+    estimated = leaves.filter(estimated_hours__isnull=False)
+
+    def count(rows):
+        return Coalesce(Subquery(rows.annotate(n=Count("pk")).values("n")), 0)
+
+    def hours(rows):
+        return Coalesce(
+            Subquery(rows.annotate(n=Sum("estimated_hours")).values("n")),
+            Decimal(0),
+            output_field=models.DecimalField(),
+        )
+
     return queryset.annotate(
         _forecast_finish=Subquery(
             tasks.exclude(status="CANCELLED").annotate(value=Max("due_date")).values("value")
         ),
-        _leaf_total=Coalesce(Subquery(leaves.annotate(n=Count("pk")).values("n")), 0),
-        _leaf_done=Coalesce(
-            Subquery(leaves.filter(status=TaskStatus.DONE).annotate(n=Count("pk")).values("n")), 0
-        ),
+        _leaf_total=count(leaves),
+        _leaf_done=count(leaves.filter(status=TaskStatus.DONE)),
+        _leaf_estimated=count(estimated),
+        _leaf_hours=hours(estimated),
+        _leaf_done_estimated=count(estimated.filter(status=TaskStatus.DONE)),
+        _leaf_done_hours=hours(estimated.filter(status=TaskStatus.DONE)),
     )

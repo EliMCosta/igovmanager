@@ -990,7 +990,7 @@ def monitoring_context(period, *, perspective=None, mine=False):
 
 
 def monitoring_workspace(period, user, *, mine=False, perspective=None):
-    from governance.services.planning_value import execution_evidence
+    from governance.services.planning_value import execution_evidence, logged_effort
     from work.planning import project_references
 
     cycle = period.plan_revision.plan.cycle
@@ -1043,6 +1043,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                 + str(item.pk)
             )
             url += ("&" if "?" in url else "?") + urlencode(context)
+            evidence = execution_evidence(user, item) if kind == "action" else []
             rows.append(
                 {
                     "item": item,
@@ -1060,7 +1061,10 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     "editable": editable,
                     "url": url,
                     "projects": project_references(item, user) if kind == "action" else [],
-                    "delivery_evidence": execution_evidence(user, item) if kind == "action" else [],
+                    "delivery_evidence": evidence,
+                    "logged_effort": logged_effort(evidence, item.estimated_person_days)
+                    if kind == "action"
+                    else None,
                     "kr": (
                         item.key_result(update.measurement, today=period.period_end)
                         if kind == "indicator" and update

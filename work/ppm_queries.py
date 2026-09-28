@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from copy import copy
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
@@ -30,6 +31,7 @@ from .models import (
     ProjectStatus,
     Task,
     TaskDependency,
+    leaves_done_share,
 )
 from .permissions import task_queryset_for_user
 from .ppm_forms import FilterForm
@@ -77,6 +79,7 @@ class _SummaryTask:
     start_date: date | None
     due_date: date | None
     closed_at: datetime | None
+    estimated_hours: Decimal | None
 
     @property
     def is_terminal(self):
@@ -234,6 +237,7 @@ class ManagementData:
                 "start_date",
                 "due_date",
                 "closed_at",
+                "estimated_hours",
             )
         ):
             task = _SummaryTask(*values)
@@ -284,6 +288,7 @@ class ManagementData:
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),
                 "tasks_total": len(leaves),
                 "tasks_done": sum(t.status == "DONE" for t in leaves),
+                "tasks_progress": leaves_done_share(leaves),
                 "overdue": health == "OVERDUE",
                 "automatic_health": health,
                 # Days the latest open task finishes after the planned end (negative: ahead).
@@ -343,7 +348,14 @@ class ManagementData:
         rows = [self.project_metrics[pk] for pk in ids]
         result = {
             name: sum(row[name] for row in rows)
-            for name in ("deliveries_total", "deliveries_done", "tasks_total", "tasks_done", "overdue")
+            for name in (
+                "deliveries_total",
+                "deliveries_done",
+                "tasks_total",
+                "tasks_done",
+                "tasks_progress",
+                "overdue",
+            )
         }
         variances = [row["finish_variance_days"] for row in rows if row["finish_variance_days"] is not None]
         estimated = [row["cost_estimated"] for row in rows if row["cost_estimated"] is not None]
@@ -368,7 +380,7 @@ class ManagementData:
             {"label": ProjectStatus(value).label, "count": count}
             for value, count in result["statuses"].items()
         ]
-        result["progress"] = ratio(result["tasks_done"], result["tasks_total"])
+        result["progress"] = ratio(result["tasks_progress"], result["tasks_total"])
         return result
 
     def row(self, obj, ids=None):

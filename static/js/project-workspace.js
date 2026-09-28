@@ -255,6 +255,7 @@
           const task = byId.get(wrapper.dataset.id);
           wrapper.classList.toggle("project-group", task.group);
           wrapper.classList.toggle("project-overdue", task.overdue);
+          wrapper.classList.toggle("project-critical", task.critical);
           wrapper.classList.toggle("project-milestone", task.type === "MILESTONE");
           wrapper.setAttribute("tabindex", "0");
           wrapper.setAttribute("role", "button");

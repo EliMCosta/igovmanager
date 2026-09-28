@@ -35603,3 +35603,25 @@ msgstr "Plan táctico creado."
 
 msgid "Configure the service responsibilities and policies to begin."
 msgstr "Configure las responsabilidades y políticas del servicio para comenzar."
+
+msgid "No float: a delay here delays the project finish."
+msgstr "Sin holgura: un retraso aquí retrasa el fin del proyecto."
+
+msgid "Critical path"
+msgstr "Ruta crítica"
+
+#, python-format
+msgid ""
+"Logged on linked projects: %(logged)s of %(estimated)s estimated person-"
+"days (%(percent)s%%)"
+msgstr ""
+"Registrado en los proyectos vinculados: %(logged)s de %(estimated)s días-"
+"persona estimados (%(percent)s%%)"
+
+#, python-format
+msgid ""
+"Logged on linked projects: %(logged)s person-days (the action has no "
+"estimate)"
+msgstr ""
+"Registrado en los proyectos vinculados: %(logged)s días-persona (la "
+"acción no tiene estimación)"

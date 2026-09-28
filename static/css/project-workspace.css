@@ -127,6 +127,8 @@
 #project-gantt .gantt .project-milestone .bar { fill: var(--project-color); }
 #project-gantt .gantt .project-milestone .bar-progress { display: none; }
 #project-gantt .gantt .project-overdue .bar { stroke: var(--gov-danger); stroke-width: 2; }
+#project-gantt .gantt .project-critical .bar { stroke: var(--gov-warning-solid); stroke-width: 2; stroke-dasharray: 4 2; }
+.project-text-critical { color: var(--gov-warning); font-weight: 600; }
 #project-gantt .gantt .bar-wrapper.is-selected .bar, #project-gantt .gantt .bar-wrapper:focus .bar { stroke-width: 3; filter: drop-shadow(0 2px 3px #22364c22); }
 #project-gantt .gantt .bar-wrapper:focus { outline: none; }
 .project-gantt-legend { display: flex; flex-wrap: wrap; gap: .6rem 1rem; padding: .8rem 1.2rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: .875rem; }

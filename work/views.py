@@ -52,6 +52,7 @@ from .models import (
     TaskPoolPolicy,
     TaskStatus,
     WorkPriority,
+    leaves_done_share,
     priority_rank,
     status_rank,
 )
@@ -239,7 +240,13 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 Prefetch(
                     "tasks",
                     queryset=Task.objects.only(
-                        "pk", "project_id", "parent_id", "structure_type", "status", "due_date"
+                        "pk",
+                        "project_id",
+                        "parent_id",
+                        "structure_type",
+                        "status",
+                        "due_date",
+                        "estimated_hours",
                     ),
                 ),
                 "memberships",
@@ -282,7 +289,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
         if ppm_visible:
             metrics = data.project_metrics[project.pk]
             project.list_health = metrics["automatic_health"]
-            total, done = metrics["tasks_total"], metrics["tasks_done"]
+            total, done = metrics["tasks_total"], metrics["tasks_progress"]
         else:
             task_facts = list(project.tasks.all())
             project.list_health = project.health_from_tasks(task_facts)
@@ -292,7 +299,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 for task in task_facts
                 if task.structure_type == "ACTIVITY" and task.pk not in parents and task.status != "CANCELLED"
             ]
-            total, done = len(leaves), sum(task.status == "DONE" for task in leaves)
+            total, done = len(leaves), leaves_done_share(leaves)
         project.list_progress = (
             round(done * 100 / total) if total else (100 if project.status == "COMPLETED" else 0)
         )
