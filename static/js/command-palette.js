@@ -21,7 +21,20 @@
     entries = [];
   }
 
-  const RECENTS_KEY = "govtic-palette-recent";
+  // Recents are kept per user and dropped at sign-out: record titles must not
+  // show up for the next person using the same browser.
+  const RECENTS_PREFIX = "govtic-palette-recent";
+  const RECENTS_KEY = `${RECENTS_PREFIX}:${dialog.dataset.userKey || "anonymous"}`;
+  const RECORD_RECENT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+  const clearRecents = () => {
+    try {
+      Object.keys(window.localStorage)
+        .filter((key) => key.startsWith(RECENTS_PREFIX))
+        .forEach((key) => window.localStorage.removeItem(key));
+    } catch (error) { /* storage unavailable */ }
+  };
+  try { window.localStorage.removeItem(RECENTS_PREFIX); } catch (error) { /* storage unavailable */ }
+  document.querySelectorAll("form[data-logout-form]").forEach((form) => form.addEventListener("submit", clearRecents));
   const normalize = (value) => String(value || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -30,7 +43,9 @@
   const readRecents = () => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(RECENTS_KEY) || "[]");
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      const now = Date.now();
+      return parsed.filter((item) => item && (!item.record || now - Number(item.at || 0) < RECORD_RECENT_MAX_AGE));
     } catch (error) {
       return [];
     }
