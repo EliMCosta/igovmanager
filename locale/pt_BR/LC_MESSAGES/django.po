@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:14-0300\n"
+"POT-Creation-Date: 2026-09-28 08:30-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -320,7 +320,9 @@ msgid "Spread over (days)"
 msgstr "Distribuir ao longo de (dias)"
 
 msgid "Due dates are spread evenly over this many days, domain by domain."
-msgstr "Os vencimentos são distribuídos igualmente ao longo desses dias, domínio a domínio."
+msgstr ""
+"Os vencimentos são distribuídos igualmente ao longo desses dias, domínio a "
+"domínio."
 
 msgid "Only controls without a due date"
 msgstr "Somente controles sem data de vencimento"
@@ -5453,8 +5455,8 @@ msgstr "Exportar contratos"
 msgid "Contract review"
 msgstr "Revisão contratual"
 
-msgid "Export of contracts"
-msgstr "Exportação de contratos"
+msgid "Exports"
+msgstr "Exportações"
 
 msgid "Prepare publication"
 msgstr "Preparar publicação"
@@ -15900,6 +15902,24 @@ msgid_plural "of {value0} jobs in the queue"
 msgstr[0] "de {value0} trabalho na fila"
 msgstr[1] "de {value0} trabalhos na fila"
 
+msgid "Assignee or requirement"
+msgstr "Responsável ou requisito"
+
+msgid "Deadline"
+msgstr "Prazo"
+
+msgid "Inherent score"
+msgstr "Pontuação inerente"
+
+msgid "Residual score"
+msgstr "Pontuação residual"
+
+msgid "Response due"
+msgstr "Prazo da resposta"
+
+msgid "Remediation due"
+msgstr "Prazo da correção"
+
 msgid "Managers"
 msgstr "Gestores"
 
@@ -15911,6 +15931,21 @@ msgstr "Processo contratação"
 
 msgid "Outstanding items"
 msgstr "Pendências"
+
+msgid "Committed"
+msgstr "Empenhado"
+
+msgid "Recognized obligations"
+msgstr "Liquidações"
+
+msgid "Paid"
+msgstr "Pago"
+
+msgid "Available balance"
+msgstr "Saldo disponível"
+
+msgid "The user does not have permission to export these records."
+msgstr "O usuário não tem permissão para exportar estes registros."
 
 msgid "The user does not have permission to export contracts."
 msgstr "O usuário não possui permissão para exportar contratos."
@@ -19459,9 +19494,6 @@ msgstr "Ligantes"
 msgid "Dispatched at"
 msgstr "Expedido em"
 
-msgid "Deadline"
-msgstr "Prazo"
-
 msgid "Last sequence"
 msgstr "Última sequência"
 
@@ -20225,11 +20257,17 @@ msgid ""
 msgid_plural ""
 "%(count)s recurring controls have no due date yet and won't be assessed "
 "until scheduled."
-msgstr[0] "%(count)s controle recorrente ainda não tem vencimento e não será avaliado até ser agendado."
-msgstr[1] "%(count)s controles recorrentes ainda não têm vencimento e não serão avaliados até serem agendados."
+msgstr[0] ""
+"%(count)s controle recorrente ainda não tem vencimento e não será avaliado "
+"até ser agendado."
+msgstr[1] ""
+"%(count)s controles recorrentes ainda não têm vencimento e não serão "
+"avaliados até serem agendados."
 
 msgid "Every recurring control has a due date. Reschedule a domain if needed."
-msgstr "Todos os controles recorrentes têm vencimento. Reagende um domínio se necessário."
+msgstr ""
+"Todos os controles recorrentes têm vencimento. Reagende um domínio se "
+"necessário."
 
 msgid "Schedule"
 msgstr "Agendamento"
@@ -21129,6 +21167,9 @@ msgid ""
 msgstr ""
 "Gestão conjunta da 1ª e 2ª linhas para achados internos e de relatórios "
 "externos."
+
+msgid "Export findings"
+msgstr "Exportar achados"
 
 msgid "Internal findings"
 msgstr "Achados internos"
@@ -22477,9 +22518,6 @@ msgstr "Nenhuma notificação."
 
 msgid "Budget execution"
 msgstr "Execução orçamentária"
-
-msgid "Committed"
-msgstr "Empenhado"
 
 msgid "Executed"
 msgstr "Executado"
@@ -25028,9 +25066,6 @@ msgstr "Nenhum lançamento."
 msgid "Accrued"
 msgstr "Liquidado"
 
-msgid "Paid"
-msgstr "Pago"
-
 msgid "Obligations and penalties"
 msgstr "Obrigações e penalidades"
 
@@ -25223,17 +25258,12 @@ msgid "The worker is generating the file without blocking its navigation."
 msgstr "O worker está gerando o arquivo sem bloquear sua navegação."
 
 msgid ""
-"Consult generated contract files, authorship, expiration, and download "
+"Consult generated export files, authorship, expiration, and download "
 "availability."
-msgstr ""
-"Consulte arquivos de contratos gerados, autoria, expiração e disponibilidade "
-"para download."
+msgstr "Consulte os arquivos exportados, a autoria, a expiração e a disponibilidade de download."
 
 msgid "File or author"
 msgstr "Arquivo ou autor"
-
-msgid "Appeal"
-msgstr "Recurso"
 
 msgid "Expiration"
 msgstr "Expiração"
@@ -29697,6 +29727,9 @@ msgstr "Nenhuma avaliação registrada."
 msgid "Inherent risk, controls, treatment and residual exposure."
 msgstr "Risco inerente, controles, tratamento e exposição residual."
 
+msgid "Export risks"
+msgstr "Exportar riscos"
+
 msgid "Policies"
 msgstr "Políticas"
 
@@ -30169,6 +30202,9 @@ msgstr ""
 "Responsabilidades pessoais, filas de tarefas e tarefas sincronizadas da "
 "plataforma."
 
+msgid "Export tasks"
+msgstr "Exportar tarefas"
+
 msgid "Task Indicators"
 msgstr "Indicadores de tarefas"
 
@@ -30229,9 +30265,6 @@ msgstr "Aplicar às selecionadas"
 
 msgid "Select all tasks on this page"
 msgstr "Selecionar todas as tarefas desta página"
-
-msgid "Assignee or requirement"
-msgstr "Responsável ou requisito"
 
 #, python-format
 msgid "Select %(title)s"

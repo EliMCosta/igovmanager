@@ -180,6 +180,7 @@ from core.list_filters import apply_sort, choice_filter, list_filter_context, se
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
 from core.permissions import CapabilityGrants, has_action_capability
+from governance.services import export_registry
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
 
@@ -2936,6 +2937,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         request,
         "compliance/finding_list.html",
         {
+            "can_export": export_registry.can_export(request.user, "FINDINGS"),
             "internal_findings": internal_findings,
             "external_findings": external_findings,
             "creation_options": creation_options,

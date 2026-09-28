@@ -671,6 +671,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
         ],
         "kinds": TaskKind.choices,
         "can_manage_pools": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "update"),
+        "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
         "counters": {
             "open": open_tasks.count(),
             "overdue": open_tasks.filter(due_date__lt=today).count(),

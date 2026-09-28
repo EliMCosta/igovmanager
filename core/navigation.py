@@ -442,7 +442,14 @@ READ_RULES = {
     "pages": _read(_CODE.PAGES_MANAGE, _CODE.PUBLICATIONS_REVIEW, _CODE.AUDIT_VIEW, global_only=True),
     "imports": _read(_CODE.CONTRACT_IMPORT_VIEW, _CODE.CONTRACT_IMPORT_MANAGE, global_only=True)
     + _read(_CODE.SCF_CATALOG_IMPORT, action="import", global_only=True),
-    "exports": _read(_CODE.CONTRACTS_MANAGE, action="export"),
+    "exports": _read(
+        _CODE.CONTRACTS_MANAGE,
+        _CODE.TASKS_MANAGE,
+        _CODE.GOVERNANCE_MANAGE,
+        _CODE.COMPLIANCE_VIEW,
+        _CODE.COMPLIANCE_ASSURANCE_READ,
+        action="export",
+    ),
     "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
     "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
 }
@@ -1336,13 +1343,13 @@ for _route_name in (
     "contract-review-reassign",
 ):
     _route("management", _route_name, "contracts", local_item="contract-reviews")
-_route("management", "export-list", "exports", gettext_lazy("Contracts"))
+_route("management", "export-list", "exports", gettext_lazy("Exports"))
 _route(
     "management",
     "export-detail",
     "exports",
-    gettext_lazy("Export of contracts"),
-    parents=((gettext_lazy("Contracts"), "management:export-list"),),
+    gettext_lazy("Export"),
+    parents=((gettext_lazy("Exports"), "management:export-list"),),
 )
 _route("management", "export-download", "exports")
 
@@ -2127,7 +2134,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if item == "exports":
         primary = [
-            _local_link("exports", label=gettext("Contracts"), active=local_item == "exports"),
+            _local_link("exports", label=gettext("Exports"), active=local_item == "exports"),
         ]
         if compliance_access:
             primary.append(_local_link("compliance-reports", active=local_item == "compliance-reports"))

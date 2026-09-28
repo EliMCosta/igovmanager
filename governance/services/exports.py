@@ -38,6 +38,10 @@ HEADERS = [
     gettext_lazy("Procedures"),
     gettext_lazy("Payment procedure"),
     gettext_lazy("Outstanding items"),
+    gettext_lazy("Committed"),
+    gettext_lazy("Recognized obligations"),
+    gettext_lazy("Paid"),
+    gettext_lazy("Available balance"),
 ]
 
 
@@ -73,6 +77,10 @@ def can_download_export(export, user):
     """Authorize both the stored rows' original units and their current records."""
     if has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
         return True
+    if export.resource != "CONTRACTS":
+        from governance.services.export_registry import can_download
+
+        return can_download(export, user)
     grants = CapabilityGrants(user)
     snapshot = export.parameters.get("exported_scope")
     if snapshot is None:
@@ -112,22 +120,26 @@ def _contract_rows(contracts):
             contract.procurement_process,
             contract.payment_process,
             "; ".join(contract.quality_issues()),
+            format_money(contract.committed_amount),
+            format_money(contract.settled_amount),
+            format_money(contract.paid_amount),
+            format_money(contract.available_balance),
         ]
 
 
-def _csv(rows: list[list]) -> bytes:
+def _csv(rows: list[list], headers=HEADERS) -> bytes:
     output = io.StringIO()
     writer = safe_csv_writer(output, delimiter=";", lineterminator="\n")
-    writer.writerow([str(header) for header in HEADERS])
+    writer.writerow([str(header) for header in headers])
     writer.writerows(rows)
     return b"\xef\xbb\xbf" + output.getvalue().encode("utf-8")
 
 
-def _xlsx(rows: list[list], scope_label="") -> bytes:
+def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
     workbook = Workbook(write_only=True)
     workbook.properties.description = scope_label
-    sheet = workbook.create_sheet(str(gettext("Contracts")))
-    sheet.append(neutralize_spreadsheet_row(str(header) for header in HEADERS))
+    sheet = workbook.create_sheet(str(title or gettext("Contracts"))[:31])
+    sheet.append(neutralize_spreadsheet_row(str(header) for header in headers))
     for row in rows:
         sheet.append(neutralize_spreadsheet_row(row))
     output = io.BytesIO()
@@ -135,9 +147,10 @@ def _xlsx(rows: list[list], scope_label="") -> bytes:
     return output.getvalue()
 
 
-def _pdf(rows: list[list], scope_label="") -> bytes:
+def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
     html = render_to_string(
-        "exports/contracts_pdf.html", {"headers": HEADERS, "rows": rows, "scope_label": scope_label}
+        "exports/contracts_pdf.html",
+        {"headers": headers, "rows": rows, "scope_label": scope_label, "title": title},
     )
     return HTML(string=html).write_pdf()
 
@@ -149,7 +162,58 @@ def generate_export(export: ExportRequest) -> ExportRequest:
         return _generate_export(export)
 
 
+def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts"):
+    stamp = timezone.localdate().isoformat()
+    label = export.parameters.get("analysis_scope", {}).get("label", "")
+    # Contract files keep the original call shape; other resources pass their own columns.
+    layout = {} if headers is HEADERS else {"headers": headers, "title": title}
+    if export.format == ExportFormat.CSV:
+        content = _csv(rows, **({"headers": headers} if layout else {}))
+        extension, content_type = "csv", "text/csv; charset=utf-8"
+    elif export.format == ExportFormat.XLSX:
+        content = _xlsx(rows, label, **layout)
+        extension = "xlsx"
+        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        content, extension, content_type = _pdf(rows, label, **layout), "pdf", "application/pdf"
+    export.content = content
+    export.filename = f"govtic-{basename}-{stamp}.{extension}"
+    export.content_type = content_type
+    export.status = ExportStatus.READY
+    export.expires_at = timezone.now() + timedelta(days=1)
+    export.error = ""
+    export.save()
+
+
+def _generate_registered_export(export: ExportRequest) -> ExportRequest:
+    from governance.services.export_registry import RESOURCES
+
+    resource = RESOURCES[export.resource]
+    if not resource.can_export(export.requested_by):
+        raise PermissionError(gettext("The user does not have permission to export these records."))
+    export.status = ExportStatus.PROCESSING
+    export.save(update_fields=["status", "updated_at"])
+    try:
+        records = list(resource.records(export.requested_by, export.parameters))
+        export.parameters["exported_ids"] = [str(record.pk) for record in records]
+        _encode(
+            export,
+            list(resource.rows(records)),
+            headers=resource.headers,
+            title=resource.label,
+            basename=resource.filename,
+        )
+    except Exception as exc:
+        export.status = ExportStatus.FAILED
+        export.error = str(exc)[:8000]
+        export.save(update_fields=["status", "error", "updated_at"])
+        raise
+    return export
+
+
 def _generate_export(export: ExportRequest) -> ExportRequest:
+    if export.resource != "CONTRACTS":
+        return _generate_registered_export(export)
     if not has_action_capability(
         export.requested_by,
         CapabilityCode.CONTRACTS_MANAGE,
@@ -169,27 +233,7 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
             "contract_ids": [str(contract.pk) for contract in contracts],
             "unit_ids": sorted({str(contract.unit_id or "") for contract in contracts}),
         }
-        rows = list(_contract_rows(contracts))
-        stamp = timezone.localdate().isoformat()
-        if export.format == ExportFormat.CSV:
-            content = _csv(rows)
-            extension = "csv"
-            content_type = "text/csv; charset=utf-8"
-        elif export.format == ExportFormat.XLSX:
-            content = _xlsx(rows, export.parameters.get("analysis_scope", {}).get("label", ""))
-            extension = "xlsx"
-            content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        else:
-            content = _pdf(rows, export.parameters.get("analysis_scope", {}).get("label", ""))
-            extension = "pdf"
-            content_type = "application/pdf"
-        export.content = content
-        export.filename = f"govtic-contracts-{stamp}.{extension}"
-        export.content_type = content_type
-        export.status = ExportStatus.READY
-        export.expires_at = timezone.now() + timedelta(days=1)
-        export.error = ""
-        export.save()
+        _encode(export, list(_contract_rows(contracts)))
     except Exception as exc:
         export.status = ExportStatus.FAILED
         export.error = str(exc)[:8000]
@@ -199,14 +243,18 @@ def _generate_export(export: ExportRequest) -> ExportRequest:
 
 
 @transaction.atomic
-def request_export(*, actor, format, unit_id="", scope=None, filters=None):
+def request_export(*, actor, format, unit_id="", scope=None, filters=None, resource="CONTRACTS"):
     from django.contrib.auth import get_user_model
     from django.core.exceptions import PermissionDenied, ValidationError
 
     from core.admission import AdmissionLimited
     from core.models import BackgroundJob
+    from governance.services.export_registry import RESOURCES
 
-    if not has_action_capability(
+    if resource != "CONTRACTS":
+        if resource not in RESOURCES or not RESOURCES[resource].can_export(actor):
+            raise PermissionDenied
+    elif not has_action_capability(
         actor, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=None if scope else unit_id or None
     ):
         raise PermissionDenied
@@ -226,6 +274,13 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None):
         raise AdmissionLimited(
             wait=(recent.first().created_at + timedelta(minutes=10) - timezone.now()).total_seconds()
         )
+    if resource != "CONTRACTS":
+        keys = RESOURCES[resource].filter_keys
+        parameters = {"filters": {key: value for key, value in (filters or {}).items() if key in keys}}
+        export = ExportRequest.objects.create(
+            requested_by=actor, format=format, resource=resource, parameters=parameters
+        )
+        return export, _enqueue(export, actor)
     parameters = {"unit_id": unit_id}
     if scope is not None:
         from core.models import OrganizationUnit
@@ -255,9 +310,15 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None):
             if key in {"q", "state", "horizon", "focus", "status"}
         }
     export = ExportRequest.objects.create(requested_by=actor, format=format, parameters=parameters)
+    return export, _enqueue(export, actor)
+
+
+def _enqueue(export, actor):
+    from core.models import BackgroundJob
+
     job, _ = BackgroundJob.enqueue(
         "export.generate", {"export_id": str(export.pk)}, unique_key=f"export:{export.pk}", priority=60
     )
     job.actor_id = actor.pk
     job.save(update_fields=["actor_id"])
-    return export, job
+    return job

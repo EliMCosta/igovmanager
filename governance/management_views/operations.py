@@ -111,7 +111,7 @@ def _can_view_job(user, job: BackgroundJob) -> bool:
 
 
 def _can_export_contracts(user) -> bool:
-    """Export is a data action and requires an explicit contract export grant."""
+    """Export is a data action: the exports area needs an explicit export grant for some resource."""
     return can_read_navigation(user, "exports")
 
 
@@ -307,7 +307,10 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def export_create(request: HttpRequest, format: str) -> HttpResponse:
-    if not _can_export_contracts(request.user):
+    from governance.services.export_registry import can_export
+
+    resource = request.POST.get("resource", "CONTRACTS")
+    if not can_export(request.user, resource):
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise Http404
@@ -319,8 +322,9 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
             actor=request.user,
             format=format,
             unit_id=active_unit_scope_id(request.user),
-            scope=getattr(request, "analysis_scope", None),
+            scope=getattr(request, "analysis_scope", None) if resource == "CONTRACTS" else None,
             filters=request.POST,
+            resource=resource,
         )
     except AdmissionLimited as exc:
         return limited_response(exc)

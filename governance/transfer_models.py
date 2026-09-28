@@ -128,6 +128,13 @@ class ExportRequest(TimeStampedUUIDModel):
         ordering = ["-created_at"]
 
     @property
+    def resource_label(self):
+        from governance.services.export_registry import RESOURCES
+
+        resource = RESOURCES.get(self.resource)
+        return resource.label if resource else gettext_lazy("Contracts")
+
+    @property
     def available(self) -> bool:
         return bool(
             self.status == ExportStatus.READY
