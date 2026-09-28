@@ -47,3 +47,12 @@ def test_later_assessment_verifies_a_finding(client, catalog_factory, user_facto
     client.force_login(manager)
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.context["verification"]["state"] == state
+
+
+def test_not_applicable_does_not_verify(catalog_factory, user_factory, unit):
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = ComplianceFinding.objects.create(
+        program=first.campaign.program, assessment=first, title="Weak passwords", description="D"
+    )
+    _later_assessment(manager, first, "NAO_APLICAVEL")
+    assert finding_verifications([finding])[finding.pk]["state"] is None

@@ -696,9 +696,11 @@ def finding_verifications(findings) -> dict:
     wanted = set().union(*controls.values())
     earliest = min(finding.created_at for finding in findings)
     later = (
+        # "Not applicable" says nothing about the remediation, so it neither verifies nor refutes.
         ControlAssessment.objects.filter(
             state=AssessmentState.APPROVED,
             approved_at__gt=earliest,
+            result__in=[ConformityResult.CONFORMS, ConformityResult.PARTIAL, ConformityResult.NONCONFORMING],
             program_control__control_id__in=wanted,
             campaign__program_id__in={finding.program_id for finding in findings},
         )
@@ -728,9 +730,7 @@ def finding_verifications(findings) -> dict:
         elif (
             latest
             and len(latest) == len(controls[finding.pk])
-            and all(
-                item.result in {ConformityResult.CONFORMS, ConformityResult.NOT_APPLICABLE} for item in latest
-            )
+            and all(item.result == ConformityResult.CONFORMS for item in latest)
         ):
             state = VERIFIED
         elif any(
@@ -768,4 +768,8 @@ def finding_control_choices(finding):
     baseline_id = finding.program.current_baseline_id
     if not baseline_id:
         return SCFControl.objects.none()
-    return SCFControl.objects.filter(program_controls__baseline_id=baseline_id).order_by("code").distinct()
+    rows = {"program_controls__baseline_id": baseline_id}
+    if finding.program.unit_id:
+        # A unit program never assesses the central controls it inherits, so they can't verify.
+        rows["program_controls__execution_mode"] = "LOCAL"
+    return SCFControl.objects.filter(**rows).order_by("code").distinct()
