@@ -53,3 +53,22 @@ def test_estimate_is_editable(unit, user_factory):
     update_task(actor=owner, task=task, estimated_hours=Decimal("20"))
     task.refresh_from_db()
     assert task.estimated_hours == Decimal("20")
+
+
+def test_time_log_limits(unit, user_factory):
+    owner, task = _task(unit, user_factory)
+    today = timezone.localdate()
+    with pytest.raises(ValidationError):
+        log_time(actor=owner, task=task, spent_on=today - timedelta(days=400), hours=Decimal("1"))
+    log_time(actor=owner, task=task, spent_on=today, hours=Decimal("20"))
+    with pytest.raises(ValidationError):
+        log_time(actor=owner, task=task, spent_on=today, hours=Decimal("5"))
+
+
+def test_read_only_assignee_cannot_log_time(unit, user_factory):
+    owner, task = _task(unit, user_factory)
+    viewer = user_factory(role=Role.VIEWER, unit=unit)
+    type(task).objects.filter(pk=task.pk).update(assignee=viewer)
+    task.refresh_from_db()
+    with pytest.raises(PermissionDenied):
+        log_time(actor=viewer, task=task, spent_on=timezone.localdate(), hours=Decimal("1"))

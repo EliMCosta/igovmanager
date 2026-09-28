@@ -768,6 +768,21 @@ def execution_evidence(actor, action):
     from work.planning import project_references
 
     projects = list(project_references(action, actor))
+    detailed = {project.pk for project in projects if can_view_project_detail(actor, project)}
+    costs, hours = {}, {}
+    if detailed:
+        costs = dict(
+            ProjectCost.objects.filter(project_id__in=detailed)
+            .values("project_id")
+            .annotate(total=Sum("actual"))
+            .values_list("project_id", "total")
+        )
+        hours = dict(
+            TaskTimeEntry.objects.filter(task__project_id__in=detailed)
+            .values("task__project_id")
+            .annotate(total=Sum("hours"))
+            .values_list("task__project_id", "total")
+        )
     evidence = []
     for project in projects:
         row = {
@@ -776,13 +791,9 @@ def execution_evidence(actor, action):
             "actual_cost": None,
             "logged_person_days": None,
         }
-        if can_view_project_detail(actor, project):
-            row["actual_cost"] = ProjectCost.objects.filter(project=project).aggregate(total=Sum("actual"))[
-                "total"
-            ]
-            logged = TaskTimeEntry.objects.filter(task__project=project).aggregate(total=Sum("hours"))[
-                "total"
-            ]
+        if project.pk in detailed:
+            row["actual_cost"] = costs.get(project.pk)
+            logged = hours.get(project.pk)
             # Person-days of 8 hours, the unit PDTI actions use for estimated effort.
             row["logged_person_days"] = round(logged / 8, 1) if logged else None
         evidence.append(row)

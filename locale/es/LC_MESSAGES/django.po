@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:53-0300\n"
+"POT-Creation-Date: 2026-09-28 10:01-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -2297,12 +2297,18 @@ msgstr "No se permite al ejecutable realizar la evaluación en este ámbito."
 msgid "The evaluation shall be part of the informed program."
 msgstr "La evaluación formará parte del programa informado."
 
-msgid "Only evidence of this program's assessments can be reused."
-msgstr "Solo se pueden reutilizar evidencias de evaluaciones de este programa."
+msgid "Only evidence of this program's approved assessments can be reused."
+msgstr "Solo se pueden reutilizar evidencias de evaluaciones aprobadas de este programa."
 
 msgid "Expired evidence cannot be reused; attach a current version."
 msgstr ""
 "Una evidencia vencida no se puede reutilizar; adjunte una versión vigente."
+
+msgid "A newer version of this evidence exists; reuse that one instead."
+msgstr "Existe una versión más reciente de esta evidencia; reutilice esa versión."
+
+msgid "This assessment already has this evidence."
+msgstr "Esta evaluación ya tiene esta evidencia."
 
 msgid "The user cannot add evidence to this action."
 msgstr "El usuario no puede añadir evidencia a esta providencia."
@@ -2847,8 +2853,10 @@ msgstr ""
 msgid "Report the overall result and current maturity."
 msgstr "Informe el resultado general y la madurez actual."
 
-msgid "A compliant or partial result requires at least one piece of evidence."
-msgstr "Un resultado conforme o parcial requiere al menos una evidencia."
+msgid ""
+"A compliant or partial result requires at least one piece of evidence that "
+"has not expired."
+msgstr "Un resultado conforme o parcial requiere al menos una evidencia no vencida."
 
 msgid ""
 "Report the deficiency observed, or the justification for a not applicable "
@@ -33799,14 +33807,20 @@ msgstr "Tarea completada"
 msgid "Task cancelled"
 msgstr "Tarea cancelada"
 
-msgid "Only the assignee or a task manager can log time."
-msgstr "Solo el responsable o un gestor de tareas puede registrar horas."
-
 msgid "Time cannot be logged on a cancelled task."
 msgstr "No se pueden registrar horas en una tarea cancelada."
 
+msgid "Only people executing or managing this open task can log time on it."
+msgstr "Solo quienes ejecutan o gestionan esta tarea abierta pueden registrar horas en ella."
+
 msgid "Time cannot be logged for a future date."
 msgstr "No se pueden registrar horas en una fecha futura."
+
+msgid "Time cannot be logged before the task was created."
+msgstr "No se pueden registrar horas antes de la creación de la tarea."
+
+msgid "More than 24 hours cannot be logged for one day."
+msgstr "No se pueden registrar más de 24 horas en un día."
 
 #, python-brace-format
 msgid "{value0} h logged on {value1}."

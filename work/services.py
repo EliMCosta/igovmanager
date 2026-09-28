@@ -8,9 +8,10 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format, number_format
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
@@ -46,6 +47,7 @@ from .permissions import (
     can_be_assigned,
     can_claim_task,
     can_execute_task,
+    can_log_time,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
@@ -1351,21 +1353,33 @@ def transition_task(
 
 @transaction.atomic
 def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeEntry:
-    """Record time spent on a task by its assignee (or a task manager, on their behalf)."""
+    """Record the actor's own time spent on a task."""
     task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
-    if task.assignee_id != actor.pk and not can_manage_task(actor, task):
-        raise PermissionDenied(gettext("Only the assignee or a task manager can log time."))
     if task.status == TaskStatus.CANCELLED:
         raise ValidationError(gettext("Time cannot be logged on a cancelled task."))
+    if not can_log_time(actor, task):
+        raise PermissionDenied(
+            gettext("Only people executing or managing this open task can log time on it.")
+        )
     if spent_on > timezone.localdate():
         raise ValidationError(gettext("Time cannot be logged for a future date."))
+    if spent_on < timezone.localdate(task.created_at):
+        raise ValidationError(gettext("Time cannot be logged before the task was created."))
+    same_day = (
+        TaskTimeEntry.objects.filter(user=actor, spent_on=spent_on).aggregate(total=Sum("hours"))["total"]
+        or 0
+    )
+    if same_day + hours > 24:
+        raise ValidationError(gettext("More than 24 hours cannot be logged for one day."))
     entry = TaskTimeEntry(task=task, user=actor, spent_on=spent_on, hours=hours, note=note.strip())
     entry.save()
     _task_activity(
         task,
         actor,
         "TIME_LOGGED",
-        gettext("{value0} h logged on {value1}.").format(value0=hours, value1=spent_on.isoformat()),
+        gettext("{value0} h logged on {value1}.").format(
+            value0=number_format(hours), value1=date_format(spent_on, "SHORT_DATE_FORMAT")
+        ),
         metadata={"hours": str(hours), "spent_on": spent_on.isoformat()},
     )
     return entry

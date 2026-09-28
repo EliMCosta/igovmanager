@@ -59,6 +59,7 @@ from .permissions import (
     can_claim_task,
     can_configure_project,
     can_execute_task,
+    can_log_time,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
@@ -812,8 +813,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
         "checklist_form": ChecklistItemForm(),
         "time_entries": list(task.time_entries.select_related("user")[:20]),
         "logged_hours": task.time_entries.aggregate(total=Sum("hours"))["total"],
-        "can_log_time": task.status != TaskStatus.CANCELLED
-        and (task.assignee_id == request.user.pk or can_manage_task(request.user, task)),
+        "can_log_time": can_log_time(request.user, task),
         "time_entry_form": TimeEntryForm(initial={"spent_on": timezone.localdate()}),
         "comment_form": CommentForm(),
         "attachment_form": AttachmentForm(),
