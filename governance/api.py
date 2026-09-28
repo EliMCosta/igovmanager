@@ -225,9 +225,11 @@ from governance.services.oversight import (
     approve_supplier_evaluation,
     assess_change,
     cancel_continuity_exercise,
+    cancel_decision,
     complete_continuity_exercise,
     complete_supplier_action,
     decide_change,
+    implement_decision,
     reassign_change,
     reassign_continuity_plan,
     reassign_contract_review,
@@ -940,11 +942,34 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     queryset = GovernanceDecision.objects.select_related("unit", "owner", "decision_body", "objective")
     serializer_class = GovernanceDecisionSerializer
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
+    action_permission_names = {"implement": "update", "cancel": "update"}
 
     def perform_destroy(self, instance):
         if instance.status != DecisionStatus.OPEN:
             raise PermissionDenied(gettext("Only pending decisions can be deleted."))
         instance.delete()
+
+    @decorators.action(detail=True, methods=["post"])
+    def implement(self, request, pk=None):
+        try:
+            decision = implement_decision(
+                self.get_object(), request.user, evidence_url=request.data.get("evidence_url", "")
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return response.Response(self.get_serializer(decision).data)
+
+    @decorators.action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        try:
+            decision = cancel_decision(self.get_object(), request.user, reason=_request_reason(request))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
+        return response.Response(self.get_serializer(decision).data)
 
 
 def _scoped_governance_queryset(queryset, user):

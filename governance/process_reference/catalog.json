@@ -713,10 +713,10 @@
         {
           "id": "close",
           "type": "userTask",
-          "name": "Record implementation",
+          "name": "Record implementation or cancellation",
           "actor": "Governance manager",
           "tasks": [
-            "Set the decision to IMPLEMENTED when its commitments have been fulfilled."
+            "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open."
           ]
         },
         {
@@ -759,7 +759,7 @@
         }
       ],
       "rules": [
-        "Governance management authority is required. IMPLEMENTED decisions close normal UI editing.",
+        "Governance management authority is required. IMPLEMENTED or CANCELLED decisions close normal UI editing.",
         "ICT objective linkage is optional. Pending supervision is calculated from current records."
       ],
       "measures": [
@@ -855,13 +855,13 @@
     {
       "key": "governance-decisions-close",
       "code": "GOVTIC-1.1.2.3",
-      "name": "Record implementation",
+      "name": "Record implementation or cancellation",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "governance-decisions",
       "operational_category": "GOVERNANCE",
-      "description": "Set the decision to IMPLEMENTED when its commitments have been fulfilled.",
-      "purpose": "Record implementation",
+      "description": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
+      "purpose": "Record implementation or cancellation",
       "inputs": "Governing body, decision text, responsible actor and optional ICT objective.",
       "outputs": "Decision followed through implementation",
       "actor": "Governance manager",
@@ -873,13 +873,13 @@
     {
       "key": "governance-decisions-close-1",
       "code": "GOVTIC-1.1.2.3.1",
-      "name": "Set the decision to IMPLEMENTED when its commitments have been fulfilled.",
+      "name": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "governance-decisions-close",
       "operational_category": "GOVERNANCE",
-      "description": "Set the decision to IMPLEMENTED when its commitments have been fulfilled.",
-      "purpose": "Record implementation",
+      "description": "Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.",
+      "purpose": "Record implementation or cancellation",
       "inputs": "Governing body, decision text, responsible actor and optional ICT objective.",
       "outputs": "Decision followed through implementation",
       "actor": "Governance manager",

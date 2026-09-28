@@ -93,7 +93,7 @@ def test_management_forms_keep_useful_guidance_without_repeating_labels() -> Non
     from governance.forms import GovernanceDecisionForm
 
     decision = GovernanceDecisionForm()
-    for name in ("reference", "title", "decided_on", "due_date", "owner", "status"):
+    for name in ("reference", "title", "decided_on", "due_date", "owner"):
         assert not field_presentation(decision[name])["description"]
     assert field_presentation(ServiceForm()["availability_target"])["description"]
 

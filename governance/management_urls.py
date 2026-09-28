@@ -540,6 +540,8 @@ urlpatterns = [
     path("portfolio/contracts/create/", contracts.contract_create, name="contract-create"),
     path("portfolio/contracts/<uuid:pk>/", contracts.contract_detail, name="contract-detail"),
     path("portfolio/contracts/<uuid:pk>/edit/", contracts.contract_edit, name="contract-edit"),
+    path("portfolio/contracts/<uuid:pk>/close/", contracts.contract_close, name="contract-close"),
+    path("portfolio/contracts/<uuid:pk>/reopen/", contracts.contract_reopen, name="contract-reopen"),
     path(
         "portfolio/contracts/<uuid:pk>/instruments/<uuid:child_pk>/edit/",
         contracts.instrument_create,
@@ -820,6 +822,8 @@ urlpatterns = [
     path("governance/decisions/create/", strategy.decision_edit, name="decision-create"),
     path("governance/decisions/<uuid:pk>/", strategy.decision_detail, name="decision-detail"),
     path("governance/decisions/<uuid:pk>/edit/", strategy.decision_edit, name="decision-edit"),
+    path("governance/decisions/<uuid:pk>/implement/", strategy.decision_implement, name="decision-implement"),
+    path("governance/decisions/<uuid:pk>/cancel/", strategy.decision_cancel, name="decision-cancel"),
     path("governance/organization/", strategy.organization, name="organization"),
     path(
         "governance/organization/profile/",

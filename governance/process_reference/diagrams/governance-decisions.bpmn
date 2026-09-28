@@ -30,8 +30,8 @@
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_close" name="Record implementation">
-      <bpmn:documentation>Set the decision to IMPLEMENTED when its commitments have been fulfilled.</bpmn:documentation>
+    <bpmn:userTask id="Activity_close" name="Record implementation or cancellation">
+      <bpmn:documentation>Mark the decision IMPLEMENTED with evidence, or CANCELLED with a reason, while it is still open.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>

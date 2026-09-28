@@ -183,20 +183,35 @@ def test_awarded_contract_can_be_completed_and_reopened_in_form(allocated, unit,
     response = client.get(url)
     phase = response.context["form"].fields["phase"]
     assert not phase.disabled
-    assert {code for code, _ in phase.choices} == {derived, "CLOSED"}
+    # Closing is an explicit action now (see below), not a plain field edit.
+    assert {code for code, _ in phase.choices} == {derived}
 
-    form_data = {name: value if value is not None else "" for name, value in model_to_dict(resulting).items()}
-    for status, phase in (("CLOSED", "CLOSED"), ("NORMAL", derived)):
-        response = client.post(url, {**form_data, "status": status, "phase": phase})
-        assert response.status_code == 302, response.context["form"].errors
-        resulting.refresh_from_db()
-        assert (resulting.status, resulting.phase) == (status, phase)
-        resulting.recalculate()
-        assert resulting.phase == phase
+    form_data = {name: val if val is not None else "" for name, val in model_to_dict(resulting).items()}
+    response = client.post(url, {**form_data, "status": "CLOSED", "phase": "CLOSED"})
+    assert response.status_code == 200
+    assert "status" in response.context["form"].errors
+    resulting.refresh_from_db()
+    assert resulting.status != "CLOSED"
 
     response = client.post(url, {**form_data, "phase": "PLANNING"})
     assert response.status_code == 200 and "phase" in response.context["form"].errors
     resulting.refresh_from_db()
+    assert resulting.phase == derived
+
+    close_url = reverse("management:contract-close", args=[resulting.pk])
+    response = client.post(close_url, {"reason": "Contract fulfilled"})
+    assert response.status_code == 302
+    resulting.refresh_from_db()
+    assert (resulting.status, resulting.active, resulting.phase) == ("CLOSED", False, "CLOSED")
+    resulting.recalculate()
+    assert resulting.phase == "CLOSED"
+
+    reopen_url = reverse("management:contract-reopen", args=[resulting.pk])
+    response = client.post(reopen_url, {"reason": "Reopened for correction"})
+    assert response.status_code == 302
+    resulting.refresh_from_db()
+    assert (resulting.status, resulting.active) == ("NORMAL", True)
+    resulting.recalculate()
     assert resulting.phase == derived
 
 

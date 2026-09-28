@@ -928,6 +928,8 @@ _route("management", "decision-list", "decisions")
 _route("management", "decision-create", "decisions", gettext_lazy("New decision"))
 _route("management", "decision-detail", "decisions", gettext_lazy("Decision"), label_source="decision.title")
 _route("management", "decision-edit", "decisions", gettext_lazy("Edit decision"))
+_route("management", "decision-implement", "decisions", gettext_lazy("Mark implemented"))
+_route("management", "decision-cancel", "decisions", gettext_lazy("Cancel decision"))
 _route("management", "organization", "organization")
 _route("management", "governance-profile-edit", "organization", gettext_lazy("Edit Organization Profile"))
 _route("management", "governance-body-create", "organization", gettext_lazy("New governance instance"))
@@ -1253,6 +1255,20 @@ _route(
     "contract-edit",
     "contracts",
     gettext_lazy("Edit Contract"),
+    context_parents=(_contract_parent,),
+)
+_route(
+    "management",
+    "contract-close",
+    "contracts",
+    gettext_lazy("Close contract"),
+    context_parents=(_contract_parent,),
+)
+_route(
+    "management",
+    "contract-reopen",
+    "contracts",
+    gettext_lazy("Reopen contract"),
     context_parents=(_contract_parent,),
 )
 

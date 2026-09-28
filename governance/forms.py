@@ -43,6 +43,7 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractPhase,
+    ContractStatus,
     ExerciseOutcome,
     FinancialEntry,
     GovernanceBody,
@@ -1360,7 +1361,7 @@ class ReferenceValueForm(StyledModelForm):
 class ContractForm(StyledModelForm):
     layout_sections = (
         {"title": gettext_lazy("Identification"), "fields": ("number", "year", "supplier", "object")},
-        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase", "active")},
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "status", "phase")},
         {
             "title": gettext_lazy("Procurement and renewal"),
             "fields": ("procurement_process", "payment_process", "document_url", "renewal_started_at"),
@@ -1377,23 +1378,26 @@ class ContractForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Status is the source of truth (Contract.save derives active and a closed phase from
+        # it); closing and reopening are explicit actions with a reason, not plain field edits.
+        self.fields["status"].choices = [
+            choice for choice in self.fields["status"].choices if choice[0] != ContractStatus.CLOSED
+        ]
         if not self.instance._state.adding and self.instance.procurement_lots.exists():
             signed = self.instance.instruments.filter(
                 instrument_type=InstrumentType.ORIGINAL, signed_at__isnull=False
             ).exists()
             derived_phase = ContractPhase.EXECUTION if signed else ContractPhase.PROCUREMENT
-            # Completion remains an explicit decision; reopening follows the signed instrument.
+            self.fields["phase"].choices = [(derived_phase, dict(ContractPhase.choices)[derived_phase])]
+            self.initial["phase"] = derived_phase
+        else:
             self.fields["phase"].choices = [
-                (phase, label)
-                for phase, label in ContractPhase.choices
-                if phase in {derived_phase, ContractPhase.CLOSED}
+                choice for choice in self.fields["phase"].choices if choice[0] != ContractPhase.CLOSED
             ]
-            if self.instance.phase != ContractPhase.CLOSED:
-                self.initial["phase"] = derived_phase
 
     class Meta:
         model = Contract
-        exclude = ["current_value", "current_end_date"]
+        exclude = ["current_value", "current_end_date", "active"]
         widgets = {"object": forms.Textarea(attrs={"rows": 4}), "notes": forms.Textarea(attrs={"rows": 3})}
 
 
@@ -1649,7 +1653,7 @@ class GovernanceDecisionForm(StyledModelForm):
             "fields": ("reference", "title", "unit", "decision_body", "decided_on"),
         },
         {"title": gettext_lazy("Decision"), "fields": ("decision", "rationale")},
-        {"title": gettext_lazy("Follow-up"), "fields": ("owner", "due_date", "status")},
+        {"title": gettext_lazy("Follow-up"), "fields": ("owner", "due_date")},
         {
             "title": gettext_lazy("Related information"),
             "fields": ("objective", "evidence_url"),
@@ -1660,12 +1664,11 @@ class GovernanceDecisionForm(StyledModelForm):
         "reference": {"size": "medium"},
         "title": {"size": "wide"},
         "owner": {"size": "standard"},
-        "status": {"size": "compact"},
     }
 
     class Meta:
         model = GovernanceDecision
-        fields = "__all__"
+        exclude = ["status", "status_note"]
         widgets = {
             "decided_on": forms.DateInput(attrs={"type": "date"}),
             "due_date": forms.DateInput(attrs={"type": "date"}),

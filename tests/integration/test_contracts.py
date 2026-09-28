@@ -160,6 +160,38 @@ def test_dashboard_annotation_treats_new_procurement_as_renewing(contract):
 
 
 @pytest.mark.django_db
+def test_close_contract_requires_reason_warns_and_derives_active_and_phase(contract, unit, user_factory):
+    from django.core.exceptions import ValidationError
+
+    from governance.models import ContractObligation
+    from governance.services.contracts import close_contract, close_contract_warnings, reopen_contract
+
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    ContractObligation.objects.create(
+        contract=contract, title="Relatório mensal", description="Entrega mensal."
+    )
+
+    warnings = close_contract_warnings(contract)
+    assert any("obrigação pendente" in str(issue) for issue in warnings)
+
+    with pytest.raises(ValidationError, match="motivo"):
+        close_contract(actor=manager, contract=contract, reason="")
+
+    closed = close_contract(actor=manager, contract=contract, reason="Objeto entregue e aceito.")
+    assert (closed.status, closed.active, closed.phase) == (ContractStatus.CLOSED, False, "CLOSED")
+
+    with pytest.raises(ValidationError, match="já está encerrado"):
+        close_contract(actor=manager, contract=closed, reason="Novamente.")
+
+    with pytest.raises(ValidationError, match="motivo"):
+        reopen_contract(actor=manager, contract=closed, reason="")
+
+    reopened = reopen_contract(actor=manager, contract=closed, reason="Retomada de execução.")
+    assert (reopened.status, reopened.active) == (ContractStatus.NORMAL, True)
+    assert reopened.phase != "CLOSED"
+
+
+@pytest.mark.django_db
 def test_alerts_reach_substitute_inspector(contract, user_factory):
     substitute = user_factory(role=None)
     substitute.email = "substituto@example.gov.br"

@@ -1,24 +1,30 @@
 from __future__ import annotations
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 
+from core.issues import Issue
+from core.localization import format_money
 from core.models import CapabilityCode, Notification, NotificationSeverity
 from core.permissions import globally_scoped, has_action_capability, permitted_unit_ids
 from core.unit_scope import active_unit_scope, partition_query, remember_collection
 from governance.models import (
     Contract,
     ContractAssignmentRole,
+    ContractPhase,
     ContractStatus,
     GovernanceSettings,
+    MeasurementState,
+    ObligationStatus,
     RenewalState,
     Supplier,
 )
 from governance.services.attention import _with_contract_renewal_state
-from governance.services.review_support import notify
+from governance.services.review_support import notify, record_transition
 
 
 def suppliers_for_units(unit_ids, scope):
@@ -232,3 +238,82 @@ def filter_contracts(queryset, actor, params, *, today=None):
         "status_tabs": status_tabs,
         "contract_status": contract_status,
     }
+
+
+def close_contract_warnings(contract: Contract) -> list[Issue]:
+    """Non-blocking warnings shown before closing a contract."""
+    warnings: list[Issue] = []
+    pending = contract.obligations.filter(status=ObligationStatus.PENDING).count()
+    if pending:
+        warnings.append(
+            Issue(
+                ngettext(
+                    "There is {value0} pending obligation.",
+                    "There are {value0} pending obligations.",
+                    pending,
+                ).format(value0=pending)
+            )
+        )
+    open_reviews = contract.performance_reviews.exclude(
+        state__in={MeasurementState.APPROVED, MeasurementState.CANCELLED}
+    ).count()
+    if open_reviews:
+        warnings.append(
+            Issue(
+                ngettext(
+                    "There is {value0} open performance review.",
+                    "There are {value0} open performance reviews.",
+                    open_reviews,
+                ).format(value0=open_reviews)
+            )
+        )
+    unsettled = contract.committed_amount - contract.paid_amount
+    if unsettled > 0:
+        warnings.append(
+            Issue(gettext("There is an unsettled amount of {value0}.").format(value0=format_money(unsettled)))
+        )
+    return warnings
+
+
+@transaction.atomic
+def close_contract(*, actor, contract: Contract, reason: str) -> Contract:
+    contract = Contract.objects.select_for_update().get(pk=contract.pk)
+    if not has_action_capability(
+        actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+    ):
+        raise ValidationError(gettext("The user cannot manage contracts in this scope."))
+    if contract.status == ContractStatus.CLOSED:
+        raise ValidationError(gettext("The contract is already closed."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Please state the reason for closing the contract."))
+    previous = contract.status
+    contract.status = ContractStatus.CLOSED
+    contract.full_clean()
+    contract.save()
+    record_transition(contract, actor, "CLOSE", metadata={"from": previous, "reason": reason})
+    return contract
+
+
+@transaction.atomic
+def reopen_contract(*, actor, contract: Contract, reason: str) -> Contract:
+    contract = Contract.objects.select_for_update().get(pk=contract.pk)
+    if not has_action_capability(
+        actor, CapabilityCode.CONTRACTS_MANAGE, "update", unit_id=str(contract.unit_id)
+    ):
+        raise ValidationError(gettext("The user cannot manage contracts in this scope."))
+    if contract.status != ContractStatus.CLOSED:
+        raise ValidationError(gettext("Only a closed contract can be reopened."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Please state the reason for reopening the contract."))
+    contract.status = ContractStatus.NORMAL
+    # Closing forces phase to CLOSED (Contract.save); reopening must move it off CLOSED too,
+    # otherwise recalculate()'s guard would leave it stuck there. Execution is the sensible
+    # default while recalculate() below immediately re-derives it for lot-backed contracts.
+    contract.phase = ContractPhase.EXECUTION
+    contract.full_clean()
+    contract.save()
+    contract.recalculate()
+    record_transition(contract, actor, "REOPEN", metadata={"reason": reason})
+    return contract

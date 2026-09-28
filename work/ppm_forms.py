@@ -16,13 +16,12 @@ class GroupForm(forms.ModelForm):
         {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "manager")},
         {
             "title": gettext_lazy("Schedule"),
-            "fields": ("planned_start", "planned_end", "status", "link_context"),
+            "fields": ("planned_start", "planned_end", "link_context"),
         },
     )
     field_presentation = {
         "code": {"size": "medium"},
         "title": {"size": "wide"},
-        "status": {"size": "compact"},
     }
 
     class Meta:
@@ -36,7 +35,6 @@ class GroupForm(forms.ModelForm):
             "manager",
             "planned_start",
             "planned_end",
-            "status",
         ]
         widgets = {
             "planned_start": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),

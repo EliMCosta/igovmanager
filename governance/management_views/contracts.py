@@ -57,6 +57,7 @@ from governance.management_views.common import (
 from governance.models import (
     Contract,
     ContractPerformanceReview,
+    ContractStatus,
     GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
@@ -65,6 +66,11 @@ from governance.models import (
     RenewalState,
 )
 from governance.services import planning_value
+from governance.services.contracts import (
+    close_contract,
+    close_contract_warnings,
+    reopen_contract,
+)
 from governance.services.dashboard import (
     _with_contract_renewal_state,
 )
@@ -264,6 +270,13 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "procurement_lots": planning_value.visible(request.user, ProcurementLot)
             .filter(contract=contract)
             .select_related("procurement"),
+            "close_warnings": close_contract_warnings(contract)
+            if contract.status != ContractStatus.CLOSED
+            else [],
+            "close_targets": [(ContractStatus.CLOSED, gettext("Close contract"), True)],
+            "close_url": reverse("management:contract-close", args=[contract.pk]),
+            "reopen_targets": [(ContractStatus.NORMAL, gettext("Reopen"), True)],
+            "reopen_url": reverse("management:contract-reopen", args=[contract.pk]),
         },
     )
 
@@ -277,6 +290,8 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         "update",
         CapabilityCode.CONTRACTS_MANAGE,
     )
+    if contract.status == ContractStatus.CLOSED:
+        raise PermissionDenied(gettext("Closed contracts are read-only; reopen it to make changes."))
     form = ContractForm(request.POST or None, instance=contract)
     _limit_form_units(
         form,
@@ -298,6 +313,32 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
             "contract": contract,
         },
     )
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="update")
+@require_POST
+def contract_close(request: HttpRequest, pk) -> HttpResponse:
+    contract = get_object_or_404(Contract, pk=pk)
+    _check_action_unit(request.user, contract.unit_id, "update", CapabilityCode.CONTRACTS_MANAGE)
+    try:
+        close_contract(actor=request.user, contract=contract, reason=_posted_reason(request))
+        messages.success(request, gettext("Contract closed."))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:contract-detail", pk=contract.pk)
+
+
+@capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="update")
+@require_POST
+def contract_reopen(request: HttpRequest, pk) -> HttpResponse:
+    contract = get_object_or_404(Contract, pk=pk)
+    _check_action_unit(request.user, contract.unit_id, "update", CapabilityCode.CONTRACTS_MANAGE)
+    try:
+        reopen_contract(actor=request.user, contract=contract, reason=_posted_reason(request))
+        messages.success(request, gettext("Contract reopened."))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:contract-detail", pk=contract.pk)
 
 
 def _contract_child(request, pk, form_class, label: str, child_pk=None):

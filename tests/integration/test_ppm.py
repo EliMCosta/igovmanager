@@ -733,3 +733,51 @@ def test_groups_cannot_start_closed_complete_over_open_children_or_take_members_
     portfolio = save_group(actor=actor, kind="portfolio", instance=portfolio, values={"status": "CANCELLED"})
     with pytest.raises(ValidationError, match="encerrados"):
         associate(actor=actor, parent=portfolio, child=program)
+
+
+def test_transition_group_requires_justification_and_blocks_open_children(ppm):
+    from work.ppm_services import transition_group
+
+    actor, project, program, portfolio, values, _ = ppm
+    assert program.status == "PLANNED"
+
+    with pytest.raises(ValidationError, match="Transição inválida"):
+        transition_group(actor=actor, group=program, target_status="COMPLETED")
+
+    with pytest.raises(ValidationError, match="justificativa"):
+        transition_group(actor=actor, group=program, target_status="CANCELLED")
+
+    program = transition_group(actor=actor, group=program, target_status="ACTIVE")
+    assert program.status == "ACTIVE"
+
+    associate(actor=actor, parent=program, child=project)
+    with pytest.raises(ValidationError, match="agrupados"):
+        transition_group(actor=actor, group=program, target_status="COMPLETED")
+
+    cancelled = transition_group(
+        actor=actor, group=portfolio, target_status="CANCELLED", justification="Reprioridade"
+    )
+    assert cancelled.status == "CANCELLED"
+    assert cancelled.status_note == "Reprioridade"
+    assert AuditEvent.objects.filter(action="WORKFLOW_CANCELLED", object_id=str(portfolio.pk)).exists()
+
+
+def test_ppm_action_transition_endpoint_updates_group_and_rejects_projects(ppm, client):
+    actor, project, program, portfolio, values, _ = ppm
+    client.force_login(actor)
+    assert program.status == "PLANNED"
+
+    url = reverse("management:ppm-action", args=["program", program.pk, "transition"])
+    response = client.post(url, {"target": "ACTIVE"})
+    assert response.status_code == 302
+    assert "ppm-status" in response.url
+    program.refresh_from_db()
+    assert program.status == "ACTIVE"
+
+    detail = client.get(reverse("management:ppm-detail", args=["program", program.pk]))
+    assert detail.status_code == 200
+    assert "Alterar situa" in detail.content.decode()
+
+    # The dedicated project-transition view/service owns projects; this generic action does not.
+    project_url = reverse("management:ppm-action", args=["project", project.pk, "transition"])
+    assert client.post(project_url, {"target": "ACTIVE"}).status_code == 404

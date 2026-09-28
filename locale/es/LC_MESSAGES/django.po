@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 20:58-0300\n"
+"POT-Creation-Date: 2026-09-27 21:56-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -5234,6 +5234,12 @@ msgstr "Nueva decisión"
 msgid "Edit decision"
 msgstr "Editar la decisión"
 
+msgid "Mark implemented"
+msgstr "Marcar como implementada"
+
+msgid "Cancel decision"
+msgstr "Cancelar decisión"
+
 msgid "Edit Organization Profile"
 msgstr "Editar el perfil de organización"
 
@@ -5406,6 +5412,12 @@ msgstr "Editar {value0}"
 
 msgid "Edit Contract"
 msgstr "Editar el contrato"
+
+msgid "Close contract"
+msgstr "Cerrar contrato"
+
+msgid "Reopen contract"
+msgstr "Reabrir contrato"
 
 msgid "Add instrument"
 msgstr "Añada el instrumento"
@@ -9930,8 +9942,20 @@ msgstr "Contrato creado."
 msgid "New contract"
 msgstr "Nuevo contrato"
 
+msgid "Reopen"
+msgstr "Reabrir"
+
+msgid "Closed contracts are read-only; reopen it to make changes."
+msgstr "Los contratos cerrados son de solo lectura; reábralo para realizar cambios."
+
 msgid "Contract up-to-date."
 msgstr "Contrato actualizado."
+
+msgid "Contract closed."
+msgstr "Contrato cerrado."
+
+msgid "Contract reopened."
+msgstr "Contrato reabierto."
 
 msgid "Record saved."
 msgstr "Grabación guardada."
@@ -10927,11 +10951,17 @@ msgstr "Decisiones abiertas vencidas"
 msgid "Reference, decision, body or responsible"
 msgstr "Referencia, decisión, órgano o responsable"
 
-msgid "Decisions implemented are closed records."
-msgstr "Las decisiones aplicadas son registros cerrados."
+msgid "Implemented or cancelled decisions are closed records."
+msgstr "Las decisiones aplicadas o canceladas son registros cerrados."
 
 msgid "Governance decision"
 msgstr "Decisión sobre la gobernanza"
+
+msgid "Decision marked as implemented."
+msgstr "Decisión marcada como aplicada."
+
+msgid "Decision cancelled."
+msgstr "Decisión cancelada."
 
 msgid "Approved evaluations pending action"
 msgstr "Evaluaciones aprobadas pendientes de adopción de medidas"
@@ -11404,11 +11434,11 @@ msgstr "En aplicación"
 msgid "Implemented"
 msgstr "Aplicadas"
 
+msgid "Status note"
+msgstr "Nota de estado"
+
 msgid "Governance decisions"
 msgstr "Decisiones sobre la gobernanza"
-
-msgid "Implemented or cancelled decisions are closed records."
-msgstr "Las decisiones aplicadas o canceladas son registros cerrados."
 
 msgid "Select an active decision instance."
 msgstr "Seleccione una instancia de decisión activa."
@@ -13925,9 +13955,6 @@ msgstr "Campaña abierta"
 msgid "Code in the campaign"
 msgstr "Código en la campaña"
 
-msgid "Reopen"
-msgstr "Reabrir"
-
 msgid "Ready to verify the outcome"
 msgstr "Lista para verificar el resultado"
 
@@ -15616,6 +15643,34 @@ msgstr "El contrato {value0} venció hace {value1} días"
 msgid "Contract {value0} expires in {value1} days"
 msgstr "El contrato {value0} vence en {value1} días"
 
+msgid "There is {value0} pending obligation."
+msgid_plural "There are {value0} pending obligations."
+msgstr[0] "Hay {value0} obligación pendiente."
+msgstr[1] "Hay {value0} obligaciones pendientes."
+
+msgid "There is {value0} open performance review."
+msgid_plural "There are {value0} open performance reviews."
+msgstr[0] "Hay {value0} examen de desempeño abierto."
+msgstr[1] "Hay {value0} exámenes de desempeño abiertos."
+
+msgid "There is an unsettled amount of {value0}."
+msgstr "Hay un importe no liquidado de {value0}."
+
+msgid "The user cannot manage contracts in this scope."
+msgstr "El usuario no puede gestionar contratos en este ámbito."
+
+msgid "The contract is already closed."
+msgstr "El contrato ya está cerrado."
+
+msgid "Please state the reason for closing the contract."
+msgstr "Indique el motivo del cierre del contrato."
+
+msgid "Only a closed contract can be reopened."
+msgstr "Solo se puede reabrir un contrato cerrado."
+
+msgid "Please state the reason for reopening the contract."
+msgstr "Indique el motivo de la reapertura del contrato."
+
 #, python-brace-format
 msgid "{value0} (own records)"
 msgstr "{value0} (registros propios)"
@@ -16722,6 +16777,21 @@ msgstr "El plan de acción ya se ha completado."
 
 msgid "Inform the observation and evidence of the conclusion."
 msgstr "Informar la observación y evidencia de la conclusión."
+
+msgid "The user cannot manage decisions in this scope."
+msgstr "El usuario no puede gestionar decisiones en este ámbito."
+
+msgid "Only open decisions can be marked as implemented."
+msgstr "Solo las decisiones abiertas pueden marcarse como aplicadas."
+
+msgid "Inform the evidence address."
+msgstr "Indique la dirección de la evidencia."
+
+msgid "Only open decisions can be cancelled."
+msgstr "Solo las decisiones abiertas pueden cancelarse."
+
+msgid "Please state the reason for cancelling the decision."
+msgstr "Indique el motivo de la cancelación de la decisión."
 
 msgid "Review the improvement proposals received from the previous review."
 msgstr "Examinar las propuestas de mejora recibidas del examen anterior."
@@ -22095,6 +22165,7 @@ msgstr "Controles de página"
 msgid "Prev"
 msgstr "Anterior"
 
+#, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Página %(number)s de %(total)s"
 
@@ -24940,6 +25011,17 @@ msgstr "RTO/POR"
 msgid "No registered plans."
 msgstr "No hay planes registrados."
 
+msgid ""
+"Closing marks the contract as finished; reopening it afterwards also needs a "
+"reason."
+msgstr "Cerrar marca el contrato como finalizado; reabrirlo después también requiere un motivo."
+
+msgid "Reopening returns the contract to its active status."
+msgstr "La reapertura devuelve el contrato a la situación activa."
+
+msgid "Before closing:"
+msgstr "Antes de cerrar:"
+
 msgid "Pending items in the record:"
 msgstr "Pendientes del registro:"
 
@@ -25110,6 +25192,15 @@ msgstr "Proponer necesidad a la planificación"
 
 msgid "Edit Followup"
 msgstr "Editar seguimiento"
+
+msgid "Confirm implementation"
+msgstr "Confirmar aplicación"
+
+msgid "Reason for cancellation"
+msgstr "Motivo de cancelación"
+
+msgid "Do you confirm the cancellation of this decision?"
+msgstr "¿Confirma la cancelación de esta decisión?"
 
 msgid "Responsible for implementation"
 msgstr "Responsable de la aplicación"
@@ -28317,8 +28408,8 @@ msgstr ":: Planeada:"
 msgid "Open Project"
 msgstr "Proyecto abierto"
 
-msgid "Edit/End"
-msgstr "Editar/End"
+msgid "Change situation"
+msgstr "Situación del cambio"
 
 msgid "Portfolios and registered programs"
 msgstr "Carteras y programas registrados"
@@ -28998,9 +29089,6 @@ msgstr "Iniciar mejora de proceso desde este proyecto"
 
 msgid "Save settings"
 msgstr "Guardar configuración"
-
-msgid "Change situation"
-msgstr "Situación del cambio"
 
 msgid "Current situation:"
 msgstr "Situación actual:"
@@ -31234,9 +31322,6 @@ msgstr "Habilitar los recursos de escrúpulos"
 msgid "Role of the principal"
 msgstr "Función del principal"
 
-msgid "Status note"
-msgstr "Nota de Estado"
-
 msgid "The main organizational objective supported by the project."
 msgstr "Objetivo organizativo principal atendido por el proyecto."
 
@@ -31659,6 +31744,12 @@ msgstr "La persona responsable debe ser activa y tener lectura en este ámbito."
 msgid "Only portfolios can be associated with the IT tactical plan."
 msgstr "Sólo las carteras pueden estar asociadas con el plan táctico IT."
 
+msgid "Invalid program or portfolio transition."
+msgstr "Transición inválida de programa o cartera."
+
+msgid "Please state the justification for this transition."
+msgstr "Por favor, indique la justificación de esta transición."
+
 msgid ""
 "Remove the dependency between program and project before associating them."
 msgstr ""
@@ -31685,6 +31776,9 @@ msgstr "Esta relación ya existe."
 
 msgid "Dependency would create a cycle."
 msgstr "La dependencia crearía un ciclo."
+
+msgid "Pause"
+msgstr "Pausar"
 
 msgid ""
 "The creation and association requires permission to create, consult and "
@@ -32844,9 +32938,6 @@ msgstr "Registrar las lecciones aceptadas y aprendidas en el plazo de cierre."
 msgid "Close the active OKR cycles before completing the project."
 msgstr "Cerrar los ciclos activos de OKR antes de completar el proyecto."
 
-msgid "Please state the justification for this transition."
-msgstr "Por favor, indique la justificación de esta transición."
-
 msgid "Empty package closed with the project."
 msgstr "Paquete vacío cerrado con el proyecto."
 
@@ -33477,6 +33568,7 @@ msgstr "Esta tarea no permite la reprogramación."
 msgid "0 selected · Ctrl + click to select"
 msgstr "0 seleccionado · Ctrl + clic para seleccionar"
 
+#, python-format
 msgid "Locate %(value0)s"
 msgstr "Localizar %(value0)s"
 

@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core.permissions import has_action_capability
 
-from .models import ManagementMembership
+from .models import PROJECT_TRANSITIONS, ManagementMembership
 from .ppm_forms import FilterForm, GroupForm, PortfolioForm, ReportForm
 from .ppm_queries import dashboard_data, record_url, report_data
 from .ppm_services import (
@@ -29,6 +29,7 @@ from .ppm_services import (
     resolve,
     save_group,
     suggested_group_dates,
+    transition_group,
 )
 
 
@@ -118,6 +119,7 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
             can_manage=can_manage(request.user, subject),
             report_form=action_form if action_form is not None else ReportForm(auto_id="report_%s"),
             sections=data.detail_sections(data.project_ids(subject)),
+            group_transitions=_group_transitions(subject) if kind in {"program", "portfolio"} else [],
         )
         if kind == "portfolio" and subject.planning_plan_id:
             from governance.services.planning import scoped_planning_cycles
@@ -186,6 +188,28 @@ def page_query(params, field, value):
     query = params.copy()
     query[field] = value
     return query.urlencode()
+
+
+def _group_transitions(group):
+    """Available lifecycle actions for a program/portfolio, mirroring project settings."""
+    labels = {
+        "ACTIVE": gettext("Reopen")
+        if group.status == "COMPLETED"
+        else gettext("Resume")
+        if group.status == "PAUSED"
+        else gettext("Start"),
+        "PAUSED": gettext("Pause"),
+        "COMPLETED": gettext("Complete"),
+        "CANCELLED": gettext("Cancel"),
+    }
+    reason_required = {"CANCELLED", "PAUSED"}
+    if group.status == "COMPLETED":
+        reason_required.add("ACTIVE")
+    return [
+        {"target": target, "label": labels[target], "reason_required": target in reason_required}
+        for target in ("ACTIVE", "PAUSED", "COMPLETED", "CANCELLED")
+        if target in PROJECT_TRANSITIONS.get(group.status, set())
+    ]
 
 
 @login_required
@@ -400,6 +424,18 @@ def action(request, kind, pk, operation):
             if subject not in (relation.source, relation.target):
                 raise PermissionDenied
             remove_relation(actor=request.user, relation=relation)
+        elif operation == "transition":
+            if kind == "project":
+                # Projects transition through their own dedicated view/service
+                # (management:project-transition / transition_project), which enforces
+                # richer, project-specific rules; this generic action is for groups only.
+                raise Http404
+            transition_group(
+                actor=request.user,
+                group=subject,
+                target_status=request.POST.get("target", ""),
+                justification=request.POST.get("reason", ""),
+            )
         else:
             raise Http404
     except ValidationError as exc:
@@ -413,6 +449,7 @@ def action(request, kind, pk, operation):
         "dissociate": "ppm-associations",
         "relation": "ppm-relations",
         "remove-relation": "ppm-relations",
+        "transition": "ppm-status",
     }
     query = f"?{request.GET.urlencode()}" if request.GET else ""
     return redirect(f"{record_url(subject)}{query}#{anchors[operation]}")

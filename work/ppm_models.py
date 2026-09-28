@@ -41,6 +41,7 @@ class ManagementGroup(TimeStampedUUIDModel):
     planned_start = models.DateField(gettext_lazy("Planned Start"))
     planned_end = models.DateField(gettext_lazy("Planned termination"))
     status = models.CharField(gettext_lazy("Status"), max_length=12, choices=STATUSES, default="PLANNED")
+    status_note = models.TextField(gettext_lazy("Status note"), blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

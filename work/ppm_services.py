@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from core.audit import audit_actor_id
 from core.models import CapabilityCode, OrganizationUnit, Role, RoleAssignment
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
+from governance.services.review_support import record_transition
 
 from .models import (
     PROJECT_TRANSITIONS,
@@ -186,6 +187,28 @@ def _has_open_children(group):
         Q(project__isnull=False) & ~Q(project__status__in=TERMINAL_PROJECT_STATUSES)
         | Q(project__isnull=True) & ~Q(program__status__in=TERMINAL_PROJECT_STATUSES)
     ).exists()
+
+
+@transaction.atomic
+def transition_group(*, actor, group, target_status, justification=""):
+    kind = kind_of(group)
+    group = MODELS[kind].objects.select_for_update().get(pk=group.pk)
+    require_manage(actor, group)
+    if target_status not in PROJECT_TRANSITIONS.get(group.status, set()):
+        raise ValidationError(gettext("Invalid program or portfolio transition."))
+    reopening = group.status == "COMPLETED" and target_status == "ACTIVE"
+    if (target_status in {"CANCELLED", "PAUSED"} or reopening) and not justification.strip():
+        raise ValidationError(gettext("Please state the justification for this transition."))
+    if target_status == "COMPLETED" and _has_open_children(group):
+        raise ValidationError(gettext("Complete or cancel the grouped programs and projects first."))
+    previous = group.status
+    group.status = target_status
+    group.status_note = justification.strip()
+    group = save_audited(actor, group)
+    record_transition(
+        group, actor, target_status, metadata={"from": previous, "justification": justification.strip()}
+    )
+    return group
 
 
 def graph_key(obj):

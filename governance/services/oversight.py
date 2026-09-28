@@ -20,8 +20,10 @@ from governance.models import (
     ContinuityPlanStatus,
     ContractPerformanceReview,
     Criticality,
+    DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
+    GovernanceDecision,
     IndicatorMeasurement,
     MeasurementState,
     NodeKind,
@@ -45,6 +47,8 @@ CONTINUITY_REVIEW_ROLES = (CapabilityCode.CONTINUITY_REVIEW,)
 SUPPLIER_REVIEW_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,)
 CHANGE_WRITE_ROLES = (CapabilityCode.CHANGES_MANAGE,)
 CHANGE_REVIEW_ROLES = (CapabilityCode.CHANGES_REVIEW,)
+DECISION_WRITE_ROLES = (CapabilityCode.GOVERNANCE_MANAGE,)
+DECISION_OPEN_STATUSES = {DecisionStatus.OPEN, DecisionStatus.IN_PROGRESS}
 
 
 def _can_action(user, roles, action: str, unit_id=None) -> bool:
@@ -1479,3 +1483,39 @@ def complete_supplier_action(
         metadata={"responsible_id": responsible.pk},
     )
     return evaluation
+
+
+@transaction.atomic
+def implement_decision(decision: GovernanceDecision, actor, *, evidence_url: str) -> GovernanceDecision:
+    decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
+    if not _can_action(actor, DECISION_WRITE_ROLES, "update", decision.unit_id):
+        raise ValidationError(gettext("The user cannot manage decisions in this scope."))
+    if decision.status not in DECISION_OPEN_STATUSES:
+        raise ValidationError(gettext("Only open decisions can be marked as implemented."))
+    evidence_url = evidence_url.strip()
+    if not evidence_url:
+        raise ValidationError(gettext("Inform the evidence address."))
+    decision.status = DecisionStatus.IMPLEMENTED
+    decision.evidence_url = evidence_url
+    decision.full_clean()
+    decision.save()
+    record_transition(decision, actor, "IMPLEMENT", metadata={"evidence_url": evidence_url})
+    return decision
+
+
+@transaction.atomic
+def cancel_decision(decision: GovernanceDecision, actor, *, reason: str) -> GovernanceDecision:
+    decision = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
+    if not _can_action(actor, DECISION_WRITE_ROLES, "update", decision.unit_id):
+        raise ValidationError(gettext("The user cannot manage decisions in this scope."))
+    if decision.status not in DECISION_OPEN_STATUSES:
+        raise ValidationError(gettext("Only open decisions can be cancelled."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Please state the reason for cancelling the decision."))
+    decision.status = DecisionStatus.CANCELLED
+    decision.status_note = reason
+    decision.full_clean()
+    decision.save()
+    record_transition(decision, actor, "CANCEL", metadata={"reason": reason})
+    return decision

@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import (
     Q,
 )
@@ -11,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.http import require_POST
 
 from compliance.models import (
     ProgramControl,
@@ -36,9 +38,11 @@ from governance.forms import (
 from governance.management_views.common import (
     GOVERNANCE_WRITE_ROLES,
     _check_action_unit,
+    _error_message,
     _limit_form_units,
     _limit_linked_choices,
     _page,
+    _posted_reason,
     _scoped,
     _scoped_governance_records,
     capabilities_required,
@@ -55,6 +59,7 @@ from governance.models import (
     Service,
 )
 from governance.services.objectives import objective_catalog, objective_for_user
+from governance.services.oversight import cancel_decision, implement_decision
 
 
 @navigation_read_required("organization")
@@ -415,8 +420,11 @@ def decision_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+DECISION_CLOSED_STATUSES = {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}
+
+
 def _can_edit_decision(user, decision):
-    return decision.status != DecisionStatus.IMPLEMENTED and has_action_capability(
+    return decision.status not in DECISION_CLOSED_STATUSES and has_action_capability(
         user, CapabilityCode.GOVERNANCE_MANAGE, "update", unit_id=str(decision.unit_id)
     )
 
@@ -436,8 +444,8 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "update",
             *GOVERNANCE_WRITE_ROLES,
         )
-        if decision.status == DecisionStatus.IMPLEMENTED:
-            raise PermissionDenied(gettext("Decisions implemented are closed records."))
+        if decision.status in DECISION_CLOSED_STATUSES:
+            raise PermissionDenied(gettext("Implemented or cancelled decisions are closed records."))
     form = GovernanceDecisionForm(request.POST or None, instance=decision)
     _limit_form_units(
         form,
@@ -463,3 +471,29 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
             ),
         },
     )
+
+
+@capabilities_required(*GOVERNANCE_WRITE_ROLES, action="update")
+@require_POST
+def decision_implement(request: HttpRequest, pk) -> HttpResponse:
+    decision = get_object_or_404(GovernanceDecision, pk=pk)
+    _check_action_unit(request.user, decision.unit_id, "update", *GOVERNANCE_WRITE_ROLES)
+    try:
+        implement_decision(decision, request.user, evidence_url=request.POST.get("evidence_url", ""))
+        messages.success(request, gettext("Decision marked as implemented."))
+    except DjangoValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:decision-detail", pk=decision.pk)
+
+
+@capabilities_required(*GOVERNANCE_WRITE_ROLES, action="update")
+@require_POST
+def decision_cancel(request: HttpRequest, pk) -> HttpResponse:
+    decision = get_object_or_404(GovernanceDecision, pk=pk)
+    _check_action_unit(request.user, decision.unit_id, "update", *GOVERNANCE_WRITE_ROLES)
+    try:
+        cancel_decision(decision, request.user, reason=_posted_reason(request))
+        messages.success(request, gettext("Decision cancelled."))
+    except DjangoValidationError as exc:
+        messages.error(request, _error_message(exc))
+    return redirect("management:decision-detail", pk=decision.pk)

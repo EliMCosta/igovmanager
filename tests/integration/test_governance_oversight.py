@@ -998,18 +998,28 @@ def test_governance_decision_final_states_lock_and_destroy_blocked_past_open(cli
     )
 
     client.force_login(manager)
-    implement = client.patch(
+    # Status is the source of truth and is read-only on the plain endpoint; a PATCH is a no-op.
+    ignored_patch = client.patch(
         f"/api/v1/governance/decisions/{decision.pk}/",
         {"status": DecisionStatus.IMPLEMENTED},
         content_type="application/json",
     )
-    assert implement.status_code == 200
+    assert ignored_patch.status_code == 200
+    decision.refresh_from_db()
+    assert decision.status == DecisionStatus.OPEN
+
+    implement = client.post(
+        f"/api/v1/governance/decisions/{decision.pk}/implement/",
+        {"evidence_url": "https://example.gov.br/ata.pdf"},
+        content_type="application/json",
+    )
+    assert implement.status_code == 200, implement.content
     decision.refresh_from_db()
     assert decision.status == DecisionStatus.IMPLEMENTED
 
-    reopen = client.patch(
-        f"/api/v1/governance/decisions/{decision.pk}/",
-        {"status": DecisionStatus.OPEN},
+    reopen = client.post(
+        f"/api/v1/governance/decisions/{decision.pk}/cancel/",
+        {"reason": "Tentativa de reabertura indevida."},
         content_type="application/json",
     )
     assert reopen.status_code == 400
@@ -1019,6 +1029,47 @@ def test_governance_decision_final_states_lock_and_destroy_blocked_past_open(cli
     blocked = client.delete(f"/api/v1/governance/decisions/{decision.pk}/")
     assert blocked.status_code == 403
     assert GovernanceDecision.objects.filter(pk=decision.pk).exists()
+
+
+@pytest.mark.django_db
+def test_cancel_decision_requires_reason_and_edit_locks_both_terminal_states(client, unit, user_factory):
+    from governance.models import DecisionStatus, GovernanceBody, GovernanceDecision
+    from governance.services.oversight import cancel_decision
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = GovernanceBody.objects.create(
+        code="CGOV-O2",
+        name="Comitê de Governança",
+        unit=unit,
+        mandate="Dirigir e supervisionar o sistema GRC.",
+        chair=manager,
+    )
+    decision = GovernanceDecision.objects.create(
+        reference="DEC-O2",
+        title="Decisão de teste",
+        unit=unit,
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Aprovar mudança de política.",
+        rationale="Necessidade identificada em auditoria.",
+        owner=manager,
+        status=DecisionStatus.OPEN,
+    )
+
+    with pytest.raises(ValidationError, match="motivo"):
+        cancel_decision(decision, manager, reason="")
+
+    cancelled = cancel_decision(decision, manager, reason="Prioridade revista.")
+    assert cancelled.status == DecisionStatus.CANCELLED
+    assert cancelled.status_note == "Prioridade revista."
+    assert AuditEvent.objects.filter(action="WORKFLOW_CANCEL", object_id=str(decision.pk)).exists()
+
+    with pytest.raises(ValidationError, match="abertas"):
+        cancel_decision(cancelled, manager, reason="Nova tentativa.")
+
+    client.force_login(manager)
+    response = client.get(reverse("management:decision-edit", args=[cancelled.pk]))
+    assert response.status_code == 403
 
 
 @pytest.mark.django_db

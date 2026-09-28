@@ -1010,6 +1010,20 @@ class Contract(TimeStampedUUIDModel):
             issues.append(gettext("Administrative reviewer"))
         return issues
 
+    def save(self, *args: Any, **kwargs) -> None:
+        # Status is the source of truth: active and a closed phase always follow it,
+        # whichever caller (form, API, import, GLPI sync) sets the status.
+        self.active = self.status != ContractStatus.CLOSED
+        if self.status == ContractStatus.CLOSED:
+            self.phase = ContractPhase.CLOSED
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = set(update_fields) | {"active"}
+            if self.status == ContractStatus.CLOSED:
+                update_fields.add("phase")
+            kwargs["update_fields"] = update_fields
+        super().save(*args, **kwargs)
+
     def recalculate(self) -> None:
         instruments = list(self.instruments.all())
         valued = [item for item in instruments if item.value is not None]
@@ -1473,6 +1487,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Objective"),
     )
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    status_note = models.TextField(blank=True, verbose_name=gettext_lazy("Status note"))
 
     class Meta:
         verbose_name = gettext_lazy("Governance decision")

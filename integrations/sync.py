@@ -400,7 +400,7 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
         item.year = external["year"]
         item.object = external["object"]
         item.status = external["status"]
-        item.active = external["status"] != ContractStatus.CLOSED
+        # Contract.save() derives active/phase from status; no need to set them here.
         item.full_clean()
         item.save()
         if any(external.get(key) for key in ("start_date", "end_date", "current_value")):

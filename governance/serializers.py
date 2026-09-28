@@ -928,7 +928,8 @@ class ContractSerializer(ValidatedModelSerializer):
     class Meta:
         model = Contract
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "current_value", "current_end_date"]
+        # Status is the source of truth; active always follows it (see Contract.save).
+        read_only_fields = ["id", "created_at", "updated_at", "current_value", "current_end_date", "active"]
 
     def get_quality_issues(self, obj) -> list[str]:
         return obj.quality_issues()
@@ -1366,7 +1367,9 @@ class GovernanceDecisionSerializer(ValidatedModelSerializer):
     class Meta:
         model = GovernanceDecision
         fields = "__all__"
-        read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
+        # Status is the source of truth for the decision lifecycle: it only moves through
+        # the dedicated implement/cancel actions below, never a plain field edit.
+        read_only_fields = ["id", "created_at", "updated_at", "is_overdue", "status", "status_note"]
 
 
 class GovernanceBodySerializer(ValidatedModelSerializer):

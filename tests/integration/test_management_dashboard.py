@@ -398,7 +398,7 @@ def test_dashboard_uses_current_open_and_approved_data_only(client, unit, user_f
     supplier = Supplier.objects.create(legal_name="Fornecedor")
     active = Contract.objects.create(number="1", year=2026, object="Ativo", supplier=supplier, unit=unit)
     inactive = Contract.objects.create(
-        number="2", year=2026, object="Inativo", supplier=supplier, unit=unit, active=False
+        number="2", year=2026, object="Inativo", supplier=supplier, unit=unit, status=ContractStatus.CLOSED
     )
     Contract.objects.filter(pk__in=[active.pk, inactive.pk]).update(
         current_end_date=today - timedelta(days=1),
@@ -473,7 +473,12 @@ def test_dashboard_contract_links_include_all_active_statuses(client, unit, othe
         if status != ContractStatus.CLOSED
     ]
     Contract.objects.create(
-        number="inactive", year=2026, object="Inactive", supplier=supplier, unit=unit, active=False
+        number="inactive",
+        year=2026,
+        object="Inactive",
+        supplier=supplier,
+        unit=unit,
+        status=ContractStatus.CLOSED,
     )
     Contract.objects.create(
         number="outside", year=2026, object="Outside scope", supplier=supplier, unit=other_unit
@@ -712,7 +717,6 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
         end_date,
         contract_unit=unit,
         status=ContractStatus.NORMAL,
-        active=True,
     ):
         contract = Contract.objects.create(
             number=number,
@@ -721,7 +725,6 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
             supplier=supplier,
             unit=contract_unit,
             status=status,
-            active=active,
         )
         Contract.objects.filter(pk=contract.pk).update(
             current_end_date=end_date,
@@ -770,7 +773,7 @@ def test_critical_contract_kpi_and_filter_share_scoped_transitive_rule(
     inactive = create_contract(
         "CRITICAL-INACTIVE",
         end_date=today + timedelta(days=100),
-        active=False,
+        status=ContractStatus.CLOSED,
     )
     high_only = create_contract("HIGH-URGENT", end_date=today + timedelta(days=100))
     retired_only = create_contract("RETIRED-URGENT", end_date=today + timedelta(days=100))
