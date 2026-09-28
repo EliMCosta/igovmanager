@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("work", "0006_task_effort"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
@@ -69,8 +68,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="projectrisk",
             name="assessment",
-            field=models.TextField(
-                blank=True, verbose_name="Probability and impact assessment"
-            ),
+            field=models.TextField(blank=True, verbose_name="Probability and impact assessment"),
         ),
     ]

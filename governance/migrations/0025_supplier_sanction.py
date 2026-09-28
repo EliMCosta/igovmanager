@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("governance", "0024_planning_monitoring_due_days"),
     ]
@@ -39,8 +38,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="supplier",
             name="sanction_reference",
-            field=models.CharField(
-                blank=True, max_length=120, verbose_name="Sanctioning process"
-            ),
+            field=models.CharField(blank=True, max_length=120, verbose_name="Sanctioning process"),
         ),
     ]
