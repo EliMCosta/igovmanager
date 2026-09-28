@@ -35,6 +35,8 @@ Monitoring periods also collect staff action updates, including people reached. 
 - budget execution, adding approved periods to the current report;
 - current service agreements of the services linked to plan actions, flagging those below target.
 
+Each period requires an update for every objective, indicator, and action, except actions closed (completed or cancelled) in the last approved period and actions planned to start after the period; the submission error names what is missing. "Carry over unchanged actions" records a "no change" update, repeating the last approved status and progress, for each pending action the user may update. An action update is prefilled with the progress of its linked projects, weighted by planned duration. Each report is due a number of days after its period ends, set per cycle (15 by default).
+
 An indicator may declare a suggested calculation: average procurement cycle days, year-to-date budget execution, or duration-weighted availability of the plan services. Its plan measurement form is then pre-filled with the value for the exact period, and the owner confirms or adjusts it.
 
 Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; PETI changes invalidate PETI and PDTI; PDTI-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.

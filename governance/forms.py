@@ -2935,7 +2935,7 @@ class PlanningCycleForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Monitoring"),
-            "fields": ("monitoring_cadence", "external_decisions", "active"),
+            "fields": ("monitoring_cadence", "monitoring_due_days", "external_decisions", "active"),
         },
     )
     field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
@@ -2983,6 +2983,7 @@ class PlanningCycleForm(StyledModelForm):
             "appraisal_body",
             "final_body",
             "monitoring_cadence",
+            "monitoring_due_days",
             "external_decisions",
             "active",
         ]

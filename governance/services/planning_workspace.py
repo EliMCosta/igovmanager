@@ -993,9 +993,10 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
             else {}
         )
         rows = []
+        exempt = domain.exempt_monitoring_actions(period) if kind == "action" else {}
         for item in monitoring_targets(period, kind, user):
             update = updates.get(item.pk)
-            if kind in {"objective", "action", "indicator"} and not update:
+            if kind in {"objective", "action", "indicator"} and not update and item.pk not in exempt:
                 pending = True
             owner_id = monitoring_owner(item, kind)
             editable = period.state in {"OPEN", "RETURNED"} and domain.can_update_monitoring_item(
@@ -1023,6 +1024,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     ),
                     "owner": get_user_model().objects.filter(pk=owner_id).first(),
                     "update": update,
+                    "exempt_reason": exempt.get(item.pk, ""),
                     "official": update if period.state == "APPROVED" else approved_updates.get(item.pk),
                     "editable": editable,
                     "url": url,
@@ -1041,6 +1043,11 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                 "title": label,
                 "required": kind in {"objective", "action", "indicator"},
                 "rows": rows,
+                "can_carry_over": (
+                    kind == "action"
+                    and period.state in {"OPEN", "RETURNED"}
+                    and any(row["editable"] and not row["update"] and row["official"] for row in rows)
+                ),
             }
         )
     can_monitor = False

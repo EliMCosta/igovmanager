@@ -780,6 +780,24 @@ def execution_evidence(actor, action):
     return evidence
 
 
+def linked_project_progress(evidence) -> int | None:
+    """Progress of an action's linked projects, weighted by each project's planned duration."""
+    weighted = total = 0
+    for row in evidence:
+        project = row["project"]
+        if row["progress"] is None:
+            continue
+        days = (
+            (project.planned_end - project.planned_start).days + 1
+            if project.planned_start and project.planned_end
+            else 1
+        )
+        weight = max(days, 1)
+        weighted += row["progress"] * weight
+        total += weight
+    return round(weighted / total) if total else None
+
+
 def _lot_command(actor, lot):
     """Lock in the planning order (global, catalogs, procurement, lot) and authorize."""
     from governance.acquisition_models import AcquisitionCatalog, AcquisitionItem

@@ -51,6 +51,7 @@ from governance.models import (
     MonitoringCadence,
     PlanningAction,
     PlanningActionStatus,
+    PlanningActionUpdate,
     PlanningArtifact,
     PlanningArtifactKind,
     PlanningArtifactState,
@@ -3993,7 +3994,7 @@ def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitor
             plan_revision=revision,
             period_start=cursor,
             period_end=period_end,
-            defaults={"due_date": period_end + timedelta(days=15)},
+            defaults={"due_date": period_end + timedelta(days=revision.plan.cycle.monitoring_due_days)},
         )
         periods.append(period)
         cursor = next_start
@@ -4184,6 +4185,80 @@ def refresh_objective_progress(period: PlanningMonitoringPeriod) -> None:
             ) from exc
 
 
+def previous_approved_period(period: PlanningMonitoringPeriod):
+    return (
+        period.plan_revision.monitoring_periods.filter(
+            state=PlanningMonitoringState.APPROVED, period_end__lt=period.period_end
+        )
+        .order_by("-period_end")
+        .first()
+    )
+
+
+def exempt_monitoring_actions(period: PlanningMonitoringPeriod) -> dict:
+    """Actions that need no update this period, with the reason shown to the team.
+
+    An action closed (completed or cancelled) in the last approved period, or planned to
+    start after this period ends, has nothing new to report.
+    """
+    exempt = {
+        action_id: gettext("Not started in this period")
+        for action_id in PlanningAction.objects.filter(
+            plan_revision=period.plan_revision, planned_start__gt=period.period_end
+        ).values_list("pk", flat=True)
+    }
+    previous = previous_approved_period(period)
+    if previous:
+        for action_id, status in previous.action_updates.filter(
+            status__in=[PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED]
+        ).values_list("action_id", "status"):
+            exempt[action_id] = gettext("Closed as {value0} in the last approved period").format(
+                value0=PlanningActionStatus(status).label
+            )
+    return exempt
+
+
+def missing_monitoring_actions(period: PlanningMonitoringPeriod):
+    return PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
+        pk__in=[
+            *period.action_updates.values_list("action_id", flat=True),
+            *exempt_monitoring_actions(period),
+        ]
+    )
+
+
+def carry_over_action_updates(period: PlanningMonitoringPeriod, actor):
+    """Repeat the last approved update of each missing action the actor may report on.
+
+    Each action is saved on its own through core.bulk, so one refusal doesn't stop the rest.
+    """
+    from core.bulk import run_bulk
+
+    previous = previous_approved_period(period)
+    if previous is None:
+        raise ValidationError(gettext("There is no approved period to carry updates over from."))
+    last = {update.action_id: update for update in previous.action_updates.all()}
+    cycle = period.plan_revision.plan.cycle
+    candidates = [
+        action for action in missing_monitoring_actions(period).order_by("code") if action.pk in last
+    ]
+
+    def carry(action):
+        ensure_monitor_contributor(actor, cycle, owner_id=action.owner_id, action="create")
+        source = last[action.pk]
+        PlanningActionUpdate(
+            period=period,
+            action=action,
+            status=source.status,
+            progress_percent=source.progress_percent,
+            narrative=gettext("No change since the last approved period."),
+            evidence_url=source.evidence_url,
+            updated_by=actor,
+        ).save()
+
+    return run_bulk(candidates, carry)
+
+
 @transaction.atomic
 def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
     period = (
@@ -4203,12 +4278,20 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
         plan_revision=period.plan_revision
     ).exclude(pk__in=period.objective_updates.values("objective_version_id"))
     if missing_objectives.exists():
-        raise ValidationError(gettext("Record the situation of all objectives before closing the period."))
-    missing_actions = PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
-        pk__in=period.action_updates.values("action_id")
-    )
+        raise ValidationError(
+            gettext("Record the situation of all objectives before closing the period: {value0}.").format(
+                value0=", ".join(
+                    missing_objectives.order_by("objective__code").values_list("objective__code", flat=True)
+                )
+            )
+        )
+    missing_actions = missing_monitoring_actions(period)
     if missing_actions.exists():
-        raise ValidationError(gettext("Record the situation of all actions before closing the period."))
+        raise ValidationError(
+            gettext("Record the situation of all actions before closing the period: {value0}.").format(
+                value0=", ".join(missing_actions.order_by("code").values_list("code", flat=True))
+            )
+        )
     commitments = applicable_indicator_commitments(period.plan_revision)
     missing_commitments = commitments.exclude(pk__in=period.indicator_measurements.values("commitment_id"))
     if missing_commitments.exists():

@@ -2074,7 +2074,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
     form.instance.period = period
     if kind == "action" and item is None and request.method == "GET" and request.GET.get("target"):
-        from governance.services.planning_value import execution_evidence
+        from governance.services.planning_value import execution_evidence, linked_project_progress
 
         target = (
             monitoring_targets(period, kind, request.user, editable_only=True, action=permission_action)
@@ -2083,6 +2083,13 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         )
         if target:
             evidence = execution_evidence(request.user, target)
+            computed = linked_project_progress(evidence)
+            if computed is not None:
+                form.initial["progress_percent"] = computed
+                form.fields["progress_percent"].help_text = gettext(
+                    "Calculated from the linked projects you can see, weighted by planned duration: "
+                    "%(value)s%%. Confirm or explain the difference."
+                ) % {"value": computed}
             if evidence:
                 form.initial["narrative"] = (
                     gettext("Delivery evidence for review:")
@@ -2151,6 +2158,29 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
             "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
         },
     )
+
+
+@login_required
+@require_POST
+def planning_monitoring_carry_over(request: HttpRequest, pk) -> HttpResponse:
+    from core.bulk import report_bulk
+    from governance.services.planning import carry_over_action_updates
+    from governance.services.planning_workspace import monitoring_targets
+
+    period = get_object_or_404(
+        PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"), pk=pk
+    )
+    if not monitoring_targets(period, "action", request.user, editable_only=True, action="create").exists():
+        raise PermissionDenied
+    try:
+        outcome = carry_over_action_updates(period, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        if not outcome.succeeded and not outcome.failed:
+            messages.info(request, gettext("No pending action has an approved update to carry over."))
+        report_bulk(request, outcome, label=lambda action: action.code)
+    return redirect(_monitoring_return_url(request, period))
 
 
 @capabilities_required(CapabilityCode.PLANNING_MONITOR, action="publish")

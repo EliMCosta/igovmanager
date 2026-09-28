@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 07:32-0300\n"
+"POT-Creation-Date: 2026-09-28 07:52-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -10460,6 +10460,12 @@ msgstr "Medição do acompanhamento registrada."
 msgid "Indicator measurement"
 msgstr "Medição de indicador"
 
+#, python-format
+msgid ""
+"Calculated from the linked projects you can see, weighted by planned "
+"duration: %(value)s%%. Confirm or explain the difference."
+msgstr "Calculado a partir dos projetos vinculados que você pode ver, ponderado pela duração planejada: %(value)s%%. Confirme ou explique a diferença."
+
 msgid "Delivery evidence for review:"
 msgstr "Evidências de entrega para análise:"
 
@@ -10475,6 +10481,9 @@ msgstr "Atualização provisória registrada."
 
 msgid "Monitoring update"
 msgstr "Atualização de acompanhamento"
+
+msgid "No pending action has an approved update to carry over."
+msgstr "Nenhuma ação pendente tem atualização aprovada para repetir."
 
 msgid "Consolidated report sent to the committee."
 msgstr "Relatório consolidado enviado ao comitê."
@@ -11436,6 +11445,13 @@ msgstr "Deliberações externas documentadas pela TI"
 
 msgid "Team"
 msgstr "Equipe"
+
+msgid "Days to report after each period"
+msgstr "Prazo do relatório após cada período (dias)"
+
+msgid ""
+"The monitoring report of each period is due this many days after it ends."
+msgstr "O relatório de monitoramento de cada período vence este número de dias após o seu término."
 
 msgid "Current foundation"
 msgstr "Fundamento atual"
@@ -13032,7 +13048,10 @@ msgid ""
 "Leave blank to use the deductions computed per measurement. Fill in to "
 "replace their total, for example to waive or cap them; the justification is "
 "then required."
-msgstr "Deixe em branco para usar as deduções calculadas por medição. Preencha para substituir o total, por exemplo para dispensá-las ou limitá-las; a justificativa passa a ser obrigatória."
+msgstr ""
+"Deixe em branco para usar as deduções calculadas por medição. Preencha para "
+"substituir o total, por exemplo para dispensá-las ou limitá-las; a "
+"justificativa passa a ser obrigatória."
 
 msgid "Justification for deductions that differ from the indicator bands"
 msgstr "Justificativa para deduções diferentes das faixas dos indicadores"
@@ -17420,14 +17439,31 @@ msgstr ""
 "Já existe uma medição para este indicador e período; aprove-a para reutilizá-"
 "la."
 
+msgid "Not started in this period"
+msgstr "Não iniciada neste período"
+
+#, python-brace-format
+msgid "Closed as {value0} in the last approved period"
+msgstr "Encerrada como {value0} no último período aprovado"
+
+msgid "There is no approved period to carry updates over from."
+msgstr "Não há período aprovado do qual repetir as atualizações."
+
+msgid "No change since the last approved period."
+msgstr "Sem alteração desde o último período aprovado."
+
 msgid "The period is not open for consolidation."
 msgstr "O período não está aberto para consolidação."
 
-msgid "Record the situation of all objectives before closing the period."
-msgstr "Registre a situação de todos os objetivos antes de fechar o período."
+#, python-brace-format
+msgid ""
+"Record the situation of all objectives before closing the period: {value0}."
+msgstr "Registre a situação de todos os objetivos antes de fechar o período: {value0}."
 
-msgid "Record the situation of all actions before closing the period."
-msgstr "Registre a situação de todas as ações antes de fechar o período."
+#, python-brace-format
+msgid ""
+"Record the situation of all actions before closing the period: {value0}."
+msgstr "Registre a situação de todas as ações antes de fechar o período: {value0}."
 
 #, python-brace-format
 msgid ""
@@ -27741,6 +27777,19 @@ msgid "Additional update"
 msgstr "Atualização complementar"
 
 msgid ""
+"Record 'no change' for every pending action you can update, repeating its "
+"last approved status and progress?"
+msgstr "Registrar 'sem alteração' para cada ação pendente que você pode atualizar, repetindo a última situação e o último progresso aprovados?"
+
+msgid "Carry over unchanged actions"
+msgstr "Repetir ações sem alteração"
+
+msgid ""
+"Repeats the last approved status and progress of each pending action you can "
+"update. Edit any that changed."
+msgstr "Repete a última situação e o último progresso aprovados de cada ação pendente que você pode atualizar. Edite as que mudaram."
+
+msgid ""
 "Updates are available to authorized item owners and cycle team members. "
 "Contact the responsible person below."
 msgstr ""
@@ -27770,6 +27819,9 @@ msgstr "Pessoas atendidas:"
 
 msgid "calculated from key results"
 msgstr "calculado pelos resultados-chave"
+
+msgid "No update required:"
+msgstr "Atualização dispensada:"
 
 msgid "Last approved result:"
 msgstr "Último resultado aprovado:"

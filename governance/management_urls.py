@@ -805,6 +805,11 @@ urlpatterns = [
         name="planning-monitoring-update-edit",
     ),
     path(
+        "management/planning/monitoring/<uuid:pk>/carry-over/",
+        planning.planning_monitoring_carry_over,
+        name="planning-monitoring-carry-over",
+    ),
+    path(
         "management/planning/monitoring/<uuid:pk>/submit/",
         planning.planning_monitoring_submit,
         name="planning-monitoring-submit",
