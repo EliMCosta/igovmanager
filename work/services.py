@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -345,6 +347,19 @@ def create_project(
     return project
 
 
+_change_approved = ContextVar("project_change_approved", default=False)
+
+
+@contextmanager
+def approved_change():
+    """Dates applied by an approved change request may move an active project's baseline."""
+    token = _change_approved.set(True)
+    try:
+        yield
+    finally:
+        _change_approved.reset(token)
+
+
 @transaction.atomic
 def update_project(*, actor, project: Project, **changes) -> Project:
     from .catalog_links import lock_catalog_links, replace_links, validate_memberships
@@ -387,6 +402,12 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     }
     if "product_manager" in changes:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
+    if project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED} and not _change_approved.get():
+        for field in ("planned_start", "planned_end"):
+            if field in changes and changes[field] != getattr(project, field):
+                raise ValidationError(
+                    {field: gettext("The project is active: request a change to move its planned dates.")}
+                )
     preview_token = changes.pop("preview_token", None)
     before = _project_configuration_snapshot(project)
     if "approach" in changes and changes["approach"] != project.approach:

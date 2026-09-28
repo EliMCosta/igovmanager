@@ -18111,7 +18111,7 @@
           "name": "Record project change request",
           "actor": "Project manager",
           "tasks": [
-            "Register requested scope, schedule or budget changes and supporting justification."
+            "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way."
           ]
         },
         {
@@ -18120,7 +18120,7 @@
           "name": "Review impact and schedule",
           "actor": "Project manager",
           "tasks": [
-            "Assess the requested change and preview any affected schedule before deciding."
+            "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides."
           ]
         },
         {
@@ -18254,7 +18254,7 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Register requested scope, schedule or budget changes and supporting justification.",
+      "description": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
       "purpose": "Record project change request",
       "inputs": "Pending request, requested dates or budget, scope rationale and schedule context.",
       "outputs": "Decided project change",
@@ -18268,12 +18268,12 @@
     {
       "key": "project-changes-request-1",
       "code": "GOVTIC-3.1.6.1.1",
-      "name": "Register requested scope, schedule or budget changes and supporting justification.",
+      "name": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "project-changes-request",
       "operational_category": "OPERATION",
-      "description": "Register requested scope, schedule or budget changes and supporting justification.",
+      "description": "Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.",
       "purpose": "Record project change request",
       "inputs": "Pending request, requested dates or budget, scope rationale and schedule context.",
       "outputs": "Decided project change",
@@ -18292,7 +18292,7 @@
       "level_label": "Activity",
       "parent": "project-changes",
       "operational_category": "OPERATION",
-      "description": "Assess the requested change and preview any affected schedule before deciding.",
+      "description": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
       "purpose": "Review impact and schedule",
       "inputs": "Pending request, requested dates or budget, scope rationale and schedule context.",
       "outputs": "Decided project change",
@@ -18306,12 +18306,12 @@
     {
       "key": "project-changes-review-1",
       "code": "GOVTIC-3.1.6.2.1",
-      "name": "Assess the requested change and preview any affected schedule before deciding.",
+      "name": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "project-changes-review",
       "operational_category": "OPERATION",
-      "description": "Assess the requested change and preview any affected schedule before deciding.",
+      "description": "Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.",
       "purpose": "Review impact and schedule",
       "inputs": "Pending request, requested dates or budget, scope rationale and schedule context.",
       "outputs": "Decided project change",

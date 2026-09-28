@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 13:50-0300\n"
+"POT-Creation-Date: 2026-09-28 14:01-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -18837,7 +18837,9 @@ msgid "Merge"
 msgstr "Combinar"
 
 msgid "not due in this period; the indicator is measured less often"
-msgstr "sin medición prevista en este periodo; el indicador se mide con menos frecuencia"
+msgstr ""
+"sin medición prevista en este periodo; el indicador se mide con menos "
+"frecuencia"
 
 msgid "Links and additional information"
 msgstr "Enlaces e información adicional"
@@ -32190,6 +32192,9 @@ msgstr ""
 "Kanban y programación manual. Se conservan las tareas existentes y las "
 "reglas de flujo. Backlog y Sprints son opcionales en Ágil."
 
+msgid "Active project: request a change to move this date."
+msgstr "Proyecto activo: solicite un cambio para mover esta fecha."
+
 msgid ""
 "Select the items developed or evolved by this project. Their owners come "
 "from the portfolio."
@@ -33633,6 +33638,9 @@ msgstr "Posición de destino inválida."
 msgid "Busy card."
 msgstr "Tarjeta ocupada."
 
+msgid "Only project members can request changes."
+msgstr "Solo los miembros del proyecto pueden solicitar cambios."
+
 msgid "This record belongs to a different project."
 msgstr "Registro de otro proyecto."
 
@@ -33644,6 +33652,9 @@ msgstr "Las solicitudes son inmutables; regístrese otra solicitud."
 
 msgid "Link to another project."
 msgstr "Enlace a otro proyecto."
+
+msgid "The project is active: request a change to alter its baseline."
+msgstr "El proyecto está activo: solicite un cambio para alterar su línea base."
 
 msgid "The cycle of a record is immutable; use objective transport."
 msgstr "El ciclo de un registro es inmutable; utilice el transporte objetivo."
@@ -33662,6 +33673,9 @@ msgstr "Prueba limitada."
 
 msgid "Organizational reference outside your access."
 msgstr "Referencia organizacional fuera de su acceso."
+
+msgid "Change request to decide"
+msgstr "Solicitud de cambio por decidir"
 
 msgid "The period would leave measurements out of the cycle."
 msgstr "El período dejaría las mediciones fuera del ciclo."
@@ -33688,6 +33702,10 @@ msgid ""
 "Objective copied for the next cycle, without measurements or contributions."
 msgstr ""
 "Objetivo copiado para el próximo ciclo, sin mediciones o contribuciones."
+
+msgid ""
+"Another project manager or a portfolio approver must decide this request."
+msgstr "Otro gerente del proyecto o un aprobador del portafolio debe decidir esta solicitud."
 
 msgid "The decision requires pending request and justification."
 msgstr "La decisión requiere una solicitud y justificación pendientes."
@@ -34180,6 +34198,9 @@ msgid ""
 msgstr ""
 "El objetivo organizativo debe corresponder a la alineación de las acciones "
 "del plan de este proyecto."
+
+msgid "The project is active: request a change to move its planned dates."
+msgstr "El proyecto está activo: solicite un cambio para mover sus fechas planificadas."
 
 msgid "Supply the workflow with its version."
 msgstr "Indique el flujo con su versión."

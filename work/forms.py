@@ -15,7 +15,7 @@ from core.permissions import (
 )
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
-from .models import Project, ProjectMember, Task, TaskPoolPolicy
+from .models import Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy
 from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
 
 
@@ -151,6 +151,17 @@ class ProjectForm(StyledModelForm):
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        if not self.instance._state.adding and self.instance.status in {
+            ProjectStatus.ACTIVE,
+            ProjectStatus.PAUSED,
+        }:
+            # The baseline moves only through an approved change request (Changes tab).
+            for name in ("planned_start", "planned_end"):
+                if name in self.fields:
+                    self.fields[name].disabled = True
+                    self.fields[name].help_text = gettext(
+                        "Active project: request a change to move this date."
+                    )
         action = "update" if self.instance and not self.instance._state.adding else "create"
         if actor:
             action_capabilities = action_capability_candidates(

@@ -627,6 +627,16 @@ def test_cross_project_and_restricted_dependency_access(project_setup, user_fact
         simulate_schedule(actor=viewer, project=project, changes={})
 
 
+def _hand_over_to_requester(change):
+    """Changes are decided by someone other than their requester: record another requester."""
+    from django.contrib.auth import get_user_model
+
+    requester = get_user_model().objects.create(username=f"requester.{change.pk.hex[:8]}")
+    type(change).objects.filter(pk=change.pk).update(created_by=requester)
+    change.refresh_from_db()
+    return requester
+
+
 def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(project_setup):
     actor, project = project_setup
     delivery = task_for(actor, project, "Entrega", structure_type="PACKAGE")
@@ -671,6 +681,7 @@ def test_change_approval_applies_concrete_scope_cost_and_preserves_baseline(proj
             "proposed_estimated": Decimal(150),
         },
     )
+    _hand_over_to_requester(change)
     decide_change(actor=actor, change=change, approve=True, justification="Aprovado")
     charter.refresh_from_db()
     cost.refresh_from_db()
@@ -699,8 +710,11 @@ def test_change_decision_notifies_requester(project_setup):
             "proposed_scope": "Escopo revisto",
         },
     )
+    requester = _hand_over_to_requester(change)
     decide_change(actor=actor, change=change, approve=False, justification="Sem orçamento")
-    assert Notification.objects.filter(recipient=actor, dedup_key=f"work:change:{change.pk}:decided").exists()
+    assert Notification.objects.filter(
+        recipient=requester, dedup_key=f"work:change:{change.pk}:decided"
+    ).exists()
 
 
 def test_project_reopen_requires_justification(project_setup):
@@ -1797,3 +1811,45 @@ def test_project_risk_owner_must_be_an_active_member(project_setup, client, user
         content_type="application/json",
     )
     assert response.status_code == 400
+
+
+def test_active_project_baseline_changes_only_through_a_decided_request(project_setup, user_factory):
+    from work.models import ProjectMember
+    from work.project_services import decide_change, save_resource
+    from work.services import update_project
+
+    actor, project = project_setup
+    assert project.status == "ACTIVE"
+    with pytest.raises(ValidationError):
+        update_project(actor=actor, project=project, planned_end=project.planned_end + timedelta(days=30))
+    charter = save_resource(
+        actor=actor,
+        project=project,
+        kind="charter",
+        values={"justification": "N", "scope": "Initial", "sponsor": "Board", "success_criteria": "OK"},
+    )
+    with pytest.raises(ValidationError):
+        save_resource(
+            actor=actor, project=project, kind="charter", instance=charter, values={"scope": "Wider"}
+        )
+
+    member = user_factory()
+    ProjectMember.objects.create(project=project, user=member, added_by=actor)
+    change = save_resource(
+        actor=member,
+        project=project,
+        kind="changes",
+        values={
+            "title": "Wider scope",
+            "justification": "Demand",
+            "scope_impact": "More",
+            "schedule_impact": "None",
+            "cost_impact": "None",
+            "proposed_scope": "Wider",
+        },
+    )
+    with pytest.raises(PermissionDenied):
+        decide_change(actor=member, change=change, approve=True, justification="Self")
+    decide_change(actor=actor, change=change, approve=True, justification="Agreed")
+    charter.refresh_from_db()
+    assert charter.scope == "Wider"
