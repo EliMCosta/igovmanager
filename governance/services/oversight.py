@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from decimal import Decimal
-
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -709,7 +707,9 @@ def _contract_review_totals(review):
                 codes=", ".join(overrides)
             )
         )
-    deduction = sum((row["applied"] for row in rows), start=Decimal("0"))
+    if review.deduction_override_amount is not None and not review.deduction_override_reason.strip():
+        raise ValidationError(gettext("Justify the total deduction decided for the review."))
+    deduction = review.total_deduction(rows)
     if deduction > review.gross_amount:
         raise ValidationError(gettext("The sum of the deductions cannot exceed the gross value."))
     if deduction and review.recommendation == AcceptanceRecommendation.ACCEPT:
@@ -719,6 +719,13 @@ def _contract_review_totals(review):
             gettext("The recommendation to accept with deduction requires a deduction amount.")
         )
     return rows, deduction
+
+
+def _frozen_bands(rows) -> dict:
+    return {
+        str(row["measurement"].pk): str(row["percent"]) if row["percent"] is not None else None
+        for row in rows
+    }
 
 
 def eligible_review_measurements(contract, reference_month, *, exclude_review=None):
@@ -774,14 +781,23 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
     )
     _ensure_contract_measurements_visible(review, actor)
     _ensure_contract_measurements_visible(review, reviewer)
-    _, review.deduction_amount = _contract_review_totals(review)
+    rows, review.deduction_amount = _contract_review_totals(review)
+    review.evidence_snapshot = {"bands": _frozen_bands(rows)}
     review.state = MeasurementState.REVIEW
     review.reviewer = reviewer
     review.submitted_by = actor
     review.submitted_at = timezone.now()
     review.full_clean()
     review.save(
-        update_fields=["state", "reviewer", "submitted_by", "submitted_at", "deduction_amount", "updated_at"]
+        update_fields=[
+            "state",
+            "reviewer",
+            "submitted_by",
+            "submitted_at",
+            "deduction_amount",
+            "evidence_snapshot",
+            "updated_at",
+        ]
     )
     notify(
         reviewer,
@@ -882,6 +898,10 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
             }
             for row in rows
         ],
+        "bands": _frozen_bands(rows),
+        "deduction_override_amount": (
+            str(review.deduction_override_amount) if review.deduction_override_amount is not None else None
+        ),
         "deduction_override_reason": review.deduction_override_reason,
         "gross_amount": str(review.gross_amount),
         "deduction_amount": str(deduction),

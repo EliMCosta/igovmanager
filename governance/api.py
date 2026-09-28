@@ -824,7 +824,7 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     admin_actions = {"reassign"}
     queryset = ContractPerformanceReview.objects.select_related(
         "contract", "prepared_by", "reviewer", "approved_by"
-    ).prefetch_related("measurements")
+    ).prefetch_related("measurements__indicator")
     serializer_class = ContractPerformanceReviewSerializer
     write_roles = (CapabilityCode.CONTRACTS_INSPECT,)
     action_write_roles = {

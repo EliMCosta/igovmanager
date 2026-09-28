@@ -873,6 +873,14 @@ class FinancialEntrySerializer(ValidatedModelSerializer):
         model = FinancialEntry
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {"fiscal_year": {"required": False}}
+
+    def validate(self, attrs):
+        # Like the form: a blank fiscal year follows the entry date.
+        occurred_on = attrs.get("occurred_on") or getattr(self.instance, "occurred_on", None)
+        if not attrs.get("fiscal_year") and not getattr(self.instance, "fiscal_year", None) and occurred_on:
+            attrs["fiscal_year"] = occurred_on.year
+        return super().validate(attrs)
 
 
 class ContractObligationSerializer(ValidatedModelSerializer):

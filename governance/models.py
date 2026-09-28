@@ -7413,12 +7413,7 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
             )
-        if (
-            self.deduction_amount
-            and self.indicator_id
-            and self.actual_value is not None
-            and self.result == MeasurementResult.MET
-        ):
+        if self._meets_target_with_new_deduction():
             raise ValidationError(
                 {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
             )
@@ -7433,6 +7428,21 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             or self.period_end != self.source_monitoring_period.period_end
         ):
             raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
+
+    def _meets_target_with_new_deduction(self) -> bool:
+        # Only a deduction being entered is refused; legacy drafts keep moving through the workflow.
+        if not self.deduction_amount or not self.indicator_id or not isinstance(self.actual_value, Decimal):
+            return False
+        if self.pk:
+            stored = IndicatorMeasurement.objects.filter(pk=self.pk).values_list(
+                "deduction_amount", flat=True
+            )
+            if stored.first() == self.deduction_amount:
+                return False
+        try:
+            return self.result == MeasurementResult.MET
+        except (TypeError, ArithmeticError):
+            return False
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None
@@ -7511,6 +7521,18 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Recommendation for acceptance"),
     )
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    deduction_override_amount = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        verbose_name=gettext_lazy("Total deduction decided"),
+        help_text=gettext_lazy(
+            "Leave blank to use the deductions computed per measurement. Fill in to replace their total, "
+            "for example to waive or cap them; the justification is then required."
+        ),
+    )
     deduction_override_reason = models.TextField(
         blank=True,
         verbose_name=gettext_lazy("Justification for deductions that differ from the indicator bands"),
@@ -7608,16 +7630,25 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         measurement overrides the band and must be justified on the review. Without a
         band, the typed amount applies as before.
         """
+        from core.localization import money_quantum
+
+        # Bands are frozen when the review is submitted, so the reviewer approves what was submitted.
+        frozen = self.evidence_snapshot.get("bands") if self.state == MeasurementState.REVIEW else None
+        quantum = money_quantum()
         rows = []
         for measurement in self.measurements.all() if measurements is None else measurements:
             result = measurement.result
             indicator = measurement.indicator
-            percent = {
-                MeasurementResult.WARNING: indicator.warning_deduction_percent,
-                MeasurementResult.MISSED: indicator.missed_deduction_percent,
-            }.get(result)
+            if frozen is not None and str(measurement.pk) in frozen:
+                stored = frozen[str(measurement.pk)]
+                percent = Decimal(stored) if stored is not None else None
+            else:
+                percent = {
+                    MeasurementResult.WARNING: indicator.warning_deduction_percent,
+                    MeasurementResult.MISSED: indicator.missed_deduction_percent,
+                }.get(result)
             computed = (
-                (self.gross_amount * percent / 100).quantize(Decimal("0.01"))
+                (self.gross_amount * percent / 100).quantize(quantum)
                 if percent is not None and self.gross_amount is not None
                 else None
             )
@@ -7636,11 +7667,16 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             )
         return rows
 
+    def total_deduction(self, rows) -> Decimal:
+        if self.deduction_override_amount is not None:
+            return self.deduction_override_amount
+        return sum((row["applied"] for row in rows), Decimal("0"))
+
     @property
     def calculated_deduction_amount(self) -> Decimal:
         if self.state == MeasurementState.APPROVED:
             return self.deduction_amount
-        return sum((row["applied"] for row in self.deduction_rows()), Decimal("0"))
+        return self.total_deduction(self.deduction_rows())
 
     @property
     def accepted_amount(self) -> Decimal:

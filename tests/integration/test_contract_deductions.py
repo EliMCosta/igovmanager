@@ -76,13 +76,16 @@ def _approved_measurement(indicator, inspector, approver, *, value, deduction=De
 
 
 def _review(contract, inspector, measurement, **values):
+    values = {
+        "gross_amount": Decimal("1000.00"),
+        "recommendation": AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+        **values,
+    }
     review = ContractPerformanceReview.objects.create(
         contract=contract,
         reference_month=timezone.localdate().replace(day=1),
         prepared_by=inspector,
         summary="Below the SLA.",
-        gross_amount=Decimal("1000.00"),
-        recommendation=AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
         **values,
     )
     review.measurements.add(measurement)
@@ -168,3 +171,83 @@ def test_approved_review_prefills_a_settlement_with_consistency_warnings(client,
     assert entry.fiscal_year == today.year
     warnings = [str(m) for m in get_messages(response.wsgi_request) if m.level_tag == "warning"]
     assert len(warnings) == 1
+
+
+def test_bands_are_frozen_at_submission(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement)
+    submit_contract_review(review, inspector, approver)
+
+    indicator.refresh_from_db()
+    indicator.missed_deduction_percent = Decimal("50.00")
+    indicator.save()
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50.00")
+    assert review.evidence_snapshot["bands"] == {str(measurement.pk): "5.00"}
+
+
+def test_band_deduction_follows_the_currency_precision(unit, user_factory):
+    from core.models import GovernanceSettings
+
+    profile = GovernanceSettings.load()
+    profile.currency = "JPY"
+    profile.save()
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement, gross_amount=Decimal("1001"))
+    submit_contract_review(review, inspector, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50")
+
+
+def test_total_deduction_can_be_waived_with_a_justification(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(
+        contract,
+        inspector,
+        measurement,
+        deduction_override_amount=Decimal("0"),
+    )
+    review.recommendation = AcceptanceRecommendation.ACCEPT
+    review.save()
+    with pytest.raises(ValidationError, match="dedução total"):
+        submit_contract_review(review, inspector, approver)
+
+    review.refresh_from_db()
+    review.deduction_override_reason = "Outage caused by the agency's own network."
+    review.save()
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("0")
+    assert review.accepted_amount == Decimal("1000.00")
+
+
+def test_met_guard_reports_bad_values_and_spares_legacy_drafts(unit, user_factory):
+    inspector, approver, _contract, indicator = _contract_case(unit, user_factory)
+    broken = IndicatorMeasurement(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value="abc",
+        deduction_amount=Decimal("10"),
+        measured_by=inspector,
+    )
+    with pytest.raises(ValidationError):
+        broken.full_clean()
+
+    legacy = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("99.95"),
+        measured_by=inspector,
+    )
+    IndicatorMeasurement.objects.filter(pk=legacy.pk).update(deduction_amount=Decimal("10"))
+    legacy.refresh_from_db()
+    submit_measurement(legacy, inspector, approver)
+    legacy.refresh_from_db()
+    assert legacy.state == "REVIEW"
