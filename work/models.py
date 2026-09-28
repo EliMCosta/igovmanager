@@ -99,26 +99,28 @@ _STATUS_RANK_ORDER = (
 
 
 def leaf_done_share(total, done, estimated=0, hours=0, done_estimated=0, done_hours=0):
-    """Done leaves in leaf units. Once any leaf has an estimate, leaves weigh their estimated
-    hours (unestimated ones weigh the average estimate); otherwise each leaf weighs one."""
+    """Done leaves in leaf units. Once any leaf has a positive estimate, leaves weigh their
+    estimated hours (unestimated or zero-hour ones weigh the average estimate, so open work
+    always counts); otherwise each leaf weighs one."""
     if not estimated or not hours:
         return done
-    average = Decimal(hours) / estimated
-    done_weight = Decimal(done_hours) + (done - done_estimated) * average
-    return float(total * done_weight / (Decimal(hours) + (total - estimated) * average))
+    average = float(hours) / estimated
+    done_weight = float(done_hours) + (done - done_estimated) * average
+    return total * done_weight / (float(hours) + (total - estimated) * average)
 
 
 def leaves_done_share(leaves):
-    """leaf_done_share for loaded leaf tasks (anything with status and estimated_hours)."""
-    estimated = [leaf for leaf in leaves if leaf.estimated_hours is not None]
-    done = [leaf for leaf in estimated if leaf.status == TaskStatus.DONE]
+    """leaf_done_share for (status, estimated_hours) pairs of leaf tasks."""
+    leaves = list(leaves)
+    estimated = [(status, hours) for status, hours in leaves if hours]
+    done = [hours for status, hours in estimated if status == TaskStatus.DONE]
     return leaf_done_share(
         len(leaves),
-        sum(leaf.status == TaskStatus.DONE for leaf in leaves),
+        sum(status == TaskStatus.DONE for status, _ in leaves),
         len(estimated),
-        sum(leaf.estimated_hours for leaf in estimated),
+        sum(hours for _, hours in estimated),
         len(done),
-        sum(leaf.estimated_hours for leaf in done),
+        sum(done),
     )
 
 
@@ -460,7 +462,7 @@ class Project(TimeStampedUUIDModel):
                 .exclude(status=TaskStatus.CANCELLED)
                 .only("status", "estimated_hours")
             )
-            total, done = len(leaves), leaves_done_share(leaves)
+            total, done = len(leaves), leaves_done_share((t.status, t.estimated_hours) for t in leaves)
         if not total:
             return 100 if self.status == ProjectStatus.COMPLETED else 0
         return round(done * 100 / total)
@@ -1293,7 +1295,7 @@ def with_schedule_rollups(queryset):
     leaves = tasks.filter(structure_type=TaskStructure.ACTIVITY, children__isnull=True).exclude(
         status=TaskStatus.CANCELLED
     )
-    estimated = leaves.filter(estimated_hours__isnull=False)
+    estimated = leaves.filter(estimated_hours__gt=0)
 
     def count(rows):
         return Coalesce(Subquery(rows.annotate(n=Count("pk")).values("n")), 0)

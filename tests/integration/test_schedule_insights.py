@@ -8,6 +8,7 @@ from tests.support.project_workspace import project_setup as _fixture_project_se
 from tests.support.project_workspace import task_for
 from work.models import Project, Task, with_schedule_rollups
 from work.ppm_queries import ManagementData
+from work.project_queries import workspace_data
 from work.scheduling import critical_task_ids
 
 project_setup = _fixture_project_setup
@@ -28,6 +29,10 @@ def test_progress_weighs_estimated_hours_everywhere(project_setup, client, ppm):
     assert project.progress_percent == 50  # 30 of 60 hours; by count it would be 33
     assert with_schedule_rollups(Project.objects.filter(pk=project.pk)).get().progress_percent == 50
     assert ManagementData(actor).row(project)["metrics"]["progress"] == 50
+    data = workspace_data(project, actor)
+    assert data["outcomes"]["execution"] == 50
+    package = next(row for row in data["tasks"] if row["title"] == "Entrega principal")
+    assert package["progress"] == 50
     if not ppm:
         ModuleConfiguration.objects.create(disabled_keys=["ppm"])
     client.force_login(actor)
@@ -42,6 +47,24 @@ def test_progress_counts_tasks_without_any_estimate(project_setup):
     task_for(actor, project, "Outra")
     Task.objects.filter(pk=done.pk).update(status="DONE")
     assert project.progress_percent == 33
+
+
+def test_zero_hour_open_tasks_keep_the_project_below_done(project_setup):
+    actor, project = project_setup
+    done = task_for(actor, project, "Feita", estimated_hours=Decimal("8"))
+    task_for(actor, project, "Trivial", estimated_hours=Decimal("0"))
+    Task.objects.filter(pk=done.pk).update(status="DONE")
+    assert project.progress_percent == 50
+    assert with_schedule_rollups(Project.objects.filter(pk=project.pk)).get().progress_percent == 50
+
+
+def test_critical_path_holds_when_the_latest_task_ends_on_a_weekend(project_setup):
+    _, project = project_setup
+    rows = [
+        {"id": "long", "start": "2026-01-08", "end": "2026-01-10", "status": "TODO", "group": False},
+        {"id": "short", "start": "2026-01-08", "end": "2026-01-09", "status": "TODO", "group": False},
+    ]
+    assert critical_task_ids(project, rows, []) == {"long", "short"}  # both finish on Friday's work
 
 
 def test_critical_path_flags_the_zero_float_chain(project_setup):

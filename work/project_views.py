@@ -133,8 +133,13 @@ def workspace(request, pk, tab):
         else workspace_outline(project, request.user, unit_scope=unit_scope)
     )
     rows = data["tasks"]
-    # On the whole schedule, before filters hide links of the chain.
-    critical = critical_task_ids(project, rows, data["dependencies"]) if tab == "gantt" else set()
+    # On the whole schedule, before filters hide links of the chain. A unit scope already
+    # dropped part of the chain, so no highlight is better than a wrong one.
+    critical = (
+        critical_task_ids(project, rows, data["dependencies"])
+        if tab == "gantt" and unit_scope is None
+        else set()
+    )
     for row in rows:
         row["critical"] = row["id"] in critical
     by_id = {row["id"]: row for row in rows}

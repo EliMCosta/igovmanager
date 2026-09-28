@@ -288,7 +288,7 @@ class ManagementData:
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),
                 "tasks_total": len(leaves),
                 "tasks_done": sum(t.status == "DONE" for t in leaves),
-                "tasks_progress": leaves_done_share(leaves),
+                "tasks_progress": leaves_done_share((t.status, t.estimated_hours) for t in leaves),
                 "overdue": health == "OVERDUE",
                 "automatic_health": health,
                 # Days the latest open task finishes after the planned end (negative: ahead).
@@ -541,7 +541,7 @@ class ManagementData:
                     else:
                         continue
                     pending = [task]
-                    leaf_total = leaf_done = 0
+                    leaves = []
                     while pending:
                         item = pending.pop()
                         if item.status == "CANCELLED":
@@ -549,8 +549,7 @@ class ManagementData:
                         if children[item.pk]:
                             pending.extend(children[item.pk])
                         elif item.structure_type == "ACTIVITY":
-                            leaf_total += 1
-                            leaf_done += int(item.status == "DONE")
+                            leaves.append((item.status, item.estimated_hours))
                     output.append(
                         {
                             "key": f"{project_key}/{task.pk}",
@@ -560,8 +559,8 @@ class ManagementData:
                             "name": task.title,
                             "start": task.start_date.isoformat() if task.start_date else None,
                             "end": task.due_date.isoformat() if task.due_date else None,
-                            "progress": ratio(leaf_done, leaf_total)
-                            if leaf_total
+                            "progress": ratio(leaves_done_share(leaves), len(leaves))
+                            if leaves
                             else 100
                             if task.status == "DONE"
                             else 0,

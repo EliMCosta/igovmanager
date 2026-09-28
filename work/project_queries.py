@@ -4,7 +4,16 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 from django.utils.translation import gettext, gettext_lazy
 
-from .models import KeyResult, OKRObjective, Task, TaskDependency, TaskStatus, TaskStructure
+from .models import (
+    KeyResult,
+    OKRObjective,
+    Task,
+    TaskDependency,
+    TaskStatus,
+    TaskStructure,
+    leaf_done_share,
+    leaves_done_share,
+)
 from .permissions import can_manage_project, can_view_task, task_queryset_for_user
 from .project_services import require_detail
 
@@ -46,7 +55,9 @@ def _outcomes(project, rows, objectives, actor):
         for progress in progress_by_objective
     ]
     return {
-        "execution": round(sum(row["status"] == TaskStatus.DONE for row in leaves) * 100 / len(leaves))
+        "execution": round(
+            leaves_done_share((row["status"], row["estimated_hours"]) for row in leaves) * 100 / len(leaves)
+        )
         if leaves
         else (100 if project.status == "COMPLETED" else 0),
         "okr_progress": float(sum(objective_progress) / len(objectives)) if objectives else None,
@@ -55,6 +66,16 @@ def _outcomes(project, rows, objectives, actor):
             row["blocked_by_dependency"] for row in rows if row["status"] != TaskStatus.CANCELLED
         ),
     }
+
+
+LEAF_TOTALS = (
+    "leaf_total",
+    "leaf_done",
+    "leaf_estimated",
+    "leaf_hours",
+    "leaf_done_estimated",
+    "leaf_done_hours",
+)
 
 
 def _rollup_rows(rows, grouped_ids, children):
@@ -82,13 +103,22 @@ def _rollup_rows(rows, grouped_ids, children):
             elif terminal_empty:
                 row["status"] = terminal_empty
             row["status_label"] = TaskStatus(row["status"]).label
-            row["leaf_total"] = sum(child["leaf_total"] for child in leaves)
-            row["leaf_done"] = sum(child["leaf_done"] for child in leaves)
+            for key in LEAF_TOTALS:
+                row[key] = sum(child[key] for child in leaves)
         else:
-            row["leaf_total"] = int(row["type"] == "ACTIVITY" and row["status"] != "CANCELLED")
-            row["leaf_done"] = int(row["leaf_total"] and row["status"] == "DONE")
+            leaf = int(row["type"] == "ACTIVITY" and row["status"] != "CANCELLED")
+            done = int(leaf and row["status"] == "DONE")
+            estimated = int(bool(leaf and row["estimated_hours"]))
+            row.update(
+                leaf_total=leaf,
+                leaf_done=done,
+                leaf_estimated=estimated,
+                leaf_hours=row["estimated_hours"] if estimated else 0.0,
+                leaf_done_estimated=estimated * done,
+                leaf_done_hours=row["estimated_hours"] if estimated and done else 0.0,
+            )
         row["progress"] = (
-            round(row["leaf_done"] * 100 / row["leaf_total"])
+            round(leaf_done_share(*(row[key] for key in LEAF_TOTALS)) * 100 / row["leaf_total"])
             if row["leaf_total"]
             else int(row["status"] == "DONE") * 100
         )
@@ -142,6 +172,7 @@ def _summary_rows(projects, actor, *, unit_scope=None):
             "priority",
             "board_position",
             "updated_at",
+            "estimated_hours",
         )
     )
     visible_ids = {task["pk"] for task in tasks}
@@ -181,6 +212,7 @@ def _summary_rows(projects, actor, *, unit_scope=None):
                 "unit": str(task["unit_id"] or ""),
                 "priority": task["priority"],
                 "board_position": task["board_position"],
+                "estimated_hours": float(task["estimated_hours"]) if task["estimated_hours"] else None,
                 "version": task["updated_at"].isoformat(),
             }
         )
@@ -400,6 +432,7 @@ def _task_row(
         "blocked_finish": task.pk in blocked_finish,
         "pending_dependencies": pending_dependencies.get(task.pk, []),
         "acceptance_criteria": task.acceptance_criteria,
+        "estimated_hours": float(task.estimated_hours) if task.estimated_hours else None,
     }
     if include_capabilities:
         row["capabilities"] = task_capabilities

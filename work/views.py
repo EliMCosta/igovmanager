@@ -299,7 +299,7 @@ def project_list(request: HttpRequest) -> HttpResponse:
                 for task in task_facts
                 if task.structure_type == "ACTIVITY" and task.pk not in parents and task.status != "CANCELLED"
             ]
-            total, done = len(leaves), leaves_done_share(leaves)
+            total, done = len(leaves), leaves_done_share((t.status, t.estimated_hours) for t in leaves)
         project.list_progress = (
             round(done * 100 / total) if total else (100 if project.status == "COMPLETED" else 0)
         )

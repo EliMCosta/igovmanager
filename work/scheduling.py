@@ -2,7 +2,7 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import date
+from datetime import date, timedelta
 
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -309,7 +309,8 @@ def critical_task_ids(project, rows, dependencies) -> set[str]:
     for dep in dependencies:
         if not dep["external"] and dep["predecessor"] in tasks and dep["successor"] in tasks:
             successors.setdefault(dep["predecessor"], []).append(dep)
-    finish = max(end for _, end in tasks.values())
+    # The last working day on or before the latest planned end: a task may end on a holiday.
+    finish = calendar.add(max(end for _, end in tasks.values()) + timedelta(days=1), -1)
     late_start, late_finish = {}, {}
 
     def span(task_id):
