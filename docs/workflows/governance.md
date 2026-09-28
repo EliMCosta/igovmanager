@@ -188,6 +188,8 @@ The same indicator serves as a KPI (its standing target and warning level) and a
 
 Approved contract reviews use APPROVED measurements from the same contract. Empty measurement lists are allowed; inconsistent deductions keep the review pending. A contract indicator can define deduction bands (a percentage of the review's gross value for the attention range and for a missed target); the review then computes each measurement's deduction, and a different amount typed on the measurement needs a justification on the review. The review can also set a total deduction decided (for example to waive or cap the computed ones), which also needs the justification. Bands are frozen when the review is submitted, so later indicator edits don't change what the reviewer approves. A measurement that meets its target cannot carry a deduction. An approved review offers "Record settlement", which prefills a recognized obligation with the accepted amount; the fiscal year defaults to the entry's year, and saving warns when recognized obligations exceed commitments or payments exceed recognized obligations.
 
+Contract obligations (guarantees, clearance certificates, reports) record their frequency. Marking one Fulfilled requires the evidence link, and Waived requires a reason in the notes; when a monthly, quarterly, semiannual or annual obligation is fulfilled, the next occurrence is created as pending, due one period after the previous due date, while it falls within the contract term.
+
 ```mermaid
 flowchart TB
   classDef user fill:#e8f0fe,stroke:#1565c0

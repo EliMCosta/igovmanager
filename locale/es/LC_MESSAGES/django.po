@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 12:13-0300\n"
+"POT-Creation-Date: 2026-09-28 12:51-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -13482,11 +13482,20 @@ msgstr "No compatible"
 msgid "Dismissed"
 msgstr "Desestimado"
 
+msgid "Previous occurrence"
+msgstr "Ocurrencia anterior"
+
 msgid "Contract obligation"
 msgstr "Obligación contractual"
 
 msgid "Contract obligations"
 msgstr "Obligaciones contractuales"
+
+msgid "Link the evidence that the obligation was fulfilled."
+msgstr "Enlace la evidencia de que la obligación se cumplió."
+
+msgid "Explain in the notes why the obligation was waived."
+msgstr "Explique en las notas por qué se dispensó la obligación."
 
 msgid "Operational classification"
 msgstr "Clasificación operativa"
@@ -14883,7 +14892,8 @@ msgid "One or more informed services do not exist."
 msgstr "Uno o más servicios informados no existen."
 
 msgid "A block needs its legal basis and reason (Lei 14.133, art. 156)."
-msgstr "El impedimento necesita su base legal y su motivo (Ley 14.133, art. 156)."
+msgstr ""
+"El impedimento necesita su base legal y su motivo (Ley 14.133, art. 156)."
 
 msgid ""
 "Use the close action to close the contract, so the reason and warnings are "

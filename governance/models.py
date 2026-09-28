@@ -7824,6 +7824,18 @@ class ContractObligation(TimeStampedUUIDModel):
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     penalty_terms = models.TextField(blank=True, verbose_name=gettext_lazy("Penalties"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    previous_occurrence = models.OneToOneField(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="next_occurrence",
+        verbose_name=gettext_lazy("Previous occurrence"),
+    )
+
+    # Months between occurrences, by OBLIGATION_FREQUENCY reference code.
+    RECURRENCE_MONTHS = {"MONTHLY": 1, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
 
     class Meta:
         verbose_name = gettext_lazy("Contract obligation")
@@ -7835,6 +7847,53 @@ class ContractObligation(TimeStampedUUIDModel):
             self.frequency if self.frequency_id else None,
             ReferenceValueKind.OBLIGATION_FREQUENCY,
             "frequency",
+        )
+        previous_status = (
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
+        )
+        # Only a status change is checked, so records closed before this rule stay editable.
+        if self.status != previous_status:
+            if self.status == ObligationStatus.COMPLIANT and not self.evidence_url:
+                raise ValidationError(
+                    {"evidence_url": gettext("Link the evidence that the obligation was fulfilled.")}
+                )
+            if self.status == ObligationStatus.WAIVED and not self.notes.strip():
+                raise ValidationError({"notes": gettext("Explain in the notes why the obligation was waived.")})
+
+    @property
+    def recurrence_months(self) -> int | None:
+        return self.RECURRENCE_MONTHS.get(self.frequency.code) if self.frequency_id else None
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        previous_status = (
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first() if self.pk else None
+        )
+        super().save(*args, **kwargs)
+        if self.status == ObligationStatus.COMPLIANT and previous_status != ObligationStatus.COMPLIANT:
+            self.schedule_next_occurrence()
+
+    def schedule_next_occurrence(self):
+        """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""
+        months = self.recurrence_months
+        if not months or not self.due_date or not self.contract.active:
+            return None
+        existing = type(self).objects.filter(previous_occurrence=self).first()
+        if existing:
+            return existing
+        from dateutil.relativedelta import relativedelta
+
+        next_due = self.due_date + relativedelta(months=months)
+        if self.contract.current_end_date and next_due > self.contract.current_end_date:
+            return None
+        return type(self).objects.create(
+            contract=self.contract,
+            title=self.title,
+            description=self.description,
+            owner=self.owner,
+            frequency=self.frequency,
+            due_date=next_due,
+            penalty_terms=self.penalty_terms,
+            previous_occurrence=self,
         )
 
     @property
