@@ -880,6 +880,7 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
     contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
     if not contract.active or contract.status == "CLOSED":
         raise ValidationError(_("Select an active contract."))
+    contract.supplier.ensure_can_contract()
     if str(contract.unit_id) not in award_unit_ids(procurement):
         raise ValidationError(_("Select a contract of the procurement's need units or the units below them."))
     planning_assurance.require_procurement(procurement)

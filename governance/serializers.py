@@ -943,6 +943,14 @@ class ContractSerializer(ValidatedModelSerializer):
     def get_quality_issues(self, obj) -> list[str]:
         return obj.quality_issues()
 
+    def validate_supplier(self, value):
+        if value and (self.instance is None or self.instance.supplier_id != value.pk):
+            try:
+                value.ensure_can_contract()
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.messages) from exc
+        return value
+
     def validate_status(self, value):
         # Closing/reopening are actions with a reason and an audit trail (Contract.close/reopen
         # actions); mirror ContractForm, which never offers CLOSED as a plain field choice.

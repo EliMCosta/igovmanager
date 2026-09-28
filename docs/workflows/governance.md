@@ -279,6 +279,8 @@ RETIRED ends a plan after planned exercises have been handled; authorized admini
 
 Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval.
 
+Blocking a supplier records the sanction of Lei 14.133 art. 156 (legal basis, sanctioning process, reason, optional end date). While the block lasts, the supplier cannot be chosen for a new contract (form or API) or receive a lot award; existing contracts stay editable and show a "Supplier blocked" badge, and the supplier page warns about its active contracts. Imported or synchronized blocks without a recorded basis stay valid until edited.
+
 ```mermaid
 flowchart TB
   classDef user fill:#e8f0fe,stroke:#1565c0

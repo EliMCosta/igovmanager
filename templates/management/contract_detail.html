@@ -10,6 +10,7 @@
       <span class="ui-badge ui-tone-{{ contract.phase|status_class }}">{{ contract.get_phase_display }}</span>
       {% if can_view_supplier %}{% module_link "management:supplier-detail" %}<a class="ui-chip" href="{% scope_link %}{% url 'management:supplier-detail' contract.supplier.pk %}{% endscope_link %}">{{ contract.supplier.legal_name }}</a>{% endmodule_link %}{% else %}<span class="ui-chip">{{ contract.supplier.legal_name }}</span>{% endif %}
       <span class="ui-chip">{{ contract.unit }}</span>
+      {% if contract.supplier.is_blocked and contract.status != 'CLOSED' %}<span class="ui-badge ui-tone-danger">{% translate "Supplier blocked" %}</span>{% endif %}
     </div>
   </div>
   <div class="page-header-actions">{% audit_history_link contract %}

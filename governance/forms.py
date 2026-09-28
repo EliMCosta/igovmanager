@@ -91,6 +91,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
 )
@@ -1063,6 +1064,11 @@ class SupplierForm(StyledModelForm):
             "fields": ("legal_name", "trade_name", "tax_id", "tax_country", "category", "status"),
         },
         {"title": gettext_lazy("Contact"), "fields": ("service_contact", "escalation_contact")},
+        {
+            "title": gettext_lazy("Sanction"),
+            "fields": ("sanction", "sanction_reference", "blocked_until", "sanction_reason"),
+            "secondary": True,
+        },
         {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
     )
     field_presentation = {
@@ -1095,11 +1101,23 @@ class SupplierForm(StyledModelForm):
         )
 
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
+        self.fields["blocked_until"].help_text = gettext("Leave empty for a block without an end date.")
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("status") == SupplierStatus.BLOCKED:
+            if not cleaned.get("sanction"):
+                self.add_error("sanction", gettext("A block needs its legal basis (Lei 14.133, art. 156)."))
+            if not (cleaned.get("sanction_reason") or "").strip():
+                self.add_error("sanction_reason", gettext("Explain the reason for the block."))
+        return cleaned
 
     class Meta:
         model = Supplier
         fields = "__all__"
         widgets = {
+            "blocked_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "sanction_reason": forms.Textarea(attrs={"rows": 3}),
             "service_contact": forms.Textarea(attrs={"rows": 2}),
             "escalation_contact": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -1375,6 +1393,13 @@ class ContractForm(StyledModelForm):
         "status": {"size": "compact"},
         "phase": {"size": "standard"},
     }
+
+    def clean_supplier(self):
+        supplier = self.cleaned_data.get("supplier")
+        # Existing contracts keep their supplier; only a new contract or a new supplier is refused.
+        if supplier and (self.instance._state.adding or self.instance.supplier_id != supplier.pk):
+            supplier.ensure_can_contract()
+        return supplier
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -751,6 +751,16 @@ class SupplierStatus(models.TextChoices):
     BLOCKED = "BLOCKED", gettext_lazy("Blocked")
 
 
+class SupplierSanction(models.TextChoices):
+    """Administrative sanctions of Lei 14.133/2021, art. 156."""
+
+    WARNING = "WARNING", gettext_lazy("Warning (art. 156, I)")
+    FINE = "FINE", gettext_lazy("Fine (art. 156, II)")
+    BARRED = "BARRED", gettext_lazy("Barred from bidding and contracting (art. 156, III)")
+    UNFIT = "UNFIT", gettext_lazy("Declaration of unfitness (art. 156, IV)")
+    OTHER = "OTHER", gettext_lazy("Other legal basis")
+
+
 class Supplier(TimeStampedUUIDModel):
     legal_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Legal name"))
     trade_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Trade name"))
@@ -774,6 +784,17 @@ class Supplier(TimeStampedUUIDModel):
     service_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Contact service"))
     escalation_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Scheduling contact"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    sanction = models.CharField(
+        max_length=12,
+        choices=SupplierSanction.choices,
+        blank=True,
+        verbose_name=gettext_lazy("Sanction"),
+    )
+    sanction_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason for the block"))
+    sanction_reference = models.CharField(
+        max_length=120, blank=True, verbose_name=gettext_lazy("Sanctioning process")
+    )
+    blocked_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Blocked until"))
 
     class Meta:
         verbose_name = gettext_lazy("Supplier")
@@ -795,6 +816,27 @@ class Supplier(TimeStampedUUIDModel):
         validate_tax_identity(self.tax_id, self.tax_country)
         if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
             raise ValidationError({"category": gettext("Select a supplier category.")})
+
+    def is_blocked(self, on=None) -> bool:
+        """Blocked now: status BLOCKED and the sanction period, when set, not over."""
+        if self.status != SupplierStatus.BLOCKED:
+            return False
+        return self.blocked_until is None or self.blocked_until >= (on or timezone.localdate())
+
+    def ensure_can_contract(self) -> None:
+        if self.is_blocked():
+            from core.localization import format_date
+
+            until = (
+                gettext(" until {value0}").format(value0=format_date(self.blocked_until))
+                if self.blocked_until
+                else ""
+            )
+            raise ValidationError(
+                gettext("{value0} is blocked{value1} and cannot receive new contracts or awards.").format(
+                    value0=self.legal_name, value1=until
+                )
+            )
 
     def save(self, *args: Any, **kwargs) -> None:
         self.clean()

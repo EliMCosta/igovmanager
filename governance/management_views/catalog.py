@@ -627,7 +627,12 @@ def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
     return render(
         request,
         "management/supplier_detail.html",
-        {"supplier": supplier, "contracts": contracts, "evaluations": evaluations},
+        {
+            "supplier": supplier,
+            "contracts": contracts,
+            "evaluations": evaluations,
+            "active_contracts": contracts.filter(active=True).count(),
+        },
     )
 
 

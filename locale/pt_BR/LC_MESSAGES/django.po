@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 10:36-0300\n"
+"POT-Creation-Date: 2026-09-28 11:50-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -8789,6 +8789,18 @@ msgstr ""
 msgid "Contact"
 msgstr "Contato"
 
+msgid "Sanction"
+msgstr "Sanção"
+
+msgid "Leave empty for a block without an end date."
+msgstr "Deixe em branco para um impedimento sem data de término."
+
+msgid "A block needs its legal basis (Lei 14.133, art. 156)."
+msgstr "O impedimento precisa da base legal (Lei 14.133, art. 156)."
+
+msgid "Explain the reason for the block."
+msgstr "Explique o motivo do impedimento."
+
 msgid ""
 "Use the organizational identifier/LDAP. The reference record does not "
 "receive local password."
@@ -11311,8 +11323,37 @@ msgstr "Página organizacional"
 msgid "Blocked"
 msgstr "Bloqueada"
 
+msgid "Warning (art. 156, I)"
+msgstr "Advertência (art. 156, I)"
+
+msgid "Fine (art. 156, II)"
+msgstr "Multa (art. 156, II)"
+
+msgid "Barred from bidding and contracting (art. 156, III)"
+msgstr "Impedimento de licitar e contratar (art. 156, III)"
+
+msgid "Declaration of unfitness (art. 156, IV)"
+msgstr "Declaração de inidoneidade (art. 156, IV)"
+
+msgid "Other legal basis"
+msgstr "Outra base legal"
+
+msgid "Reason for the block"
+msgstr "Motivo do impedimento"
+
+msgid "Sanctioning process"
+msgstr "Processo sancionador"
+
 msgid "Select a supplier category."
 msgstr "Selecione uma categoria de fornecedor."
+
+#, python-brace-format
+msgid " until {value0}"
+msgstr " até {value0}"
+
+#, python-brace-format
+msgid "{value0} is blocked{value1} and cannot receive new contracts or awards."
+msgstr "{value0} está impedido{value1} e não pode receber novos contratos nem adjudicações."
 
 msgid "Renewal"
 msgstr "Em renovação"
@@ -25395,6 +25436,9 @@ msgstr "RTO/RPO"
 msgid "No registered plans."
 msgstr "Nenhum plano cadastrado."
 
+msgid "Supplier blocked"
+msgstr "Fornecedor impedido"
+
 msgid ""
 "Closing marks the contract as finished; reopening it afterwards also needs a "
 "reason."
@@ -30389,8 +30433,28 @@ msgid_plural "active values"
 msgstr[0] "valor ativo"
 msgstr[1] "valores ativos"
 
+msgid "(sanction period over)"
+msgstr "(período da sanção encerrado)"
+
+msgid "Not recorded"
+msgstr "Não registrado"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "até %(date)s"
+
 msgid "Contracts in their scope"
 msgstr "Contratos no seu escopo"
+
+#, python-format
+msgid ""
+"The supplier is blocked but still has %(count)s active contract. New "
+"contracts and awards are refused; review how this one continues."
+msgid_plural ""
+"The supplier is blocked but still has %(count)s active contracts. New "
+"contracts and awards are refused; review how these continue."
+msgstr[0] "O fornecedor está impedido, mas ainda tem %(count)s contrato ativo. Novos contratos e adjudicações são recusados; avalie como este continua."
+msgstr[1] "O fornecedor está impedido, mas ainda tem %(count)s contratos ativos. Novos contratos e adjudicações são recusados; avalie como estes continuam."
 
 msgid "No contracts available."
 msgstr "Nenhum contrato acessível."
