@@ -307,10 +307,10 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def export_create(request: HttpRequest, format: str) -> HttpResponse:
-    from governance.services.export_registry import can_export
+    from governance.services.export_registry import can_export, module_enabled
 
     resource = request.POST.get("resource", "CONTRACTS")
-    if not can_export(request.user, resource):
+    if not can_export(request.user, resource) or not module_enabled(request, resource):
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise Http404
@@ -396,6 +396,10 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     if export.requested_by_id != request.user.pk and not has_action_capability(
         request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
     ):
+        raise PermissionDenied
+    from governance.services.export_registry import module_enabled
+
+    if not module_enabled(request, export.resource):
         raise PermissionDenied
     if export.status != ExportStatus.READY or not export.content:
         raise Http404

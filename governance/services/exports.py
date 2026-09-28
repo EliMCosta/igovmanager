@@ -75,12 +75,13 @@ def export_contract_queryset(user, *, unit_id="", parameters=None):
 
 def can_download_export(export, user):
     """Authorize both the stored rows' original units and their current records."""
-    if has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
-        return True
     if export.resource != "CONTRACTS":
         from governance.services.export_registry import can_download
 
+        # No audit bypass here: the downloader must be able to export every row themselves.
         return can_download(export, user)
+    if has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
+        return True
     grants = CapabilityGrants(user)
     snapshot = export.parameters.get("exported_scope")
     if snapshot is None:

@@ -82,3 +82,20 @@ def test_contract_export_includes_financial_columns(unit, user_factory):
     header, row = bytes(generate_export(export).content).decode("utf-8-sig").splitlines()[:2]
     assert header.split(";")[-4:] == ["Committed", "Recognized obligations", "Paid", "Available balance"]
     assert "1,000" in row.split(";")[-4] or "1.000" in row.split(";")[-4]
+
+
+def test_exports_follow_each_resource_module(client, unit, other_unit, user_factory):
+    from core.models import ModuleConfiguration
+
+    manager, *_ = _tasks(unit, other_unit, user_factory)
+    client.force_login(manager)
+    url = reverse("management:export-create", args=["CSV"])
+
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["contracts-register"]})
+    response = client.post(url, {"resource": "TASKS"})
+    assert response.status_code == 302
+    export_pk = response["Location"].split("/")[-2]
+
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["tasks"]})
+    assert client.post(url, {"resource": "TASKS"}).status_code == 403
+    assert client.get(reverse("management:export-download", args=[export_pk])).status_code == 403

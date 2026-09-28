@@ -240,6 +240,21 @@ RESOURCES = {
 }
 
 
+# Modules that must be enabled to create or download an export of each resource.
+RESOURCE_MODULES = {
+    "CONTRACTS": ("contracts-register", "exports-contracts"),
+    "TASKS": ("tasks",),
+    "RISKS": ("risks",),
+    "FINDINGS": ("compliance", "compliance-findings"),
+}
+
+
+def module_enabled(request, key: str) -> bool:
+    from core.module_access import availability_for_request
+
+    return availability_for_request(request).allows(RESOURCE_MODULES.get(key, ("exports-contracts",)))
+
+
 def can_export(user, key: str) -> bool:
     if key == "CONTRACTS":
         return has_action_capability(user, CapabilityCode.CONTRACTS_MANAGE, "export")
