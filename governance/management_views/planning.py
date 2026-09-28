@@ -2172,6 +2172,9 @@ def planning_monitoring_carry_over(request: HttpRequest, pk) -> HttpResponse:
     )
     if not monitoring_targets(period, "action", request.user, editable_only=True, action="create").exists():
         raise PermissionDenied
+    if period.state not in {"OPEN", "RETURNED"}:
+        messages.error(request, gettext("The period does not accept updates."))
+        return redirect(_monitoring_return_url(request, period))
     try:
         outcome = carry_over_action_updates(period, request.user)
     except ValidationError as exc:

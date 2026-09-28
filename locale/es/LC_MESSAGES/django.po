@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 07:54-0300\n"
+"POT-Creation-Date: 2026-09-28 07:57-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -9966,7 +9966,9 @@ msgstr "Contrato creado."
 msgid ""
 "The lot award doesn't offer this contract: check its unit and your "
 "permissions."
-msgstr "La adjudicación del lote no ofrece este contrato: verifique su unidad y sus permisos."
+msgstr ""
+"La adjudicación del lote no ofrece este contrato: verifique su unidad y sus "
+"permisos."
 
 msgid "New contract"
 msgstr "Nuevo contrato"
@@ -10648,6 +10650,9 @@ msgstr "Actualización provisional registrada."
 
 msgid "Monitoring update"
 msgstr "Actualización de seguimiento"
+
+msgid "The period does not accept updates."
+msgstr "El período no acepta actualizaciones."
 
 msgid "No pending action has an approved update to carry over."
 msgstr ""
@@ -12629,9 +12634,6 @@ msgid ""
 msgstr ""
 "Explique por qué el progreso informado difiere del %(value)s%% calculado a "
 "partir de los resultados clave."
-
-msgid "The period does not accept updates."
-msgstr "El período no acepta actualizaciones."
 
 msgid "The period does not accept deletions."
 msgstr "El período no acepta eliminaciones."
@@ -17681,12 +17683,18 @@ msgstr ""
 "Ya hay una medición para este indicador y período; apréguelo para "
 "reutilizarlo."
 
+#, python-format
+msgid "%(count)s restricted item"
+msgid_plural "%(count)s restricted items"
+msgstr[0] "%(count)s elemento restringido"
+msgstr[1] "%(count)s elementos restringidos"
+
 msgid "Not started in this period"
 msgstr "No iniciada en este período"
 
 #, python-brace-format
-msgid "Closed as {value0} in the last approved period"
-msgstr "Cerrada como {value0} en el último período aprobado"
+msgid "Closed as {value0} in an approved period"
+msgstr "Cerrada como {value0} en un período aprobado"
 
 msgid "There is no approved period to carry updates over from."
 msgstr "No hay un período aprobado del que repetir las actualizaciones."
@@ -18220,7 +18228,9 @@ msgstr "Seleccione un contrato activo."
 
 msgid ""
 "Select a contract of the procurement's need units or the units below them."
-msgstr "Seleccione un contrato de las unidades de las necesidades de la contratación o de sus unidades subordinadas."
+msgstr ""
+"Seleccione un contrato de las unidades de las necesidades de la contratación "
+"o de sus unidades subordinadas."
 
 msgid "Resolve the current classification of every lot item before the award."
 msgstr ""

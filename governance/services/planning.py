@@ -19,7 +19,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext_lazy, override
+from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, override
 from weasyprint import HTML
 
 from core.issues import Issue
@@ -4185,21 +4185,37 @@ def refresh_objective_progress(period: PlanningMonitoringPeriod) -> None:
             ) from exc
 
 
-def previous_approved_period(period: PlanningMonitoringPeriod):
-    return (
-        period.plan_revision.monitoring_periods.filter(
-            state=PlanningMonitoringState.APPROVED, period_end__lt=period.period_end
+def _visible_codes(period, actor, kind, missing, code_field) -> str:
+    """Codes of the missing items the actor can see; restricted ones are only counted."""
+    from governance.services.planning_workspace import monitoring_targets
+
+    visible = missing.filter(pk__in=monitoring_targets(period, kind, actor).values("pk"))
+    codes = list(visible.order_by(code_field).values_list(code_field, flat=True))
+    hidden = missing.count() - len(codes)
+    if hidden:
+        codes.append(
+            ngettext("%(count)s restricted item", "%(count)s restricted items", hidden) % {"count": hidden}
         )
-        .order_by("-period_end")
-        .first()
-    )
+    return ", ".join(codes)
 
 
-def exempt_monitoring_actions(period: PlanningMonitoringPeriod) -> dict:
+def latest_approved_action_updates(period: PlanningMonitoringPeriod) -> dict:
+    """Each action's most recent update in an approved period that ended before this one."""
+    latest = {}
+    for update in PlanningActionUpdate.objects.filter(
+        period__plan_revision=period.plan_revision,
+        period__state=PlanningMonitoringState.APPROVED,
+        period__period_end__lt=period.period_end,
+    ).order_by("period__period_end"):
+        latest[update.action_id] = update
+    return latest
+
+
+def exempt_monitoring_actions(period: PlanningMonitoringPeriod, latest=None) -> dict:
     """Actions that need no update this period, with the reason shown to the team.
 
-    An action closed (completed or cancelled) in the last approved period, or planned to
-    start after this period ends, has nothing new to report.
+    An action whose latest approved update closed it (completed or cancelled), or that is
+    planned to start after this period ends, has nothing new to report.
     """
     exempt = {
         action_id: gettext("Not started in this period")
@@ -4207,45 +4223,48 @@ def exempt_monitoring_actions(period: PlanningMonitoringPeriod) -> dict:
             plan_revision=period.plan_revision, planned_start__gt=period.period_end
         ).values_list("pk", flat=True)
     }
-    previous = previous_approved_period(period)
-    if previous:
-        for action_id, status in previous.action_updates.filter(
-            status__in=[PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED]
-        ).values_list("action_id", "status"):
-            exempt[action_id] = gettext("Closed as {value0} in the last approved period").format(
-                value0=PlanningActionStatus(status).label
+    latest = latest_approved_action_updates(period) if latest is None else latest
+    for action_id, update in latest.items():
+        if update.status in {PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED}:
+            exempt[action_id] = gettext("Closed as {value0} in an approved period").format(
+                value0=PlanningActionStatus(update.status).label
             )
     return exempt
 
 
-def missing_monitoring_actions(period: PlanningMonitoringPeriod):
+def missing_monitoring_actions(period: PlanningMonitoringPeriod, latest=None):
     return PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
         pk__in=[
             *period.action_updates.values_list("action_id", flat=True),
-            *exempt_monitoring_actions(period),
+            *exempt_monitoring_actions(period, latest),
         ]
     )
 
 
 def carry_over_action_updates(period: PlanningMonitoringPeriod, actor):
-    """Repeat the last approved update of each missing action the actor may report on.
+    """Repeat the latest approved update of each missing action the actor may see and update.
 
     Each action is saved on its own through core.bulk, so one refusal doesn't stop the rest.
     """
     from core.bulk import run_bulk
+    from governance.services.planning_workspace import monitoring_targets
 
-    previous = previous_approved_period(period)
-    if previous is None:
+    if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
+        raise ValidationError(gettext("The period does not accept updates."))
+    latest = latest_approved_action_updates(period)
+    if not latest:
         raise ValidationError(gettext("There is no approved period to carry updates over from."))
-    last = {update.action_id: update for update in previous.action_updates.all()}
-    cycle = period.plan_revision.plan.cycle
+    editable = monitoring_targets(period, "action", actor, editable_only=True, action="create")
     candidates = [
-        action for action in missing_monitoring_actions(period).order_by("code") if action.pk in last
+        action
+        for action in missing_monitoring_actions(period, latest)
+        .filter(pk__in=editable.values("pk"))
+        .order_by("code")
+        if action.pk in latest
     ]
 
     def carry(action):
-        ensure_monitor_contributor(actor, cycle, owner_id=action.owner_id, action="create")
-        source = last[action.pk]
+        source = latest[action.pk]
         PlanningActionUpdate(
             period=period,
             action=action,
@@ -4280,16 +4299,14 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
     if missing_objectives.exists():
         raise ValidationError(
             gettext("Record the situation of all objectives before closing the period: {value0}.").format(
-                value0=", ".join(
-                    missing_objectives.order_by("objective__code").values_list("objective__code", flat=True)
-                )
+                value0=_visible_codes(period, actor, "objective", missing_objectives, "objective__code")
             )
         )
     missing_actions = missing_monitoring_actions(period)
     if missing_actions.exists():
         raise ValidationError(
             gettext("Record the situation of all actions before closing the period: {value0}.").format(
-                value0=", ".join(missing_actions.order_by("code").values_list("code", flat=True))
+                value0=_visible_codes(period, actor, "action", missing_actions, "code")
             )
         )
     commitments = applicable_indicator_commitments(period.plan_revision)

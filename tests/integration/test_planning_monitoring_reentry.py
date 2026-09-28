@@ -114,3 +114,38 @@ def test_linked_project_progress_is_weighted_by_planned_duration():
     evidence = [{"project": long, "progress": 10}, {"project": short, "progress": 100}]
     assert linked_project_progress(evidence) == round((10 * 365 + 100 * 31) / 396)
     assert linked_project_progress([]) is None
+
+
+def test_closed_action_stays_exempt_in_later_periods(planning_case):
+    manager, *_rest, revision, action = planning_case
+    closed = _second_action(action, code="ACT-CLOSED")
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    first, second, third, *_ = create_monitoring_periods(revision)
+    _update(first, closed, manager, PlanningActionStatus.COMPLETED, 100)
+    _update(first, action, manager, PlanningActionStatus.ACTIVE, 20)
+    _close(first)
+    _update(second, action, manager, PlanningActionStatus.ACTIVE, 50)
+    _close(second)
+
+    assert closed.pk in exempt_monitoring_actions(third)
+    assert list(missing_monitoring_actions(third)) == [action]
+    outcome = carry_over_action_updates(third, manager)
+    assert [item.pk for item in outcome.succeeded] == [action.pk]
+    assert third.action_updates.get(action=action).progress_percent == 50
+
+
+def test_carry_over_refuses_closed_periods_and_skips_hidden_actions(planning_case, user_factory):
+    from django.core.exceptions import ValidationError
+
+    manager, *_rest, revision, action = planning_case
+    approved, current = _periods(revision)
+    _update(approved, action, manager, PlanningActionStatus.ACTIVE, 40)
+    _close(approved)
+    outsider = user_factory()
+    outcome = carry_over_action_updates(current, outsider)
+    assert not outcome.succeeded and not outcome.failed
+    PlanningMonitoringPeriod.objects.filter(pk=current.pk).update(state="REVIEW")
+    current.refresh_from_db()
+    with pytest.raises(ValidationError):
+        carry_over_action_updates(current, manager)
