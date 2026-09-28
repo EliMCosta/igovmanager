@@ -113,3 +113,65 @@ def test_report_and_latest_approved_list_survive_a_new_revision(client, catalog_
     assert str(assessment.pk) not in content
     [row] = effective_control_rows([program])
     assert row["assessment"].pk == retest.pk and row["assessed_revision"] is None
+
+
+def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revision(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.models import ConformityResult, ProgramControl
+    from compliance.services.evidence import create_evidence
+    from compliance.services.workflow import approve_assessment, submit_assessment
+    from tests.support.compliance import complete_control_test
+
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="OVERLAP", name="Overlap", unit=unit)
+    baseline, _item = configured_baseline(program, release, control, manager)
+    activate(baseline, manager)
+    prepare_procedures(program)
+    open_r1 = start_campaign(
+        program=program,
+        name="Still open under r1",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=10),
+        actor=manager,
+        reviewer=reviewer,
+    ).assessments.get()
+
+    next_baseline = _activate_next_revision(program, release, manager)
+    prepare_procedures(program)
+    r2 = start_campaign(
+        program=program,
+        name="Under r2",
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=5),
+        actor=manager,
+    ).assessments.get()
+    type(r2).objects.filter(pk=r2.pk).update(
+        state=AssessmentState.APPROVED,
+        result="PARCIAL",
+        actual_maturity=2,
+        approved_by=reviewer,
+        approved_at=timezone.now() - timedelta(hours=1),
+    )
+
+    complete_control_test(open_r1, manager)
+    open_r1.result = ConformityResult.CONFORMS
+    open_r1.actual_maturity = 3
+    open_r1.save()
+    create_evidence(
+        actor=manager, program=program, assessment=open_r1, title="Evidence", url="https://example.org/e"
+    )
+    submit_assessment(open_r1, manager)
+    approve_assessment(open_r1, reviewer)
+
+    [row] = effective_control_rows([program])
+    assert row["assessment"].pk == open_r1.pk
+    assert row["assessed_revision"] == 1
+    current = ProgramControl.objects.get(baseline=next_baseline, control=control)
+    assert current.next_due is not None and current.next_due > timezone.localdate()
+
+    client.force_login(reviewer)
+    content = client.get(reverse("compliance:assessment-list"), {"focus": "latest-approved"}).content.decode()
+    assert str(open_r1.pk) in content and str(r2.pk) not in content

@@ -662,6 +662,14 @@ def approve_assessment(
     item = assessment.program_control
     item.next_due = next_due_date(item.cadence, assessment.approved_at.date())
     item.save(update_fields=["next_due", "updated_at"])
+    # A campaign started under an earlier revision still schedules the control's current row.
+    current_baseline_id = assessment.campaign.program.current_baseline_id
+    if current_baseline_id and current_baseline_id != item.baseline_id:
+        for current in ProgramControl.objects.filter(
+            baseline_id=current_baseline_id, control_id=item.control_id
+        ):
+            current.next_due = next_due_date(current.cadence, assessment.approved_at.date())
+            current.save(update_fields=["next_due", "updated_at"])
     if not assessment.campaign.assessments.exclude(state=AssessmentState.APPROVED).exists():
         assessment.campaign.status = CampaignStatus.COMPLETED
         assessment.campaign.completed_at = now

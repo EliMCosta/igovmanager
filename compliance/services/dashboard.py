@@ -37,9 +37,11 @@ def latest_approved_assessments(controls, queryset=None) -> dict:
 
     Activating a baseline revision creates new ProgramControl rows, but a result approved
     under an earlier revision of the same program and SCF control still stands until the
-    control is retested. Central controls read the parent program the same way. The third
-    item is the revision number the result was approved under when it is not the one the
-    control belongs to, so pages can say "assessed under rN".
+    control is retested. The newest approval under the control's own revision or an
+    earlier one wins, so this agrees with the "latest approved" list and never reaches a
+    newer parent revision a unit has not adopted. Central controls read the parent
+    program the same way. The third item is the revision number the result was approved
+    under when it is not the one the control reads, so pages can say "assessed under rN".
     """
     controls = list(controls)
     if not controls:
@@ -60,17 +62,20 @@ def latest_approved_assessments(controls, queryset=None) -> dict:
         .select_related("campaign__program", "program_control__baseline")
         .order_by("-approved_at", "-pk")
     )
-    by_revision, by_program = {}, {}
+    by_program = defaultdict(list)
     for assessment in candidates:
         baseline = assessment.program_control.baseline
-        control_id = assessment.program_control.control_id
-        by_revision.setdefault((baseline.pk, control_id), assessment)
-        by_program.setdefault((baseline.program_id, control_id), assessment)
+        by_program[(baseline.program_id, assessment.program_control.control_id)].append(assessment)
     result = {}
     for item in controls:
         revision = targets[item.pk]
-        assessment = by_revision.get((revision.pk, item.control_id)) or by_program.get(
-            (revision.program_id, item.control_id)
+        assessment = next(
+            (
+                candidate
+                for candidate in by_program[(revision.program_id, item.control_id)]
+                if candidate.program_control.baseline.revision <= revision.revision
+            ),
+            None,
         )
         if assessment is None:
             continue

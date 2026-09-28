@@ -6,6 +6,7 @@ import io
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext
 from weasyprint import HTML
@@ -62,12 +63,14 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             ],
             ControlAssessment.objects.select_related(
                 "campaign", "program_control__control", "approved_by", "executor"
-            ).prefetch_related("evidence"),
+            ),
         )
         for item in controls:
             if item.pk in latest:
                 assessment, inherited, _revision = latest[item.pk]
                 selected.append((assessment, item, inherited))
+        # Evidence only for the chosen results, not every historical approval.
+        prefetch_related_objects([assessment for assessment, _item, _inherited in selected], "evidence")
     results = []
     evidence_manifest = []
     for assessment, effective_control, inherited in selected:
