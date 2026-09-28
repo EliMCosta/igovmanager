@@ -11898,7 +11898,7 @@
           "name": "Record exception decision",
           "actor": "Independent global reviewer",
           "tasks": [
-            "Approve or reject the exception through its scoped decision action."
+            "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception."
           ]
         },
         {
@@ -12075,7 +12075,7 @@
       "level_label": "Activity",
       "parent": "control-exception",
       "operational_category": "GOVERNANCE",
-      "description": "Approve or reject the exception through its scoped decision action.",
+      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
       "purpose": "Record exception decision",
       "inputs": "Control requirement, rationale, requested scope and validity.",
       "outputs": "Recorded exception decision",
@@ -12090,12 +12090,12 @@
     {
       "key": "control-exception-decide-1",
       "code": "GOVTIC-5.2.3.3.1",
-      "name": "Approve or reject the exception through its scoped decision action.",
+      "name": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "control-exception-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Approve or reject the exception through its scoped decision action.",
+      "description": "Approve or reject the exception through its scoped decision action; approval removes the control's open assessments from running campaigns, citing the exception.",
       "purpose": "Record exception decision",
       "inputs": "Control requirement, rationale, requested scope and validity.",
       "outputs": "Recorded exception decision",

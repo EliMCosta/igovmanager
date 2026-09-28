@@ -32,7 +32,7 @@
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_decide" name="Record exception decision">
-      <bpmn:documentation>Approve or reject the exception through its scoped decision action.</bpmn:documentation>
+      <bpmn:documentation>Approve or reject the exception through its scoped decision action; approval removes the control&#39;s open assessments from running campaigns, citing the exception.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
