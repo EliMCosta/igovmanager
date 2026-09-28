@@ -270,6 +270,7 @@ def baseline_create(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Baseline created. Select the controls to copy."))
             for warning in warnings:
                 messages.warning(request, warning)
             return redirect("management:planning-copy-controls", pk=revision.pk, baseline_pk=baseline.pk)
@@ -344,6 +345,7 @@ def authorization_request(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Urgent start requested."))
             return redirect("management:planning-pdca", pk=pk)
     return form_response(request, form, gettext("Request urgent start"), revision)
 
@@ -366,6 +368,7 @@ def authorization_decide(request, pk, authorization_pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Decision recorded."))
             return redirect("management:planning-pdca", pk=pk)
     return form_response(request, form, gettext("Deliberate Urgent Start"), revision)
 
@@ -416,6 +419,7 @@ def review_edit(request, pk, period_pk, review_pk=None):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Review saved."))
             return redirect(reverse("management:planning-pdca", args=[pk]) + f"?period={period.pk}")
     return form_response(request, form, gettext("Verify results and record decision"), revision)
 
@@ -444,6 +448,7 @@ def improvement_create(request, pk, review_pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Improvement created."))
             return redirect("management:planning-pdca", pk=pk)
     return form_response(request, form, gettext("For correction or improvement"), revision)
 
@@ -461,5 +466,6 @@ def improvement_verify(request, pk, improvement_pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, gettext("Improvement verification recorded."))
             return redirect("management:planning-pdca", pk=pk)
     return form_response(request, form, gettext("Check result of improvement"), revision)

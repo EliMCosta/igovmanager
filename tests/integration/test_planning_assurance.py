@@ -455,3 +455,34 @@ def test_assessment_controls_follow_scoped_compliance_programs(
     form = assessment_form(actor, instance=m.PlanningSolutionAssessment(plan_revision=revision))
     assert list(form.fields["controls"].queryset) == (controls[:1] if compliance_read else [])
     list(assurance.visible_assessments(actor))
+
+
+def test_handover_page_uses_shared_fields_and_confirms_the_save(planning_case, client):
+    from django.contrib.messages import get_messages
+    from django.urls import reverse
+
+    from governance.services import architecture as arch
+
+    manager, *_ = planning_case
+    _, _, transition, *_ = investment(planning_case)
+    arch.realize(manager, transition, "TI validated the implemented institutional process")
+    action = planning_case[-1]
+    client.force_login(manager)
+    url = reverse("management:planning-handover", args=[action.pk])
+    response = client.get(url)
+    assert b"form-fields-block" in response.content
+    values = {
+        field.name: field.value() for field in response.context["form"] if field.value() not in (None, "")
+    }
+    values.update(
+        owner=manager.pk,
+        support="Service owner",
+        knowledge="Operating procedure",
+        service_levels="Agreed turnaround",
+        monitoring="Monthly approved measurement",
+        recovery="Manual procedure",
+        acceptance="Business owner accepted delivery",
+    )
+    response = client.post(url, values)
+    assert response.status_code == 302, response.context["form"].errors
+    assert [str(message) for message in get_messages(response.wsgi_request)] == ["Handover saved."]

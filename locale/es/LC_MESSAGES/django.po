@@ -35549,3 +35549,57 @@ msgstr "Primera página"
 
 msgid "Last page"
 msgstr "Última página"
+
+msgid "Process improvement started."
+msgstr "Mejora de proceso iniciada."
+
+msgid "Referral recorded."
+msgstr "Derivación registrada."
+
+msgid "Element link removed."
+msgstr "Vínculo del elemento eliminado."
+
+msgid "New model revision created."
+msgstr "Nueva revisión del modelo creada."
+
+msgid "Element linked."
+msgstr "Elemento vinculado."
+
+msgid "Baseline created. Select the controls to copy."
+msgstr "Línea base creada. Seleccione los controles a copiar."
+
+msgid "Urgent start requested."
+msgstr "Inicio urgente solicitado."
+
+msgid "Review saved."
+msgstr "Revisión guardada."
+
+msgid "Improvement created."
+msgstr "Mejora creada."
+
+msgid "Improvement verification recorded."
+msgstr "Verificación de la mejora registrada."
+
+msgid "Handover accepted."
+msgstr "Transferencia a operación aceptada."
+
+msgid "Handover saved."
+msgstr "Transferencia a operación guardada."
+
+msgid "Assessment saved."
+msgstr "Evaluación guardada."
+
+msgid "Assessment completed."
+msgstr "Evaluación completada."
+
+msgid "Allocation saved."
+msgstr "Asignación guardada."
+
+msgid "Approval authority saved."
+msgstr "Autoridad de aprobación guardada."
+
+msgid "Tactical plan created."
+msgstr "Plan táctico creado."
+
+msgid "Configure the service responsibilities and policies to begin."
+msgstr "Configure las responsabilidades y políticas del servicio para comenzar."

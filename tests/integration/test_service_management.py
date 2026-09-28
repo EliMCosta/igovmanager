@@ -1141,3 +1141,12 @@ def test_capacity_api_is_unit_scoped(client, release_setup, unit, other_unit, us
         403,
     }
     assert client.get(f"{url}{first.json()['id']}/").status_code == 404
+
+
+def test_service_management_list_uses_shared_filters_and_empty_state(client, release_setup, unit):
+    client.force_login(release_setup["actor"])
+    response = client.get("/manage/management/service-management/policies/", {"q": "no such policy"})
+    assert response.status_code == 200
+    assert response.context["active_filter"]
+    assert b'id="list-filter-q"' in response.content
+    assert b"empty-state" in response.content

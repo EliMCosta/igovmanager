@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from django import forms
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -168,8 +169,10 @@ def handover(request, pk):
                 if instance._state.adding:
                     raise ValidationError(_("Save the handover before the operational owner accepts it."))
                 service.accept_handover(request.user, instance)
+                messages.success(request, _("Handover accepted."))
             else:
                 service.save_handover(request.user, instance, form.cleaned_data)
+                messages.success(request, _("Handover saved."))
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
@@ -211,6 +214,7 @@ def edit(request, revision_pk, pk=None):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, _("Assessment saved."))
             return redirect("management:planning-assurance", pk=revision.pk)
     return render(
         request,
@@ -230,12 +234,12 @@ def consolidate(request, pk):
     @require_POST
     def execute(request):
         item = get_object_or_404(service.visible_assessments(request.user), pk=pk)
-        from django.contrib import messages
-
         try:
             service.complete_assessment(request.user, item)
         except ValidationError as exc:
             messages.error(request, " · ".join(exc.messages))
+        else:
+            messages.success(request, _("Assessment completed."))
         return redirect("management:planning-assurance", pk=item.plan_revision_id)
 
     return execute(request)
@@ -259,6 +263,7 @@ def allocation(request, procurement_pk, pk=None):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, _("Allocation saved."))
             return redirect("management:planning-value-detail", kind="procurements", pk=procurement.pk)
     return render(
         request,
@@ -304,6 +309,7 @@ def authority(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, _("Approval authority saved."))
             return redirect(return_url)
     return render(
         request,
@@ -335,6 +341,7 @@ def tactical(request, pk):
         except ValidationError as exc:
             form.add_error(None, exc)
         else:
+            messages.success(request, _("Tactical plan created."))
             return redirect(cycle_url(cycle, plan=plan, filters=request.GET))
     return render(
         request,

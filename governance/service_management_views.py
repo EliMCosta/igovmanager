@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError as APIValidationError
 
-from core.list_filters import PAGE_SIZE
+from core.list_filters import PAGE_SIZE, list_filter_context, search_filter
 from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
@@ -99,6 +99,15 @@ def workspace(request, kind="improvements"):
             "metrics": [(label, metrics[key]) for key, label in metric_labels.items()] if metrics else [],
             "latest_measurement": metrics.get("latest_measurement"),
             "improvement_queue": improvement_queue(request.user) if kind == "improvements" else [],
+            **list_filter_context(
+                clear_url=reverse("management:service-management-list", args=[kind])
+                + (f"?service={service}" if service else ""),
+                total=page.paginator.count,
+                filter_id="service-record-filters",
+                controls=[search_filter("q", _("Search"), query)],
+                active_labels=[_("search: “{value0}”").format(value0=query) if query else None],
+                hidden={"service": service},
+            ),
         },
     )
 

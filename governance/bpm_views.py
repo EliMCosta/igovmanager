@@ -233,6 +233,7 @@ def start(request, pk):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
+            messages.success(request, _("Process improvement started."))
             return redirect(cycle_url(cycle))
     return render(
         request,
@@ -290,6 +291,7 @@ def edit(request, pk):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
+            messages.success(request, _("Process cycle updated."))
             return redirect(cycle_url(cycle))
     return render(
         request,
@@ -597,6 +599,7 @@ def referral(request, pk, kind):
             except ValidationError as exc:
                 form.add_error(None, "; ".join(exc.messages))
             else:
+                messages.success(request, _("Referral recorded."))
                 return redirect(cycle_url(cycle))
     return render(
         request,
@@ -642,16 +645,19 @@ def model(request, pk):
             if operation == "unlink":
                 reference = get_object_or_404(revision.element_references, pk=request.POST.get("reference"))
                 bpm.unlink_element(request.user, revision, reference.pk, form.cleaned_data["version"])
+                messages.success(request, _("Element link removed."))
                 return redirect("management:bpm-model", pk=pk)
             if operation == "derive":
                 new = bpm.create_revision(
                     request.user, cycle, revision.purpose, parent=revision, semver=form.cleaned_data["semver"]
                 )
+                messages.success(request, _("New model revision created."))
                 return redirect("management:bpm-model", pk=new.pk)
             bpm.model_decision(request.user, revision, operation, **form.cleaned_data)
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
+            messages.success(request, _("Decision recorded."))
             return redirect(cycle_url(cycle))
     editable = (
         revision.state == "DRAFT"
@@ -743,6 +749,7 @@ def element_link(request, pk):
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
+            messages.success(request, _("Element linked."))
             return redirect("management:bpm-model", pk=pk)
     return render(
         request,
