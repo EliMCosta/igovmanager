@@ -859,9 +859,9 @@ def award_unit_ids(procurement) -> set[str]:
 def award_contracts(actor, lot):
     """Open contracts the actor may update in the lot's award units: the award form's choices."""
     return scope_queryset(
-        m.Contract.objects.filter(active=True, unit_id__in=award_unit_ids(lot.procurement)).exclude(
-            status="CLOSED"
-        ),
+        m.Contract.objects.filter(active=True, unit_id__in=award_unit_ids(lot.procurement))
+        .exclude(status="CLOSED")
+        .exclude(supplier__in=m.Supplier.objects.currently_blocked()),
         actor,
         roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
     )

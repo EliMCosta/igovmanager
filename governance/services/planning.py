@@ -2388,6 +2388,7 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
         notify(
             contributor,
             key=f"planning-campaign-open:{campaign.pk}:{campaign.opened_at.isoformat()}:{contributor.pk}",
+            actor=actor,
             title=format_lazy(gettext_lazy("Need collection open: {value0}"), value0=campaign.title),
             message=format_lazy(
                 gettext_lazy("Submit your unit's ICT needs by {value0}."),
@@ -2398,9 +2399,9 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
     return campaign
 
 
-def need_campaign_contributors(campaign: PlanningNeedCampaign):
-    """Active coordinators and collaborators of the cycle: the people who submit needs."""
-    return (
+def need_campaign_contributors(campaign: PlanningNeedCampaign) -> list:
+    """Active coordinators and collaborators of the cycle who may submit needs for some unit."""
+    members = (
         get_user_model()
         .objects.filter(
             is_active=True,
@@ -2410,6 +2411,7 @@ def need_campaign_contributors(campaign: PlanningNeedCampaign):
         )
         .distinct()
     )
+    return [user for user in members if need_contributor_units(user, campaign).exists()]
 
 
 @transaction.atomic
@@ -2433,7 +2435,7 @@ def extend_need_campaign(
     previous = campaign.ends_on
     campaign.ends_on = ends_on
     campaign._extension_allowed = True
-    campaign.save(update_fields=["ends_on", "updated_at"])
+    campaign.save(update_fields=["ends_on", "updated_at"])  # save() consumes the flag
     record_transition(
         campaign,
         actor,
@@ -2444,6 +2446,7 @@ def extend_need_campaign(
         notify(
             contributor,
             key=f"planning-campaign-extended:{campaign.pk}:{ends_on}:{contributor.pk}",
+            actor=actor,
             title=format_lazy(gettext_lazy("Need collection extended: {value0}"), value0=campaign.title),
             message=format_lazy(
                 gettext_lazy("New deadline {value0}. {value1}"), value0=localized_date(ends_on), value1=reason
@@ -2453,16 +2456,27 @@ def extend_need_campaign(
     return campaign
 
 
-def can_submit_need_for(actor, need: PlanningNeed) -> bool:
-    """The requester, or a cycle coordinator for the need's unit submitting on their behalf."""
+def coordinator_units(actor, cycle) -> set | None:
+    """Units the actor coordinates in the cycle: None for every unit, an empty set for none."""
+    rows = list(
+        cycle.team_memberships.filter(user=actor, active=True, role=PlanningTeamRole.COORDINATOR).values_list(
+            "unit_id", flat=True
+        )
+    )
+    if any(unit_id is None for unit_id in rows):
+        return None
+    return set(rows)
+
+
+def can_submit_need_for(actor, need: PlanningNeed, *, coordinated=False) -> bool:
+    """The requester, or a cycle coordinator for the need's unit submitting on their behalf.
+
+    Callers checking many needs pass ``coordinated`` from ``coordinator_units`` once.
+    """
     if actor.pk == need.requester_id:
         return True
-    return need.campaign.foundation.cycle.team_memberships.filter(
-        Q(unit__isnull=True) | Q(unit=need.unit_id),
-        user=actor,
-        active=True,
-        role=PlanningTeamRole.COORDINATOR,
-    ).exists()
+    units = coordinator_units(actor, need.campaign.foundation.cycle) if coordinated is False else coordinated
+    return units is None or need.unit_id in units
 
 
 @transaction.atomic

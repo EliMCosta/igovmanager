@@ -389,6 +389,9 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
         item.save()
     elif mapping.entity_type == ExternalEntityType.CONTRACT:
         supplier = _contract_supplier(mapping, external)
+        if not item or item.supplier_id != supplier.pk:
+            # Same rule as the contract form: the mapping goes to ERROR with the reason.
+            supplier.ensure_can_contract()
         if not item:
             item = Contract(
                 supplier=supplier,

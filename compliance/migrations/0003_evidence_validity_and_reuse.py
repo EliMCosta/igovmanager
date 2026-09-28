@@ -3,13 +3,17 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
+        ("core", "0003_database_protection"),
         ("compliance", "0002_initial"),
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AddField(
             model_name="evidenceartifact",
             name="reused_from",
@@ -32,4 +36,5 @@ class Migration(migrations.Migration):
                 verbose_name="Valid until",
             ),
         ),
+        ensure_identity_triggers(),
     ]

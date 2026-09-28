@@ -2,13 +2,17 @@
 
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
+        ("core", "0003_database_protection"),
         ("governance", "0024_planning_monitoring_due_days"),
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AddField(
             model_name="supplier",
             name="blocked_until",
@@ -40,4 +44,5 @@ class Migration(migrations.Migration):
             name="sanction_reference",
             field=models.CharField(blank=True, max_length=120, verbose_name="Sanctioning process"),
         ),
+        ensure_identity_triggers(),
     ]

@@ -1105,7 +1105,10 @@ class SupplierForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("status") == SupplierStatus.BLOCKED:
+        if cleaned.get("status") != SupplierStatus.BLOCKED:
+            # Lifting the block clears it, so a later block starts from a fresh record.
+            cleaned.update(sanction="", sanction_reason="", sanction_reference="", blocked_until=None)
+        else:
             if not cleaned.get("sanction"):
                 self.add_error("sanction", gettext("A block needs its legal basis (Lei 14.133, art. 156)."))
             if not (cleaned.get("sanction_reason") or "").strip():

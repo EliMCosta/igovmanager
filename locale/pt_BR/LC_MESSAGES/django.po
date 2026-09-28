@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 12:08-0300\n"
+"POT-Creation-Date: 2026-09-28 12:13-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -14690,6 +14690,9 @@ msgstr "Informe uma lista de identificadores de serviços."
 msgid "One or more informed services do not exist."
 msgstr "Um ou mais serviços informados não existem."
 
+msgid "A block needs its legal basis and reason (Lei 14.133, art. 156)."
+msgstr "O impedimento precisa da base legal e do motivo (Lei 14.133, art. 156)."
+
 msgid ""
 "Use the close action to close the contract, so the reason and warnings are "
 "recorded."
@@ -16592,6 +16595,10 @@ msgstr "O lote não está pronto para confirmação."
 msgid "Correct or remove invalid lines before confirming."
 msgstr "Corrija ou remova as linhas inválidas antes de confirmar."
 
+#, python-brace-format
+msgid "Line {value0}: {value1}"
+msgstr "Linha {value0}: {value1}"
+
 msgid "Only the authorized owner can maintain the treatment of risk."
 msgstr "Somente o dono autorizado pode manter o tratamento do risco."
 
@@ -17314,7 +17321,8 @@ msgid "Justify the extension."
 msgstr "Justifique a prorrogação."
 
 msgid "The new end must be later than the current end and not in the past."
-msgstr "O novo término deve ser posterior ao atual e não pode estar no passado."
+msgstr ""
+"O novo término deve ser posterior ao atual e não pode estar no passado."
 
 #, python-brace-format
 msgid "Need collection extended: {value0}"
@@ -17328,7 +17336,8 @@ msgid "Only an open campaign can be closed."
 msgstr "Somente uma campanha aberta pode ser encerrada."
 
 msgid "Only the requester or a cycle coordinator can submit the need."
-msgstr "Somente o solicitante ou um coordenador do ciclo pode submeter a necessidade."
+msgstr ""
+"Somente o solicitante ou um coordenador do ciclo pode submeter a necessidade."
 
 msgid "The need is not editable."
 msgstr "A necessidade não está editável."
@@ -18173,10 +18182,6 @@ msgstr "Linha {value0}: categoria desconhecida {value1}."
 
 msgid "Duplicate code."
 msgstr "Código duplicado."
-
-#, python-brace-format
-msgid "Line {value0}: {value1}"
-msgstr "Linha {value0}: {value1}"
 
 #, python-format
 msgid ""

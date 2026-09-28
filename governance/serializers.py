@@ -99,6 +99,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
 )
@@ -852,6 +853,21 @@ class SupplierSerializer(ValidatedModelSerializer):
         model = Supplier
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        status = attrs.get("status", getattr(self.instance, "status", None))
+        becoming_blocked = status == SupplierStatus.BLOCKED and (
+            self.instance is None or self.instance.status != SupplierStatus.BLOCKED or "sanction" in attrs
+        )
+        if becoming_blocked:
+            sanction = attrs.get("sanction", getattr(self.instance, "sanction", ""))
+            reason = attrs.get("sanction_reason", getattr(self.instance, "sanction_reason", ""))
+            if not sanction or not (reason or "").strip():
+                raise serializers.ValidationError(
+                    {"sanction": gettext("A block needs its legal basis and reason (Lei 14.133, art. 156).")}
+                )
+        return attrs
 
 
 class ContractAssignmentSerializer(ValidatedModelSerializer):

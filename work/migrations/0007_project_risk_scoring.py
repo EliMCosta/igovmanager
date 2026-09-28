@@ -5,14 +5,18 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
+        ("core", "0003_database_protection"),
         ("work", "0006_task_effort"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AddField(
             model_name="projectrisk",
             name="impact",
@@ -70,4 +74,5 @@ class Migration(migrations.Migration):
             name="assessment",
             field=models.TextField(blank=True, verbose_name="Probability and impact assessment"),
         ),
+        ensure_identity_triggers(),
     ]

@@ -1785,3 +1785,15 @@ def test_project_risks_list_by_exposure_with_their_owner(project_setup, client):
     values = dict(page.context["records"][0][1])
     assert 20 in values.values()
     assert high.owner == project.manager
+
+
+def test_project_risk_owner_must_be_an_active_member(project_setup, client, user_factory):
+    actor, project = project_setup
+    outsider = user_factory()
+    client.force_login(actor)
+    response = client.post(
+        f"/api/v1/portfolio/projects/{project.pk}/risks/",
+        {"title": "x", "response": "y", "risk_owner": outsider.pk},
+        content_type="application/json",
+    )
+    assert response.status_code == 400

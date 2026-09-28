@@ -761,6 +761,14 @@ class SupplierSanction(models.TextChoices):
     OTHER = "OTHER", gettext_lazy("Other legal basis")
 
 
+class SupplierQuerySet(models.QuerySet):
+    def currently_blocked(self, on=None):
+        today = on or timezone.localdate()
+        return self.filter(status=SupplierStatus.BLOCKED).filter(
+            models.Q(blocked_until__isnull=True) | models.Q(blocked_until__gte=today)
+        )
+
+
 class Supplier(TimeStampedUUIDModel):
     legal_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Legal name"))
     trade_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Trade name"))
@@ -795,6 +803,8 @@ class Supplier(TimeStampedUUIDModel):
         max_length=120, blank=True, verbose_name=gettext_lazy("Sanctioning process")
     )
     blocked_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Blocked until"))
+
+    objects = SupplierQuerySet.as_manager()
 
     class Meta:
         verbose_name = gettext_lazy("Supplier")
@@ -2604,7 +2614,7 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
                 frozen = ["foundation_id", "title", "instructions", "starts_on", "ends_on"]
                 # extend_need_campaign may push the deadline of an open campaign (recorded with a reason).
                 if (
-                    getattr(self, "_extension_allowed", False)
+                    self.__dict__.pop("_extension_allowed", False)
                     and previous.state == PlanningNeedCampaignState.OPEN
                     and self.ends_on > previous.ends_on
                 ):

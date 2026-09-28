@@ -4,13 +4,17 @@ import django.core.validators
 from decimal import Decimal
 from django.db import migrations, models
 
+from core.database_protection import ensure_identity_triggers
+
 
 class Migration(migrations.Migration):
     dependencies = [
+        ("core", "0003_database_protection"),
         ("governance", "0021_urgent_authorization_evidence"),
     ]
 
     operations = [
+        ensure_identity_triggers(reverse=True),
         migrations.AddField(
             model_name="contractperformancereview",
             name="deduction_override_reason",
@@ -51,4 +55,5 @@ class Migration(migrations.Migration):
                 verbose_name="Deduction in the attention range (%)",
             ),
         ),
+        ensure_identity_triggers(),
     ]

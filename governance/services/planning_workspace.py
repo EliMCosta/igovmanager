@@ -1,5 +1,6 @@
 """Read models for the planning workspace; writes remain in domain services."""
 
+from datetime import timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -579,6 +580,8 @@ def workspace(request, cycle):
         else []
     )
     criteria = list(visible(foundation.priority_criteria.all(), user, cycle)) if foundation else []
+    coordinated = domain.coordinator_units(user, cycle) if needs else set()
+    contributor_checks = {}
     for need in needs:
         need.ui_can_edit = False
         need.ui_can_submit = False
@@ -595,14 +598,20 @@ def workspace(request, cycle):
             need.ui_can_align = True
         except (PermissionDenied, ValidationError):
             pass
-        if need.state in {"DRAFT", "RETURNED"} and (
-            need.requester_id == user.pk or domain.can_submit_need_for(user, need)
+        if need.state in {"DRAFT", "RETURNED"} and domain.can_submit_need_for(
+            user, need, coordinated=coordinated
         ):
             try:
                 domain.ensure_need_campaign_collecting(campaign, need=need)
-                domain.ensure_need_contributor(user, campaign, need.unit)
-                need.ui_can_submit = True
-                need.ui_can_edit = need.requester_id == user.pk
+                if need.unit_id not in contributor_checks:
+                    try:
+                        domain.ensure_need_contributor(user, campaign, need.unit)
+                        contributor_checks[need.unit_id] = True
+                    except PermissionDenied:
+                        contributor_checks[need.unit_id] = False
+                if contributor_checks[need.unit_id]:
+                    need.ui_can_submit = True
+                    need.ui_can_edit = need.requester_id == user.pk
             except (PermissionDenied, ValidationError):
                 pass
         scores = {score.criterion_id: score for score in need.scores.all()}
@@ -888,6 +897,9 @@ def workspace(request, cycle):
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,
+        "campaign_extend_min": (
+            max(campaign.ends_on + timedelta(days=1), timezone.localdate()) if campaign else None
+        ),
         "groups": groups,
         "issues": issues,
         "objectives": objectives,

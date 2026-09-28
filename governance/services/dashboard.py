@@ -82,6 +82,7 @@ from governance.models import (
     RenewalState,
     RiskStatus,
     Service,
+    Supplier,
     SupplierEvaluation,
     SupplierStatus,
     TopologyReachability,
@@ -590,7 +591,13 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     supplier_metrics = supplier_queryset.aggregate(
         total=Count("pk", distinct=True),
-        blocked=Count("pk", filter=Q(status=SupplierStatus.BLOCKED), distinct=True),
+        # An expired sanction no longer counts as a block.
+        blocked=Count(
+            "pk",
+            filter=Q(status=SupplierStatus.BLOCKED)
+            & (Q(blocked_until__isnull=True) | Q(blocked_until__gte=timezone.localdate())),
+            distinct=True,
+        ),
     )
     supplier_count = supplier_metrics["total"]
     blocked_supplier_count = supplier_metrics["blocked"]
@@ -1372,7 +1379,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "format": "number",
             "by_unit": lambda: Counter(
                 _unit_key(unit_id)
-                for unit_id, _ in supplier_queryset.filter(status=SupplierStatus.BLOCKED)
+                for unit_id, _ in supplier_queryset.filter(
+                    pk__in=Supplier.objects.currently_blocked().values("pk")
+                )
                 .order_by()
                 .values_list("contracts__unit_id", "pk")
                 .distinct()

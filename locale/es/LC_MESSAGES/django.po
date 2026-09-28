@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 12:08-0300\n"
+"POT-Creation-Date: 2026-09-28 12:13-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -14882,6 +14882,9 @@ msgstr "Por favor, proporcione una lista de identificadores de servicio."
 msgid "One or more informed services do not exist."
 msgstr "Uno o más servicios informados no existen."
 
+msgid "A block needs its legal basis and reason (Lei 14.133, art. 156)."
+msgstr "El impedimento necesita su base legal y su motivo (Ley 14.133, art. 156)."
+
 msgid ""
 "Use the close action to close the contract, so the reason and warnings are "
 "recorded."
@@ -16811,6 +16814,10 @@ msgstr "El lote no está listo para la confirmación."
 msgid "Correct or remove invalid lines before confirming."
 msgstr "Corregir o eliminar líneas inválidas antes de confirmar."
 
+#, python-brace-format
+msgid "Line {value0}: {value1}"
+msgstr "Línea {value0}: {value1}"
+
 msgid "Only the authorized owner can maintain the treatment of risk."
 msgstr ""
 "Sólo el propietario autorizado puede mantener el tratamiento del riesgo."
@@ -17557,7 +17564,8 @@ msgid "Only an open campaign can be closed."
 msgstr "Sólo una campaña abierta puede ser cerrada."
 
 msgid "Only the requester or a cycle coordinator can submit the need."
-msgstr "Solo el solicitante o un coordinador del ciclo puede enviar la necesidad."
+msgstr ""
+"Solo el solicitante o un coordinador del ciclo puede enviar la necesidad."
 
 msgid "The need is not editable."
 msgstr "La necesidad no es editable."
@@ -18423,10 +18431,6 @@ msgstr "Línea {value0}: categoría desconocida {value1}."
 
 msgid "Duplicate code."
 msgstr "Código duplicado."
-
-#, python-brace-format
-msgid "Line {value0}: {value1}"
-msgstr "Línea {value0}: {value1}"
 
 #, python-format
 msgid ""

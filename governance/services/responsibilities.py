@@ -1050,7 +1050,8 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs&foundation={item.campaign.foundation_id}#need-{item.pk}",
             group="execute",
             urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
-            due_date=item.campaign.ends_on if item.campaign.state == "OPEN" else None,
+            # Drafts are due when collection ends; a returned need may be resent after that.
+            due_date=item.campaign.ends_on if item.state == PlanningNeedState.DRAFT else None,
         )
 
     demands = PlanningDemand.objects.filter(owner=user, state="VERIFY").select_related("unit")

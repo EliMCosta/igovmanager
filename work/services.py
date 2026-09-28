@@ -679,7 +679,11 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
     require_open_project(member.project)
     project = member.project
     username = member.user.get_username()
+    user_id = member.user_id
     member.delete()
+    if not project.memberships.filter(user_id=user_id).exists():
+        # Risks they owned fall back to the project manager.
+        project.project_risks.filter(risk_owner_id=user_id).update(risk_owner=None)
     _project_activity(
         project,
         actor,

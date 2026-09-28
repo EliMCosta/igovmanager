@@ -40,7 +40,7 @@ def test_open_campaign_is_extended_with_a_reason(planning_case):
 def test_contributors_are_reminded_before_the_campaign_closes(planning_case, user_factory):
     _manager, _approver, cycle, _foundation, need, _revision, _action = planning_case
     campaign = _open(need, days_left=2)
-    collaborator = user_factory(role=Role.VIEWER)
+    collaborator = user_factory(role=Role.GOVERNANCE_MANAGER)
     add_team_member(cycle, collaborator, role="COLLABORATOR")
     schedule_planning_alerts()
     schedule_planning_alerts()
@@ -76,3 +76,15 @@ def test_coordinator_submits_a_need_on_behalf_of_its_requester(planning_case, us
     submit_need(draft, coordinator)
     draft.refresh_from_db()
     assert draft.state == "SUBMITTED" and draft.requester_id == requester.pk
+
+
+def test_extending_manager_is_not_notified_of_their_own_action(planning_case):
+    manager, _approver, _cycle, _foundation, need, _revision, _action = planning_case
+    campaign = _open(need)
+    extend_need_campaign(campaign, manager, ends_on=campaign.ends_on + timedelta(days=3), reason="Time")
+    assert not Notification.objects.filter(
+        recipient=manager, dedup_key__startswith=f"planning-campaign-extended:{campaign.pk}:"
+    ).exists()
+    campaign.ends_on += timedelta(days=5)
+    with pytest.raises(ValidationError):
+        campaign.save()

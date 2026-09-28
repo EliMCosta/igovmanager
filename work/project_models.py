@@ -568,6 +568,10 @@ class ProjectRisk(TimeStampedUUIDModel):
     def exposure(self) -> int:
         return self.probability * self.impact
 
+    def clean(self) -> None:
+        if self.risk_owner_id and self.project_id:
+            validate_owner(self.project, self.risk_owner_id)
+
     class Meta:
         verbose_name = gettext_lazy("Project risk")
         verbose_name_plural = gettext_lazy("Project risks")
