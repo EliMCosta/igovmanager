@@ -25,7 +25,7 @@
   </tbody></table></div>
   {% else %}<p class="text-muted">{% translate "This event recorded no field values." %}</p>{% endif %}
 </section>
-{% if metadata %}<section class="panel" aria-labelledby="audit-event-metadata"><h2 class="text-base" id="audit-event-metadata">{% translate "Details" %}</h2><dl class="text-sm">{% for key, value in metadata %}<dt>{{ key }}</dt><dd><code>{{ value }}</code></dd>{% endfor %}</dl></section>{% endif %}
+{% if metadata %}<section class="panel" aria-labelledby="audit-event-metadata"><h2 class="text-base" id="audit-event-metadata">{% translate "Details" %}</h2><dl class="text-sm">{% for key, value in metadata %}<dt>{{ key }}</dt><dd><code class="break-words">{{ value|truncatechars:2000 }}</code></dd>{% endfor %}</dl></section>{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

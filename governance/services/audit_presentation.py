@@ -51,6 +51,13 @@ def _display(value) -> str:
     return str(value)
 
 
+def metadata_rows(metadata) -> list[tuple[str, str]]:
+    """Event metadata as sorted ``(key, display value)`` rows; nested values render as JSON."""
+    if not isinstance(metadata, dict):
+        return []
+    return [(str(key), _display(value)) for key, value in sorted(metadata.items(), key=lambda item: str(item[0]))]
+
+
 def field_label(model, name: str) -> str:
     if model is not None:
         for field in model._meta.get_fields():

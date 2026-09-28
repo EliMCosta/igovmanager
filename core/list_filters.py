@@ -64,9 +64,11 @@ def list_filter_context(
     controls: Iterable[dict],
     active_labels: Iterable[str | None],
     filter_id: str,
+    hidden: dict[str, str] | None = None,
 ) -> dict:
     return {
         "filter_controls": list(controls),
+        "filter_hidden": [(name, value) for name, value in (hidden or {}).items() if value],
         "filter_total": total,
         "active_filter": " · ".join(str(label) for label in active_labels if label),
         "clear_filter_url": clear_url,

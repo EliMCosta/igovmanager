@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django import forms, template
 from django.urls import NoReverseMatch, reverse
@@ -558,7 +559,10 @@ def audit_history_link(context, record):
     allowed = bool(request and record is not None and can_read_navigation(request.user, "audit"))
     return {
         "request": request,
-        "url": f"{reverse('management:audit-list')}?object={record.pk}" if allowed else "",
+        "url": f"{reverse('management:audit-list')}?"
+        + urlencode({"object": str(record.pk), "type": record._meta.label_lower})
+        if allowed
+        else "",
     }
 
 

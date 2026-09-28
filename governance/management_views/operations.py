@@ -61,6 +61,7 @@ from governance.models import (
     ImportRowStatus,
     ImportStatus,
 )
+from governance.services.audit_presentation import object_label
 from governance.services.imports import create_import_upload
 from integrations.models import GLPIConnection
 
@@ -712,7 +713,7 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 
 @navigation_read_required("audit")
 def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
-    from governance.services.audit_presentation import action_label, event_changes, object_label
+    from governance.services.audit_presentation import action_label, event_changes, metadata_rows
 
     event = get_object_or_404(AuditEvent.objects.select_related("actor"), pk=pk)
     return render(
@@ -723,8 +724,8 @@ def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
             "action_label": action_label(event.action),
             "object_label": object_label(event.object_type),
             "changes": event_changes(event),
-            "metadata": sorted((event.metadata or {}).items()) if isinstance(event.metadata, dict) else [],
-            "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id})}"
+            "metadata": metadata_rows(event.metadata),
+            "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id, 'type': event.object_type})}"
             if event.object_id
             else "",
         },
@@ -751,8 +752,11 @@ def audit_list(request: HttpRequest) -> HttpResponse:
                 else:
                     date_to = ""
     object_id = request.GET.get("object", "").strip()[:64]
+    object_type = request.GET.get("type", "").strip()[:100]
     if object_id:
         queryset = queryset.filter(object_id=object_id)
+        if object_type:
+            queryset = queryset.filter(object_type=object_type)
     if query:
         queryset = queryset.filter(
             Q(action__icontains=query)
@@ -772,6 +776,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         clear_url=reverse("management:audit-list"),
         total=page.paginator.count,
         filter_id="audit-filters",
+        hidden={"object": object_id, "type": object_type if object_id else ""},
         controls=[
             search_filter(
                 "q",
@@ -791,7 +796,11 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
-            gettext("record: {value0}").format(value0=object_id) if object_id else None,
+            gettext("record: {value0}").format(
+                value0=f"{object_label(object_type)} {object_id}" if object_type else object_id
+            )
+            if object_id
+            else None,
             gettext("origin: {value0}").format(value0=source) if source else None,
             gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
             if date_from
