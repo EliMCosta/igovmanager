@@ -7,6 +7,7 @@
   <div class="page-header-actions"><a class="ui-button ui-button-secondary" href="{% scope_link %}{{ back_url }}{% endscope_link %}">{% translate "Back to needs" %}</a></div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% if hidden_needs %}<div class="ui-alert ui-alert-secondary" role="status">{% blocktranslate count count=hidden_needs %}{{ count }} accepted need has restricted visibility and must be scored by someone who can see it.{% plural %}{{ count }} accepted needs have restricted visibility and must be scored by someone who can see them.{% endblocktranslate %}</div>{% endif %}
 {% if unscored %}<div class="ui-alert ui-alert-warning" role="status">{% blocktranslate count count=unscored %}{{ count }} need still lacks scores.{% plural %}{{ count }} needs still lack scores.{% endblocktranslate %}</div>{% endif %}
 {% if not criteria %}{% include "management/_empty_state.html" with icon="inbox" title=_("Define the prioritization criteria first.") variant="compact" %}{% else %}
 <form method="post">{% csrf_token %}

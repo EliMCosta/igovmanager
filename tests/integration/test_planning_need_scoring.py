@@ -60,3 +60,18 @@ def test_default_gut_criteria(planning_case):
     assert sum(item.weight for item in created) == 100
     with pytest.raises(ValidationError):
         add_default_priority_criteria(foundation, manager)
+
+
+def test_unchanged_rows_are_not_rescored(client, planning_case):
+    from core.models import AuditEvent
+
+    manager, _approver, _cycle, foundation, need, _revision, _action = planning_case
+    _scoring_state(need, foundation)
+    criteria = list(foundation.priority_criteria.order_by("sort_order", "code"))
+    client.force_login(manager)
+    url = reverse("management:planning-need-scores", args=[need.campaign_id])
+    data = {f"score_{need.pk}_{criterion.code}": "3" for criterion in criteria}
+    assert client.post(url, data).status_code == 302
+    events = AuditEvent.objects.filter(action="WORKFLOW_PLANNING_NEED_SCORE").count()
+    assert client.post(url, data).status_code == 302
+    assert AuditEvent.objects.filter(action="WORKFLOW_PLANNING_NEED_SCORE").count() == events

@@ -897,6 +897,19 @@ def workspace(request, cycle):
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,
+        "can_score_needs": bool(
+            campaign
+            and campaign.state in {"CLOSED", "CONSOLIDATED"}
+            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and managers(user, cycle, action="execute")
+        ),
+        "can_add_default_criteria": bool(
+            foundation
+            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and not foundation.priority_criteria.exists()
+            and managers(user, cycle, action="execute")
+            and managers(user, cycle, action="create")
+        ),
         "campaign_extend_min": (
             max(campaign.ends_on + timedelta(days=1), timezone.localdate()) if campaign else None
         ),

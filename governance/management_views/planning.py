@@ -2425,18 +2425,18 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
     )
     cycle = campaign.foundation.cycle
     ensure_cycle_manager(request.user, cycle, action="execute")
-    criteria = list(
-        visible(campaign.foundation.priority_criteria.order_by("sort_order", "code"), request.user, cycle)
-    )
-    needs = list(
-        visible(
-            campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
-            .select_related("unit")
-            .prefetch_related("scores"),
-            request.user,
-            cycle,
-        ).order_by("code")
-    )
+    # Every criterion is a column: a need can only be scored on all of them (names aren't sensitive).
+    criteria = list(campaign.foundation.priority_criteria.order_by("sort_order", "code"))
+    accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
+
+    def load_needs():
+        return list(
+            visible(accepted.select_related("unit").prefetch_related("scores"), request.user, cycle).order_by(
+                "code"
+            )
+        )
+
+    needs = load_needs()
     posted = request.POST if request.method == "POST" else None
     if posted is not None:
 
@@ -2449,11 +2449,18 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
                 for criterion in criteria
             }
 
-        filled = [
-            need
-            for need in needs
-            if any(posted.get(f"score_{need.pk}_{criterion.code}", "") != "" for criterion in criteria)
-        ]
+        def changed(need):
+            # Only rows the user touched are saved, so untouched rows keep their author and history.
+            saved = {score.criterion_id: score for score in need.scores.all()}
+            for criterion in criteria:
+                value = posted.get(f"score_{need.pk}_{criterion.code}", "").strip()
+                rationale = posted.get(f"rationale_{need.pk}_{criterion.code}", "")
+                score = saved.get(criterion.pk)
+                if (value, rationale) != ((str(score.value), score.rationale) if score else ("", "")):
+                    return True
+            return False
+
+        filled = [need for need in needs if changed(need)]
 
         def score(need):
             try:
@@ -2465,8 +2472,11 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
         outcome = run_bulk(filled, score)
         report_bulk(request, outcome, label=lambda need: need.code)
         if not outcome.failed:
-            return redirect("management:planning-need-scores", campaign_pk=campaign.pk)
-        # Failed rows stay on screen with what was typed.
+            query = request.GET.urlencode()
+            target = reverse("management:planning-need-scores", args=[campaign.pk])
+            return redirect(f"{target}?{query}" if query else target)
+        # Failed rows stay on screen with what was typed; saved rows show as saved.
+        needs = load_needs()
     rows = []
     for need in needs:
         saved = {score.criterion_id: score for score in need.scores.all()}
@@ -2491,6 +2501,7 @@ def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
             "criteria": criteria,
             "rows": rows,
             "unscored": sum(1 for row in rows if not row["complete"]),
+            "hidden_needs": accepted.count() - len(needs),
             "editable": campaign.state
             in {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
             and campaign.foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"},

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 14:01-0300\n"
+"POT-Creation-Date: 2026-09-28 14:08-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -28737,6 +28737,16 @@ msgid "Back to needs"
 msgstr "Voltar às necessidades"
 
 #, python-format
+msgid ""
+"%(count)s accepted need has restricted visibility and must be scored by "
+"someone who can see it."
+msgid_plural ""
+"%(count)s accepted needs have restricted visibility and must be scored by "
+"someone who can see them."
+msgstr[0] "%(count)s necessidade aceita tem visibilidade restrita e deve ser pontuada por quem pode vê-la."
+msgstr[1] "%(count)s necessidades aceitas têm visibilidade restrita e devem ser pontuadas por quem pode vê-las."
+
+#, python-format
 msgid "%(count)s need still lacks scores."
 msgid_plural "%(count)s needs still lack scores."
 msgstr[0] "%(count)s necessidade ainda sem todas as notas."
@@ -33322,7 +33332,8 @@ msgid "Link to another project."
 msgstr "Vínculo de outro projeto."
 
 msgid "The project is active: request a change to alter its baseline."
-msgstr "O projeto está ativo: solicite uma mudança para alterar sua linha de base."
+msgstr ""
+"O projeto está ativo: solicite uma mudança para alterar sua linha de base."
 
 msgid "The cycle of a record is immutable; use objective transport."
 msgstr "O ciclo de um registro é imutável; use o transporte de objetivo."
@@ -33372,7 +33383,9 @@ msgstr "Objetivo copiado para o próximo ciclo, sem medições ou contribuiçõe
 
 msgid ""
 "Another project manager or a portfolio approver must decide this request."
-msgstr "Outro gerente do projeto ou um aprovador do portfólio deve decidir esta solicitação."
+msgstr ""
+"Outro gerente do projeto ou um aprovador do portfólio deve decidir esta "
+"solicitação."
 
 msgid "The decision requires pending request and justification."
 msgstr "A decisão exige solicitação pendente e justificativa."
@@ -33862,7 +33875,8 @@ msgstr ""
 "plano deste projeto."
 
 msgid "The project is active: request a change to move its planned dates."
-msgstr "O projeto está ativo: solicite uma mudança para alterar as datas planejadas."
+msgstr ""
+"O projeto está ativo: solicite uma mudança para alterar as datas planejadas."
 
 msgid "Supply the workflow with its version."
 msgstr "Informe o fluxo com sua versão."
