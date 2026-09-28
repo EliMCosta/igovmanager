@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import OrderedDict
+from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -536,6 +537,49 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
 
 
 @transaction.atomic
+def schedule_baseline_controls(
+    baseline: BaselineRevision,
+    actor,
+    *,
+    first_due,
+    spread_days: int = 0,
+    domain_ids=(),
+    only_unscheduled: bool = True,
+) -> int:
+    """Set the next due date of the baseline's recurring controls, spread over ``spread_days``.
+
+    Controls are ordered by domain and code, so a domain's controls fall due together.
+    """
+    baseline = (
+        BaselineRevision.objects.select_for_update(of=("self",)).select_related("program").get(pk=baseline.pk)
+    )
+    if not can_manage_program(actor, baseline.program, action="update"):
+        raise ValidationError(gettext("The user cannot schedule assessments in this scope."))
+    if baseline.state != BaselineState.ACTIVE:
+        raise ValidationError(gettext("Schedule assessments on the active baseline."))
+    if spread_days < 0:
+        raise ValidationError(gettext("The spread cannot be negative."))
+    items = baseline.controls.exclude(cadence=ControlCadence.ON_DEMAND)
+    if domain_ids:
+        items = items.filter(control__domain_id__in=domain_ids)
+    if only_unscheduled:
+        items = items.filter(next_due__isnull=True)
+    items = list(items.select_related("control__domain").order_by("control__domain__code", "control__code"))
+    for index, item in enumerate(items):
+        item.next_due = first_due + timedelta(days=index * spread_days // len(items))
+        item.save(update_fields=["next_due", "updated_at"])
+    if items:
+        AuditEvent.append(
+            action="COMPLIANCE_BASELINE_SCHEDULED",
+            object_type=baseline._meta.label_lower,
+            object_id=str(baseline.pk),
+            actor=actor,
+            metadata={"count": len(items), "first_due": first_due.isoformat(), "spread_days": spread_days},
+        )
+    return len(items)
+
+
+@transaction.atomic
 def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     baseline = (
         BaselineRevision.objects.select_for_update(of=("self",))
@@ -625,9 +669,8 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
                 gettext("Solve the cadence of control {value0}.").format(value0=f"{item.control.code}")
             )
         _validate_link_scope(item)
-        if item.next_due is None and item.cadence != ControlCadence.ON_DEMAND:
-            item.next_due = timezone.localdate()
-            item.save(update_fields=["next_due", "updated_at"])
+        # next_due stays unset: schedule_baseline_controls() spreads the first assessments,
+        # so activation doesn't make every control due on the same day.
     from governance.services.pdca import require_baseline
 
     require_baseline(baseline)

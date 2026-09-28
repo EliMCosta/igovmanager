@@ -63,7 +63,7 @@ Program managers select controls, the first line executes, and the second line r
 
 A designated reviewer is optional; otherwise any scoped second-line reviewer other than the executor can decide. CONFORME/PARCIAL require evidence; NÃO CONFORME can submit without evidence, while N/A requires justification. CONFORME requires all existing tests to pass at submission and approval.
 
-Campaign cancellation and daily recurrence through next_due are supported. Reviewer reassignment after campaign start is not supported. Stored status codes retain their historical spelling.
+Campaign cancellation and daily recurrence through next_due are supported. Activation leaves next_due unset; "Schedule assessments" on the active baseline sets the first due dates, spread evenly over a number of days domain by domain, so a new baseline doesn't make every control due at once. A control already open in another active campaign of the program is skipped when a campaign covers all controls, and refused when selected explicitly. A control with no approved test procedure reminds its owner weekly. Authorized managers may reassign an unapproved assessment in an active campaign with a reason. Stored status codes retain their historical spelling.
 
 ```mermaid
 flowchart TB

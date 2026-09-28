@@ -39,6 +39,7 @@ urlpatterns = [
     ),
     path("baselines/<uuid:pk>/defaults/", views.baseline_apply_defaults, name="baseline-defaults"),
     path("baselines/<uuid:pk>/activate/", views.baseline_activate, name="baseline-activate"),
+    path("baselines/<uuid:pk>/schedule/", views.baseline_schedule, name="baseline-schedule"),
     path("program-controls/<uuid:pk>/edit/", views.program_control_edit, name="program-control-edit"),
     path(
         "program-controls/<uuid:pk>/responsibilities/",

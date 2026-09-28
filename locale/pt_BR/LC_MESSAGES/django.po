@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 08:03-0300\n"
+"POT-Creation-Date: 2026-09-28 08:14-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -307,11 +307,23 @@ msgstr "Cadência (opcional)"
 msgid "Keep cadence imported"
 msgstr "Manter cadência importada"
 
-msgid "Restrict to fields (optional)"
-msgstr "Restringir a campos (opcional)"
+msgid "Restrict to domains (optional)"
+msgstr "Restringir a domínios (opcional)"
 
 msgid "Only fill fields that are still unset"
 msgstr "Preencher apenas campos ainda não definidos"
+
+msgid "First assessments due on"
+msgstr "Primeiras avaliações vencem em"
+
+msgid "Spread over (days)"
+msgstr "Distribuir ao longo de (dias)"
+
+msgid "Due dates are spread evenly over this many days, domain by domain."
+msgstr "Os vencimentos são distribuídos igualmente ao longo desses dias, domínio a domínio."
+
+msgid "Only controls without a due date"
+msgstr "Somente controles sem data de vencimento"
 
 msgid "Test definition"
 msgstr "Definição do teste"
@@ -2518,6 +2530,15 @@ msgstr ""
 "Vincule a linha de base a um compromisso e aprove o plano ou registre "
 "autorização urgente."
 
+msgid "The user cannot schedule assessments in this scope."
+msgstr "O usuário não pode agendar avaliações neste escopo."
+
+msgid "Schedule assessments on the active baseline."
+msgstr "Agende as avaliações na linha de base ativa."
+
+msgid "The spread cannot be negative."
+msgstr "A distribuição não pode ser negativa."
+
 msgid "The user cannot activate baselines in this scope."
 msgstr "O usuário não pode ativar linhas de base neste escopo."
 
@@ -2708,6 +2729,10 @@ msgid "All selected controls must be available for execution in this campaign."
 msgstr ""
 "Todos os controles selecionados devem estar disponíveis para execução nesta "
 "campanha."
+
+#, python-brace-format
+msgid "These controls are already open in another active campaign: {value0}."
+msgstr "Estes controles já estão abertos em outra campanha ativa: {value0}."
 
 msgid "No local control was selected for the campaign."
 msgstr "Nenhum controle local foi selecionado para a campanha."
@@ -3190,6 +3215,12 @@ msgstr "Controle DSR removido e linha de base recalculada."
 #, python-format
 msgid "Default configuration applied to %(count)s control(s)."
 msgstr "Configuração padrão aplicada a %(count)s controle(s)."
+
+#, python-format
+msgid "Assessment scheduled for %(count)s control."
+msgid_plural "Assessments scheduled for %(count)s controls."
+msgstr[0] "Avaliação agendada para %(count)s controle."
+msgstr[1] "Avaliações agendadas para %(count)s controles."
 
 msgid "Baseline activated. The review has become immutable."
 msgstr "Linha de base ativado. A revisão tornou-se imutável."
@@ -20184,6 +20215,25 @@ msgid_plural "outstanding items"
 msgstr[0] "Posição em curso"
 msgstr[1] "pontos pendentes"
 
+msgid "Schedule assessments"
+msgstr "Agendar avaliações"
+
+#, python-format
+msgid ""
+"%(count)s recurring control has no due date yet and won't be assessed until "
+"scheduled."
+msgid_plural ""
+"%(count)s recurring controls have no due date yet and won't be assessed "
+"until scheduled."
+msgstr[0] "%(count)s controle recorrente ainda não tem vencimento e não será avaliado até ser agendado."
+msgstr[1] "%(count)s controles recorrentes ainda não têm vencimento e não serão avaliados até serem agendados."
+
+msgid "Every recurring control has a due date. Reschedule a domain if needed."
+msgstr "Todos os controles recorrentes têm vencimento. Reagende um domínio se necessário."
+
+msgid "Schedule"
+msgstr "Agendamento"
+
 msgid "Add normative requirement"
 msgstr "Adicionar requisito normativo"
 
@@ -22762,7 +22812,9 @@ msgstr ""
 msgid ""
 "Needs covered by an action are included automatically; only the others need "
 "a decision."
-msgstr "Necessidades atendidas por uma ação são incluídas automaticamente; só as demais precisam de decisão."
+msgstr ""
+"Necessidades atendidas por uma ação são incluídas automaticamente; só as "
+"demais precisam de decisão."
 
 msgid "Postpone undecided needs ranked below"
 msgstr "Adiar necessidades sem decisão abaixo da posição"
@@ -22773,7 +22825,9 @@ msgstr "Justificativa (obrigatória para adiar)"
 msgid ""
 "Postpone every undecided need that no action covers and that is ranked below "
 "this position?"
-msgstr "Adiar todas as necessidades sem decisão, não atendidas por ações e classificadas abaixo desta posição?"
+msgstr ""
+"Adiar todas as necessidades sem decisão, não atendidas por ações e "
+"classificadas abaixo desta posição?"
 
 #, python-format
 msgid "Rank %(rank)s"
@@ -23708,9 +23762,6 @@ msgstr "Calendário"
 
 msgid "Prior to public presentation"
 msgstr "Prévia da apresentação pública"
-
-msgid "Schedule"
-msgstr "Agendamento"
 
 msgid "Availability"
 msgstr "Disponibilidade"

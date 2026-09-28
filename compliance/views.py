@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.forms import (
@@ -24,6 +24,7 @@ from compliance.forms import (
     BaselineCreateForm,
     BaselineDefaultsForm,
     BaselineRequirementForm,
+    BaselineScheduleForm,
     CampaignForm,
     ControlResponsibilityForm,
     ControlTestForm,
@@ -159,6 +160,7 @@ from compliance.services.programs import (
     baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
+    schedule_baseline_controls,
 )
 from compliance.services.workflow import (
     add_assessment_test,
@@ -884,6 +886,14 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "requirement_form": BaselineRequirementForm(baseline=baseline),
             "direct_form": DirectControlForm(baseline=baseline),
             "defaults_form": BaselineDefaultsForm(baseline=baseline),
+            "schedule_form": BaselineScheduleForm(
+                baseline=baseline, initial={"first_due": timezone.localdate() + timedelta(days=7)}
+            ),
+            "unscheduled_count": (
+                baseline.controls.filter(next_due__isnull=True).exclude(cadence="ON_DEMAND").count()
+                if baseline.state == BaselineState.ACTIVE
+                else 0
+            ),
             "readiness": readiness,
             "baseline_ready": bool(readiness) and all(item["ready"] for item in readiness),
         },
@@ -1005,6 +1015,39 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
         request,
         gettext("Default configuration applied to %(count)s control(s).") % {"count": changed},
     )
+    return redirect("compliance:baseline-detail", pk=baseline.pk)
+
+
+@login_required
+@require_POST
+def baseline_schedule(request: HttpRequest, pk) -> HttpResponse:
+    baseline = get_object_or_404(BaselineRevision.objects.select_related("program", "release"), pk=pk)
+    ensure_program_access(request.user, baseline.program, manage=True, action="update")
+    form = BaselineScheduleForm(request.POST, baseline=baseline)
+    if not form.is_valid():
+        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+        return redirect("compliance:baseline-detail", pk=baseline.pk)
+    try:
+        count = schedule_baseline_controls(
+            baseline,
+            request.user,
+            first_due=form.cleaned_data["first_due"],
+            spread_days=form.cleaned_data["spread_days"],
+            domain_ids=[domain.pk for domain in form.cleaned_data["domains"]],
+            only_unscheduled=form.cleaned_data["only_unscheduled"],
+        )
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(
+            request,
+            ngettext(
+                "Assessment scheduled for %(count)s control.",
+                "Assessments scheduled for %(count)s controls.",
+                count,
+            )
+            % {"count": count},
+        )
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 

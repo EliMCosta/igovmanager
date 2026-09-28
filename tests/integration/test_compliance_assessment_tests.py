@@ -544,6 +544,11 @@ def test_campaign_ui_requires_tests_before_creation(client, assessment_setup):
     response = client.get(search_url)
     assert "1 teste ativo" in without_analysis_html(response.text)
     assert "Sem teste ativo" not in without_analysis_html(response.text)
+    # The control is still open in the setup campaign, so it can't be opened twice.
+    response = client.post(url, data)
+    assert response.status_code == 200
+    assert "já estão abertos em outra campanha ativa" in without_analysis_html(response.text)
+    type(assessment.campaign).objects.filter(pk=assessment.campaign_id).update(status="CANCELLED")
     response = client.post(url, data)
     assert response.status_code == 302
     campaign = program.campaigns.get(name=data["name"])

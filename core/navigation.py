@@ -1531,6 +1531,7 @@ _routes(
         "baseline-remove-direct",
         "baseline-defaults",
         "baseline-activate",
+        "baseline-schedule",
         "control-responsibility-add",
         "control-responsibility-remove",
         "exception-decide",

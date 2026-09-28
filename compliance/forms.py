@@ -387,7 +387,7 @@ class BaselineDefaultsForm(forms.Form):
         + list(ProgramControl._meta.get_field("cadence").choices),
     )
     domains = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Restrict to fields (optional)"),
+        label=gettext_lazy("Restrict to domains (optional)"),
         queryset=SCFDomain.objects.none(),
         required=False,
     )
@@ -403,6 +403,35 @@ class BaselineDefaultsForm(forms.Form):
             self.fields["domains"].queryset = baseline.release.domains.all()
         for field in self.fields.values():
             field.widget.attrs["class"] = "ui-select"
+
+
+class BaselineScheduleForm(forms.Form):
+    first_due = forms.DateField(
+        label=gettext_lazy("First assessments due on"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+    spread_days = forms.IntegerField(
+        label=gettext_lazy("Spread over (days)"),
+        min_value=0,
+        max_value=730,
+        initial=90,
+        help_text=gettext_lazy("Due dates are spread evenly over this many days, domain by domain."),
+    )
+    domains = forms.ModelMultipleChoiceField(
+        label=gettext_lazy("Restrict to domains (optional)"),
+        queryset=SCFDomain.objects.none(),
+        required=False,
+    )
+    only_unscheduled = forms.BooleanField(
+        label=gettext_lazy("Only controls without a due date"), required=False, initial=True
+    )
+
+    def __init__(self, *args, baseline=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if baseline:
+            self.fields["domains"].queryset = baseline.release.domains.all()
+        for name, field in self.fields.items():
+            if name != "only_unscheduled":
+                field.widget.attrs["class"] = "ui-input" if name != "domains" else "ui-select"
 
 
 class ControlTestForm(ComplianceStyledForm):

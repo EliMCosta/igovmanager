@@ -141,6 +141,9 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
 
     next_baseline = _activate_next_revision(program, release, manager)
     prepare_procedures(program)
+    # Legacy overlap: start_campaign now refuses a control still open elsewhere, so hide r1 briefly.
+    r1_state = open_r1.state
+    type(open_r1).objects.filter(pk=open_r1.pk).update(state=AssessmentState.APPROVED)
     r2 = start_campaign(
         program=program,
         name="Under r2",
@@ -155,6 +158,8 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
         approved_by=reviewer,
         approved_at=timezone.now() - timedelta(hours=1),
     )
+    type(open_r1).objects.filter(pk=open_r1.pk).update(state=r1_state)
+    open_r1.refresh_from_db()
 
     complete_control_test(open_r1, manager)
     open_r1.result = ConformityResult.CONFORMS

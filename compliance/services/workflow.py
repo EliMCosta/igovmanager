@@ -153,7 +153,22 @@ def start_campaign(
                 gettext("All selected controls must be available for execution in this campaign.")
             )
         queryset = queryset.filter(pk__in=selected_ids)
-    items = list(queryset)
+    # A control already open in another active campaign isn't assessed twice at once.
+    open_assessments = (
+        ControlAssessment.objects.filter(campaign__program=program, campaign__status=CampaignStatus.ACTIVE)
+        .exclude(state=AssessmentState.APPROVED)
+        .values("program_control__control_id")
+    )
+    busy = queryset.filter(control_id__in=open_assessments)
+    if controls is not None and busy.exists():
+        raise ValidationError(
+            gettext("These controls are already open in another active campaign: {value0}.").format(
+                value0=", ".join(
+                    busy.order_by("control__code").values_list("control__code", flat=True).distinct()
+                )
+            )
+        )
+    items = list(queryset.exclude(pk__in=busy.values("pk")))
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
     plan = {}
@@ -1179,9 +1194,11 @@ def schedule_compliance_work() -> dict:
             )
             continue
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+            year, week, _weekday = today.isocalendar()
             notify(
                 item.owner,
-                key=f"procedure-required:{item.pk}:{today}",
+                # Weekly, not daily: the owner needs time to prepare and approve the procedure.
+                key=f"procedure-required:{item.pk}:{year}-W{week}",
                 title=gettext_lazy("Prepare test procedure"),
                 message=gettext_lazy("Recurrence requires at least one approved procedure."),
                 link=reverse("compliance:baseline-detail", kwargs={"pk": item.baseline_id}),
