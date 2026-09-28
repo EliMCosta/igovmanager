@@ -1005,6 +1005,13 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
         )
         rows = []
         exempt = domain.exempt_monitoring_actions(period) if kind == "action" else {}
+        if kind == "indicator":
+            # Indicators measured every N periods (e.g. annual) are not expected in the others.
+            not_due = gettext("not due in this period; the indicator is measured less often")
+            due = {commitment.pk for commitment in domain.due_indicator_commitments(period)}
+            exempt = {
+                item.pk: not_due for item in monitoring_targets(period, kind, user) if item.pk not in due
+            }
         for item in monitoring_targets(period, kind, user):
             update = updates.get(item.pk)
             if kind in {"objective", "action", "indicator"} and not update and item.pk not in exempt:

@@ -11,7 +11,10 @@ def _period(start, end, *, cadence="QUARTERLY", plan_start=date(2026, 1, 1), pla
 
 
 def _commitment(periodicity):
-    return SimpleNamespace(definition_snapshot={"periodicity": periodicity}, indicator=None)
+    # The shape PerformanceIndicator.definition_snapshot() stores.
+    return SimpleNamespace(
+        definition_snapshot={"periodicity": {"code": periodicity, "label": periodicity}}, indicator=None
+    )
 
 
 def test_annual_indicator_in_a_quarterly_plan_falls_due_every_fourth_period():
@@ -33,3 +36,11 @@ def test_the_last_period_always_expects_a_measurement():
     short_plan = _period(date(2026, 4, 1), date(2026, 5, 31), plan_end=date(2026, 5, 31))
     assert commitment_due_in_period(_commitment("SEMIANNUAL"), short_plan)
     assert not commitment_due_in_period(_commitment("ON_DEMAND"), last)
+
+
+def test_measurement_window_spans_the_indicator_period():
+    from governance.services.planning import measurement_window
+
+    fourth = _period(date(2026, 10, 1), date(2026, 12, 31))
+    assert measurement_window(_commitment("ANNUAL"), fourth) == (date(2026, 1, 1), date(2026, 12, 31))
+    assert measurement_window(_commitment("QUARTERLY"), fourth) == (date(2026, 10, 1), date(2026, 12, 31))

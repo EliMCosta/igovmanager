@@ -149,3 +149,19 @@ def test_carry_over_refuses_closed_periods_and_skips_hidden_actions(planning_cas
     current.refresh_from_db()
     with pytest.raises(ValidationError):
         carry_over_action_updates(current, manager)
+
+
+def test_quarterly_commitments_are_due_in_every_quarterly_period(planning_case):
+    from governance.services.planning import applicable_indicator_commitments, due_indicator_commitments
+
+    _manager, _approver, _cycle, _foundation, _need, revision, _action = planning_case
+    _approved, period = _periods(revision)
+    commitments = list(applicable_indicator_commitments(revision))
+    same_cadence = [
+        c
+        for c in commitments
+        if (c.definition_snapshot.get("periodicity") or {}).get("code")
+        == revision.plan.cycle.monitoring_cadence
+    ]
+    assert same_cadence
+    assert {c.pk for c in same_cadence} <= {c.pk for c in due_indicator_commitments(period)}

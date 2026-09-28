@@ -4214,19 +4214,43 @@ def commitment_due_in_period(commitment, period) -> bool:
     every Nth period counted from the plan's start, and always in the plan's last period.
     """
     revision = period.plan_revision
-    periodicity = (commitment.definition_snapshot or {}).get(
-        "periodicity"
-    ) or commitment.indicator.periodicity
-    if periodicity not in MonitoringCadence.values:
+    every = _periods_per_measurement(commitment, revision)
+    if every is None:
         return False
-    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
-    every = max(cadence_months(periodicity) // cadence, 1)
     if every == 1 or period.period_end >= revision.end_date:
         return True
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
     elapsed = (period.period_start.year - revision.start_date.year) * 12 + (
         period.period_start.month - revision.start_date.month
     )
     return (elapsed // cadence + 1) % every == 0
+
+
+def _commitment_periodicity(commitment) -> str:
+    snapshot = (commitment.definition_snapshot or {}).get("periodicity")
+    # The definition snapshot stores {"code", "label"}; older snapshots may hold the bare code.
+    code = snapshot.get("code") if isinstance(snapshot, dict) else snapshot
+    return code or commitment.indicator.periodicity
+
+
+def _periods_per_measurement(commitment, revision) -> int | None:
+    """How many monitoring periods one measurement covers; None for on-demand indicators."""
+    periodicity = _commitment_periodicity(commitment)
+    if periodicity not in MonitoringCadence.values:
+        return None
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    return max(cadence_months(periodicity) // cadence, 1)
+
+
+def measurement_window(commitment, period):
+    """Dates a measurement recorded in this period covers: the indicator's own span ending here."""
+    revision = period.plan_revision
+    every = _periods_per_measurement(commitment, revision) or 1
+    if every == 1:
+        return period.period_start, period.period_end
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    start = _add_months(period.period_start, -(every - 1) * cadence)
+    return max(start, revision.start_date), period.period_end
 
 
 def due_indicator_commitments(period):
@@ -4334,7 +4358,7 @@ def set_planning_indicator_measurement(
             raise ValidationError(gettext("Only approved measurements can be reused."))
         if measurement.indicator_id != commitment.indicator_id:
             raise ValidationError(gettext("The approved measurement belongs to another indicator."))
-        if measurement.period_start != period.period_start or measurement.period_end != period.period_end:
+        if (measurement.period_start, measurement.period_end) != measurement_window(commitment, period):
             raise ValidationError(
                 gettext("The approved measurement does not correspond to the period monitored.")
             )
@@ -4349,10 +4373,11 @@ def set_planning_indicator_measurement(
             .select_related("measurement")
             .first()
         )
+        window_start, window_end = measurement_window(commitment, period)
         conflict = IndicatorMeasurement.objects.filter(
             indicator=commitment.indicator,
-            period_start=period.period_start,
-            period_end=period.period_end,
+            period_start=window_start,
+            period_end=window_end,
         ).first()
         if conflict:
             if (
@@ -4378,8 +4403,8 @@ def set_planning_indicator_measurement(
         else:
             measurement = IndicatorMeasurement(
                 indicator=commitment.indicator,
-                period_start=period.period_start,
-                period_end=period.period_end,
+                period_start=window_start,
+                period_end=window_end,
                 actual_value=actual_value,
                 deduction_amount=deduction_amount or Decimal("0"),
                 source_reference=source_reference,
