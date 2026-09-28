@@ -38,6 +38,9 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
             "owner": get_user_model().objects.filter(
                 pk__in=project.memberships.values("user_id"), is_active=True
             ),
+            "risk_owner": get_user_model().objects.filter(
+                pk__in=project.memberships.values("user_id"), is_active=True
+            ),
             "task": task_queryset_for_user(actor).filter(project=project),
             "delivery": task_queryset_for_user(actor).filter(project=project, structure_type="PACKAGE"),
             "attachment": TaskAttachment.objects.filter(

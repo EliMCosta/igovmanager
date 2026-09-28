@@ -1176,7 +1176,16 @@ RESOURCE_FIELDS = {
     "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
     "stakeholders": ["name", "role", "expectations"],
     "costs": ["delivery", "description", "estimated", "actual"],
-    "risks": ["title", "assessment", "response", "institutional_risk"],
+    "risks": [
+        "title",
+        "probability",
+        "impact",
+        "risk_owner",
+        "status",
+        "assessment",
+        "response",
+        "institutional_risk",
+    ],
     "changes": [
         "title",
         "justification",
@@ -1222,7 +1231,18 @@ def resource_queryset(kind, project):
         OKRCheckIn: "key_result__objective__cycle__project",
         KRContribution: "key_result__objective__cycle__project",
     }.get(model, "project")
-    return model.objects.filter(**{path: project}).order_by("created_at", "pk")
+    queryset = model.objects.filter(**{path: project})
+    if model is ProjectRisk:
+        # Highest exposure first; closed risks at the end.
+        from django.db.models import Case, F, IntegerField, Value, When
+
+        return queryset.select_related("risk_owner").order_by(
+            Case(When(status="CLOSED", then=Value(1)), default=Value(0), output_field=IntegerField()),
+            -(F("probability") * F("impact")),
+            "created_at",
+            "pk",
+        )
+    return queryset.order_by("created_at", "pk")
 
 
 def can_reference(actor, obj):

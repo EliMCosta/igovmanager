@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 11:50-0300\n"
+"POT-Creation-Date: 2026-09-28 12:01-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -11514,7 +11514,9 @@ msgstr " hasta {value0}"
 
 #, python-brace-format
 msgid "{value0} is blocked{value1} and cannot receive new contracts or awards."
-msgstr "{value0} está impedido{value1} y no puede recibir nuevos contratos ni adjudicaciones."
+msgstr ""
+"{value0} está impedido{value1} y no puede recibir nuevos contratos ni "
+"adjudicaciones."
 
 msgid "Renewal"
 msgstr "Renovación"
@@ -29366,6 +29368,10 @@ msgstr "· Dirigido:"
 msgid "No authorized data."
 msgstr "No hay datos autorizados."
 
+#, python-format
+msgid "Exposure %(exposure)s"
+msgstr "Exposición %(exposure)s"
+
 msgid "OKR results"
 msgstr "Resultados de OKR"
 
@@ -30762,8 +30768,12 @@ msgid ""
 msgid_plural ""
 "The supplier is blocked but still has %(count)s active contracts. New "
 "contracts and awards are refused; review how these continue."
-msgstr[0] "El proveedor está impedido pero aún tiene %(count)s contrato activo. Se rechazan nuevos contratos y adjudicaciones; revise cómo continúa este."
-msgstr[1] "El proveedor está impedido pero aún tiene %(count)s contratos activos. Se rechazan nuevos contratos y adjudicaciones; revise cómo continúan estos."
+msgstr[0] ""
+"El proveedor está impedido pero aún tiene %(count)s contrato activo. Se "
+"rechazan nuevos contratos y adjudicaciones; revise cómo continúa este."
+msgstr[1] ""
+"El proveedor está impedido pero aún tiene %(count)s contratos activos. Se "
+"rechazan nuevos contratos y adjudicaciones; revise cómo continúan estos."
 
 msgid "No contracts available."
 msgstr "No hay contratos disponibles."
@@ -33052,6 +33062,18 @@ msgstr "Costo del proyecto"
 msgid "Project costs"
 msgstr "Gastos de proyectos"
 
+msgid "Response under way"
+msgstr "Respuesta en curso"
+
+msgid "Occurred"
+msgstr "Ocurrido"
+
+msgid "Impact (1–5)"
+msgstr "Impacto (1–5)"
+
+msgid "Empty means the project manager."
+msgstr "Vacío significa el gerente del proyecto."
+
 msgid "Probability and impact assessment"
 msgstr "Evaluación de probabilidad e impacto"
 
@@ -33402,6 +33424,9 @@ msgstr "Paquete de trabajo inválido."
 
 msgid "Restricted reference"
 msgstr "Referencia restringida"
+
+msgid "Exposure (probability × impact)"
+msgstr "Exposición (probabilidad × impacto)"
 
 msgid ""
 "Register here risks of project execution. Risks of products and services "

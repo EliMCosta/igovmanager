@@ -1361,6 +1361,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
     client.force_login(actor)
     values = {"title": "Atraso na entrega", "assessment": "Probabilidade alta", "response": "Replanejar"}
     if transport == "form":
+        values.update(probability=4, impact=5, status="OPEN")
         url = reverse("management:project-resource-create", args=[project.pk, "risks"])
         page = client.get(url)
         form = page.context["form"]
@@ -1379,6 +1380,7 @@ def test_project_risk_create_and_edit_without_owner(project_setup, client, user_
         assert response.json()["owner"] == actor.pk
     risk = ProjectRisk.objects.get(project=project)
     assert risk.owner == actor
+    assert risk.exposure == (20 if transport == "form" else 9)
     values.update(title="Atraso revisado", owner=other.pk)
     if transport == "form":
         response = client.post(
@@ -1766,3 +1768,20 @@ def test_closed_linked_project_is_an_anchor_and_can_be_unlinked(project_setup):
         justification="Projeto de origem encerrado",
     )
     assert not TaskDependency.objects.filter(pk=dependency.pk).exists()
+
+
+def test_project_risks_list_by_exposure_with_their_owner(project_setup, client):
+    from work.models import ProjectRisk
+
+    actor, project = project_setup
+    low = ProjectRisk.objects.create(project=project, title="Low", probability=1, impact=2, response="Watch")
+    high = ProjectRisk.objects.create(project=project, title="High", probability=5, impact=4, response="Act")
+    closed = ProjectRisk.objects.create(
+        project=project, title="Closed", probability=5, impact=5, response="Done", status="CLOSED"
+    )
+    client.force_login(actor)
+    page = client.get(reverse("management:project-records", args=[project.pk, "risks"]))
+    assert [obj for obj, _values in page.context["records"]] == [high, low, closed]
+    values = dict(page.context["records"][0][1])
+    assert 20 in values.values()
+    assert high.owner == project.manager

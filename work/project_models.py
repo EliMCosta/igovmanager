@@ -508,6 +508,16 @@ class ProjectCost(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Project costs")
 
 
+class ProjectRiskStatus(models.TextChoices):
+    OPEN = "OPEN", gettext_lazy("Open")
+    MITIGATING = "MITIGATING", gettext_lazy("Response under way")
+    OCCURRED = "OCCURRED", gettext_lazy("Occurred")
+    CLOSED = "CLOSED", gettext_lazy("Closed")
+
+
+RISK_SCALE = [MinValueValidator(1), MaxValueValidator(5)]
+
+
 class ProjectRisk(TimeStampedUUIDModel):
     project = models.ForeignKey(
         "work.Project",
@@ -516,7 +526,27 @@ class ProjectRisk(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Project"),
     )
     title = models.CharField(gettext_lazy("Risk"), max_length=220)
-    assessment = models.TextField(gettext_lazy("Probability and impact assessment"))
+    # The same 1–5 probability × impact scale as governance risks.
+    probability = models.PositiveSmallIntegerField(
+        gettext_lazy("Probability (1–5)"), default=3, validators=RISK_SCALE
+    )
+    impact = models.PositiveSmallIntegerField(gettext_lazy("Impact (1–5)"), default=3, validators=RISK_SCALE)
+    risk_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="owned_project_risks",
+        verbose_name=gettext_lazy("Risk owner"),
+        help_text=gettext_lazy("Empty means the project manager."),
+    )
+    status = models.CharField(
+        gettext_lazy("Status"),
+        max_length=12,
+        choices=ProjectRiskStatus.choices,
+        default=ProjectRiskStatus.OPEN,
+    )
+    assessment = models.TextField(gettext_lazy("Probability and impact assessment"), blank=True)
     response = models.TextField(gettext_lazy("Response"))
     institutional_risk = models.ForeignKey(
         "governance.GovernanceRisk",
@@ -528,11 +558,15 @@ class ProjectRisk(TimeStampedUUIDModel):
 
     @property
     def owner(self):
-        return self.project.manager
+        return self.risk_owner if self.risk_owner_id else self.project.manager
 
     @property
     def owner_id(self):
-        return self.project.manager_id
+        return self.risk_owner_id or self.project.manager_id
+
+    @property
+    def exposure(self) -> int:
+        return self.probability * self.impact
 
     class Meta:
         verbose_name = gettext_lazy("Project risk")

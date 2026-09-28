@@ -593,15 +593,22 @@ class ManagementData:
             }
             for row in ProjectCost.objects.filter(project_id__in=ids).select_related("project")
         ]
-        risks = [
-            {
-                "project": str(row.project),
-                "title": row.title,
-                "assessment": row.assessment,
-                "response": row.response,
-            }
-            for row in ProjectRisk.objects.filter(project_id__in=ids).select_related("project")
-        ]
+        risks = sorted(
+            (
+                {
+                    "project": str(row.project),
+                    "title": row.title,
+                    "exposure": row.exposure,
+                    "status": row.get_status_display(),
+                    "assessment": row.assessment,
+                    "response": row.response,
+                }
+                for row in ProjectRisk.objects.filter(project_id__in=ids)
+                .exclude(status="CLOSED")
+                .select_related("project")
+            ),
+            key=lambda row: -row["exposure"],
+        )
         okrs = [
             {
                 "project": str(row.cycle.project),
