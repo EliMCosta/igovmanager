@@ -137,6 +137,52 @@ def send_notification_email(payload: dict) -> dict:
     return {"sent": sent}
 
 
+@job_handler("notification.digest")
+def send_notification_digests(payload: dict) -> dict:
+    """One e-mail per person with the notifications they chose to receive as a daily digest."""
+    from collections import defaultdict
+
+    pending = defaultdict(list)
+    for notification in (
+        Notification.objects.filter(email_state=EmailState.DIGEST)
+        .select_related("recipient")
+        .order_by("created_at")
+    ):
+        pending[notification.recipient].append(notification)
+    organization_name = organization_settings().organization_name or "GovTIC"
+    notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
+    sent = 0
+    for recipient, items in pending.items():
+        ids = [item.pk for item in items]
+        if not recipient.is_active or not recipient.email:
+            Notification.objects.filter(pk__in=ids).update(
+                email_state=EmailState.SKIPPED, email_error=gettext("User without e-mail address.")
+            )
+            continue
+        with organization_locale(language=user_language(recipient)):
+            subject = gettext("[%(organization_name)s] %(count)s notifications today") % {
+                "organization_name": organization_name,
+                "count": len(items),
+            }
+            footer = gettext("You receive this digest because of your notification settings.")
+        lines = [
+            f"- {item.title}\n  {urljoin(settings.GOVTIC_PUBLIC_URL, item.link) if item.link else ''}".rstrip()
+            for item in items
+        ]
+        try:
+            send_mail(
+                subject, "\n".join(lines) + f"\n\n{footer}\n{notifications_url}", None, [recipient.email]
+            )
+        except Exception as exc:
+            Notification.objects.filter(pk__in=ids).update(
+                email_state=EmailState.FAILED, email_error=str(exc)[:8000]
+            )
+            continue
+        Notification.objects.filter(pk__in=ids).update(email_state=EmailState.SENT, email_error="")
+        sent += 1
+    return {"digests": sent}
+
+
 @job_handler("contract.import_batch")
 def import_contract_batch(payload: dict) -> dict:
     batch = confirm_import(ImportBatch.objects.get(pk=payload["batch_id"]))

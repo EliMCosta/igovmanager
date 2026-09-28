@@ -97,6 +97,15 @@ def notify(
         return None
     if actor is not None and recipient.pk == actor.pk:
         return None
+    from core.models import EmailDelivery, EmailState, NotificationPreference, notification_category
+
+    category = notification_category(key)
+    delivery = (
+        NotificationPreference.objects.filter(user=recipient, category=category)
+        .values_list("delivery", flat=True)
+        .first()
+        or EmailDelivery.IMMEDIATE
+    )
     notification, created = Notification.objects.get_or_create(
         dedup_key=key,
         defaults={
@@ -105,9 +114,15 @@ def notify(
             "message": message,
             "link": link,
             "severity": severity,
+            "category": category,
+            # The recipient chose how this kind of notification reaches their inbox.
+            "email_state": {
+                EmailDelivery.DIGEST: EmailState.DIGEST,
+                EmailDelivery.OFF: EmailState.SKIPPED,
+            }.get(delivery, EmailState.PENDING),
         },
     )
-    if created:
+    if created and delivery == EmailDelivery.IMMEDIATE:
         BackgroundJob.enqueue(
             "notification.email",
             {"notification_id": str(notification.pk)},

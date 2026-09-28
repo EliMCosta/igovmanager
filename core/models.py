@@ -1295,9 +1295,85 @@ class NotificationSeverity(models.TextChoices):
 
 class EmailState(models.TextChoices):
     PENDING = "PENDING", gettext_lazy("Pending")
+    DIGEST = "DIGEST", gettext_lazy("Waiting for the daily digest")
     SENT = "SENT", gettext_lazy("Sent")
     FAILED = "FAILED", gettext_lazy("Failed")
     SKIPPED = "SKIPPED", gettext_lazy("Ignored")
+
+
+class NotificationCategory(models.TextChoices):
+    WORK = "WORK", gettext_lazy("Tasks, projects and releases")
+    PLANNING = "PLANNING", gettext_lazy("ICT planning")
+    COMPLIANCE = "COMPLIANCE", gettext_lazy("Compliance and audits")
+    CONTRACTS = "CONTRACTS", gettext_lazy("Contracts and suppliers")
+    GOVERNANCE = "GOVERNANCE", gettext_lazy("Risks, decisions and other governance")
+    SYSTEM = "SYSTEM", gettext_lazy("System and integrations")
+
+
+class EmailDelivery(models.TextChoices):
+    IMMEDIATE = "IMMEDIATE", gettext_lazy("E-mail each notification")
+    DIGEST = "DIGEST", gettext_lazy("One daily digest")
+    OFF = "OFF", gettext_lazy("No e-mail (in-app only)")
+
+
+# Notification keys start with their domain; the first matching prefix sets the category.
+NOTIFICATION_CATEGORY_PREFIXES = (
+    ("work", NotificationCategory.WORK),
+    ("release", NotificationCategory.WORK),
+    ("bpm", NotificationCategory.WORK),
+    ("capacity", NotificationCategory.WORK),
+    ("planning", NotificationCategory.PLANNING),
+    ("compliance", NotificationCategory.COMPLIANCE),
+    ("procedure", NotificationCategory.COMPLIANCE),
+    ("external", NotificationCategory.COMPLIANCE),
+    ("finding", NotificationCategory.COMPLIANCE),
+    ("grc", NotificationCategory.COMPLIANCE),
+    ("scf", NotificationCategory.COMPLIANCE),
+    ("baseline", NotificationCategory.COMPLIANCE),
+    ("contract", NotificationCategory.CONTRACTS),
+    ("supplier", NotificationCategory.CONTRACTS),
+    ("measurement", NotificationCategory.CONTRACTS),
+    ("glpi", NotificationCategory.SYSTEM),
+    ("export", NotificationCategory.SYSTEM),
+    ("dead", NotificationCategory.SYSTEM),
+    ("email", NotificationCategory.SYSTEM),
+)
+
+
+def notification_category(key: str) -> str:
+    lowered = (key or "").lower()
+    for prefix, category in NOTIFICATION_CATEGORY_PREFIXES:
+        if lowered.startswith(prefix):
+            return category
+    return NotificationCategory.GOVERNANCE
+
+
+class NotificationPreference(TimeStampedUUIDModel):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notification_preferences",
+        verbose_name=gettext_lazy("User"),
+    )
+    category = models.CharField(
+        max_length=16, choices=NotificationCategory.choices, verbose_name=gettext_lazy("Category")
+    )
+    delivery = models.CharField(
+        max_length=12,
+        choices=EmailDelivery.choices,
+        default=EmailDelivery.IMMEDIATE,
+        verbose_name=gettext_lazy("E-mail delivery"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Notification preference")
+        verbose_name_plural = gettext_lazy("Notification preferences")
+        constraints = [
+            models.UniqueConstraint(fields=["user", "category"], name="uniq_notification_preference")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.category}: {self.delivery}"
 
 
 class Notification(TimeStampedUUIDModel):
@@ -1314,6 +1390,12 @@ class Notification(TimeStampedUUIDModel):
         choices=NotificationSeverity.choices,
         default=NotificationSeverity.INFO,
         verbose_name=gettext_lazy("Severity"),
+    )
+    category = models.CharField(
+        max_length=16,
+        choices=NotificationCategory.choices,
+        default=NotificationCategory.GOVERNANCE,
+        verbose_name=gettext_lazy("Category"),
     )
     link = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Link"))
     dedup_key = models.CharField(max_length=255, unique=True, verbose_name=gettext_lazy("Dedup key"))

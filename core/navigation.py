@@ -693,11 +693,18 @@ _routes(
 _routes(
     "management",
     "notifications",
-    ("notification-list", "notification-read", "notification-read-all", "notification-open"),
+    (
+        "notification-list",
+        "notification-read",
+        "notification-read-all",
+        "notification-open",
+        "notification-settings",
+    ),
 )
 _route("management", "notification-list", "notifications")
 _route("management", "notification-read", "notifications", gettext_lazy("Notification"))
 _route("management", "notification-open", "notifications", gettext_lazy("Notification"))
+_route("management", "notification-settings", "notifications", gettext_lazy("Notification settings"))
 _route("management", "help", "help")
 
 _route("management", "planning-list", "planning", local_item="planning-cycles")

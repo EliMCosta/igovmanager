@@ -40,6 +40,13 @@ def schedule_periodic_jobs() -> int:
     created += int(was_created)
 
     _, was_created = BackgroundJob.enqueue(
+        "notification.digest",
+        unique_key=f"notification-digest:{today}",
+        priority=48,
+    )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue(
         "planning.schedule_alerts",
         unique_key=f"planning-alerts:{today}",
         priority=43,
