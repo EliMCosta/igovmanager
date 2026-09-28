@@ -71,3 +71,54 @@ def test_expired_evidence_is_not_offered_or_reused(catalog_factory, user_factory
     assert list(reusable_evidence(second)) == []
     with pytest.raises(ValidationError):
         reuse_evidence(actor=manager, assessment=second, source=evidence)
+
+
+def test_reuse_skips_superseded_and_unreviewed_evidence_and_duplicates(catalog_factory, user_factory, unit):
+    manager, evidence, second = _two_assessments(catalog_factory, user_factory, unit)
+    copy = reuse_evidence(actor=manager, assessment=second, source=evidence)
+    with pytest.raises(ValidationError):
+        reuse_evidence(actor=manager, assessment=second, source=evidence)
+    # A copy never appears as a second offer, and reusing it links back to the original.
+    type(second).objects.filter(pk=second.pk).update(state=AssessmentState.APPROVED)
+    assert list(reusable_evidence(second)) == []
+    assert EvidenceArtifact.objects.filter(reused_from=evidence).get() == copy
+
+    # Written directly: the first campaign is closed, so save() would refuse new evidence.
+    (newer,) = EvidenceArtifact.objects.bulk_create(
+        [
+            EvidenceArtifact(
+                program=evidence.program,
+                assessment=evidence.assessment,
+                kind=evidence.kind,
+                title="Policy v2",
+                url="https://intranet.example/policy-v2.pdf",
+                sha256="b" * 64,
+                uploaded_by=manager,
+                supersedes=evidence,
+            )
+        ]
+    )
+    type(second.campaign).objects.filter(pk=second.campaign_id).update(status="COMPLETED")
+    today = timezone.localdate()
+    third = start_campaign(
+        program=evidence.program,
+        name="Third",
+        starts_on=today,
+        due_date=today + timedelta(days=5),
+        actor=manager,
+    ).assessments.get()
+    assert list(reusable_evidence(third)) == [newer]
+    with pytest.raises(ValidationError):
+        reuse_evidence(actor=manager, assessment=third, source=evidence)
+
+
+def test_expired_evidence_does_not_support_a_conforming_result(catalog_factory, user_factory, unit):
+    from compliance.services.workflow import assessment_submission_issues
+
+    manager, evidence, second = _two_assessments(catalog_factory, user_factory, unit)
+    copy = reuse_evidence(actor=manager, assessment=second, source=evidence)
+    second.result = "CONFORME"
+    EvidenceArtifact.objects.filter(pk=copy.pk).update(valid_until=timezone.localdate() - timedelta(days=1))
+    with_expired = assessment_submission_issues(second)
+    EvidenceArtifact.objects.filter(pk=copy.pk).update(valid_until=None)
+    assert len(with_expired) == len(assessment_submission_issues(second)) + 1

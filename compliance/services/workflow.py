@@ -409,9 +409,15 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         issues.append(gettext("Report the overall result and current maturity."))
     if (
         assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
-        and not assessment.evidence.exists()
+        and not assessment.evidence.filter(
+            Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate())
+        ).exists()
     ):
-        issues.append(gettext("A compliant or partial result requires at least one piece of evidence."))
+        issues.append(
+            gettext(
+                "A compliant or partial result requires at least one piece of evidence that has not expired."
+            )
+        )
     if (
         assessment.result
         in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING, ConformityResult.NOT_APPLICABLE}

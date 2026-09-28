@@ -462,9 +462,20 @@ class EvidenceSerializer(serializers.ModelSerializer):
             "shared_with_descendants",
             "uploaded_by",
             "supersedes",
+            "valid_until",
+            "reused_from",
             "created_at",
         ]
-        read_only_fields = ["program", "kind", "original_name", "mime_type", "size", "sha256", "uploaded_by"]
+        read_only_fields = [
+            "program",
+            "kind",
+            "original_name",
+            "mime_type",
+            "size",
+            "sha256",
+            "uploaded_by",
+            "reused_from",
+        ]
 
 
 class FindingSerializer(serializers.ModelSerializer):

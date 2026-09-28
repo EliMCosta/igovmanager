@@ -20,6 +20,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
+    AssessmentState,
     CampaignStatus,
     ControlAssessment,
     EvidenceArtifact,
@@ -287,8 +288,10 @@ def create_evidence(
 
 
 def reusable_evidence(assessment, *, limit: int = 20):
-    """Program evidence the executor may attach again: not expired, newest per content first.
+    """Program evidence the executor may attach again: current, reviewed originals, newest first.
 
+    Only evidence of approved assessments is offered (never another executor's work in progress),
+    never a superseded version, and never a reused copy (its original is offered instead).
     Evidence of the same SCF control comes first (carry forward), then the rest of the program's
     library (e.g. a policy that supports several controls).
     """
@@ -297,7 +300,12 @@ def reusable_evidence(assessment, *, limit: int = 20):
     today = timezone.localdate()
     already = assessment.evidence.values_list("sha256", flat=True)
     return (
-        EvidenceArtifact.objects.filter(program_id=assessment.campaign.program_id, assessment__isnull=False)
+        EvidenceArtifact.objects.filter(
+            program_id=assessment.campaign.program_id,
+            assessment__state=AssessmentState.APPROVED,
+            reused_from__isnull=True,
+            successors__isnull=True,
+        )
         .exclude(assessment=assessment)
         .exclude(sha256__in=already)
         .filter(Q(valid_until__isnull=True) | Q(valid_until__gte=today))
@@ -332,11 +340,20 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
         raise ValidationError(
             gettext("The executable is not allowed to perform the evaluation in this scope.")
         )
-    source = EvidenceArtifact.objects.get(pk=source.pk)
-    if source.program_id != assessment.campaign.program_id or source.assessment_id is None:
-        raise ValidationError(gettext("Only evidence of this program's assessments can be reused."))
+    source = EvidenceArtifact.objects.select_related("assessment").get(pk=source.pk)
+    source = source.reused_from or source
+    if (
+        source.program_id != assessment.campaign.program_id
+        or source.assessment_id is None
+        or source.assessment.state != AssessmentState.APPROVED
+    ):
+        raise ValidationError(gettext("Only evidence of this program's approved assessments can be reused."))
     if source.expired:
         raise ValidationError(gettext("Expired evidence cannot be reused; attach a current version."))
+    if source.successors.exists():
+        raise ValidationError(gettext("A newer version of this evidence exists; reuse that one instead."))
+    if assessment.evidence.filter(sha256=source.sha256).exists():
+        raise ValidationError(gettext("This assessment already has this evidence."))
     erl_code = (
         source.erl_code
         if source.erl_code
