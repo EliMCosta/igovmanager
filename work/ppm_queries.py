@@ -8,10 +8,11 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import F, Q, Window
+from django.db.models import F, Q, Sum, Window
 from django.db.models.functions import RowNumber
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext
 
 from core.localization import localized_date
@@ -39,10 +40,14 @@ def record_url(obj):
     return reverse("management:ppm-detail", args=[kind_of(obj), obj.pk])
 
 
+REPORT_STALE_DAYS = 30
+
+
 def report_data(report):
     if report is None:
         return None
     return {
+        "stale": (timezone.now() - report.created_at).days > REPORT_STALE_DAYS,
         "id": str(report.pk),
         "comment": report.comment,
         "health": report.health,
@@ -266,6 +271,13 @@ class ManagementData:
                 for t in tasks
                 if t.structure_type == "PACKAGE" and t.parent_id is None and t.status != "CANCELLED"
             ]
+            # As on the project page (Project.forecast_finish): the latest due date of any
+            # task that isn't cancelled; open work already overdue can't finish before today.
+            forecast = max(
+                (t.due_date for t in tasks if t.due_date and t.status != "CANCELLED"), default=None
+            )
+            if any(t.due_date and t.due_date < today and t.status != "DONE" for t in leaves):
+                forecast = max(forecast, today)
             self.project_metrics[pk] = {
                 "deliveries_total": len(deliveries),
                 "deliveries_done": sum(t.status == "DONE" for t in deliveries),
@@ -273,8 +285,12 @@ class ManagementData:
                 "tasks_done": sum(t.status == "DONE" for t in leaves),
                 "overdue": health == "OVERDUE",
                 "automatic_health": health,
+                # Days the latest open task finishes after the planned end (negative: ahead).
+                "finish_variance_days": (forecast - project.planned_end).days if forecast else None,
+                **self.costs.get(pk, {"cost_estimated": None, "cost_actual": None}),
             }
         self.visible_task_ids.update(visible_ids)
+
         for dep in (
             touching.filter(successor_id__in=list(visible), predecessor_id__in=list(visible))
             .exclude(pk__in=self.loaded_dependency_ids)
@@ -304,6 +320,19 @@ class ManagementData:
             )
         self.loaded_project_ids.update(project_ids)
 
+    @cached_property
+    def costs(self):
+        """Estimated and actual cost per project, only where the actor sees the project in detail."""
+        rows = (
+            ProjectCost.objects.filter(project_id__in=self.detail_ids)
+            .values("project_id")
+            .annotate(estimated=Sum("estimated"), actual=Sum("actual"))
+        )
+        return {
+            row["project_id"]: {"cost_estimated": row["estimated"], "cost_actual": row["actual"]}
+            for row in rows
+        }
+
     def project_ids(self, obj):
         if kind_of(obj) == "project":
             return {obj.pk}
@@ -315,6 +344,19 @@ class ManagementData:
             name: sum(row[name] for row in rows)
             for name in ("deliveries_total", "deliveries_done", "tasks_total", "tasks_done", "overdue")
         }
+        variances = [row["finish_variance_days"] for row in rows if row["finish_variance_days"] is not None]
+        estimated = [row["cost_estimated"] for row in rows if row["cost_estimated"] is not None]
+        actual = [row["cost_actual"] for row in rows if row["cost_actual"] is not None]
+        result.update(
+            finish_variance_days=max(variances) if variances else None,
+            cost_estimated=sum(estimated) if estimated else None,
+            cost_actual=sum(actual) if actual else None,
+        )
+        result["cost_variance"] = (
+            result["cost_actual"] - result["cost_estimated"]
+            if result["cost_actual"] is not None and result["cost_estimated"] is not None
+            else None
+        )
         result.update(
             projects=len(ids),
             statuses=dict(Counter(self.objects["project"][pk].status for pk in ids)),
@@ -551,15 +593,22 @@ class ManagementData:
             }
             for row in ProjectCost.objects.filter(project_id__in=ids).select_related("project")
         ]
-        risks = [
-            {
-                "project": str(row.project),
-                "title": row.title,
-                "assessment": row.assessment,
-                "response": row.response,
-            }
-            for row in ProjectRisk.objects.filter(project_id__in=ids).select_related("project")
-        ]
+        risks = sorted(
+            (
+                {
+                    "project": str(row.project),
+                    "title": row.title,
+                    "exposure": row.exposure,
+                    "status": row.get_status_display(),
+                    "assessment": row.assessment,
+                    "response": row.response,
+                }
+                for row in ProjectRisk.objects.filter(project_id__in=ids)
+                .exclude(status="CLOSED")
+                .select_related("project")
+            ),
+            key=lambda row: -row["exposure"],
+        )
         okrs = [
             {
                 "project": str(row.cycle.project),

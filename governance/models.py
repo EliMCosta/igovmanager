@@ -751,6 +751,24 @@ class SupplierStatus(models.TextChoices):
     BLOCKED = "BLOCKED", gettext_lazy("Blocked")
 
 
+class SupplierSanction(models.TextChoices):
+    """Administrative sanctions of Lei 14.133/2021, art. 156."""
+
+    WARNING = "WARNING", gettext_lazy("Warning (art. 156, I)")
+    FINE = "FINE", gettext_lazy("Fine (art. 156, II)")
+    BARRED = "BARRED", gettext_lazy("Barred from bidding and contracting (art. 156, III)")
+    UNFIT = "UNFIT", gettext_lazy("Declaration of unfitness (art. 156, IV)")
+    OTHER = "OTHER", gettext_lazy("Other legal basis")
+
+
+class SupplierQuerySet(models.QuerySet):
+    def currently_blocked(self, on=None):
+        today = on or timezone.localdate()
+        return self.filter(status=SupplierStatus.BLOCKED).filter(
+            models.Q(blocked_until__isnull=True) | models.Q(blocked_until__gte=today)
+        )
+
+
 class Supplier(TimeStampedUUIDModel):
     legal_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Legal name"))
     trade_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Trade name"))
@@ -774,6 +792,19 @@ class Supplier(TimeStampedUUIDModel):
     service_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Contact service"))
     escalation_contact = models.TextField(blank=True, verbose_name=gettext_lazy("Scheduling contact"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    sanction = models.CharField(
+        max_length=12,
+        choices=SupplierSanction.choices,
+        blank=True,
+        verbose_name=gettext_lazy("Sanction"),
+    )
+    sanction_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason for the block"))
+    sanction_reference = models.CharField(
+        max_length=120, blank=True, verbose_name=gettext_lazy("Sanctioning process")
+    )
+    blocked_until = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Blocked until"))
+
+    objects = SupplierQuerySet.as_manager()
 
     class Meta:
         verbose_name = gettext_lazy("Supplier")
@@ -795,6 +826,27 @@ class Supplier(TimeStampedUUIDModel):
         validate_tax_identity(self.tax_id, self.tax_country)
         if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
             raise ValidationError({"category": gettext("Select a supplier category.")})
+
+    def is_blocked(self, on=None) -> bool:
+        """Blocked now: status BLOCKED and the sanction period, when set, not over."""
+        if self.status != SupplierStatus.BLOCKED:
+            return False
+        return self.blocked_until is None or self.blocked_until >= (on or timezone.localdate())
+
+    def ensure_can_contract(self) -> None:
+        if self.is_blocked():
+            from core.localization import format_date
+
+            until = (
+                gettext(" until {value0}").format(value0=format_date(self.blocked_until))
+                if self.blocked_until
+                else ""
+            )
+            raise ValidationError(
+                gettext("{value0} is blocked{value1} and cannot receive new contracts or awards.").format(
+                    value0=self.legal_name, value1=until
+                )
+            )
 
     def save(self, *args: Any, **kwargs) -> None:
         self.clean()
@@ -1776,6 +1828,12 @@ class PlanningCycle(TimeStampedUUIDModel):
         default=MonitoringCadence.QUARTERLY,
         verbose_name=gettext_lazy("Monitoring frequency"),
     )
+    monitoring_due_days = models.PositiveSmallIntegerField(
+        default=15,
+        validators=[MaxValueValidator(120)],
+        verbose_name=gettext_lazy("Days to report after each period"),
+        help_text=gettext_lazy("The monitoring report of each period is due this many days after it ends."),
+    )
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -2553,7 +2611,14 @@ class PlanningNeedCampaign(TimeStampedUUIDModel):
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).first()
             if previous and previous.state != PlanningNeedCampaignState.DRAFT:
-                frozen = ("foundation_id", "title", "instructions", "starts_on", "ends_on")
+                frozen = ["foundation_id", "title", "instructions", "starts_on", "ends_on"]
+                # extend_need_campaign may push the deadline of an open campaign (recorded with a reason).
+                if (
+                    self.__dict__.pop("_extension_allowed", False)
+                    and previous.state == PlanningNeedCampaignState.OPEN
+                    and self.ends_on > previous.ends_on
+                ):
+                    frozen.remove("ends_on")
                 if any(getattr(previous, field) != getattr(self, field) for field in frozen):
                     raise ValidationError(gettext("The configuration of an open campaign is unchangeable."))
         self.full_clean()
@@ -2757,7 +2822,8 @@ class PlanningNeed(TimeStampedUUIDModel):
 
     @property
     def weighted_score(self) -> Decimal:
-        scores = list(self.scores.select_related("criterion"))
+        prefetched = "scores" in getattr(self, "_prefetched_objects_cache", {})
+        scores = list(self.scores.all() if prefetched else self.scores.select_related("criterion"))
         total_weight = sum((item.criterion.weight for item in scores), Decimal("0"))
         if not total_weight:
             return Decimal("0")
@@ -3898,11 +3964,17 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                         )
                     }
                 )
-            if self.indicator.periodicity != self.plan_revision.plan.cycle.monitoring_cadence:
+            # Annual indices (iGG, iGovTI) fit a quarterly plan: the periodicity must be the plan's
+            # cadence or a multiple of it, and a measurement is required only when it falls due.
+            months = {"MONTHLY": 1, "BIMONTHLY": 2, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
+            indicator_months = months.get(self.indicator.periodicity)
+            cadence = months[self.plan_revision.plan.cycle.monitoring_cadence]
+            if not indicator_months or indicator_months % cadence:
                 raise ValidationError(
                     {
                         "indicator": gettext(
-                            "The periodicity of the indicator shall coincide with the cadence of the plan."
+                            "The periodicity of the indicator must be the plan's monitoring cadence or a "
+                            "multiple of it."
                         )
                     }
                 )
@@ -6929,6 +7001,28 @@ class PerformanceIndicator(TimeStampedUUIDModel):
         help_text=gettext_lazy("Contractual rule of deduction, where applicable."),
         verbose_name=gettext_lazy("Rule of Deduction"),
     )
+    warning_deduction_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Deduction in the attention range (%)"),
+        help_text=gettext_lazy(
+            "Share of the review's gross value deducted when a measurement falls in the attention range."
+        ),
+    )
+    missed_deduction_percent = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        verbose_name=gettext_lazy("Deduction when the target is missed (%)"),
+        help_text=gettext_lazy(
+            "Share of the review's gross value deducted when a measurement misses the target."
+        ),
+    )
     weight = models.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -7391,6 +7485,10 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
             )
+        if self._meets_target_with_new_deduction():
+            raise ValidationError(
+                {"deduction_amount": gettext("A measurement that meets the target cannot carry a deduction.")}
+            )
         if self.state == MeasurementState.APPROVED and not self.approved_by_id:
             raise ValidationError(
                 {"approved_by": gettext("An approved measurement shall record the approval holder.")}
@@ -7402,6 +7500,21 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
             or self.period_end != self.source_monitoring_period.period_end
         ):
             raise ValidationError(gettext("The measurement shall cover exactly its period of origin."))
+
+    def _meets_target_with_new_deduction(self) -> bool:
+        # Only a deduction being entered is refused; legacy drafts keep moving through the workflow.
+        if not self.deduction_amount or not self.indicator_id or not isinstance(self.actual_value, Decimal):
+            return False
+        if self.pk:
+            stored = IndicatorMeasurement.objects.filter(pk=self.pk).values_list(
+                "deduction_amount", flat=True
+            )
+            if stored.first() == self.deduction_amount:
+                return False
+        try:
+            return self.result == MeasurementResult.MET
+        except (TypeError, ArithmeticError):
+            return False
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         previous = IndicatorMeasurement.objects.filter(pk=self.pk).only("state").first() if self.pk else None
@@ -7480,6 +7593,22 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Recommendation for acceptance"),
     )
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    deduction_override_amount = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0"))],
+        verbose_name=gettext_lazy("Total deduction decided"),
+        help_text=gettext_lazy(
+            "Leave blank to use the deductions computed per measurement. Fill in to replace their total, "
+            "for example to waive or cap them; the justification is then required."
+        ),
+    )
+    deduction_override_reason = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Justification for deductions that differ from the indicator bands"),
+    )
     state = models.CharField(
         max_length=12,
         choices=MeasurementState.choices,
@@ -7565,11 +7694,61 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
             raise ValidationError(gettext("Approved contractual reviews cannot be deleted."))
         return super().delete(*args, **kwargs)
 
+    def deduction_rows(self, measurements=None) -> list[dict]:
+        """Deduction applied to each measurement of the review.
+
+        When the indicator defines a band for the measurement's result, the deduction is
+        that share of the review's gross value. A different amount typed on the
+        measurement overrides the band and must be justified on the review. Without a
+        band, the typed amount applies as before.
+        """
+        from core.localization import money_quantum
+
+        # Bands are frozen when the review is submitted, so the reviewer approves what was submitted.
+        frozen = self.evidence_snapshot.get("bands") if self.state == MeasurementState.REVIEW else None
+        quantum = money_quantum()
+        rows = []
+        for measurement in self.measurements.all() if measurements is None else measurements:
+            result = measurement.result
+            indicator = measurement.indicator
+            if frozen is not None and str(measurement.pk) in frozen:
+                stored = frozen[str(measurement.pk)]
+                percent = Decimal(stored) if stored is not None else None
+            else:
+                percent = {
+                    MeasurementResult.WARNING: indicator.warning_deduction_percent,
+                    MeasurementResult.MISSED: indicator.missed_deduction_percent,
+                }.get(result)
+            computed = (
+                (self.gross_amount * percent / 100).quantize(quantum)
+                if percent is not None and self.gross_amount is not None
+                else None
+            )
+            typed = measurement.deduction_amount or Decimal("0")
+            override = computed is not None and bool(typed) and typed != computed
+            rows.append(
+                {
+                    "measurement": measurement,
+                    "result": result,
+                    "percent": percent,
+                    "computed": computed,
+                    "typed": typed,
+                    "override": override,
+                    "applied": typed if computed is None or override else computed,
+                }
+            )
+        return rows
+
+    def total_deduction(self, rows) -> Decimal:
+        if self.deduction_override_amount is not None:
+            return self.deduction_override_amount
+        return sum((row["applied"] for row in rows), Decimal("0"))
+
     @property
     def calculated_deduction_amount(self) -> Decimal:
         if self.state == MeasurementState.APPROVED:
             return self.deduction_amount
-        return sum((item.deduction_amount for item in self.measurements.all()), Decimal("0"))
+        return self.total_deduction(self.deduction_rows())
 
     @property
     def accepted_amount(self) -> Decimal:
@@ -7651,6 +7830,18 @@ class ContractObligation(TimeStampedUUIDModel):
     evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
     penalty_terms = models.TextField(blank=True, verbose_name=gettext_lazy("Penalties"))
     notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    previous_occurrence = models.OneToOneField(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="next_occurrence",
+        verbose_name=gettext_lazy("Previous occurrence"),
+    )
+
+    # Months between occurrences, by OBLIGATION_FREQUENCY reference code.
+    RECURRENCE_MONTHS = {"MONTHLY": 1, "QUARTERLY": 3, "SEMIANNUAL": 6, "ANNUAL": 12}
 
     class Meta:
         verbose_name = gettext_lazy("Contract obligation")
@@ -7662,6 +7853,85 @@ class ContractObligation(TimeStampedUUIDModel):
             self.frequency if self.frequency_id else None,
             ReferenceValueKind.OBLIGATION_FREQUENCY,
             "frequency",
+        )
+        previous_status = (
+            type(self).objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            if self.pk
+            else None
+        )
+        # Only a status change is checked, so records closed before this rule stay editable.
+        if self.status != previous_status:
+            if self.status == ObligationStatus.COMPLIANT and not self.evidence_url:
+                raise ValidationError(
+                    {"evidence_url": gettext("Link the evidence that the obligation was fulfilled.")}
+                )
+            if self.status == ObligationStatus.WAIVED and not self.notes.strip():
+                raise ValidationError(
+                    {"notes": gettext("Explain in the notes why the obligation was waived.")}
+                )
+
+    @property
+    def recurrence_months(self) -> int | None:
+        return self.RECURRENCE_MONTHS.get(self.frequency.code) if self.frequency_id else None
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        update_fields = kwargs.get("update_fields")
+        status_saved = update_fields is None or "status" in update_fields
+        with transaction.atomic():
+            previous_status = (
+                type(self)
+                .objects.select_for_update()
+                .filter(pk=self.pk)
+                .values_list("status", flat=True)
+                .first()
+                if self.pk
+                else None
+            )
+            super().save(*args, **kwargs)
+            if not status_saved or self.status == previous_status:
+                return
+            if self.status == ObligationStatus.COMPLIANT:
+                self.schedule_next_occurrence()
+            elif previous_status == ObligationStatus.COMPLIANT:
+                # Undoing a fulfilment withdraws the occurrence it generated, if nobody acted on it yet.
+                type(self).objects.filter(
+                    previous_occurrence=self, status=ObligationStatus.PENDING, evidence_url="", notes=""
+                ).delete()
+
+    def next_due_date(self):
+        from dateutil.relativedelta import relativedelta
+
+        months = self.recurrence_months
+        if not months or not self.due_date:
+            return None
+        next_due = self.due_date + relativedelta(months=months)
+        # A duty due at month end stays at month end (31 Mar → 30 Jun → 30 Sep → 31 Dec).
+        if (self.due_date + timedelta(days=1)).month != self.due_date.month:
+            next_due += relativedelta(day=31)
+        return next_due
+
+    def schedule_next_occurrence(self):
+        """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""
+        next_due = self.next_due_date()
+        if not next_due or not self.contract.active:
+            return None
+        if self.contract.current_end_date and next_due > self.contract.current_end_date:
+            return None
+        existing = type(self).objects.filter(previous_occurrence=self).first()
+        if existing:
+            if existing.status == ObligationStatus.PENDING and existing.due_date != next_due:
+                existing.due_date = next_due
+                existing.save(update_fields=["due_date", "updated_at"])
+            return existing
+        return type(self).objects.create(
+            contract=self.contract,
+            title=self.title,
+            description=self.description,
+            owner=self.owner,
+            frequency=self.frequency,
+            due_date=next_due,
+            penalty_terms=self.penalty_terms,
+            previous_occurrence=self,
         )
 
     @property
@@ -8279,6 +8549,15 @@ class SupplierEvaluation(TimeStampedUUIDModel):
         related_name="supplier_evaluations",
         verbose_name=gettext_lazy("Unit"),
     )
+    contract = models.ForeignKey(
+        Contract,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="supplier_evaluations",
+        verbose_name=gettext_lazy("Contract"),
+        help_text=gettext_lazy("Optional: evaluate the supplier on one contract."),
+    )
     period_start = models.DateField(verbose_name=gettext_lazy("Start of period"))
     period_end = models.DateField(verbose_name=gettext_lazy("End of period"))
     evaluator = models.ForeignKey(
@@ -8386,6 +8665,8 @@ class SupplierEvaluation(TimeStampedUUIDModel):
             raise ValidationError(
                 {"period_end": gettext("The end of the period shall not precede the beginning.")}
             )
+        if self.contract_id and self.supplier_id and self.contract.supplier_id != self.supplier_id:
+            raise ValidationError({"contract": gettext("Select a contract of this supplier.")})
         validate_evaluator = bool(self.evaluator_id)
         if validate_evaluator and self.pk and self.state == EvaluationState.APPROVED:
             previous = type(self).objects.filter(pk=self.pk).only("state", "evaluator_id", "unit_id").first()

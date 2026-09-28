@@ -317,10 +317,12 @@ def test_navigation_chooses_available_submenu_and_omits_empty_branches():
     assert all(link["key"] != "compliance-campaigns" for link in local["secondary"])
 
 
-def test_export_fallback_respects_compliance_permission():
+def test_export_list_stays_available_without_contract_exports():
+    # The exports list also serves task, risk and finding exports, so turning off contract
+    # exports keeps it; each export then checks its own resource module.
     availability = ModuleAvailability(["exports-contracts"])
-    assert availability.destination("exports", compliance_access=False) == ""
-    assert availability.destination("exports", compliance_access=True) == reverse("compliance:report-list")
+    assert availability.destination("exports", compliance_access=False) == reverse("management:export-list")
+    assert availability.destination("exports", compliance_access=True) == reverse("management:export-list")
 
 
 def test_reference_links_keep_labels_but_actions_disappear():

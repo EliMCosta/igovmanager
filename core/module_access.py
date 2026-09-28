@@ -141,6 +141,12 @@ def html_requirements(namespace, name):
         ("compliance", "test-revisions"): "compliance-programs",
         ("compliance", "finding-disposition"): "compliance-findings",
         ("compliance", "assessment-rta"): "compliance-assessments",
+        # The exports area serves several resources; each export checks its own module
+        # (governance.services.export_registry.RESOURCE_MODULES).
+        ("management", "export-create"): "exports",
+        ("management", "export-list"): "exports",
+        ("management", "export-detail"): "exports",
+        ("management", "export-download"): "exports",
     }.get((namespace, name), key)
     if key in FIXED_ITEMS:
         return ()

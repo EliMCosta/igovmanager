@@ -99,6 +99,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
 )
@@ -853,6 +854,21 @@ class SupplierSerializer(ValidatedModelSerializer):
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        status = attrs.get("status", getattr(self.instance, "status", None))
+        becoming_blocked = status == SupplierStatus.BLOCKED and (
+            self.instance is None or self.instance.status != SupplierStatus.BLOCKED or "sanction" in attrs
+        )
+        if becoming_blocked:
+            sanction = attrs.get("sanction", getattr(self.instance, "sanction", ""))
+            reason = attrs.get("sanction_reason", getattr(self.instance, "sanction_reason", ""))
+            if not sanction or not (reason or "").strip():
+                raise serializers.ValidationError(
+                    {"sanction": gettext("A block needs its legal basis and reason (Lei 14.133, art. 156).")}
+                )
+        return attrs
+
 
 class ContractAssignmentSerializer(ValidatedModelSerializer):
     class Meta:
@@ -873,6 +889,14 @@ class FinancialEntrySerializer(ValidatedModelSerializer):
         model = FinancialEntry
         fields = "__all__"
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {"fiscal_year": {"required": False}}
+
+    def validate(self, attrs):
+        # Like the form: a blank fiscal year follows the entry date.
+        occurred_on = attrs.get("occurred_on") or getattr(self.instance, "occurred_on", None)
+        if not attrs.get("fiscal_year") and not getattr(self.instance, "fiscal_year", None) and occurred_on:
+            attrs["fiscal_year"] = occurred_on.year
+        return super().validate(attrs)
 
 
 class ContractObligationSerializer(ValidatedModelSerializer):
@@ -934,6 +958,14 @@ class ContractSerializer(ValidatedModelSerializer):
 
     def get_quality_issues(self, obj) -> list[str]:
         return obj.quality_issues()
+
+    def validate_supplier(self, value):
+        if value and (self.instance is None or self.instance.supplier_id != value.pk):
+            try:
+                value.ensure_can_contract()
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.messages) from exc
+        return value
 
     def validate_status(self, value):
         # Closing/reopening are actions with a reason and an audit trail (Contract.close/reopen

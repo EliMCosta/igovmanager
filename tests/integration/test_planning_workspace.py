@@ -166,9 +166,13 @@ def test_collection_closes_with_drafts_and_triage_continues(planning_case):
 def test_dispositions_resource_declarations_and_frozen_snapshot(planning_case):
     manager, approver, _, _, need, revision, action = planning_case
     set_need_disposition(revision, need, manager, state="PENDING")
+    # PL4: an action covering the need includes it; only an uncovered need needs a decision.
+    assert not any("destinação" in x for x in plan_content_issues(revision))
+    action.needs.remove(need)
     assert any(
         "destinação" in x and getattr(x, "section", None) == "actions" for x in plan_content_issues(revision)
     )
+    action.needs.add(need)
     with pytest.raises(ValidationError, match="Justifique"):
         set_need_disposition(revision, need, manager, state="DEFERRED")
     set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")

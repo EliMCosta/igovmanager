@@ -20,6 +20,7 @@ from core.models import CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import (
     has_action_capability,
+    scope_queryset,
 )
 from governance.forms import (
     SupplierActionCompletionForm,
@@ -39,6 +40,7 @@ from governance.management_views.common import (
     capabilities_required,
 )
 from governance.models import (
+    Contract,
     EvaluationState,
     SupplierEvaluation,
 )
@@ -51,6 +53,7 @@ from governance.services.oversight import (
     submit_supplier_evaluation,
 )
 from governance.services.review_support import reviewer_queryset
+from governance.services.supplier_evidence import supplier_period_evidence
 
 SUPPLIER_EVALUATION_ROLES = (CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,)
 
@@ -179,6 +182,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             SupplierEvaluation.objects.select_related(
                 "unit",
                 "supplier",
+                "contract",
                 "evaluator",
                 "reviewer",
                 "submitted_by",
@@ -224,6 +228,7 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/supplier_evaluation_detail.html",
         {
             "evaluation": evaluation,
+            "evidence": supplier_period_evidence(evaluation, request.user),
             "workflow": workflow,
             "can_complete_action": can_complete_action,
             "action_form": SupplierActionCompletionForm(
@@ -254,6 +259,9 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         if evaluation.evaluator_id != request.user.pk:
             raise PermissionDenied(gettext("Only the responsible evaluator can change the evaluation."))
     form = SupplierEvaluationForm(request.POST or None, instance=evaluation)
+    form.fields["contract"].queryset = scope_queryset(
+        Contract.objects.select_related("supplier"), request.user
+    ).order_by("-year", "number")
     _limit_form_units(
         form,
         request.user,

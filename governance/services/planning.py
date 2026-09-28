@@ -10,16 +10,17 @@ from typing import Any
 
 from babel.numbers import get_currency_precision
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F, Prefetch, Q
+from django.db.models import Count, F, Prefetch, Q
 from django.db.models.deletion import ProtectedError
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy, ngettext_lazy, override
+from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, override
 from weasyprint import HTML
 
 from core.issues import Issue
@@ -51,6 +52,7 @@ from governance.models import (
     MonitoringCadence,
     PlanningAction,
     PlanningActionStatus,
+    PlanningActionUpdate,
     PlanningArtifact,
     PlanningArtifactKind,
     PlanningArtifactState,
@@ -168,6 +170,53 @@ def _visible(queryset, *, public: bool, restricted: bool = True):
     if not restricted:
         return queryset.exclude(visibility=PlanningVisibility.RESTRICTED)
     return queryset
+
+
+def _need_disposition_payload(revision, *, public: bool, restricted: bool) -> list[dict]:
+    decided = _visible(
+        PlanningNeedDisposition.objects.filter(plan_revision=revision).exclude(
+            state=PlanningNeedDispositionState.PENDING, need__in=_covered_needs(revision)
+        ),
+        public=public,
+        restricted=restricted,
+    ).select_related("need")
+    rows = [
+        {
+            "need": item.need.code,
+            "state": item.state,
+            "reason": item.reason,
+            "visibility": item.need.visibility,
+        }
+        for item in decided
+    ]
+    # A need an action covers is included even without an explicit decision.
+    implicit = _visible(
+        PlanningNeed.objects.filter(
+            pk__in=_covered_needs(revision), state=PlanningNeedState.ACCEPTED
+        ).exclude(
+            pk__in=PlanningNeedDisposition.objects.filter(plan_revision=revision)
+            .exclude(state=PlanningNeedDispositionState.PENDING)
+            .values("need_id")
+        ),
+        public=public,
+        restricted=restricted,
+    )
+    rows += [
+        {
+            "need": need.code,
+            "state": PlanningNeedDispositionState.INCLUDED,
+            "reason": "",
+            "visibility": need.visibility,
+        }
+        for need in implicit
+    ]
+    return rows
+
+
+def _covered_needs(revision):
+    return PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values(
+        "planningneed_id"
+    )
 
 
 def _narrative(
@@ -1849,19 +1898,7 @@ def plan_payload(
                 revision.no_budget_reason, revision.narrative_visibility, public=public, restricted=restricted
             ),
         },
-        "need_dispositions": [
-            {
-                "need": item.need.code,
-                "state": item.state,
-                "reason": item.reason,
-                "visibility": item.need.visibility,
-            }
-            for item in _visible(
-                PlanningNeedDisposition.objects.filter(plan_revision=revision).select_related("need"),
-                public=public,
-                restricted=restricted,
-            )
-        ],
+        "need_dispositions": _need_disposition_payload(revision, public=public, restricted=restricted),
         "sections": [
             {"title": item.title, "body": item.body, "visibility": item.visibility} for item in sections
         ],
@@ -2347,7 +2384,99 @@ def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCam
     campaign.opened_at = timezone.now()
     campaign.save(update_fields=["state", "opened_at", "updated_at"])
     record_transition(campaign, actor, "PLANNING_NEEDS_OPEN")
+    for contributor in need_campaign_contributors(campaign):
+        notify(
+            contributor,
+            key=f"planning-campaign-open:{campaign.pk}:{campaign.opened_at.isoformat()}:{contributor.pk}",
+            actor=actor,
+            title=format_lazy(gettext_lazy("Need collection open: {value0}"), value0=campaign.title),
+            message=format_lazy(
+                gettext_lazy("Submit your unit's ICT needs by {value0}."),
+                value0=localized_date(campaign.ends_on),
+            ),
+            link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+        )
     return campaign
+
+
+def need_campaign_contributors(campaign: PlanningNeedCampaign) -> list:
+    """Active coordinators and collaborators of the cycle who may submit needs for some unit."""
+    members = (
+        get_user_model()
+        .objects.filter(
+            is_active=True,
+            planning_team_memberships__cycle=campaign.foundation.cycle,
+            planning_team_memberships__active=True,
+            planning_team_memberships__role__in=[PlanningTeamRole.COORDINATOR, PlanningTeamRole.COLLABORATOR],
+        )
+        .distinct()
+    )
+    return [user for user in members if need_contributor_units(user, campaign).exists()]
+
+
+@transaction.atomic
+def extend_need_campaign(
+    campaign: PlanningNeedCampaign, actor, *, ends_on, reason: str
+) -> PlanningNeedCampaign:
+    """Push the collection deadline of an open campaign, with a recorded justification."""
+    campaign = (
+        PlanningNeedCampaign.objects.select_for_update(of=("self",))
+        .select_related("foundation__cycle")
+        .get(pk=campaign.pk)
+    )
+    ensure_cycle_manager(actor, campaign.foundation.cycle, action="execute")
+    if campaign.state != PlanningNeedCampaignState.OPEN:
+        raise ValidationError(gettext("Only an open campaign can be extended."))
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError(gettext("Justify the extension."))
+    if ends_on is None or ends_on <= campaign.ends_on or ends_on < timezone.localdate():
+        raise ValidationError(gettext("The new end must be later than the current end and not in the past."))
+    previous = campaign.ends_on
+    campaign.ends_on = ends_on
+    campaign._extension_allowed = True
+    campaign.save(update_fields=["ends_on", "updated_at"])  # save() consumes the flag
+    record_transition(
+        campaign,
+        actor,
+        "PLANNING_NEEDS_EXTEND",
+        metadata={"previous_end": previous.isoformat(), "ends_on": ends_on.isoformat(), "reason": reason},
+    )
+    for contributor in need_campaign_contributors(campaign):
+        notify(
+            contributor,
+            key=f"planning-campaign-extended:{campaign.pk}:{ends_on}:{contributor.pk}",
+            actor=actor,
+            title=format_lazy(gettext_lazy("Need collection extended: {value0}"), value0=campaign.title),
+            message=format_lazy(
+                gettext_lazy("New deadline {value0}. {value1}"), value0=localized_date(ends_on), value1=reason
+            ),
+            link=_planning_cycle_link(campaign.foundation.cycle_id, "needs", foundation=campaign.foundation),
+        )
+    return campaign
+
+
+def coordinator_units(actor, cycle) -> set | None:
+    """Units the actor coordinates in the cycle: None for every unit, an empty set for none."""
+    rows = list(
+        cycle.team_memberships.filter(user=actor, active=True, role=PlanningTeamRole.COORDINATOR).values_list(
+            "unit_id", flat=True
+        )
+    )
+    if any(unit_id is None for unit_id in rows):
+        return None
+    return set(rows)
+
+
+def can_submit_need_for(actor, need: PlanningNeed, *, coordinated=False) -> bool:
+    """The requester, or a cycle coordinator for the need's unit submitting on their behalf.
+
+    Callers checking many needs pass ``coordinated`` from ``coordinator_units`` once.
+    """
+    if actor.pk == need.requester_id:
+        return True
+    units = coordinator_units(actor, need.campaign.foundation.cycle) if coordinated is False else coordinated
+    return units is None or need.unit_id in units
 
 
 @transaction.atomic
@@ -2377,8 +2506,8 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
         .get(pk=need.pk)
     )
     ensure_need_contributor(actor, need.campaign, need.unit)
-    if actor.pk != need.requester_id:
-        raise PermissionDenied(gettext("Only the requester can submit the need."))
+    if not can_submit_need_for(actor, need):
+        raise PermissionDenied(gettext("Only the requester or a cycle coordinator can submit the need."))
     ensure_need_campaign_collecting(need.campaign, need=need)
     if need.state not in {PlanningNeedState.DRAFT, PlanningNeedState.RETURNED}:
         raise ValidationError(gettext("The need is not editable."))
@@ -2403,7 +2532,22 @@ def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
             need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
         ),
     )
-    record_transition(need, actor, "PLANNING_NEED_SUBMIT")
+    record_transition(
+        need,
+        actor,
+        "PLANNING_NEED_SUBMIT",
+        metadata={"on_behalf_of": need.requester_id} if actor.pk != need.requester_id else None,
+    )
+    if actor.pk != need.requester_id:
+        notify(
+            need.requester,
+            key=f"planning-need-submitted-for:{need.pk}:{submission_time.isoformat()}",
+            title=format_lazy(gettext_lazy("Your need was submitted: {value0}"), value0=f"{need.code}"),
+            message=format_lazy(gettext_lazy("Submitted on your behalf by {value0}."), value0=f"{actor}"),
+            link=_planning_cycle_link(
+                need.campaign.foundation.cycle_id, "needs", foundation=need.campaign.foundation
+            ),
+        )
     return need
 
 
@@ -2539,6 +2683,59 @@ def _validate_criteria(foundation: PlanningFoundationRevision) -> list[PlanningP
     return criteria
 
 
+# GUT matrix (Gravity, Urgency, Tendency): the usual SISP prioritization when a cycle has none.
+DEFAULT_PRIORITY_CRITERIA = (
+    (
+        "G",
+        gettext_lazy("Gravity"),
+        gettext_lazy("Impact on the organization if the need is not met (0 none – 5 extremely serious)."),
+        Decimal("34"),
+    ),
+    (
+        "U",
+        gettext_lazy("Urgency"),
+        gettext_lazy("How soon it must be met (0 can wait – 5 immediate)."),
+        Decimal("33"),
+    ),
+    (
+        "T",
+        gettext_lazy("Tendency"),
+        gettext_lazy("How the problem evolves if nothing is done (0 stays – 5 worsens quickly)."),
+        Decimal("33"),
+    ),
+)
+
+
+@transaction.atomic
+def add_default_priority_criteria(foundation: PlanningFoundationRevision, actor) -> list:
+    foundation = (
+        PlanningFoundationRevision.objects.select_for_update(of=("self",))
+        .select_related("cycle")
+        .get(pk=foundation.pk)
+    )
+    ensure_cycle_manager(actor, foundation.cycle, action="create")
+    if foundation.state not in {
+        PlanningFoundationState.DIAGNOSIS_DRAFT,
+        PlanningFoundationState.INVENTORY_RETURNED,
+    }:
+        raise ValidationError(gettext("The diagnosis is not editable."))
+    if foundation.priority_criteria.exists():
+        raise ValidationError(gettext("The cycle already has prioritization criteria."))
+    created = [
+        PlanningPriorityCriterion.objects.create(
+            foundation=foundation,
+            code=code,
+            name=str(name),
+            description=str(description),
+            weight=weight,
+            sort_order=index,
+        )
+        for index, (code, name, description, weight) in enumerate(DEFAULT_PRIORITY_CRITERIA, start=1)
+    ]
+    record_transition(foundation, actor, "PLANNING_DEFAULT_CRITERIA")
+    return created
+
+
 @transaction.atomic
 def score_need(need: PlanningNeed, actor, scores: dict[str, tuple[int, str]]) -> PlanningNeed:
     need = (
@@ -2637,11 +2834,17 @@ def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> Planning
     accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
     if not accepted.exists():
         raise ValidationError(gettext("The inventory needs to have at least one accepted need."))
-    for need in accepted:
-        if need.scores.count() != len(criteria):
-            raise ValidationError(
-                gettext("Need {value0} does not have all the scores.").format(value0=f"{need.code}")
+    unscored = sorted(
+        need.code
+        for need in accepted.annotate(score_count=Count("scores"))
+        if need.score_count != len(criteria)
+    )
+    if unscored:
+        raise ValidationError(
+            gettext("These needs don't have all their scores yet: {value0}.").format(
+                value0=", ".join(unscored)
             )
+        )
     ordered = sorted(accepted, key=lambda item: (-item.weighted_score, item.code))
     manually_ranked = [
         need
@@ -3095,7 +3298,11 @@ def plan_content_issues(
         }
         for need in PlanningNeed.objects.filter(pk__in=accepted_need_ids):
             decision = dispositions.get(need.pk)
-            if decision is None or decision.state == PlanningNeedDispositionState.PENDING:
+            pending = decision is None or decision.state == PlanningNeedDispositionState.PENDING
+            if pending and need.pk in covered_need_ids:
+                # Covering a need with an action includes it; only uncovered needs need a decision.
+                continue
+            if pending:
                 errors.append(
                     Issue(
                         gettext("Define the destination of the need {value0}: include or postpone.").format(
@@ -3993,11 +4200,65 @@ def create_monitoring_periods(revision: ICTPlanRevision) -> list[PlanningMonitor
             plan_revision=revision,
             period_start=cursor,
             period_end=period_end,
-            defaults={"due_date": period_end + timedelta(days=15)},
+            defaults={"due_date": period_end + timedelta(days=revision.plan.cycle.monitoring_due_days)},
         )
         periods.append(period)
         cursor = next_start
     return periods
+
+
+def commitment_due_in_period(commitment, period) -> bool:
+    """Whether the plan expects a measurement of the commitment's indicator in this period.
+
+    An indicator measured every N monitoring periods (e.g. annual in a quarterly plan) falls due in
+    every Nth period counted from the plan's start, and always in the plan's last period.
+    """
+    revision = period.plan_revision
+    every = _periods_per_measurement(commitment, revision)
+    if every is None:
+        return False
+    if every == 1 or period.period_end >= revision.end_date:
+        return True
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    elapsed = (period.period_start.year - revision.start_date.year) * 12 + (
+        period.period_start.month - revision.start_date.month
+    )
+    return (elapsed // cadence + 1) % every == 0
+
+
+def _commitment_periodicity(commitment) -> str:
+    snapshot = (commitment.definition_snapshot or {}).get("periodicity")
+    # The definition snapshot stores {"code", "label"}; older snapshots may hold the bare code.
+    code = snapshot.get("code") if isinstance(snapshot, dict) else snapshot
+    return code or commitment.indicator.periodicity
+
+
+def _periods_per_measurement(commitment, revision) -> int | None:
+    """How many monitoring periods one measurement covers; None for on-demand indicators."""
+    periodicity = _commitment_periodicity(commitment)
+    if periodicity not in MonitoringCadence.values:
+        return None
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    return max(cadence_months(periodicity) // cadence, 1)
+
+
+def measurement_window(commitment, period):
+    """Dates a measurement recorded in this period covers: the indicator's own span ending here."""
+    revision = period.plan_revision
+    every = _periods_per_measurement(commitment, revision) or 1
+    if every == 1:
+        return period.period_start, period.period_end
+    cadence = cadence_months(revision.plan.cycle.monitoring_cadence)
+    start = _add_months(period.period_start, -(every - 1) * cadence)
+    return max(start, revision.start_date), period.period_end
+
+
+def due_indicator_commitments(period):
+    return [
+        commitment
+        for commitment in applicable_indicator_commitments(period.plan_revision).select_related("indicator")
+        if commitment_due_in_period(commitment, period)
+    ]
 
 
 def applicable_indicator_commitments(revision: ICTPlanRevision):
@@ -4097,7 +4358,7 @@ def set_planning_indicator_measurement(
             raise ValidationError(gettext("Only approved measurements can be reused."))
         if measurement.indicator_id != commitment.indicator_id:
             raise ValidationError(gettext("The approved measurement belongs to another indicator."))
-        if measurement.period_start != period.period_start or measurement.period_end != period.period_end:
+        if (measurement.period_start, measurement.period_end) != measurement_window(commitment, period):
             raise ValidationError(
                 gettext("The approved measurement does not correspond to the period monitored.")
             )
@@ -4112,10 +4373,11 @@ def set_planning_indicator_measurement(
             .select_related("measurement")
             .first()
         )
+        window_start, window_end = measurement_window(commitment, period)
         conflict = IndicatorMeasurement.objects.filter(
             indicator=commitment.indicator,
-            period_start=period.period_start,
-            period_end=period.period_end,
+            period_start=window_start,
+            period_end=window_end,
         ).first()
         if conflict:
             if (
@@ -4141,8 +4403,8 @@ def set_planning_indicator_measurement(
         else:
             measurement = IndicatorMeasurement(
                 indicator=commitment.indicator,
-                period_start=period.period_start,
-                period_end=period.period_end,
+                period_start=window_start,
+                period_end=window_end,
                 actual_value=actual_value,
                 deduction_amount=deduction_amount or Decimal("0"),
                 source_reference=source_reference,
@@ -4184,6 +4446,99 @@ def refresh_objective_progress(period: PlanningMonitoringPeriod) -> None:
             ) from exc
 
 
+def _visible_codes(period, actor, kind, missing, code_field) -> str:
+    """Codes of the missing items the actor can see; restricted ones are only counted."""
+    from governance.services.planning_workspace import monitoring_targets
+
+    visible = missing.filter(pk__in=monitoring_targets(period, kind, actor).values("pk"))
+    codes = list(visible.order_by(code_field).values_list(code_field, flat=True))
+    hidden = missing.count() - len(codes)
+    if hidden:
+        codes.append(
+            ngettext("%(count)s restricted item", "%(count)s restricted items", hidden) % {"count": hidden}
+        )
+    return ", ".join(codes)
+
+
+def latest_approved_action_updates(period: PlanningMonitoringPeriod) -> dict:
+    """Each action's most recent update in an approved period that ended before this one."""
+    latest = {}
+    for update in PlanningActionUpdate.objects.filter(
+        period__plan_revision=period.plan_revision,
+        period__state=PlanningMonitoringState.APPROVED,
+        period__period_end__lt=period.period_end,
+    ).order_by("period__period_end"):
+        latest[update.action_id] = update
+    return latest
+
+
+def exempt_monitoring_actions(period: PlanningMonitoringPeriod, latest=None) -> dict:
+    """Actions that need no update this period, with the reason shown to the team.
+
+    An action whose latest approved update closed it (completed or cancelled), or that is
+    planned to start after this period ends, has nothing new to report.
+    """
+    exempt = {
+        action_id: gettext("Not started in this period")
+        for action_id in PlanningAction.objects.filter(
+            plan_revision=period.plan_revision, planned_start__gt=period.period_end
+        ).values_list("pk", flat=True)
+    }
+    latest = latest_approved_action_updates(period) if latest is None else latest
+    for action_id, update in latest.items():
+        if update.status in {PlanningActionStatus.COMPLETED, PlanningActionStatus.CANCELLED}:
+            exempt[action_id] = gettext("Closed as {value0} in an approved period").format(
+                value0=PlanningActionStatus(update.status).label
+            )
+    return exempt
+
+
+def missing_monitoring_actions(period: PlanningMonitoringPeriod, latest=None):
+    return PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
+        pk__in=[
+            *period.action_updates.values_list("action_id", flat=True),
+            *exempt_monitoring_actions(period, latest),
+        ]
+    )
+
+
+def carry_over_action_updates(period: PlanningMonitoringPeriod, actor):
+    """Repeat the latest approved update of each missing action the actor may see and update.
+
+    Each action is saved on its own through core.bulk, so one refusal doesn't stop the rest.
+    """
+    from core.bulk import run_bulk
+    from governance.services.planning_workspace import monitoring_targets
+
+    if period.state not in {PlanningMonitoringState.OPEN, PlanningMonitoringState.RETURNED}:
+        raise ValidationError(gettext("The period does not accept updates."))
+    latest = latest_approved_action_updates(period)
+    if not latest:
+        raise ValidationError(gettext("There is no approved period to carry updates over from."))
+    editable = monitoring_targets(period, "action", actor, editable_only=True, action="create")
+    candidates = [
+        action
+        for action in missing_monitoring_actions(period, latest)
+        .filter(pk__in=editable.values("pk"))
+        .order_by("code")
+        if action.pk in latest
+    ]
+
+    def carry(action):
+        source = latest[action.pk]
+        PlanningActionUpdate(
+            period=period,
+            action=action,
+            status=source.status,
+            progress_percent=source.progress_percent,
+            narrative=gettext("No change since the last approved period."),
+            evidence_url=source.evidence_url,
+            updated_by=actor,
+        ).save()
+
+    return run_bulk(candidates, carry)
+
+
 @transaction.atomic
 def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) -> PlanningMonitoringPeriod:
     period = (
@@ -4203,19 +4558,25 @@ def submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder) 
         plan_revision=period.plan_revision
     ).exclude(pk__in=period.objective_updates.values("objective_version_id"))
     if missing_objectives.exists():
-        raise ValidationError(gettext("Record the situation of all objectives before closing the period."))
-    missing_actions = PlanningAction.objects.filter(plan_revision=period.plan_revision).exclude(
-        pk__in=period.action_updates.values("action_id")
-    )
-    if missing_actions.exists():
-        raise ValidationError(gettext("Record the situation of all actions before closing the period."))
-    commitments = applicable_indicator_commitments(period.plan_revision)
-    missing_commitments = commitments.exclude(pk__in=period.indicator_measurements.values("commitment_id"))
-    if missing_commitments.exists():
-        codes = ", ".join(
-            commitment.definition_snapshot["code"]
-            for commitment in missing_commitments.order_by("sort_order", "created_at", "pk")
+        raise ValidationError(
+            gettext("Record the situation of all objectives before closing the period: {value0}.").format(
+                value0=_visible_codes(period, actor, "objective", missing_objectives, "objective__code")
+            )
         )
+    missing_actions = missing_monitoring_actions(period)
+    if missing_actions.exists():
+        raise ValidationError(
+            gettext("Record the situation of all actions before closing the period: {value0}.").format(
+                value0=_visible_codes(period, actor, "action", missing_actions, "code")
+            )
+        )
+    measured = set(period.indicator_measurements.values_list("commitment_id", flat=True))
+    missing_commitments = sorted(
+        (commitment for commitment in due_indicator_commitments(period) if commitment.pk not in measured),
+        key=lambda commitment: (commitment.sort_order, commitment.created_at, str(commitment.pk)),
+    )
+    if missing_commitments:
+        codes = ", ".join(commitment.definition_snapshot["code"] for commitment in missing_commitments)
         raise ValidationError(
             gettext("Record measurement of all indicators before closing the period: {value0}.").format(
                 value0=f"{codes}"
@@ -5138,6 +5499,26 @@ def schedule_planning_alerts() -> dict[str, int]:
             severity=NotificationSeverity.WARNING,
         )
         counts["campaigns"] += 1
+        if days <= 3:
+            # Contributors hear it too, close to the deadline, once per deadline.
+            for contributor in need_campaign_contributors(campaign):
+                notify(
+                    contributor,
+                    key=f"planning-campaign-closing:{campaign.pk}:{campaign.ends_on}:{contributor.pk}",
+                    title=format_lazy(
+                        ngettext_lazy(
+                            "Need collection closes in {days} day",
+                            "Need collection closes in {days} days",
+                            days,
+                        ),
+                        days=days,
+                    ),
+                    message=campaign.title,
+                    link=_planning_cycle_link(
+                        campaign.foundation.cycle_id, "needs", foundation=campaign.foundation
+                    ),
+                    severity=NotificationSeverity.WARNING,
+                )
     actions = PlanningAction.objects.filter(
         plan_revision__state=ICTPlanRevisionState.APPROVED,
         planned_end__lt=today,
@@ -5334,6 +5715,57 @@ def register_legacy_plan(
     plan.save(update_fields=["current_revision", "updated_at"])
     record_transition(revision, actor, "PLANNING_LEGACY_REGISTER")
     return revision
+
+
+def need_disposition_rows(revision, needs) -> list[dict]:
+    """Accepted needs in priority order with their decision and whether an action covers them."""
+    dispositions = {d.need_id: d for d in PlanningNeedDisposition.objects.filter(plan_revision=revision)}
+    covered = set(
+        PlanningAction.needs.through.objects.filter(planningaction__plan_revision=revision).values_list(
+            "planningneed_id", flat=True
+        )
+    )
+    scored = [(need, need.weighted_score) for need in needs if need.state == PlanningNeedState.ACCEPTED]
+    scored.sort(
+        key=lambda pair: (
+            pair[0].manual_rank if pair[0].manual_rank is not None else 10**9,
+            -pair[1],
+            pair[0].code,
+        )
+    )
+    return [
+        {
+            "need": need,
+            "decision": dispositions.get(need.pk),
+            "rank": need.manual_rank,
+            "score": score,
+            "covered": need.pk in covered,
+        }
+        for need, score in scored
+    ]
+
+
+def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
+    """Postpone every undecided, uncovered accepted need ranked below ``rank`` (SISP cut-off line)."""
+    from core.bulk import run_bulk
+
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Justify the delay of necessity."))
+    targets = [
+        row["need"]
+        for row in need_disposition_rows(revision, needs)
+        if row["rank"] is not None
+        and row["rank"] > rank
+        and not row["covered"]
+        and (row["decision"] is None or row["decision"].state == PlanningNeedDispositionState.PENDING)
+    ]
+    return run_bulk(
+        targets,
+        lambda need: set_need_disposition(
+            revision, need, actor, state=PlanningNeedDispositionState.DEFERRED, reason=reason
+        ),
+    )
 
 
 @transaction.atomic

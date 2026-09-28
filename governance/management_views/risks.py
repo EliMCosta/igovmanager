@@ -62,6 +62,7 @@ from governance.models import (
     RiskStatus,
     Service,
 )
+from governance.services.export_registry import can_export
 from governance.services.risks import (
     approve_risk_policy,
     ensure_risk_treatment_owner,
@@ -226,6 +227,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
         request,
         "management/risk_list.html",
         {
+            "can_export": can_export(request.user, "RISKS"),
             "page": page,
             "query": query,
             "focus": focus,

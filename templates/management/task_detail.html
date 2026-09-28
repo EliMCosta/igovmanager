@@ -16,7 +16,7 @@
       {% if task.project %}{% module_link "management:project-detail" %}<a class="ui-chip" href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#link"></use></svg>{{ task.project.code }}</a>{% endmodule_link %}{% endif %}
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link task %}
     {% if can_edit_task %}{% module_link "management:task-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-edit' task.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     {% if task.source_url %}{% module_link task.source_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ task.source_url }}{% endscope_link %}">{% translate "Open at source" %}</a>{% endmodule_link %}{% endif %}
   </div>
@@ -60,6 +60,12 @@
   </aside>
   <div class="detail-layout-main">
     <section class="panel"><div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 preline detail-prose">{{ task.description|default:_("No description.") }}</p>{% if task.status_note %}<div class="ui-alert ui-alert-warning mt-4 mb-0"><strong>{% translate "Current remark:" %}</strong> {{ task.status_note }}</div>{% endif %}</section>
+
+    {% if task.estimated_hours != None or logged_hours or can_log_time %}<section class="panel" aria-labelledby="task-effort-title">
+      <div class="panel-heading"><h2 id="task-effort-title">{% translate "Effort" %}</h2><span class="ui-badge ui-tone-secondary">{% blocktranslate with logged=logged_hours|default:0 %}{{ logged }} h logged{% endblocktranslate %}{% if task.estimated_hours != None %} · {% blocktranslate with estimate=task.estimated_hours %}{{ estimate }} h estimated{% endblocktranslate %}{% endif %}</span></div>
+      {% if time_entries %}<ul class="ui-list ui-list-flush mb-4">{% for entry in time_entries %}<li class="ui-list-item text-sm">{{ entry.spent_on|date:"SHORT_DATE_FORMAT" }} · {{ entry.user.get_full_name|default:entry.user.username }} · <strong>{{ entry.hours }} h</strong>{% if entry.note %} — {{ entry.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if can_log_time %}{% module_link "management:task-log-time" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-log-time' task.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-2">{% csrf_token %}<div class="col-span-12 md:col-span-3">{{ time_entry_form.spent_on.label_tag }}{{ time_entry_form.spent_on }}</div><div class="col-span-12 md:col-span-2">{{ time_entry_form.hours.label_tag }}{{ time_entry_form.hours }}</div><div class="col-span-12 md:col-span-5">{{ time_entry_form.note.label_tag }}{{ time_entry_form.note }}</div><div class="col-span-12 md:col-span-2 self-end"><button class="ui-button ui-button-secondary w-full" type="submit">{% translate "Log time" %}</button></div></form>{% endmodule_link %}{% endif %}
+    </section>{% endif %}
 
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Checklist" %}</h2><span class="ui-badge ui-tone-secondary">{% blocktranslate with value0=checklist_done value1=checklist_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</span></div>

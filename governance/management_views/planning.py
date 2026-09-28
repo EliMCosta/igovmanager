@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django import forms
 from django.contrib import messages
@@ -1340,8 +1340,22 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
             open_need_campaign(foundation.need_campaign, request.user)
         elif action == "close-campaign":
             close_need_campaign(foundation.need_campaign, request.user)
+        elif action == "extend-campaign":
+            from governance.services.planning import extend_need_campaign
+
+            try:
+                ends_on = date.fromisoformat(request.POST.get("ends_on", ""))
+            except ValueError:
+                raise ValidationError(gettext("Enter the new end date.")) from None
+            extend_need_campaign(
+                foundation.need_campaign, request.user, ends_on=ends_on, reason=request.POST.get("reason", "")
+            )
         elif action == "consolidate-campaign":
             consolidate_need_campaign(foundation.need_campaign, request.user)
+        elif action == "default-criteria":
+            from governance.services.planning import add_default_priority_criteria
+
+            add_default_priority_criteria(foundation, request.user)
         else:
             raise Http404
         messages.success(request, gettext("Planning stage updated."))
@@ -1355,7 +1369,9 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
         "submit-inventory": "needs",
         "open-campaign": "needs",
         "close-campaign": "needs",
+        "extend-campaign": "needs",
         "consolidate-campaign": "needs",
+        "default-criteria": "needs",
     }[action]
     return redirect(
         _planning_cycle_tab_url(request, foundation.cycle_id, destination_tab, foundation=foundation)
@@ -1402,7 +1418,6 @@ def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpRespo
             "title": gettext_lazy("Register deliberation"),
             "cancel_url": parent_url,
             "navigation_cycle": foundation.cycle,
-            "multipart": True,
         },
     )
 
@@ -1585,7 +1600,6 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             ),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
-            "multipart": True,
             "description": gettext(
                 "Approving this strategy revision reassesses these tactical plans: {plans}"
             ).format(
@@ -1744,7 +1758,6 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
             "cancel_url": _planning_cycle_tab_url(request, plan.cycle_id, "versions", plan=plan),
             "navigation_cycle": plan.cycle,
             "navigation_plan": plan,
-            "multipart": True,
         },
     )
 
@@ -1780,7 +1793,6 @@ def planning_artifact_upload(request: HttpRequest, revision_pk) -> HttpResponse:
             ),
             "navigation_cycle": revision.plan.cycle,
             "navigation_plan": revision.plan,
-            "multipart": True,
         },
     )
 
@@ -2074,7 +2086,7 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
     form.instance.period = period
     if kind == "action" and item is None and request.method == "GET" and request.GET.get("target"):
-        from governance.services.planning_value import execution_evidence
+        from governance.services.planning_value import execution_evidence, linked_project_progress
 
         target = (
             monitoring_targets(period, kind, request.user, editable_only=True, action=permission_action)
@@ -2083,6 +2095,13 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         )
         if target:
             evidence = execution_evidence(request.user, target)
+            computed = linked_project_progress(evidence)
+            if computed is not None:
+                form.initial["progress_percent"] = computed
+                form.fields["progress_percent"].help_text = gettext(
+                    "Calculated from the linked projects you can see, weighted by planned duration: "
+                    "%(value)s%%. Confirm or explain the difference."
+                ) % {"value": computed}
             if evidence:
                 form.initial["narrative"] = (
                     gettext("Delivery evidence for review:")
@@ -2153,6 +2172,32 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     )
 
 
+@login_required
+@require_POST
+def planning_monitoring_carry_over(request: HttpRequest, pk) -> HttpResponse:
+    from core.bulk import report_bulk
+    from governance.services.planning import carry_over_action_updates
+    from governance.services.planning_workspace import monitoring_targets
+
+    period = get_object_or_404(
+        PlanningMonitoringPeriod.objects.select_related("plan_revision__plan__cycle"), pk=pk
+    )
+    if not monitoring_targets(period, "action", request.user, editable_only=True, action="create").exists():
+        raise PermissionDenied
+    if period.state not in {"OPEN", "RETURNED"}:
+        messages.error(request, gettext("The period does not accept updates."))
+        return redirect(_monitoring_return_url(request, period))
+    try:
+        outcome = carry_over_action_updates(period, request.user)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        if not outcome.succeeded and not outcome.failed:
+            messages.info(request, gettext("No pending action has an approved update to carry over."))
+        report_bulk(request, outcome, label=lambda action: action.code)
+    return redirect(_monitoring_return_url(request, period))
+
+
 @capabilities_required(CapabilityCode.PLANNING_MONITOR, action="publish")
 @require_POST
 def planning_monitoring_submit(request: HttpRequest, pk) -> HttpResponse:
@@ -2216,9 +2261,42 @@ def planning_monitoring_decide(request: HttpRequest, pk) -> HttpResponse:
             "navigation_cycle": period.plan_revision.plan.cycle,
             "navigation_period": period,
             "navigation_period_label": f"{period.period_start:%m/%Y}–{period.period_end:%m/%Y}",
-            "multipart": True,
         },
     )
+
+
+@capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
+@require_POST
+def planning_need_defer_below(request, revision_pk):
+    from core.bulk import report_bulk
+    from governance.services.planning import defer_needs_below_rank
+    from governance.services.planning_workspace import visible
+
+    revision = get_object_or_404(
+        ICTPlanRevision.objects.select_related("plan__cycle", "foundation"), pk=revision_pk
+    )
+    campaign = getattr(revision.foundation, "need_campaign", None)
+    try:
+        rank = int(request.POST.get("rank", ""))
+    except ValueError:
+        messages.error(request, gettext("Enter the rank of the cut-off line."))
+    else:
+        needs = (
+            visible(campaign.needs.prefetch_related("scores__criterion"), request.user, revision.plan.cycle)
+            if campaign
+            else []
+        )
+        try:
+            outcome = defer_needs_below_rank(
+                revision, request.user, rank=rank, reason=request.POST.get("reason", ""), needs=needs
+            )
+        except ValidationError as exc:
+            messages.error(request, _error_message(exc))
+        else:
+            if not outcome.succeeded and not outcome.failed:
+                messages.info(request, gettext("No undecided need is ranked below this position."))
+            report_bulk(request, outcome, label=lambda need: need.code)
+    return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "actions", revision=revision))
 
 
 @capabilities_required(CapabilityCode.PLANNING_MANAGE, action="update")
@@ -2240,3 +2318,194 @@ def planning_need_disposition(request, revision_pk, need_pk):
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect(_planning_cycle_tab_url(request, revision.plan.cycle_id, "actions", revision=revision))
+
+
+@login_required
+def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) -> HttpResponse:
+    """XLSX of a plan revision's prioritized needs inventory or action plan."""
+    from core.models import AuditEvent
+    from governance.services import planning_spreadsheets as sheets
+
+    builders = {"inventory": sheets.inventory_workbook, "actions": sheets.action_plan_workbook}
+    if kind not in builders:
+        raise Http404
+    revision = get_object_or_404(
+        ICTPlanRevision.objects.select_related("plan__cycle", "foundation"),
+        pk=revision_pk,
+        plan__cycle__in=scoped_planning_cycles(request.user),
+    )
+    if not sheets.can_export_planning(request.user, revision.plan.cycle):
+        raise PermissionDenied(gettext("You are not allowed to export planning spreadsheets."))
+    content = builders[kind](revision, request.user)
+    AuditEvent.append(
+        action="EXPORT",
+        object_type="governance.ictplanrevision",
+        object_id=str(revision.pk),
+        actor=request.user,
+        metadata={"spreadsheet": kind},
+    )
+    response = HttpResponse(
+        content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    from django.utils.http import content_disposition_header
+
+    filename = f"govtic-{revision.plan.code}-r{revision.revision}-{kind}.xlsx"
+    response["Content-Disposition"] = content_disposition_header(True, filename)
+    return response
+
+
+class PlanningNeedImportForm(forms.Form):
+    file = forms.FileField(
+        label=gettext_lazy("CSV file"),
+        help_text=gettext_lazy(
+            "UTF-8, separated by ; or ,. Columns: code, unit (unit code), category, title, description, "
+            "justification, expected_outcome. Needs are created as your drafts; any invalid line rejects "
+            "the whole file."
+        ),
+    )
+
+    def clean_file(self):
+        from governance.services.planning_spreadsheets import MAX_IMPORT_BYTES
+
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_IMPORT_BYTES:
+            raise ValidationError(gettext("The file is too large. Split it into smaller files."))
+        return upload
+
+
+@login_required
+def planning_need_import(request: HttpRequest, campaign_pk) -> HttpResponse:
+    from governance.services.planning_spreadsheets import import_draft_needs
+
+    campaign = get_object_or_404(
+        PlanningNeedCampaign.objects.select_related("foundation__cycle"),
+        pk=campaign_pk,
+        foundation__cycle__in=scoped_planning_cycles(request.user),
+    )
+    if not need_contributor_units(request.user, campaign).exists():
+        raise PermissionDenied(gettext("You can't contribute to this campaign."))
+    cancel_url = _planning_cycle_tab_url(
+        request, campaign.foundation.cycle_id, "needs", foundation=campaign.foundation
+    )
+    form = PlanningNeedImportForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            created = import_draft_needs(campaign, request.user, form.cleaned_data["file"].read())
+        except (ValidationError, PermissionDenied) as exc:
+            for message in exc.messages if isinstance(exc, ValidationError) else [str(exc)]:
+                form.add_error(None, message)
+        else:
+            messages.success(
+                request, gettext("{value0} needs imported as drafts.").format(value0=len(created))
+            )
+            return redirect(cancel_url)
+    return render(
+        request,
+        "management/form.html",
+        {
+            "form": form,
+            "title": gettext_lazy("Import needs"),
+            "cancel_url": cancel_url,
+            "navigation_cycle": campaign.foundation.cycle,
+        },
+    )
+
+
+@login_required
+def planning_need_scores(request: HttpRequest, campaign_pk) -> HttpResponse:
+    """Score every accepted need against every criterion on one grid."""
+    from core.bulk import report_bulk, run_bulk
+    from governance.services.planning import score_need
+    from governance.services.planning_workspace import visible
+
+    campaign = get_object_or_404(
+        PlanningNeedCampaign.objects.select_related("foundation__cycle"),
+        pk=campaign_pk,
+        foundation__cycle__in=scoped_planning_cycles(request.user),
+    )
+    cycle = campaign.foundation.cycle
+    ensure_cycle_manager(request.user, cycle, action="execute")
+    # Every criterion is a column: a need can only be scored on all of them (names aren't sensitive).
+    criteria = list(campaign.foundation.priority_criteria.order_by("sort_order", "code"))
+    accepted = campaign.needs.filter(state=PlanningNeedState.ACCEPTED)
+
+    def load_needs():
+        return list(
+            visible(accepted.select_related("unit").prefetch_related("scores"), request.user, cycle).order_by(
+                "code"
+            )
+        )
+
+    needs = load_needs()
+    posted = request.POST if request.method == "POST" else None
+    if posted is not None:
+
+        def values_for(need):
+            return {
+                criterion.code: (
+                    int(posted.get(f"score_{need.pk}_{criterion.code}", "") or -1),
+                    posted.get(f"rationale_{need.pk}_{criterion.code}", ""),
+                )
+                for criterion in criteria
+            }
+
+        def changed(need):
+            # Only rows the user touched are saved, so untouched rows keep their author and history.
+            saved = {score.criterion_id: score for score in need.scores.all()}
+            for criterion in criteria:
+                value = posted.get(f"score_{need.pk}_{criterion.code}", "").strip()
+                rationale = posted.get(f"rationale_{need.pk}_{criterion.code}", "")
+                score = saved.get(criterion.pk)
+                if (value, rationale) != ((str(score.value), score.rationale) if score else ("", "")):
+                    return True
+            return False
+
+        filled = [need for need in needs if changed(need)]
+
+        def score(need):
+            try:
+                values = values_for(need)
+            except ValueError:
+                raise ValidationError(gettext("Scores must be whole numbers from 0 to 5.")) from None
+            return score_need(need, request.user, values)
+
+        outcome = run_bulk(filled, score)
+        report_bulk(request, outcome, label=lambda need: need.code)
+        if not outcome.failed:
+            query = request.GET.urlencode()
+            target = reverse("management:planning-need-scores", args=[campaign.pk])
+            return redirect(f"{target}?{query}" if query else target)
+        # Failed rows stay on screen with what was typed; saved rows show as saved.
+        needs = load_needs()
+    rows = []
+    for need in needs:
+        saved = {score.criterion_id: score for score in need.scores.all()}
+        cells = []
+        for criterion in criteria:
+            score = saved.get(criterion.pk)
+            value = posted.get(f"score_{need.pk}_{criterion.code}") if posted is not None else None
+            rationale = posted.get(f"rationale_{need.pk}_{criterion.code}") if posted is not None else None
+            cells.append(
+                {
+                    "criterion": criterion,
+                    "value": value if value is not None else (score.value if score else ""),
+                    "rationale": rationale if rationale is not None else (score.rationale if score else ""),
+                }
+            )
+        rows.append({"need": need, "cells": cells, "complete": len(saved) == len(criteria)})
+    return render(
+        request,
+        "management/planning_need_scores.html",
+        {
+            "campaign": campaign,
+            "criteria": criteria,
+            "rows": rows,
+            "unscored": sum(1 for row in rows if not row["complete"]),
+            "hidden_needs": accepted.count() - len(needs),
+            "editable": campaign.state
+            in {PlanningNeedCampaignState.CLOSED, PlanningNeedCampaignState.CONSOLIDATED}
+            and campaign.foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"},
+            "back_url": _planning_cycle_tab_url(request, cycle.pk, "needs", foundation=campaign.foundation),
+            "navigation_cycle": cycle,
+        },
+    )

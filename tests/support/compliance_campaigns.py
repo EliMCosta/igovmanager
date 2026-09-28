@@ -1,0 +1,28 @@
+"""A running one-control campaign for compliance workflow tests."""
+
+from datetime import timedelta
+
+from django.utils import timezone
+
+from compliance.models import ComplianceProgram
+from compliance.services.programs import activate_baseline
+from compliance.services.workflow import start_campaign
+from core.models import Role
+from tests.support.compliance import configured_baseline
+from tests.support.planning_helpers import plan_execution
+from tests.support.procedure_helpers import prepare_procedures
+
+
+def running_campaign(catalog_factory, user_factory, unit):
+    release, control, _ = catalog_factory()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    program = ComplianceProgram.objects.create(code="CAMP", name="Campaigns", unit=unit)
+    baseline, item = configured_baseline(program, release, control, manager)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, manager)
+    prepare_procedures(program)
+    today = timezone.localdate()
+    campaign = start_campaign(
+        program=program, name="C1", starts_on=today, due_date=today + timedelta(days=5), actor=manager
+    )
+    return manager, campaign, campaign.assessments.get()

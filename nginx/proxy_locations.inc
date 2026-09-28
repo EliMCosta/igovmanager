@@ -22,7 +22,7 @@ location ~ ^/indicators(?:/|$) {
     return 404;
 }
 
-location ~ ^/(services|processes|suppliers|contracts|guiding-documents|planning|governance)(/.*)?$|^/published-contracts\.csv$ {
+location ~ ^/(services|processes|suppliers|contracts|guiding-documents|planning|governance|open-data|accessibility)(/.*)?$|^/published-contracts\.csv$ {
     limit_req zone=public_limit burst=30 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;

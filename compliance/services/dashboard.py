@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
+    CLOSED_ASSESSMENT_STATES,
     AssessmentState,
     CampaignStatus,
     ConformityResult,
@@ -32,12 +33,68 @@ from compliance.permissions import (
 from core.models import RoleAssignment
 
 
+def latest_approved_assessments(controls, queryset=None) -> dict:
+    """Map each effective control to (latest approved assessment, inherited, earlier revision).
+
+    Activating a baseline revision creates new ProgramControl rows, but a result approved
+    under an earlier revision of the same program and SCF control still stands until the
+    control is retested. The newest approval under the control's own revision or an
+    earlier one wins, so this agrees with the "latest approved" list and never reaches a
+    newer parent revision a unit has not adopted. Central controls read the parent
+    program the same way. The third item is the revision number the result was approved
+    under when it is not the one the control reads, so pages can say "assessed under rN".
+    """
+    controls = list(controls)
+    if not controls:
+        return {}
+    queryset = queryset if queryset is not None else ControlAssessment.objects.all()
+
+    def source_revision(item):
+        central = item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id
+        return item.baseline.parent_revision if central else item.baseline
+
+    targets = {item.pk: source_revision(item) for item in controls}
+    candidates = (
+        queryset.filter(
+            state=AssessmentState.APPROVED,
+            program_control__baseline__program_id__in={revision.program_id for revision in targets.values()},
+            program_control__control_id__in={item.control_id for item in controls},
+        )
+        .select_related("campaign__program", "program_control__baseline")
+        .order_by("-approved_at", "-pk")
+    )
+    by_program = defaultdict(list)
+    for assessment in candidates:
+        baseline = assessment.program_control.baseline
+        by_program[(baseline.program_id, assessment.program_control.control_id)].append(assessment)
+    result = {}
+    for item in controls:
+        revision = targets[item.pk]
+        assessment = next(
+            (
+                candidate
+                for candidate in by_program[(revision.program_id, item.control_id)]
+                if candidate.program_control.baseline.revision <= revision.revision
+            ),
+            None,
+        )
+        if assessment is None:
+            continue
+        assessed = assessment.program_control.baseline
+        result[item.pk] = (
+            assessment,
+            revision is not item.baseline,
+            assessed.revision if assessed.pk != revision.pk else None,
+        )
+    return result
+
+
 def effective_control_rows(programs) -> list[dict]:
     """Return effective controls and the exact approved result used by dashboards."""
 
     controls = list(
         ProgramControl.objects.filter(baseline__current_for_programs__in=programs)
-        .select_related("baseline__program__unit", "control")
+        .select_related("baseline__program__unit", "baseline__parent_revision", "control")
         .prefetch_related("exceptions", "responsibilities__user")
         .annotate(
             test_count=Count("tests", distinct=True),
@@ -49,48 +106,7 @@ def effective_control_rows(programs) -> list[dict]:
             active_test_count=Count("tests", filter=Q(tests__active=True), distinct=True),
         )
     )
-    control_ids = [item.pk for item in controls]
-    latest_local = {}
-    for assessment in (
-        ControlAssessment.objects.filter(
-            program_control_id__in=control_ids,
-            state=AssessmentState.APPROVED,
-        )
-        .select_related("campaign__program", "program_control")
-        .order_by("program_control_id", "-approved_at", "-pk")
-    ):
-        latest_local.setdefault(str(assessment.program_control_id), assessment)
-
-    parent_revisions = {
-        item.baseline.parent_revision_id
-        for item in controls
-        if item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id
-    }
-    parent_control_ids = {
-        item.control_id
-        for item in controls
-        if item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id
-    }
-    latest_central = {}
-    for assessment in (
-        ControlAssessment.objects.filter(
-            program_control__baseline_id__in=parent_revisions,
-            program_control__control_id__in=parent_control_ids,
-            state=AssessmentState.APPROVED,
-        )
-        .select_related("campaign__program", "program_control")
-        .order_by(
-            "program_control__baseline_id",
-            "program_control__control_id",
-            "-approved_at",
-            "-pk",
-        )
-    ):
-        key = (
-            str(assessment.program_control.baseline_id),
-            str(assessment.program_control.control_id),
-        )
-        latest_central.setdefault(key, assessment)
+    latest = latest_approved_assessments(controls)
 
     responsibility_users = {
         responsibility.user_id
@@ -122,11 +138,7 @@ def effective_control_rows(programs) -> list[dict]:
             (exception for exception in item.exceptions.all() if exception.effective),
             None,
         )
-        assessment = latest_local.get(str(item.pk))
-        inherited_assessment = False
-        if item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id:
-            assessment = latest_central.get((str(item.baseline.parent_revision_id), str(item.control_id)))
-            inherited_assessment = assessment is not None
+        assessment, inherited_assessment, assessed_revision = latest.get(item.pk, (None, False, None))
 
         valid_kinds = set()
         unit_scope = str(item.baseline.program.unit_id) if item.baseline.program.unit_id else ""
@@ -150,6 +162,7 @@ def effective_control_rows(programs) -> list[dict]:
                 "assessment": effective_assessment,
                 "latest_assessment": assessment,
                 "inherited_assessment": inherited_assessment,
+                "assessed_revision": assessed_revision,
                 "result": effective_assessment.result if effective_assessment else "",
                 "actual_maturity": (effective_assessment.actual_maturity if effective_assessment else None),
                 "target_maturity": item.target_maturity,
@@ -278,7 +291,7 @@ def build_compliance_dashboard(user) -> dict:
     posture = compliance_posture(programs)
     today = timezone.localdate()
     operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-        state=AssessmentState.APPROVED
+        state__in=CLOSED_ASSESSMENT_STATES
     )
     pending_findings = pending_finding_followups(findings)
     open_diligences = diligences.filter(status__in=open_diligence_statuses)

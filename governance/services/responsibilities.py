@@ -20,6 +20,7 @@ from django.utils.translation import gettext, gettext_lazy
 from compliance.models import (
     ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
+    CLOSED_ASSESSMENT_STATES,
     AssessmentState,
     CampaignStatus,
     ExternalAuditDiligenceStatus,
@@ -1050,6 +1051,8 @@ def _workflow_task_candidates(
             url=f"{reverse('management:planning-cycle-detail', args=[item.campaign.foundation.cycle_id])}?tab=needs&foundation={item.campaign.foundation_id}#need-{item.pk}",
             group="execute",
             urgency=0 if item.state == PlanningNeedState.RETURNED else 2,
+            # Drafts are due when collection ends; a returned need may be resent after that.
+            due_date=item.campaign.ends_on if item.state == PlanningNeedState.DRAFT else None,
         )
 
     demands = PlanningDemand.objects.filter(owner=user, state="VERIFY").select_related("unit")
@@ -1376,7 +1379,7 @@ def collect_open_responsibilities(
             )
         open_assessments = (
             personal_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
-            .exclude(state=AssessmentState.APPROVED)
+            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .distinct()
         )
         # C5: the executor task/alerts exist only while the assessment is with the

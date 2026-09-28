@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, timedelta
 from urllib.parse import urlencode
 
@@ -14,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.forms import (
@@ -24,6 +25,7 @@ from compliance.forms import (
     BaselineCreateForm,
     BaselineDefaultsForm,
     BaselineRequirementForm,
+    BaselineScheduleForm,
     CampaignForm,
     ControlResponsibilityForm,
     ControlTestForm,
@@ -51,6 +53,7 @@ from compliance.forms import (
     TestExecutionFormSet,
 )
 from compliance.models import (
+    CLOSED_ASSESSMENT_STATES,
     AssessmentCampaign,
     AssessmentState,
     BaselineDirectControl,
@@ -135,6 +138,8 @@ from compliance.services.evidence import (
     create_action_evidence,
     create_evidence,
     delete_evidence,
+    reusable_evidence,
+    reuse_evidence,
 )
 from compliance.services.findings import (
     cancel_finding_action,
@@ -143,6 +148,8 @@ from compliance.services.findings import (
     create_finding_action,
     decide_deadline_extension,
     edit_finding_action,
+    finding_control_choices,
+    finding_verifications,
     request_deadline_extension,
     review_finding_response,
     send_finding_response,
@@ -159,6 +166,8 @@ from compliance.services.programs import (
     baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
+    schedulable_controls,
+    schedule_baseline_controls,
 )
 from compliance.services.workflow import (
     add_assessment_test,
@@ -178,6 +187,7 @@ from core.list_filters import apply_sort, choice_filter, list_filter_context, se
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.module_access import require_modules
 from core.permissions import CapabilityGrants, has_action_capability
+from governance.services import export_registry
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
 
@@ -257,6 +267,7 @@ def _finding_for_user(request, pk):
             "responses__prepared_by",
             "deadline_extensions__requested_by",
             "deadline_extensions__decided_by",
+            "related_controls",
         ),
         pk=pk,
     )
@@ -884,6 +895,14 @@ def baseline_detail(request: HttpRequest, pk) -> HttpResponse:
             "requirement_form": BaselineRequirementForm(baseline=baseline),
             "direct_form": DirectControlForm(baseline=baseline),
             "defaults_form": BaselineDefaultsForm(baseline=baseline),
+            "schedule_form": BaselineScheduleForm(
+                baseline=baseline, initial={"first_due": timezone.localdate() + timedelta(days=7)}
+            ),
+            "unscheduled_count": (
+                schedulable_controls(baseline).filter(next_due__isnull=True).count()
+                if baseline.state == BaselineState.ACTIVE
+                else 0
+            ),
             "readiness": readiness,
             "baseline_ready": bool(readiness) and all(item["ready"] for item in readiness),
         },
@@ -1010,6 +1029,39 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
 
 @login_required
 @require_POST
+def baseline_schedule(request: HttpRequest, pk) -> HttpResponse:
+    baseline = get_object_or_404(BaselineRevision.objects.select_related("program", "release"), pk=pk)
+    ensure_program_access(request.user, baseline.program, manage=True, action="update")
+    form = BaselineScheduleForm(request.POST, baseline=baseline)
+    if not form.is_valid():
+        messages.error(request, "; ".join(sum(form.errors.values(), [])))
+        return redirect("compliance:baseline-detail", pk=baseline.pk)
+    try:
+        count = schedule_baseline_controls(
+            baseline,
+            request.user,
+            first_due=form.cleaned_data["first_due"],
+            spread_days=form.cleaned_data["spread_days"],
+            domain_ids=[domain.pk for domain in form.cleaned_data["domains"]],
+            only_unscheduled=form.cleaned_data["only_unscheduled"],
+        )
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(
+            request,
+            ngettext(
+                "Assessment scheduled for %(count)s control.",
+                "Assessments scheduled for %(count)s controls.",
+                count,
+            )
+            % {"count": count},
+        )
+    return redirect("compliance:baseline-detail", pk=baseline.pk)
+
+
+@login_required
+@require_POST
 def baseline_activate(request: HttpRequest, pk) -> HttpResponse:
     baseline = _draft_baseline(request, pk, action="execute")
     try:
@@ -1110,7 +1162,10 @@ def control_test_create(request: HttpRequest, pk) -> HttpResponse:
         if assessment
         else reverse("compliance:baseline-detail", args=[item.baseline_id])
     )
-    form = ControlTestForm(request.POST or None)
+    from compliance.services.procedures import scf_procedure_defaults
+
+    # The form starts from the imported SCF question and maturity criteria, for the team to adapt.
+    form = ControlTestForm(request.POST or None, initial=scf_procedure_defaults(item))
     if request.method == "POST" and form.is_valid():
         test = form.save(commit=False)
         test.program_control = item
@@ -1363,6 +1418,13 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Campaign initiated and executors notified."))
+            if campaign.skipped_control_codes:
+                messages.warning(
+                    request,
+                    gettext("Left out because already open in another active campaign: {value0}.").format(
+                        value0=", ".join(campaign.skipped_control_codes)
+                    ),
+                )
             return redirect("compliance:campaign-detail", pk=campaign.pk)
     return render(
         request,
@@ -1400,6 +1462,9 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
     source_ids = request.GET.getlist("sources")
     controls = program.current_baseline.controls.select_related("control__domain", "owner").annotate(
         active_test_count=Count("tests", filter=Q(tests__active=True)),
+        approved_test_count=Count(
+            "tests", filter=Q(tests__active=True, tests__approved_revision__state="APPROVED")
+        ),
     )
     if program.unit_id:
         controls = controls.filter(execution_mode="LOCAL")
@@ -1515,18 +1580,75 @@ def program_archive(request: HttpRequest, pk) -> HttpResponse:
     return redirect("compliance:program-detail", pk=pk)
 
 
+@login_required
+@require_POST
+def campaign_close(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.services.workflow import close_campaign_with_open_items
+
+    campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program"), pk=pk)
+    ensure_program_access(request.user, campaign.program, manage=True, action="update")
+    try:
+        close_campaign_with_open_items(campaign, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Campaign closed; open assessments were removed with the reason."))
+    return redirect("compliance:campaign-detail", pk=pk)
+
+
+@login_required
+@require_POST
+def assessment_remove(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.services.workflow import remove_assessment
+
+    assessment = get_object_or_404(
+        scoped_assessments(request.user).select_related("campaign__program"), pk=pk
+    )
+    ensure_program_access(request.user, assessment.campaign.program, manage=True, action="delete")
+    try:
+        remove_assessment(assessment, request.user, reason=request.POST.get("reason", ""))
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Assessment removed from the campaign."))
+    return redirect("compliance:campaign-detail", pk=assessment.campaign_id)
+
+
 @compliance_access
 def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program", "baseline"), pk=pk)
     ensure_program_access(request.user, campaign.program)
+    assessments = list(
+        campaign.assessments.select_related("program_control__control", "executor", "reviewer", "removed_by")
+    )
+    labels = dict(AssessmentState.choices)
+    counts = Counter(item.state for item in assessments)
+    in_scope = len(assessments) - counts[AssessmentState.REMOVED]
+    progress = {
+        "total": in_scope,
+        "approved": counts[AssessmentState.APPROVED],
+        "percent": round(100 * counts[AssessmentState.APPROVED] / in_scope) if in_scope else 0,
+        "states": [
+            (labels[state], counts[state])
+            for state in (
+                AssessmentState.DRAFT,
+                AssessmentState.IN_PROGRESS,
+                AssessmentState.SUBMITTED,
+                AssessmentState.RETURNED,
+                AssessmentState.APPROVED,
+                AssessmentState.REMOVED,
+            )
+            if counts[state]
+        ],
+    }
     return render(
         request,
         "compliance/campaign_detail.html",
         {
             "campaign": campaign,
-            "assessments": campaign.assessments.select_related(
-                "program_control__control", "executor", "reviewer"
-            ),
+            "assessments": assessments,
+            "progress": progress,
+            "open_count": in_scope - counts[AssessmentState.APPROVED],
             "can_manage": can_manage_program(request.user, campaign.program),
             "can_export": can_export_program(request.user, campaign.program),
         },
@@ -1568,13 +1690,15 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(campaign_id=campaign_id)
     if focus in {"open", "overdue"}:
         queryset = queryset.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
-            state=AssessmentState.APPROVED
+            state__in=CLOSED_ASSESSMENT_STATES
         )
         if focus == "overdue":
             queryset = queryset.filter(due_date__lt=timezone.localdate())
     elif focus == "latest-approved":
+        # Keyed by program and SCF control, so a new baseline revision doesn't hide earlier results.
         latest_approved = ControlAssessment.objects.filter(
-            program_control_id=OuterRef("program_control_id"),
+            program_control__baseline__program_id=OuterRef("program_control__baseline__program_id"),
+            program_control__control_id=OuterRef("program_control__control_id"),
             state=AssessmentState.APPROVED,
         ).order_by("-approved_at", "-pk")
         queryset = queryset.filter(
@@ -1585,7 +1709,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         queryset = queryset.filter(
             executor=request.user,
             campaign__status=CampaignStatus.ACTIVE,
-        ).exclude(state=AssessmentState.APPROVED)
+        ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
     elif focus == "review":
         queryset = queryset.filter(pk__in=review_queue_assessments(request.user).values("pk"))
     eligible_programs = [
@@ -1893,6 +2017,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                             erl_code=data["erl_code"],
                             shared=data["shared_with_descendants"],
                             supersedes=data["supersedes"],
+                            valid_until=data["valid_until"],
                         )
             except ValidationError as exc:
                 form.add_error(None, _error_message(exc))
@@ -1925,6 +2050,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "formset": formset,
             "evidence_form": evidence_form,
+            "reusable_evidence": reusable_evidence(assessment),
             "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
         },
     )
@@ -2051,6 +2177,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
                 erl_code=form.cleaned_data["erl_code"],
                 shared=form.cleaned_data["shared_with_descendants"],
                 supersedes=form.cleaned_data["supersedes"],
+                valid_until=form.cleaned_data["valid_until"],
             )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
@@ -2059,6 +2186,22 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     else:
         messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:assessment-detail", pk=assessment.pk)
+
+
+@login_required
+@require_POST
+def evidence_reuse(request: HttpRequest, pk, source_pk) -> HttpResponse:
+    assessment = _assessment_for_user(request, pk)
+    source = get_object_or_404(
+        EvidenceArtifact.objects.filter(program_id=assessment.campaign.program_id), pk=source_pk
+    )
+    try:
+        reuse_evidence(actor=request.user, assessment=assessment, source=source)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Evidence attached without a new upload."))
+    return redirect("compliance:assessment-execute", pk=assessment.pk)
 
 
 @login_required
@@ -2754,6 +2897,7 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
                 owner=form.cleaned_data["owner"],
                 response_due_date=form.cleaned_data["response_due_date"],
                 remediation_due_date=form.cleaned_data["remediation_due_date"],
+                related_controls=list(form.cleaned_data["related_controls"]),
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2854,6 +2998,16 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         external_queryset,
         parameter="external_page",
     )
+    # Verification comes from later approved assessments of the finding's controls.
+    for page in (internal_findings, external_findings):
+        page.object_list = list(
+            page.object_list.select_related("assessment__program_control").prefetch_related(
+                "related_controls", "actions"
+            )
+        )
+        verifications = finding_verifications(page.object_list)
+        for item in page.object_list:
+            item.verification = verifications[item.pk]["state"]
     total = internal_findings.paginator.count + external_findings.paginator.count
     filters = list_filter_context(
         clear_url=reverse("compliance:finding-list"),
@@ -2891,6 +3045,7 @@ def finding_list(request: HttpRequest) -> HttpResponse:
         request,
         "compliance/finding_list.html",
         {
+            "can_export": export_registry.can_export(request.user, "FINDINGS"),
             "internal_findings": internal_findings,
             "external_findings": external_findings,
             "creation_options": creation_options,
@@ -2956,6 +3111,11 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None) -> HttpRespo
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
+            "verification": finding_verifications([finding])[finding.pk],
+            "control_choices": finding_control_choices(finding)
+            if can_coordinate_findings(request.user, finding.program, action="update")
+            else None,
+            "linked_control_ids": {control.pk for control in finding.related_controls.all()},
         },
     )
 
@@ -3000,6 +3160,26 @@ def finding_link_risks(request: HttpRequest, pk) -> HttpResponse:
             messages.success(request, gettext("Finding sent to the central risk register."))
     else:
         messages.error(request, _error_message(ValidationError(form.errors.as_text())))
+    return redirect("compliance:finding-detail", pk=finding.pk)
+
+
+@login_required
+@require_POST
+def finding_link_controls(request: HttpRequest, pk) -> HttpResponse:
+    from compliance.models import SCFControl
+    from compliance.services.findings import link_finding_controls
+
+    finding = _finding_for_user(request, pk)
+    ids = request.POST.getlist("controls")
+    try:
+        controls = list(SCFControl.objects.filter(pk__in=ids))
+        if len(controls) != len(set(ids)):
+            raise ValidationError(gettext("Select controls of the program's current baseline."))
+        link_finding_controls(finding, request.user, controls)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(request, gettext("Related controls saved."))
     return redirect("compliance:finding-detail", pk=finding.pk)
 
 

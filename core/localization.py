@@ -78,6 +78,11 @@ def validate_organization_settings(profile):
             )
 
 
+def money_quantum() -> Decimal:
+    """Smallest amount of the configured currency (0.01 for BRL, 1 for JPY)."""
+    return Decimal(1).scaleb(-get_currency_precision(organization_settings().currency))
+
+
 def validate_money(value):
     if value is None:
         return

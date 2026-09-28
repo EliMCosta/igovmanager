@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from datetime import date
+from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib import messages
@@ -60,6 +61,7 @@ from governance.models import (
     ImportRowStatus,
     ImportStatus,
 )
+from governance.services.audit_presentation import object_label
 from governance.services.imports import create_import_upload
 from integrations.models import GLPIConnection
 
@@ -111,7 +113,7 @@ def _can_view_job(user, job: BackgroundJob) -> bool:
 
 
 def _can_export_contracts(user) -> bool:
-    """Export is a data action and requires an explicit contract export grant."""
+    """Export is a data action: the exports area needs an explicit export grant for some resource."""
     return can_read_navigation(user, "exports")
 
 
@@ -307,7 +309,10 @@ def job_retry(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def export_create(request: HttpRequest, format: str) -> HttpResponse:
-    if not _can_export_contracts(request.user):
+    from governance.services.export_registry import can_export, module_enabled
+
+    resource = request.POST.get("resource", "CONTRACTS")
+    if not can_export(request.user, resource) or not module_enabled(request, resource):
         raise PermissionDenied
     if format not in ExportFormat.values:
         raise Http404
@@ -319,8 +324,9 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
             actor=request.user,
             format=format,
             unit_id=active_unit_scope_id(request.user),
-            scope=getattr(request, "analysis_scope", None),
+            scope=getattr(request, "analysis_scope", None) if resource == "CONTRACTS" else None,
             filters=request.POST,
+            resource=resource,
         )
     except AdmissionLimited as exc:
         return limited_response(exc)
@@ -392,6 +398,10 @@ def export_download(request: HttpRequest, pk) -> HttpResponse:
     if export.requested_by_id != request.user.pk and not has_action_capability(
         request.user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""
     ):
+        raise PermissionDenied
+    from governance.services.export_registry import module_enabled
+
+    if not module_enabled(request, export.resource):
         raise PermissionDenied
     if export.status != ExportStatus.READY or not export.content:
         raise Http404
@@ -702,6 +712,27 @@ def import_confirm(request: HttpRequest, pk) -> HttpResponse:
 
 
 @navigation_read_required("audit")
+def audit_detail(request: HttpRequest, pk: int) -> HttpResponse:
+    from governance.services.audit_presentation import action_label, event_changes, metadata_rows
+
+    event = get_object_or_404(AuditEvent.objects.select_related("actor"), pk=pk)
+    return render(
+        request,
+        "management/audit_detail.html",
+        {
+            "event": event,
+            "action_label": action_label(event.action),
+            "object_label": object_label(event.object_type),
+            "changes": event_changes(event),
+            "metadata": metadata_rows(event.metadata),
+            "history_url": f"{reverse('management:audit-list')}?{urlencode({'object': event.object_id, 'type': event.object_type})}"
+            if event.object_id
+            else "",
+        },
+    )
+
+
+@navigation_read_required("audit")
 def audit_list(request: HttpRequest) -> HttpResponse:
     queryset = AuditEvent.objects.select_related("actor")
     query = request.GET.get("q", "").strip()
@@ -720,6 +751,12 @@ def audit_list(request: HttpRequest) -> HttpResponse:
                     date_from = ""
                 else:
                     date_to = ""
+    object_id = request.GET.get("object", "").strip()[:64]
+    object_type = request.GET.get("type", "").strip()[:100]
+    if object_id:
+        queryset = queryset.filter(object_id=object_id)
+        if object_type:
+            queryset = queryset.filter(object_type=object_type)
     if query:
         queryset = queryset.filter(
             Q(action__icontains=query)
@@ -739,6 +776,7 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         clear_url=reverse("management:audit-list"),
         total=page.paginator.count,
         filter_id="audit-filters",
+        hidden={"object": object_id, "type": object_type if object_id else ""},
         controls=[
             search_filter(
                 "q",
@@ -758,6 +796,11 @@ def audit_list(request: HttpRequest) -> HttpResponse:
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
+            gettext("record: {value0}").format(
+                value0=f"{object_label(object_type)} {object_id}" if object_type else object_id
+            )
+            if object_id
+            else None,
             gettext("origin: {value0}").format(value0=source) if source else None,
             gettext("from {value0}").format(value0=localized_date(date.fromisoformat(date_from)))
             if date_from

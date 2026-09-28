@@ -91,6 +91,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
 )
@@ -1063,6 +1064,11 @@ class SupplierForm(StyledModelForm):
             "fields": ("legal_name", "trade_name", "tax_id", "tax_country", "category", "status"),
         },
         {"title": gettext_lazy("Contact"), "fields": ("service_contact", "escalation_contact")},
+        {
+            "title": gettext_lazy("Sanction"),
+            "fields": ("sanction", "sanction_reference", "blocked_until", "sanction_reason"),
+            "secondary": True,
+        },
         {"title": gettext_lazy("Additional information"), "fields": ("notes",), "secondary": True},
     )
     field_presentation = {
@@ -1095,11 +1101,26 @@ class SupplierForm(StyledModelForm):
         )
 
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
+        self.fields["blocked_until"].help_text = gettext("Leave empty for a block without an end date.")
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("status") != SupplierStatus.BLOCKED:
+            # Lifting the block clears it, so a later block starts from a fresh record.
+            cleaned.update(sanction="", sanction_reason="", sanction_reference="", blocked_until=None)
+        else:
+            if not cleaned.get("sanction"):
+                self.add_error("sanction", gettext("A block needs its legal basis (Lei 14.133, art. 156)."))
+            if not (cleaned.get("sanction_reason") or "").strip():
+                self.add_error("sanction_reason", gettext("Explain the reason for the block."))
+        return cleaned
 
     class Meta:
         model = Supplier
         fields = "__all__"
         widgets = {
+            "blocked_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "sanction_reason": forms.Textarea(attrs={"rows": 3}),
             "service_contact": forms.Textarea(attrs={"rows": 2}),
             "escalation_contact": forms.Textarea(attrs={"rows": 2}),
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -1376,6 +1397,13 @@ class ContractForm(StyledModelForm):
         "phase": {"size": "standard"},
     }
 
+    def clean_supplier(self):
+        supplier = self.cleaned_data.get("supplier")
+        # Existing contracts keep their supplier; only a new contract or a new supplier is refused.
+        if supplier and (self.instance._state.adding or self.instance.supplier_id != supplier.pk):
+            supplier.ensure_can_contract()
+        return supplier
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Status is the source of truth (Contract.save derives active and a closed phase from
@@ -1468,12 +1496,23 @@ class FinancialEntryForm(StyledModelForm):
 
     field_labels = {"occurred_on": gettext_lazy("Release date")}
     field_descriptions = {
-        "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred.")
+        "occurred_on": gettext_lazy("Please state the date on which the financial entry occurred."),
+        "fiscal_year": gettext_lazy("Leave blank to use the year of the release date."),
     }
 
     class Meta:
         model = FinancialEntry
         exclude = ["contract"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fiscal_year"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
+            cleaned_data["fiscal_year"] = cleaned_data["occurred_on"].year
+        return cleaned_data
 
 
 class ContractObligationForm(StyledModelForm):
@@ -1504,6 +1543,9 @@ class ContractPerformanceReviewForm(StyledModelForm):
         "measurements": gettext_lazy(
             "Select measurements ending in the reference month and have not yet been used in another contractual review submitted or approved."
         ),
+        "deduction_override_reason": gettext_lazy(
+            "Required when a measurement's deduction differs from the amount its indicator's band computes."
+        ),
     }
 
     reference_month = forms.DateField(
@@ -1529,7 +1571,10 @@ class ContractPerformanceReviewForm(StyledModelForm):
             "approved_by",
             "approved_at",
         ]
-        widgets = {"summary": forms.Textarea(attrs={"rows": 6})}
+        widgets = {
+            "summary": forms.Textarea(attrs={"rows": 6}),
+            "deduction_override_reason": forms.Textarea(attrs={"rows": 3}),
+        }
 
     def clean(self):
         from governance.services.oversight import review_measurement_errors
@@ -1679,7 +1724,15 @@ class GovernanceDecisionForm(StyledModelForm):
 
 class GovernanceProfileForm(StyledModelForm):
     layout_sections = (
-        {"title": gettext_lazy("Organization"), "fields": ("organization_name", "institutional_description")},
+        {
+            "title": gettext_lazy("Organization"),
+            "fields": (
+                "organization_name",
+                "institutional_description",
+                "access_to_information_url",
+                "ombudsman_url",
+            ),
+        },
         {
             "title": gettext_lazy("Language and regional settings"),
             "fields": ("default_language", "time_zone", "currency"),
@@ -1734,6 +1787,8 @@ class GovernanceProfileForm(StyledModelForm):
         fields = [
             "organization_name",
             "institutional_description",
+            "access_to_information_url",
+            "ombudsman_url",
             "default_language",
             "time_zone",
             "currency",
@@ -2409,6 +2464,8 @@ class PerformanceIndicatorForm(StyledModelForm):
                 "unit_of_measure",
                 "periodicity",
                 "deduction_rule",
+                "warning_deduction_percent",
+                "missed_deduction_percent",
             ),
         },
         {
@@ -2444,6 +2501,8 @@ class PerformanceIndicatorForm(StyledModelForm):
             "warning_value",
             "periodicity",
             "deduction_rule",
+            "warning_deduction_percent",
+            "missed_deduction_percent",
             "weight",
             "active",
         ]
@@ -2650,7 +2709,7 @@ class SupplierEvaluationForm(StyledModelForm):
     layout_sections = (
         {
             "title": gettext_lazy("Evaluation"),
-            "fields": ("supplier", "unit", "evaluator", "period_start", "period_end"),
+            "fields": ("supplier", "contract", "unit", "evaluator", "period_start", "period_end"),
         },
         {
             "title": gettext_lazy("Performance"),
@@ -2914,7 +2973,7 @@ class PlanningCycleForm(StyledModelForm):
         },
         {
             "title": gettext_lazy("Monitoring"),
-            "fields": ("monitoring_cadence", "external_decisions", "active"),
+            "fields": ("monitoring_cadence", "monitoring_due_days", "external_decisions", "active"),
         },
     )
     field_presentation = {"code": {"size": "medium"}, "title": {"size": "wide"}}
@@ -2962,6 +3021,7 @@ class PlanningCycleForm(StyledModelForm):
             "appraisal_body",
             "final_body",
             "monitoring_cadence",
+            "monitoring_due_days",
             "external_decisions",
             "active",
         ]

@@ -1,5 +1,6 @@
 """Read models for the planning workspace; writes remain in domain services."""
 
+from datetime import timedelta
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from core.permissions import scope_queryset
 from governance import models as m
 from governance.forms import FIELD_LABELS
 from governance.services import planning as domain
+from governance.services.planning_spreadsheets import can_export_planning
 
 TABS = (
     ("overview", gettext_lazy("Overview")),
@@ -578,8 +580,11 @@ def workspace(request, cycle):
         else []
     )
     criteria = list(visible(foundation.priority_criteria.all(), user, cycle)) if foundation else []
+    coordinated = domain.coordinator_units(user, cycle) if needs else set()
+    contributor_checks = {}
     for need in needs:
         need.ui_can_edit = False
+        need.ui_can_submit = False
         need.ui_can_align = False
         # Rework after a return: same triage controls as a submitted need, just also
         # shown for a prior decision while the foundation is back for correction.
@@ -593,11 +598,20 @@ def workspace(request, cycle):
             need.ui_can_align = True
         except (PermissionDenied, ValidationError):
             pass
-        if need.requester_id == user.pk and need.state in {"DRAFT", "RETURNED"}:
+        if need.state in {"DRAFT", "RETURNED"} and domain.can_submit_need_for(
+            user, need, coordinated=coordinated
+        ):
             try:
                 domain.ensure_need_campaign_collecting(campaign, need=need)
-                domain.ensure_need_contributor(user, campaign, need.unit)
-                need.ui_can_edit = True
+                if need.unit_id not in contributor_checks:
+                    try:
+                        domain.ensure_need_contributor(user, campaign, need.unit)
+                        contributor_checks[need.unit_id] = True
+                    except PermissionDenied:
+                        contributor_checks[need.unit_id] = False
+                if contributor_checks[need.unit_id]:
+                    need.ui_can_submit = True
+                    need.ui_can_edit = need.requester_id == user.pk
             except (PermissionDenied, ValidationError):
                 pass
         scores = {score.criterion_id: score for score in need.scores.all()}
@@ -647,14 +661,7 @@ def workspace(request, cycle):
                 action.ui_key_results = list(
                     domain.visible_indicator_commitments(action.served_key_results(), user)
                 )
-    dispositions = (
-        {d.need_id: d for d in m.PlanningNeedDisposition.objects.filter(plan_revision=revision)}
-        if revision
-        else {}
-    )
-    disposition_rows = [
-        {"need": n, "decision": dispositions.get(n.pk)} for n in needs if n.state == "ACCEPTED"
-    ]
+    disposition_rows = domain.need_disposition_rows(revision, needs) if revision else []
     preparation_editable = can_manage and editable_foundation(foundation, "preparation")
     diagnosis_editable = can_manage and editable_foundation(foundation, "needs")
     groups = (
@@ -886,9 +893,26 @@ def workspace(request, cycle):
         ),
         "campaign": campaign,
         "needs": needs,
+        "can_export_planning": can_export_planning(user, cycle),
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,
+        "can_score_needs": bool(
+            campaign
+            and campaign.state in {"CLOSED", "CONSOLIDATED"}
+            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and managers(user, cycle, action="execute")
+        ),
+        "can_add_default_criteria": bool(
+            foundation
+            and foundation.state in {"DIAGNOSIS_DRAFT", "INVENTORY_RETURNED"}
+            and not foundation.priority_criteria.exists()
+            and managers(user, cycle, action="execute")
+            and managers(user, cycle, action="create")
+        ),
+        "campaign_extend_min": (
+            max(campaign.ends_on + timedelta(days=1), timezone.localdate()) if campaign else None
+        ),
         "groups": groups,
         "issues": issues,
         "objectives": objectives,
@@ -993,9 +1017,17 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
             else {}
         )
         rows = []
+        exempt = domain.exempt_monitoring_actions(period) if kind == "action" else {}
+        if kind == "indicator":
+            # Indicators measured every N periods (e.g. annual) are not expected in the others.
+            not_due = gettext("not due in this period; the indicator is measured less often")
+            due = {commitment.pk for commitment in domain.due_indicator_commitments(period)}
+            exempt = {
+                item.pk: not_due for item in monitoring_targets(period, kind, user) if item.pk not in due
+            }
         for item in monitoring_targets(period, kind, user):
             update = updates.get(item.pk)
-            if kind in {"objective", "action", "indicator"} and not update:
+            if kind in {"objective", "action", "indicator"} and not update and item.pk not in exempt:
                 pending = True
             owner_id = monitoring_owner(item, kind)
             editable = period.state in {"OPEN", "RETURNED"} and domain.can_update_monitoring_item(
@@ -1023,6 +1055,7 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                     ),
                     "owner": get_user_model().objects.filter(pk=owner_id).first(),
                     "update": update,
+                    "exempt_reason": exempt.get(item.pk, ""),
                     "official": update if period.state == "APPROVED" else approved_updates.get(item.pk),
                     "editable": editable,
                     "url": url,
@@ -1041,6 +1074,11 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
                 "title": label,
                 "required": kind in {"objective", "action", "indicator"},
                 "rows": rows,
+                "can_carry_over": (
+                    kind == "action"
+                    and period.state in {"OPEN", "RETURNED"}
+                    and any(row["editable"] and not row["update"] and row["official"] for row in rows)
+                ),
             }
         )
     can_monitor = False
@@ -1108,3 +1146,81 @@ def planning_form_sections(form):
             {"title": gettext_lazy("Links and additional information"), "fields": optional, "secondary": True}
         )
     return result
+
+
+def execution_panel(user, cycles, *, today=None) -> dict | None:
+    """Execution health of the current plans, from each plan's latest approved monitoring period.
+
+    Counts only the actions, objectives and budget items the user may see in each cycle.
+    """
+    from decimal import Decimal
+
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    today = today or timezone.localdate()
+    statuses = {value: 0 for value in m.PlanningActionStatus.values}
+    overdue = 0
+    progress = []
+    planned = executed = Decimal("0")
+    plans = 0
+    closed = {m.PlanningActionStatus.COMPLETED, m.PlanningActionStatus.CANCELLED}
+    restricted_by_cycle = {}
+
+    def seen(queryset, cycle):
+        # can_view_cycle costs queries; ask once per cycle, not once per list.
+        if cycle.pk not in restricted_by_cycle:
+            restricted_by_cycle[cycle.pk] = domain.can_view_cycle(user, cycle, restricted=True)
+        return domain._visible(queryset, public=False, restricted=restricted_by_cycle[cycle.pk])
+
+    for plan in m.ICTPlan.objects.filter(cycle__in=cycles, current_revision__isnull=False).select_related(
+        "cycle", "current_revision"
+    ):
+        revision, cycle = plan.current_revision, plan.cycle
+        period = revision.monitoring_periods.filter(state="APPROVED").order_by("-period_end").first()
+        if period is None:
+            continue
+        plans += 1
+        actions = list(seen(m.PlanningAction.objects.filter(plan_revision=revision), cycle))
+        latest = {
+            update.action_id: update.status
+            for update in m.PlanningActionUpdate.objects.filter(
+                period__plan_revision=revision,
+                period__state="APPROVED",
+                period__period_end__lte=period.period_end,
+            ).order_by("period__period_end")
+        }
+        for action in actions:
+            status = latest.get(action.pk, m.PlanningActionStatus.PLANNED)
+            statuses[status] += 1
+            if action.planned_end < today and status not in closed:
+                overdue += 1
+        progress += list(
+            period.objective_updates.filter(
+                objective_version__in=seen(
+                    m.ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision), cycle
+                )
+            ).values_list("progress_percent", flat=True)
+        )
+        items = seen(
+            m.PlanningBudgetItem.objects.filter(plan_revision=revision, fiscal_year=today.year), cycle
+        )
+        planned += items.aggregate(total=Sum("planned_amount"))["total"] or Decimal("0")
+        executed += m.PlanningBudgetExecution.objects.filter(
+            budget_item__in=items, period__state="APPROVED"
+        ).aggregate(total=Sum("executed_amount"))["total"] or Decimal("0")
+    if not plans:
+        return None
+    return {
+        "plans": plans,
+        "statuses": [
+            {"key": key, "label": m.PlanningActionStatus(key).label, "count": count}
+            for key, count in statuses.items()
+        ],
+        "overdue": overdue,
+        "objective_progress": round(sum(progress) / len(progress)) if progress else None,
+        "budget_planned": planned,
+        "budget_executed": executed,
+        "budget_percent": round(executed * 100 / planned) if planned else None,
+        "fiscal_year": today.year,
+    }

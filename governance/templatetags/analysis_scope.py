@@ -95,7 +95,7 @@ def export_filter_fields(context):
         '<input type="hidden" name="{}" value="{}">',
         (
             (key, request.GET[key])
-            for key in ("q", "state", "horizon", "focus", "status")
+            for key in ("q", "state", "horizon", "focus", "status", "priority")
             if key in request.GET
         ),
     )

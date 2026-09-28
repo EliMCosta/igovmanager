@@ -809,6 +809,7 @@ class EvidenceViewSet(
                     shared=serializer.validated_data.get("shared_with_descendants", False),
                     test_execution=serializer.validated_data.get("test_execution"),
                     supersedes=serializer.validated_data.get("supersedes"),
+                    valid_until=serializer.validated_data.get("valid_until"),
                 )
             else:
                 item = create_action_evidence(

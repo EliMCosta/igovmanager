@@ -186,7 +186,9 @@ Target results are calculated as MET, WARNING, or MISSED. Indicators may target 
 
 The same indicator serves as a KPI (its standing target and warning level) and as the measure of key results (dated targets with a baseline). See KPI, Key result, Ambition, and Guardrail in the [glossary](../architecture/glossary.md).
 
-Approved contract reviews use APPROVED measurements from the same contract. Empty measurement lists are allowed; inconsistent deductions keep the review pending.
+Approved contract reviews use APPROVED measurements from the same contract. Empty measurement lists are allowed; inconsistent deductions keep the review pending. A contract indicator can define deduction bands (a percentage of the review's gross value for the attention range and for a missed target); the review then computes each measurement's deduction, and a different amount typed on the measurement needs a justification on the review. The review can also set a total deduction decided (for example to waive or cap the computed ones), which also needs the justification. Bands are frozen when the review is submitted, so later indicator edits don't change what the reviewer approves. A measurement that meets its target cannot carry a deduction. An approved review offers "Record settlement", which prefills a recognized obligation with the accepted amount; the fiscal year defaults to the entry's year, and saving warns when recognized obligations exceed commitments or payments exceed recognized obligations.
+
+Contract obligations (guarantees, clearance certificates, reports) record their frequency. Marking one Fulfilled requires the evidence link, and Waived requires a reason in the notes; when a monthly, quarterly, semiannual or annual obligation is fulfilled, the next occurrence is created as pending, due one period after the previous due date, while it falls within the contract term.
 
 ```mermaid
 flowchart TB
@@ -277,7 +279,9 @@ Continuity plans and supplier assessments use designated independent reviewers a
 
 RETIRED ends a plan after planned exercises have been handled; authorized administrators can reassign reviewers. Exercise execution requires planning coverage and does not change plan status. RTO/RPO violations prevent SUCCESS; inconsistent historical results also require a PDCA deviation decision. CANCELLED cancels an exercise.
 
-Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval.
+Supplier overall score is the mean of four dimensions. Improvement plans can be completed after assessment approval. An evaluation can name the contract it covers; its page lists the period's measured evidence (approved contract reviews with indicator attainment and deductions, and obligations due with the noncompliant ones) from the contracts the user can see.
+
+Blocking a supplier records the sanction of Lei 14.133 art. 156 (legal basis, sanctioning process, reason, optional end date). While the block lasts, the supplier cannot be chosen for a new contract (form or API) or receive a lot award; existing contracts stay editable and show a "Supplier blocked" badge, and the supplier page warns about its active contracts. Imported or synchronized blocks without a recorded basis stay valid until edited.
 
 ```mermaid
 flowchart TB

@@ -37,6 +37,7 @@ from .models import (
     ProjectCost,
     ProjectRisk,
     ProjectStakeholder,
+    ProjectStatus,
     ScheduleBaseline,
     Task,
     TaskActivity,
@@ -1176,7 +1177,16 @@ RESOURCE_FIELDS = {
     "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
     "stakeholders": ["name", "role", "expectations"],
     "costs": ["delivery", "description", "estimated", "actual"],
-    "risks": ["title", "assessment", "response", "institutional_risk"],
+    "risks": [
+        "title",
+        "probability",
+        "impact",
+        "risk_owner",
+        "status",
+        "assessment",
+        "response",
+        "institutional_risk",
+    ],
     "changes": [
         "title",
         "justification",
@@ -1222,7 +1232,18 @@ def resource_queryset(kind, project):
         OKRCheckIn: "key_result__objective__cycle__project",
         KRContribution: "key_result__objective__cycle__project",
     }.get(model, "project")
-    return model.objects.filter(**{path: project}).order_by("created_at", "pk")
+    queryset = model.objects.filter(**{path: project})
+    if model is ProjectRisk:
+        # Highest exposure first; closed risks at the end.
+        from django.db.models import Case, F, IntegerField, Value, When
+
+        return queryset.select_related("risk_owner").order_by(
+            Case(When(status="CLOSED", then=Value(1)), default=Value(0), output_field=IntegerField()),
+            -(F("probability") * F("impact")),
+            "created_at",
+            "pk",
+        )
+    return queryset.order_by("created_at", "pk")
 
 
 def can_reference(actor, obj):
@@ -1253,7 +1274,11 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     if kind in OKR_RESOURCES:
         require_okr_enabled(project)
     model = RESOURCE_MODELS[kind]
-    if model != OKRCheckIn:
+    if model == ProjectChange and not instance:
+        # Any project member may ask for a change; a different person decides it.
+        if not (can_manage_project(actor, project) or project.memberships.filter(user=actor).exists()):
+            raise PermissionDenied(gettext("Only project members can request changes."))
+    elif model != OKRCheckIn:
         require_manager(actor, project)
     if instance:
         instance = model.objects.select_for_update().get(pk=instance.pk)
@@ -1278,6 +1303,13 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         obj.project = project
     if resource_project(obj).pk != project.pk:
         raise PermissionDenied(gettext("Link to another project."))
+    if instance and project_is_baselined(project):
+        # After activation the scope and cost baseline change only through an approved change request.
+        locked = {ProjectCharter: "scope", ProjectCost: "estimated"}.get(model)
+        if locked and getattr(model.objects.get(pk=obj.pk), locked) != getattr(obj, locked):
+            raise ValidationError(
+                {locked: gettext("The project is active: request a change to alter its baseline.")}
+            )
     if not instance and any(f.name == "created_by" for f in model._meta.fields):
         obj.created_by = actor
     cycle = resource_cycle(obj)
@@ -1322,6 +1354,19 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     )
     obj.save()
     persist_calculation(actor, project, calculation)
+    if isinstance(obj, ProjectChange) and not instance:
+        from django.urls import reverse
+
+        from .services import _notify
+
+        for decider in change_deciders(obj):
+            _notify(
+                decider,
+                key=f"work:change:{obj.pk}:requested:{decider.pk}",
+                title=gettext_lazy("Change request to decide"),
+                message=f"{project.code} · {obj.title}",
+                link=reverse("management:project-workspace", args=[project.pk, "changes"]),
+            )
     if isinstance(obj, OKRCycle):
         if (
             OKRCheckIn.objects.filter(key_result__objective__cycle=obj)
@@ -1466,12 +1511,54 @@ def carry_objective(*, actor, objective, target_cycle):
 
 
 @transaction.atomic
+def project_is_baselined(project) -> bool:
+    return project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED}
+
+
+def can_decide_change(user, change) -> bool:
+    """Someone other than the requester: a project manager, or a portfolio approver of its unit."""
+    if not user.is_authenticated or user.pk == change.created_by_id:
+        return False
+    return can_manage_project(user, change.project) or has_action_capability(
+        user, CapabilityCode.PROJECTS_MANAGE, "approve", unit_id=str(change.project.unit_id or "")
+    )
+
+
+def change_deciders(change):
+    from django.contrib.auth import get_user_model
+
+    from core.permissions import action_capability_candidates
+
+    project = change.project
+    people = {project.manager_id, project.created_by_id} - {None, change.created_by_id}
+    approvers = (
+        get_user_model()
+        .objects.filter(
+            is_active=True,
+            role_assignments__role__active=True,
+            role_assignments__role__capabilities__code__in=list(
+                action_capability_candidates(CapabilityCode.PROJECTS_MANAGE, "approve")
+            ),
+        )
+        .filter(Q(role_assignments__unit__isnull=True) | Q(role_assignments__unit_id=project.unit_id))
+    )
+    candidates = (
+        get_user_model()
+        .objects.filter(Q(pk__in=people) | Q(pk__in=approvers.values("pk")))
+        .exclude(pk=change.created_by_id)
+    )
+    return [user for user in candidates.distinct() if can_decide_change(user, change)]
+
+
 def decide_change(*, actor, change, approve, justification, preview_token=None):
-    from .services import update_project
+    from .services import approved_change, update_project
 
     lock_graph()
     change = ProjectChange.objects.select_for_update().get(pk=change.pk)
-    require_manager(actor, change.project)
+    if not can_decide_change(actor, change):
+        raise PermissionDenied(
+            gettext("Another project manager or a portfolio approver must decide this request.")
+        )
     if change.state != "PENDING" or not justification.strip():
         raise ValidationError(gettext("The decision requires pending request and justification."))
     calculation = None
@@ -1507,7 +1594,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
             charter.scope = change.proposed_scope
             charter.save()
         if dates:
-            with applying_schedule():
+            with applying_schedule(), approved_change():
                 update_project(actor=actor, project=change.project, **dates)
         if change.cost_id:
             cost = ProjectCost.objects.select_for_update().get(pk=change.cost_id)

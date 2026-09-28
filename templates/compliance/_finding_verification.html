@@ -1,0 +1,1 @@
+{% load i18n %}{% if state == "verified" %} <span class="ui-badge ui-tone-success">{% translate "Verified" %}</span>{% elif state == "not_verified" %} <span class="ui-badge ui-tone-danger">{% translate "Not verified" %}</span>{% elif state == "awaiting" %} <span class="ui-badge ui-tone-warning">{% translate "Awaiting verification" %}</span>{% endif %}

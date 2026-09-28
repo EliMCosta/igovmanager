@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
@@ -13,7 +15,7 @@ from core.permissions import (
 )
 
 from .catalog_forms import CatalogLinksField, configure_catalog_field
-from .models import Project, ProjectMember, Task, TaskPoolPolicy
+from .models import Project, ProjectMember, ProjectStatus, Task, TaskPoolPolicy
 from .permissions import project_objective_queryset, project_queryset_for_user, task_queryset_for_user
 
 
@@ -149,6 +151,17 @@ class ProjectForm(StyledModelForm):
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["unit"].queryset = OrganizationUnit.objects.filter(active=True)
+        if not self.instance._state.adding and self.instance.status in {
+            ProjectStatus.ACTIVE,
+            ProjectStatus.PAUSED,
+        }:
+            # The baseline moves only through an approved change request (Changes tab).
+            for name in ("planned_start", "planned_end"):
+                if name in self.fields:
+                    self.fields[name].disabled = True
+                    self.fields[name].help_text = gettext(
+                        "Active project: request a change to move this date."
+                    )
         action = "update" if self.instance and not self.instance._state.adding else "create"
         if actor:
             action_capabilities = action_capability_candidates(
@@ -290,6 +303,7 @@ class TaskForm(StyledModelForm):
                 "working_duration",
                 "earliest_start",
                 "deadline",
+                "estimated_hours",
             ),
         },
         {
@@ -324,6 +338,7 @@ class TaskForm(StyledModelForm):
             "working_duration",
             "earliest_start",
             "deadline",
+            "estimated_hours",
             "assignee",
             "required_role",
             "required_capability",
@@ -472,6 +487,7 @@ class TaskForm(StyledModelForm):
                         "working_duration",
                         "earliest_start",
                         "deadline",
+                        "estimated_hours",
                     ),
                     "secondary": True,
                     "open": any(
@@ -482,6 +498,7 @@ class TaskForm(StyledModelForm):
                             "working_duration",
                             "earliest_start",
                             "deadline",
+                            "estimated_hours",
                         )
                     )
                     or self["scheduling_mode"].value() == "AUTO",
@@ -518,6 +535,7 @@ class TaskForm(StyledModelForm):
                         "kind",
                         "structure_type",
                         "deadline",
+                        "estimated_hours",
                         "acceptance_criteria",
                     ),
                     "secondary": True,
@@ -609,6 +627,18 @@ class ReasonForm(StyledFormMixin, forms.Form):
         min_length=3,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._style_fields()
+
+
+class TimeEntryForm(StyledFormMixin, forms.Form):
+    spent_on = forms.DateField(label=gettext_lazy("Date"), widget=forms.DateInput(attrs={"type": "date"}))
+    hours = forms.DecimalField(
+        label=gettext_lazy("Hours"), min_value=Decimal("0.25"), max_value=Decimal("24"), decimal_places=2
+    )
+    note = forms.CharField(label=gettext_lazy("Note"), max_length=240, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

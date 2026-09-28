@@ -116,7 +116,7 @@
                 <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#settings"></use></svg>
                 {% translate "Preferences" %}
               </button>
-              <form method="post" action="{% scope_link %}{% url 'logout' %}{% endscope_link %}">
+              <form method="post" action="{% scope_link %}{% url 'logout' %}{% endscope_link %}" data-logout-form>
                 {% csrf_token %}
                 <button class="ui-menu-item" type="submit" title="{% translate "Exit the platform" %}">
                   <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#logout"></use></svg>
@@ -129,7 +129,7 @@
         {% endwith %}
       </header>
 
-      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title">
+      <dialog class="ui-dialog ui-dialog-lg command-palette" id="command-palette" aria-labelledby="command-palette-title" data-search-url="{% url 'management:global-search' %}" data-user-key="{{ request.user.pk }}">
         <div class="ui-dialog-header">
           <h2 id="command-palette-title">{% translate "Quick navigation" %}</h2>
           <button class="ui-button ui-button-icon ui-button-quiet" type="button" data-dialog-close aria-label="{% translate "Close" %}">
@@ -139,7 +139,7 @@
         <div class="ui-dialog-body command-palette-body">
           <div class="command-palette-field">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
-            <input class="ui-input" id="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "Search pages..." %}" aria-label="{% translate "Search pages" %}">
+            <input class="ui-input" id="command-palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-palette-results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="{% translate "Search pages and records..." %}" aria-label="{% translate "Search pages and records" %}">
             <kbd aria-hidden="true">Esc</kbd>
           </div>
           <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="{% translate "Available pages" %}"></div>

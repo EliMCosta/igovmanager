@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.audit import audit_actor_id
@@ -337,9 +338,33 @@ def publish_report(*, actor, subject, comment, health, next_steps=""):
             comment=comment.strip(),
             health=health,
             next_steps=next_steps.strip(),
+            metrics_snapshot=_report_metrics(actor, subject),
             created_by=actor,
         ),
     )
+
+
+def _report_metrics(actor, subject) -> dict:
+    """The figures the manager saw when reporting, so later reports can be compared."""
+    from .ppm_queries import ManagementData
+
+    data = ManagementData(actor, defer_task_facts=True)
+    if subject.pk not in data.objects[kind_of(subject)]:
+        return {}
+    ids = data.project_ids(subject)
+    data.load_task_facts(ids)
+    row = data.row(subject, ids)
+    metrics = row["metrics"]
+    return {
+        "captured_at": timezone.now().isoformat(),
+        "progress": metrics["progress"],
+        "deliveries_done": metrics["deliveries_done"],
+        "deliveries_total": metrics["deliveries_total"],
+        "overdue": metrics["overdue"],
+        "finish_variance_days": metrics["finish_variance_days"],
+        "cost_estimated": str(metrics["cost_estimated"]) if metrics["cost_estimated"] is not None else None,
+        "cost_actual": str(metrics["cost_actual"]) if metrics["cost_actual"] is not None else None,
+    }
 
 
 def suggested_group_dates(actor, group):

@@ -7,6 +7,7 @@ app_name = "compliance"
 
 urlpatterns = [
     path("tests/<uuid:pk>/revisions/", review_views.test_revisions, name="test-revisions"),
+    path("baselines/<uuid:pk>/procedures/", review_views.baseline_procedures, name="baseline-procedures"),
     path("findings/<uuid:pk>/disposition/", review_views.finding_disposition, name="finding-disposition"),
     path("assessments/<uuid:pk>/rta/", review_views.request_rta, name="assessment-rta"),
     path("effective-controls/", views.effective_control_list, name="effective-control-list"),
@@ -39,6 +40,7 @@ urlpatterns = [
     ),
     path("baselines/<uuid:pk>/defaults/", views.baseline_apply_defaults, name="baseline-defaults"),
     path("baselines/<uuid:pk>/activate/", views.baseline_activate, name="baseline-activate"),
+    path("baselines/<uuid:pk>/schedule/", views.baseline_schedule, name="baseline-schedule"),
     path("program-controls/<uuid:pk>/edit/", views.program_control_edit, name="program-control-edit"),
     path(
         "program-controls/<uuid:pk>/responsibilities/",
@@ -63,6 +65,8 @@ urlpatterns = [
     ),
     path("campaigns/<uuid:pk>/", views.campaign_detail, name="campaign-detail"),
     path("campaigns/<uuid:pk>/cancel/", views.campaign_cancel, name="campaign-cancel"),
+    path("campaigns/<uuid:pk>/close/", views.campaign_close, name="campaign-close"),
+    path("assessments/<uuid:pk>/remove/", views.assessment_remove, name="assessment-remove"),
     path("assessments/", views.assessment_list, name="assessment-list"),
     path("evidence/", views.evidence_list, name="evidence-list"),
     path("assessments/<uuid:pk>/", views.assessment_detail, name="assessment-detail"),
@@ -70,6 +74,11 @@ urlpatterns = [
     path("assessments/<uuid:pk>/execute/", views.assessment_execute, name="assessment-execute"),
     path("assessments/<uuid:pk>/submit/", views.assessment_submit, name="assessment-submit"),
     path("assessments/<uuid:pk>/evidence/", views.evidence_upload, name="evidence-upload"),
+    path(
+        "assessments/<uuid:pk>/evidence/reuse/<uuid:source_pk>/",
+        views.evidence_reuse,
+        name="evidence-reuse",
+    ),
     path("assessments/<uuid:pk>/withdraw/", views.assessment_withdraw, name="assessment-withdraw"),
     path("assessments/<uuid:pk>/<str:decision>/", views.assessment_review, name="assessment-review"),
     path("evidence/<uuid:pk>/download/", views.evidence_download, name="evidence-download"),
@@ -170,6 +179,7 @@ urlpatterns = [
     path("findings/<uuid:pk>/edit/", views.finding_edit, name="finding-edit"),
     path("findings/<uuid:pk>/reassess/", views.finding_reassess, name="finding-reassess"),
     path("findings/<uuid:pk>/risks/", views.finding_link_risks, name="finding-link-risks"),
+    path("findings/<uuid:pk>/controls/", views.finding_link_controls, name="finding-link-controls"),
     path(
         "findings/<uuid:finding_pk>/actions/create/",
         views.finding_action_create,

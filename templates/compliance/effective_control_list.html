@@ -88,6 +88,7 @@
           <td data-label="{% translate "Last effective approved evaluation" %}">
             {% if row.assessment %}
               {% if row.inherited_assessment %}<strong>{{ row.result_label }}</strong>{% else %}{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' row.assessment.pk %}{% endscope_link %}"><strong>{{ row.result_label }}</strong></a>{% endmodule_link %}{% endif %}
+              {% if row.assessed_revision %}<br><span class="ui-badge ui-tone-info">{% blocktranslate with revision=row.assessed_revision %}Assessed under r{{ revision }}{% endblocktranslate %}</span>{% endif %}
               <br><span class="text-muted">{{ row.assessment.approved_at|date:"SHORT_DATETIME_FORMAT" }} {% translate "· maturity" %} {{ row.actual_maturity|default:"—" }}</span>
             {% elif row.exception %}<span class="text-muted">{% translate "Unconsidered by the effective exception" %}</span>
             {% else %}<span class="text-muted">{% translate "Not evaluated" %}</span>{% endif %}

@@ -2,15 +2,18 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format, number_format
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
@@ -40,11 +43,13 @@ from .models import (
     TaskOrigin,
     TaskPoolPolicy,
     TaskStatus,
+    TaskTimeEntry,
 )
 from .permissions import (
     can_be_assigned,
     can_claim_task,
     can_execute_task,
+    can_log_time,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
@@ -342,6 +347,19 @@ def create_project(
     return project
 
 
+_change_approved = ContextVar("project_change_approved", default=False)
+
+
+@contextmanager
+def approved_change():
+    """Dates applied by an approved change request may move an active project's baseline."""
+    token = _change_approved.set(True)
+    try:
+        yield
+    finally:
+        _change_approved.reset(token)
+
+
 @transaction.atomic
 def update_project(*, actor, project: Project, **changes) -> Project:
     from .catalog_links import lock_catalog_links, replace_links, validate_memberships
@@ -384,6 +402,12 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     }
     if "product_manager" in changes:
         raise ValidationError({"product_manager": gettext("Owners are now defined in the portfolio.")})
+    if project.status in {ProjectStatus.ACTIVE, ProjectStatus.PAUSED} and not _change_approved.get():
+        for field in ("planned_start", "planned_end"):
+            if field in changes and changes[field] != getattr(project, field):
+                raise ValidationError(
+                    {field: gettext("The project is active: request a change to move its planned dates.")}
+                )
     preview_token = changes.pop("preview_token", None)
     before = _project_configuration_snapshot(project)
     if "approach" in changes and changes["approach"] != project.approach:
@@ -462,8 +486,57 @@ def update_project(*, actor, project: Project, **changes) -> Project:
     return project
 
 
+def open_project_tasks(project: Project):
+    """Open leaf tasks: the ones closed directly; parent statuses roll up from them."""
+    return (
+        project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
+        .filter(children__isnull=True)
+        .exclude(structure_type="PACKAGE")
+        .order_by("title", "pk")
+    )
+
+
+def _task_titles(tasks, limit: int = 5) -> str:
+    titles = [task.title for task in tasks[: limit + 1]]
+    text = ", ".join(titles[:limit])
+    if len(titles) > limit:
+        text += gettext(" and others")
+    return text
+
+
+def _cancel_open_project_tasks(*, actor, project: Project, justification: str) -> None:
+    from core.bulk import error_text
+
+    open_tasks = open_project_tasks(project)
+    managed = open_tasks.filter(source_managed=True)
+    if managed.exists():
+        raise ValidationError(
+            gettext("Close these tasks in their source module first: {titles}.").format(
+                titles=_task_titles(managed)
+            )
+        )
+    failures = []
+    for task in open_tasks:
+        try:
+            with transaction.atomic():
+                transition_task(
+                    actor=actor, task=task, target_status=TaskStatus.CANCELLED, justification=justification
+                )
+        except (ValidationError, PermissionDenied) as exc:
+            failures.append(f"{task.title}: {error_text(exc)}")
+    if failures:
+        raise ValidationError(failures)
+
+
 @transaction.atomic
-def transition_project(*, actor, project: Project, target_status: str, justification: str = "") -> Project:
+def transition_project(
+    *,
+    actor,
+    project: Project,
+    target_status: str,
+    justification: str = "",
+    cancel_open_tasks: bool = False,
+) -> Project:
     from .project_services import lock_graph
 
     lock_graph()
@@ -487,6 +560,8 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         target_status in {ProjectStatus.CANCELLED, ProjectStatus.PAUSED} or reopening
     ) and not justification.strip():
         raise ValidationError(gettext("Please state the justification for this transition."))
+    if target_status == ProjectStatus.CANCELLED and cancel_open_tasks:
+        _cancel_open_project_tasks(actor=actor, project=project, justification=justification.strip())
     if target_status in TERMINAL_PROJECT_STATUSES:
         # Empty structural records have no executable work to close separately.
         from .project_services import rollup
@@ -523,7 +598,11 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         target_status in TERMINAL_PROJECT_STATUSES
         and project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
     ):
-        raise ValidationError(gettext("Close all tasks before closing the project."))
+        blockers = [gettext("Close all tasks before closing the project.")]
+        if titles := _task_titles(open_project_tasks(project)):
+            blockers.append(gettext("Still open: {titles}.").format(titles=titles))
+        raise ValidationError(blockers)
+    first_activation = target_status == ProjectStatus.ACTIVE and project.status == ProjectStatus.PLANNED
     previous = project.status
     project.status = target_status
     project.status_note = justification.strip()
@@ -569,7 +648,26 @@ def transition_project(*, actor, project: Project, target_status: str, justifica
         ),
         metadata={"from": previous, "to": target_status, "justification": justification.strip()},
     )
+    if first_activation and not project.schedule_baselines.exists():
+        _activation_baseline(actor, project)
     return project
+
+
+def _activation_baseline(actor, project) -> None:
+    """Record the approved plan as the first schedule baseline, so later variance has a reference."""
+    from .project_services import create_baseline
+
+    try:
+        with transaction.atomic():
+            create_baseline(
+                actor=actor,
+                project=project,
+                title=gettext("Activation baseline"),
+                justification=gettext("Recorded automatically when the project was activated."),
+            )
+    except (ValidationError, PermissionDenied):
+        # The activator may not see every task; a manager can still record the baseline by hand.
+        pass
 
 
 @transaction.atomic
@@ -602,7 +700,11 @@ def remove_project_member(*, actor, member: ProjectMember) -> None:
     require_open_project(member.project)
     project = member.project
     username = member.user.get_username()
+    user_id = member.user_id
     member.delete()
+    if not project.memberships.filter(user_id=user_id).exists():
+        # Risks they owned fall back to the project manager.
+        project.project_risks.filter(risk_owner_id=user_id).update(risk_owner=None)
     _project_activity(
         project,
         actor,
@@ -658,6 +760,7 @@ def create_task(
     earliest_start=None,
     deadline=None,
     preview_token=None,
+    estimated_hours=None,
 ) -> Task:
     from .project_services import lock_graph
 
@@ -683,6 +786,7 @@ def create_task(
         deadline=deadline,
         start_date=start_date,
         due_date=due_date,
+        estimated_hours=estimated_hours,
         assignee=assignee,
         required_role=required_role,
         required_capability=required_capability,
@@ -788,6 +892,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         "structure_type",
         "position",
         "acceptance_criteria",
+        "estimated_hours",
     }
     actual_changes = {
         field: value
@@ -1269,6 +1374,40 @@ def transition_task(
                 severity=severity,
             )
     return task
+
+
+@transaction.atomic
+def log_time(*, actor, task: Task, spent_on, hours, note: str = "") -> TaskTimeEntry:
+    """Record the actor's own time spent on a task."""
+    task = Task.objects.select_for_update(of=("self",)).select_related("project").get(pk=task.pk)
+    if task.status == TaskStatus.CANCELLED:
+        raise ValidationError(gettext("Time cannot be logged on a cancelled task."))
+    if not can_log_time(actor, task):
+        raise PermissionDenied(
+            gettext("Only people executing or managing this open task can log time on it.")
+        )
+    if spent_on > timezone.localdate():
+        raise ValidationError(gettext("Time cannot be logged for a future date."))
+    if spent_on < timezone.localdate(task.created_at):
+        raise ValidationError(gettext("Time cannot be logged before the task was created."))
+    same_day = (
+        TaskTimeEntry.objects.filter(user=actor, spent_on=spent_on).aggregate(total=Sum("hours"))["total"]
+        or 0
+    )
+    if same_day + hours > 24:
+        raise ValidationError(gettext("More than 24 hours cannot be logged for one day."))
+    entry = TaskTimeEntry(task=task, user=actor, spent_on=spent_on, hours=hours, note=note.strip())
+    entry.save()
+    _task_activity(
+        task,
+        actor,
+        "TIME_LOGGED",
+        gettext("{value0} h logged on {value1}.").format(
+            value0=number_format(hours), value1=date_format(spent_on, "SHORT_DATE_FORMAT")
+        ),
+        metadata={"hours": str(hours), "spent_on": spent_on.isoformat()},
+    )
+    return entry
 
 
 @transaction.atomic

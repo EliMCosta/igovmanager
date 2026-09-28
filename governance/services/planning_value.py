@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import action_capability_candidates, has_action_capability, scope_queryset
 from governance import models as m
 from governance.performance import MET, evaluate
 from governance.services import planning
@@ -763,21 +763,60 @@ def ensure_inventory_entry(need):
 
 
 def execution_evidence(actor, action):
-    from work.models import ProjectCost
+    from work.models import ProjectCost, TaskTimeEntry
     from work.permissions import can_view_project_detail
     from work.planning import project_references
 
     projects = list(project_references(action, actor))
+    detailed = {project.pk for project in projects if can_view_project_detail(actor, project)}
+    costs, hours = {}, {}
+    if detailed:
+        costs = dict(
+            ProjectCost.objects.filter(project_id__in=detailed)
+            .values("project_id")
+            .annotate(total=Sum("actual"))
+            .values_list("project_id", "total")
+        )
+        hours = dict(
+            TaskTimeEntry.objects.filter(task__project_id__in=detailed)
+            .values("task__project_id")
+            .annotate(total=Sum("hours"))
+            .values_list("task__project_id", "total")
+        )
     evidence = []
     for project in projects:
-        row = {"project": project, "progress": project.progress_percent, "actual_cost": None}
-        if can_view_project_detail(actor, project):
-            row["actual_cost"] = ProjectCost.objects.filter(project=project).aggregate(total=Sum("actual"))[
-                "total"
-            ]
+        row = {
+            "project": project,
+            "progress": project.progress_percent,
+            "actual_cost": None,
+            "logged_person_days": None,
+        }
+        if project.pk in detailed:
+            row["actual_cost"] = costs.get(project.pk)
+            logged = hours.get(project.pk)
+            # Person-days of 8 hours, the unit PDTI actions use for estimated effort.
+            row["logged_person_days"] = round(logged / 8, 1) if logged else None
         evidence.append(row)
     # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.
     return evidence
+
+
+def linked_project_progress(evidence) -> int | None:
+    """Progress of an action's linked projects, weighted by each project's planned duration."""
+    weighted = total = 0
+    for row in evidence:
+        project = row["project"]
+        if row["progress"] is None:
+            continue
+        days = (
+            (project.planned_end - project.planned_start).days + 1
+            if project.planned_start and project.planned_end
+            else 1
+        )
+        weight = max(days, 1)
+        weighted += row["progress"] * weight
+        total += weight
+    return round(weighted / total) if total else None
 
 
 def _lot_command(actor, lot):
@@ -809,6 +848,25 @@ def _conclude_procurement(actor, procurement):
         record_transition(procurement, actor, "PROCUREMENT_CONTRACTED")
 
 
+def award_unit_ids(procurement) -> set[str]:
+    """Units whose contracts may receive the procurement's lots: the need units and those below them."""
+    from core.permissions import unit_tree
+
+    units = {procurement.demand.unit_id, *procurement.participating_demands.values_list("unit_id", flat=True)}
+    return unit_tree().descendant_ids(unit for unit in units if unit)
+
+
+def award_contracts(actor, lot):
+    """Open contracts the actor may update in the lot's award units: the award form's choices."""
+    return scope_queryset(
+        m.Contract.objects.filter(active=True, unit_id__in=award_unit_ids(lot.procurement))
+        .exclude(status="CLOSED")
+        .exclude(supplier__in=m.Supplier.objects.currently_blocked()),
+        actor,
+        roles=action_capability_candidates(CapabilityCode.CONTRACTS_MANAGE, "update"),
+    )
+
+
 @transaction.atomic
 def award_lot(actor, lot, contract, reason, awarded_on=None):
     from governance.acquisition_models import AcquisitionItem
@@ -822,6 +880,9 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
     contract = acquisitions.parent_for(actor, "contract", contract.pk, write=True)
     if not contract.active or contract.status == "CLOSED":
         raise ValidationError(_("Select an active contract."))
+    contract.supplier.ensure_can_contract()
+    if str(contract.unit_id) not in award_unit_ids(procurement):
+        raise ValidationError(_("Select a contract of the procurement's need units or the units below them."))
     planning_assurance.require_procurement(procurement)
     lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
     lot.save()

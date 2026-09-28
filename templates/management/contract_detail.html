@@ -10,9 +10,10 @@
       <span class="ui-badge ui-tone-{{ contract.phase|status_class }}">{{ contract.get_phase_display }}</span>
       {% if can_view_supplier %}{% module_link "management:supplier-detail" %}<a class="ui-chip" href="{% scope_link %}{% url 'management:supplier-detail' contract.supplier.pk %}{% endscope_link %}">{{ contract.supplier.legal_name }}</a>{% endmodule_link %}{% else %}<span class="ui-chip">{{ contract.supplier.legal_name }}</span>{% endif %}
       <span class="ui-chip">{{ contract.unit }}</span>
+      {% if contract.supplier.is_blocked and contract.status != 'CLOSED' %}<span class="ui-badge ui-tone-danger">{% translate "Supplier blocked" %}</span>{% endif %}
     </div>
   </div>
-  <div class="page-header-actions">
+  <div class="page-header-actions">{% audit_history_link contract %}
     {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% translate "Plan renewal as a need" %}</button></form>{% endmodule_link %}{% endif %}
     {% if can_edit and contract.status != 'CLOSED' %}{% module_link "management:contract-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:contract-edit' contract.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}
       {% module_link "management:contract-close" hide %}{% include "management/_lifecycle_action.html" with targets=close_targets url=close_url summary_label=_("Close contract") hint=_("Closing marks the contract as finished; reopening it afterwards also needs a reason.") reason_required=True %}{% endmodule_link %}
@@ -57,9 +58,10 @@
               {% url 'management:contract-review-approve' item.pk as approve_url %}
               {% url 'management:contract-review-reassign' item.pk as reassign_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
+              {% if can_create_records and item.state == 'APPROVED' %}{% module_link "management:financial-create" %}<a href="{% scope_link %}{% url 'management:financial-create' contract.pk %}?review={{ item.pk }}{% endscope_link %}">{% translate "Record settlement" %}</a>{% endmodule_link %}{% endif %}
             </td>
           </tr>
-          <tr class="workflow-note-row"><td colspan="9"><strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}</td></tr>
+          <tr class="workflow-note-row"><td colspan="9"><strong>{% translate "Report:" %}</strong> {{ item.summary }}{% if item.deduction_override_reason %}<br><strong>{% translate "Deductions differ from the indicator bands:" %}</strong> {{ item.deduction_override_reason }}{% endif %}{% if item.evidence_url %} · {% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "evidence" %}</a>{% endmodule_link %}{% endif %}{% if item.return_reason %}<br><strong>{% translate "Last return:" %}</strong> {{ item.return_reason }}{% endif %}</td></tr>
         {% empty %}
           <tr><td colspan="9">{% translate "No contractual revisions registered." %}</td></tr>
         {% endfor %}

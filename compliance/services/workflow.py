@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy
 from compliance.models import (
     ASSESSMENT_EXECUTOR_STATES,
     CLOSED_ACTION_STATUSES,
+    CLOSED_ASSESSMENT_STATES,
     AssessmentCampaign,
     AssessmentState,
     BaselineState,
@@ -153,19 +154,37 @@ def start_campaign(
                 gettext("All selected controls must be available for execution in this campaign.")
             )
         queryset = queryset.filter(pk__in=selected_ids)
-    items = list(queryset)
+    # A control already open in another active campaign isn't assessed twice at once.
+    open_assessments = (
+        ControlAssessment.objects.filter(campaign__program=program, campaign__status=CampaignStatus.ACTIVE)
+        .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+        .values("program_control__control_id")
+    )
+    busy = queryset.filter(control_id__in=open_assessments)
+    busy_codes = sorted(set(busy.values_list("control__code", flat=True)))
+    items = list(queryset.exclude(pk__in=busy.values("pk")))
+    if not items and busy_codes:
+        raise ValidationError(
+            gettext("These controls are already open in another active campaign: {value0}.").format(
+                value0=", ".join(busy_codes)
+            )
+        )
     if not items:
         raise ValidationError(gettext("No local control was selected for the campaign."))
     plan = {}
+    missing = []
     for item in items:
         active_tests = list(item.tests.filter(active=True, approved_revision__state="APPROVED"))
         if not active_tests:
-            raise ValidationError(
-                gettext("Control {value0} requires at least one approved test procedure.").format(
-                    value0=f"{item.control.code}"
-                )
-            )
+            missing.append(item.control.code)
+            continue
         plan[item.pk] = (active_tests, _campaign_executor(active_tests, item.owner, program))
+    if missing:
+        raise ValidationError(
+            gettext("These controls require at least one approved test procedure: {value0}.").format(
+                value0=", ".join(sorted(missing))
+            )
+        )
     if reviewer and (not reviewer.is_active or not can_review_program(reviewer, program)):
         raise ValidationError(
             gettext("The reviewer shall have the role of Conformity Manager within the scope of the program.")
@@ -181,6 +200,8 @@ def start_campaign(
         status=CampaignStatus.ACTIVE,
         created_by=actor,
     )
+    # Callers tell the user which selected controls were left out because they're already open.
+    campaign.skipped_control_codes = busy_codes
     for item in items:
         active_tests, executor = plan[item.pk]
         assessment = ControlAssessment.objects.create(
@@ -283,6 +304,8 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state == AssessmentState.APPROVED:
         raise ValidationError(gettext("Approved evaluations are immutable."))
+    if assessment.state == AssessmentState.REMOVED:
+        raise ValidationError(gettext("Removed assessments are kept for history only."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Inform the reason for the reassignment."))
@@ -333,6 +356,105 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         metadata={"field": field, "from": previous_id, "to": user.pk, "reason": reason},
     )
     return assessment
+
+
+def _complete_if_done(campaign) -> bool:
+    """Close a running campaign once nothing is open: completed with approvals, else cancelled."""
+    campaign = AssessmentCampaign.objects.select_for_update(of=("self",)).get(pk=campaign.pk)
+    if (
+        campaign.status != CampaignStatus.ACTIVE
+        or campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).exists()
+    ):
+        return False
+    if campaign.assessments.filter(state=AssessmentState.APPROVED).exists():
+        campaign.status = CampaignStatus.COMPLETED
+        campaign.completed_at = timezone.now()
+        campaign.save(update_fields=["status", "completed_at", "updated_at"])
+    else:
+        # Every assessment was removed: nothing was assessed, so the campaign didn't happen.
+        campaign.status = CampaignStatus.CANCELLED
+        campaign.cancelled_at = timezone.now()
+        campaign.cancellation_reason = gettext("All assessments were removed.")
+        campaign.save(update_fields=["status", "cancelled_at", "cancellation_reason", "updated_at"])
+    return True
+
+
+def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
+    people = {assessment.executor_id, assessment.reviewer_id} - {None}
+    assessment.state = AssessmentState.REMOVED
+    assessment.removed_by = actor
+    assessment.removed_at = timezone.now()
+    assessment.removal_reason = reason
+    assessment.save(update_fields=["state", "removed_by", "removed_at", "removal_reason", "updated_at"])
+    record_transition(assessment, actor, "REMOVE", metadata={"reason": reason})
+    # Removal skips this cycle: the daily recurrence must not bring the control straight back.
+    item = assessment.program_control
+    if item.next_due and item.next_due <= timezone.localdate():
+        item.next_due = next_due_date(item.cadence, timezone.localdate())
+        item.save(update_fields=["next_due", "updated_at"])
+    from work.reconciliation import reconcile_responsibilities
+
+    # The executor and reviewer tasks derive from open assessments; this closes them.
+    reconcile_responsibilities(people)
+
+
+@transaction.atomic
+def remove_assessment(assessment: ControlAssessment, actor, *, reason: str) -> ControlAssessment:
+    """Take a control out of a running campaign, keeping the record and its reason for history."""
+    assessment = (
+        ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+        .select_related("campaign__program")
+        .get(pk=assessment.pk)
+    )
+    if not can_manage_program(actor, assessment.campaign.program, action="delete"):
+        raise ValidationError(gettext("You cannot remove assessments from this campaign."))
+    if assessment.campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError(gettext("The campaign is not running."))
+    if assessment.state in CLOSED_ASSESSMENT_STATES:
+        raise ValidationError(gettext("Only open assessments can be removed."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Inform the reason for the removal."))
+    _remove(assessment, actor, reason)
+    _complete_if_done(assessment.campaign)
+    return assessment
+
+
+@transaction.atomic
+def close_campaign_with_open_items(campaign: AssessmentCampaign, actor, *, reason: str) -> AssessmentCampaign:
+    """Complete a campaign whose remaining assessments won't be finished; they are removed with the reason."""
+    campaign = (
+        AssessmentCampaign.objects.select_for_update(of=("self",))
+        .select_related("program")
+        .get(pk=campaign.pk)
+    )
+    if not can_manage_program(actor, campaign.program, action="update"):
+        raise ValidationError(gettext("You cannot close this campaign."))
+    if campaign.status != CampaignStatus.ACTIVE:
+        raise ValidationError(gettext("The campaign is not running."))
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError(gettext("Explain why the campaign closes with open assessments."))
+    open_items = list(
+        campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES).select_for_update(of=("self",))
+    )
+    if not campaign.assessments.filter(state=AssessmentState.APPROVED).exists():
+        raise ValidationError(
+            gettext("No assessment was approved; cancel the campaign instead of closing it.")
+        )
+    for assessment in open_items:
+        _remove(assessment, actor, reason)
+    campaign.closure_note = reason
+    campaign.save(update_fields=["closure_note", "updated_at"])
+    _complete_if_done(campaign)
+    AuditEvent.append(
+        action="COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS",
+        object_type="compliance.assessmentcampaign",
+        object_id=str(campaign.pk),
+        actor=actor,
+        after={"status": campaign.status, "removed": len(open_items), "reason": reason},
+    )
+    return campaign
 
 
 def reassign_assessment_executor(assessment: ControlAssessment, actor, executor, *, reason: str):
@@ -393,9 +515,15 @@ def assessment_submission_issues(assessment: ControlAssessment) -> list[str]:
         issues.append(gettext("Report the overall result and current maturity."))
     if (
         assessment.result in {ConformityResult.CONFORMS, ConformityResult.PARTIAL}
-        and not assessment.evidence.exists()
+        and not assessment.evidence.filter(
+            Q(valid_until__isnull=True) | Q(valid_until__gte=timezone.localdate())
+        ).exists()
     ):
-        issues.append(gettext("A compliant or partial result requires at least one piece of evidence."))
+        issues.append(
+            gettext(
+                "A compliant or partial result requires at least one piece of evidence that has not expired."
+            )
+        )
     if (
         assessment.result
         in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING, ConformityResult.NOT_APPLICABLE}
@@ -662,10 +790,15 @@ def approve_assessment(
     item = assessment.program_control
     item.next_due = next_due_date(item.cadence, assessment.approved_at.date())
     item.save(update_fields=["next_due", "updated_at"])
-    if not assessment.campaign.assessments.exclude(state=AssessmentState.APPROVED).exists():
-        assessment.campaign.status = CampaignStatus.COMPLETED
-        assessment.campaign.completed_at = now
-        assessment.campaign.save(update_fields=["status", "completed_at", "updated_at"])
+    # A campaign started under an earlier revision still schedules the control's current row.
+    current_baseline_id = assessment.campaign.program.current_baseline_id
+    if current_baseline_id and current_baseline_id != item.baseline_id:
+        for current in ProgramControl.objects.filter(
+            baseline_id=current_baseline_id, control_id=item.control_id
+        ):
+            current.next_due = next_due_date(current.cadence, assessment.approved_at.date())
+            current.save(update_fields=["next_due", "updated_at"])
+    _complete_if_done(assessment.campaign)
     notify(
         assessment.executor,
         key=f"compliance-approved:{assessment.pk}",
@@ -856,6 +989,19 @@ def decide_exception(
     exception.decided_at = timezone.now()
     exception.decision_notes = notes
     exception.save(update_fields=["status", "decided_by", "decided_at", "decision_notes", "updated_at"])
+    if approve:
+        # The exception suspends the control: its open assessments leave their running campaigns.
+        reason = gettext("Exception approved until {value0}.").format(
+            value0=localized_date(exception.valid_until)
+        )
+        for assessment in (
+            ControlAssessment.objects.select_for_update(of=("self", "campaign"))
+            .filter(program_control=exception.program_control, campaign__status=CampaignStatus.ACTIVE)
+            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
+            .select_related("campaign")
+        ):
+            _remove(assessment, actor, reason)
+            _complete_if_done(assessment.campaign)
     from governance.services.grc_work import finish_task
 
     finish_task(exception)
@@ -1128,7 +1274,7 @@ def schedule_compliance_work() -> dict:
             campaign__program=item.baseline.program,
             campaign__status=CampaignStatus.ACTIVE,
             program_control__control=item.control,
-        ).exclude(state=AssessmentState.APPROVED)
+        ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
         if open_assessments.exists():
             # Late alerts to the executor only while the assessment is still with
             # them (not SUBMITTED/awaiting review) — see ASSESSMENT_EXECUTOR_STATES.
@@ -1171,9 +1317,11 @@ def schedule_compliance_work() -> dict:
             )
             continue
         if not item.tests.filter(active=True, approved_revision__state="APPROVED").exists():
+            year, week, _weekday = today.isocalendar()
             notify(
                 item.owner,
-                key=f"procedure-required:{item.pk}:{today}",
+                # Weekly, not daily: the owner needs time to prepare and approve the procedure.
+                key=f"procedure-required:{item.pk}:{year}-W{week}",
                 title=gettext_lazy("Prepare test procedure"),
                 message=gettext_lazy("Recurrence requires at least one approved procedure."),
                 link=reverse("compliance:baseline-detail", kwargs={"pk": item.baseline_id}),

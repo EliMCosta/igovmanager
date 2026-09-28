@@ -78,6 +78,7 @@ The diagrams are workflow overviews, not exhaustive state-machine specifications
 
 - Service observations retain source evidence while compatible intervals contribute to a duration-weighted draft; reviewed or conflicting measurements require reconciliation. Coverage completeness uses exact durations.
 - Contract export downloads recheck current access to the exported records and their original units.
+- Tasks, governance risks and compliance findings can also be exported (CSV, XLSX, PDF) from their lists with the current search filters. Each needs the export action of its capability, and the download is refused unless every exported row is still within the downloader's export scope. Contract exports also carry committed, recognized, paid and available amounts.
 - Organizational analysis filters were compared with the existing governance, contract, access and job workflows before refreshing their review attestations.
 
 ## Alignment changes in 1.1.0

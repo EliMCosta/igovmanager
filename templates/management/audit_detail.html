@@ -1,0 +1,31 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Audit event" %} {{ event.pk }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Traceability" %}</span><h1 id="audit-event-heading">{{ action_label }}</h1><p class="page-header-description">{{ object_label }} · <code>{{ event.object_id|default:"—" }}</code></p></div>
+  <div class="page-header-actions">{% if history_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ history_url }}{% endscope_link %}">{% translate "All events of this record" %}</a>{% endif %}</div>
+</header>
+<section class="panel mb-4" aria-labelledby="audit-event-facts">
+  <h2 class="text-base" id="audit-event-facts">{% translate "Event" %}</h2>
+  <dl class="grid grid-cols-12 gap-2 text-sm">
+    <dt class="col-span-12 md:col-span-3">{% translate "Date" %}</dt><dd class="col-span-12 md:col-span-9">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</dd>
+    <dt class="col-span-12 md:col-span-3">{% translate "Actor" %}</dt><dd class="col-span-12 md:col-span-9">{{ event.actor_identifier|default:_("System") }}</dd>
+    <dt class="col-span-12 md:col-span-3">{% translate "Action code" %}</dt><dd class="col-span-12 md:col-span-9"><code>{{ event.action }}</code></dd>
+    <dt class="col-span-12 md:col-span-3">{% translate "Origin" %}</dt><dd class="col-span-12 md:col-span-9">{{ event.source|default:"—" }}</dd>
+    <dt class="col-span-12 md:col-span-3">{% translate "Request ID" %}</dt><dd class="col-span-12 md:col-span-9"><code>{{ event.request_id|default:"—" }}</code></dd>
+    <dt class="col-span-12 md:col-span-3">{% translate "Hash" %}</dt><dd class="col-span-12 md:col-span-9"><code>{{ event.entry_hash }}</code></dd>
+  </dl>
+</section>
+<section class="panel mb-4" aria-labelledby="audit-event-changes">
+  <h2 class="text-base" id="audit-event-changes">{% translate "Changes" %}</h2>
+  {% if changes %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table ui-table-compact" aria-labelledby="audit-event-changes"><thead><tr><th>{% translate "Field" %}</th><th>{% translate "Before" %}</th><th>{% translate "After" %}</th></tr></thead><tbody>
+  {% for row in changes %}<tr{% if row.changed %} class="font-semibold"{% endif %}><td>{{ row.field }}{% if row.changed %} <span class="ui-badge ui-tone-warning">{% translate "changed" %}</span>{% endif %}</td><td>{{ row.before }}</td><td>{{ row.after }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="text-muted">{% translate "This event recorded no field values." %}</p>{% endif %}
+</section>
+{% if metadata %}<section class="panel" aria-labelledby="audit-event-metadata"><h2 class="text-base" id="audit-event-metadata">{% translate "Details" %}</h2><dl class="text-sm">{% for key, value in metadata %}<dt>{{ key }}</dt><dd><code class="break-words">{{ value|truncatechars:2000 }}</code></dd>{% endfor %}</dl></section>{% endif %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

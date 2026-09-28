@@ -21,7 +21,7 @@
           <td>{{ item.owner|default:_("Not allocated") }}</td>
           {% if show_response_due %}<td class="ui-cell-numeric">{{ item.response_due_date|date:"SHORT_DATE_FORMAT" }}{% if item.response_overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>{% endif %}
           <td class="ui-cell-numeric">{{ item.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if item.overdue %} <span class="ui-badge ui-tone-danger">{% translate "late" %}</span>{% endif %}</td>
-          <td>{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}</td>
+          <td>{% blocktranslate with value0=item.actions_done value1=item.actions_total %}{{ value0 }} of {{ value1 }} done{% endblocktranslate %}{% include "compliance/_finding_verification.html" with state=item.verification %}</td>
           <td>{{ item.risk_link_label }}</td>
         </tr>
       {% empty %}

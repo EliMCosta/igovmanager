@@ -604,9 +604,9 @@ def test_compliance_separates_audits_and_results_into_focused_groups(route_name,
 @pytest.mark.parametrize(
     ("route_name", "kwargs", "tab", "destination"),
     [
-        ("management:export-list", None, "Contratos", "management:export-list"),
-        ("management:export-detail", {"pk": uuid4()}, "Contratos", "management:export-list"),
-        ("management:export-download", {"pk": uuid4()}, "Contratos", "management:export-list"),
+        ("management:export-list", None, "Exportações", "management:export-list"),
+        ("management:export-detail", {"pk": uuid4()}, "Exportações", "management:export-list"),
+        ("management:export-download", {"pk": uuid4()}, "Exportações", "management:export-list"),
         ("compliance:report-list", None, "Conformidade", "compliance:report-list"),
         ("compliance:report-request", {"program_pk": uuid4()}, "Conformidade", "compliance:report-list"),
         ("compliance:report-download", {"pk": uuid4()}, "Conformidade", "compliance:report-list"),
@@ -643,7 +643,7 @@ def test_exports_share_operation_navigation_on_desktop_and_mobile(route_name, kw
     ):
         assert navigation.count('aria-current="page"') == 1
         assert (f'class="active" aria-current="page" href="{reverse(destination)}">{tab}</a>') in navigation
-        assert f'href="{reverse("management:export-list")}">Contratos</a>' in navigation
+        assert f'href="{reverse("management:export-list")}">Exportações</a>' in navigation
         assert f'href="{reverse("compliance:report-list")}">Conformidade</a>' in navigation
     assert f"<summary>Exportações e relatórios: {tab}</summary>" in body
 
@@ -663,7 +663,7 @@ def test_export_tabs_follow_compliance_access(client, user_factory, role, can_ac
     )
     navigation = response.context["management_navigation"]["local_navigation"]
     assert [link["label"] for link in navigation["primary"]] == (
-        ["Contratos", "Conformidade"] if can_access else []
+        ["Exportações", "Conformidade"] if can_access else []
     )
     assert ('class="module-navigation"' in response.content.decode()) == can_access
     assert (reverse("compliance:report-list") in response.content.decode()) == can_access

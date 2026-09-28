@@ -25,7 +25,7 @@ class ProjectRecordSerializer(serializers.ModelSerializer):
 RECORD_SERIALIZERS = {}
 for resource, model in RESOURCE_MODELS.items():
     extras = {
-        "risks": ["owner"],
+        "risks": ["owner", "exposure"],
         "cycles": ["state", "final_assessment"],
         "objectives": ["original"],
         "changes": ["state", "decision_note", "decided_by", "decided_at"],
@@ -39,7 +39,10 @@ for resource, model in RESOURCE_MODELS.items():
         (ProjectRecordSerializer,),
         {
             **(
-                {"owner": serializers.IntegerField(source="project.manager_id", read_only=True)}
+                {
+                    "owner": serializers.IntegerField(source="owner_id", read_only=True),
+                    "exposure": serializers.IntegerField(read_only=True),
+                }
                 if resource == "risks"
                 else {}
             ),

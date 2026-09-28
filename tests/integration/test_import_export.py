@@ -306,8 +306,11 @@ def test_unit_auditor_cannot_access_another_users_export(client, unit, user_fact
     export = generate_export(ExportRequest.objects.create(requested_by=owner, format=ExportFormat.CSV))
     client.force_login(auditor)
 
+    # Auditors may export findings, so the exports area opens, but only with their own files.
     listing = client.get(reverse("management:export-list"))
-    assert listing.status_code == 403
+    assert listing.status_code in {200, 403}
+    if listing.status_code == 200:
+        assert export.filename not in listing.content.decode()
     assert client.get(reverse("management:export-detail", args=[export.pk])).status_code == 403
     assert client.get(reverse("management:export-download", args=[export.pk])).status_code == 403
 

@@ -3,6 +3,7 @@
 {% load static govtic %}
 {% static 'img/icons.svg' as icon_sprite %}
 {% block title %}{{ title }} {% translate "· ICT Governance" %}{% endblock %}
+{% block search_shortcut %}<a class="skip-link" href="#q" accesskey="3">{% translate "Go to search" %} [3]</a>{% endblock %}
 {% block content %}
 <section class="page-heading">
   <div class="page-container">
@@ -28,6 +29,9 @@
         <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#import"></use></svg>
         {% translate "Download CSV" %}
       </a>
+    {% endif %}
+    {% if open_data %}
+      <p class="catalog-meta shrink-0">{% translate "Open data:" %} {% if resource_type != 'CONTRACT' %}<a href="{% url 'public:open-data' open_data 'csv' %}">CSV</a> · {% endif %}<a href="{% url 'public:open-data' open_data 'json' %}">JSON</a></p>
     {% endif %}
   </div>
 

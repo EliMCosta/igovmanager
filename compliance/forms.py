@@ -387,7 +387,7 @@ class BaselineDefaultsForm(forms.Form):
         + list(ProgramControl._meta.get_field("cadence").choices),
     )
     domains = forms.ModelMultipleChoiceField(
-        label=gettext_lazy("Restrict to fields (optional)"),
+        label=gettext_lazy("Restrict to domains (optional)"),
         queryset=SCFDomain.objects.none(),
         required=False,
     )
@@ -403,6 +403,35 @@ class BaselineDefaultsForm(forms.Form):
             self.fields["domains"].queryset = baseline.release.domains.all()
         for field in self.fields.values():
             field.widget.attrs["class"] = "ui-select"
+
+
+class BaselineScheduleForm(forms.Form):
+    first_due = forms.DateField(
+        label=gettext_lazy("First assessments due on"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+    spread_days = forms.IntegerField(
+        label=gettext_lazy("Spread over (days)"),
+        min_value=0,
+        max_value=730,
+        initial=90,
+        help_text=gettext_lazy("Due dates are spread evenly over this many days, domain by domain."),
+    )
+    domains = forms.ModelMultipleChoiceField(
+        label=gettext_lazy("Restrict to domains (optional)"),
+        queryset=SCFDomain.objects.none(),
+        required=False,
+    )
+    only_unscheduled = forms.BooleanField(
+        label=gettext_lazy("Only controls without a due date"), required=False, initial=True
+    )
+
+    def __init__(self, *args, baseline=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if baseline:
+            self.fields["domains"].queryset = baseline.release.domains.all()
+        for name, field in self.fields.items():
+            if name != "only_unscheduled":
+                field.widget.attrs["class"] = "ui-input" if name != "domains" else "ui-select"
 
 
 class ControlTestForm(ComplianceStyledForm):
@@ -546,17 +575,20 @@ class CampaignForm(ComplianceStyledForm):
             elif not self.selected_controls():
                 self.add_error("controls", gettext("No baseline control matches the selected filters."))
             else:
+                approved = ControlTest.objects.filter(active=True, approved_revision__state="APPROVED")
                 missing_tests = list(
                     ProgramControl.objects.filter(pk__in=[item.pk for item in self.selected_controls()])
-                    .exclude(tests__active=True)
+                    .exclude(pk__in=approved.values("program_control_id"))
+                    .order_by("control__code")
                     .values_list("control__code", flat=True)
                 )
                 if missing_tests:
                     self.add_error(
                         "controls",
-                        gettext("List at least one active test before creating the campaign for:")
-                        + ", ".join(missing_tests)
-                        + ".",
+                        gettext(
+                            "These controls need an active test with an approved procedure before the "
+                            "campaign: {value0}."
+                        ).format(value0=", ".join(missing_tests)),
                     )
         return cleaned_data
 
@@ -616,12 +648,20 @@ class EvidenceForm(forms.Form):
         {"title": gettext_lazy("Evidence"), "fields": ("title", "description", "file", "url")},
         {
             "title": gettext_lazy("Related information"),
-            "fields": ("erl_code", "supersedes", "shared_with_descendants"),
+            "fields": ("valid_until", "erl_code", "supersedes", "shared_with_descendants"),
             "secondary": True,
         },
     )
 
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
+    valid_until = forms.DateField(
+        label=gettext_lazy("Valid until"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text=gettext_lazy(
+            "Leave blank when the evidence does not expire (e.g. a policy until revised)."
+        ),
+    )
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
@@ -939,6 +979,7 @@ class ExternalFindingForm(ComplianceStyledForm):
             "title": gettext_lazy("Response and remediation"),
             "fields": ("severity", "owner", "response_due_date", "remediation_due_date"),
         },
+        {"title": gettext_lazy("Related controls"), "fields": ("related_controls",), "secondary": True},
     )
     field_presentation = {"reference": {"size": "medium"}, "title": {"size": "wide"}}
 
@@ -953,6 +994,7 @@ class ExternalFindingForm(ComplianceStyledForm):
             "owner",
             "response_due_date",
             "remediation_due_date",
+            "related_controls",
         ]
         widgets = {
             "response_due_date": forms.DateInput(attrs={"type": "date"}),
@@ -971,6 +1013,10 @@ class ExternalFindingForm(ComplianceStyledForm):
         self.fields["response_due_date"].label = gettext("Time limit for reply")
         self.fields["response_due_date"].initial = report.response_due_date
         self.fields["remediation_due_date"].label = gettext("Initial period of action")
+        from compliance.services.findings import finding_control_choices
+
+        self.fields["related_controls"].queryset = finding_control_choices(self.instance)
+        self.fields["related_controls"].widget.attrs["data-searchable"] = "true"
 
 
 class FindingActionForm(ComplianceStyledForm):

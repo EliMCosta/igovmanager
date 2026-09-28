@@ -104,6 +104,7 @@ from compliance.services.programs import (
     baseline_readiness,
     create_next_baseline,
     rebuild_baseline_controls,
+    schedule_baseline_controls,
 )
 from compliance.services.reports import build_report_snapshot, generate_report
 from compliance.services.workflow import (
@@ -550,6 +551,7 @@ def test_scheduler_replaces_cancelled_work_without_overdue_alerts(catalog_factor
     baseline, item = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    schedule_baseline_controls(baseline, manager, first_due=timezone.localdate())
     yesterday = timezone.localdate() - timedelta(days=1)
     prepare_procedures(program)
     cancelled = start_campaign(
@@ -584,6 +586,7 @@ def test_scheduler_does_not_recreate_a_same_day_cancelled_recurrence(
     baseline, item = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    schedule_baseline_controls(baseline, manager, first_due=timezone.localdate())
 
     prepare_procedures(program)
     first = schedule_compliance_work()
@@ -1490,6 +1493,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     parent, _ = configured_baseline(institutional, release, control, global_manager)
     plan_execution(baseline=parent)
     activate_baseline(parent, global_manager)
+    schedule_baseline_controls(parent, global_manager, first_due=timezone.localdate())
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     RoleAssignment.objects.create(user=unit_manager, role=Role.GOVERNANCE_MANAGER, unit=None)
     RoleAssignment.objects.create(user=unit_manager, role=Role.COMPLIANCE_MANAGER, unit=None)
@@ -1500,6 +1504,7 @@ def test_exception_requires_another_global_manager_and_expiration_notifies(
     item.save()
     plan_execution(baseline=baseline)
     activate_baseline(baseline, unit_manager)
+    schedule_baseline_controls(baseline, unit_manager, first_due=timezone.localdate())
     exception = ControlException(
         program_control=item,
         justification="Impossibilidade temporária",
@@ -1720,6 +1725,7 @@ def test_recurring_assessment_is_due_in_thirty_days(catalog_factory, user_factor
     baseline, item = configured_baseline(program, release, control, manager)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, manager)
+    schedule_baseline_controls(baseline, manager, first_due=timezone.localdate())
     prepare_procedures(program)
 
     result = schedule_compliance_work()
@@ -1987,6 +1993,7 @@ def test_assessment_executor_task_and_late_alert_stop_on_submission(
     baseline, _ = configured_baseline(program, release, control, executor)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    schedule_baseline_controls(baseline, executor, first_due=timezone.localdate())
     prepare_procedures(program)
     campaign = start_campaign(
         program=program,
@@ -3748,6 +3755,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
     baseline, item = configured_baseline(program, release, control, executor, mode=ExecutionMode.CENTRAL)
     plan_execution(baseline=baseline)
     activate_baseline(baseline, executor)
+    schedule_baseline_controls(baseline, executor, first_due=timezone.localdate())
     item.refresh_from_db()
     assert item.next_due == timezone.localdate()
     child_program = ComplianceProgram.objects.create(code="LOCAL", name="Unidade", unit=unit, parent=program)
@@ -3761,6 +3769,7 @@ def test_scheduler_does_not_duplicate_open_assessments(catalog_factory, user_fac
     )
     plan_execution(baseline=child_baseline)
     activate_baseline(child_baseline, executor)
+    schedule_baseline_controls(child_baseline, executor, first_due=timezone.localdate())
     prepare_procedures(program)
     first = schedule_compliance_work()
     second = schedule_compliance_work()

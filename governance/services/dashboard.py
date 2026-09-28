@@ -30,7 +30,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext
 
 from compliance.models import (
-    AssessmentState,
+    CLOSED_ASSESSMENT_STATES,
     CampaignStatus,
     ComplianceFinding,
     ComplianceProgram,
@@ -82,6 +82,7 @@ from governance.models import (
     RenewalState,
     RiskStatus,
     Service,
+    Supplier,
     SupplierEvaluation,
     SupplierStatus,
     TopologyReachability,
@@ -109,6 +110,7 @@ from governance.services.planning import (
     planning_cycles_for_units,
     planning_cycles_in_attention,
 )
+from governance.services.planning_workspace import execution_panel as planning_execution_panel
 
 SCOPE_PRIORITY_LIMIT = 12
 
@@ -589,7 +591,13 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     supplier_metrics = supplier_queryset.aggregate(
         total=Count("pk", distinct=True),
-        blocked=Count("pk", filter=Q(status=SupplierStatus.BLOCKED), distinct=True),
+        # An expired sanction no longer counts as a block.
+        blocked=Count(
+            "pk",
+            filter=Q(status=SupplierStatus.BLOCKED)
+            & (Q(blocked_until__isnull=True) | Q(blocked_until__gte=timezone.localdate())),
+            distinct=True,
+        ),
     )
     supplier_count = supplier_metrics["total"]
     blocked_supplier_count = supplier_metrics["blocked"]
@@ -803,7 +811,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         )
         assessment_candidates = _bounded_records(
             all_scoped_assessments.filter(campaign__status=CampaignStatus.ACTIVE)
-            .exclude(state=AssessmentState.APPROVED)
+            .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .select_related("campaign__program__unit", "program_control__control"),
             Q(due_date__lte=horizon),
             ordering=("due_date", "program_control__control__code"),
@@ -1371,7 +1379,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
             "format": "number",
             "by_unit": lambda: Counter(
                 _unit_key(unit_id)
-                for unit_id, _ in supplier_queryset.filter(status=SupplierStatus.BLOCKED)
+                for unit_id, _ in supplier_queryset.filter(
+                    pk__in=Supplier.objects.currently_blocked().values("pk")
+                )
                 .order_by()
                 .values_list("contracts__unit_id", "pk")
                 .distinct()
@@ -1616,6 +1626,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
         else [],
+        "planning_execution": planning_execution_panel(user, visible_cycles, today=today)
+        if section == "management" and readable(reverse("management:planning-list"))
+        else None,
         "generated_at": timezone.localtime(),
     }
 
@@ -1742,5 +1755,6 @@ def _operation_overview(user, raw_unit):
         "priorities": priorities[:SCOPE_PRIORITY_LIMIT],
         "domain_overview": summaries,
         "planning_overview": [],
+        "planning_execution": None,
         "generated_at": timezone.localtime(),
     }

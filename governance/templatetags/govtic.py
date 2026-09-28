@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django import forms, template
 from django.urls import NoReverseMatch, reverse
@@ -533,6 +534,49 @@ def snapshot_label(value, kind):
 @register.filter
 def snapshot_status(value, resource_type):
     return snapshot_label(value, "SupplierStatus" if resource_type == "SUPPLIER" else "ContractStatus")
+
+
+@register.filter
+def audit_action(action):
+    from governance.services.audit_presentation import action_label
+
+    return action_label(action)
+
+
+@register.filter
+def audit_object(object_type):
+    from governance.services.audit_presentation import object_label
+
+    return object_label(object_type)
+
+
+@register.inclusion_tag("management/_audit_history_link.html", takes_context=True)
+def audit_history_link(context, record):
+    """A link to the audit trail of ``record`` for users who may read the audit trail."""
+    from core.navigation import can_read_navigation
+
+    request = context.get("request")
+    allowed = bool(request and record is not None and can_read_navigation(request.user, "audit"))
+    return {
+        "request": request,
+        "url": f"{reverse('management:audit-list')}?"
+        + urlencode({"object": str(record.pk), "type": record._meta.label_lower})
+        if allowed
+        else "",
+    }
+
+
+@register.simple_tag
+def organization_profile():
+    """The organization settings for the public header and footer; None when unavailable."""
+    from django.db import DatabaseError
+
+    from core.localization import organization_settings
+
+    try:
+        return organization_settings()
+    except DatabaseError:
+        return None
 
 
 @register.simple_tag

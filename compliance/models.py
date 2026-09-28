@@ -1157,6 +1157,11 @@ class AssessmentCampaign(TimeStampedUUIDModel):
     )
     cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Cancelled at"))
     cancellation_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Cancellation reason"))
+    closure_note = models.TextField(
+        blank=True,
+        verbose_name=gettext_lazy("Closing note"),
+        help_text=gettext_lazy("Why it closed with open items."),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Assessment campaign")
@@ -1176,7 +1181,11 @@ class AssessmentState(models.TextChoices):
     SUBMITTED = "SUBMETIDA", gettext_lazy("Submitted")
     RETURNED = "DEVOLVIDA", gettext_lazy("Returned")
     APPROVED = "APROVADA", gettext_lazy("Approved")
+    REMOVED = "REMOVIDA", gettext_lazy("Removed from campaign")
 
+
+# Assessments no longer open: approved, or taken out of their campaign with a reason.
+CLOSED_ASSESSMENT_STATES = (AssessmentState.APPROVED, AssessmentState.REMOVED)
 
 # States in which the assessment sits with the executor (drafting or redoing it),
 # as opposed to SUBMITTED (with the reviewer) or APPROVED (closed). Late alerts and
@@ -1258,6 +1267,16 @@ class ControlAssessment(TimeStampedUUIDModel):
     )
     approved_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Approved at"))
     review_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Review notes"))
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="removed_control_assessments",
+        verbose_name=gettext_lazy("Removed by"),
+    )
+    removed_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Removed at"))
+    removal_reason = models.TextField(blank=True, verbose_name=gettext_lazy("Reason for removal"))
 
     class Meta:
         verbose_name = gettext_lazy("Control assessment")
@@ -1275,31 +1294,37 @@ class ControlAssessment(TimeStampedUUIDModel):
 
     @property
     def overdue(self) -> bool:
-        return self.state != AssessmentState.APPROVED and self.due_date < timezone.localdate()
+        return self.state not in CLOSED_ASSESSMENT_STATES and self.due_date < timezone.localdate()
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if self.pk:
             previous = type(self).objects.filter(pk=self.pk).only("state").first()
             if previous and previous.state == AssessmentState.APPROVED:
                 raise ValidationError(gettext("Approved evaluations are immutable."))
+            if previous and previous.state == AssessmentState.REMOVED:
+                raise ValidationError(gettext("Removed assessments are kept for history only."))
             allowed_transitions = {
                 AssessmentState.DRAFT: {
                     AssessmentState.DRAFT,
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.IN_PROGRESS: {
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.RETURNED: {
                     AssessmentState.RETURNED,
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.SUBMITTED,
+                    AssessmentState.REMOVED,
                 },
                 AssessmentState.SUBMITTED: {
                     AssessmentState.RETURNED,
                     AssessmentState.APPROVED,
+                    AssessmentState.REMOVED,
                 },
             }
             if previous and self.state not in allowed_transitions.get(previous.state, set()):
@@ -1455,11 +1480,31 @@ class EvidenceArtifact(TimeStampedUUIDModel):
         related_name="successors",
         verbose_name=gettext_lazy("Supersedes"),
     )
+    valid_until = models.DateField(
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Valid until"),
+        help_text=gettext_lazy(
+            "Leave blank when the evidence does not expire (e.g. a policy until revised)."
+        ),
+    )
+    reused_from = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reuses",
+        verbose_name=gettext_lazy("Reused from"),
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Evidence artifact")
         verbose_name_plural = gettext_lazy("Evidence artifacts")
         ordering = ["-created_at"]
+
+    @property
+    def expired(self) -> bool:
+        return bool(self.valid_until and self.valid_until < timezone.localdate())
 
     @property
     def access_url(self) -> str:
@@ -2187,6 +2232,13 @@ class ComplianceFinding(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Risk disposition"),
     )
     risk_justification = models.TextField(blank=True, verbose_name=gettext_lazy("Risk justification"))
+    related_controls = models.ManyToManyField(
+        SCFControl,
+        blank=True,
+        related_name="linked_findings",
+        verbose_name=gettext_lazy("Related controls"),
+        help_text=gettext_lazy("Controls whose later assessments verify that the finding was remediated."),
+    )
     risks = models.ManyToManyField(
         GovernanceRisk, blank=True, related_name="compliance_findings", verbose_name=gettext_lazy("Risks")
     )

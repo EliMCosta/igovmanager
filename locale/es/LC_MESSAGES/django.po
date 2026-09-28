@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 00:15-0300\n"
+"POT-Creation-Date: 2026-09-28 14:08-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -309,11 +309,25 @@ msgstr "Cadencia (opcional)"
 msgid "Keep cadence imported"
 msgstr "Mantenga cadencia importada"
 
-msgid "Restrict to fields (optional)"
-msgstr "Restringir a campos (opcional)"
+msgid "Restrict to domains (optional)"
+msgstr "Restringir a dominios (opcional)"
 
 msgid "Only fill fields that are still unset"
 msgstr "Rellenar solo los campos aún no definidos"
+
+msgid "First assessments due on"
+msgstr "Primeras evaluaciones vencen el"
+
+msgid "Spread over (days)"
+msgstr "Distribuir a lo largo de (días)"
+
+msgid "Due dates are spread evenly over this many days, domain by domain."
+msgstr ""
+"Los vencimientos se distribuyen de forma uniforme a lo largo de estos días, "
+"dominio por dominio."
+
+msgid "Only controls without a due date"
+msgstr "Solo controles sin fecha de vencimiento"
 
 msgid "Test definition"
 msgstr "Definición de la prueba"
@@ -360,8 +374,13 @@ msgid "No baseline control matches the selected filters."
 msgstr ""
 "Ningún control de la línea base coincide con los filtros seleccionados."
 
-msgid "List at least one active test before creating the campaign for:"
-msgstr "Lista al menos una prueba activa antes de crear la campaña para:"
+#, python-brace-format
+msgid ""
+"These controls need an active test with an approved procedure before the "
+"campaign: {value0}."
+msgstr ""
+"Estos controles necesitan una prueba activa con procedimiento aprobado antes "
+"de la campaña: {value0}."
 
 msgid "Linked risks"
 msgstr "Riesgos vinculados"
@@ -377,6 +396,15 @@ msgstr "Justificación"
 
 msgid "Evidence"
 msgstr "Evidencias"
+
+msgid "Valid until"
+msgstr "Válido hasta"
+
+msgid ""
+"Leave blank when the evidence does not expire (e.g. a policy until revised)."
+msgstr ""
+"Déjelo en blanco cuando la evidencia no vence (por ejemplo, una política "
+"hasta su revisión)."
 
 msgid "Private file"
 msgstr "Archivo privado"
@@ -501,6 +529,9 @@ msgstr "Hallazgo"
 
 msgid "Response and remediation"
 msgstr "Respuesta y corrección"
+
+msgid "Related controls"
+msgstr "Controles relacionados"
 
 msgid "Reference of finding in the report"
 msgstr "Referencia de la búsqueda en el informe"
@@ -1050,9 +1081,6 @@ msgstr "Vencido"
 msgid "Compensating controls"
 msgstr "Controles compensatorios"
 
-msgid "Valid until"
-msgstr "Válido hasta"
-
 msgid "Requested by"
 msgstr "Solicitada por"
 
@@ -1120,6 +1148,12 @@ msgstr "Cancelada"
 msgid "Cancellation reason"
 msgstr "Razón de cancelación"
 
+msgid "Closing note"
+msgstr "Nota de cierre"
+
+msgid "Why it closed with open items."
+msgstr "Por qué se cerró con elementos abiertos."
+
 msgid "Assessment campaign"
 msgstr "Campaña de evaluación"
 
@@ -1137,6 +1171,9 @@ msgstr "Presentado"
 
 msgid "Returned"
 msgstr "Regresados"
+
+msgid "Removed from campaign"
+msgstr "Retirada de la campaña"
 
 msgid "Compliant"
 msgstr "Conforme"
@@ -1180,6 +1217,15 @@ msgstr "Aprobado el"
 msgid "Review notes"
 msgstr "Notas de examen"
 
+msgid "Removed by"
+msgstr "Retirada por"
+
+msgid "Removed at"
+msgstr "Retirada"
+
+msgid "Reason for removal"
+msgstr "Motivo del retiro"
+
 msgid "Control assessment"
 msgstr "Evaluación del control"
 
@@ -1188,6 +1234,9 @@ msgstr "Evaluaciones de control"
 
 msgid "Approved evaluations are immutable."
 msgstr "Las evaluaciones aprobadas son inmutables."
+
+msgid "Removed assessments are kept for history only."
+msgstr "Las evaluaciones retiradas se conservan solo como historial."
 
 msgid "Invalid evaluation status transition."
 msgstr "Transición del estado de evaluación inválida."
@@ -1255,6 +1304,9 @@ msgstr "Compartido con descendientes"
 
 msgid "Supersedes"
 msgstr "Sustituye a"
+
+msgid "Reused from"
+msgstr "Reutilizada de"
 
 msgid "Evidence artifact"
 msgstr "Artefacto de evidencia"
@@ -1586,6 +1638,12 @@ msgstr "Disposición de riesgos"
 msgid "Risk justification"
 msgstr "Justificación del riesgo"
 
+msgid ""
+"Controls whose later assessments verify that the finding was remediated."
+msgstr ""
+"Controles cuyas evaluaciones posteriores verifican que el hallazgo se "
+"subsanó."
+
 msgid "Compliance finding"
 msgstr "Determinación del cumplimiento"
 
@@ -1777,6 +1835,15 @@ msgstr "Destino"
 
 msgid "RTA requested. The file will be available in Exports and reports."
 msgstr "El archivo estará disponible en Exportaciones e informes."
+
+msgid "You are not allowed to create procedures in this program."
+msgstr "No tiene permiso para crear procedimientos en este programa."
+
+#, python-format
+msgid "%(count)s draft procedure created from SCF."
+msgid_plural "%(count)s draft procedures created from SCF."
+msgstr[0] "%(count)s borrador de procedimiento creado a partir del SCF."
+msgstr[1] "%(count)s borradores de procedimiento creados a partir del SCF."
 
 msgid "Select at least one control for the campaign."
 msgstr "Seleccione al menos un control para la campaña."
@@ -2274,6 +2341,22 @@ msgstr "No se permite al ejecutable realizar la evaluación en este ámbito."
 msgid "The evaluation shall be part of the informed program."
 msgstr "La evaluación formará parte del programa informado."
 
+msgid "Only evidence of this program's approved assessments can be reused."
+msgstr ""
+"Solo se pueden reutilizar evidencias de evaluaciones aprobadas de este "
+"programa."
+
+msgid "Expired evidence cannot be reused; attach a current version."
+msgstr ""
+"Una evidencia vencida no se puede reutilizar; adjunte una versión vigente."
+
+msgid "A newer version of this evidence exists; reuse that one instead."
+msgstr ""
+"Existe una versión más reciente de esta evidencia; reutilice esa versión."
+
+msgid "This assessment already has this evidence."
+msgstr "Esta evaluación ya tiene esta evidencia."
+
 msgid "The user cannot add evidence to this action."
 msgstr "El usuario no puede añadir evidencia a esta providencia."
 
@@ -2291,6 +2374,11 @@ msgstr "Esta evidencia no tiene un origen editable."
 
 msgid "The evidence has a successor and must remain in history."
 msgstr "La evidencia tiene un sucesor y debe permanecer en la historia."
+
+msgid "Other assessments reuse this evidence; it must remain in history."
+msgstr ""
+"Otras evaluaciones reutilizan esta evidencia; debe permanecer en el "
+"historial."
 
 msgid "The user cannot link risks to this finding."
 msgstr "El usuario no puede vincular los riesgos con este hallazgo."
@@ -2315,6 +2403,9 @@ msgstr "Adjuntar el informe original."
 msgid "Only the second line can record external audit findings."
 msgstr ""
 "Sólo la segunda línea puede registrar los resultados de auditoría externa."
+
+msgid "Select controls of the program's current baseline."
+msgstr "Seleccione controles de la línea base vigente del programa."
 
 #, python-brace-format
 msgid "External finding attributed: {value0}"
@@ -2397,6 +2488,9 @@ msgid ""
 msgstr ""
 "El plazo actual cambió después de la solicitud; registre una nueva prórroga."
 
+msgid "You cannot change this finding."
+msgstr "No puede cambiar este hallazgo."
+
 msgid "There's a review pending decision."
 msgstr "Hay una revisión pendiente de decisión."
 
@@ -2438,6 +2532,24 @@ msgid ""
 msgstr ""
 "La prueba necesita un procedimiento aprobado antes de que se utilice para "
 "una evaluación posterior."
+
+msgid "Verify that the control is implemented as described."
+msgstr "Verifique que el control está implementado según lo descrito."
+
+#, python-brace-format
+msgid "Evidence requested (SCF ERL): {value0}."
+msgstr "Evidencias solicitadas (ERL del SCF): {value0}."
+
+#, python-brace-format
+msgid "Test of {value0}"
+msgstr "Prueba de {value0}"
+
+#, python-brace-format
+msgid "The control operates as described: {value0}"
+msgstr "El control opera según lo descrito: {value0}"
+
+msgid "A replaced baseline no longer receives procedures."
+msgstr "Una línea base reemplazada ya no recibe procedimientos."
 
 msgid "Only draft baselines accept requirements."
 msgstr "Sólo los proyectos de base aceptan las necesidades."
@@ -2545,6 +2657,15 @@ msgid ""
 msgstr ""
 "Vincular la base de referencia a un compromiso y aprobar el plan o registrar "
 "autorización urgente."
+
+msgid "The user cannot schedule assessments in this scope."
+msgstr "El usuario no puede programar evaluaciones en este ámbito."
+
+msgid "Schedule assessments on the active baseline."
+msgstr "Programe las evaluaciones en la línea base activa."
+
+msgid "The spread cannot be negative."
+msgstr "La distribución no puede ser negativa."
 
 msgid "The user cannot activate baselines in this scope."
 msgstr "El usuario no puede activar las bases de referencia en este ámbito."
@@ -2739,13 +2860,18 @@ msgstr ""
 "Todos los controles seleccionados deben estar disponibles para su ejecución "
 "en esta campaña."
 
+#, python-brace-format
+msgid "These controls are already open in another active campaign: {value0}."
+msgstr "Estos controles ya están abiertos en otra campaña activa: {value0}."
+
 msgid "No local control was selected for the campaign."
 msgstr "No se ha seleccionado ningún control local para la campaña."
 
 #, python-brace-format
-msgid "Control {value0} requires at least one approved test procedure."
+msgid "These controls require at least one approved test procedure: {value0}."
 msgstr ""
-"Control {value0} requiere al menos un procedimiento de prueba aprobado."
+"Estos controles requieren al menos un procedimiento de prueba aprobado: "
+"{value0}."
 
 msgid ""
 "The reviewer shall have the role of Conformity Manager within the scope of "
@@ -2777,6 +2903,28 @@ msgstr ""
 "La responsabilidad fue salvada, pero su tarea central no pudo ser "
 "sincronizada."
 
+msgid "All assessments were removed."
+msgstr "Se retiraron todas las evaluaciones."
+
+msgid "You cannot remove assessments from this campaign."
+msgstr "No puede retirar evaluaciones de esta campaña."
+
+msgid "Only open assessments can be removed."
+msgstr "Solo se pueden retirar evaluaciones abiertas."
+
+msgid "Inform the reason for the removal."
+msgstr "Indique el motivo del retiro."
+
+msgid "You cannot close this campaign."
+msgstr "No puede cerrar esta campaña."
+
+msgid "Explain why the campaign closes with open assessments."
+msgstr "Explique por qué la campaña se cierra con evaluaciones abiertas."
+
+msgid "No assessment was approved; cancel the campaign instead of closing it."
+msgstr ""
+"No se aprobó ninguna evaluación; cancele la campaña en lugar de cerrarla."
+
 msgid "Only the program executable or manager can add tests."
 msgstr "Sólo el programa ejecutable o gerente puede añadir pruebas."
 
@@ -2799,8 +2947,11 @@ msgstr ""
 msgid "Report the overall result and current maturity."
 msgstr "Informe el resultado general y la madurez actual."
 
-msgid "A compliant or partial result requires at least one piece of evidence."
-msgstr "Un resultado conforme o parcial requiere al menos una evidencia."
+msgid ""
+"A compliant or partial result requires at least one piece of evidence that "
+"has not expired."
+msgstr ""
+"Un resultado conforme o parcial requiere al menos una evidencia no vencida."
 
 msgid ""
 "Report the deficiency observed, or the justification for a not applicable "
@@ -2938,6 +3089,10 @@ msgid ""
 "The validity of the exception has already ended; register a new request."
 msgstr ""
 "La validez de la excepción ya ha terminado; registre una nueva solicitud."
+
+#, python-brace-format
+msgid "Exception approved until {value0}."
+msgstr "Excepción aprobada hasta {value0}."
 
 #, python-brace-format
 msgid "The request was {value0}."
@@ -3223,6 +3378,12 @@ msgstr "Control de DSR eliminado y base de referencia recalculada."
 msgid "Default configuration applied to %(count)s control(s)."
 msgstr "Configuración predeterminada aplicada a %(count)s control(es)."
 
+#, python-format
+msgid "Assessment scheduled for %(count)s control."
+msgid_plural "Assessments scheduled for %(count)s controls."
+msgstr[0] "Evaluación programada para %(count)s control."
+msgstr[1] "Evaluaciones programadas para %(count)s controles."
+
 msgid "Baseline activated. The review has become immutable."
 msgstr "Base de referencia activada. La revisión se ha vuelto inmutable."
 
@@ -3288,6 +3449,10 @@ msgstr "Reevaluación — {value0}"
 msgid "Campaign initiated and executors notified."
 msgstr "Campaña iniciada y los verdugos notificados."
 
+#, python-brace-format
+msgid "Left out because already open in another active campaign: {value0}."
+msgstr "Excluidos por estar ya abiertos en otra campaña activa: {value0}."
+
 msgid "Reevaluate control"
 msgstr "Control reevaluado"
 
@@ -3299,6 +3464,12 @@ msgstr "Campaña cancelada con historia preservada."
 
 msgid "Program's on file."
 msgstr "El programa está archivado."
+
+msgid "Campaign closed; open assessments were removed with the reason."
+msgstr "Campaña cerrada; las evaluaciones abiertas se retiraron con el motivo."
+
+msgid "Assessment removed from the campaign."
+msgstr "Evaluación retirada de la campaña."
 
 msgid "open evaluations of ongoing campaigns"
 msgstr "evaluaciones abiertas de las campañas en curso"
@@ -3391,6 +3562,9 @@ msgstr "Evaluación retirada de vuelta a borrador para ajustes."
 
 msgid "Evidence recorded with hash SHA-256."
 msgstr "Evidencia grabada con hash SHA-256."
+
+msgid "Evidence attached without a new upload."
+msgstr "Evidencia adjuntada sin una nueva carga."
 
 msgid "Draft evidence deleted."
 msgstr "Evidencia del borrador eliminada."
@@ -3501,6 +3675,9 @@ msgstr "Clasificar el hallazgo y fijar plazos"
 
 msgid "Finding sent to the central risk register."
 msgstr "Hallazgo enviado al registro central de riesgos."
+
+msgid "Related controls saved."
+msgstr "Controles relacionados guardados."
 
 msgid "Action added to the finding."
 msgstr "Acción añadida al hallazgo."
@@ -3888,6 +4065,26 @@ msgstr ""
 
 msgid "Many authentication attempts. Wait before you try again."
 msgstr "Muchos intentos de autenticación."
+
+msgid "You are not allowed to change this record."
+msgstr "No tiene permiso para modificar este registro."
+
+#, python-format
+msgid "Select at most %(limit)s rows at a time."
+msgstr "Seleccione como máximo %(limit)s filas a la vez."
+
+msgid "Invalid selection."
+msgstr "Selección no válida."
+
+#, python-format
+msgid "%(count)s record updated."
+msgid_plural "%(count)s records updated."
+msgstr[0] "%(count)s registro actualizado."
+msgstr[1] "%(count)s registros actualizados."
+
+#, python-format
+msgid "Not updated: %(record)s — %(reason)s"
+msgstr "No actualizado: %(record)s — %(reason)s"
 
 msgid "Main data"
 msgstr "Datos principales"
@@ -4968,6 +5165,21 @@ msgstr "Nombre de la Organización"
 msgid "Institutional description"
 msgstr "Descripción institucional"
 
+msgid "Access to information service address"
+msgstr "Dirección del servicio de acceso a la información"
+
+msgid ""
+"Linked in the public portal footer (e.g. the access to information service)."
+msgstr ""
+"Se muestra en el pie del portal público (por ejemplo, el servicio de acceso "
+"a la información)."
+
+msgid "Ombudsman address"
+msgstr "Dirección de la defensoría"
+
+msgid "Linked in the public portal footer."
+msgstr "Se muestra en el pie del portal público."
+
 msgid "Default language"
 msgstr "Idioma predeterminado"
 
@@ -5174,6 +5386,12 @@ msgstr "Editar contenido"
 
 msgid "New Need"
 msgstr "Nueva necesidad"
+
+msgid "Import needs"
+msgstr "Importar necesidades"
+
+msgid "Score needs"
+msgstr "Puntuar necesidades"
 
 msgid "Edit Need"
 msgstr "Editar necesidad"
@@ -5455,8 +5673,8 @@ msgstr "Contratos de exportación"
 msgid "Contract review"
 msgstr "Revisión contractual"
 
-msgid "Export of contracts"
-msgstr "Exportación de contratos"
+msgid "Exports"
+msgstr "Exportaciones"
 
 msgid "Prepare publication"
 msgstr "Preparación de la publicación"
@@ -5678,6 +5896,9 @@ msgstr "Informe de seguimiento"
 
 msgid "Communication document"
 msgstr "Documento de comunicación"
+
+msgid "Test procedures"
+msgstr "Procedimientos de prueba"
 
 msgid "Review of the procedure"
 msgstr "Examen del procedimiento"
@@ -5928,12 +6149,6 @@ msgstr "Columna del código"
 
 msgid "Name column"
 msgstr "Columna del nombre"
-
-msgid "Level"
-msgstr "Nivel"
-
-msgid "Remove a trailing .0 from codes"
-msgstr "Quitar el .0 final de los códigos"
 
 msgid "A source status cannot be both selectable and inactive."
 msgstr "Un estado de origen no puede ser seleccionable e inactivo a la vez."
@@ -6433,6 +6648,9 @@ msgstr "Complete o cancele el ejercicio para preservar su historia."
 
 msgid "The supplier is out of its scope."
 msgstr "El proveedor está fuera de su alcance."
+
+msgid "The contract is out of your scope."
+msgstr "El contrato está fuera de su alcance."
 
 msgid "Only editable evaluations can be changed."
 msgstr "Sólo se pueden cambiar las evaluaciones editables."
@@ -8790,6 +9008,18 @@ msgstr ""
 msgid "Contact"
 msgstr "Contacto"
 
+msgid "Sanction"
+msgstr "Sanción"
+
+msgid "Leave empty for a block without an end date."
+msgstr "Déjelo vacío para un impedimento sin fecha de fin."
+
+msgid "A block needs its legal basis (Lei 14.133, art. 156)."
+msgstr "El impedimento necesita su base legal (Ley 14.133, art. 156)."
+
+msgid "Explain the reason for the block."
+msgstr "Explique el motivo del impedimento."
+
 msgid ""
 "Use the organizational identifier/LDAP. The reference record does not "
 "receive local password."
@@ -8888,6 +9118,9 @@ msgstr "Fecha de lanzamiento"
 msgid "Please state the date on which the financial entry occurred."
 msgstr "Indique la fecha en que ocurrió el registro financiero."
 
+msgid "Leave blank to use the year of the release date."
+msgstr "Déjelo en blanco para usar el año de la fecha del asiento."
+
 msgid "Obligation"
 msgstr "Obligación"
 
@@ -8910,6 +9143,13 @@ msgid ""
 msgstr ""
 "Seleccione las mediciones que finalizan en el mes de referencia y aún no se "
 "han utilizado en otro examen contractual presentado o aprobado."
+
+msgid ""
+"Required when a measurement's deduction differs from the amount its "
+"indicator's band computes."
+msgstr ""
+"Obligatoria cuando la deducción de una medición difiere del importe que "
+"calcula el rango de su indicador."
 
 msgid "Responsibility and schedule"
 msgstr "Responsabilidad y calendario"
@@ -9939,8 +10179,19 @@ msgstr "Valor actual del conjunto"
 msgid "Contract created."
 msgstr "Contrato creado."
 
+msgid ""
+"The lot award doesn't offer this contract: check its unit and your "
+"permissions."
+msgstr ""
+"La adjudicación del lote no ofrece este contrato: verifique su unidad y sus "
+"permisos."
+
 msgid "New contract"
 msgstr "Nuevo contrato"
+
+#, python-brace-format
+msgid "Prefilled from lot {value0} of {value1}."
+msgstr "Completado a partir del lote {value0} de {value1}."
 
 msgid "Reopen"
 msgstr "Reabrir"
@@ -9964,6 +10215,24 @@ msgstr "Grabación guardada."
 #, python-brace-format
 msgid "Add {value0}"
 msgstr "Agregar {value0}"
+
+#, python-brace-format
+msgid "Review {value0}"
+msgstr "Revisión {value0}"
+
+#, python-brace-format
+msgid ""
+"Recognized from the approved monthly review of {value0}: gross {value1}, "
+"deduction {value2}."
+msgstr ""
+"Reconocida a partir de la revisión mensual aprobada de {value0}: valor bruto "
+"{value1}, deducción {value2}."
+
+msgid "Recognized obligations exceed the committed amount."
+msgstr "Las obligaciones reconocidas superan el importe comprometido."
+
+msgid "Payments exceed the recognized obligations."
+msgstr "Los pagos superan las obligaciones reconocidas."
 
 msgid "Contract review saved as draft."
 msgstr "Revisión de contrato guardada como borrador."
@@ -10106,6 +10375,9 @@ msgstr "Activos con medición aprobada"
 msgid "All results"
 msgstr "Todos los resultados"
 
+msgid "Level"
+msgstr "Nivel"
+
 msgid "All levels"
 msgstr "Todos los niveles"
 
@@ -10232,6 +10504,10 @@ msgstr "Importación queued.  ⁇ a href=\"{}\"] &gt; &gt; &gt; &gt;"
 
 msgid "Action, object, user or request ID"
 msgstr "ID de acción, objeto, usuario o solicitud"
+
+#, python-brace-format
+msgid "record: {value0}"
+msgstr "registro: {value0}"
 
 #, python-brace-format
 msgid "origin: {value0}"
@@ -10457,6 +10733,9 @@ msgstr "Necesidad de las TIC"
 msgid "Need updated."
 msgstr "Necesidad actualizada."
 
+msgid "Enter the new end date."
+msgstr "Indique la nueva fecha de fin."
+
 msgid "Planning stage updated."
 msgstr "Etapa de la planificación actualizada."
 
@@ -10570,6 +10849,15 @@ msgstr "Medición del seguimiento registrado."
 msgid "Indicator measurement"
 msgstr "Medición de indicadores"
 
+#, python-format
+msgid ""
+"Calculated from the linked projects you can see, weighted by planned "
+"duration: %(value)s%%. Confirm or explain the difference."
+msgstr ""
+"Calculado a partir de los proyectos vinculados que usted puede ver, "
+"ponderado por la duración planificada: %(value)s%%. Confirme o explique la "
+"diferencia."
+
 msgid "Delivery evidence for review:"
 msgstr "Evidencias de entrega para revisión:"
 
@@ -10586,14 +10874,50 @@ msgstr "Actualización provisional registrada."
 msgid "Monitoring update"
 msgstr "Actualización de seguimiento"
 
+msgid "The period does not accept updates."
+msgstr "El período no acepta actualizaciones."
+
+msgid "No pending action has an approved update to carry over."
+msgstr ""
+"Ninguna acción pendiente tiene una actualización aprobada para repetir."
+
 msgid "Consolidated report sent to the committee."
 msgstr "Informe consolidado enviado al comité."
 
 msgid "Monitoring decision recorded."
 msgstr "Deliberación del seguimiento registrado."
 
+msgid "Enter the rank of the cut-off line."
+msgstr "Indique la posición de la línea de corte."
+
+msgid "No undecided need is ranked below this position."
+msgstr "Ninguna necesidad sin decisión está por debajo de esta posición."
+
 msgid "Disposition recorded."
 msgstr "Derivación registrada."
+
+msgid "You are not allowed to export planning spreadsheets."
+msgstr "No tiene permiso para exportar hojas de cálculo de la planificación."
+
+msgid ""
+"UTF-8, separated by ; or ,. Columns: code, unit (unit code), category, "
+"title, description, justification, expected_outcome. Needs are created as "
+"your drafts; any invalid line rejects the whole file."
+msgstr ""
+"UTF-8, separado por ; o ,. Columnas: code, unit (código de la unidad), "
+"category, title, description, justification, expected_outcome. Las "
+"necesidades se crean como sus borradores; cualquier línea no válida rechaza "
+"todo el archivo."
+
+msgid "The file is too large. Split it into smaller files."
+msgstr "El archivo es demasiado grande. Divídalo en archivos más pequeños."
+
+#, python-brace-format
+msgid "{value0} needs imported as drafts."
+msgstr "{value0} necesidades importadas como borrador."
+
+msgid "Scores must be whole numbers from 0 to 5."
+msgstr "Las notas deben ser números enteros de 0 a 5."
 
 msgid "New product"
 msgstr "Nuevo producto"
@@ -11243,8 +11567,39 @@ msgstr "Página de organización"
 msgid "Blocked"
 msgstr "Bloqueados"
 
+msgid "Warning (art. 156, I)"
+msgstr "Advertencia (art. 156, I)"
+
+msgid "Fine (art. 156, II)"
+msgstr "Multa (art. 156, II)"
+
+msgid "Barred from bidding and contracting (art. 156, III)"
+msgstr "Impedimento para licitar y contratar (art. 156, III)"
+
+msgid "Declaration of unfitness (art. 156, IV)"
+msgstr "Declaración de inidoneidad (art. 156, IV)"
+
+msgid "Other legal basis"
+msgstr "Otra base legal"
+
+msgid "Reason for the block"
+msgstr "Motivo del impedimento"
+
+msgid "Sanctioning process"
+msgstr "Proceso sancionador"
+
 msgid "Select a supplier category."
 msgstr "Seleccione una categoría de proveedor."
+
+#, python-brace-format
+msgid " until {value0}"
+msgstr " hasta {value0}"
+
+#, python-brace-format
+msgid "{value0} is blocked{value1} and cannot receive new contracts or awards."
+msgstr ""
+"{value0} está impedido{value1} y no puede recibir nuevos contratos ni "
+"adjudicaciones."
 
 msgid "Renewal"
 msgstr "Renovación"
@@ -11547,6 +11902,15 @@ msgstr "Deliberaciones externas documentadas por la IT"
 
 msgid "Team"
 msgstr "Equipo"
+
+msgid "Days to report after each period"
+msgstr "Plazo del informe tras cada período (días)"
+
+msgid ""
+"The monitoring report of each period is due this many days after it ends."
+msgstr ""
+"El informe de seguimiento de cada período vence este número de días después "
+"de su fin."
 
 msgid "Current foundation"
 msgstr "Fundamentos actuales"
@@ -12114,7 +12478,7 @@ msgid "Included"
 msgstr "Incluido"
 
 msgid "Postponed"
-msgstr "Puestos asignados"
+msgstr "Aplazada"
 
 msgid "Planning need disposition"
 msgstr "Disposición de las necesidades de planificación"
@@ -12248,8 +12612,11 @@ msgstr ""
 "operacionales."
 
 msgid ""
-"The periodicity of the indicator shall coincide with the cadence of the plan."
-msgstr "La periodicidad del indicador coincidirá con la cadencia del plan."
+"The periodicity of the indicator must be the plan's monitoring cadence or a "
+"multiple of it."
+msgstr ""
+"La periodicidad del indicador debe ser la cadencia de monitoreo del plan o "
+"un múltiplo de ella."
 
 msgid "The indicator is outside the organizational scope of the cycle."
 msgstr "El indicador está fuera del ámbito de organización del ciclo."
@@ -12553,9 +12920,6 @@ msgid ""
 msgstr ""
 "Explique por qué el progreso informado difiere del %(value)s%% calculado a "
 "partir de los resultados clave."
-
-msgid "The period does not accept updates."
-msgstr "El período no acepta actualizaciones."
 
 msgid "The period does not accept deletions."
 msgstr "El período no acepta eliminaciones."
@@ -13034,6 +13398,26 @@ msgstr ""
 msgid "Contractual rule of deduction, where applicable."
 msgstr "Regla contractual de deducción, cuando proceda."
 
+msgid "Deduction in the attention range (%)"
+msgstr "Deducción en el rango de atención (%)"
+
+msgid ""
+"Share of the review's gross value deducted when a measurement falls in the "
+"attention range."
+msgstr ""
+"Porcentaje del valor bruto de la revisión que se deduce cuando una medición "
+"cae en el rango de atención."
+
+msgid "Deduction when the target is missed (%)"
+msgstr "Deducción cuando no se cumple la meta (%)"
+
+msgid ""
+"Share of the review's gross value deducted when a measurement misses the "
+"target."
+msgstr ""
+"Porcentaje del valor bruto de la revisión que se deduce cuando una medición "
+"no cumple la meta."
+
 msgid "Performance indicator"
 msgstr "Indicador de ejecución"
 
@@ -13101,6 +13485,9 @@ msgstr "Medida por"
 msgid "Indicator measurements"
 msgstr "Mediciones de indicadores"
 
+msgid "A measurement that meets the target cannot carry a deduction."
+msgstr "Una medición que cumple la meta no puede tener deducción."
+
 msgid "An approved measurement shall record the approval holder."
 msgstr "Una medida aprobada registrará el titular de la aprobación."
 
@@ -13128,6 +13515,22 @@ msgstr "No aceptar"
 
 msgid "Please inform the first day of the reference month."
 msgstr "Informar el primer día del mes de referencia."
+
+msgid "Total deduction decided"
+msgstr "Deducción total decidida"
+
+msgid ""
+"Leave blank to use the deductions computed per measurement. Fill in to "
+"replace their total, for example to waive or cap them; the justification is "
+"then required."
+msgstr ""
+"Déjelo en blanco para usar las deducciones calculadas por medición. "
+"Complételo para sustituir el total, por ejemplo para eximirlas o limitarlas; "
+"la justificación pasa a ser obligatoria."
+
+msgid "Justification for deductions that differ from the indicator bands"
+msgstr ""
+"Justificación de las deducciones distintas de los rangos de los indicadores"
 
 msgid "Evidence snapshot"
 msgstr "Evidencia instantánea"
@@ -13162,11 +13565,20 @@ msgstr "No compatible"
 msgid "Dismissed"
 msgstr "Desestimado"
 
+msgid "Previous occurrence"
+msgstr "Ocurrencia anterior"
+
 msgid "Contract obligation"
 msgstr "Obligación contractual"
 
 msgid "Contract obligations"
 msgstr "Obligaciones contractuales"
+
+msgid "Link the evidence that the obligation was fulfilled."
+msgstr "Enlace la evidencia de que la obligación se cumplió."
+
+msgid "Explain in the notes why the obligation was waived."
+msgstr "Explique en las notas por qué se dispensó la obligación."
 
 msgid "Operational classification"
 msgstr "Clasificación operativa"
@@ -13292,6 +13704,9 @@ msgstr "Aún no se puede cerrar un ejercicio planeado."
 msgid "RTO/RPO unfulfilled requires partial result or failed."
 msgstr "RTO/RPO sin rellenar requiere resultado parcial o fallado."
 
+msgid "Optional: evaluate the supplier on one contract."
+msgstr "Opcional: evalúe al proveedor en un contrato."
+
 msgid "Quality (1–5)"
 msgstr "Calidad (1–5)"
 
@@ -13309,6 +13724,9 @@ msgstr "Medidas terminadas en"
 
 msgid "Supplier evaluation"
 msgstr "Evaluación de proveedores"
+
+msgid "Select a contract of this supplier."
+msgstr "Seleccione un contrato de este proveedor."
 
 msgid "The selected appraiser is not active."
 msgstr "El evaluador seleccionado no está activo."
@@ -13971,6 +14389,9 @@ msgstr "Decisión registrada."
 msgid "Award the lot"
 msgstr "Adjudicar el lote"
 
+msgid "Create the contract from this lot"
+msgstr "Crear el contrato a partir de este lote"
+
 msgid "Conclude the lot without an award"
 msgstr "Concluir el lote sin adjudicación"
 
@@ -14025,6 +14446,9 @@ msgstr "Inicio"
 
 msgid "End"
 msgstr "Fin"
+
+msgid "Exports exceed the limit of 10,000 records."
+msgstr "La exportación supera el límite de 10.000 registros."
 
 msgid "ICT Plan"
 msgstr "Plan de TIC"
@@ -14555,6 +14979,10 @@ msgstr "Por favor, proporcione una lista de identificadores de servicio."
 
 msgid "One or more informed services do not exist."
 msgstr "Uno o más servicios informados no existen."
+
+msgid "A block needs its legal basis and reason (Lei 14.133, art. 156)."
+msgstr ""
+"El impedimento necesita su base legal y su motivo (Ley 14.133, art. 156)."
 
 msgid ""
 "Use the close action to close the contract, so the reason and warnings are "
@@ -15395,6 +15823,25 @@ msgstr "Respuesta"
 msgid "%(kind)s overdue"
 msgstr "%(kind)s vencida"
 
+msgid "Created"
+msgstr "Creado"
+
+msgid "Updated"
+msgstr "Actualizado"
+
+msgid "Deleted"
+msgstr "Eliminado"
+
+msgid "Signed in"
+msgstr "Inició sesión"
+
+msgid "Signed out"
+msgstr "Cerró sesión"
+
+#, python-brace-format
+msgid "Workflow: {value0}"
+msgstr "Flujo: {value0}"
+
 msgid "Architecture transition"
 msgstr "Transición arquitectónica"
 
@@ -15952,6 +16399,24 @@ msgid_plural "of {value0} jobs in the queue"
 msgstr[0] "de {value0} trabajo en la cola"
 msgstr[1] "de {value0} trabajos en la cola"
 
+msgid "Assignee or requirement"
+msgstr "Responsable o requisito"
+
+msgid "Deadline"
+msgstr "Fecha límite"
+
+msgid "Inherent score"
+msgstr "Puntuación inherente"
+
+msgid "Residual score"
+msgstr "Puntuación residual"
+
+msgid "Response due"
+msgstr "Plazo de la respuesta"
+
+msgid "Remediation due"
+msgstr "Plazo de la corrección"
+
 msgid "Managers"
 msgstr "Gestores"
 
@@ -15963,6 +16428,21 @@ msgstr "Procedimientos"
 
 msgid "Outstanding items"
 msgstr "Pendientes"
+
+msgid "Committed"
+msgstr "Comprometido"
+
+msgid "Recognized obligations"
+msgstr "Obligaciones reconocidas"
+
+msgid "Paid"
+msgstr "Pagado"
+
+msgid "Available balance"
+msgstr "Saldo disponible"
+
+msgid "The user does not have permission to export these records."
+msgstr "El usuario no tiene permiso para exportar estos registros."
 
 msgid "The user does not have permission to export contracts."
 msgstr "El usuario no tiene permiso para exportar contratos."
@@ -16433,6 +16913,10 @@ msgstr "El lote no está listo para la confirmación."
 msgid "Correct or remove invalid lines before confirming."
 msgstr "Corregir o eliminar líneas inválidas antes de confirmar."
 
+#, python-brace-format
+msgid "Line {value0}: {value1}"
+msgstr "Línea {value0}: {value1}"
+
 msgid "Only the authorized owner can maintain the treatment of risk."
 msgstr ""
 "Sólo el propietario autorizado puede mantener el tratamiento del riesgo."
@@ -16626,6 +17110,15 @@ msgstr "Todas las mediciones conectadas serán aprobadas."
 
 msgid "All measurements shall belong to indicators of this contract."
 msgstr "Todas las mediciones pertenecen a indicadores de este contrato."
+
+#, python-brace-format
+msgid "Justify the deductions that differ from the indicator bands: {codes}."
+msgstr ""
+"Justifique las deducciones que difieren de los rangos de los indicadores: "
+"{codes}."
+
+msgid "Justify the total deduction decided for the review."
+msgstr "Justifique la deducción total decidida para la revisión."
 
 msgid "The sum of the deductions cannot exceed the gross value."
 msgstr "La suma de las deducciones no puede exceder el valor bruto."
@@ -17141,11 +17634,37 @@ msgstr "La campaña no puede abrirse en este estado."
 msgid "The campaign can only be opened within the collection period."
 msgstr "La campaña sólo puede abrirse dentro del período de recogida."
 
+#, python-brace-format
+msgid "Need collection open: {value0}"
+msgstr "Recolección de necesidades abierta: {value0}"
+
+#, python-brace-format
+msgid "Submit your unit's ICT needs by {value0}."
+msgstr "Envíe las necesidades de TIC de su unidad hasta el {value0}."
+
+msgid "Only an open campaign can be extended."
+msgstr "Solo una campaña abierta puede prorrogarse."
+
+msgid "Justify the extension."
+msgstr "Justifique la prórroga."
+
+msgid "The new end must be later than the current end and not in the past."
+msgstr "El nuevo fin debe ser posterior al actual y no estar en el pasado."
+
+#, python-brace-format
+msgid "Need collection extended: {value0}"
+msgstr "Recolección de necesidades prorrogada: {value0}"
+
+#, python-brace-format
+msgid "New deadline {value0}. {value1}"
+msgstr "Nuevo plazo {value0}. {value1}"
+
 msgid "Only an open campaign can be closed."
 msgstr "Sólo una campaña abierta puede ser cerrada."
 
-msgid "Only the requester can submit the need."
-msgstr "Sólo el solicitante puede someter la necesidad."
+msgid "Only the requester or a cycle coordinator can submit the need."
+msgstr ""
+"Solo el solicitante o un coordinador del ciclo puede enviar la necesidad."
 
 msgid "The need is not editable."
 msgstr "La necesidad no es editable."
@@ -17157,6 +17676,14 @@ msgstr "Necesidad presentada: {value0}"
 #, python-brace-format
 msgid "{value0} submitted a need for {value1}."
 msgstr "{value0} presentaron una necesidad de {value1}."
+
+#, python-brace-format
+msgid "Your need was submitted: {value0}"
+msgstr "Su necesidad fue enviada: {value0}"
+
+#, python-brace-format
+msgid "Submitted on your behalf by {value0}."
+msgstr "Enviada en su nombre por {value0}."
 
 msgid "The campaign doesn't allow triage in this state."
 msgstr "La campaña no permite el triaje en este estado."
@@ -17205,6 +17732,37 @@ msgstr "Lista al menos un criterio de priorización."
 msgid "The weights of the criteria must be 100; current total: {value0}."
 msgstr "Los pesos de los criterios deben ser 100; total actual: {value0}."
 
+msgid "Gravity"
+msgstr "Gravedad"
+
+msgid ""
+"Impact on the organization if the need is not met (0 none – 5 extremely "
+"serious)."
+msgstr ""
+"Impacto en la organización si no se atiende la necesidad (0 ninguno – 5 "
+"extremadamente grave)."
+
+msgid "Urgency"
+msgstr "Urgencia"
+
+msgid "How soon it must be met (0 can wait – 5 immediate)."
+msgstr "Qué tan pronto debe atenderse (0 puede esperar – 5 inmediata)."
+
+msgid "Tendency"
+msgstr "Tendencia"
+
+msgid ""
+"How the problem evolves if nothing is done (0 stays – 5 worsens quickly)."
+msgstr ""
+"Cómo evoluciona el problema si no se hace nada (0 se mantiene – 5 empeora "
+"rápidamente)."
+
+msgid "The diagnosis is not editable."
+msgstr "El diagnóstico no es editable."
+
+msgid "The cycle already has prioritization criteria."
+msgstr "El ciclo ya tiene criterios de priorización."
+
 msgid "Only accepted needs can be scored."
 msgstr "Sólo se pueden anotar las necesidades aceptadas."
 
@@ -17237,14 +17795,11 @@ msgid "The inventory needs to have at least one accepted need."
 msgstr "El inventario debe tener al menos una necesidad aceptada."
 
 #, python-brace-format
-msgid "Need {value0} does not have all the scores."
-msgstr "Necesidad {value0} no tiene todas las notas."
+msgid "These needs don't have all their scores yet: {value0}."
+msgstr "Estas necesidades aún no tienen todas las notas: {value0}."
 
 msgid "Manual classification cannot repeat positions."
 msgstr "La clasificación manual no puede repetir posiciones."
-
-msgid "The diagnosis is not editable."
-msgstr "El diagnóstico no es editable."
 
 #, python-brace-format
 msgid "Inventory awaiting deliberation: {value0}"
@@ -17554,16 +18109,41 @@ msgstr ""
 "Ya hay una medición para este indicador y período; apréguelo para "
 "reutilizarlo."
 
+#, python-format
+msgid "%(count)s restricted item"
+msgid_plural "%(count)s restricted items"
+msgstr[0] "%(count)s elemento restringido"
+msgstr[1] "%(count)s elementos restringidos"
+
+msgid "Not started in this period"
+msgstr "No iniciada en este período"
+
+#, python-brace-format
+msgid "Closed as {value0} in an approved period"
+msgstr "Cerrada como {value0} en un período aprobado"
+
+msgid "There is no approved period to carry updates over from."
+msgstr "No hay un período aprobado del que repetir las actualizaciones."
+
+msgid "No change since the last approved period."
+msgstr "Sin cambios desde el último período aprobado."
+
 msgid "The period is not open for consolidation."
 msgstr "El período no está abierto para la consolidación."
 
-msgid "Record the situation of all objectives before closing the period."
+#, python-brace-format
+msgid ""
+"Record the situation of all objectives before closing the period: {value0}."
 msgstr ""
-"Recordar la situación de todos los objetivos antes de cerrar el período."
+"Registre la situación de todos los objetivos antes de cerrar el período: "
+"{value0}."
 
-msgid "Record the situation of all actions before closing the period."
+#, python-brace-format
+msgid ""
+"Record the situation of all actions before closing the period: {value0}."
 msgstr ""
-"Recordar la situación de todas las acciones antes de cerrar el período."
+"Registre la situación de todas las acciones antes de cerrar el período: "
+"{value0}."
 
 #, python-brace-format
 msgid ""
@@ -17929,6 +18509,56 @@ msgstr ""
 "Conserve la derivación existente; registre otra necesidad para un destino "
 "diferente."
 
+msgid "Rank"
+msgstr "Posición"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "Covered by an action"
+msgstr "Atendida por una acción"
+
+msgid "Goal"
+msgstr "Meta"
+
+msgid "Execution unit"
+msgstr "Unidad ejecutora"
+
+msgid "Estimated effort (person-days)"
+msgstr "Esfuerzo estimado (personas-día)"
+
+msgid "Needs"
+msgstr "Necesidades"
+
+msgid "Needs inventory"
+msgstr "Inventario de necesidades"
+
+msgid "Action plan"
+msgstr "Plan de acción"
+
+#, python-brace-format
+msgid "Import at most {value0} needs at a time."
+msgstr "Importe como máximo {value0} necesidades a la vez."
+
+msgid "The file has no need to import."
+msgstr "El archivo no tiene necesidades para importar."
+
+#, python-brace-format
+msgid "The CSV header must contain the columns: {value0}."
+msgstr "La cabecera del CSV debe contener las columnas: {value0}."
+
+#, python-brace-format
+msgid "Line {value0}: unit {value1} is not one you can contribute for."
+msgstr ""
+"Línea {value0}: la unidad {value1} no es una para la que pueda contribuir."
+
+#, python-brace-format
+msgid "Line {value0}: unknown category {value1}."
+msgstr "Línea {value0}: categoría desconocida {value1}."
+
+msgid "Duplicate code."
+msgstr "Código duplicado."
+
 #, python-format
 msgid ""
 "Average days from the start of preparation to contracting of %(count)s "
@@ -18072,6 +18702,12 @@ msgstr "Adjudique lotes durante la selección del proveedor."
 msgid "Select an active contract."
 msgstr "Seleccione un contrato activo."
 
+msgid ""
+"Select a contract of the procurement's need units or the units below them."
+msgstr ""
+"Seleccione un contrato de las unidades de las necesidades de la contratación "
+"o de sus unidades subordinadas."
+
 msgid "Resolve the current classification of every lot item before the award."
 msgstr ""
 "Resuelva la clasificación actual de todos los artículos del lote antes de la "
@@ -18083,9 +18719,6 @@ msgstr "Seleccione cómo se concluyó el lote."
 msgid "Only a lot under supplier selection can end without an award."
 msgstr ""
 "Solo un lote en selección del proveedor puede terminar sin adjudicación."
-
-msgid "Needs"
-msgstr "Necesidades"
 
 msgid "History and publication"
 msgstr "Historia y publicación"
@@ -18202,6 +18835,11 @@ msgstr "Rechazo"
 
 msgid "Merge"
 msgstr "Combinar"
+
+msgid "not due in this period; the indicator is measured less often"
+msgstr ""
+"sin medición prevista en este periodo; el indicador se mide con menos "
+"frecuencia"
 
 msgid "Links and additional information"
 msgstr "Enlaces e información adicional"
@@ -18598,9 +19236,6 @@ msgstr "Reasigne el responsable solo mientras el lanzamiento esté abierto."
 
 msgid "Select a different owner from the current one."
 msgstr "Seleccione un responsable diferente del actual."
-
-msgid "Release reassigned"
-msgstr "Lanzamiento reasignado"
 
 msgid "Destination has a pending operation; wait for confirmation."
 msgstr "El destino tiene una operación pendiente; espera la confirmación."
@@ -19544,9 +20179,6 @@ msgstr "Coberturas"
 msgid "Dispatched at"
 msgstr "Dispatch at"
 
-msgid "Deadline"
-msgstr "Fecha límite"
-
 msgid "Last sequence"
 msgstr "Última secuencia"
 
@@ -19892,8 +20524,17 @@ msgstr ""
 msgid "ICT Governance"
 msgstr "Gobernanza de TIC"
 
+msgid "Accessibility shortcuts"
+msgstr "Atajos de accesibilidad"
+
 msgid "Go to content"
 msgstr "Ir al contenido"
+
+msgid "Go to menu"
+msgstr "Ir al menú"
+
+msgid "Go to footer"
+msgstr "Ir al pie de página"
 
 msgid "Main navigation"
 msgstr "Navegación principal"
@@ -19906,6 +20547,15 @@ msgstr "Abrir menú"
 
 msgid "Open governance platform"
 msgstr "Plataforma de gobernanza abierta"
+
+msgid "Access to information"
+msgstr "Acceso a la información"
+
+msgid "Ombudsman"
+msgstr "Defensoría"
+
+msgid "Accessibility"
+msgstr "Accesibilidad"
 
 msgid "Free Software · AGPL-3.0"
 msgstr "Software libre · AGPL-3.0"
@@ -19963,6 +20613,12 @@ msgstr "%(value0)s de %(value1)s completadas"
 
 msgid "Adjust or clear the filters to see more results."
 msgstr "Ajuste o borre los filtros para ver más resultados."
+
+msgid "Not verified"
+msgstr "No verificado"
+
+msgid "Awaiting verification"
+msgstr "En espera de verificación"
 
 msgid "Export RTA"
 msgstr "Exportar RTA"
@@ -20193,6 +20849,12 @@ msgstr ""
 msgid "Adjust tests"
 msgstr "Pruebas ajustadas"
 
+msgid "Expired on"
+msgstr "Venció el"
+
+msgid "Reused"
+msgstr "Reutilizada"
+
 msgid "No evidence attached."
 msgstr "No hay evidencia adjunta."
 
@@ -20214,6 +20876,21 @@ msgstr "Volver a la revisión"
 
 msgid "Changes not yet saved"
 msgstr "Cambios que aún no se han salvado"
+
+msgid "Reuse evidence from this program"
+msgstr "Reutilizar evidencias de este programa"
+
+msgid ""
+"Current evidence already collected in this program, starting with this "
+"control's earlier assessments. Reusing attaches the same file or link with "
+"its hash; nothing is uploaded again."
+msgstr ""
+"Evidencias vigentes ya reunidas en este programa, empezando por las "
+"evaluaciones anteriores de este control. Reutilizar adjunta el mismo archivo "
+"o enlace con su hash; no se vuelve a cargar nada."
+
+msgid "Reuse"
+msgstr "Reutilizar"
 
 msgid "Control Assessments"
 msgstr "Evaluaciones de control"
@@ -20307,6 +20984,31 @@ msgid "outstanding item"
 msgid_plural "outstanding items"
 msgstr[0] "Tema pendiente"
 msgstr[1] "Temas pendientes"
+
+msgid "Schedule assessments"
+msgstr "Programar evaluaciones"
+
+#, python-format
+msgid ""
+"%(count)s recurring control has no due date yet and won't be assessed until "
+"scheduled."
+msgid_plural ""
+"%(count)s recurring controls have no due date yet and won't be assessed "
+"until scheduled."
+msgstr[0] ""
+"%(count)s control recurrente aún no tiene vencimiento y no se evaluará hasta "
+"que se programe."
+msgstr[1] ""
+"%(count)s controles recurrentes aún no tienen vencimiento y no se evaluarán "
+"hasta que se programen."
+
+msgid "Every recurring control has a due date. Reschedule a domain if needed."
+msgstr ""
+"Todos los controles recurrentes tienen vencimiento. Reprograme un dominio si "
+"es necesario."
+
+msgid "Schedule"
+msgstr "Cuadro"
 
 msgid "Add normative requirement"
 msgstr "Añádase el requisito normativo"
@@ -20505,17 +21207,98 @@ msgstr ""
 msgid "Baseline hash:"
 msgstr "Base de referencia hash:"
 
+msgid ""
+"Every control needs an approved procedure before a campaign. Start from the "
+"SCF text, then submit and approve several at once."
+msgstr ""
+"Cada control necesita un procedimiento aprobado antes de una campaña. Parta "
+"del texto del SCF y luego envíe y apruebe varios a la vez."
+
+msgid "Back to baseline"
+msgstr "Volver a la línea base"
+
+#, python-format
+msgid "%(count)s control has no test yet"
+msgid_plural "%(count)s controls have no test yet"
+msgstr[0] "%(count)s control aún no tiene prueba"
+msgstr[1] "%(count)s controles aún no tienen prueba"
+
+msgid ""
+"Drafts use the SCF question as the procedure and the maturity criteria of "
+"the target level as the expected result. You become their author."
+msgstr ""
+"Los borradores usan la pregunta del SCF como procedimiento y el criterio de "
+"madurez del nivel objetivo como resultado esperado. Usted pasa a ser su "
+"autor."
+
+msgid "Create draft procedures from SCF"
+msgstr "Crear borradores de procedimientos a partir del SCF"
+
+msgid "My drafts"
+msgstr "Mis borradores"
+
+msgid "Select drafts to submit them for review."
+msgstr "Seleccione borradores para enviarlos a revisión."
+
+msgid "Internal reviewer"
+msgstr "Internas"
+
+msgid "Submit selected"
+msgstr "Enviar seleccionados"
+
+msgid "Select all drafts"
+msgstr "Seleccionar todos los borradores"
+
+#, python-format
+msgid "Select %(code)s"
+msgstr "Seleccionar %(code)s"
+
+msgid "No draft of yours in this baseline."
+msgstr "Ningún borrador suyo en esta línea base."
+
+msgid "Open a procedure to return it with a reason."
+msgstr "Abra un procedimiento para devolverlo con un motivo."
+
+msgid "Approve selected"
+msgstr "Aprobar seleccionados"
+
+msgid "Select all procedures awaiting review"
+msgstr "Seleccionar todos los procedimientos en espera de revisión"
+
+msgid "Prepared by:"
+msgstr "Elaborado por:"
+
+msgid "Nothing awaits your review in this baseline."
+msgstr "Nada espera su revisión en esta línea base."
+
 msgid "· baseline r"
 msgstr "· Base de referencia r"
 
 msgid "Export Results"
 msgstr "Resultados de la exportación"
 
-msgid "Cancel campaign"
-msgstr "Campaña de cancelación"
+msgid "Close with open items"
+msgstr "Cerrar con elementos abiertos"
+
+#, python-format
+msgid ""
+"%(count)s open assessment will be removed from the campaign with this reason."
+msgid_plural ""
+"%(count)s open assessments will be removed from the campaign with this "
+"reason."
+msgstr[0] ""
+"%(count)s evaluación abierta se retirará de la campaña con este motivo."
+msgstr[1] ""
+"%(count)s evaluaciones abiertas se retirarán de la campaña con este motivo."
 
 msgid "Rationale *"
 msgstr "Justificación *"
+
+msgid "Close campaign"
+msgstr "Cerrar campaña"
+
+msgid "Cancel campaign"
+msgstr "Campaña de cancelación"
 
 msgid ""
 "Open reviews will be preserved for history only. Can you confirm the "
@@ -20532,6 +21315,22 @@ msgstr "Para"
 
 msgid ","
 msgstr ","
+
+msgid "Closed with open items."
+msgstr "Cerrada con elementos abiertos."
+
+msgid "Progress"
+msgstr "Progresos"
+
+msgid "Approved assessments"
+msgstr "Evaluaciones aprobadas"
+
+#, python-format
+msgid "%(approved)s of %(total)s assessments approved"
+msgstr "%(approved)s de %(total)s evaluaciones aprobadas"
+
+msgid "Remove from campaign"
+msgstr "Retirar de la campaña"
 
 msgid "No reviews in this campaign."
 msgstr "No hay reseñas en esta campaña."
@@ -20744,6 +21543,10 @@ msgstr "R y A válidos"
 
 msgid "Effective up to"
 msgstr "Eficacia hasta"
+
+#, python-format
+msgid "Assessed under r%(revision)s"
+msgstr "Evaluado en la r%(revision)s"
 
 msgid "· maturity"
 msgstr "· madurez"
@@ -21138,6 +21941,28 @@ msgstr "Enviado:"
 msgid "No response submitted."
 msgstr "No se ha presentado respuesta."
 
+msgid "Verification"
+msgstr "Verificación"
+
+msgid "Verified once a later assessment of its controls is approved."
+msgstr ""
+"Verificado cuando se apruebe una evaluación posterior de sus controles."
+
+msgid ""
+"Link the controls this finding concerns so later assessments can verify it."
+msgstr ""
+"Vincule los controles a los que se refiere este hallazgo para que "
+"evaluaciones posteriores puedan verificarlo."
+
+msgid "Related controls:"
+msgstr "Controles relacionados:"
+
+msgid "Link controls"
+msgstr "Vincular controles"
+
+msgid "Save"
+msgstr "Guardar"
+
 msgid "Forwarding to risk management"
 msgstr "Hacia la gestión del riesgo"
 
@@ -21200,6 +22025,9 @@ msgid ""
 msgstr ""
 "Gestión conjunta de las líneas primera y segunda para las conclusiones "
 "internas y los informes externos."
+
+msgid "Export findings"
+msgstr "Exportar hallazgos"
 
 msgid "Internal findings"
 msgstr "Conclusiones internas"
@@ -21277,9 +22105,6 @@ msgstr ""
 
 msgid "Create Campaign"
 msgstr "Crear una campaña"
-
-msgid "Save"
-msgstr "Guardar"
 
 msgid "Define execution, links and RASCI responsibility before activation."
 msgstr ""
@@ -21831,9 +22656,6 @@ msgstr "Volver a los informes"
 msgid "Edit Info"
 msgstr "Editar información"
 
-msgid "Internal reviewer"
-msgstr "Internas"
-
 msgid "Select another IT user"
 msgstr "Seleccione otro usuario de TI"
 
@@ -21951,9 +22773,6 @@ msgstr "· Revisión aprobada:"
 
 msgid "Back to control"
 msgstr "Volver al control"
-
-msgid "Prepared by:"
-msgstr "Elaborado por:"
 
 msgid "Previous log"
 msgstr "Registro anterior"
@@ -22123,6 +22942,9 @@ msgstr ""
 "Sus permisos en este módulo no abarcan las unidades seleccionadas. Elija "
 "otro ámbito o consulte el contexto institucional autorizado."
 
+msgid "History"
+msgstr "Historia"
+
 msgid "Navigation trail"
 msgstr "Sendero de navegación"
 
@@ -22178,6 +23000,26 @@ msgstr[1] "Agregar todos los %(count)s resultados"
 
 msgid "Selected"
 msgstr "Seleccionado"
+
+#, python-format
+msgid "%(count)s approved test"
+msgid_plural "%(count)s approved tests"
+msgstr[0] "%(count)s prueba aprobada"
+msgstr[1] "%(count)s pruebas aprobadas"
+
+#, python-format
+msgid ""
+"%(count)s test awaiting procedure approval — approve before creating the "
+"campaign."
+msgid_plural ""
+"%(count)s tests awaiting procedure approval — approve before creating the "
+"campaign."
+msgstr[0] ""
+"%(count)s prueba en espera de aprobación del procedimiento — apruébela antes "
+"de crear la campaña."
+msgstr[1] ""
+"%(count)s pruebas en espera de aprobación del procedimiento — apruébelas "
+"antes de crear la campaña."
 
 msgid "No active test — register before creating the campaign."
 msgstr "No hay prueba activa — regístrese antes de crear la campaña."
@@ -22373,6 +23215,28 @@ msgstr "Gestión y supervisión"
 msgid "IT strategy and tactical planning"
 msgstr "Estrategia de TI y planificación táctica"
 
+#, python-format
+msgid "Latest approved monitoring of %(count)s plan"
+msgid_plural "Latest approved monitoring of %(count)s plans"
+msgstr[0] "Último seguimiento aprobado de %(count)s plan"
+msgstr[1] "Último seguimiento aprobado de %(count)s planes"
+
+msgid "Plan execution"
+msgstr "Ejecución de los planes"
+
+msgid "Actions by status"
+msgstr "Acciones por estado"
+
+msgid "Actions past their planned end"
+msgstr "Acciones pasado su fin planificado"
+
+msgid "Average objective progress"
+msgstr "Avance medio de los objetivos"
+
+#, python-format
+msgid "Budget executed in %(year)s"
+msgstr "Presupuesto ejecutado en %(year)s"
+
 msgid "Objectives and performance"
 msgstr "Objetivos y descomposición"
 
@@ -22484,9 +23348,6 @@ msgstr "Buscar %(label)s"
 msgid "About %(label)s"
 msgstr "Acerca de %(label)s"
 
-msgid "Progress"
-msgstr "Progresos"
-
 msgid "Record the reference value to measure progress."
 msgstr "Informe el valor de referencia para medir el progreso."
 
@@ -22549,9 +23410,6 @@ msgstr "No hay notificación."
 
 msgid "Budget execution"
 msgstr "Ejecución presupuestaria"
-
-msgid "Committed"
-msgstr "Comprometido"
 
 msgid "Executed"
 msgstr "Ejecutados"
@@ -22675,6 +23533,31 @@ msgstr ""
 
 msgid "Close Collection"
 msgstr "Cerrar Colección"
+
+msgid "Import needs (CSV)"
+msgstr "Importar necesidades (CSV)"
+
+msgid "Extend collection"
+msgstr "Prorrogar recolección"
+
+msgid "New end date"
+msgstr "Nueva fecha de fin"
+
+msgid "Extend"
+msgstr "Prorrogar"
+
+msgid "Score all needs"
+msgstr "Puntuar todas las necesidades"
+
+msgid ""
+"Gravity, Urgency and Tendency, weighted 34/33/33; edit them afterwards if "
+"needed."
+msgstr ""
+"Gravedad, Urgencia y Tendencia, con pesos 34/33/33; ajústelos después si es "
+"necesario."
+
+msgid "Use the GUT criteria"
+msgstr "Usar los criterios GUT"
 
 msgid "Consolidate inventory and classification"
 msgstr "Inventario y clasificación consolidados"
@@ -22870,6 +23753,12 @@ msgstr "Aceptar nueva definición"
 msgid "Link catalog indicators to objectives."
 msgstr "Vincular los indicadores del catálogo a los objetivos."
 
+msgid "Needs inventory (XLSX)"
+msgstr "Inventario de necesidades (XLSX)"
+
+msgid "Action plan (XLSX)"
+msgstr "Plan de acción (XLSX)"
+
 msgid "Destination of accepted needs"
 msgstr "Destino de las necesidades aceptadas"
 
@@ -22880,8 +23769,36 @@ msgstr ""
 "Aceptar reconoce la validez de la demanda. Incluir asume el compromiso de "
 "cumplirla en este plan."
 
+msgid ""
+"Needs covered by an action are included automatically; only the others need "
+"a decision."
+msgstr ""
+"Las necesidades cubiertas por una acción se incluyen automáticamente; solo "
+"las demás requieren una decisión."
+
+msgid "Postpone undecided needs ranked below"
+msgstr "Aplazar las necesidades sin decisión por debajo de la posición"
+
 msgid "Justification (required to postpone)"
 msgstr "Justificación (requerido para posponer)"
+
+msgid ""
+"Postpone every undecided need that no action covers and that is ranked below "
+"this position?"
+msgstr ""
+"¿Aplazar todas las necesidades sin decisión, no cubiertas por acciones y "
+"clasificadas por debajo de esta posición?"
+
+#, python-format
+msgid "Rank %(rank)s"
+msgstr "Posición %(rank)s"
+
+#, python-format
+msgid "score %(score)s"
+msgstr "puntuación %(score)s"
+
+msgid "covered by an action"
+msgstr "cubierta por una acción"
 
 msgid "Save Decision"
 msgstr "Decisión de salvaguarda"
@@ -23147,6 +24064,19 @@ msgstr[1] "%(count)s proyectos atrasados"
 msgid "· Dependence pending"
 msgstr "· Dependencia pendiente"
 
+#, python-format
+msgid "Forecast end %(days)s days vs plan"
+msgstr "Fin previsto %(days)s días respecto a lo planificado"
+
+msgid "No open dated tasks"
+msgstr "Sin tareas abiertas con plazo"
+
+msgid "Cost"
+msgstr "Costo"
+
+msgid "Outdated report"
+msgstr "Informe desactualizado"
+
 msgid "Project / Program"
 msgstr "Proyecto / Programa"
 
@@ -23155,6 +24085,9 @@ msgstr "Evaluación y alertas"
 
 msgid "Deliverables"
 msgstr "Entregables"
+
+msgid "Variance"
+msgstr "Desviación"
 
 msgid "Planned period"
 msgstr "Período previsto"
@@ -23747,9 +24680,6 @@ msgstr "Sprints"
 msgid "OKRs"
 msgstr "OKRs"
 
-msgid "History"
-msgstr "Historia"
-
 msgid "Task workflow"
 msgstr "Flujo de tareas"
 
@@ -23811,9 +24741,6 @@ msgstr "Calendario"
 
 msgid "Prior to public presentation"
 msgstr "Antes de la presentación pública"
-
-msgid "Schedule"
-msgstr "Cuadro"
 
 msgid "Availability"
 msgstr "Disponibilidad"
@@ -24546,14 +25473,35 @@ msgstr "No hay relaciones visibles."
 msgid "Traceability"
 msgstr "Trazabilidad"
 
+msgid "All events of this record"
+msgstr "Todos los eventos de este registro"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Action code"
+msgstr "Código de la acción"
+
+msgid "Request ID"
+msgstr "Solicitud de identificación"
+
+msgid "Field"
+msgstr "Campo"
+
+msgid "changed"
+msgstr "modificado"
+
+msgid "This event recorded no field values."
+msgstr "Este evento no registró valores de campos."
+
+msgid "Details"
+msgstr "Detalles"
+
 msgid "Record of who did what and when on the platform."
 msgstr "Registro de quién hizo qué y cuándo en la plataforma."
 
 msgid "ID"
 msgstr "ID"
-
-msgid "Request ID"
-msgstr "Solicitud de identificación"
 
 msgid ""
 "Identifier that allows relating events generated by the same request to the "
@@ -24619,8 +25567,11 @@ msgstr "Cerrar sesión"
 msgid "Quick navigation"
 msgstr "Navegación rápida"
 
-msgid "Search pages..."
-msgstr "Buscar páginas…"
+msgid "Search pages and records..."
+msgstr "Buscar páginas y registros..."
+
+msgid "Search pages and records"
+msgstr "Buscar páginas y registros"
 
 msgid "Available pages"
 msgstr "Páginas disponibles"
@@ -25034,6 +25985,9 @@ msgstr "RTO/POR"
 msgid "No registered plans."
 msgstr "No hay planes registrados."
 
+msgid "Supplier blocked"
+msgstr "Proveedor impedido"
+
 msgid ""
 "Closing marks the contract as finished; reopening it afterwards also needs a "
 "reason."
@@ -25082,9 +26036,6 @@ msgstr "Sin registros."
 
 msgid "Accrued"
 msgstr "Devengado"
-
-msgid "Paid"
-msgstr "Pagado"
 
 msgid "Obligations and penalties"
 msgstr "Obligaciones y sanciones"
@@ -25136,8 +26087,14 @@ msgstr "Recomendación"
 msgid "IMR attainment"
 msgstr "Cumplimiento del IMR"
 
+msgid "Record settlement"
+msgstr "Registrar obligación reconocida"
+
 msgid "Report:"
 msgstr "Informe:"
+
+msgid "Deductions differ from the indicator bands:"
+msgstr "Deducciones distintas de los rangos de los indicadores:"
 
 msgid "evidence"
 msgstr "pruebas"
@@ -25209,9 +26166,6 @@ msgstr "Ninguna revisión contractual coincide con los filtros seleccionados."
 msgid "Panel context"
 msgstr "Contexto del Grupo Especial"
 
-msgid "Updated"
-msgstr "Actualizado"
-
 msgid "Propose planning need"
 msgstr "Proponer necesidad a la planificación"
 
@@ -25273,17 +26227,14 @@ msgid "The worker is generating the file without blocking its navigation."
 msgstr "El trabajador está generando el archivo sin bloquear su navegación."
 
 msgid ""
-"Consult generated contract files, authorship, expiration, and download "
+"Consult generated export files, authorship, expiration, and download "
 "availability."
 msgstr ""
-"Consulte archivos de contrato generados, autoría, expiración y "
+"Consulte los archivos exportados, la autoría, el vencimiento y la "
 "disponibilidad de descarga."
 
 msgid "File or author"
 msgstr "Archivo o autor"
-
-msgid "Appeal"
-msgstr "Apelación"
 
 msgid "Expiration"
 msgstr "Gastos"
@@ -25293,6 +26244,16 @@ msgstr "No hay exportaciones que coincidan con los filtros."
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Los campos obligatorios están marcados con un asterisco (*)."
+
+msgid "Deductions by measurement (saved values)"
+msgstr "Deducciones por medición (valores guardados)"
+
+#, python-format
+msgid "band %(percent)s%% of the gross value"
+msgstr "rango de %(percent)s%% del valor bruto"
+
+msgid "typed amount overrides the band"
+msgstr "el importe informado sustituye al rango"
 
 msgid "Active indicators without an approved measurement for this month:"
 msgstr "Indicadores activos sin medición aprobada para este mes:"
@@ -26275,9 +27236,9 @@ msgid "If you can't decide:"
 msgstr "Si no puedes decidir:"
 
 msgid ""
-"check out the stage and segregation between request, evaluation and "
-"decision.The decision in GovTIC does not replace the operational monitoring "
-"of the call in GLPI."
+"check out the stage and segregation between request, evaluation and decision."
+"The decision in GovTIC does not replace the operational monitoring of the "
+"call in GLPI."
 msgstr ""
 "Echa un vistazo a la etapa y segregación entre solicitud, evaluación y "
 "decisión.La decisión en GovTIC no sustituye el monitoreo operativo de la "
@@ -27249,9 +28210,6 @@ msgid "Highlighted fields have different values between the platform and GLPI."
 msgstr ""
 "Los campos destacados tienen diferentes valores entre la plataforma y GLPI."
 
-msgid "Field"
-msgstr "Campo"
-
 msgid "Platform"
 msgstr "Plataforma"
 
@@ -27313,9 +28271,6 @@ msgstr "Volver a la cola"
 
 msgid "Attempted"
 msgstr "Intentos"
-
-msgid "Created"
-msgstr "Creado"
 
 msgid "Scheduled"
 msgstr "Programado"
@@ -27927,6 +28882,23 @@ msgid "Additional update"
 msgstr "Actualización adicional"
 
 msgid ""
+"Record 'no change' for every pending action you can update, repeating its "
+"last approved status and progress?"
+msgstr ""
+"¿Registrar 'sin cambios' para cada acción pendiente que puede actualizar, "
+"repitiendo su último estado y avance aprobados?"
+
+msgid "Carry over unchanged actions"
+msgstr "Repetir acciones sin cambios"
+
+msgid ""
+"Repeats the last approved status and progress of each pending action you can "
+"update. Edit any that changed."
+msgstr ""
+"Repite el último estado y avance aprobados de cada acción pendiente que "
+"puede actualizar. Edite las que cambiaron."
+
+msgid ""
 "Updates are available to authorized item owners and cycle team members. "
 "Contact the responsible person below."
 msgstr ""
@@ -27958,6 +28930,9 @@ msgstr "Personas atendidas:"
 msgid "calculated from key results"
 msgstr "calculado por los resultados clave"
 
+msgid "No update required:"
+msgstr "Actualización no requerida:"
+
 msgid "Last approved result:"
 msgstr "Último resultado aprobado:"
 
@@ -27966,6 +28941,14 @@ msgstr "No se aprobaron resultados."
 
 msgid "Recorded project cost (may support multiple actions)"
 msgstr "Costo registrado del proyecto (puede apoyar varias acciones)"
+
+#, python-format
+msgid "%(logged)s person-days logged"
+msgstr "%(logged)s días-persona registrados"
+
+#, python-format
+msgid "(action estimate: %(planned)s)"
+msgstr "(estimación de la acción: %(planned)s)"
 
 msgid "Operational execution:"
 msgstr "Ejecución operacional:"
@@ -28043,6 +29026,48 @@ msgstr "Coordinador del ciclo:"
 
 msgid "Close period and submit"
 msgstr "Período cercano y presentar"
+
+msgid ""
+"Score each accepted need from 0 to 5 on every criterion. Rows you leave "
+"blank are not saved; a row with an error keeps what you typed."
+msgstr ""
+"Puntúe cada necesidad aceptada de 0 a 5 en cada criterio. Las filas en "
+"blanco no se guardan; una fila con error conserva lo escrito."
+
+msgid "Back to needs"
+msgstr "Volver a las necesidades"
+
+#, python-format
+msgid ""
+"%(count)s accepted need has restricted visibility and must be scored by "
+"someone who can see it."
+msgid_plural ""
+"%(count)s accepted needs have restricted visibility and must be scored by "
+"someone who can see them."
+msgstr[0] "%(count)s necesidad aceptada tiene visibilidad restringida y debe puntuarla alguien que pueda verla."
+msgstr[1] "%(count)s necesidades aceptadas tienen visibilidad restringida y debe puntuarlas alguien que pueda verlas."
+
+#, python-format
+msgid "%(count)s need still lacks scores."
+msgid_plural "%(count)s needs still lack scores."
+msgstr[0] "%(count)s necesidad aún sin todas las notas."
+msgstr[1] "%(count)s necesidades aún sin todas las notas."
+
+msgid "Define the prioritization criteria first."
+msgstr "Defina primero los criterios de priorización."
+
+#, python-format
+msgid "weight %(weight)s"
+msgstr "peso %(weight)s"
+
+msgid "incomplete"
+msgstr "incompleta"
+
+msgid "No accepted need yet."
+msgstr "Aún no hay necesidades aceptadas."
+
+msgid "Save scores"
+msgstr "Guardar notas"
 
 msgid "PDCA —"
 msgstr "PDCA —"
@@ -28309,9 +29334,6 @@ msgstr ""
 
 msgid "Planning and value"
 msgstr "Planificación y valor"
-
-msgid "Needs inventory"
-msgstr "Inventario de necesidades"
 
 msgid ""
 "Voluntary assignment remains disabled until explicit authorization by scope "
@@ -28636,6 +29658,10 @@ msgstr "· Dirigido:"
 
 msgid "No authorized data."
 msgstr "No hay datos autorizados."
+
+#, python-format
+msgid "Exposure %(exposure)s"
+msgstr "Exposición %(exposure)s"
 
 msgid "OKR results"
 msgstr "Resultados de OKR"
@@ -29178,6 +30204,25 @@ msgstr ""
 msgid "Reason for cancellation (required)"
 msgstr "Motivo de cancelación (requerido)"
 
+#, python-format
+msgid "Also cancel the %(count)s open task with this reason"
+msgid_plural "Also cancel the %(count)s open tasks with this reason"
+msgstr[0] "Cancelar también la %(count)s tarea abierta con este motivo"
+msgstr[1] "Cancelar también las %(count)s tareas abiertas con este motivo"
+
+#, python-format
+msgid ""
+"%(count)s open task is managed by another module and must be closed there "
+"first."
+msgid_plural ""
+"%(count)s open tasks are managed by other modules and must be closed there "
+"first."
+msgstr[0] ""
+"%(count)s tarea abierta la gestiona otro módulo y debe cerrarse allí primero."
+msgstr[1] ""
+"%(count)s tareas abiertas las gestionan otros módulos y deben cerrarse allí "
+"primero."
+
 msgid "Do you confirm the cancellation of the project?"
 msgstr "¿Usted confirma la cancelación del proyecto?"
 
@@ -29659,9 +30704,6 @@ msgstr "Sin servicio."
 msgid "No contract."
 msgstr "No hay contrato."
 
-msgid "Related controls"
-msgstr "Controles relacionados"
-
 #, python-format
 msgid "%(count)s recorded finding"
 msgid_plural "%(count)s recorded findings"
@@ -29700,6 +30742,9 @@ msgstr "No hay reseñas registradas."
 
 msgid "Inherent risk, controls, treatment and residual exposure."
 msgstr "Riesgo hereditario, controles, tratamiento y exposición residual."
+
+msgid "Export risks"
+msgstr "Exportar riesgos"
 
 msgid "Policies"
 msgstr "Políticas"
@@ -29991,8 +31036,32 @@ msgid_plural "active values"
 msgstr[0] "valor activo"
 msgstr[1] "valores activos"
 
+msgid "(sanction period over)"
+msgstr "(periodo de sanción terminado)"
+
+msgid "Not recorded"
+msgstr "No registrado"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "hasta %(date)s"
+
 msgid "Contracts in their scope"
 msgstr "Contratos en su ámbito de aplicación"
+
+#, python-format
+msgid ""
+"The supplier is blocked but still has %(count)s active contract. New "
+"contracts and awards are refused; review how this one continues."
+msgid_plural ""
+"The supplier is blocked but still has %(count)s active contracts. New "
+"contracts and awards are refused; review how these continue."
+msgstr[0] ""
+"El proveedor está impedido pero aún tiene %(count)s contrato activo. Se "
+"rechazan nuevos contratos y adjudicaciones; revise cómo continúa este."
+msgstr[1] ""
+"El proveedor está impedido pero aún tiene %(count)s contratos activos. Se "
+"rechazan nuevos contratos y adjudicaciones; revise cómo continúan estos."
 
 msgid "No contracts available."
 msgstr "No hay contratos disponibles."
@@ -30018,8 +31087,48 @@ msgstr "Evaluación aprobada"
 msgid "Quality"
 msgstr "Calidad"
 
-msgid "Action plan"
-msgstr "Plan de acción"
+msgid "Measured evidence for the period"
+msgstr "Evidencia medida en el periodo"
+
+msgid ""
+"You have no access to this supplier's contracts, so their measured evidence "
+"isn't shown."
+msgstr ""
+"No tiene acceso a los contratos de este proveedor, por eso no se muestra la "
+"evidencia medida."
+
+#, python-format
+msgid ""
+"Contract %(contract)s: approved contract reviews and obligations due in the "
+"period."
+msgstr ""
+"Contrato %(contract)s: revisiones contractuales aprobadas y obligaciones con "
+"vencimiento en el periodo."
+
+msgid ""
+"The supplier's contracts you can see: approved contract reviews and "
+"obligations due in the period."
+msgstr ""
+"Contratos del proveedor que puede ver: revisiones contractuales aprobadas y "
+"obligaciones con vencimiento en el periodo."
+
+#, python-format
+msgid "%(met)s of %(total)s met the target"
+msgstr "%(met)s de %(total)s alcanzaron la meta"
+
+msgid "Deductions applied"
+msgstr "Deducciones aplicadas"
+
+msgid "Obligations due"
+msgstr "Obligaciones con vencimiento"
+
+# | msgid "%(value0)s of %(value1)s done"
+#, python-format
+msgid "%(done)s of %(total)s fulfilled"
+msgstr "%(done)s de %(total)s cumplidas"
+
+msgid "Noncompliant obligations"
+msgstr "Obligaciones incumplidas"
 
 msgid "Completion of the action plan"
 msgstr "Finalización del plan de acción"
@@ -30122,6 +31231,20 @@ msgstr "Dejar de seguir"
 msgid "Current remark:"
 msgstr "Observación actual:"
 
+msgid "Effort"
+msgstr "Esfuerzo"
+
+#, python-format
+msgid "%(logged)s h logged"
+msgstr "%(logged)s h registradas"
+
+#, python-format
+msgid "%(estimate)s h estimated"
+msgstr "%(estimate)s h estimadas"
+
+msgid "Log time"
+msgstr "Registrar horas"
+
 msgid "Checklist"
 msgstr "Lista de verificación"
 
@@ -30180,6 +31303,9 @@ msgstr ""
 "Responsabilidades personales, bolsas de tareas y tareas sincronizadas de la "
 "plataforma."
 
+msgid "Export tasks"
+msgstr "Exportar tareas"
+
 msgid "Task Indicators"
 msgstr "Indicadores de tareas"
 
@@ -30220,8 +31346,30 @@ msgstr "Hasta 7 días"
 msgid "Assignee"
 msgstr "Responsable asignado"
 
-msgid "Assignee or requirement"
-msgstr "Responsable o requisito"
+msgid "Bulk actions on the selected tasks"
+msgstr "Acciones en lote sobre las tareas seleccionadas"
+
+msgid "Select tasks in the table to act on several at once."
+msgstr "Seleccione tareas en la tabla para actuar sobre varias a la vez."
+
+msgid "Bulk action"
+msgstr "Acción en lote"
+
+msgid "Owner (for Assign to)"
+msgstr "Responsable (para Asignar a)"
+
+msgid "Reason (required to assign or cancel)"
+msgstr "Motivo (obligatorio para asignar o cancelar)"
+
+msgid "Apply to selected"
+msgstr "Aplicar a las seleccionadas"
+
+msgid "Select all tasks on this page"
+msgstr "Seleccionar todas las tareas de esta página"
+
+#, python-format
+msgid "Select %(title)s"
+msgstr "Seleccionar %(title)s"
 
 msgid "No tasks found for the active filters."
 msgstr "No se encontraron tareas para los filtros activos."
@@ -30541,6 +31689,67 @@ msgstr "No hay elementos del catálogo disponibles dentro de su acceso."
 msgid "· ICT Governance"
 msgstr "· Gobernanza de las TIC"
 
+msgid "Transparency"
+msgstr "La transparencia"
+
+msgid ""
+"This portal follows the Brazilian Government Electronic Accessibility Model "
+"(e-MAG) and WCAG 2.1 level AA."
+msgstr ""
+"Este portal sigue el Modelo de Accesibilidad en Gobierno Electrónico de "
+"Brasil (e-MAG) y las WCAG 2.1 nivel AA."
+
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
+
+msgid ""
+"Every page starts with shortcuts that move focus. Use the browser's access "
+"key combination (Alt, Alt+Shift or Control+Option, depending on the browser) "
+"with the number:"
+msgstr ""
+"Cada página empieza con atajos que mueven el foco. Use la combinación de "
+"teclas de acceso del navegador (Alt, Alt+Mayús o Control+Opción, según el "
+"navegador) con el número:"
+
+msgid "Go to search (on pages with a search box)"
+msgstr "Ir a la búsqueda (en las páginas con campo de búsqueda)"
+
+msgid "What we do"
+msgstr "Lo que hacemos"
+
+msgid ""
+"Pages keep a logical heading order, landmarks and labelled forms and tables."
+msgstr ""
+"Las páginas mantienen un orden lógico de títulos, puntos de referencia y "
+"formularios y tablas etiquetados."
+
+msgid ""
+"Color is never the only way information is conveyed, and the light and dark "
+"themes keep text contrast."
+msgstr ""
+"El color nunca es la única forma de transmitir información, y los temas "
+"claro y oscuro mantienen el contraste del texto."
+
+msgid ""
+"Content can be enlarged with the browser zoom without losing information."
+msgstr ""
+"El contenido puede ampliarse con el zoom del navegador sin perder "
+"información."
+
+msgid "Published lists can be downloaded as open data in CSV and JSON."
+msgstr ""
+"Las listas publicadas pueden descargarse como datos abiertos en CSV y JSON."
+
+msgid "Report a barrier"
+msgstr "Informe una barrera"
+
+msgid ""
+"If something on this portal is hard to use with your assistive technology, "
+"tell us so we can fix it."
+msgstr ""
+"Si algo en este portal es difícil de usar con su tecnología de apoyo, "
+"avísenos para que podamos corregirlo."
+
 #, python-format
 msgid "Editorial version %(revision)s · published in %(published)s"
 msgstr "Versión editorial %(revision)s · publicado en %(published)s"
@@ -30562,6 +31771,9 @@ msgstr "Volver a los documentos guía"
 
 msgid "Guiding documents · ICT governance"
 msgstr "Documentos de orientación · Gobernanza de TIC"
+
+msgid "Go to search"
+msgstr "Ir a la búsqueda"
 
 msgid ""
 "Organizational plans, policies, standards, procedures and regulations "
@@ -30703,9 +31915,6 @@ msgstr "Regresar a los proveedores"
 msgid "Return to contracts"
 msgstr "Regreso a contratos"
 
-msgid "Transparency"
-msgstr "La transparencia"
-
 msgid "Information validated and approved by ICT governance."
 msgstr "Información validada y aprobada por la gobernanza de TIC."
 
@@ -30715,6 +31924,9 @@ msgstr "Búsqueda en %(resource)s"
 
 msgid "Search by name, object or number"
 msgstr "Búsqueda por nombre, objeto o número"
+
+msgid "Open data:"
+msgstr "Datos abiertos:"
 
 msgid "for “"
 msgstr "para “"
@@ -30990,6 +32202,9 @@ msgstr ""
 "Kanban y programación manual. Se conservan las tareas existentes y las "
 "reglas de flujo. Backlog y Sprints son opcionales en Ágil."
 
+msgid "Active project: request a change to move this date."
+msgstr "Proyecto activo: solicite un cambio para mover esta fecha."
+
 msgid ""
 "Select the items developed or evolved by this project. Their owners come "
 "from the portfolio."
@@ -31105,6 +32320,12 @@ msgstr "Informar a una persona responsable o a una función requerida."
 
 msgid "Select the person responsible"
 msgstr "Seleccione la persona responsable"
+
+msgid "Hours"
+msgstr "Horas"
+
+msgid "Note"
+msgstr "Nota"
 
 msgid "New Item"
 msgstr "Nuevo tema"
@@ -31415,6 +32636,13 @@ msgstr "Orden en jerarquía"
 msgid "Board position"
 msgstr "Posición de la Junta"
 
+msgid "Estimated effort (hours)"
+msgstr "Esfuerzo estimado (horas)"
+
+msgid "Optional. Logged time is compared with it and rolls up to the project."
+msgstr ""
+"Opcional. Las horas registradas se comparan con ella y se suman al proyecto."
+
 msgid "Duration (working days)"
 msgstr "Duración (días laborables)"
 
@@ -31507,6 +32735,12 @@ msgstr "Política de bolsa de tareas"
 msgid "The task pool role must be active."
 msgstr "El rol de la bolsa de tareas debe estar activo."
 
+msgid "Time entry"
+msgstr "Registro de horas"
+
+msgid "Time entries"
+msgstr "Registros de horas"
+
 # | msgid "Not applicable"
 msgid "Not applicable reason"
 msgstr "Motivo de no aplicabilidad"
@@ -31551,12 +32785,6 @@ msgstr "Los comentarios pertenecen a la historia y no pueden ser eliminados."
 
 msgid "Attachment"
 msgstr "Adjunto"
-
-msgid "Removed at"
-msgstr "Retirada"
-
-msgid "Removed by"
-msgstr "Retirada por"
 
 msgid "Task attachment"
 msgstr "Adjunción de tareas"
@@ -31707,6 +32935,9 @@ msgstr "Relaciones de gestión"
 
 msgid "Next steps"
 msgstr "Siguientes pasos"
+
+msgid "Metrics when reported"
+msgstr "Indicadores al momento del informe"
 
 msgid "Executive report"
 msgstr "Informe ejecutivo"
@@ -32159,6 +33390,18 @@ msgstr "Costo del proyecto"
 msgid "Project costs"
 msgstr "Gastos de proyectos"
 
+msgid "Response under way"
+msgstr "Respuesta en curso"
+
+msgid "Occurred"
+msgstr "Ocurrido"
+
+msgid "Impact (1–5)"
+msgstr "Impacto (1–5)"
+
+msgid "Empty means the project manager."
+msgstr "Vacío significa el gerente del proyecto."
+
 msgid "Probability and impact assessment"
 msgstr "Evaluación de probabilidad e impacto"
 
@@ -32405,6 +33648,9 @@ msgstr "Posición de destino inválida."
 msgid "Busy card."
 msgstr "Tarjeta ocupada."
 
+msgid "Only project members can request changes."
+msgstr "Solo los miembros del proyecto pueden solicitar cambios."
+
 msgid "This record belongs to a different project."
 msgstr "Registro de otro proyecto."
 
@@ -32416,6 +33662,10 @@ msgstr "Las solicitudes son inmutables; regístrese otra solicitud."
 
 msgid "Link to another project."
 msgstr "Enlace a otro proyecto."
+
+msgid "The project is active: request a change to alter its baseline."
+msgstr ""
+"El proyecto está activo: solicite un cambio para alterar su línea base."
 
 msgid "The cycle of a record is immutable; use objective transport."
 msgstr "El ciclo de un registro es inmutable; utilice el transporte objetivo."
@@ -32434,6 +33684,9 @@ msgstr "Prueba limitada."
 
 msgid "Organizational reference outside your access."
 msgstr "Referencia organizacional fuera de su acceso."
+
+msgid "Change request to decide"
+msgstr "Solicitud de cambio por decidir"
 
 msgid "The period would leave measurements out of the cycle."
 msgstr "El período dejaría las mediciones fuera del ciclo."
@@ -32460,6 +33713,12 @@ msgid ""
 "Objective copied for the next cycle, without measurements or contributions."
 msgstr ""
 "Objetivo copiado para el próximo ciclo, sin mediciones o contribuciones."
+
+msgid ""
+"Another project manager or a portfolio approver must decide this request."
+msgstr ""
+"Otro gerente del proyecto o un aprobador del portafolio debe decidir esta "
+"solicitud."
 
 msgid "The decision requires pending request and justification."
 msgstr "La decisión requiere una solicitud y justificación pendientes."
@@ -32509,6 +33768,9 @@ msgstr "Paquete de trabajo inválido."
 
 msgid "Restricted reference"
 msgstr "Referencia restringida"
+
+msgid "Exposure (probability × impact)"
+msgstr "Exposición (probabilidad × impacto)"
 
 msgid ""
 "Register here risks of project execution. Risks of products and services "
@@ -32950,6 +34212,11 @@ msgstr ""
 "El objetivo organizativo debe corresponder a la alineación de las acciones "
 "del plan de este proyecto."
 
+msgid "The project is active: request a change to move its planned dates."
+msgstr ""
+"El proyecto está activo: solicite un cambio para mover sus fechas "
+"planificadas."
+
 msgid "Supply the workflow with its version."
 msgstr "Indique el flujo con su versión."
 
@@ -32959,6 +34226,13 @@ msgstr ""
 
 msgid "Project data updated."
 msgstr "Datos del proyecto actualizados."
+
+msgid " and others"
+msgstr " y otras"
+
+#, python-brace-format
+msgid "Close these tasks in their source module first: {titles}."
+msgstr "Cierre primero estas tareas en su módulo de origen: {titles}."
 
 msgid "Register the accepted and lessons learned at the closing term."
 msgstr "Registrar las lecciones aceptadas y aprendidas en el plazo de cierre."
@@ -32975,12 +34249,22 @@ msgstr "Cancelado automáticamente: el proyecto se cerró."
 msgid "Close all tasks before closing the project."
 msgstr "Cierre todas las tareas antes de cerrar el proyecto."
 
+#, python-brace-format
+msgid "Still open: {titles}."
+msgstr "Aún abiertas: {titles}."
+
 msgid "Rejected automatically: the project was cancelled."
 msgstr "Rechazada automáticamente: el proyecto fue cancelado."
 
 #, python-brace-format
 msgid "Situation changed from {value0} to {value1}."
 msgstr "La situación cambió de {value0} a {value1}."
+
+msgid "Activation baseline"
+msgstr "Línea base de la activación"
+
+msgid "Recorded automatically when the project was activated."
+msgstr "Registrada automáticamente al activar el proyecto."
 
 msgid "You cannot manage the team of this project."
 msgstr "No puedes manejar el equipo de este proyecto."
@@ -33155,6 +34439,27 @@ msgstr "Tarea completada"
 # | msgid "Release cancelled"
 msgid "Task cancelled"
 msgstr "Tarea cancelada"
+
+msgid "Time cannot be logged on a cancelled task."
+msgstr "No se pueden registrar horas en una tarea cancelada."
+
+msgid "Only people executing or managing this open task can log time on it."
+msgstr ""
+"Solo quienes ejecutan o gestionan esta tarea abierta pueden registrar horas "
+"en ella."
+
+msgid "Time cannot be logged for a future date."
+msgstr "No se pueden registrar horas en una fecha futura."
+
+msgid "Time cannot be logged before the task was created."
+msgstr "No se pueden registrar horas antes de la creación de la tarea."
+
+msgid "More than 24 hours cannot be logged for one day."
+msgstr "No se pueden registrar más de 24 horas en un día."
+
+#, python-brace-format
+msgid "{value0} h logged on {value1}."
+msgstr "{value0} h registradas el {value1}."
 
 msgid "Inform the checklist item."
 msgstr "Informar el artículo de la lista de verificación."
@@ -33432,6 +34737,39 @@ msgstr "Actualización responsable."
 msgid "Select a valid owner and state the reason."
 msgstr "Seleccione un responsable válido e indique el motivo."
 
+msgid "Claim"
+msgstr "Asumir"
+
+msgid "Assign to"
+msgstr "Asignar a"
+
+msgid "Invalid bulk action."
+msgstr "Acción en lote no válida."
+
+msgid "Select at least one task."
+msgstr "Seleccione al menos una tarea."
+
+msgid "State the reason for this bulk action."
+msgstr "Indique el motivo de esta acción en lote."
+
+msgid "Select the person responsible."
+msgstr "Seleccione el responsable."
+
+msgid "This person can't be assigned to this task."
+msgstr "Esta persona no puede asignarse a esta tarea."
+
+#, python-format
+msgid "%(count)s selected task is no longer available to you."
+msgid_plural "%(count)s selected tasks are no longer available to you."
+msgstr[0] "%(count)s tarea seleccionada ya no está disponible para usted."
+msgstr[1] "%(count)s tareas seleccionadas ya no están disponibles para usted."
+
+msgid "Time logged."
+msgstr "Horas registradas."
+
+msgid "Review the date and hours."
+msgstr "Revise la fecha y las horas."
+
 msgid "Monitoring updated."
 msgstr "Seguimiento actualizado."
 
@@ -33495,9 +34833,6 @@ msgstr ""
 "Cambiar el ámbito de análisis abandonará este formulario. ¿Descartar los "
 "cambios sin guardar?"
 
-msgid "Details"
-msgstr "Detalles"
-
 msgid "Expand menu"
 msgstr "Expandir menú"
 
@@ -33519,6 +34854,18 @@ msgstr "No pude buscar controles, intente de nuevo."
 
 msgid "Search complete."
 msgstr "Búsqueda completa."
+
+#, python-format
+msgid "%s row selected"
+msgid_plural "%s rows selected"
+msgstr[0] "%s fila seleccionada"
+msgstr[1] "%s filas seleccionadas"
+
+msgid "Select at least one row."
+msgstr "Seleccione al menos una fila."
+
+msgid "Records"
+msgstr "Registros"
 
 msgid "Recent"
 msgstr "Recientes"
@@ -33609,11 +34956,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to %"
-"(value5)s. Enter to edit."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to "
+"%(value5)s. Enter to edit."
 msgstr ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completado, %(value4)s a %"
-"(value5)s. Entrar a editar."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completado, %(value4)s a "
+"%(value5)s. Entrar a editar."
 
 #, python-format
 msgid "%(point)s of %(task)s"
@@ -34112,3 +35459,9 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
+
+msgid "Remove a trailing .0 from codes"
+msgstr "Quitar el .0 final de los códigos"
+
+msgid "Release reassigned"
+msgstr "Lanzamiento reasignado"

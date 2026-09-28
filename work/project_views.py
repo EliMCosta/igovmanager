@@ -464,7 +464,14 @@ def resource_list(request, pk, kind):
 
                 if not can_reference(request.user, value):
                     value = gettext("Restricted reference")
-            values.append((obj._meta.get_field(name).verbose_name, value))
+            field = obj._meta.get_field(name)
+            if field.choices:
+                value = getattr(obj, f"get_{name}_display")()
+            if name == "risk_owner":
+                value = obj.owner
+            values.append((field.verbose_name, value))
+            if name == "impact":
+                values.append((gettext("Exposure (probability × impact)"), obj.exposure))
         rows.append((obj, values))
     return render(
         request,

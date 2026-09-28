@@ -20,6 +20,7 @@ from .models import (
     Task,
     TaskOrigin,
     TaskPoolPolicy,
+    TaskStatus,
 )
 from .project_configuration import is_portfolio_participant
 
@@ -278,6 +279,17 @@ def can_execute_task(user, task: Task) -> bool:
         and source_can_view(user=user, task=task)
         and (task.assignee_id == user.pk or (task.project_id and can_manage_project(user, task.project)))
     )
+
+
+def can_log_time(user, task: Task) -> bool:
+    """People who work the task log their own time; closed work only takes a manager's correction."""
+    if task.status == TaskStatus.CANCELLED:
+        return False
+    if task.project_id and task.project.status in {ProjectStatus.COMPLETED, ProjectStatus.CANCELLED}:
+        return False
+    if can_manage_task(user, task):
+        return True
+    return not task.is_terminal and can_execute_task(user, task)
 
 
 def can_be_assigned(user, task: Task) -> bool:

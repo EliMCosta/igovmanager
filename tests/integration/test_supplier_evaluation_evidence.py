@@ -1,0 +1,82 @@
+from datetime import date
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from core.models import Role, RoleAssignment
+from governance.models import Contract, ContractObligation, Supplier, SupplierEvaluation
+
+pytestmark = pytest.mark.django_db
+
+
+def _evaluation(unit, evaluator, supplier, **kwargs):
+    return SupplierEvaluation.objects.create(
+        supplier=supplier,
+        unit=unit,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 6, 30),
+        evaluator=evaluator,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="Observed",
+        **kwargs,
+    )
+
+
+def test_evaluation_shows_obligations_of_the_period(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=manager, role_id=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    contract = Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    ContractObligation.objects.create(
+        contract=contract,
+        title="Guarantee",
+        description="D",
+        due_date=date(2026, 3, 1),
+        status="NONCOMPLIANT",
+    )
+    ContractObligation.objects.create(
+        contract=contract, title="Report", description="D", due_date=date(2026, 12, 1), status="NONCOMPLIANT"
+    )
+    evaluation = _evaluation(unit, manager, supplier, contract=contract)
+    client.force_login(manager)
+    page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
+    assert page.status_code == 200
+    evidence = page.context["evidence"]
+    assert evidence["obligations_total"] == 1
+    assert [item.title for item in evidence["noncompliant_obligations"]] == ["Guarantee"]
+
+
+def test_evaluated_contract_must_belong_to_the_supplier(unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    other = Contract.objects.create(
+        number="2", year=2026, object="Obj", supplier=Supplier.objects.create(legal_name="Other"), unit=unit
+    )
+    evaluation = SupplierEvaluation(
+        supplier=Supplier.objects.create(legal_name="Acme"),
+        unit=unit,
+        contract=other,
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 6, 30),
+        evaluator=manager,
+        quality_score=3,
+        timeliness_score=3,
+        support_score=3,
+        compliance_score=3,
+        findings="x",
+    )
+    with pytest.raises(ValidationError):
+        evaluation.full_clean()
+
+
+def test_evaluator_without_contract_access_is_told_so(client, unit, user_factory):
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Acme")
+    Contract.objects.create(number="1", year=2026, object="Obj", supplier=supplier, unit=unit)
+    evaluation = _evaluation(unit, manager, supplier)
+    client.force_login(manager)
+    page = client.get(reverse("management:supplier-evaluation-detail", args=[evaluation.pk]))
+    assert page.context["evidence"]["contracts_visible"] is False

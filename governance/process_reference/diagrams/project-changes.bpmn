@@ -23,12 +23,12 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_request" name="Record project change request">
-      <bpmn:documentation>Register requested scope, schedule or budget changes and supporting justification.</bpmn:documentation>
+      <bpmn:documentation>Register requested scope, schedule or budget changes and supporting justification; any project member may request, and the baseline of an active project changes only this way.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_review" name="Review impact and schedule">
-      <bpmn:documentation>Assess the requested change and preview any affected schedule before deciding.</bpmn:documentation>
+      <bpmn:documentation>Assess the requested change and preview any affected schedule before deciding; someone other than the requester decides.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

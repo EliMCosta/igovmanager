@@ -6,7 +6,7 @@
 
 Unit programs inherit the institutional baseline, define RASCI, and activate through authorized program management. Source changes are detected on read.
 
-Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment.
+Unit revisions inherit an ACTIVE institutional baseline from the same SCF release and may activate with inherited controls alone. Included laws, regulations, and contractual obligations are MCR. Activation reconciles risk/control links to the new revision; removed controls remain identifiable for owner reassessment. Results approved under an earlier revision of the same program and SCF control keep counting in posture, reports and the latest-approved list, labelled with the revision they were assessed under, until the control is retested.
 
 Staleness is calculated on read without a timer. Auditors do not operate compliance. A program permits only one DRAFT revision.
 
@@ -59,11 +59,11 @@ flowchart TB
 
 ## 9. Control campaigns and assessments
 
-Program managers select controls, the first line executes, and the second line returns or approves. Campaigns complete when all assessments are APPROVED.
+Program managers select controls, the first line executes, and the second line returns or approves. Campaigns complete when every assessment is approved or removed (a campaign whose assessments were all removed is cancelled instead), and removing an assessment moves its control's next due date to the next cycle. A manager can remove an open assessment with a reason, or close a campaign that already has approvals "with open items", which removes the remaining ones with the closing reason. Approving an exception removes the control's open assessments from running campaigns. Removed assessments stay in the campaign for history, and the campaign page shows progress by state.
 
 A designated reviewer is optional; otherwise any scoped second-line reviewer other than the executor can decide. CONFORME/PARCIAL require evidence; NÃO CONFORME can submit without evidence, while N/A requires justification. CONFORME requires all existing tests to pass at submission and approval.
 
-Campaign cancellation and daily recurrence through next_due are supported. Reviewer reassignment after campaign start is not supported. Stored status codes retain their historical spelling.
+Evidence can carry a validity date; expired evidence is flagged on the assessment. While executing an assessment, current evidence already collected in the program (this control's earlier assessments first) can be reused: the new record points at the same file or link and hash, so nothing is uploaded again, and the original stays in history while it is reused. Campaign cancellation and daily recurrence through next_due are supported. Activation leaves next_due unset; "Schedule assessments" on the active baseline sets the first due dates, spread evenly over a number of days domain by domain, so a new baseline doesn't make every control due at once. A control already open in another active campaign of the program is left out of a new campaign with a warning (the campaign is refused only when nothing else remains). A unit program does not schedule the CENTRAL controls the organizational program assesses. A control with no approved test procedure reminds its owner weekly. Authorized managers may reassign an unapproved assessment in an active campaign with a reason. Stored status codes retain their historical spelling.
 
 ```mermaid
 flowchart TB
@@ -105,7 +105,7 @@ flowchart TB
 
 ## 10. External audits, diligences, findings, exceptions, and reports
 
-Diligences and external reports progress independently. Findings support coordination triage and formal responses separately from corrective actions. Actors include first-line owners, second-line reviewers, finding coordinators, local/global managers, and the worker.
+Diligences and external reports progress independently. Findings support coordination triage and formal responses separately from corrective actions. A finding is verified by later evidence, not by closing its actions: for its assessment's control and any related controls (external findings can be linked to controls of the current baseline), the newest assessment approved after the finding decides. All compliant marks it Verified (a not-applicable result is ignored), a partial or nonconforming result marks it Not verified, and a finding whose actions are all done waits as Awaiting verification until then. Actors include first-line owners, second-line reviewers, finding coordinators, local/global managers, and the worker.
 
 Compliance and risk management are distinct, integrated responsibilities; see the [SCF GRC fundamentals](https://securecontrolsframework.com/grc-fundamentals). Compliance identifies obligations, assesses controls, records findings, and verifies correction. Every finding creates or links at least one central risk. Findings preserve the source assessment and have no completion/closure lifecycle. Likelihood, impact, treatment, acceptance, and residual-risk monitoring belong to risk management.
 

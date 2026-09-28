@@ -374,6 +374,16 @@ urlpatterns = [
         name="planning-improvement-verify",
     ),
     path(
+        "management/planning/revisions/<uuid:revision_pk>/spreadsheets/<str:kind>.xlsx",
+        planning.planning_revision_spreadsheet,
+        name="planning-revision-spreadsheet",
+    ),
+    path(
+        "management/planning/revisions/<uuid:revision_pk>/needs/defer-below/",
+        planning.planning_need_defer_below,
+        name="planning-need-defer-below",
+    ),
+    path(
         "management/planning/revisions/<uuid:revision_pk>/needs/<uuid:need_pk>/disposition/",
         planning.planning_need_disposition,
         name="planning-need-disposition",
@@ -398,9 +408,11 @@ urlpatterns = [
     path("operation/overview/", overview.group_overview, {"section": "operation"}, name="operation-overview"),
     path("help/", overview.help_center, name="help"),
     path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select"),
+    path("search/", overview.global_search, name="global-search"),
     path("tasks/", work_views.task_list, name="task-list"),
     path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move"),
     path("tasks/create/", work_views.task_create, name="task-create"),
+    path("tasks/bulk/", work_views.task_bulk, name="task-bulk"),
     path("tasks/<uuid:pk>/", work_views.task_detail, name="task-detail"),
     path("tasks/<uuid:pk>/edit/", work_views.task_edit, name="task-edit"),
     path(
@@ -411,6 +423,7 @@ urlpatterns = [
     path("tasks/<uuid:pk>/claim/", work_views.task_claim, name="task-claim"),
     path("tasks/<uuid:pk>/assign/", work_views.task_assign, name="task-assign"),
     path("tasks/<uuid:pk>/return/", work_views.task_return, name="task-return"),
+    path("tasks/<uuid:pk>/time/", work_views.task_log_time, name="task-log-time"),
     path("tasks/<uuid:pk>/watch/", work_views.task_follow, name="task-follow"),
     path("tasks/<uuid:pk>/comment/", work_views.task_comment, name="task-comment"),
     path(
@@ -694,6 +707,16 @@ urlpatterns = [
         name="planning-ict-alignment-delete",
     ),
     path(
+        "management/planning/campaigns/<uuid:campaign_pk>/scores/",
+        planning.planning_need_scores,
+        name="planning-need-scores",
+    ),
+    path(
+        "management/planning/campaigns/<uuid:campaign_pk>/needs/import/",
+        planning.planning_need_import,
+        name="planning-need-import",
+    ),
+    path(
         "management/planning/campaigns/<uuid:campaign_pk>/needs/create/",
         planning.planning_need_edit,
         name="planning-need-create",
@@ -802,6 +825,11 @@ urlpatterns = [
         "management/planning/monitoring/<uuid:period_pk>/<str:kind>/<uuid:pk>/edit/",
         planning.planning_monitoring_update,
         name="planning-monitoring-update-edit",
+    ),
+    path(
+        "management/planning/monitoring/<uuid:pk>/carry-over/",
+        planning.planning_monitoring_carry_over,
+        name="planning-monitoring-carry-over",
     ),
     path(
         "management/planning/monitoring/<uuid:pk>/submit/",
@@ -1261,6 +1289,7 @@ urlpatterns = [
         name="scf-import-confirm",
     ),
     path("operation/audit/", operations.audit_list, name="audit-list"),
+    path("operation/audit/<int:pk>/", operations.audit_detail, name="audit-detail"),
     path("settings/integrations/", integrations.integration_list, name="integration-list"),
     path("settings/integrations/glpi/create/", integrations.integration_edit, name="integration-create"),
     path("settings/integrations/glpi/<uuid:pk>/", integrations.integration_edit, name="integration-edit"),

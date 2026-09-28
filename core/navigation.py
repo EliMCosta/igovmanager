@@ -442,7 +442,14 @@ READ_RULES = {
     "pages": _read(_CODE.PAGES_MANAGE, _CODE.PUBLICATIONS_REVIEW, _CODE.AUDIT_VIEW, global_only=True),
     "imports": _read(_CODE.CONTRACT_IMPORT_VIEW, _CODE.CONTRACT_IMPORT_MANAGE, global_only=True)
     + _read(_CODE.SCF_CATALOG_IMPORT, action="import", global_only=True),
-    "exports": _read(_CODE.CONTRACTS_MANAGE, action="export"),
+    "exports": _read(
+        _CODE.CONTRACTS_MANAGE,
+        _CODE.TASKS_MANAGE,
+        _CODE.GOVERNANCE_MANAGE,
+        _CODE.COMPLIANCE_VIEW,
+        _CODE.COMPLIANCE_ASSURANCE_READ,
+        action="export",
+    ),
     "jobs": _read(_CODE.JOBS_VIEW, global_only=True),
     "audit": _read(_CODE.AUDIT_VIEW, global_only=True),
 }
@@ -621,6 +628,7 @@ for _service_route in (
         None if _service_route == "service-management" else gettext_lazy("Service management"),
     )
 _route("management", "unit-scope-select", "index")
+_route("management", "global-search", "index")
 _route("management", "task-list", "tasks")
 _route("management", "task-create", "tasks", gettext_lazy("New Task"))
 _route("management", "task-detail", "tasks", gettext_lazy("Task"), label_source="task.title")
@@ -630,10 +638,12 @@ _routes(
     "tasks",
     (
         "task-transition",
+        "task-bulk",
         "task-board-move",
         "task-claim",
         "task-assign",
         "task-return",
+        "task-log-time",
         "task-follow",
         "task-comment",
         "task-checklist-add",
@@ -704,6 +714,8 @@ _routes(
         "planning-value-refer",
         "planning-profile",
         "planning-need-disposition",
+        "planning-need-defer-below",
+        "planning-revision-spreadsheet",
         "planning-decision-evidence",
         "planning-action-projects",
         "planning-portfolio",
@@ -721,6 +733,8 @@ _routes(
         "planning-content-delete",
         "planning-indicator-commitment-sync",
         "planning-need-create",
+        "planning-need-import",
+        "planning-need-scores",
         "planning-need-edit",
         "planning-need-alignment-create",
         "planning-need-alignment-edit",
@@ -745,6 +759,7 @@ _routes(
         "planning-monitoring-update-create",
         "planning-monitoring-update-edit",
         "planning-monitoring-submit",
+        "planning-monitoring-carry-over",
         "planning-monitoring-decide",
     ),
     local_item="planning-cycles",
@@ -822,6 +837,8 @@ for _route_name, _label in (
     ("planning-content-create", gettext_lazy("New content")),
     ("planning-content-edit", gettext_lazy("Edit Content")),
     ("planning-need-create", gettext_lazy("New Need")),
+    ("planning-need-import", gettext_lazy("Import needs")),
+    ("planning-need-scores", gettext_lazy("Score needs")),
     ("planning-need-edit", gettext_lazy("Edit Need")),
     ("planning-need-alignment-create", gettext_lazy("Link need to organizational goal")),
     ("planning-need-alignment-edit", gettext_lazy("Edit Need Link to Organizational Objective")),
@@ -1333,13 +1350,13 @@ for _route_name in (
     "contract-review-reassign",
 ):
     _route("management", _route_name, "contracts", local_item="contract-reviews")
-_route("management", "export-list", "exports", gettext_lazy("Contracts"))
+_route("management", "export-list", "exports", gettext_lazy("Exports"))
 _route(
     "management",
     "export-detail",
     "exports",
-    gettext_lazy("Export of contracts"),
-    parents=((gettext_lazy("Contracts"), "management:export-list"),),
+    gettext_lazy("Export"),
+    parents=((gettext_lazy("Exports"), "management:export-list"),),
 )
 _route("management", "export-download", "exports")
 
@@ -1449,6 +1466,13 @@ for _route_name, _label in (
 ):
     _route("management", _route_name, "reference-values", _label)
 _route("management", "audit-list", "audit")
+_route(
+    "management",
+    "audit-detail",
+    "audit",
+    gettext_lazy("Audit event"),
+    parents=((gettext_lazy("Audit trail"), "management:audit-list"),),
+)
 
 _route("compliance", "catalog-list", "guiding_documents", gettext_lazy("SCF catalog"))
 _route(
@@ -1528,6 +1552,7 @@ _routes(
         "baseline-remove-direct",
         "baseline-defaults",
         "baseline-activate",
+        "baseline-schedule",
         "control-responsibility-add",
         "control-responsibility-remove",
         "exception-decide",
@@ -1584,6 +1609,8 @@ _route(
     ),
 )
 _route("compliance", "campaign-cancel", "compliance-campaigns")
+_route("compliance", "campaign-close", "compliance-campaigns")
+_route("compliance", "assessment-remove", "compliance-campaigns")
 _route("compliance", "assessment-list", "compliance-assessments")
 _route(
     "compliance",
@@ -1651,7 +1678,7 @@ _route("compliance", "evidence-list", "compliance-evidence")
 _routes(
     "compliance",
     "compliance-evidence",
-    ("evidence-upload", "evidence-download", "evidence-remove"),
+    ("evidence-upload", "evidence-reuse", "evidence-download", "evidence-remove"),
 )
 
 _route("compliance", "external-audit-engagement-list", "compliance-external-audits")
@@ -1939,6 +1966,7 @@ _routes(
     "compliance-findings",
     (
         "finding-link-risks",
+        "finding-link-controls",
         "finding-action-move",
         "finding-action-cancel",
         "finding-action-evidence-upload",
@@ -2123,7 +2151,7 @@ def _local_navigation(state: dict[str, object], *, compliance_access: bool) -> d
 
     if item == "exports":
         primary = [
-            _local_link("exports", label=gettext("Contracts"), active=local_item == "exports"),
+            _local_link("exports", label=gettext("Exports"), active=local_item == "exports"),
         ]
         if compliance_access:
             primary.append(_local_link("compliance-reports", active=local_item == "compliance-reports"))
@@ -2282,6 +2310,59 @@ def _architecture_navigation(request, match, breadcrumbs):
     return crumbs + [{"label": label, "current": True}], navigation
 
 
+LIST_QUERY_SESSION_KEY = "list_queries"
+LIST_QUERY_MAX_LENGTH = 1000
+LIST_QUERY_MAX_ROUTES = 40
+
+
+def _remember_list_query(request, url_name: str) -> None:
+    """Keep the filters of the list just shown, so breadcrumbs lead back to the same view."""
+    session = getattr(request, "session", None)
+    if session is None or request.method != "GET" or request.headers.get("HX-Request"):
+        return
+    params = request.GET.copy()
+    # The analysis scope travels separately (scope_link adds it to every link); the page number
+    # is not worth restoring once records change.
+    for key in [key for key in params if key.startswith("scope_") or key == "page"]:
+        params.pop(key)
+    query = params.urlencode()
+    entry = {"query": query, "scope": _scope_signature(request)}
+    stored = session.get(LIST_QUERY_SESSION_KEY, {})
+    if query and len(query) <= LIST_QUERY_MAX_LENGTH:
+        if stored.get(url_name) == entry:
+            return
+        stored = {key: value for key, value in stored.items() if key != url_name}
+        stored[url_name] = entry
+        while len(stored) > LIST_QUERY_MAX_ROUTES:
+            stored.pop(next(iter(stored)))
+    elif url_name in stored:
+        stored = {key: value for key, value in stored.items() if key != url_name}
+    else:
+        return
+    session[LIST_QUERY_SESSION_KEY] = stored
+
+
+def _scope_signature(request) -> str:
+    """The analysis scope in effect, so remembered filters are only reused under the same scope."""
+    scope = getattr(request, "analysis_scope", None)
+    if scope is None:
+        return ""
+    unit_ids = getattr(scope, "unit_ids", None)
+    units = "all" if unit_ids is None else ",".join(sorted(str(unit_id) for unit_id in unit_ids))
+    return f"{units}|{getattr(scope, 'content', '')}"
+
+
+def list_url(request, url_name: str) -> str:
+    """The list's URL with the filters the user last applied to it in this session."""
+    url = reverse(url_name)
+    session = getattr(request, "session", None)
+    entry = (session.get(LIST_QUERY_SESSION_KEY, {}) if session is not None else {}).get(url_name)
+    # Filters chosen under another analysis scope (a unit or project outside it) are not reused.
+    if not isinstance(entry, dict) or entry.get("scope") != _scope_signature(request):
+        return url
+    return f"{url}?{entry['query']}" if entry.get("query") else url
+
+
 def management_navigation_state(
     request, *, compliance_access: bool = False, allows=_allow_all
 ) -> dict[str, object]:
@@ -2332,12 +2413,15 @@ def management_navigation_state(
     if item.branch:
         breadcrumbs.append({"label": BRANCHES[item.branch]})
 
+    route_name = f"{resolver_match.namespace}:{resolver_match.url_name}" if resolver_match.namespace else ""
     if owner.current_label is None:
         breadcrumbs.append({"label": item.label, "current": True})
+        if route_name == item.url_name:
+            _remember_list_query(request, item.url_name)
     else:
-        breadcrumbs.append({"label": item.label, "url": reverse(item.url_name)})
+        breadcrumbs.append({"label": item.label, "url": list_url(request, item.url_name)})
         for parent_label, parent_url_name in owner.parents:
-            breadcrumbs.append({"label": parent_label, "url": reverse(parent_url_name)})
+            breadcrumbs.append({"label": parent_label, "url": list_url(request, parent_url_name)})
         for parent in owner.context_parents:
             breadcrumbs.append(
                 {
@@ -2423,6 +2507,27 @@ for _grc_route, _grc_label in (
 ):
     _route("management", _grc_route, "risks", current_label=_grc_label)
 
+_route(
+    "compliance",
+    "baseline-procedures",
+    "compliance-programs",
+    current_label=gettext_lazy("Test procedures"),
+    context_parents=(
+        BreadcrumbSpec(
+            gettext_lazy("Program"),
+            "compliance:program-detail",
+            label_source="baseline.program.code",
+            url_arg_sources=("baseline.program_id",),
+        ),
+        BreadcrumbSpec(
+            gettext_lazy("Baseline"),
+            "compliance:baseline-detail",
+            label_source="baseline.revision",
+            label_prefix=gettext_lazy("Baseline r"),
+            url_arg_sources=("baseline.pk",),
+        ),
+    ),
+)
 _route(
     "compliance",
     "test-revisions",

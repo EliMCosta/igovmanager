@@ -1,0 +1,253 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Role
+from governance.models import (
+    AcceptanceRecommendation,
+    Contract,
+    ContractPerformanceReview,
+    FinancialEntry,
+    FinancialEntryType,
+    IndicatorDirection,
+    IndicatorMeasurement,
+    IndicatorPeriodicity,
+    PerformanceIndicator,
+    ReferenceValueKind,
+    Supplier,
+)
+from governance.services.oversight import (
+    approve_contract_review,
+    approve_measurement,
+    submit_contract_review,
+    submit_measurement,
+)
+from tests.support.governance_oversight import reference
+from tests.support.planning_helpers import plan_execution
+
+pytestmark = pytest.mark.django_db
+
+
+def _contract_case(unit, user_factory, *, missed_percent=Decimal("5.00")):
+    inspector = user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit)
+    approver = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    supplier = Supplier.objects.create(legal_name="Cloud supplier")
+    contract = Contract.objects.create(number="21", year=2026, object="Cloud", supplier=supplier, unit=unit)
+    indicator = PerformanceIndicator.objects.create(
+        code="SLA-BAND",
+        name="Availability",
+        description="Consolidated SLA",
+        unit=unit,
+        owner=inspector,
+        contract=contract,
+        management_level="OPERATIONAL",
+        nature="INPUT",
+        unit_of_measure=reference(ReferenceValueKind.INDICATOR_UNIT, "PERCENT"),
+        direction=IndicatorDirection.AT_LEAST,
+        target_value=Decimal("99.90"),
+        warning_value=Decimal("99.50"),
+        periodicity=IndicatorPeriodicity.MONTHLY,
+        calculation_method="Monthly GLPI availability.",
+        warning_deduction_percent=Decimal("2.00"),
+        missed_deduction_percent=missed_percent,
+    )
+    plan_execution(indicator=indicator)
+    return inspector, approver, contract, indicator
+
+
+def _approved_measurement(indicator, inspector, approver, *, value, deduction=Decimal("0")):
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=value,
+        deduction_amount=deduction,
+        measured_by=inspector,
+    )
+    submit_measurement(measurement, inspector, approver)
+    approve_measurement(measurement, approver)
+    return measurement
+
+
+def _review(contract, inspector, measurement, **values):
+    values = {
+        "gross_amount": Decimal("1000.00"),
+        "recommendation": AcceptanceRecommendation.ACCEPT_WITH_DEDUCTION,
+        **values,
+    }
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        reference_month=timezone.localdate().replace(day=1),
+        prepared_by=inspector,
+        summary="Below the SLA.",
+        **values,
+    )
+    review.measurements.add(measurement)
+    return review
+
+
+def test_met_measurement_cannot_carry_a_deduction(unit, user_factory):
+    inspector, _approver, _contract, indicator = _contract_case(unit, user_factory)
+    with pytest.raises(ValidationError, match="deduction_amount"):
+        IndicatorMeasurement.objects.create(
+            indicator=indicator,
+            period_start=timezone.localdate().replace(day=1),
+            period_end=timezone.localdate(),
+            actual_value=Decimal("99.95"),
+            deduction_amount=Decimal("10"),
+            measured_by=inspector,
+        )
+
+
+def test_band_computes_the_deduction_from_the_gross_value(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement)
+
+    assert review.calculated_deduction_amount == Decimal("50.00")
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50.00")
+    assert review.accepted_amount == Decimal("950.00")
+    [row] = review.evidence_snapshot["measurements"]
+    assert row["deduction_percent"] == "5.00" and row["deduction_amount"] == "50.00"
+
+
+def test_typed_amount_that_differs_from_the_band_needs_a_justification(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(
+        indicator, inspector, approver, value=Decimal("99.00"), deduction=Decimal("80.00")
+    )
+    review = _review(contract, inspector, measurement)
+    with pytest.raises(ValidationError, match="SLA-BAND"):
+        submit_contract_review(review, inspector, approver)
+
+    review.refresh_from_db()
+    review.deduction_override_reason = "Clause 9.2 doubles the deduction for repeated outages."
+    review.save()
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("80.00")
+
+
+def test_approved_review_prefills_a_settlement_with_consistency_warnings(client, unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement)
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+
+    client.force_login(inspector)
+    detail = client.get(reverse("management:contract-detail", args=[contract.pk])).content.decode()
+    settle_url = reverse("management:financial-create", args=[contract.pk])
+    assert f"{settle_url}?review={review.pk}" in detail
+
+    form = client.get(settle_url, {"review": review.pk}).context["form"]
+    assert form.initial["entry_type"] == FinancialEntryType.SETTLEMENT
+    assert form.initial["amount"] == Decimal("950.00")
+    assert client.get(settle_url, {"review": "not-a-uuid"}).status_code == 200
+
+    today = timezone.localdate()
+    response = client.post(
+        settle_url,
+        {
+            "entry_type": FinancialEntryType.SETTLEMENT,
+            "reference": form.initial["reference"],
+            "amount": "950,00",
+            "occurred_on": today.isoformat(),
+            "fiscal_year": "",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    entry = FinancialEntry.objects.get(contract=contract)
+    assert entry.fiscal_year == today.year
+    warnings = [str(m) for m in get_messages(response.wsgi_request) if m.level_tag == "warning"]
+    assert len(warnings) == 1
+
+
+def test_bands_are_frozen_at_submission(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement)
+    submit_contract_review(review, inspector, approver)
+
+    indicator.refresh_from_db()
+    indicator.missed_deduction_percent = Decimal("50.00")
+    indicator.save()
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50.00")
+    assert review.evidence_snapshot["bands"] == {str(measurement.pk): "5.00"}
+
+
+def test_band_deduction_follows_the_currency_precision(unit, user_factory):
+    from core.models import GovernanceSettings
+
+    profile = GovernanceSettings.load()
+    profile.currency = "JPY"
+    profile.save()
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(contract, inspector, measurement, gross_amount=Decimal("1001"))
+    submit_contract_review(review, inspector, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("50")
+
+
+def test_total_deduction_can_be_waived_with_a_justification(unit, user_factory):
+    inspector, approver, contract, indicator = _contract_case(unit, user_factory)
+    measurement = _approved_measurement(indicator, inspector, approver, value=Decimal("99.00"))
+    review = _review(
+        contract,
+        inspector,
+        measurement,
+        deduction_override_amount=Decimal("0"),
+    )
+    review.recommendation = AcceptanceRecommendation.ACCEPT
+    review.save()
+    with pytest.raises(ValidationError, match="dedução total"):
+        submit_contract_review(review, inspector, approver)
+
+    review.refresh_from_db()
+    review.deduction_override_reason = "Outage caused by the agency's own network."
+    review.save()
+    submit_contract_review(review, inspector, approver)
+    approve_contract_review(review, approver)
+    review.refresh_from_db()
+    assert review.deduction_amount == Decimal("0")
+    assert review.accepted_amount == Decimal("1000.00")
+
+
+def test_met_guard_reports_bad_values_and_spares_legacy_drafts(unit, user_factory):
+    inspector, approver, _contract, indicator = _contract_case(unit, user_factory)
+    broken = IndicatorMeasurement(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value="abc",
+        deduction_amount=Decimal("10"),
+        measured_by=inspector,
+    )
+    with pytest.raises(ValidationError):
+        broken.full_clean()
+
+    legacy = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=timezone.localdate().replace(day=1),
+        period_end=timezone.localdate(),
+        actual_value=Decimal("99.95"),
+        measured_by=inspector,
+    )
+    IndicatorMeasurement.objects.filter(pk=legacy.pk).update(deduction_amount=Decimal("10"))
+    legacy.refresh_from_db()
+    submit_measurement(legacy, inspector, approver)
+    legacy.refresh_from_db()
+    assert legacy.state == "REVIEW"

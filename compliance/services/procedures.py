@@ -148,3 +148,60 @@ def test_snapshot(test):
         "semver": revision.semver,
         "default_executor": str(test.default_executor_id or ""),
     }
+
+
+def scf_procedure_defaults(item) -> dict[str, str]:
+    """Draft procedure text taken from the imported SCF control, for the team to adapt."""
+    control = item.control
+    title = item.local_title or control.title
+    criteria = control.maturity_criteria or {}
+    level = item.target_maturity if item.target_maturity is not None else 3
+    expected = str(criteria.get(str(level)) or "").strip()
+    evidence_codes = [request.code for request in control.evidence_requests.all()]
+    procedure = control.question.strip() or gettext("Verify that the control is implemented as described.")
+    if evidence_codes:
+        procedure += "\n\n" + gettext("Evidence requested (SCF ERL): {value0}.").format(
+            value0=", ".join(evidence_codes)
+        )
+    return {
+        "name": gettext("Test of {value0}").format(value0=control.code)[:240],
+        "objective": title,
+        "procedure": procedure,
+        "expected_result": expected
+        or gettext("The control operates as described: {value0}").format(value0=control.description),
+    }
+
+
+def controls_without_active_test(baseline):
+    """Controls this baseline's program executes itself that have no active test."""
+    items = baseline.controls.exclude(tests__active=True)
+    if baseline.program.unit_id:
+        items = items.filter(execution_mode="LOCAL")
+    return items
+
+
+@transaction.atomic
+def generate_draft_procedures(baseline, actor, *, domains=None) -> list[ControlTest]:
+    """Create a draft procedure from SCF for every baseline control without an active test."""
+    from compliance.models import BaselineRevision, BaselineState
+
+    # Serializes concurrent generation for the same baseline (double click, two managers).
+    baseline = BaselineRevision.objects.select_for_update().select_related("program").get(pk=baseline.pk)
+    if not can_manage_program(actor, baseline.program, action="create"):
+        raise PermissionDenied
+    if baseline.state == BaselineState.SUPERSEDED:
+        raise ValidationError(gettext("A replaced baseline no longer receives procedures."))
+    items = (
+        controls_without_active_test(baseline)
+        .select_related("control")
+        .prefetch_related("control__evidence_requests")
+        .order_by("control__source_order", "control__code")
+    )
+    if domains:
+        items = items.filter(control__domain__in=domains)
+    created = []
+    for item in items:
+        test = ControlTest.objects.create(program_control=item, **scf_procedure_defaults(item))
+        draft_revision(test, actor)
+        created.append(test)
+    return created

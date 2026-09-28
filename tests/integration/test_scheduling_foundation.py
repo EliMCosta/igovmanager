@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.forms.models import model_to_dict
@@ -368,6 +369,9 @@ def test_project_anchor_edit_previews_and_preserves_target(project_setup):
     from work.services import update_project
 
     actor, project, first, second = pair(project_setup)
+    # Dates of an active project move only through change requests; this checks the preview itself.
+    type(project).objects.filter(pk=project.pk).update(status="PLANNED")
+    project.refresh_from_db()
     target = project.planned_end
     anchor = first.start_date + timedelta(days=7)
     with pytest.raises(SchedulePreviewRequired) as caught:
@@ -428,7 +432,8 @@ def test_formal_change_does_not_approve_before_schedule_review(project_setup):
         title="Move anchor",
         justification="Approved window",
         planned_start=first.start_date + timedelta(days=7),
-        created_by=actor,
+        # The requester can't decide their own change.
+        created_by=get_user_model().objects.create(username="change.requester"),
     )
     with CaptureQueriesContext(connection) as queries:
         with pytest.raises(SchedulePreviewRequired) as caught:

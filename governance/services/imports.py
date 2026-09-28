@@ -418,6 +418,27 @@ def _csv_rows(content: bytes) -> tuple[list[str], list[tuple[int, list[str]]]]:
     raise ValidationError(gettext("The CSV header does not contain the expected contractual columns."))
 
 
+def _blocked_supplier_issue(data: dict[str, Any]) -> str:
+    """A row may not give a new contract to a blocked supplier, nor move one to it."""
+    lookup = {"tax_id": data.get("tax_id", ""), "tax_country": data.get("tax_country", "")}
+    if not lookup["tax_id"]:
+        lookup["legal_name"] = data.get("company", "")
+    supplier = Supplier.objects.filter(**lookup).first()
+    if not supplier or not supplier.is_blocked():
+        return ""
+    contract_lookup = {"number": data.get("number", ""), "year": data.get("year")}
+    if not contract_lookup["number"]:
+        contract_lookup["supplier"] = supplier
+    contract = Contract.objects.filter(**contract_lookup).first()
+    if contract and contract.supplier_id == supplier.pk:
+        return ""
+    try:
+        supplier.ensure_can_contract()
+    except ValidationError as exc:
+        return " ".join(exc.messages)
+    return ""
+
+
 def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
     headers, rows = _csv_rows(content)
     counts = {ImportRowStatus.VALID: 0, ImportRowStatus.WARNING: 0, ImportRowStatus.INVALID: 0}
@@ -425,6 +446,9 @@ def _populate_staging(batch: ImportBatch, content: bytes) -> ImportBatch:
         _check_import_time()
         raw = dict(zip(headers, values, strict=False))
         normalized, messages, fatal = _normalize_row(raw)
+        if not fatal and (blocked := _blocked_supplier_issue(normalized)):
+            messages.append(blocked)
+            fatal = True
         status = (
             ImportRowStatus.INVALID
             if fatal
@@ -499,6 +523,11 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
     for row in batch.rows.select_for_update().order_by("row_number").iterator(chunk_size=100):
         _check_import_time()
         data = row.normalized_data
+        if blocked := _blocked_supplier_issue(data):
+            # Blocked after validation: refuse the whole confirmation rather than skip silently.
+            raise ValidationError(
+                gettext("Line {value0}: {value1}").format(value0=row.row_number, value1=blocked)
+            )
         unit, _ = OrganizationUnit.objects.get_or_create(code=data["unit"], defaults={"name": data["unit"]})
         supplier_lookup = {"tax_id": data["tax_id"], "tax_country": data["tax_country"]}
         if not data["tax_id"]:
