@@ -114,6 +114,19 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
 
 @login_required
 @require_GET
+def global_search(request: HttpRequest) -> HttpResponse:
+    """Records matching the quick navigation query, limited to what the user may open."""
+    from django.http import JsonResponse
+
+    from governance.services.global_search import search_records
+
+    response = JsonResponse({"results": search_records(request, request.GET.get("q", ""))})
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@login_required
+@require_GET
 def help_center(request: HttpRequest) -> HttpResponse:
     return render(request, "management/help.html")
 

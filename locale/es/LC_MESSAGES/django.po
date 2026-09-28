@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 09:10-0300\n"
+"POT-Creation-Date: 2026-09-28 09:15-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -25021,8 +25021,11 @@ msgstr "Cerrar sesión"
 msgid "Quick navigation"
 msgstr "Navegación rápida"
 
-msgid "Search pages..."
-msgstr "Buscar páginas…"
+msgid "Search pages and records..."
+msgstr "Buscar páginas y registros..."
+
+msgid "Search pages and records"
+msgstr "Buscar páginas y registros"
 
 msgid "Available pages"
 msgstr "Páginas disponibles"
@@ -34106,6 +34109,9 @@ msgstr[1] "%s filas seleccionadas"
 
 msgid "Select at least one row."
 msgstr "Seleccione al menos una fila."
+
+msgid "Records"
+msgstr "Registros"
 
 msgid "Recent"
 msgstr "Recientes"

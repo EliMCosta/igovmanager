@@ -38,12 +38,18 @@
   const recordVisit = (entry) => {
     if (!entry || !entry.url) return;
     const recents = readRecents().filter((item) => item.url !== entry.url);
-    recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", at: Date.now() });
+    recents.unshift({ label: entry.label, url: entry.url, section: entry.section || "", record: Boolean(entry.record), at: Date.now() });
     try {
       window.localStorage.setItem(RECENTS_KEY, JSON.stringify(recents.slice(0, 8)));
     } catch (error) { /* storage unavailable: recents are kept only in memory */ }
   };
   recordVisit(entries.find((entry) => entry.url === window.location.pathname));
+  // Detail pages (a UUID or number in the path) join the recent list under their heading.
+  if (/\/([0-9a-f-]{36}|\d+)\/$/.test(window.location.pathname)) {
+    const heading = document.querySelector("main h1");
+    const title = heading ? heading.textContent.trim().replace(/\s+/g, " ") : "";
+    if (title) recordVisit({ label: title.slice(0, 120), url: window.location.pathname, section: gettext("Records"), record: true });
+  }
 
   const filterEntries = (query) => {
     const tokens = normalize(query).split(/\s+/).filter(Boolean);
@@ -60,6 +66,37 @@
     }
     scored.sort((a, b) => a.score - b.score || a.entry.label.length - b.entry.label.length);
     return scored.map((item) => item.entry);
+  };
+
+  // Records (tasks, projects, contracts...) come from the server as the user types.
+  const searchUrl = dialog.dataset.searchUrl;
+  let records = [];
+  let recordsQuery = "";
+  let searchTimer = null;
+  let searchController = null;
+  const searchRecords = (query) => {
+    window.clearTimeout(searchTimer);
+    if (searchController) searchController.abort();
+    if (!searchUrl || query.length < 3) {
+      records = [];
+      recordsQuery = query;
+      return;
+    }
+    searchTimer = window.setTimeout(async () => {
+      searchController = new AbortController();
+      try {
+        const response = await fetch(`${searchUrl}?${new URLSearchParams({ q: query })}`, {
+          headers: { Accept: "application/json" },
+          signal: searchController.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (input.value.trim() !== query) return;
+        records = Array.isArray(data.results) ? data.results.filter((entry) => entry && entry.url && entry.label) : [];
+        recordsQuery = query;
+        render();
+      } catch (error) { /* aborted or offline: keep the page results */ }
+    }, 250);
   };
 
   let sequence = 0;
@@ -79,6 +116,7 @@
   const render = () => {
     const query = input.value.trim();
     const matches = filterEntries(query);
+    const found = recordsQuery === query ? records : [];
     results.replaceChildren();
     let firstOption = null;
 
@@ -114,10 +152,15 @@
       return group;
     };
 
+    if (found.length) {
+      const group = makeGroup(gettext("Records"));
+      found.forEach((entry) => group.append(makeOption({ ...entry, record: true })));
+      results.append(group);
+    }
     let listed = matches;
     if (!query) {
       const recents = readRecents()
-        .map((recent) => entries.find((entry) => entry.url === recent.url))
+        .map((recent) => entries.find((entry) => entry.url === recent.url) || (recent.record ? recent : null))
         .filter(Boolean);
       if (recents.length) {
         const group = makeGroup(gettext("Recent"));
@@ -137,7 +180,7 @@
       items.forEach((entry) => group.append(makeOption(entry)));
       results.append(group);
     }
-    if (!matches.length) {
+    if (!matches.length && !found.length) {
       const empty = document.createElement("p");
       empty.className = "command-palette-empty";
       empty.textContent = gettext("No pages found.");
@@ -168,7 +211,10 @@
       }
     }
   });
-  input.addEventListener("input", render);
+  input.addEventListener("input", () => {
+    render();
+    searchRecords(input.value.trim());
+  });
 
   const openPalette = () => {
     input.value = "";

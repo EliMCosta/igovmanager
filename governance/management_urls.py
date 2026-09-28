@@ -403,6 +403,7 @@ urlpatterns = [
     path("operation/overview/", overview.group_overview, {"section": "operation"}, name="operation-overview"),
     path("help/", overview.help_center, name="help"),
     path("scope/unit/", overview.management_unit_scope_select, name="unit-scope-select"),
+    path("search/", overview.global_search, name="global-search"),
     path("tasks/", work_views.task_list, name="task-list"),
     path("tasks/<uuid:pk>/kanban/move/", board_views.task_move, name="task-board-move"),
     path("tasks/create/", work_views.task_create, name="task-create"),

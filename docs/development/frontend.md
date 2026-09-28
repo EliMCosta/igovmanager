@@ -45,3 +45,7 @@ Start from an existing page in the same domain and reuse its form, authorization
 Add browser dependencies through the locked npm manifest and [asset build](../../frontend/build.mjs), then reference local output from templates. Keep source CSS in `frontend/`; generated `static/css/govtic.css` is build output. Preserve CSP by avoiding remote scripts and unsupported inline behavior. Use complete utility classes so Tailwind can discover them.
 
 Use labeled inputs, native buttons/links, visible keyboard focus, meaningful headings, and accessible error feedback. Dialogs must preserve focus behavior. Verify loading, empty, error, and permission states as well as populated screens. Check light/dark themes, compact density, narrow layouts, and supported translations where affected. Run [browser coverage](testing.md) for changed interactions after rebuilding assets; a successful CSS build does not establish correct interaction behavior.
+
+## Quick navigation
+
+The command palette (Ctrl/Cmd+K or `/`) lists the menu destinations the user may open and, from three typed characters, records returned by `/manage/search/?q=` (`governance/services/global_search.py`): up to five tasks, projects, contracts, risks, services and compliance findings each, using the list pages' own visibility and only for lists the user may read with their module enabled. Visited detail pages join the recent list. To add a record type, add a provider with its list route and read-rule key.

@@ -628,6 +628,7 @@ for _service_route in (
         None if _service_route == "service-management" else gettext_lazy("Service management"),
     )
 _route("management", "unit-scope-select", "index")
+_route("management", "global-search", "index")
 _route("management", "task-list", "tasks")
 _route("management", "task-create", "tasks", gettext_lazy("New Task"))
 _route("management", "task-detail", "tasks", gettext_lazy("Task"), label_source="task.title")
