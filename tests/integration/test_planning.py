@@ -310,7 +310,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         unit=unit,
     )
     objective.services.add(linked_service)
-    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, need, manager)
     goal = action.goal
     kpi = goal.indicator_commitments.get()
     hash_with_indicator_mapping = _plan_content_hash(revision)
@@ -652,7 +652,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     _approve_plan(strategic_v1, approver, **_decision("ATA-STRAT-1"))
     strategic_v1.refresh_from_db()
     tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
-    _tactical_content(tactical_v1, objective_v1, indicator_v1, need, manager)
+    _tactical_content(tactical_v1, objective_v1, need, manager)
     submit_plan_revision(tactical_v1, manager, approver)
     _approve_plan(tactical_v1, approver, **_decision("ATA-TACT-1"))
     tactical_plan.refresh_from_db()
@@ -714,8 +714,8 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         strategic=strategic_v1,
         predecessor=tactical_v1,
     )
-    goal_v2, indicator_for_goal = objective_v1, indicator_v1
-    _tactical_content(tactical_v2, goal_v2, indicator_for_goal, need, manager)
+    goal_v2 = objective_v1
+    _tactical_content(tactical_v2, goal_v2, need, manager)
     tactical_indicator = PerformanceIndicator.objects.create(
         code="IND-TACT-LOCAL",
         name="Indicador tático próprio do plano tático",
@@ -794,7 +794,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
         strategic=strategic_v2,
         predecessor=tactical_v2,
     )
-    _tactical_content(tactical_v3, objective_v2, indicator_v2, need, manager)
+    _tactical_content(tactical_v3, objective_v2, need, manager)
 
     submit_plan_revision(strategic_v3, manager, approver)
     _approve_plan(strategic_v3, approver, **_decision("ATA-STRAT-3"))
@@ -841,7 +841,6 @@ def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
     _tactical_content(
         tactical_revision,
         objective,
-        strategic_commitment,
         need,
         manager,
     )
@@ -987,7 +986,7 @@ def test_multiple_oei_alignments_reject_external_links_and_populate_snapshot(
             rationale="Justificativa externa indevida.",
         )
 
-    _tactical_content(revision, objective, indicator, need, manager)
+    _tactical_content(revision, objective, need, manager)
     submit_plan_revision(revision, manager, approver)
     _approve_plan(revision, approver, **_decision("ATA-MULTI-ALINHAMENTO"))
     revision.refresh_from_db()
@@ -1024,7 +1023,6 @@ def test_new_institutional_revision_requires_realigning_future_plan_revisions(
     _tactical_content(
         approved_plan_revision,
         objective,
-        indicator,
         need,
         manager,
     )
@@ -1145,7 +1143,6 @@ def test_contributor_updates_owned_monitoring_item_without_monitor_role(client, 
     action, _budget, _risk = _tactical_content(
         revision,
         objective,
-        indicator,
         need,
         contributor,
     )
@@ -1455,7 +1452,7 @@ def test_overlapping_objective_versions_are_rechecked_at_submission_and_approval
             manager,
         )
         objective, indicator = _strategic_content(revision, manager)
-        _tactical_content(revision, objective, indicator, need, manager)
+        _tactical_content(revision, objective, need, manager)
         return revision
 
     first = complete_revision("OVERLAP-1")
@@ -2581,14 +2578,14 @@ def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     _approve_plan(strategic_v1, approver, **_decision("STRAT-RETARGET"))
     strategic_v1.refresh_from_db()
     tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
-    _tactical_content(tactical_v1, objective_v1, indicator_v1, need, manager)
+    _tactical_content(tactical_v1, objective_v1, need, manager)
     # An imported legacy approval has no committee/final decision pair.
     ICTPlanRevision.objects.filter(pk=tactical_v1.pk).update(state=ICTPlanRevisionState.APPROVED)
     tactical_v1.refresh_from_db()
     tactical_v2 = _revision(
         tactical_plan, foundation, manager, strategic=strategic_v1, predecessor=tactical_v1
     )
-    action, _, _ = _tactical_content(tactical_v2, objective_v1, indicator_v1, need, manager)
+    action, _, _ = _tactical_content(tactical_v2, objective_v1, need, manager)
     old_macro_id = action.strategic_action_id
     assert old_macro_id is not None
     strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)

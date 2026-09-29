@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define strategy and alignment" processRef="Process_strategic-plan-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_strategic-plan-prepare" isExecutable="false">
-    <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
+    <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -22,8 +22,8 @@
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_task_2" name="Maintain the strategic scope, goals, indicators and resources required by…">
-      <bpmn:documentation>Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
+    <bpmn:userTask id="Activity_task_2" name="Maintain the strategic scope, key results, strategic goals, macro actions…">
+      <bpmn:documentation>Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>

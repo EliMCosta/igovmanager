@@ -55,6 +55,7 @@ As a planning team, we want to prioritize needs and derive ICT objectives, goals
 
 - Cycles support consolidated or separate IT strategic and tactical plans.
 - Work plan, inventory, and final draft pass formal gates; a separate tactical plan depends on an approved strategic plan.
+- Key results live only on IT strategic objectives; each unit's IT tactical plan breaks them into tactical objectives (KPIs/KRIs, goals, programs) and operational objectives (KPIs, goals, actions linked to projects).
 - Decision recorders differ from submitters and satisfy governing-body requirements.
 - Approval freezes content/hashes and schedules PDFs; publication requires a separate editorial review.
 

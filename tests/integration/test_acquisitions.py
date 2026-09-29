@@ -284,7 +284,7 @@ def test_planning_items_are_copied_and_frozen(actor, catalog, unit, user_factory
     plan = cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED)
     revision = _revision(plan, foundation, actor)
     objective, indicator = _strategic_content(revision, actor)
-    action, _, _ = _tactical_content(revision, objective, indicator, need, actor)
+    action, _, _ = _tactical_content(revision, objective, need, actor)
     version = publish_rows(actor, catalog, [row()])
     original = AcquisitionCatalogItem.objects.get(version=version)
     planned = service.save_item(

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Define tactical delivery" processRef="Process_tactical-plan-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_tactical-plan-prepare" isExecutable="false">
-    <bpmn:documentation>Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment. Complete resource commitments, assurance and execution arrangements before submission.</bpmn:documentation>
+    <bpmn:documentation>Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs. Complete resource commitments, assurance and execution arrangements before submission.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,8 +17,8 @@
       <bpmn:documentation>Activity ready</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_task_1" name="Link tactical goals to ICT objectives, and actions to goals…">
-      <bpmn:documentation>Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.</bpmn:documentation>
+    <bpmn:userTask id="Activity_task_1" name="Define tactical objectives under the IT strategic objectives with KPIs/KRIs,…">
+      <bpmn:documentation>Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

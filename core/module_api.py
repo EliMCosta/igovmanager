@@ -117,6 +117,8 @@ API_MODULES = {
     "governance.api.ICTObjectiveAlignmentViewSet": ("planning-objectives",),
     "governance.api.PlanningNeedAlignmentViewSet": ("planning-cycles",),
     "governance.api.PlanningIndicatorCommitmentViewSet": ("planning-cycles",),
+    "governance.api.PlanningTacticalObjectiveViewSet": ("planning-cycles",),
+    "governance.api.PlanningOperationalObjectiveViewSet": ("planning-cycles",),
     "governance.api.PlanningGoalViewSet": ("planning-cycles",),
     "governance.api.PlanningMilestoneViewSet": ("planning-cycles",),
     "governance.api.PlanningPersonnelActionViewSet": ("planning-cycles",),

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "verified_against": "070f6c1 with review fixes dated 2026-09-27",
+  "version": "1.2.0",
+  "verified_against": "38b7f7c with the planning hierarchy review dated 2026-09-28",
   "classification": "GovTIC hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -2337,7 +2337,7 @@
           "actor": "Planning manager",
           "tasks": [
             "Derive ICT objectives from selected institutional objective revisions and describe each contribution.",
-            "Maintain the strategic scope, goals, indicators and resources required by the selected planning mode."
+            "Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode."
           ]
         },
         {
@@ -2524,7 +2524,7 @@
       "level_label": "Activity",
       "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
-      "description": "Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
+      "description": "Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.",
       "purpose": "Define strategy and alignment",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -2567,12 +2567,12 @@
     {
       "key": "strategic-plan-prepare-2",
       "code": "GOVTIC-2.2.1.1.2",
-      "name": "Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
+      "name": "Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "strategic-plan-prepare",
       "operational_category": "MANAGEMENT",
-      "description": "Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
+      "description": "Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.",
       "purpose": "Define strategy and alignment",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -2758,7 +2758,7 @@
           "name": "Define tactical delivery",
           "actor": "Planning manager",
           "tasks": [
-            "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.",
+            "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs.",
             "Complete resource commitments, assurance and execution arrangements before submission."
           ]
         },
@@ -2947,7 +2947,7 @@
       "level_label": "Activity",
       "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
-      "description": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment. Complete resource commitments, assurance and execution arrangements before submission.",
+      "description": "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs. Complete resource commitments, assurance and execution arrangements before submission.",
       "purpose": "Define tactical delivery",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -2966,12 +2966,12 @@
     {
       "key": "tactical-plan-prepare-1",
       "code": "GOVTIC-2.2.2.1.1",
-      "name": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.",
+      "name": "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "tactical-plan-prepare",
       "operational_category": "MANAGEMENT",
-      "description": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.",
+      "description": "Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs.",
       "purpose": "Define tactical delivery",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -13597,7 +13597,7 @@
           "name": "Consolidate monitoring period",
           "actor": "Planning manager",
           "tasks": [
-            "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder."
+            "Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder."
           ]
         },
         {
@@ -13768,7 +13768,7 @@
       "level_label": "Activity",
       "parent": "planning-monitoring",
       "operational_category": "MANAGEMENT",
-      "description": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "description": "Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Approved plan, objective/action progress, budget, risks and indicator evidence.",
       "outputs": "Approved period monitoring snapshot",
@@ -13785,12 +13785,12 @@
     {
       "key": "planning-monitoring-submit-1",
       "code": "GOVTIC-6.1.2.2.1",
-      "name": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "name": "Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "planning-monitoring-submit",
       "operational_category": "MANAGEMENT",
-      "description": "Recompute objective progress from the linked key results, validate required monitoring evidence and submit the period to an eligible body recorder.",
+      "description": "Recompute objective progress from key results (strategic) or KPIs (tactical, operational), validate monitoring evidence and submit the period to an eligible body recorder.",
       "purpose": "Consolidate monitoring period",
       "inputs": "Approved plan, objective/action progress, budget, risks and indicator evidence.",
       "outputs": "Approved period monitoring snapshot",

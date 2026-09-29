@@ -49,7 +49,7 @@ def _build_planning_case(unit, make_superuser):
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
-    action, budget, risk = _tactical_content(revision, objective, indicator, need, manager)
+    action, budget, risk = _tactical_content(revision, objective, need, manager)
     return manager, approver, cycle, foundation, need, revision, action
 
 

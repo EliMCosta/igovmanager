@@ -421,7 +421,7 @@ def test_tactical_plans_share_the_strategic_annual_authorization(unit, other_uni
     )
     second = _revision(second_plan, foundation, actor, strategic=strategic)
     for revision in (first, second):
-        action, budget, _ = _tactical_content(revision, objective, indicator, need, actor)
+        action, budget, _ = _tactical_content(revision, objective, need, actor)
         action.estimated_cost = budget.planned_amount = 60000
         action.save()
         budget.save()

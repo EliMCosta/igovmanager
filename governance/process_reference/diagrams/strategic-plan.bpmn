@@ -31,7 +31,7 @@
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Define strategy and alignment" calledElement="Process_strategic-plan-prepare">
       <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution.
-Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
+Maintain the strategic scope, key results, strategic goals, macro actions and resources required by the selected planning mode.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>
       <bpmn:incoming>Flow_10</bpmn:incoming>

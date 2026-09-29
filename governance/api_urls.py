@@ -51,6 +51,7 @@ from governance.api import (
     PlanningNeedCampaignViewSet,
     PlanningNeedDispositionViewSet,
     PlanningNeedViewSet,
+    PlanningOperationalObjectiveViewSet,
     PlanningPersonnelActionViewSet,
     PlanningPlanSectionViewSet,
     PlanningPrincipleViewSet,
@@ -60,6 +61,7 @@ from governance.api import (
     PlanningStakeholderViewSet,
     PlanningStrategicThemeViewSet,
     PlanningSWOTItemViewSet,
+    PlanningTacticalObjectiveViewSet,
     PlanningTeamMemberViewSet,
     PositionViewSet,
     ProductViewSet,
@@ -244,6 +246,8 @@ router.register(
     "management/planning/indicator-commitments",
     PlanningIndicatorCommitmentViewSet,
 )
+router.register("management/planning/tactical-objectives", PlanningTacticalObjectiveViewSet)
+router.register("management/planning/operational-objectives", PlanningOperationalObjectiveViewSet)
 router.register("management/planning/goals", PlanningGoalViewSet)
 router.register("management/planning/milestones", PlanningMilestoneViewSet)
 router.register("management/planning/personnel", PlanningPersonnelActionViewSet)

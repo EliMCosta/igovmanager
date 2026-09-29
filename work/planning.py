@@ -184,7 +184,7 @@ def link_plan_portfolio(*, actor, plan, portfolio):
     if portfolio.unit_id != portfolio_unit_id(plan):
         raise ValidationError(
             gettext(
-                "The portfolio coverage should comprise the entire IT tactical plan: use the cycle unit or an organizational portfolio for cycles with multiple units."
+                "The portfolio coverage must match the IT tactical plan: use a portfolio of the plan unit (or of the cycle unit) or an organizational portfolio for cycles with multiple units."
             )
         )
     portfolio.planning_plan = plan

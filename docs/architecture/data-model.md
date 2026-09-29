@@ -78,8 +78,13 @@ erDiagram
     ICTStrategicObjective ||--o{ ICTStrategicObjectiveVersion : versions
     ICTStrategicObjectiveVersion ||--o{ ICTObjectiveAlignment : derives
     InstitutionalObjectiveVersion ||--o{ ICTObjectiveAlignment : guides
-    ICTStrategicObjectiveVersion ||--o{ PlanningGoal : decomposes
-    PlanningGoal ||--o{ PlanningAction : executes
+    ICTStrategicObjectiveVersion ||--o{ PlanningIndicatorCommitment : key_results
+    ICTStrategicObjectiveVersion ||--o{ PlanningGoal : strategic_goals
+    ICTStrategicObjectiveVersion ||--o{ PlanningTacticalObjective : breaks_down
+    PlanningTacticalObjective }o--o{ Program : groups
+    PlanningTacticalObjective ||--o{ PlanningOperationalObjective : breaks_down
+    PlanningOperationalObjective ||--o{ PlanningAction : executes
+    PlanningGoal |o--o{ PlanningAction : optionally_targets
     PlanningAction }o--o{ PlanningNeed : addresses
     ICTPlanRevision ||--o{ PlanningMonitoringPeriod : monitors
     ICTPlanRevision ||--o{ PlanningArtifact : documents
@@ -93,7 +98,8 @@ These are structural cardinalities; submission rules impose additional minimums 
 | InstitutionalTheme, InstitutionalObjectiveVersion, InstitutionalIndicatorTarget | Themes, versioned institutional objectives, and annual indicator targets in institutional plans. |
 | PlanningNeedCampaign, PlanningNeed, PlanningNeedAlignment, PlanningNeedScore | Collection, alignment to objective versions, and prioritization in the common foundation. |
 | ICTStrategicObjective, ICTStrategicObjectiveVersion | Stable ICT objective identity and revision-specific content. |
-| PlanningIndicatorCommitment, PlanningGoal, PlanningAction | Indicator commitments, goals, and execution; actions aggregate milestones, budgets, and risks. |
+| PlanningTacticalObjective, PlanningOperationalObjective | Tactical breakdown of an IT strategic objective (with programs, M2M to `work.Program`) and its operational objectives (optional program among the tactical objective's). Revision content, cloned with each new revision. |
+| PlanningIndicatorCommitment, PlanningGoal, PlanningAction | Indicator commitments and goals hang from exactly one objective level (strategic, tactical, or operational; enforced by check constraints). Strategic commitments are the key results; the others are KPIs/KRIs of their level. Strategic-plan actions are macro actions under strategic goals; tactical and consolidated actions require an operational objective and may point to a macro action. Actions aggregate milestones, budgets, and risks and reach projects through `PlanningActionProjectLink`. |
 | PlanningDecision | Foundation, plan, or period decision with governing body, recorder, opinion, and evidence. |
 | PlanningMonitoringPeriod and update models | Execution progress separate from approved document content. |
 | PlanningArtifact | Generated PDFs and signed counterparts with controlled status and withdrawal. |

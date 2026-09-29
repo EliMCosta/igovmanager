@@ -125,7 +125,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await submit('#recorder-inventory','Submeter inventário');
     await decide();
     async function newRevision(kind) {
-      if (kind === 'TACTICAL') await page.locator('main a[href*="/management/planning/plans/"]').first().click();
+      // Organization-wide separate cycles add one IT tactical plan per unit on demand.
+      if (kind === 'TACTICAL') {
+        await go(cycleUrl); await link('Novo plano tático de TI');
+        await save({code:data.code+'-TACT',title:'Plano tático pelo navegador',body:data.body,unit:data.unit});
+      }
       await area('Visão geral');
       const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
       await card.getByRole('link',{name:'Revisar este plano',exact:true}).click();
@@ -160,11 +164,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     }
     await section('Metas e ações');
     await pick('state','INCLUDED');await page.getByRole('button',{name:'Salvar decisão',exact:true}).click();
-    await link('Adicionar metas');await pick('strategic_objective',{index:1});
-    await pick('indicator_commitments',{index:0});
-    await save({code:'META-BROWSER',title:'Disponibilidade ampliada',description:'Resultados mensuráveis',target_description:'99,9%',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
+    // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
+    await link('Adicionar objetivos táticos');await pick('strategic_objective',{index:1});
+    await save({code:'OT-BROWSER',title:'Serviços resilientes',description:'Desdobramento tático do objetivo estratégico',owner:data.manager,visibility:'PUBLIC'});
+    await link('Adicionar objetivos operacionais');await pick('tactical_objective',{index:1});
+    await save({code:'OO-BROWSER',title:'Eliminar pontos únicos de falha',description:'Resultado operacional do período',owner:data.manager,visibility:'PUBLIC'});
     await link('Adicionar ações');
-    await pick('goal',{index:1});
+    await pick('operational_objective',{index:1});
     await pick('needs',{index:0});
     if(data.mode === 'SEPARATE') await pick('strategic_action',{index:1});
     await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Implantar redundância',description:'Avaliar a redundância existente e acompanhar sua suficiência antes de investir.',owner:data.manager,planned_start:data.today,planned_end:data.end,estimated_person_days:'2',monitoring_method:'Responsável avalia disponibilidade trimestralmente com medições aprovadas.',handover_requirements:'Aceite do responsável, suporte e documentação de operação.',visibility:'PUBLIC'});

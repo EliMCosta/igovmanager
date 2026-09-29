@@ -30,7 +30,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_prepare" name="Define tactical delivery" calledElement="Process_tactical-plan-prepare">
-      <bpmn:documentation>Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.
+      <bpmn:documentation>Define tactical objectives under the IT strategic objectives with KPIs/KRIs, goals and programs, then operational objectives with KPIs, goals and actions linked to accepted needs.
 Complete resource commitments, assurance and execution arrangements before submission.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:incoming>Flow_7</bpmn:incoming>

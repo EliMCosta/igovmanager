@@ -403,7 +403,7 @@ def test_create_improvement_rolls_back_orphan_task_when_scope_rejects_it(unit, u
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
-    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, need, manager)
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     review = m.PlanningManagementReview.objects.create(
@@ -505,7 +505,7 @@ def test_create_improvement_rejects_an_explicit_task_outside_cycle_scope(unit, o
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
-    action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
+    action, _budget, _risk = _tactical_content(revision, objective, need, manager)
     approve(revision, manager, approver)
     period = revision.monitoring_periods.order_by("period_start").first()
     review = m.PlanningManagementReview.objects.create(
@@ -879,7 +879,7 @@ def test_commitment_scope_and_pdca_api_isolate_units(
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
-    action, _, _ = _tactical_content(revision, objective, indicator, need, manager)
+    action, _, _ = _tactical_content(revision, objective, need, manager)
     commitment.plan_revision = revision
     commitment.action = action
     with pytest.raises(ValidationError, match="abrangência"):

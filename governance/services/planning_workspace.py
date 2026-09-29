@@ -53,8 +53,16 @@ def suggest_content_defaults(form, parent, actor):
             .strip()
         )
 
-    context = None
-    for name in ("document_revision", "strategic_objective", "goal", "action"):
+    context = objective = None
+    for name in (
+        "document_revision",
+        "objective",
+        "strategic_objective",
+        "tactical_objective",
+        "operational_objective",
+        "goal",
+        "action",
+    ):
         field = form.fields.get(name)
         if field is None:
             continue
@@ -81,6 +89,8 @@ def suggest_content_defaults(form, parent, actor):
             candidate = None
         if name in ("strategic_objective", "goal", "action"):
             context = candidate
+        elif name in ("objective", "tactical_objective", "operational_objective") and candidate:
+            objective = candidate
 
     if isinstance(form.instance, m.PlanningGoal) and context is not None:
         deadline = min(context.target_date, parent.end_date)
@@ -95,8 +105,9 @@ def suggest_content_defaults(form, parent, actor):
         suggest("planned_end", context.target_date, gettext("Suggested deadline from the finish line."))
     elif isinstance(form.instance, m.PlanningMilestone) and context is not None:
         suggest("due_date", context.planned_end, gettext("Suggested deadline from the action."))
-    if context is not None and "owner" in form.fields and context.owner.is_active:
-        suggest("owner", context.owner_id, gettext("Responsible suggested from the selected link."))
+    owner_source = context or objective
+    if owner_source is not None and "owner" in form.fields and owner_source.owner.is_active:
+        suggest("owner", owner_source.owner_id, gettext("Responsible suggested from the selected link."))
 
 
 GROUPS = {
@@ -125,6 +136,8 @@ GROUPS = {
             gettext_lazy("Proposals for improvement received"),
         ),
         ("commitment", m.PlanningManagementCommitment, gettext_lazy("Control commitments and continuity")),
+        ("tactical-objective", m.PlanningTacticalObjective, gettext_lazy("Tactical objectives")),
+        ("operational-objective", m.PlanningOperationalObjective, gettext_lazy("Operational objectives")),
         ("goal", m.PlanningGoal, gettext_lazy("Goals")),
         ("action", m.PlanningAction, gettext_lazy("Actions")),
         ("milestone", m.PlanningMilestone, gettext_lazy("Milestones")),
@@ -328,6 +341,67 @@ def health_indicators(objective, user, cycle):
             m.PerformanceIndicator.objects.filter(scope, active=True), user
         ).order_by("code")
     ]
+
+
+def _average_progress(commitments):
+    values = [commitment.ui_key_result["progress"] for commitment in commitments]
+    if all(value is None for value in values):
+        return None
+    return round(sum(value or 0 for value in values) / len(values))
+
+
+def objective_tree(objective, revision, indicators, user, cycle):
+    """Attach the plan hierarchy under an IT strategic objective.
+
+    Strategic level (strategic/consolidated plans): key results, strategic goals and macro actions.
+    Tactical level (tactical/consolidated plans): tactical objectives → KPIs/KRIs, goals, programs →
+    operational objectives → KPIs, goals, actions and their projects. ``indicators`` are the revision's
+    visible commitments, already carrying ``ui_key_result``.
+    """
+    from work.planning import project_references
+    from work.ppm_services import visible as ppm_visible
+
+    def actions(queryset):
+        rows = list(visible(queryset.prefetch_related("needs"), user, cycle))
+        for action in rows:
+            action.ui_needs = related_items(action, "needs", user, cycle)
+            action.ui_projects = project_references(action, user)
+        return rows
+
+    objective.ui_key_results = [item for item in indicators if item.objective_id == objective.pk]
+    objective.ui_goals = list(
+        visible(
+            m.PlanningGoal.objects.filter(plan_revision=revision, strategic_objective=objective), user, cycle
+        )
+    )
+    for goal in objective.ui_goals:
+        goal.ui_actions = actions(goal.actions.all())
+    objective.ui_tactical_objectives = list(
+        visible(
+            m.PlanningTacticalObjective.objects.filter(plan_revision=revision, strategic_objective=objective),
+            user,
+            cycle,
+        )
+    )
+    programs = ppm_visible(user, "program")
+    for tactical in objective.ui_tactical_objectives:
+        tactical.ui_indicators = [item for item in indicators if item.tactical_objective_id == tactical.pk]
+        tactical.ui_progress = _average_progress(tactical.ui_indicators)
+        tactical.ui_goals = list(visible(tactical.goals.all(), user, cycle))
+        tactical.ui_programs = list(programs.filter(tactical_objectives=tactical))
+        tactical.ui_operational_objectives = list(
+            visible(tactical.operational_objectives.select_related("program"), user, cycle)
+        )
+        for operational in tactical.ui_operational_objectives:
+            operational.ui_indicators = [
+                item for item in indicators if item.operational_objective_id == operational.pk
+            ]
+            operational.ui_progress = _average_progress(operational.ui_indicators)
+            operational.ui_program = next(
+                (program for program in tactical.ui_programs if program.pk == operational.program_id), None
+            )
+            operational.ui_goals = list(visible(operational.goals.all(), user, cycle))
+            operational.ui_actions = actions(operational.actions.all())
 
 
 def content_groups(key, parent, user, cycle, editable):
@@ -645,22 +719,7 @@ def workspace(request, cycle):
         objective.ui_links = relation_links(objective, user, cycle)
         objective.ui_alignments = visible(objective.institutional_alignments.all(), user, cycle)
         objective.ui_health = health_indicators(objective, user, cycle)
-        objective.ui_goals = list(
-            visible(
-                m.PlanningGoal.objects.filter(plan_revision=revision, strategic_objective=objective),
-                user,
-                cycle,
-            )
-        )
-        for goal in objective.ui_goals:
-            goal.ui_actions = list(
-                visible(goal.actions.select_related("goal").prefetch_related("needs"), user, cycle)
-            )
-            for action in goal.ui_actions:
-                action.ui_needs = related_items(action, "needs", user, cycle)
-                action.ui_key_results = list(
-                    domain.visible_indicator_commitments(action.served_key_results(), user)
-                )
+        objective_tree(objective, revision, indicators, user, cycle)
     disposition_rows = domain.need_disposition_rows(revision, needs) if revision else []
     preparation_editable = can_manage and editable_foundation(foundation, "preparation")
     diagnosis_editable = can_manage and editable_foundation(foundation, "needs")
@@ -1098,8 +1157,23 @@ def monitoring_workspace(period, user, *, mine=False, perspective=None):
     reported = revision.monitoring_periods.filter(
         Q(state="APPROVED", period_end__lte=period.period_end) | Q(pk=period.pk)
     )
+    # Read-only: tactical/operational progress is computed from their KPIs, never reported directly.
+    objective_progress = [
+        {
+            "objective": tactical,
+            "progress": tactical.progress(period),
+            "operational": [
+                {"objective": operational, "progress": operational.progress(period)}
+                for operational in visible(tactical.operational_objectives.all(), user, cycle)
+            ],
+        }
+        for tactical in visible(
+            m.PlanningTacticalObjective.objects.filter(plan_revision=revision), user, cycle
+        )
+    ]
     return {
         "period": period,
+        "objective_progress": objective_progress,
         "budget_execution": planning_tactical.budget_execution(
             revision, restricted=restricted, periods=reported
         ),

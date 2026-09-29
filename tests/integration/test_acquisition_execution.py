@@ -258,7 +258,7 @@ def test_need_action_copy_approval_and_external_events(
     foundation, need = _approved_foundation(cycle, actor, approver, unit)
     revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, actor)
     objective, indicator = _strategic_content(revision, actor)
-    action, _, _ = _tactical_content(revision, objective, indicator, need, actor)
+    action, _, _ = _tactical_content(revision, objective, need, actor)
     version = publish_rows(actor, catalog, [row()])
     source = AcquisitionItem.objects.create(
         need=need,

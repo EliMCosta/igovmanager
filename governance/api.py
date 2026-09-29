@@ -104,6 +104,7 @@ from governance.models import (
     PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPersonnelUpdate,
     PlanningPlanSection,
@@ -115,6 +116,7 @@ from governance.models import (
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     PlanningVisibility,
     Publication,
@@ -181,6 +183,7 @@ from governance.serializers import (
     PlanningNeedDispositionSerializer,
     PlanningNeedSerializer,
     PlanningObjectiveUpdateSerializer,
+    PlanningOperationalObjectiveSerializer,
     PlanningPersonnelActionSerializer,
     PlanningPersonnelUpdateSerializer,
     PlanningPlanSectionSerializer,
@@ -192,6 +195,7 @@ from governance.serializers import (
     PlanningStakeholderSerializer,
     PlanningStrategicThemeSerializer,
     PlanningSWOTItemSerializer,
+    PlanningTacticalObjectiveSerializer,
     PlanningTeamMemberSerializer,
     PositionSerializer,
     PublicationSerializer,
@@ -1758,7 +1762,7 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
 
 class PlanningActionViewSet(viewsets.ModelViewSet):
     queryset = PlanningAction.objects.select_related(
-        "plan_revision__plan__cycle", "goal", "owner"
+        "plan_revision__plan__cycle", "goal", "operational_objective", "owner"
     ).prefetch_related("needs", "services", "processes", "contracts")
     serializer_class = PlanningActionSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -2012,6 +2016,20 @@ class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
         except DjangoValidationError as exc:
             _raise_planning_validation(exc)
         return response.Response(self.get_serializer(commitment).data)
+
+
+class PlanningTacticalObjectiveViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningTacticalObjective.objects.select_related(
+        "plan_revision__plan__cycle", "strategic_objective", "owner"
+    ).prefetch_related("programs")
+    serializer_class = PlanningTacticalObjectiveSerializer
+
+
+class PlanningOperationalObjectiveViewSet(PlanningPlanContentViewSet):
+    queryset = PlanningOperationalObjective.objects.select_related(
+        "plan_revision__plan__cycle", "tactical_objective", "program", "owner"
+    )
+    serializer_class = PlanningOperationalObjectiveSerializer
 
 
 class PlanningGoalViewSet(PlanningPlanContentViewSet):

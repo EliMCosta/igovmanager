@@ -633,7 +633,7 @@ def test_project_link_rejects_outside_cycle_units_and_restricted_action(unit, ot
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
-    action, _, _ = _tactical_content(revision, objective, indicator, need, manager)
+    action, _, _ = _tactical_content(revision, objective, need, manager)
     outside = create_project(
         actor=manager,
         code="OUTSIDE",
@@ -813,10 +813,13 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     create_url = reverse("management:planning-content-create", args=["action", revision.pk])
     form = client.get(create_url).context["form"]
     assert not form["goal"].value()  # Optional since actions hang from operational objectives.
+    # The only operational objective is suggested, with its owner.
+    assert str(form["operational_objective"].value()) == str(action.operational_objective_id)
+    assert str(form["owner"].value()) == str(action.operational_objective.owner_id)
     for invalid in ["not-a-uuid", "00000000-0000-0000-0000-000000000001"]:
         form = client.get(create_url, {"goal": invalid}).context["form"]
         assert not form["goal"].value()
-        assert not form["owner"].value()
+        assert not form["planned_end"].value()  # No deadline from an invalid goal.
     form = client.post(
         create_url + f"?goal={action.goal_id}", {"title": "Preservar", "goal": "", "owner": ""}
     ).context["form"]
@@ -1131,7 +1134,7 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
 
     revision1 = _revision(plan, foundation, manager)
     objective1, indicator1 = _strategic_content(revision1, manager)
-    _tactical_content(revision1, objective1, indicator1, need, manager)
+    _tactical_content(revision1, objective1, need, manager)
     submit_plan_revision(revision1, manager, approver)
     _approve_plan(revision1, approver, **_decision("X4-V1"))
     revision1.refresh_from_db()
@@ -1148,7 +1151,7 @@ def test_superseding_approved_plan_revision_enqueues_work_reconcile(unit, user_f
 
     revision2 = _revision(plan, foundation, manager, predecessor=revision1)
     objective2, indicator2 = _strategic_content(revision2, manager, changed=True)
-    _tactical_content(revision2, objective2, indicator2, need, manager)
+    _tactical_content(revision2, objective2, need, manager)
     submit_plan_revision(revision2, manager, approver)
     _approve_plan(revision2, approver, **_decision("X4-V2"))
 

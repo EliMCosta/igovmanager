@@ -488,7 +488,7 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
         tactical_plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
     )
     need = foundation.need_campaign.needs.get()
-    action, *_ = _tactical_content(source, objective, indicator, need, manager)
+    action, *_ = _tactical_content(source, objective, need, manager)
     ICTPlanRevision.objects.filter(pk=source.pk).update(state="APPROVED")
     tactical_plan.current_revision = source
     tactical_plan.save()

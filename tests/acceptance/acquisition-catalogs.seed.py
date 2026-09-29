@@ -69,7 +69,7 @@ if os.environ.get("ACQUISITION_EXECUTION_FIXTURE"):
     foundation, need = _approved_foundation(cycle, actor, approver, unit)
     revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, actor)
     objective, indicator = _strategic_content(revision, actor)
-    action, _, _ = _tactical_content(revision, objective, indicator, need, actor)
+    action, _, _ = _tactical_content(revision, objective, need, actor)
     PlanningNeed.objects.filter(pk=need.pk).update(state="DRAFT")
     PlanningNeedCampaign.objects.filter(pk=need.campaign_id).update(state="OPEN")
     instrument = ContractInstrument.objects.create(

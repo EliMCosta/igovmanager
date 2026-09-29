@@ -58,7 +58,7 @@ def test_single_parent_level_match_and_ambition_only_on_strategic_key_results(un
     revision = _revision(cycle.plans.get(kind=ICTPlanKind.CONSOLIDATED), foundation, manager)
     objective, key_result = _strategic_content(revision, manager)
     # A consolidated plan holds every level in one revision.
-    action, _, _ = _tactical_content(revision, objective, key_result, need, manager)
+    action, _, _ = _tactical_content(revision, objective, need, manager)
     operational = action.operational_objective
     tactical = operational.tactical_objective
     assert action.strategic_objective == objective
@@ -138,7 +138,7 @@ def test_plan_kinds_constrain_the_hierarchy(unit, user_factory):
         m.PlanningTacticalObjective.objects.create(
             plan_revision=tactical, strategic_objective=unlinked_objective, **values
         )
-    action, _, _ = _tactical_content(tactical, objective, key_result, need, manager)
+    action, _, _ = _tactical_content(tactical, objective, need, manager)
     # The macro action stays the optional authorization link of the tactical action.
     assert action.strategic_action.plan_revision == strategic
     with pytest.raises(ValidationError, match="Selecione o objetivo operacional da ação"):
@@ -248,3 +248,107 @@ def test_project_key_results_derive_through_the_hierarchy(project_setup, user_fa
     [row] = supported_key_results(project, user_factory(role=Role.GOVERNANCE_MANAGER))
     assert row["commitment"] == key_result
     assert row["actions"] == [action]
+
+
+def _separate_tactical_draft(unit, user_factory, suffix):
+    manager = user_factory(superuser=True)
+    approver = user_factory(superuser=True)
+    cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix=suffix)
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    return manager, approver, cycle, foundation, need, strategic, objective
+
+
+def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, unit, user_factory):
+    from django.urls import reverse
+
+    from governance.services.planning_workspace import cycle_url
+
+    manager, approver, cycle, foundation, need, strategic, objective = _separate_tactical_draft(
+        unit, user_factory, "HIER-UI"
+    )
+    manager.set_unusable_password()  # Password superusers must enroll MFA before managing.
+    manager.save(update_fields=["password"])
+    client.force_login(manager)
+    create = lambda kind, revision: reverse("management:planning-content-create", args=[kind, revision.pk])  # noqa: E731
+    # The IT strategic plan offers key results, strategic goals and macro actions, never tactical objectives.
+    for section in ("strategy", "actions"):
+        page = client.get(cycle_url(cycle, "plan", revision=strategic, section=section)).content.decode()
+        assert create("tactical-objective", strategic) not in page
+    strategy = client.get(cycle_url(cycle, "plan", revision=strategic, section="strategy")).content.decode()
+    assert f"{create('indicator', strategic)}?objective={objective.pk}" in strategy  # Add key result.
+    assert client.get(create("tactical-objective", strategic)).status_code == 404
+    form = client.get(create("goal", strategic)).context["form"]
+    assert {"tactical_objective", "operational_objective"}.isdisjoint(form.fields)
+    assert "ambition" in client.get(create("indicator", strategic)).context["form"].fields
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("ATA-HIER-UI"))
+    strategic.refresh_from_db()
+    tactical = _revision(_tactical_plan(cycle), foundation, manager, strategic=strategic)
+
+    base = {"description": "Desdobramento.", "owner": manager.pk, "visibility": "PUBLIC", "sort_order": 100}
+    response = client.post(
+        create("tactical-objective", tactical) + f"?strategic_objective={objective.pk}",
+        {**base, "code": "ot-ui", "title": "Serviços resilientes", "strategic_objective": objective.pk},
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    tactical_objective = m.PlanningTacticalObjective.objects.get(plan_revision=tactical, code="OT-UI")
+    response = client.post(
+        create("operational-objective", tactical),
+        {**base, "code": "OO-UI", "title": "Sem ponto único", "tactical_objective": tactical_objective.pk},
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    operational = tactical_objective.operational_objectives.get()
+
+    # Tactical plans hide the strategic parent and the OKR ambition; actions hang from operational objectives.
+    assert {"strategic_objective"}.isdisjoint(client.get(create("goal", tactical)).context["form"].fields)
+    assert {"objective", "ambition"}.isdisjoint(
+        client.get(create("indicator", tactical)).context["form"].fields
+    )
+    form = client.get(create("action", tactical), {"operational_objective": operational.pk}).context["form"]
+    assert form.fields["operational_objective"].required
+    assert str(form["operational_objective"].value()) == str(operational.pk)
+    assert str(form["owner"].value()) == str(manager.pk)  # Suggested from the operational objective.
+    response = client.post(
+        create("action", tactical),
+        {
+            **base,
+            "code": "ACAO-UI",
+            "title": "Implantar redundância",
+            "operational_objective": operational.pk,
+            "execution_unit": need.unit_id,
+            "needs": [need.pk],
+            "planned_start": tactical.start_date,
+            "planned_end": tactical.start_date + timedelta(days=30),
+            "baseline_status": "PLANNED",
+            "baseline_progress_percent": 0,
+            "estimated_cost": "0",
+            "monitoring_method": "Revisão mensal.",
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    action = operational.actions.get()
+    assert action.strategic_objective == objective
+
+    page = client.get(cycle_url(cycle, "plan", revision=tactical, section="strategy")).content.decode()
+    for text in ("OT-UI", "OO-UI", "ACAO-UI", f"?tactical_objective={tactical_objective.pk}"):
+        assert text in page
+    assert f"?operational_objective={operational.pk}" in page
+
+
+def test_api_lists_tactical_and_operational_objectives_by_visibility(client, planning_case, user_factory):
+    _manager, _, _, _, _, revision, action = planning_case
+    operational = action.operational_objective
+    m.PlanningOperationalObjective.objects.filter(pk=operational.pk).update(visibility="RESTRICTED")
+    reader = user_factory(role=Role.VIEWER)
+    client.force_login(reader)
+    tactical_rows = client.get("/api/v1/management/planning/tactical-objectives/").json()
+    operational_rows = client.get("/api/v1/management/planning/operational-objectives/").json()
+    rows = lambda data: data["results"] if isinstance(data, dict) else data  # noqa: E731
+    assert [row["code"] for row in rows(tactical_rows)] == ["OT-001"]
+    assert rows(operational_rows) == []
+    client.force_login(user_factory(role=None))
+    assert client.get("/api/v1/management/planning/tactical-objectives/").status_code in {200, 403}
+    response = client.get("/api/v1/management/planning/tactical-objectives/")
+    assert response.status_code == 403 or rows(response.json()) == []

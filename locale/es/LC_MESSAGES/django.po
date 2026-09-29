@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 22:24-0300\n"
+"POT-Creation-Date: 2026-09-28 22:59-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -10729,6 +10729,12 @@ msgstr "Compromiso de indicadores"
 msgid "Destination of need"
 msgstr "Destino de la necesidad"
 
+msgid "Tactical objective"
+msgstr "Objetivo táctico"
+
+msgid "Operational objective"
+msgstr "Objetivo operativo"
+
 msgid "Plan Goal"
 msgstr "Meta del plan"
 
@@ -12657,9 +12663,6 @@ msgstr "El objetivo estratégico de alineación de la TI es invariable."
 msgid "Programs and initiatives"
 msgstr "Programas e iniciativas"
 
-msgid "Tactical objective"
-msgstr "Objetivo táctico"
-
 msgid "Tactical objectives"
 msgstr "Objetivos tácticos"
 
@@ -12672,9 +12675,6 @@ msgstr ""
 
 msgid "The objective must belong to the linked IT strategic plan."
 msgstr "El objetivo debe pertenecer al plan estratégico de TI vinculado."
-
-msgid "Operational objective"
-msgstr "Objetivo operativo"
 
 msgid "Operational objectives"
 msgstr "Objetivos operativos"
@@ -23834,6 +23834,21 @@ msgstr "Inventario aprobado."
 msgid "Start preparing to organize the collection of needs."
 msgstr "Comience a prepararse para organizar la colección de necesidades."
 
+msgid "Computed progress"
+msgstr "Progreso calculado"
+
+msgid "Add indicator"
+msgstr "Indicador"
+
+msgid "Add Meta"
+msgstr "Añadir Meta"
+
+msgid "KPIs and KRIs"
+msgstr "KPIs y KRIs"
+
+msgid "KPIs"
+msgstr "KPIs"
+
 msgid "Architecture, solutions and approval requirements"
 msgstr "Arquitectura, soluciones y requisitos de aprobación"
 
@@ -23887,20 +23902,32 @@ msgstr "¿Retirar la alineación?"
 msgid "Organizational alignment pending."
 msgstr "La alineación de la organización está pendiente."
 
-msgid "Add Meta"
-msgstr "Añadir Meta"
+msgid "Key results"
+msgstr "Resultados clave"
 
-msgid "Key results pursued:"
-msgstr "Resultados clave perseguidos:"
+msgid "Add key result"
+msgstr "Añadir resultado clave"
+
+msgid "Add macro action"
+msgstr "Añadir acción macro"
+
+msgid "Macro action"
+msgstr "Acción macro"
+
+msgid "Add tactical objective"
+msgstr "Añadir objetivo táctico"
+
+msgid "Add operational objective"
+msgstr "Añadir objetivo operativo"
+
+msgid "No action."
+msgstr "Ninguna acción."
 
 msgid "No registered goals."
 msgstr "No hay metas registradas."
 
 msgid "Indicators and contextual targets"
 msgstr "Indicadores y metas contextuales"
-
-msgid "Add indicator"
-msgstr "Indicador"
 
 msgid ""
 "This indicator measures inputs or deliveries; a key result should measure an "
@@ -27023,6 +27050,20 @@ msgstr ""
 "plan."
 
 msgid ""
+"Plan hierarchy: each strategic IT objective holds its key results (OKR), "
+"strategic goals and macro actions. In the IT tactical plan of each unit, "
+"tactical objectives derive from a strategic IT objective and hold KPIs/KRIs, "
+"goals and programs; operational objectives under them hold KPIs, goals and "
+"the actions that projects execute."
+msgstr ""
+"Jerarquía del plan: cada objetivo estratégico de TI reúne sus resultados "
+"clave (OKR), metas estratégicas y acciones macro. En el plan táctico de TI "
+"de cada unidad, los objetivos tácticos derivan de un objetivo estratégico "
+"de TI y reúnen KPIs/KRIs, metas y programas; los objetivos operativos "
+"debajo de ellos reúnen KPIs, metas y las acciones que ejecutan los "
+"proyectos."
+
+msgid ""
 "Review the pending items and submit the draft to the third deliberation. In "
 "the separate format, the IT tactical plan depends on the approved IT "
 "strategic plan."
@@ -27936,6 +27977,20 @@ msgid ""
 msgstr ""
 "Plan Estratégico de TIC y Plan Maestro de TIC. Organizan objetivos, metas, "
 "acciones y recursos del ciclo."
+
+msgid "Tactical and operational objectives"
+msgstr "Objetivos tácticos y operativos"
+
+msgid ""
+"Tactical objectives break a strategic IT objective down in the IT tactical "
+"plan of a unit, with KPIs/KRIs, goals and programs. Operational objectives "
+"break a tactical objective down into KPIs, goals and actions linked to "
+"projects."
+msgstr ""
+"Los objetivos tácticos desglosan un objetivo estratégico de TI en el plan "
+"táctico de TI de una unidad, con KPIs/KRIs, metas y programas. Los "
+"objetivos operativos desglosan un objetivo táctico en KPIs, metas y "
+"acciones vinculadas a proyectos."
 
 msgid ""
 "Objectives and key results: measurable, dated targets set only on the "
@@ -29138,6 +29193,9 @@ msgstr "Ejecución operacional:"
 
 msgid "No item matches this view."
 msgstr "Ningún artículo coincide con esta vista."
+
+msgid "Computed from the objective indicators"
+msgstr "Calculado a partir de los indicadores del objetivo"
 
 msgid ""
 "Committed and executed amounts reported in approved periods up to this one, "
@@ -32960,12 +33018,13 @@ msgstr ""
 "asociada."
 
 msgid ""
-"The portfolio coverage should comprise the entire IT tactical plan: use the "
-"cycle unit or an organizational portfolio for cycles with multiple units."
+"The portfolio coverage must match the IT tactical plan: use a portfolio of "
+"the plan unit (or of the cycle unit) or an organizational portfolio for "
+"cycles with multiple units."
 msgstr ""
-"La cobertura de la cartera debe abarcar todo el plan táctico de TI: utilizar "
-"la unidad del ciclo o una cartera de organización para ciclos con múltiples "
-"unidades."
+"La cobertura del portafolio debe corresponder al plan táctico de TI: use "
+"un portafolio de la unidad del plan (o de la unidad del ciclo) o un "
+"portafolio organizacional para ciclos con varias unidades."
 
 msgid "Relationship doesn't belong to the record."
 msgstr "La relación no pertenece al registro."

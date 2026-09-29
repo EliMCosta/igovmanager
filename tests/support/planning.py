@@ -522,12 +522,8 @@ def _strategic_content(
     return objective, indicator
 
 
-def _tactical_content(revision, objective, indicator, need, manager):
-    """Tactical hierarchy under ``objective``: OT-001 → OO-001 (with an operational KPI) → META-001 → ACAO-001.
-
-    ``indicator`` (the strategic key result) is kept in the signature for callers; tactical content no
-    longer links strategic commitments.
-    """
+def _tactical_content(revision, objective, need, manager):
+    """Tactical hierarchy under ``objective``: OT-001 → OO-001 (with an operational KPI) → META-001 → ACAO-001."""
     tactical = PlanningTacticalObjective.objects.create(
         plan_revision=revision,
         code="OT-001",

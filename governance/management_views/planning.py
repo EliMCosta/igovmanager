@@ -668,6 +668,12 @@ _PLANNING_CONTENT = {
         gettext_lazy("Indicator commitment"),
     ),
     "disposition": (PlanningNeedDisposition, "plan_revision", gettext_lazy("Destination of need")),
+    "tactical-objective": (PlanningTacticalObjective, "plan_revision", gettext_lazy("Tactical objective")),
+    "operational-objective": (
+        PlanningOperationalObjective,
+        "plan_revision",
+        gettext_lazy("Operational objective"),
+    ),
     "goal": (PlanningGoal, "plan_revision", gettext_lazy("Plan Goal")),
     "action": (PlanningAction, "plan_revision", gettext_lazy("Plan action")),
     "milestone": (PlanningMilestone, "plan_revision", gettext_lazy("Action milestone")),
@@ -703,6 +709,8 @@ _PLANNING_CONTENT_TABS = {
     "indicator": "strategy",
     "plan-section": "strategy",
     "disposition": "actions",
+    "tactical-objective": "actions",
+    "operational-objective": "actions",
     "goal": "actions",
     "action": "actions",
     "milestone": "actions",
@@ -826,6 +834,7 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         for field in ("programs", "program"):
             if field in form.fields:
                 form.fields[field].queryset = ppm_visible(request.user, "program")
+    _fit_hierarchy_fields(form, parent.plan.kind)
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     if "governance_risks" in form.fields:
@@ -852,6 +861,36 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     _limit_catalog_links(form, request)
 
 
+def _fit_hierarchy_fields(form, plan_kind: str) -> None:
+    """Offer only the objective levels a plan kind holds: strategic in the IT strategic plan, tactical and
+    operational in the IT tactical plan, every level in the consolidated plan."""
+    instance, fields = form.instance, form.fields
+    if isinstance(instance, (PlanningGoal, PlanningIndicatorCommitment)):
+        strategic = "strategic_objective" if isinstance(instance, PlanningGoal) else "objective"
+        if plan_kind == "STRATEGIC":
+            for name in ("tactical_objective", "operational_objective"):
+                fields.pop(name, None)
+            if strategic in fields:
+                fields[strategic].required = True
+        elif plan_kind == "TACTICAL":
+            # Ambition (committed/aspirational) is OKR semantics: only strategic key results carry it.
+            for name in (strategic, "ambition"):
+                fields.pop(name, None)
+    elif isinstance(instance, PlanningAction):
+        strategic = plan_kind == "STRATEGIC"
+        for name in ("operational_objective", "strategic_action") if strategic else ():
+            fields.pop(name, None)
+        if plan_kind == "CONSOLIDATED":
+            fields.pop("strategic_action", None)
+        if "operational_objective" in fields:
+            fields["operational_objective"].required = True
+        if "goal" in fields:
+            fields["goal"].required = strategic
+            fields["goal"].queryset = fields["goal"].queryset.filter(
+                **{"strategic_objective__isnull" if strategic else "operational_objective__isnull": False}
+            )
+
+
 def _limit_catalog_links(form, request) -> None:
     for field, model in (
         ("services", Service),
@@ -874,6 +913,8 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     model, parent_field, title = _PLANNING_CONTENT[kind]
     parent_model = PlanningFoundationRevision if parent_field == "foundation" else ICTPlanRevision
     parent = get_object_or_404(parent_model, pk=parent_pk)
+    if kind in {"tactical-objective", "operational-objective"} and parent.plan.kind == "STRATEGIC":
+        raise Http404
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
     if parent_field == "plan_revision":
         _planning_perspective(request, parent.plan, _PLANNING_CONTENT_TABS[kind])
@@ -905,7 +946,14 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     if model is ICTStrategicObjectiveVersion and item is None:
         initial = {"start_date": parent.start_date, "target_date": parent.end_date}
     if item is None:
-        for field in ("strategic_objective", "tactical_objective", "operational_objective", "goal", "action"):
+        for field in (
+            "objective",
+            "strategic_objective",
+            "tactical_objective",
+            "operational_objective",
+            "goal",
+            "action",
+        ):
             if request.GET.get(field):
                 initial[field] = request.GET[field]
     form = form_class(request.POST or None, instance=item, initial=initial)

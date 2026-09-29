@@ -77,6 +77,7 @@ from governance.models import (
     PlanningNeedCampaign,
     PlanningNeedDisposition,
     PlanningObjectiveUpdate,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPersonnelUpdate,
     PlanningPlanSection,
@@ -88,6 +89,7 @@ from governance.models import (
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     Product,
     Publication,
@@ -640,6 +642,30 @@ class PlanningIndicatorCommitmentSerializer(PlanningStrategicThemeSerializer):
             "created_at",
             "updated_at",
         ]
+
+
+class _ProgramScopedSerializer(PlanningStrategicThemeSerializer):
+    """Only programs the requester may see in portfolio management can be linked."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from work.ppm_services import visible
+
+        request = self.context.get("request")
+        for name in ("programs", "program"):
+            if name in self.fields:
+                field = getattr(self.fields[name], "child_relation", self.fields[name])
+                field.queryset = visible(request.user, "program") if request else field.queryset.none()
+
+
+class PlanningTacticalObjectiveSerializer(_ProgramScopedSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningTacticalObjective
+
+
+class PlanningOperationalObjectiveSerializer(_ProgramScopedSerializer):
+    class Meta(PlanningStrategicThemeSerializer.Meta):
+        model = PlanningOperationalObjective
 
 
 class PlanningGoalSerializer(PlanningStrategicThemeSerializer):
