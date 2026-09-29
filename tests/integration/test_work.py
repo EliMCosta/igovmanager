@@ -331,6 +331,8 @@ def test_project_api_list_rows_skip_task_detail_with_flat_queries(client, user_f
     counts = []
     for batch in (2, 4):
         add(batch)
+        # Measure growth after lazy module/permission configuration is loaded.
+        client.get("/api/v1/portfolio/projects/")
         with CaptureQueriesContext(connection) as queries:
             rows = client.get("/api/v1/portfolio/projects/").json()["results"]
         counts.append(len(queries))

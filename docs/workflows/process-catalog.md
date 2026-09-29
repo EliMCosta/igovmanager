@@ -100,7 +100,7 @@ The catalog is packaged with the application and requires no seed command or ext
 
 Adoption creates the selected process and its activity/task descendants and reuses or creates classification ancestors in one unit. Ownership and next review are chosen at adoption. The frozen reference copy is preserved across later software updates and local process edits. A conflicting code aborts the whole adoption, and repeated adoption returns the existing managed process.
 
-Configure institutional indicator targets using Add indicator, record evidence and submit measurements for independent review. Monitoring uses approved measurements. The catalog provides measurement definitions and data sources; it does not automatically collect or fabricate process measurements.
+Configure institutional indicator targets using Add indicator, record evidence and submit measurements for independent review. Monitoring uses approved measurements. The catalog provides measurement definitions and data sources; it does not fabricate process measurements. For the platform workflows listed in [process execution monitoring](process-execution-monitoring.md), observed executions can prepare a **draft** measurement that still goes through independent review.
 
 Starting an improvement copies the adopted BPMN into an AS IS draft when no baseline exists. Normal independent model approval and readiness rules apply. Adopted reference documentation is not an institutional approval or executable workflow.
 

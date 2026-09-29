@@ -35,6 +35,9 @@ def test_small_improvement_complete_cycle_preserves_history(actors, process):
     assert cycle.selected.parent_id == old.pk
     with pytest.raises(ValidationError):
         bpm.transition(author, cycle, "adopt", evidence="Done", version=cycle.version)
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=delivery.task)
     task = work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
     work.transition_task(actor=author, task=task, target_status="DONE")
     cycle = bpm.transition(
@@ -477,6 +480,9 @@ def test_incomplete_outcome_cannot_be_reported_effective(actors, process):
     cycle.refresh_from_db()
     row = bpm.refer(author, cycle, kind="task", reason="Implement", create=True)
     approve(author, reviewer, cycle.revisions.get(purpose="TO_BE"))
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=row.task)
     task = work.transition_task(actor=author, task=row.task, target_status="IN_PROGRESS")
     work.transition_task(actor=author, task=task, target_status="DONE")
     cycle.refresh_from_db()
@@ -493,7 +499,8 @@ def test_incomplete_outcome_cannot_be_reported_effective(actors, process):
         approved_by=reviewer,
         approved_at=timezone.now(),
     )
-    # Imported observation retains the platform's explicit legacy execution contract.
+    # New verification requires an explicitly authorized measurement commitment.
+    plan_execution(indicator=indicator)
     measure.state = "APPROVED"
     measure.save()
     with pytest.raises(ValidationError):
@@ -566,6 +573,9 @@ def test_concurrent_referral_creates_one_destination(actors, process):
 def test_cycle_cancellation_does_not_require_effectiveness_fields(actors, process, client):
     author, reviewer = actors
     cycle, delivery = designed(actors, process)
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=delivery.task)
     work.transition_task(actor=author, task=delivery.task, target_status="IN_PROGRESS")
     work.transition_task(actor=author, task=delivery.task, target_status="DONE")
     cycle = bpm.transition(author, cycle, "adopt", evidence="Accepted", version=cycle.version)

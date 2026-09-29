@@ -141,6 +141,28 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await save({body:data.body});
       await go(returnUrl);
     }
+    async function chooseSolution() {
+      const workspaceUrl = page.url();
+      const revisionId = new URL(workspaceUrl).searchParams.get('revision');
+      await go('/manage/management/planning/value/solutions/create/?revision='+revisionId);
+      await pick('needs',{index:0}); await pick('goals',{index:0});
+      await save({code:'SOL-BROWSER',title:'Sustentação da disponibilidade',description:'Manter e avaliar a capacidade existente com entregas explicitadas.',unit:data.unit,owner:data.manager,analysis_level:'SIMPLIFIED',analysis_reason:'Reutilização limitada, sem mudança relevante ou aquisição.',reconciliation:'O orçamento reserva suporte e capacitação; a comparação usa a capacidade existente.',visibility:'PUBLIC'});
+      const solutionUrl = page.url();
+      const solutionId = new URL(solutionUrl).pathname.split('/').filter(Boolean).at(-1);
+      await link('Adicionar alternativa');
+      await save({title:'Manter solução atual sob avaliação',approach:'NO_CHANGE',description:'Acompanhar disponibilidade existente neste ciclo.',expected_benefit:'Disponibilidade sustentada',risks:'Acompanhar falhas e revisar a decisão se necessário.',person_days:'2',assumptions:'Recursos e direitos existentes confirmados.'});
+      await link('Avaliar alternativas'); await pick('option',{label:'Manter solução atual sob avaliação'});
+      await fields({requirements:'Manter disponibilidade e avaliar os resultados trimestralmente.',catalog_analysis:'Catálogo e iniciativas existentes analisados; nenhuma nova compra necessária.',conclusion:'GAP',comparison_years:'1'});
+      for(const name of await page.locator('textarea[name$="_conclusion"],textarea[name$="_evidence"]').evaluateAll(nodes=>nodes.map(n=>n.name))) {
+        await (await reveal(page.locator(`[name="${name}"]`))).fill('Inventário, capacidade, custo e riscos analisados; resultado será medido trimestralmente.');
+      }
+      await save({}); await page.locator('form[action*="/consolidate/"] button').click();
+      await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
+      await link('Escolher solução'); await pick('option',{index:1});
+      await save({reason:'A capacidade existente atende ao escopo, com risco acompanhado e resultados a verificar.'});
+      await go(workspaceUrl);
+      return {solutionId,revisionId,workspaceUrl};
+    }
     await newRevision(data.mode === 'SEPARATE' ? 'STRATEGIC' : 'CONSOLIDATED');
     await link('Novo objetivo estratégico de TI');
     await save({new_code:data.code+'-OBJ',title:'Elevar a disponibilidade',description:'Reduzir interrupções',target_description:'Disponibilidade de 99,9%',owner:data.manager,visibility:'PUBLIC'});
@@ -149,57 +171,49 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await link('Adicionar indicador');
     await pick('objective',{index:1});
     await save({indicator:data.indicator,baseline_value:'99',target_value:'99.9',target_date:data.end,visibility:'PUBLIC'});
+    await section('Ações e entregas');
+    await link('Adicionar metas');await pick('strategic_objective',{index:1});
+    await pick('indicator_commitments',{index:0});
+    await save({code:'MACRO-META',title:'Sustentar disponibilidade',description:'Capacidade institucional',target_description:'Disponibilidade mantida',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
+    let chosen = await chooseSolution();
     if(data.mode === 'SEPARATE') {
-      await section('Metas e ações');
-      await link('Adicionar metas');await pick('strategic_objective',{index:1});
-      await save({code:'MACRO-META',title:'Sustentar disponibilidade',description:'Capacidade institucional',target_description:'Disponibilidade mantida',target_date:data.end,owner:data.manager,visibility:'PUBLIC'});
-      await link('Adicionar ações');await pick('alignment_level','STRATEGIC');await pick('alignment_objective',{index:1});await pick('goal',{index:1});
+      await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);await pick('alignment_level','STRATEGIC');await pick('alignment_objective',{index:1});await pick('goal',{index:1});
       await pick('needs',{index:0});
-      await save({execution_unit:data.unit,code:'MACRO',title:'Continuidade dos serviços',description:'Sustentar capacidade',owner:data.manager,planned_start:data.today,planned_end:data.end,monitoring_method:'Revisão trimestral pelo responsável com medições aprovadas.',preliminary_analysis:'Avaliar recursos existentes antes de investir.',visibility:'PUBLIC'});
+      await save({execution_unit:data.unit,code:'MACRO',title:'Continuidade dos serviços',description:'Sustentar capacidade',owner:data.manager,planned_start:data.today,planned_end:data.end,monitoring_method:'Revisão trimestral pelo responsável com medições aprovadas.',preliminary_analysis:'Avaliar recursos existentes antes de investir.',execution_scope:'Direção e capacidade de continuidade; detalhamento tático obrigatório.',execution_mode:'SUSTAIN',visibility:'PUBLIC'});
+      await go(chosen.workspaceUrl);
       await section('Recursos e riscos');await link('Adicionar orçamento');
       await pick('action',{index:1});
       await save({fiscal_year:data.today.slice(0,4),category:'Continuidade',planned_amount:'100000',visibility:'PUBLIC'});
       await section('Revisar e submeter');await submit('#recorder-plan','Submeter minuta');await decide();await decide();
       await newRevision('TACTICAL');
+      chosen = await chooseSolution();
     }
-    await section('Metas e ações');
+    await section('Ações e entregas');
     await pick('state','INCLUDED');await page.getByRole('button',{name:'Salvar decisão',exact:true}).click();
     // Tactical hierarchy: IT strategic objective → tactical objective → operational objective → action.
     await link('Adicionar objetivos táticos');await pick('strategic_objective',{index:1});
     await save({code:'OT-BROWSER',title:'Serviços resilientes',description:'Desdobramento tático do objetivo estratégico',owner:data.manager,visibility:'PUBLIC'});
     await link('Adicionar objetivos operacionais');await pick('tactical_objective',{index:1});
     await save({code:'OO-BROWSER',title:'Eliminar pontos únicos de falha',description:'Resultado operacional do período',owner:data.manager,visibility:'PUBLIC'});
-    await link('Adicionar ações');
+    await go('/manage/management/planning/content/action/'+chosen.revisionId+'/create/?solution='+chosen.solutionId);
+    await pick('contributing_goals',{index:0});
     await pick('alignment_level','OPERATIONAL');await pick('alignment_objective',{index:1});
     await pick('needs',{index:0});
     if(data.mode === 'SEPARATE') await pick('strategic_action',{index:1});
-    await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Implantar redundância',description:'Avaliar a redundância existente e acompanhar sua suficiência antes de investir.',owner:data.manager,planned_start:data.today,planned_end:data.end,estimated_person_days:'2',monitoring_method:'Responsável avalia disponibilidade trimestralmente com medições aprovadas.',handover_requirements:'Aceite do responsável, suporte e documentação de operação.',visibility:'PUBLIC'});
-    const actionUrl = page.url();
+    await save({execution_unit:data.unit,code:'ACAO-BROWSER',title:'Implantar redundância',description:'Avaliar a redundância existente e acompanhar sua suficiência antes de investir.',owner:data.manager,planned_start:data.today,planned_end:data.end,execution_scope:'Redundância, formação de operadores e verificação de disponibilidade dos serviços.',execution_mode:'SUSTAIN',estimated_person_days:'2',monitoring_method:'Responsável avalia disponibilidade trimestralmente com medições aprovadas.',handover_requirements:'Aceite do responsável, suporte e documentação de operação.',visibility:'PUBLIC'});
+    const actionUrl = chosen.workspaceUrl;
+    await go(actionUrl);
     await page.locator('a[href*="/assurance/"]').click();
     const assuranceUrl = page.url();
     const revisionId = new URL(assuranceUrl).pathname.split('/').at(-3);
     await go('/manage/management/planning/content/resource-envelope/'+revisionId+'/create/');
     await save({unit:data.unit,fiscal_year:data.today.slice(0,4),available_budget:'100000',available_person_days:'100',operating_person_days:'20',assumptions:'Capacidade confirmada, com reserva para operação.',visibility:'PUBLIC'});
-    await go(assuranceUrl);await page.locator('a[href*="/assessments/create/?"], a[href$="/assessments/create/"]').click();
-    const assessmentUrl = page.url();
-    const demandId = await page.locator('[name="demand"] option').filter({hasText:'Disponibilidade dos serviços'}).first().getAttribute('value');
-    await go('/manage/management/planning/value/options/create/?need='+demandId);
-    await save({title:'Manter solução atual sob avaliação',approach:'NO_CHANGE',description:'Acompanhar disponibilidade existente neste ciclo.',expected_benefit:'Disponibilidade sustentada',risks:'Acompanhar falhas e revisar a decisão se necessário.',person_days:'2',assumptions:'Recursos e direitos existentes confirmados.'});
-    await go(assessmentUrl);
-    await pick('option',{label:'Manter solução atual sob avaliação'});
-    await fields({demand:demandId,requirements:'Manter disponibilidade e avaliar os resultados trimestralmente.',catalog_analysis:'Catálogo e iniciativas existentes analisados; nenhuma nova compra necessária.',conclusion:'GAP',comparison_years:'1'});
-    for(const name of await page.locator('textarea[name$="_conclusion"],textarea[name$="_evidence"]').evaluateAll(nodes=>nodes.map(n=>n.name))) {
-      const input = await reveal(page.locator(`[name="${name}"]`));
-      await input.fill(name.endsWith('_evidence')?'Evidência da oficina, inventário e medições do serviço.':'Alternativa examinada; manter situação atual com acompanhamento neste ciclo.');
-    }
-    await save({});
-    await page.locator('form[action*="/consolidate/"] button').click();
-    await expect(page.locator('.ui-alert-danger')).toHaveCount(0);
     // A classified budget item and a training action feed the tactical Resources panels.
     await go('/manage/management/planning/content/budget/'+revisionId+'/create/');
     await pick('action',{index:1});
     await save({fiscal_year:data.today.slice(0,4),category:'Sustentação',planned_amount:'50000',expense_nature:'33904006',visibility:'PUBLIC'});
     await go('/manage/management/planning/content/personnel/'+revisionId+'/create/');
+    await pick('action',{index:1});
     await pick('training_track',{label:'DevOps e SRE'});
     await save({code:'CAP-DEVOPS',title:'Formação em DevOps',competency_gap:'Automação de implantação manual',planned_response:'Turma de capacitação',owner:data.manager,due_date:data.end,estimated_people:'4',kind:'TRAINING',unit:data.unit,visibility:'PUBLIC'});
     await go(actionUrl);
@@ -208,7 +222,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await link('Adicionar fatores críticos de sucesso');await save({title:'Apoio da gestão',description:'Decisões tempestivas',visibility:'PUBLIC'});
     await section('Revisar e submeter');await expect(page.locator('body')).toContainText('Conteúdo pronto para submissão');
     await submit('#recorder-plan','Submeter minuta');await decide();await decide();
-    await area('Plano');await section('Metas e ações');await page.locator('#group-action summary').first().click();await link('Execução da ação');await link('Criar projeto a partir da ação');await save({code:data.code+'-PROJ'});
+    await area('Plano');await section('Ações e entregas');await page.locator('#group-action summary').first().click();await link('Execução da ação');await link('Criar projeto a partir da ação');await save({code:data.code+'-PROJ'});
     await expect(page.getByRole('heading',{name:'Vínculos com o planejamento de TIC'})).toBeVisible();
     await page.getByRole('link',{name:'ACAO-BROWSER — Implantar redundância',exact:true}).click();
     await area('Acompanhamento');await page.locator('a.version-row').first().click();
@@ -240,7 +254,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(panel('Execução orçamentária').locator('tbody tr')).toContainText(['50,0%']);
     await expect(panel('Orçamento previsto por categoria econômica')).toContainText('Custeio (OPEX)');
     await page.screenshot({path:'/artifacts/'+data.mode+'-resources.png',fullPage:true,animations:'disabled'});
-    await section('Metas e ações');
+    await section('Ações e entregas');
     await page.screenshot({path:'/artifacts/'+data.mode+'-desktop.png',fullPage:true,animations:'disabled'});
     await page.setViewportSize({width:768,height:1000});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)).toBe(false);
@@ -255,7 +269,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       page.waitForURL(/tab=plan/, {waitUntil:'load'}),
       page.getByLabel('Fase do planejamento').selectOption('plan'),
     ]);
-    await section('Metas e ações');
+    await section('Ações e entregas');
     const overflow = await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
     expect(overflow,'A tela deve caber na largura do celular').toBe(false);
     await page.screenshot({path:'/artifacts/'+data.mode+'-mobile.png',fullPage:true,animations:'disabled'});

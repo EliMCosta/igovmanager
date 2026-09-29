@@ -1,0 +1,545 @@
+from datetime import timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from core.models import AuditEvent, Role
+from governance.models import (
+    ActivityOccurrence,
+    EventIngestion,
+    ExecutionCoverage,
+    ExecutionState,
+    GuidingDocument,
+    GuidingDocumentVisibility,
+    ProcessEvent,
+    ProcessExecution,
+)
+from governance.services import process_execution as monitoring
+from governance.services.guiding_documents import approve_revision, return_revision, submit_revision
+from tests.support.grc_governance import _catalog, _draft_revision
+from tests.support.process_monitoring import context as _fixture_context
+
+pytestmark = pytest.mark.django_db
+context = _fixture_context
+
+
+@pytest.fixture
+def document_case(unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    release, control = _catalog(author, "71")
+    document = GuidingDocument.objects.create(
+        code="POL-MON",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    return author, reviewer, release, control, document
+
+
+def _execution(revision):
+    return ProcessExecution.objects.get(
+        subject_type="governance.guidingdocumentrevision", subject_id=str(revision.pk)
+    )
+
+
+def test_guiding_document_approval_with_return_is_observed(document_case):
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    return_revision(revision, reviewer, reason="Ajustar escopo.")
+    revision.refresh_from_db()
+    submit_revision(revision, author, reviewer)
+    approve_revision(revision, reviewer)
+
+    execution = _execution(revision)
+    assert execution.process_key == "guiding-documents"
+    assert execution.unit_id == document.unit_id
+    assert (execution.state, execution.outcome, execution.coverage) == (
+        ExecutionState.COMPLETED,
+        "APPROVED",
+        ExecutionCoverage.FULL,
+    )
+    assert execution.rework_count == 1
+    codes = list(execution.events.values_list("code", flat=True))
+    assert codes == ["STARTED", "SUBMITTED", "RETURNED", "SUBMITTED", "APPROVED"]
+    assert all(
+        event.audit_event_id and event.ingestion == EventIngestion.LIVE for event in execution.events.all()
+    )
+    stays = list(execution.occurrences.values_list("activity", "attempt", "responsible_id"))
+    assert stays == [
+        ("prepare", 1, None),
+        ("review", 1, reviewer.pk),
+        ("prepare", 2, None),
+        ("review", 2, reviewer.pk),
+    ]
+    assert not execution.occurrences.filter(exited_at__isnull=True).exists()
+    assert monitoring.reconcile() == {"flagged": 0, "cleared": 0}
+
+
+def test_rolled_back_operation_leaves_no_event(document_case):
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    before = ProcessEvent.objects.count()
+    with pytest.raises(RuntimeError), transaction.atomic():
+        submit_revision(revision, author, reviewer)
+        raise RuntimeError
+    assert ProcessEvent.objects.count() == before
+    assert _execution(revision).state == ExecutionState.RUNNING
+    assert not _execution(revision).events.filter(code="SUBMITTED").exists()
+
+
+def test_repeated_and_recovered_ingestion_is_idempotent(document_case, monkeypatch):
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    # Simulate a collection failure: the operation commits with its audit row only.
+    monkeypatch.setattr(monitoring, "ingest", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError()))
+    submit_revision(revision, author, reviewer)
+    monkeypatch.undo()
+    revision.refresh_from_db()
+    assert revision.state == "REVIEW"
+    assert not _execution(revision).events.filter(code="SUBMITTED").exists()
+
+    assert monitoring.recover() == 1
+    assert monitoring.recover() == 0
+    submitted = _execution(revision).events.get(code="SUBMITTED")
+    assert submitted.ingestion == EventIngestion.RECOVERED
+    audit = AuditEvent.objects.get(pk=submitted.audit_event_id)
+    assert monitoring.ingest(audit, ingestion=EventIngestion.LIVE) is None
+    assert _execution(revision).occurrences.get(exited_at__isnull=True).activity == "review"
+
+
+def test_discarded_draft_cancels_and_reconciliation_flags_divergence(document_case):
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    execution = _execution(revision)
+    revision.delete()
+    execution.refresh_from_db()
+    assert (execution.state, execution.outcome) == (ExecutionState.CANCELLED, "CANCELLED")
+
+    other = _draft_revision(document, release, control, author, number=2)
+    # A projection edited outside the observed operations is reported, not silently repaired.
+    ActivityOccurrence.objects.filter(execution=_execution(other)).update(activity="review")
+    assert monitoring.reconcile()["flagged"] == 1
+    assert "DRAFT" in _execution(other).divergence
+
+
+def test_late_correction_reorders_the_timeline(document_case, user_factory, unit):
+    author, reviewer, release, control, document = document_case
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    approve_revision(revision, reviewer)
+    execution = _execution(revision)
+    started = execution.events.get(code="STARTED")
+    with pytest.raises(ValidationError):
+        monitoring.correct_event(started, manager, occurred_at=started.occurred_at, reason=" ")
+    earlier = started.occurred_at - timedelta(days=3)
+    correction = monitoring.correct_event(
+        started, manager, occurred_at=earlier, reason="Rascunho iniciado em papel."
+    )
+    execution.refresh_from_db()
+    assert execution.started_at == earlier
+    assert correction.late and correction.corrects_id == started.pk
+    assert ProcessEvent.objects.filter(pk=started.pk).exists()  # original kept as evidence
+    with pytest.raises(ValidationError):
+        monitoring.correct_event(started, manager, occurred_at=earlier, reason="De novo.")
+    with pytest.raises(ValidationError):
+        started.delete()
+
+
+def test_backfill_reconstructs_history_and_marks_partial_coverage(document_case, monkeypatch):
+    author, reviewer, release, control, document = document_case
+    monkeypatch.setattr("core.audit.audit_observers", [])  # operations before instrumentation
+    full = _draft_revision(document, release, control, author)
+    submit_revision(full, author, reviewer)
+    approve_revision(full, reviewer)
+    partial = _draft_revision(document, release, control, author, number=2)
+    cutoff = timezone.now()
+    submit_revision(partial, author, reviewer)
+    monkeypatch.undo()
+    assert not ProcessExecution.objects.filter(process_key="guiding-documents").exists()
+    assert list(monitoring.unobserved(author, "guiding-documents")) == [partial]
+
+    # History available only after the cutoff: the start is unknown, never invented.
+    assert monitoring.recover(since=cutoff, ingestion=EventIngestion.BACKFILL) == 1
+    execution = _execution(partial)
+    assert (execution.coverage, execution.started_at) == (ExecutionCoverage.PARTIAL, None)
+    assert execution.occurrences.get().activity == "review"
+    assert not monitoring.unobserved(author, "guiding-documents").exists()
+
+    assert monitoring.recover(ingestion=EventIngestion.BACKFILL) == 4
+    assert monitoring.recover(ingestion=EventIngestion.BACKFILL) == 0
+    execution.refresh_from_db()
+    assert execution.coverage == ExecutionCoverage.FULL  # the late start event reorders the projection
+    completed = _execution(full)
+    assert completed.state == ExecutionState.COMPLETED and completed.cycle_time is not None
+    assert set(ProcessEvent.objects.values_list("ingestion", flat=True)) == {EventIngestion.BACKFILL}
+
+
+@pytest.mark.parametrize("collect_delete", [False, True])
+@pytest.mark.parametrize("delete_parent", [False, True])
+def test_deleted_draft_is_recovered_from_audit_evidence(
+    document_case, monkeypatch, collect_delete, delete_parent
+):
+    author, _, release, control, document = document_case
+    with monkeypatch.context() as patch:
+        patch.setattr("core.audit.audit_observers", [])
+        revision = _draft_revision(document, release, control, author)
+        subject_id = str(revision.pk)
+        if not collect_delete:
+            revision.delete()
+    if collect_delete:
+        revision.delete()
+    if delete_parent:
+        document.delete()
+    assert monitoring.recover() == (1 if collect_delete else 2)
+    execution = ProcessExecution.objects.get(subject_id=subject_id)
+    assert execution.subject_label == f"{document.code} · r1"
+    assert execution.unit_id == document.unit_id
+    assert (execution.state, execution.coverage) == (ExecutionState.CANCELLED, ExecutionCoverage.FULL)
+    assert list(execution.events.values_list("code", flat=True)) == ["STARTED", "CANCELLED"]
+    assert execution.started_at is not None and execution.ended_at >= execution.started_at
+    assert monitoring.reconcile() == {"flagged": 0, "cleared": 0}
+    assert monitoring.recover() == 0
+
+
+def test_deleted_draft_with_only_cancellation_in_window_has_partial_history(document_case, monkeypatch):
+    author, _, release, control, document = document_case
+    with monkeypatch.context() as patch:
+        patch.setattr("core.audit.audit_observers", [])
+        revision = _draft_revision(document, release, control, author)
+        subject_id = str(revision.pk)
+        cutoff = timezone.now()
+        revision.delete()
+    assert monitoring.recover(since=cutoff) == 1
+    execution = ProcessExecution.objects.get(subject_id=subject_id)
+    assert execution.state == ExecutionState.CANCELLED
+    assert execution.coverage == ExecutionCoverage.PARTIAL
+    assert execution.started_at is None
+    result = monitoring.compute(
+        ProcessExecution.objects.filter(pk=execution.pk), "CANCELLED", cutoff.date(), timezone.localdate()
+    )
+    assert result["value"] == 1
+
+
+def test_recovered_deleted_revisions_keep_predecessor(document_case, monkeypatch):
+    author, _, release, control, document = document_case
+    with monkeypatch.context() as patch:
+        patch.setattr("core.audit.audit_observers", [])
+        first = _draft_revision(document, release, control, author)
+        first_id = str(first.pk)
+        first.delete()
+        second = _draft_revision(document, release, control, author, number=2)
+        second_id = str(second.pk)
+        second.delete()
+        document.delete()
+    assert monitoring.recover() == 4
+    first_execution = ProcessExecution.objects.get(subject_id=first_id)
+    second_execution = ProcessExecution.objects.get(subject_id=second_id)
+    assert second_execution.predecessor_id == first_execution.pk
+
+
+def test_deleted_plan_revision_is_recovered_with_its_original_scope(planning_case, monkeypatch):
+    from tests.support.pdca import approve
+    from tests.support.planning import _revision
+    from tests.support.planning_value import prepared
+
+    actor, approver, _, foundation, *_ = planning_case
+    previous, _ = prepared(planning_case)
+    approve(previous, actor, approver)
+    with monkeypatch.context() as patch:
+        patch.setattr("core.audit.audit_observers", [])
+        revision = _revision(previous.plan, foundation, actor, predecessor=previous)
+        subject_id = str(revision.pk)
+        revision.delete()
+    assert monitoring.recover() == 2
+    execution = ProcessExecution.objects.get(subject_type="governance.ictplanrevision", subject_id=subject_id)
+    assert execution.process_key == "strategic-plan"
+    assert execution.subject_label == f"{previous.plan.code} · r2"
+    assert execution.unit_id == previous.plan.unit_id
+    assert execution.predecessor_id == _plan_execution(previous).pk
+    assert execution.coverage == ExecutionCoverage.FULL
+    assert execution.state == ExecutionState.CANCELLED
+
+
+def _plan_execution(revision):
+    return ProcessExecution.objects.get(
+        subject_type="governance.ictplanrevision", subject_id=str(revision.pk)
+    )
+
+
+def test_plan_approval_through_both_gates_with_return_and_withdrawal(planning_case):
+    from governance.models import PlanningDecisionOutcome
+    from governance.services import planning
+    from tests.support.planning import _decision
+    from tests.support.planning_value import prepared
+
+    manager, approver, *_ = planning_case
+    revision, _assessment = prepared(planning_case)
+    planning.submit_plan_revision(revision, manager, approver)
+    planning.decide_plan_revision(revision, approver, **_decision("APPRAISAL-1"))
+    returned = {**_decision("FINAL-1"), "outcome": PlanningDecisionOutcome.RETURNED}
+    planning.decide_plan_revision(revision, approver, **returned)
+    revision.refresh_from_db()
+    planning.submit_plan_revision(revision, manager, approver)
+    planning.withdraw_plan_revision(revision, manager, reason="Incluir anexo.")
+    revision.refresh_from_db()
+    planning.submit_plan_revision(revision, manager, approver)
+    planning.decide_plan_revision(revision, approver, **_decision("APPRAISAL-2"))
+    planning.decide_plan_revision(revision, approver, **_decision("FINAL-2"))
+
+    execution = _plan_execution(revision)
+    assert execution.process_key == "strategic-plan"
+    codes = list(execution.events.values_list("code", flat=True))
+    assert codes == [
+        "STARTED",
+        "SUBMITTED",
+        "APPRAISAL_APPROVED",
+        "RETURNED",
+        "SUBMITTED",
+        "WITHDRAWN",
+        "SUBMITTED",
+        "APPRAISAL_APPROVED",
+        "APPROVED",
+    ]
+    assert (execution.state, execution.path, execution.rework_count, execution.withdrawal_count) == (
+        ExecutionState.COMPLETED,
+        "review",
+        1,
+        1,
+    )
+    assert execution.events.get(code="APPROVED").attributes["decision_id"]
+    assert list(execution.occurrences.filter(activity="review").values_list("attempt", flat=True)) == [1, 2]
+    assert monitoring.reconcile()["flagged"] == 0
+
+
+def _approved_document(unit, author, reviewer, code, suffix):
+    release, control = _catalog(author, suffix)
+    document = GuidingDocument.objects.create(
+        code=code, kind="POLICY", unit=unit, owner=author, visibility=GuidingDocumentVisibility.PUBLISHABLE
+    )
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    approve_revision(revision, reviewer)
+    return revision
+
+
+def test_pages_aggregates_and_evidence_respect_unit_scope(client, unit, other_unit, user_factory):
+    from django.urls import reverse
+
+    author_a, reviewer_a = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit) for _ in range(2))
+    author_b, reviewer_b = (user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit) for _ in range(2))
+    mine = _approved_document(unit, author_a, reviewer_a, "POL-UNIT-A", "81")
+    theirs = _approved_document(other_unit, author_b, reviewer_b, "POL-UNIT-B", "82")
+    today = timezone.localdate().isoformat()
+
+    client.force_login(author_a)
+    response = client.get(reverse("management:process-monitoring"))
+    assert response.status_code == 200
+    detail = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    assert detail.status_code == 200
+    assert detail.context["summary"]["measures"]["COMPLETED"]["value"] == 1
+    listing = client.get(reverse("management:process-execution-list", args=["guiding-documents"]))
+    assert "POL-UNIT-A" in listing.content.decode() and "POL-UNIT-B" not in listing.content.decode()
+    # A filter or drill-down never widens the authorized population.
+    drill = client.get(
+        reverse("management:process-execution-list", args=["guiding-documents"]),
+        {"measure": "COMPLETED", "start": today, "end": today, "q": "POL-UNIT"},
+    )
+    assert [str(e.pk) for e in drill.context["page"]] == [str(_execution(mine).pk)]
+    assert (
+        client.get(reverse("management:process-execution-detail", args=[_execution(theirs).pk])).status_code
+        == 404
+    )
+    evidence = client.get(reverse("management:process-execution-detail", args=[_execution(mine).pk]))
+    assert _execution(mine).events.first().audit_event.entry_hash[:16] in evidence.content.decode()
+    assert client.get(reverse("management:process-monitoring-detail", args=["unknown"])).status_code == 404
+
+    outsider = user_factory(role=Role.VIEWER, unit=other_unit)
+    client.force_login(outsider)
+    visible = client.get(reverse("management:process-execution-list", args=["guiding-documents"]))
+    assert "POL-UNIT-A" not in visible.content.decode()
+
+    stranger = user_factory(role=None)
+    client.force_login(stranger)
+    assert client.get(reverse("management:process-monitoring")).status_code == 403
+
+
+def test_prepared_measurement_stays_draft_and_approved_values_are_preserved(
+    context, unit, monkeypatch, client
+):
+    from decimal import Decimal
+
+    from django.urls import reverse
+
+    from governance.models import (
+        IndicatorOperationalSource,
+        MeasurementComputation,
+        PerformanceIndicator,
+    )
+    from governance.services.oversight import approve_measurement, submit_measurement
+    from governance.services.process_reference import adopt
+
+    author, reviewer, _process, template = context
+    process, _created = adopt(
+        author,
+        "guiding-documents",
+        unit=unit,
+        owner=author,
+        next_review=timezone.localdate() + timedelta(days=90),
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="GD-COMPLETED",
+        name="Guiding documents approved",
+        description="Approved revisions",
+        unit=unit,
+        process=process,
+        owner=author,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=template.unit_of_measure,
+        direction="AT_LEAST",
+        target_value=Decimal("1"),
+        periodicity="MONTHLY",
+        calculation_method="Observed executions",
+    )
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(indicator=indicator)
+    past = timezone.now() - timedelta(days=40)
+    monkeypatch.setattr(timezone, "now", lambda: past)
+    revision = _approved_document(unit, author, reviewer, "POL-MEASURE", "83")
+    monkeypatch.undo()
+    day = timezone.localtime(past).date()
+    start, end = day - timedelta(days=5), day + timedelta(days=5)
+
+    with pytest.raises(ValidationError, match="não está vinculado|not linked"):
+        monitoring.prepare_measurement(indicator, author, start, end)
+    IndicatorOperationalSource.objects.create(indicator=indicator, measure="COMPLETED", created_by=author)
+    measurement = monitoring.prepare_measurement(indicator, author, start, end)
+    assert (measurement.state, measurement.actual_value) == ("DRAFT", Decimal("1"))
+    computation = measurement.computation
+    assert computation.population == [str(_execution(revision).pk)]
+    with pytest.raises(ValidationError):
+        monitoring.prepare_measurement(indicator, author, start, end)
+
+    # Computed observations still require the authorized indicator commitment at submission.
+    submit_measurement(measurement, author, reviewer)
+    approve_measurement(measurement, reviewer)
+
+    # A late correction moves the completion outside the period; the approved record does not move.
+    approved_event = _execution(revision).events.get(code="APPROVED")
+    monitoring.correct_event(
+        approved_event, author, occurred_at=past + timedelta(days=20), reason="Data da ata."
+    )
+    measurement.refresh_from_db()
+    assert (measurement.state, measurement.actual_value) == ("APPROVED", Decimal("1"))
+    assert MeasurementComputation.objects.get(pk=computation.pk).value == Decimal("1")
+    check = monitoring.recomputed(measurement.computation, process)
+    assert check["differs"] and check["value"] == 0
+    client.force_login(author)
+    page = client.get(reverse("management:process-monitoring-detail", args=["guiding-documents"]))
+    assert page.context["institutional"][0]["check"]["differs"]
+
+    IndicatorOperationalSource.objects.filter(indicator=indicator).update(measure="CYCLE_MEDIAN")
+    empty_start = start - timedelta(days=60)
+    with pytest.raises(ValidationError, match="Nenhuma|No observed"):
+        monitoring.prepare_measurement(indicator, author, empty_start, empty_start + timedelta(days=5))
+
+
+def test_interrupted_recovery_resumes_without_duplicates(document_case, monkeypatch):
+    author, reviewer, release, control, document = document_case
+    monkeypatch.setattr("core.audit.audit_observers", [])
+    revisions = [
+        _draft_revision(
+            GuidingDocument.objects.create(
+                code=f"POL-REC-{n}", kind="POLICY", unit=document.unit, owner=author
+            ),
+            release,
+            control,
+            author,
+        )
+        for n in (1, 2, 3)
+    ]
+    monkeypatch.undo()
+    original, calls = monitoring.ingest, []
+
+    def flaky(event, **kwargs):
+        calls.append(event.pk)
+        if len(calls) == 2:
+            raise RuntimeError("worker stopped")
+        return original(event, **kwargs)
+
+    monkeypatch.setattr(monitoring, "ingest", flaky)
+    with pytest.raises(RuntimeError):
+        monitoring.recover()
+    monkeypatch.undo()
+    documents = ProcessExecution.objects.filter(subject_label__startswith="POL-REC")
+    assert documents.count() == 1
+    monitoring.recover()
+    assert documents.count() == 3
+    assert all(_execution(revision).events.count() == 1 for revision in revisions)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_recoveries_record_each_operation_once(document_case, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    author, reviewer, release, control, document = document_case
+    monkeypatch.setattr("core.audit.audit_observers", [])
+    revisions = []
+    for n in range(4):
+        revision = _draft_revision(
+            GuidingDocument.objects.create(
+                code=f"POL-RACE-{n}", kind="POLICY", unit=document.unit, owner=author
+            ),
+            release,
+            control,
+            author,
+        )
+        submit_revision(revision, author, reviewer)
+        revisions.append(revision)
+    monkeypatch.undo()
+    barrier = Barrier(2)
+
+    def run(_):
+        close_old_connections()
+        try:
+            barrier.wait()
+            return monitoring.recover(batch=1)
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ingested = list(pool.map(run, range(2)))
+
+    assert sum(ingested) == 8
+    for revision in revisions:
+        execution = _execution(revision)
+        assert list(execution.events.values_list("code", flat=True)) == ["STARTED", "SUBMITTED"]
+        assert (execution.state, execution.coverage) == (ExecutionState.RUNNING, ExecutionCoverage.FULL)
+        assert list(
+            execution.occurrences.filter(exited_at__isnull=True).values_list("activity", flat=True)
+        ) == ["review"]
+        assert execution.occurrences.count() == 2
+
+
+@pytest.mark.postgres
+def test_database_rejects_rewriting_process_events(document_case):
+    from django.db import DatabaseError
+
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    events = ProcessEvent.objects.filter(execution=_execution(revision))
+    with pytest.raises(DatabaseError), transaction.atomic():
+        events.update(code="APPROVED")
+    with pytest.raises(DatabaseError), transaction.atomic():
+        events._raw_delete(events.db)

@@ -21,6 +21,7 @@ from governance import process_reference as reference
 from governance.management_views.common import _limit_form_units
 from governance.planning_value_views import CommandForm
 from governance.services import architecture, bpm, process_reference
+from governance.services.process_execution import readable_processes
 
 
 def destination_allowed(actor, route):
@@ -182,6 +183,7 @@ def detail(request, key):
             "reference_tab": True,
             "adoptions": bpm.processes(request.user).filter(reference_key=key),
             "can_adopt": has_action_capability(request.user, bpm.CAP, "create"),
+            "execution_monitoring_key": key if key in readable_processes(request.user) else "",
         },
     )
 

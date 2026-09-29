@@ -854,6 +854,9 @@ def test_scheduler_and_responsibilities(release_setup):
 
     s = release_setup
     approve_release(actor=s["actor"], release=s["release"])
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(s["release"])
     schedule_releases()
     schedule_releases()
     assert ReleaseExecution.objects.filter(stage=s["stage"]).count() == 1
@@ -1069,6 +1072,10 @@ def test_production_after_homologation_updates_catalog(release_setup, audience):
     for item in s["release"].items.all():
         StageItem.objects.create(stage=production, item=item)
     approve_release(actor=s["actor"], release=s["release"])
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(s["release"])
+    plan_source_execution(change)
     # Run the already-approved homologation in its own window.
     with patch("django.utils.timezone.now", return_value=stage.planned_start + timedelta(seconds=30)):
         op = dispatch(start_execution(actor=s["actor"], stage=stage))

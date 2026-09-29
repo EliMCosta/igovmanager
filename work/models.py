@@ -1230,6 +1230,8 @@ class ProjectActivity(TimeStampedUUIDModel):
 
 
 class PlanningActionProjectLink(TimeStampedUUIDModel):
+    scope_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+
     action = models.ForeignKey(
         "governance.PlanningAction",
         on_delete=models.PROTECT,

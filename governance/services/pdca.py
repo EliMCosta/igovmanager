@@ -208,6 +208,24 @@ def action_definition(action):
             "start": action.planned_start,
             "end": action.planned_end,
             "cost": action.estimated_cost,
+            **(
+                {
+                    "solution": str(action.solution_id),
+                    "execution_scope": action.execution_scope,
+                    "execution_mode": action.execution_mode,
+                    "execution_unit": str(action.execution_unit_id or ""),
+                    "services": sorted(str(pk) for pk in action.services.values_list("pk", flat=True)),
+                    "solution_choice": str(action.solution.selected_option_id),
+                    "goals": sorted(
+                        str(pk)
+                        for pk in set(action.contributing_goals.values_list("pk", flat=True))
+                        | ({action.goal_id} if action.goal_id else set())
+                    ),
+                    "needs": sorted(str(pk) for pk in action.needs.values_list("pk", flat=True)),
+                }
+                if action.solution_id
+                else {}
+            ),
             "commitments": [
                 row
                 for row in management_payload(action.plan_revision)["commitments"]
@@ -254,6 +272,15 @@ def action_authorized(action, *, on_date=None):
     today = timezone.localdate()
     on_date = on_date or today
     revision = action.plan_revision
+    if (
+        revision.plan.kind == "STRATEGIC"
+        or not action.solution_id
+        or action.solution.state != "SELECTED"
+        or not action.solution.selected_option_id
+        or not action.execution_scope.strip()
+        or not (action.goal_id or action.contributing_goals.exists())
+    ):
+        return False
     if not (action.planned_start <= on_date <= action.planned_end):
         return False
     if approved_revision(revision, today) and approved_revision(revision, on_date):
@@ -290,6 +317,18 @@ def authorization_reason(action, on_date=None) -> Issue | None:
                 "start": localized_date(action.planned_start),
                 "end": localized_date(action.planned_end),
             },
+            url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
+        )
+    from governance.services.planning_solutions import action_issues
+
+    issues = action_issues(action)
+    if revision.plan.kind == "STRATEGIC":
+        issues.insert(
+            0, gettext("Detail the strategic macro action in a tactical plan before linking execution.")
+        )
+    if issues:
+        return Issue(
+            " ".join(str(issue) for issue in issues),
             url=reverse("management:planning-content-edit", args=["action", revision.pk, action.pk]),
         )
     if revision.state not in {"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}:
@@ -365,6 +404,11 @@ def require_baseline(baseline, *, on_date=None):
 
 
 def require_project(project):
+    if planning_enforced():
+        from governance.services.planning_solutions import check_execution_scope
+
+        for link in project.planning_action_links.select_related("action__plan_revision__plan"):
+            check_execution_scope(link, project)
     return require_actions(m.PlanningAction.objects.filter(project_links__project=project))
 
 

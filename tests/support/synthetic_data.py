@@ -241,6 +241,7 @@ from governance.services.planning import (
     submit_work_plan,
     triage_need,
 )
+from governance.services.planning_solutions import execution_scope_snapshot
 from governance.services.publication import (
     approve,
     prepare_draft,
@@ -2006,12 +2007,39 @@ def _seed_compliance(context: SyntheticContext) -> None:
                 "assumptions": "Synthetic team reserves operational capacity before transformation",
             },
         )
-    demand = planned_action.needs.get().inventory_item
+    need = planned_action.needs.get()
+    from governance.services import planning_solutions
+
+    solution = planning_solutions.save_solution(
+        bruno,
+        planning_models.PlanningSolution(),
+        {
+            "plan_revision": revision,
+            "code": "ACE-SOLUTION-01",
+            "title": "Resilient service platform",
+            "description": "Redundancy and operational recovery for the institutional platform",
+            "owner": bruno,
+            "unit": need.unit,
+            "needs": [need],
+            "goals": list(revision.planninggoals.all()),
+            "visibility": need.visibility,
+            "analysis_level": "COMPLETE",
+            "analysis_reason": "Material resilience investment with transition and recovery risk",
+            "single_option_reason": "Synthetic comparison excludes replacement because the catalog capacity remains adequate",
+            "reconciliation": "Annual action budgets include the transition and recurring operation",
+        },
+    )
+    planned_action.solution, planned_action.execution_scope = solution, planned_action.description
+    planned_action.save()
+    planned_action.contributing_goals.set(solution.goals.all())
+    planning_models.PlanningPersonnelAction.objects.filter(plan_revision=revision).update(
+        action=planned_action
+    )
     option = planning_value.save_record(
         bruno,
         planning_models.PlanningSolutionOption(),
         {
-            "demand": demand,
+            "solution": solution,
             "title": "Adapt the existing service platform",
             "approach": "IMPROVE",
             "description": "Add redundancy to the existing cluster",
@@ -2023,15 +2051,12 @@ def _seed_compliance(context: SyntheticContext) -> None:
             "assumptions": "Synthetic capacity and cost estimate; existing support contract",
         },
     )
-    planning_value.select_option(
-        bruno, demand, option, "Synthetic comparison favors improving the existing catalog solution"
-    )
     assessment = planning_assurance.save_assessment(
         bruno,
         planning_models.PlanningSolutionAssessment(),
         {
             "plan_revision": revision,
-            "demand": demand,
+            "solution": solution,
             "option": option,
             "scenario": scenario,
             "requirements": "99.9% availability and verified recovery",
@@ -2050,6 +2075,9 @@ def _seed_compliance(context: SyntheticContext) -> None:
         },
     )
     planning_assurance.complete_assessment(bruno, assessment)
+    planning_solutions.select_option(
+        bruno, solution, option, "Synthetic comparison favors improving the existing catalog solution"
+    )
     submit_plan_revision(revision, bruno, admin)
     decide_plan_revision(
         revision,
@@ -2385,7 +2413,12 @@ def _seed_work(context: SyntheticContext) -> None:
         planned_end=action.planned_end,
         institutional_objective=context.institutional_objective_version.objective,
     )
-    PlanningActionProjectLink.objects.create(action=action, project=project, created_by=admin)
+    PlanningActionProjectLink.objects.create(
+        action=action,
+        project=project,
+        created_by=admin,
+        scope_snapshot=execution_scope_snapshot(action, project),
+    )
     for user in (diego, katia):
         add_project_member(actor=admin, project=project, user=user, unit=context.units["TIC"])
     project = transition_project(actor=admin, project=project, target_status="ACTIVE")
@@ -2580,7 +2613,12 @@ def _seed_work(context: SyntheticContext) -> None:
         institutional_objective=context.institutional_objective_version.objective,
     )
 
-    PlanningActionProjectLink.objects.create(action=action, project=training, created_by=admin)
+    PlanningActionProjectLink.objects.create(
+        action=action,
+        project=training,
+        created_by=admin,
+        scope_snapshot=execution_scope_snapshot(action, training),
+    )
     training_delivery = update_task(
         actor=admin,
         task=training.tasks.get(structure_type="PACKAGE", parent__isnull=True),
@@ -2730,6 +2768,7 @@ def _seed_scrum_software(context: SyntheticContext) -> None:
     )
     PlanningActionProjectLink.objects.create(
         action=PlanningAction.objects.get(code="ACE-ACAO-01"),
+        scope_snapshot=execution_scope_snapshot(PlanningAction.objects.get(code="ACE-ACAO-01"), project),
         project=project,
         created_by=admin,
     )

@@ -564,6 +564,10 @@ def test_contract_records_can_be_corrected_and_scope_is_enforced(
         "obligation": m.ContractObligation,
     }[kind]
     child = model.objects.get(contract=contract)
+    if kind == "obligation":
+        from tests.support.planning_helpers import plan_source_execution
+
+        plan_source_execution(child)
     changes = {
         "instrument": {"value": "90"},
         "assignment": {"active": ""},

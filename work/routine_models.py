@@ -204,6 +204,8 @@ class RoutineOccurrence(TimeStampedUUIDModel):
 
 
 class PlanningActionTaskLink(TimeStampedUUIDModel):
+    scope_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+
     action = models.ForeignKey(
         "governance.PlanningAction", on_delete=models.PROTECT, related_name="task_links"
     )
@@ -236,6 +238,8 @@ class PlanningActionTaskLink(TimeStampedUUIDModel):
 
 
 class PlanningActionRoutineLink(TimeStampedUUIDModel):
+    scope_snapshot = models.JSONField(default=dict, blank=True, editable=False)
+
     action = models.ForeignKey(
         "governance.PlanningAction", on_delete=models.PROTECT, related_name="routine_links"
     )

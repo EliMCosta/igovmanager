@@ -35,7 +35,7 @@ def test_browser_need_to_verified_result(planning_case, live_server, client):
     _approve_plan(revision, approver, **_decision("VALUE-BROWSER"))
     item = need.inventory_item
     assert item is not None
-    choice = option(actor, item)
+    choice = m.PlanningSolution.objects.get(pk=action.solution_id).selected_option
     from governance.services import planning_assurance
 
     action.refresh_from_db()
@@ -97,7 +97,7 @@ def test_browser_need_to_verified_result(planning_case, live_server, client):
         "option": str(choice.pk),
         "measurement": str(measurement.pk),
         "detail": reverse("management:planning-value-detail", args=["needs", item.pk]),
-        "select": reverse("management:planning-value-command", args=[item.pk, "select"]),
+        "solution": reverse("management:planning-value-detail", args=["solutions", action.solution_id]),
         "review": reverse("management:planning-value-command", args=[item.pk, "review"]),
         "list": reverse("management:planning-value-list", args=["needs"]),
     }
@@ -133,5 +133,5 @@ def test_browser_need_to_verified_result(planning_case, live_server, client):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     item.refresh_from_db()
-    assert item.state == "SATISFIED" and item.selected_option_id == choice.pk
+    assert item.state == "SATISFIED" and action.solution.selected_option_id == choice.pk
     assert benefit.result_reviews.get().outcome == "MET"

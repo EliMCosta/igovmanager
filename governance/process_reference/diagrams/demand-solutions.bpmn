@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Qualify needs and select solutions" processRef="Process_demand-solutions" />
   </bpmn:collaboration>
   <bpmn:process id="Process_demand-solutions" isExecutable="false">
-    <bpmn:documentation>Retain need origins, compare solution options and carry selected value into planning and delivery.</bpmn:documentation>
+    <bpmn:documentation>Qualify and prioritize needs, choose a shared solution within each plan revision, define measurable goals and actions, approve execution and verify outcomes.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Need owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -22,23 +22,23 @@
       <bpmn:documentation>Need or referral recorded</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="Activity_register" name="Record need and expected value">
-      <bpmn:documentation>Describe the need, expected result and originating decision, risk or other governed record.</bpmn:documentation>
+    <bpmn:userTask id="Activity_register" name="Qualify and prioritize needs">
+      <bpmn:documentation>Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_compare" name="Compare solution options">
-      <bpmn:documentation>Record alternatives and supporting assumptions; compare their contribution and constraints.</bpmn:documentation>
+    <bpmn:userTask id="Activity_compare" name="Analyze shared solution alternatives">
+      <bpmn:documentation>Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.</bpmn:documentation>
       <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_select" name="Select solution with rationale">
-      <bpmn:documentation>Choose an option for the need and preserve the selection reason.</bpmn:documentation>
+    <bpmn:userTask id="Activity_select" name="Choose solution and measurable goals">
+      <bpmn:documentation>Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:userTask id="Activity_route" name="Route need to planning or delivery">
-      <bpmn:documentation>Adopt the need into a campaign or triage the approved disposition with service or project context.</bpmn:documentation>
+    <bpmn:userTask id="Activity_route" name="Plan actions and authorize delivery">
+      <bpmn:documentation>Derive shared actions and budgets from the solution, validate coverage and capacity, approve the plan and authorize scoped execution; defer uncovered needs with a reason.</bpmn:documentation>
       <bpmn:incoming>Flow_4</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:userTask>

@@ -3164,8 +3164,8 @@
       "level_label": "Process",
       "parent": "investment",
       "operational_category": "MANAGEMENT",
-      "description": "Retain need origins, compare solution options and carry selected value into planning and delivery.",
-      "purpose": "Retain need origins, compare solution options and carry selected value into planning and delivery.",
+      "description": "Qualify and prioritize needs, choose a shared solution within each plan revision, define measurable goals and actions, approve execution and verify outcomes.",
+      "purpose": "Qualify and prioritize needs, choose a shared solution within each plan revision, define measurable goals and actions, approve execution and verify outcomes.",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "trigger": "Need or referral recorded",
@@ -3179,37 +3179,37 @@
         {
           "id": "register",
           "type": "userTask",
-          "name": "Record need and expected value",
+          "name": "Qualify and prioritize needs",
           "actor": "Need owner",
           "tasks": [
-            "Describe the need, expected result and originating decision, risk or other governed record."
+            "Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions."
           ]
         },
         {
           "id": "compare",
           "type": "userTask",
-          "name": "Compare solution options",
+          "name": "Analyze shared solution alternatives",
           "actor": "Planning manager",
           "tasks": [
-            "Record alternatives and supporting assumptions; compare their contribution and constraints."
+            "Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions."
           ]
         },
         {
           "id": "select",
           "type": "userTask",
-          "name": "Select solution with rationale",
+          "name": "Choose solution and measurable goals",
           "actor": "Planning manager",
           "tasks": [
-            "Choose an option for the need and preserve the selection reason."
+            "Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners."
           ]
         },
         {
           "id": "route",
           "type": "userTask",
-          "name": "Route need to planning or delivery",
+          "name": "Plan actions and authorize delivery",
           "actor": "Planning manager",
           "tasks": [
-            "Adopt the need into a campaign or triage the approved disposition with service or project context."
+            "Derive shared actions and budgets from the solution, validate coverage and capacity, approve the plan and authorize scoped execution; defer uncovered needs with a reason."
           ]
         },
         {
@@ -3261,7 +3261,7 @@
         }
       ],
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3308,19 +3308,19 @@
     {
       "key": "demand-solutions-register",
       "code": "GOVTIC-2.3.1.1",
-      "name": "Record need and expected value",
+      "name": "Qualify and prioritize needs",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "Describe the need, expected result and originating decision, risk or other governed record.",
-      "purpose": "Record need and expected value",
+      "description": "Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.",
+      "purpose": "Qualify and prioritize needs",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Need owner",
       "element_id": "Activity_register",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3329,19 +3329,19 @@
     {
       "key": "demand-solutions-register-1",
       "code": "GOVTIC-2.3.1.1.1",
-      "name": "Describe the need, expected result and originating decision, risk or other governed record.",
+      "name": "Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "demand-solutions-register",
       "operational_category": "MANAGEMENT",
-      "description": "Describe the need, expected result and originating decision, risk or other governed record.",
-      "purpose": "Record need and expected value",
+      "description": "Record the problem, beneficiaries, expected result and strategic alignment; qualify and prioritize the inventory before analyzing solutions.",
+      "purpose": "Qualify and prioritize needs",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Need owner",
       "element_id": "Activity_register",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3350,19 +3350,19 @@
     {
       "key": "demand-solutions-compare",
       "code": "GOVTIC-2.3.1.2",
-      "name": "Compare solution options",
+      "name": "Analyze shared solution alternatives",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "Record alternatives and supporting assumptions; compare their contribution and constraints.",
-      "purpose": "Compare solution options",
+      "description": "Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.",
+      "purpose": "Analyze shared solution alternatives",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_compare",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3371,19 +3371,19 @@
     {
       "key": "demand-solutions-compare-1",
       "code": "GOVTIC-2.3.1.2.1",
-      "name": "Record alternatives and supporting assumptions; compare their contribution and constraints.",
+      "name": "Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "demand-solutions-compare",
       "operational_category": "MANAGEMENT",
-      "description": "Record alternatives and supporting assumptions; compare their contribution and constraints.",
-      "purpose": "Compare solution options",
+      "description": "Group accepted needs in a revision-owned solution; compare alternatives with proportional analysis before creating actions.",
+      "purpose": "Analyze shared solution alternatives",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_compare",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3392,19 +3392,19 @@
     {
       "key": "demand-solutions-select",
       "code": "GOVTIC-2.3.1.3",
-      "name": "Select solution with rationale",
+      "name": "Choose solution and measurable goals",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "Choose an option for the need and preserve the selection reason.",
-      "purpose": "Select solution with rationale",
+      "description": "Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners.",
+      "purpose": "Choose solution and measurable goals",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_select",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3413,19 +3413,19 @@
     {
       "key": "demand-solutions-select-1",
       "code": "GOVTIC-2.3.1.3.1",
-      "name": "Choose an option for the need and preserve the selection reason.",
+      "name": "Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "demand-solutions-select",
       "operational_category": "MANAGEMENT",
-      "description": "Choose an option for the need and preserve the selection reason.",
-      "purpose": "Select solution with rationale",
+      "description": "Consolidate the assessment, document the choice for this revision and define measurable goals with indicators, targets, deadlines and owners.",
+      "purpose": "Choose solution and measurable goals",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_select",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3434,19 +3434,19 @@
     {
       "key": "demand-solutions-route",
       "code": "GOVTIC-2.3.1.4",
-      "name": "Route need to planning or delivery",
+      "name": "Plan actions and authorize delivery",
       "level": "ACTIVITY",
       "level_label": "Activity",
       "parent": "demand-solutions",
       "operational_category": "MANAGEMENT",
-      "description": "Adopt the need into a campaign or triage the approved disposition with service or project context.",
-      "purpose": "Route need to planning or delivery",
+      "description": "Derive shared actions and budgets from the solution, validate coverage and capacity, approve the plan and authorize scoped execution; defer uncovered needs with a reason.",
+      "purpose": "Plan actions and authorize delivery",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_route",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3455,19 +3455,19 @@
     {
       "key": "demand-solutions-route-1",
       "code": "GOVTIC-2.3.1.4.1",
-      "name": "Adopt the need into a campaign or triage the approved disposition with service or project context.",
+      "name": "Derive shared actions and budgets from the solution, validate coverage and capacity, approve the plan and authorize scoped execution; defer uncovered needs with a reason.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "demand-solutions-route",
       "operational_category": "MANAGEMENT",
-      "description": "Adopt the need into a campaign or triage the approved disposition with service or project context.",
-      "purpose": "Route need to planning or delivery",
+      "description": "Derive shared actions and budgets from the solution, validate coverage and capacity, approve the plan and authorize scoped execution; defer uncovered needs with a reason.",
+      "purpose": "Plan actions and authorize delivery",
       "inputs": "Need description, origin, expected value and candidate solutions.",
       "outputs": "Selected solution with delivery traceability",
       "actor": "Planning manager",
       "element_id": "Activity_route",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3488,7 +3488,7 @@
       "actor": "Need owner",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"
@@ -3509,7 +3509,7 @@
       "actor": "Need owner",
       "element_id": "Activity_review",
       "sources": [
-        "governance/services/planning_value.py#select_option",
+        "governance/services/planning_solutions.py#select_option",
         "governance/services/planning_value.py#adopt_demand",
         "governance/services/planning_value.py#review_result",
         "governance/services/planning_assurance.py#triage"

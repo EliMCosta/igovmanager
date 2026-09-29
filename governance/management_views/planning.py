@@ -969,6 +969,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             "operational_objective",
             "goal",
             "action",
+            "solution",
         ):
             if request.GET.get(field):
                 initial[field] = request.GET[field]
@@ -991,6 +992,34 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
         form.fields["document_revision"].queryset = form.fields["document_revision"].queryset.exclude(
             pk__in=selected_ids
         )
+    if model is PlanningAction:
+        from governance.services import planning_solutions
+
+        form.fields["solution"].queryset = planning_solutions.visible(request.user).filter(
+            plan_revision=parent
+        )
+        form.fields["contributing_goals"].queryset = planning_solutions.related(
+            request.user, PlanningGoal
+        ).filter(plan_revision__in=[parent.pk, parent.strategic_plan_revision_id])
+        selected_solution = (
+            request.POST.get("solution") or initial.get("solution") or (item.solution_id if item else None)
+        )
+        if selected_solution:
+            try:
+                solution = get_object_or_404(form.fields["solution"].queryset, pk=selected_solution)
+            except (ValueError, ValidationError) as exc:
+                raise Http404 from exc
+            form.fields["needs"].queryset = form.fields["needs"].queryset.filter(solutions=solution)
+            form.fields["goal"].queryset = form.fields["goal"].queryset.filter(solutions=solution)
+            form.fields["contributing_goals"].queryset = form.fields["contributing_goals"].queryset.filter(
+                solutions=solution
+            )
+            if not form.is_bound and item is None:
+                form.initial.update(
+                    needs=list(solution.needs.values_list("pk", flat=True)),
+                    owner=solution.owner_id,
+                    execution_unit=solution.unit_id,
+                )
     suggest_content_defaults(form, parent, request.user)
     if model is ICTStrategicObjectiveVersion and item is None:
         available = objective_catalog(request.user)
@@ -1017,6 +1046,17 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["existing_objective"].queryset = ICTStrategicObjective.objects.filter(
                 pk__in=[objective.pk for objective in available]
             ).exclude(pk__in=linked_ids)
+    context_solution = None
+    if kind in {"goal", "action"} and request.GET.get("solution"):
+        from governance.services import planning_solutions
+
+        try:
+            context_solution = get_object_or_404(
+                planning_solutions.visible(request.user), pk=request.GET["solution"], plan_revision=parent
+            )
+        except (ValueError, ValidationError) as exc:
+            raise Http404 from exc
+        parent_url = reverse("management:planning-value-detail", args=["solutions", context_solution.pk])
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         setattr(saved, parent_field, parent)
@@ -1030,8 +1070,21 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                             unit=form.cleaned_data.get("new_unit"),
                         )
                     saved.objective = objective
-                saved.save()
-                form.save_m2m()
+                if model is PlanningAction:
+                    from governance.services.planning_solutions import save_action
+
+                    values = {
+                        name: value
+                        for name, value in form.cleaned_data.items()
+                        if name in {field.name for field in model._meta.get_fields()}
+                    }
+                    values[parent_field] = parent
+                    saved = save_action(request.user, saved, values)
+                else:
+                    saved.save()
+                    form.save_m2m()
+                    if model is PlanningGoal and context_solution:
+                        context_solution.goals.add(saved)
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:

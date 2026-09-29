@@ -572,6 +572,9 @@ def test_verify_improvement_rejects_owner_and_requires_task_done(planning_case, 
         pdca.verify_improvement(
             actor=approver, improvement=improvement, verification="Reexecução comprovou eficácia"
         )
+    from work.execution import link_execution
+
+    link_execution(actor=manager, action=action, target=improvement.task, kind="tasks")
     transition_task(actor=manager, task=improvement.task, action="start")
     transition_task(actor=manager, task=improvement.task, action="done")
     improvement.task.refresh_from_db()

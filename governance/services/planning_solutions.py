@@ -1,0 +1,370 @@
+"""One revision-owned decision from accepted needs to authorized actions."""
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.db.models import Q, Sum
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from core.models import CapabilityCode
+from core.permissions import has_action_capability
+from governance import models as m
+from governance.services import planning
+from governance.services.review_support import record_transition
+
+
+def visible(actor):
+    from governance.services.planning_value import visible_demands
+
+    rows = m.PlanningSolution.objects.filter(
+        plan_revision__plan__cycle__in=planning.scoped_planning_cycles(actor)
+    )
+    hidden_needs = m.PlanningNeed.objects.exclude(inventory_item__in=visible_demands(actor))
+    rows = rows.exclude(needs__in=hidden_needs)
+    if not actor.is_superuser:
+        rows = rows.filter(
+            Q(visibility__in=["PUBLIC", "INTERNAL"])
+            | Q(
+                plan_revision__plan__cycle_id__in=[
+                    cycle.pk
+                    for cycle in planning.scoped_planning_cycles(actor)
+                    if planning.can_view_cycle(actor, cycle, restricted=True)
+                ]
+            )
+        )
+    return rows.distinct()
+
+
+def related(actor, model):
+    from governance.services import planning_assurance, planning_value
+
+    if model is m.ICTPlanRevision:
+        return model.objects.filter(plan__cycle__in=planning.scoped_planning_cycles(actor))
+    if model is m.PlanningSolution:
+        return visible(actor)
+    if model is m.PlanningSolutionOption:
+        return model.objects.filter(solution__in=visible(actor))
+    if model is m.PlanningNeed:
+        return model.objects.filter(
+            inventory_item__in=planning_value.visible_demands(actor),
+            campaign__foundation__cycle__in=planning.scoped_planning_cycles(actor),
+        )
+    if model in {
+        m.PlanningGoal,
+        m.PlanningAction,
+        m.ICTStrategicObjectiveVersion,
+        m.PlanningTacticalObjective,
+        m.PlanningOperationalObjective,
+        m.PlanningAnnex,
+    }:
+        return model.objects.filter(
+            plan_revision__plan__cycle__in=planning.scoped_planning_cycles(actor)
+        ).exclude(
+            Q(visibility="RESTRICTED")
+            & ~Q(
+                plan_revision__plan__cycle_id__in=[
+                    c.pk
+                    for c in planning.scoped_planning_cycles(actor)
+                    if planning.can_view_cycle(actor, c, restricted=True)
+                ]
+            )
+        )
+    from django.contrib.auth import get_user_model
+
+    from core.models import OrganizationUnit
+
+    if model in {get_user_model(), OrganizationUnit}:
+        return planning_value.related(actor, model)
+    return planning_assurance.related(actor, model)
+
+
+def require(actor, solution, *, consolidate=False, action="update"):
+    from governance.services.planning_assurance import editable, team
+
+    team(actor, solution.plan_revision, consolidate=consolidate, action=action)
+    editable(solution.plan_revision)
+    if not solution._state.adding and not visible(actor).filter(pk=solution.pk).exists():
+        raise PermissionDenied
+    if not has_action_capability(
+        actor, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(solution.unit_id)
+    ):
+        raise PermissionDenied
+
+
+def validate_links(solution, needs, goals):
+    needs, goals = list(needs), list(goals)
+    for need in needs:
+        if need.state != "ACCEPTED" or need.campaign.foundation_id != solution.plan_revision.foundation_id:
+            raise ValidationError(_("Choose accepted needs from this plan's inventory."))
+        if (
+            m.PlanningSolution.objects.filter(plan_revision=solution.plan_revision, needs=need)
+            .exclude(pk=solution.pk)
+            .exists()
+        ):
+            raise ValidationError(_("A need already belongs to another solution in this revision."))
+    allowed_revisions = {solution.plan_revision_id, solution.plan_revision.strategic_plan_revision_id}
+    if any(goal.plan_revision_id not in allowed_revisions for goal in goals):
+        raise ValidationError(_("Choose goals from this plan or its authorizing strategic revision."))
+    levels = {"PUBLIC": 0, "INTERNAL": 1, "RESTRICTED": 2}
+    if any(levels[need.visibility] > levels[solution.visibility] for need in needs):
+        raise ValidationError(_("The solution must preserve the visibility of its needs."))
+
+
+@transaction.atomic
+def save_solution(actor, instance, values):
+    from governance.services.scoped_records import apply_scoped_values
+
+    creating = instance._state.adding
+    if not creating:
+        instance = m.PlanningSolution.objects.select_for_update().get(pk=instance.pk)
+        require(actor, instance)
+    editable = {f.name for f in instance._meta.get_fields() if f.editable and not f.auto_created}
+    if set(values) - editable:
+        raise ValidationError(_("Unsupported fields."))
+    relations = apply_scoped_values(actor, instance, values, related)
+    # Serialize membership decisions across all solutions in a revision.
+    instance.plan_revision = m.ICTPlanRevision.objects.select_for_update().get(pk=instance.plan_revision_id)
+    require(actor, instance, action="create" if creating else "update")
+    needs = relations.get("needs", instance.needs.all() if not instance._state.adding else [])
+    goals = relations.get("goals", instance.goals.all() if not instance._state.adding else [])
+    validate_links(instance, needs, goals)
+    instance.state = "DRAFT"
+    instance.save()
+    for name, rows in relations.items():
+        getattr(instance, name).set(rows)
+    record_transition(instance, actor, "SOLUTION_SAVED")
+    return instance
+
+
+@transaction.atomic
+def save_option(actor, instance, values):
+    from governance.services.scoped_records import apply_scoped_values
+
+    creating = instance._state.adding
+    if not creating:
+        instance = m.PlanningSolutionOption.objects.select_for_update().get(pk=instance.pk)
+    if set(values) - {f.name for f in instance._meta.fields if f.editable and not f.auto_created}:
+        raise ValidationError(_("Unsupported fields."))
+    apply_scoped_values(actor, instance, values, related)
+    if not instance.solution_id:
+        raise ValidationError(_("Create the alternative in a planning solution."))
+    solution = m.PlanningSolution.objects.select_for_update().get(pk=instance.solution_id)
+    require(actor, solution, action="create" if creating else "update")
+    instance.save()
+    record_transition(instance, actor, "SOLUTION_OPTION_SAVED")
+    return instance
+
+
+def choice_issues(solution, option):
+    issues = []
+    if not solution.needs.exists():
+        issues.append(_("Link accepted needs to the solution."))
+    if not solution.analysis_reason.strip():
+        issues.append(_("Explain the analysis depth."))
+    complete = (
+        solution.high_risk or solution.significant_change or option.approach in {"BUILD", "BUY", "PARTNER"}
+    )
+    if complete and solution.analysis_level != "COMPLETE":
+        issues.append(
+            _("New solutions, procurement, partnerships and significant changes require complete analysis.")
+        )
+    if (
+        solution.analysis_level == "COMPLETE"
+        and solution.options.count() < 2
+        and not solution.single_option_reason.strip()
+    ):
+        issues.append(_("Compare viable alternatives or explain why only one is viable."))
+    try:
+        validate_links(solution, solution.needs.all(), solution.goals.all())
+    except ValidationError as exc:
+        issues.extend(exc.messages)
+    return issues
+
+
+@transaction.atomic
+def select_option(actor, solution, option, reason):
+    from governance.services.planning_assurance import assessment_issues
+
+    solution = m.PlanningSolution.objects.select_for_update().get(pk=solution.pk)
+    require(actor, solution, consolidate=True)
+    option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
+    if option.solution_id != solution.pk or not reason.strip():
+        raise ValidationError(_("Choose an alternative of this solution and explain the decision."))
+    issues = choice_issues(solution, option)
+    assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution, option=option).first()
+    if not assessment:
+        issues.append(_("Consolidate the assessment of the proposed alternative before selecting it."))
+    else:
+        issues.extend(assessment_issues(assessment, current=True))
+    if issues:
+        raise ValidationError(issues)
+    solution.selected_option, solution.decision_reason = option, reason.strip()
+    solution.decided_by, solution.decided_at = actor, timezone.now()
+    solution.state = "SELECTED"
+    solution.save()
+    record_transition(
+        solution, actor, "SOLUTION_SELECTED", metadata={"option": str(option.pk), "reason": reason}
+    )
+    return solution
+
+
+def action_issues(action):
+    issues = []
+    if not action.solution_id:
+        return [_("Link action %(code)s to a chosen solution.") % {"code": action.code}]
+    solution = action.solution
+    if solution.plan_revision_id != action.plan_revision_id:
+        issues.append(_("The action and solution must belong to the same revision."))
+    if solution.state != "SELECTED" or not solution.selected_option_id:
+        issues.append(_("Select the solution before consolidating its actions."))
+    if action.needs.exclude(pk__in=solution.needs.values("pk")).exists():
+        issues.append(_("An action can only address needs of its solution."))
+    goals = set(action.contributing_goals.values_list("pk", flat=True))
+    if action.goal_id:
+        goals.add(action.goal_id)
+    if not goals or goals - set(solution.goals.values_list("pk", flat=True)):
+        issues.append(_("Link the action to measurable goals of its solution."))
+    if not action.execution_scope.strip():
+        issues.append(_("Describe the authorized execution scope."))
+    return issues
+
+
+@transaction.atomic
+def save_action(actor, instance, values):
+    """Save the draft decomposition through the same operation for forms and API."""
+    from governance.services.planning_assurance import editable
+    from governance.services.scoped_records import apply_scoped_values
+
+    creating = instance._state.adding
+    if not creating:
+        instance = m.PlanningAction.objects.select_for_update().get(pk=instance.pk)
+        planning.ensure_cycle_manager(actor, instance.plan_revision.plan.cycle)
+    many = apply_scoped_values(actor, instance, values, related)
+    instance.plan_revision = m.ICTPlanRevision.objects.select_for_update().get(pk=instance.plan_revision_id)
+    planning.ensure_cycle_manager(
+        actor, instance.plan_revision.plan.cycle, action="create" if creating else "update"
+    )
+    editable(instance.plan_revision)
+    if instance.solution_id:
+        needs = many.get("needs", instance.needs.all() if not creating else [])
+        goals = list(
+            many.get("contributing_goals", instance.contributing_goals.all() if not creating else [])
+        )
+        if instance.goal_id:
+            goals.append(instance.goal)
+        if {n.pk for n in needs} - set(instance.solution.needs.values_list("pk", flat=True)) or {
+            g.pk for g in goals
+        } - set(instance.solution.goals.values_list("pk", flat=True)):
+            raise ValidationError(_("Select needs and goals belonging to the action's solution."))
+    instance.save()
+    for name, rows in many.items():
+        getattr(instance, name).set(rows)
+    return instance
+
+
+def plan_issues(revision):
+    from governance.services.planning_assurance import assessment_issues
+
+    issues = []
+    for solution in m.PlanningSolution.objects.filter(plan_revision=revision):
+        if not solution.selected_option_id or solution.state != "SELECTED":
+            issues.append(_("Select solution %(code)s with a documented decision.") % {"code": solution.code})
+            continue
+        issues.extend(choice_issues(solution, solution.selected_option))
+        assessment = m.PlanningSolutionAssessment.objects.filter(solution=solution).first()
+        if not assessment or assessment.option_id != solution.selected_option_id:
+            issues.append(_("The chosen alternative needs its own consolidated assessment."))
+        else:
+            issues.extend(assessment_issues(assessment, current=True))
+        if assessment:
+            option = solution.selected_option
+            estimate = (
+                option.initial_cost
+                + option.migration_cost
+                + option.retirement_cost
+                + option.annual_running_cost * assessment.comparison_years
+            )
+            budget = (
+                m.PlanningBudgetItem.objects.filter(action__solution=solution).aggregate(
+                    total=Sum("planned_amount")
+                )["total"]
+                or 0
+            )
+            if estimate != budget and not solution.reconciliation.strip():
+                issues.append(_("Explain how the alternative estimate reconciles with the action budgets."))
+        if not solution.goals.exists() or solution.goals.filter(indicator_commitments__isnull=True).exists():
+            issues.append(_("Define measurable goals for each solution."))
+        if solution.needs.exclude(planning_actions__solution=solution).exists():
+            issues.append(_("Every need included in a solution requires action coverage."))
+    for action in revision.planningactions.all():
+        issues.extend(action_issues(action))
+    for detail in revision.planningpersonnelactions.all():
+        if not detail.action_id or detail.action.plan_revision_id != revision.pk:
+            issues.append(_("Link the personnel detail to an action of this plan."))
+        elif detail.needs.exclude(pk__in=detail.action.needs.values("pk")).exists():
+            issues.append(_("Personnel details must address needs covered by their action."))
+    return list(dict.fromkeys(issues))
+
+
+def payload(revision, *, public=False, restricted=True):
+    from governance.services.planning_value import solution_snapshot
+
+    rows = planning._visible(
+        m.PlanningSolution.objects.filter(plan_revision=revision), public=public, restricted=restricted
+    )
+    result = []
+    for solution in rows.order_by("code"):
+        needs = planning._visible(solution.needs.all(), public=public, restricted=restricted)
+        visible_demands = planning._visible(
+            m.PlanningDemand.objects.all(), public=public, restricted=restricted
+        )
+        needs = needs.filter(inventory_item__in=visible_demands)
+        if needs.count() != solution.needs.count():
+            continue
+        result.append(
+            {
+                "id": str(solution.pk),
+                "code": solution.code,
+                "title": solution.title,
+                "description": solution.description,
+                "unit": solution.unit.code,
+                "owner": planning._user_name(solution.owner),
+                "state": solution.state,
+                "needs": list(needs.order_by("code").values_list("code", flat=True)),
+                "goals": list(
+                    planning._visible(solution.goals.all(), public=public, restricted=restricted)
+                    .order_by("code")
+                    .values_list("code", flat=True)
+                ),
+                "analysis_level": solution.analysis_level,
+                "analysis_reason": solution.analysis_reason,
+                "choice": solution_snapshot(solution),
+            }
+        )
+    return result
+
+
+def execution_scope_snapshot(action, target):
+    if action.plan_revision.plan.kind == "STRATEGIC":
+        raise ValidationError(
+            _("Detail the strategic macro action in a tactical plan before linking execution.")
+        )
+    if not action.execution_scope.strip() or not action.solution_id:
+        raise ValidationError(
+            _("Define the chosen solution and authorized execution scope before linking work.")
+        )
+    return {
+        "scope": action.execution_scope,
+        "solution": str(action.solution_id),
+        "target": str(target.pk),
+        "title": target.title,
+        "description": target.description,
+        "unit": str(target.unit_id or ""),
+    }
+
+
+def check_execution_scope(link, target):
+    if link.scope_snapshot != execution_scope_snapshot(link.action, target):
+        raise ValidationError(
+            _("The work scope changed. Review and confirm its link to the plan action before starting.")
+        )

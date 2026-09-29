@@ -314,6 +314,7 @@ def test_workspace_builds_the_tactical_hierarchy_only_in_tactical_plans(client, 
         create("action", tactical),
         {
             **base,
+            "execution_mode": "DELIVERY",
             "code": "ACAO-UI",
             "title": "Implantar redundância",
             "operational_objective": operational.pk,

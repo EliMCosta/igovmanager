@@ -1251,7 +1251,7 @@ class AuditEvent(ImmutableIdentityModel):
         after: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
-        from core.audit import redact
+        from core.audit import notify_audit_observers, redact
 
         with transaction.atomic():
             if connection.vendor == "postgresql":
@@ -1276,7 +1276,7 @@ class AuditEvent(ImmutableIdentityModel):
                 "previous_hash": previous.entry_hash if previous else "",
             }
             encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
-            return cls.objects.create(
+            event = cls.objects.create(
                 occurred_at=occurred_at,
                 actor=actor,
                 actor_identifier=payload["actor"],
@@ -1291,6 +1291,8 @@ class AuditEvent(ImmutableIdentityModel):
                 previous_hash=payload["previous_hash"],
                 entry_hash=hashlib.sha256(encoded).hexdigest(),
             )
+            notify_audit_observers(event)
+            return event
 
 
 class NotificationSeverity(models.TextChoices):

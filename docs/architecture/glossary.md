@@ -18,6 +18,11 @@
 | Revision / snapshot | A revision describes versioned source content; a snapshot freezes selected content for a decision, report, or publication. |
 | KPI | An indicator's standing level (`target_value`, optional `warning_value`): keeps an operation at its level ("run"). Results are MET, WARNING, or MISSED (`governance/performance.py`). |
 | KRI | A key risk indicator: an indicator of nature `RISK`, committed like a KPI on tactical objectives. |
+| Process execution | `ProcessExecution`: one observed run of a platform workflow (e.g. a guiding document or plan revision) from draft to approval or discard. Observed from audited operations; it never drives the workflow. |
+| Activity occurrence | One stay of an execution in a BPMN activity. A return to the same activity is a new attempt. Stay time is elapsed calendar time, not effort. |
+| Process event | `ProcessEvent`: an immutable, audit-backed fact of an execution (started, submitted, returned, approved…). Corrections add a new event. |
+| Partial history | Coverage of an execution whose start predates collection. It has no known start or cycle time and is excluded from those measures. |
+| Operational measure | A figure calculated automatically from process events over the viewer's authorized scope. It is not an approved institutional result until prepared as a measurement and approved. |
 | Key result (KR) | A dated target with a reference (baseline) value over the same indicator catalog: changes a level ("change"). Key results exist only on IT strategic objectives, as plan indicator commitments (commitments on tactical and operational objectives are KPIs/KRIs of that level and are always committed); projects support them through the plan actions they are linked to. Plan commitments and institutional indicator targets compute progress from the baseline, a 0–1 score, and pace through `governance/performance.py`, reading approved indicator measurements. |
 | Ambition | A KR is COMMITTED (success at 100%) or ASPIRATIONAL (success at 70%, score 0.7). Pace compares progress with the elapsed share of the period. |
 | Guardrail | A KPI of the services, products, applications, configuration items, or processes linked to an IT objective, shown beside its KRs so that a KR does not advance by degrading operations. |

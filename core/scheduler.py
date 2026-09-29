@@ -38,6 +38,13 @@ def schedule_periodic_jobs() -> int:
     created += int(was_created)
     _, was_created = BackgroundJob.enqueue("work.flows", unique_key=f"work-flows:{today}", priority=41)
     created += int(was_created)
+    # Hourly: recovers operations whose process event was not recorded live and refreshes reconciliation.
+    _, was_created = BackgroundJob.enqueue(
+        "process_monitoring.maintain",
+        unique_key=f"process-monitoring:{int(timezone.now().timestamp() // 3600)}",
+        priority=47,
+    )
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",

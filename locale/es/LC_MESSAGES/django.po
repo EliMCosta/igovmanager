@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-29 01:59-0300\n"
+"POT-Creation-Date: 2026-09-29 16:35-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -3849,6 +3849,9 @@ msgstr "Catálogo de permisos"
 msgid "Access roles"
 msgstr "Funciones de acceso"
 
+msgid "Configurable flows"
+msgstr "Flujos configurables"
+
 msgid "Integrations"
 msgstr "Integraciones"
 
@@ -4534,6 +4537,9 @@ msgstr "Gestión de las dependencias orgánicas"
 msgid "Manage auxiliary lists"
 msgstr "Gestionar listas auxiliares"
 
+msgid "Manage configurable flows"
+msgstr "Gestionar flujos configurables"
+
 msgid "See Integrations"
 msgstr "Ver integraciones"
 
@@ -4743,6 +4749,9 @@ msgstr "Mantener la estructura de la unidad."
 
 msgid "Maintain values used in selection fields."
 msgstr "Mantener valores utilizados en campos de selección."
+
+msgid "Maintain flow templates, their steps and the institutional calendar."
+msgstr "Mantener plantillas de flujo, sus pasos y el calendario institucional."
 
 msgid "Consult connections, synchronizations and conflicts."
 msgstr "Consultar conexiones, sincronizaciones y conflictos."
@@ -5360,6 +5369,18 @@ msgstr "Documentos y permisos"
 msgid "Auxiliary lists"
 msgstr "Listas auxiliares"
 
+msgid "Flows"
+msgstr "Flujos"
+
+msgid "Flow"
+msgstr "Flujo"
+
+msgid "Start flow"
+msgstr "Iniciar flujo"
+
+msgid "Routines"
+msgstr "Rutinas"
+
 msgid "New Task"
 msgstr "Nueva tarea"
 
@@ -5641,6 +5662,9 @@ msgstr "Eliminar la relación"
 msgid "Platform workflows"
 msgstr "Flujos de trabajo de la plataforma"
 
+msgid "Execution monitoring"
+msgstr "Monitoreo de ejecución"
+
 msgid "Service"
 msgstr "Servicio"
 
@@ -5788,6 +5812,18 @@ msgstr "Nueva integración"
 
 msgid "Edit Integration"
 msgstr "Editar integración"
+
+msgid "New flow template"
+msgstr "Nueva plantilla de flujo"
+
+msgid "Flow template"
+msgstr "Plantilla de flujo"
+
+msgid "Edit flow template"
+msgstr "Editar plantilla de flujo"
+
+msgid "Institutional calendar"
+msgstr "Calendario institucional"
 
 msgid "New selection value"
 msgstr "Nuevo valor de selección"
@@ -6447,6 +6483,18 @@ msgstr "Revertir recepción provisional"
 msgid "Record definitive acceptance"
 msgstr "Registrar recepción definitiva"
 
+msgid "Alignment level"
+msgstr "Nivel de alineación"
+
+msgid "Tactical"
+msgstr "Táctico"
+
+msgid "Principal goal"
+msgstr "Meta principal"
+
+msgid "Select an objective at the chosen level."
+msgstr "Seleccione un objetivo del nivel elegido."
+
 msgid "Select a responsible reviewer."
 msgstr "Seleccione un revisor responsable."
 
@@ -7000,6 +7048,11 @@ msgstr "Para cada dimensión: aplicabilidad, conclusión y evidencia."
 msgid "Consolidated"
 msgstr "Consolidación"
 
+msgid "The assessment and alternative must belong to this solution revision."
+msgstr ""
+"La evaluación y la alternativa deben pertenecer a la revisión de esta "
+"solución."
+
 msgid "Select an alternative belonging to this need."
 msgstr "Seleccione una alternativa de esta necesidad."
 
@@ -7486,9 +7539,201 @@ msgstr "Documento de orientación"
 msgid "Versions"
 msgstr "Versiones"
 
+msgid "Process key"
+msgstr "Clave del proceso"
+
+msgid "Catalog version"
+msgstr "Versión del catálogo"
+
+msgid "Instrumentation version"
+msgstr "Versión de la instrumentación"
+
+msgid "Activities"
+msgstr "Actividades"
+
+msgid "Digest"
+msgstr "Resumen criptográfico"
+
+msgid "Process definition version"
+msgstr "Versión de la definición del proceso"
+
+msgid "Process definition versions"
+msgstr "Versiones de la definición del proceso"
+
+msgid "Complete history"
+msgstr "Historial completo"
+
+msgid "Partial history"
+msgstr "Historial parcial"
+
+msgid "Definition"
+msgstr "Definición"
+
+msgid "Record type"
+msgstr "Tipo de registro"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Outcome"
+msgstr "Resultado"
+
+msgid "Path"
+msgstr "Camino"
+
+msgid "Started at"
+msgstr "Iniciada el"
+
+msgid "Ended at"
+msgstr "Finalizada el"
+
+msgid "First event"
+msgstr "Primer evento"
+
+msgid "Last event"
+msgstr "Último evento"
+
+msgid "Returns"
+msgstr "Devoluciones"
+
+msgid "Withdrawals"
+msgstr "Retiradas"
+
+msgid "Divergence"
+msgstr "Divergencia"
+
+msgid "Projection pending"
+msgstr "Proyección pendiente"
+
+msgid "Process execution"
+msgstr "Ejecución de proceso"
+
+msgid "Process executions"
+msgstr "Ejecuciones de proceso"
+
+msgid "Activity"
+msgstr "Actividad"
+
+msgid "Attempt"
+msgstr "Intento"
+
+msgid "Entered at"
+msgstr "Entrada el"
+
+msgid "Exited at"
+msgstr "Salida el"
+
+msgid "Responsible"
+msgstr "Responsable"
+
+msgid "Activity occurrence"
+msgstr "Ocurrencia de actividad"
+
+msgid "Activity occurrences"
+msgstr "Ocurrencias de actividad"
+
+msgid "Recorded with the operation"
+msgstr "Registrado con la operación"
+
+msgid "Recovered from the audit log"
+msgstr "Recuperado del registro de auditoría"
+
+msgid "Reconstructed from history"
+msgstr "Reconstruido a partir del historial"
+
+msgid "Event"
+msgstr "Evento"
+
+msgid "Recorded at"
+msgstr "Registrado el"
+
+msgid "Collection"
+msgstr "Recolección"
+
+msgid "Audit evidence"
+msgstr "Evidencia de auditoría"
+
+msgid "Corrects"
+msgstr "Corrige"
+
+msgid "Attributes"
+msgstr "Atributos"
+
+msgid "Process event"
+msgstr "Evento de proceso"
+
+msgid "Process events"
+msgstr "Eventos de proceso"
+
+msgid "Process events are immutable; record a correction instead."
+msgstr "Los eventos de proceso son inmutables; registre una corrección."
+
+msgid "Process events cannot be deleted."
+msgstr "Los eventos de proceso no se pueden eliminar."
+
+msgid "Measure"
+msgstr "Medida"
+
+msgid "Formula"
+msgstr "Fórmula"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "Population"
+msgstr "Población"
+
+msgid "Denominator"
+msgstr "Denominador"
+
+msgid "Excluded"
+msgstr "Excluidas"
+
+msgid "Computed at"
+msgstr "Calculado el"
+
+msgid "Measurement computation"
+msgstr "Cálculo de la medición"
+
+msgid "Measurement computations"
+msgstr "Cálculos de medición"
+
+msgid "Measurement computations are immutable."
+msgstr "Los cálculos de medición son inmutables."
+
+msgid "Executions started"
+msgstr "Ejecuciones iniciadas"
+
+msgid "Executions completed"
+msgstr "Ejecuciones completadas"
+
+msgid "Executions cancelled"
+msgstr "Ejecuciones canceladas"
+
+msgid "Median cycle time (days)"
+msgstr "Tiempo de ciclo mediano (días)"
+
+msgid "90th percentile cycle time (days)"
+msgstr "Tiempo de ciclo en el percentil 90 (días)"
+
+msgid "Completed executions with returns (%)"
+msgstr "Ejecuciones completadas con devoluciones (%)"
+
+msgid "Operational indicator source"
+msgstr "Fuente operativa del indicador"
+
+msgid "Operational indicator sources"
+msgstr "Fuentes operativas de indicadores"
+
 msgid "Enter an expense nature code such as 3.3.90.40 or 4.4.90.52."
 msgstr ""
 "Introduzca un código de naturaleza del gasto, como 3.3.90.40 o 4.4.90.52."
+
+msgid "Procurement"
+msgstr "Adquisiciones"
+
+msgid "Contract renewal"
+msgstr "Renovación contractual"
 
 msgid "Instrument"
 msgstr "Instrumento"
@@ -8121,7 +8366,8 @@ msgid "Choose the section of the template to which this content belongs."
 msgstr "Elija la sección de la plantilla a la que pertenece este contenido."
 
 msgid "Describe the preventive measures envisaged to address this risk."
-msgstr "Describa las medidas preventivas previstas para hacer frente a este riesgo."
+msgstr ""
+"Describa las medidas preventivas previstas para hacer frente a este riesgo."
 
 msgid "Event or signal showing that the risk is occurring."
 msgstr "Evento o señal que indica que el riesgo se está materializando."
@@ -11023,6 +11269,39 @@ msgstr "Registro guardado."
 msgid "Lifecycle updated."
 msgstr "Ciclo de vida actualizado."
 
+msgid "From"
+msgstr "Desde"
+
+msgid "To"
+msgstr "Hasta"
+
+msgid "The start of the period must precede its end."
+msgstr "El inicio del período debe ser anterior a su fin."
+
+msgid "When it actually happened"
+msgstr "Cuándo ocurrió realmente"
+
+msgid "Correction recorded; the original event is kept as evidence."
+msgstr "Corrección registrada; el evento original se conserva como evidencia."
+
+msgid "Inform the instant and the reason for the correction."
+msgstr "Indique el instante y el motivo de la corrección."
+
+msgid "The indicator is no longer prepared from observed executions."
+msgstr "El indicador ya no se prepara a partir de las ejecuciones observadas."
+
+msgid "Operational source saved. Approved measurements keep their own formula."
+msgstr ""
+"Fuente operativa guardada. Las mediciones aprobadas conservan su propia "
+"fórmula."
+
+msgid ""
+"Draft measurement prepared. Review the evidence and submit it for "
+"independent approval."
+msgstr ""
+"Borrador de medición preparado. Revise la evidencia y envíelo para "
+"aprobación independiente."
+
 msgid "Title, slug or content"
 msgstr "Título, babón o contenido"
 
@@ -11585,9 +11864,6 @@ msgstr "Seleccione un tutor activo."
 msgid "Process group"
 msgstr "Grupo de procesos"
 
-msgid "Activity"
-msgstr "Actividad"
-
 msgid "APQC PCF edition"
 msgstr "Edición del PCF de APQC"
 
@@ -11698,9 +11974,6 @@ msgstr "Nuevas adquisiciones"
 
 msgid "Will not renew"
 msgstr "No se renovará"
-
-msgid "Procurement"
-msgstr "Adquisiciones"
 
 msgid "On track"
 msgstr "En plazo"
@@ -12765,6 +13038,21 @@ msgstr ""
 "Las metas estratégicas pertenecen a objetivos estratégicos de TI de la misma "
 "revisión."
 
+msgid "Chosen solution"
+msgstr "Solución elegida"
+
+msgid "Additional goals"
+msgstr "Metas adicionales"
+
+msgid "Authorized execution scope"
+msgstr "Alcance autorizado de ejecución"
+
+msgid "Delivery"
+msgstr "Entrega"
+
+msgid "Service operation"
+msgstr "Operación de servicio"
+
 msgid "Strategic action authorizing this detail"
 msgstr "Acción estratégica que autoriza este detalle"
 
@@ -12783,6 +13071,9 @@ msgstr "Acción preventiva"
 msgid "Planning actions"
 msgstr "Medidas de planificación"
 
+msgid "The solution must belong to the action's revision."
+msgstr "La solución debe pertenecer a la revisión de la acción."
+
 msgid "Select a macro action from the authorizing strategic revision."
 msgstr "Seleccione una acción macro de la revisión estratégica que autoriza."
 
@@ -12794,22 +13085,6 @@ msgstr "El anexo formará parte de la misma revisión."
 
 msgid "The action shall preserve the visibility of the Annex."
 msgstr "La acción preservará la visibilidad del Anexo."
-
-msgid "The goal must belong to the same revision."
-msgstr "El objetivo debe pertenecer a la misma revisión."
-
-msgid "Macro actions of the IT strategic plan have no operational objective."
-msgstr ""
-"Las macroacciones del plan estratégico de TI no tienen objetivo operativo."
-
-msgid "Select a strategic goal of this revision."
-msgstr "Seleccione una meta estratégica de esta revisión."
-
-msgid "Select the operational objective of the action."
-msgstr "Seleccione el objetivo operativo de la acción."
-
-msgid "The goal must belong to the operational objective of the action."
-msgstr "La meta debe pertenecer al objetivo operativo de la acción."
 
 msgid "The end cannot precede the beginning."
 msgstr "El fin no puede preceder al principio."
@@ -13513,9 +13788,6 @@ msgstr "Cuanto más pequeño, mejor"
 msgid "Exact value"
 msgstr "Valor real"
 
-msgid "Tactical"
-msgstr "Táctico"
-
 msgid "Input"
 msgstr "Entrada"
 
@@ -14193,8 +14465,8 @@ msgstr "Conclusión: %(dimension)s"
 msgid "Evidence or justified non-applicability: %(dimension)s"
 msgstr "Evidencia o justificación de no aplicabilidad: %(dimension)s"
 
-msgid "Demand"
-msgstr "Demanda"
+msgid "Solution"
+msgstr "Solución"
 
 msgid "Solution option"
 msgstr "Opción de solución"
@@ -14287,6 +14559,9 @@ msgstr "Iniciativa existente"
 msgid "Plan investment"
 msgstr "Planificar inversión"
 
+msgid "Demand"
+msgstr "Demanda"
+
 msgid "Why action is needed"
 msgstr "Por qué actuar"
 
@@ -14349,6 +14624,12 @@ msgstr "Riesgos y dependencias"
 
 msgid "Estimate assumptions and evidence"
 msgstr "Supuestos y evidencias de la estimación"
+
+msgid "Revise the plan before changing its solution alternatives."
+msgstr "Revise el plan antes de modificar sus alternativas de solución."
+
+msgid "The parent solution is immutable."
+msgstr "La solución de origen no se puede modificar."
 
 msgid "Identify the partner, instrument and commitments."
 msgstr "Identifique al socio, el instrumento y los compromisos."
@@ -14535,9 +14816,6 @@ msgstr "Clasificación no registrada"
 msgid "Triage and route the demand"
 msgstr "Clasificar y derivar la demanda"
 
-msgid "Select a solution"
-msgstr "Seleccionar solución"
-
 msgid "Propose to a planning campaign"
 msgstr "Proponer a una campaña de planificación"
 
@@ -14580,21 +14858,11 @@ msgstr "Crear el contrato a partir de este lote"
 msgid "Conclude the lot without an award"
 msgstr "Concluir el lote sin adjudicación"
 
-msgid "Outcome"
-msgstr "Resultado"
-
 msgid "Verified outcome"
 msgstr "Resultado verificado"
 
 msgid "Review realized benefit"
 msgstr "Evaluar beneficio realizado"
-
-msgid ""
-"Applies to plans awaiting approval using this template. Approved history is "
-"preserved."
-msgstr ""
-"Se aplica a los planes pendientes de aprobación que usan esta plantilla. Se "
-"conserva el historial aprobado."
 
 msgid "Planning evidence requirements"
 msgstr "Requisitos de evidencia de la planificación"
@@ -15872,6 +16140,23 @@ msgstr "En espera de compatibilidad"
 
 msgid "Outside the automatic history window"
 msgstr "Fuera de la ventana de historial automático"
+
+msgid "Macro actions of the IT strategic plan have no operational objective."
+msgstr ""
+"Las macroacciones del plan estratégico de TI no tienen objetivo operativo."
+
+msgid "Select an objective from the authorizing plan revision."
+msgstr "Seleccione un objetivo de la revisión autorizante del plan."
+
+msgid "The goal must belong to the selected objective and revision."
+msgstr "La meta debe pertenecer al objetivo y a la revisión seleccionados."
+
+msgid "The macro action must support the same strategic objective."
+msgstr "La macroacción debe apoyar el mismo objetivo estratégico."
+
+#, python-format
+msgid "Objective %(code)s has no execution action."
+msgstr "El objetivo %(code)s no tiene acción de ejecución."
 
 msgid "Enterprise relationships"
 msgstr "Relaciones empresariales"
@@ -17505,6 +17790,13 @@ msgstr ""
 "La acción %(code)s está fuera de su ventana de ejecución planificada "
 "(%(start)s–%(end)s)."
 
+msgid ""
+"Detail the strategic macro action in a tactical plan before linking "
+"execution."
+msgstr ""
+"Detalle la macroacción estratégica en un plan táctico antes de vincular la "
+"ejecución."
+
 #, python-format
 msgid ""
 "Action %(code)s has no approved, current plan revision in effect; regularize "
@@ -18069,23 +18361,12 @@ msgid "Record the reference value of indicator %(code)s to measure progress."
 msgstr ""
 "Informe el valor de referencia del indicador %(code)s para medir el progreso."
 
-msgid "List at least one tactical objective."
-msgstr "Registre al menos un objetivo táctico."
-
 #, python-format
 msgid ""
 "Tactical objective %(code)s refers to an invalid IT strategic objective."
 msgstr ""
 "El objetivo táctico %(code)s se refiere a un objetivo estratégico de TI "
 "inválido."
-
-#, python-format
-msgid "Tactical objective %(code)s needs at least one operational objective."
-msgstr "El objetivo táctico %(code)s necesita al menos un objetivo operativo."
-
-#, python-format
-msgid "Operational objective %(code)s needs at least one action."
-msgstr "El objetivo operativo %(code)s necesita al menos una acción."
 
 #, python-format
 msgid ""
@@ -18095,6 +18376,9 @@ msgstr ""
 "El programa del objetivo operativo %(code)s debe ser uno de los programas de "
 "su objetivo táctico."
 
+msgid "List at least one aligned action."
+msgstr "Registre al menos una acción alineada."
+
 #, python-format
 msgid "Link an indicator, target value and deadline to goal %(code)s."
 msgstr "Vincule un indicador, valor objetivo y plazo a la meta %(code)s."
@@ -18102,12 +18386,6 @@ msgstr "Vincule un indicador, valor objetivo y plazo a la meta %(code)s."
 #, python-format
 msgid "Goal %(code)s must use indicators of its own objective."
 msgstr "La meta %(code)s debe usar indicadores de su propio objetivo."
-
-#, python-format
-msgid "Document the solution choice for the needs of action %(code)s."
-msgstr ""
-"Documente la elección de la solución para las necesidades de la acción "
-"%(code)s."
 
 #, python-format
 msgid "Select the executing unit for action %(code)s."
@@ -18176,7 +18454,8 @@ msgstr ""
 
 #, python-brace-format
 msgid "Inform the expense nature of the budget items: {value0}."
-msgstr "Informe la naturaleza del gasto de las partidas presupuestarias: {value0}."
+msgstr ""
+"Informe la naturaleza del gasto de las partidas presupuestarias: {value0}."
 
 msgid "critical success factors"
 msgstr "factores críticos del éxito"
@@ -18343,7 +18622,8 @@ msgid "The period is not open for consolidation."
 msgstr "El período no está abierto para la consolidación."
 
 msgid "Record the lessons learned before closing the final period of the plan."
-msgstr "Registre las lecciones aprendidas antes de cerrar el período final del plan."
+msgstr ""
+"Registre las lecciones aprendidas antes de cerrar el período final del plan."
 
 #, python-brace-format
 msgid ""
@@ -18540,9 +18820,11 @@ msgstr ""
 "Los planes tácticos adicionales requieren un ciclo con planes separados y "
 "una autoridad accesible."
 
-msgid "Link this need to a plan action before assessing its solution."
-msgstr ""
-"Vincule esta necesidad a una acción del plan antes de analizar su solución."
+msgid "Assess a planning solution with accepted needs."
+msgstr "Evalúe una solución de planificación con necesidades aceptadas."
+
+msgid "Link accepted needs before assessing the solution."
+msgstr "Vincule necesidades aceptadas antes de evaluar la solución."
 
 msgid "Describe the requirements and the alternatives examined."
 msgstr "Describa los requisitos y las alternativas examinadas."
@@ -18580,9 +18862,9 @@ msgid "Verify or refresh the linked architecture evidence."
 msgstr "Verifique o actualice la evidencia arquitectónica vinculada."
 
 msgid ""
-"Define the implementation and retirement transitions for the target scenario."
+"Describe the implementation and retirement strategy before creating actions."
 msgstr ""
-"Defina las transiciones de implantación y retirada del escenario objetivo."
+"Describa la estrategia de implantación y retirada antes de crear acciones."
 
 msgid "Consolidate the current technical assessment before proceeding."
 msgstr "Consolide el dictamen técnico actual antes de continuar."
@@ -18626,10 +18908,6 @@ msgid "Define operational handover requirements for action %(action)s."
 msgstr ""
 "Defina los requisitos de transferencia a operación de la acción %(action)s."
 
-#, python-format
-msgid "Complete the integrated solution assessment for need %(need)s."
-msgstr "Complete el dictamen integrado de solución de la necesidad %(need)s."
-
 msgid "An approved strategic plan must authorize the tactical commitments."
 msgstr "Un plan estratégico aprobado debe autorizar los compromisos tácticos."
 
@@ -18663,6 +18941,9 @@ msgstr "No se pudo acreditar la evaluación de esta autorización por el Comité
 
 msgid "Final approval of this authorization could not be proven."
 msgstr "No se pudo acreditar la aprobación final de esta autorización."
+
+msgid "The chosen alternative needs its own consolidated assessment."
+msgstr "La alternativa elegida necesita su propia evaluación consolidada."
 
 msgid "The catalog already meets the need; duplicate procurement is blocked."
 msgstr ""
@@ -18722,6 +19003,104 @@ msgid ""
 msgstr ""
 "Conserve la derivación existente; registre otra necesidad para un destino "
 "diferente."
+
+msgid "Choose accepted needs from this plan's inventory."
+msgstr "Elija necesidades aceptadas del inventario de este plan."
+
+msgid "A need already belongs to another solution in this revision."
+msgstr "Una necesidad ya pertenece a otra solución en esta revisión."
+
+msgid "Choose goals from this plan or its authorizing strategic revision."
+msgstr "Elija metas de este plan o de la revisión estratégica que lo autoriza."
+
+msgid "The solution must preserve the visibility of its needs."
+msgstr "La solución debe preservar la visibilidad de sus necesidades."
+
+msgid "Create the alternative in a planning solution."
+msgstr "Cree la alternativa en una solución de planificación."
+
+msgid "Link accepted needs to the solution."
+msgstr "Vincule necesidades aceptadas a la solución."
+
+msgid "Explain the analysis depth."
+msgstr "Justifique la profundidad del análisis."
+
+msgid ""
+"New solutions, procurement, partnerships and significant changes require "
+"complete analysis."
+msgstr ""
+"Las nuevas soluciones, contrataciones, alianzas y cambios relevantes "
+"requieren un análisis completo."
+
+msgid "Compare viable alternatives or explain why only one is viable."
+msgstr "Compare alternativas viables o justifique por qué solo una es viable."
+
+msgid "Choose an alternative of this solution and explain the decision."
+msgstr "Elija una alternativa de esta solución y justifique la decisión."
+
+msgid ""
+"Consolidate the assessment of the proposed alternative before selecting it."
+msgstr "Consolide la evaluación de la alternativa propuesta antes de elegirla."
+
+#, python-format
+msgid "Link action %(code)s to a chosen solution."
+msgstr "Vincule la acción %(code)s a una solución elegida."
+
+msgid "The action and solution must belong to the same revision."
+msgstr "La acción y la solución deben pertenecer a la misma revisión."
+
+msgid "Select the solution before consolidating its actions."
+msgstr "Elija la solución antes de consolidar sus acciones."
+
+msgid "An action can only address needs of its solution."
+msgstr "Una acción solo puede atender necesidades de su solución."
+
+msgid "Link the action to measurable goals of its solution."
+msgstr "Vincule la acción a metas medibles de su solución."
+
+msgid "Describe the authorized execution scope."
+msgstr "Describa el alcance autorizado de ejecución."
+
+msgid "Select needs and goals belonging to the action's solution."
+msgstr "Seleccione necesidades y metas de la solución de la acción."
+
+#, python-format
+msgid "Select solution %(code)s with a documented decision."
+msgstr "Elija la solución %(code)s con una decisión documentada."
+
+msgid ""
+"Explain how the alternative estimate reconciles with the action budgets."
+msgstr ""
+"Explique cómo se concilia la estimación de la alternativa con los "
+"presupuestos de las acciones."
+
+msgid "Define measurable goals for each solution."
+msgstr "Defina metas medibles para cada solución."
+
+msgid "Every need included in a solution requires action coverage."
+msgstr ""
+"Toda necesidad incluida en una solución requiere cobertura por acciones."
+
+msgid "Link the personnel detail to an action of this plan."
+msgstr "Vincule el detalle de personal a una acción de este plan."
+
+msgid "Personnel details must address needs covered by their action."
+msgstr ""
+"Los detalles de personal deben atender necesidades cubiertas por su acción."
+
+msgid ""
+"Define the chosen solution and authorized execution scope before linking "
+"work."
+msgstr ""
+"Defina la solución elegida y el alcance autorizado de ejecución antes de "
+"vincular el trabajo."
+
+msgid ""
+"The work scope changed. Review and confirm its link to the plan action "
+"before starting."
+msgstr ""
+"El alcance del trabajo cambió. Revise y confirme su vínculo con la acción "
+"del plan antes de iniciar."
 
 msgid "Rank"
 msgstr "Posición"
@@ -18822,6 +19201,9 @@ msgstr ""
 msgid "Calculated by the system: %(source)s"
 msgstr "Calculado por el sistema: %(source)s"
 
+msgid "Solutions and goals"
+msgstr "Soluciones y metas"
+
 msgid "Demand inventory"
 msgstr "Inventario de demandas"
 
@@ -18862,6 +19244,9 @@ msgstr "Seleccione solo valores permitidos para %(field)s."
 msgid "A linked record is outside your access."
 msgstr "Un registro vinculado está fuera de su acceso."
 
+msgid "Procurement cancelled."
+msgstr "Adquisición cancelada."
+
 msgid "Change participating demands before supplier selection."
 msgstr ""
 "Modifique las demandas participantes antes de la selección del proveedor."
@@ -18869,11 +19254,11 @@ msgstr ""
 msgid "The lead demand cannot also be a participating demand."
 msgstr "La demanda principal no puede ser también una demanda participante."
 
-msgid "Select an option of this open demand."
-msgstr "Seleccione una opción de esta demanda abierta."
+msgid "Choose the alternative in its planning solution."
+msgstr "Elija la alternativa en su solución de planificación."
 
-msgid "Explain the comparison and the reason for selecting this solution."
-msgstr "Explique la comparación y el motivo de la elección de esta solución."
+msgid "The solution does not address this demand."
+msgstr "La solución no atiende esta demanda."
 
 msgid "Reopen this demand before proposing another commitment."
 msgstr "Reabra esta demanda antes de proponer otro compromiso."
@@ -18959,8 +19344,8 @@ msgstr "Necesidades"
 msgid "History and publication"
 msgstr "Historia y publicación"
 
-msgid "Goals and actions"
-msgstr "Metas y medidas"
+msgid "Actions and delivery"
+msgstr "Acciones y entregas"
 
 msgid "Resources and risks"
 msgstr "Recursos y riesgos"
@@ -19108,6 +19493,168 @@ msgstr "Indique el motivo del cambio de ciclo de vida."
 #, python-brace-format
 msgid "Resolve before retiring: {value0}."
 msgstr "Resuelva antes de retirar: {value0}."
+
+msgid "Draft started"
+msgstr "Borrador iniciado"
+
+msgid "Draft discarded"
+msgstr "Borrador descartado"
+
+msgid "Responsible reassigned"
+msgstr "Responsable reasignado"
+
+msgid "Submitted for review"
+msgstr "Enviado a revisión"
+
+msgid "Returned with reason"
+msgstr "Devuelto con motivo"
+
+msgid "Revoked after approval"
+msgstr "Revocado tras la aprobación"
+
+msgid "A revision returned by its reviewer to preparation."
+msgstr "Una revisión devuelta por su revisor a elaboración."
+
+msgid "Submitted for committee appraisal"
+msgstr "Enviado a apreciación del comité"
+
+msgid "Appraisal favourable"
+msgstr "Apreciación favorable"
+
+msgid "Returned by the appraisal"
+msgstr "Devuelto por la apreciación"
+
+msgid "Returned by the approval body"
+msgstr "Devuelto por la instancia aprobadora"
+
+msgid "Previous approval reused"
+msgstr "Aprobación anterior reutilizada"
+
+msgid "Withdrawn from deliberation"
+msgstr "Retirado de la deliberación"
+
+msgid "Returned for strategic realignment"
+msgstr "Devuelto para realineamiento estratégico"
+
+msgid ""
+"A submitted draft sent back to preparation by the appraisal, the approval "
+"body or a strategic realignment. Voluntary withdrawals are counted "
+"separately."
+msgstr ""
+"Un borrador enviado que volvió a elaboración por la apreciación, la "
+"instancia aprobadora o un realineamiento estratégico. Los retiros "
+"voluntarios se cuentan aparte."
+
+msgid ""
+"Transitions are audited; not yet mapped to executions. Planning-origin "
+"measurements move with their monitoring period."
+msgstr ""
+"Las transiciones se auditan; aún no se asignan a ejecuciones. Las mediciones "
+"originadas en la planificación siguen su período de monitoreo."
+
+msgid "Work plan decisions are audited; not yet mapped to executions."
+msgstr ""
+"Las decisiones del plan de trabajo se auditan; aún no se asignan a "
+"ejecuciones."
+
+msgid "Inventory decisions are audited; not yet mapped to executions."
+msgstr ""
+"Las decisiones del inventario se auditan; aún no se asignan a ejecuciones."
+
+msgid "Monitoring period decisions are audited; not yet mapped to executions."
+msgstr ""
+"Las decisiones del período de monitoreo se auditan; aún no se asignan a "
+"ejecuciones."
+
+msgid "State the reason for the correction."
+msgstr "Indique el motivo de la corrección."
+
+msgid "The corrected instant cannot be in the future."
+msgstr "El instante corregido no puede estar en el futuro."
+
+msgid "This event was already corrected; correct the latest version."
+msgstr "Este evento ya fue corregido; corrija la versión más reciente."
+
+#, python-format
+msgid "Source state %(state)s is not mapped."
+msgstr "El estado de origen %(state)s no está asignado."
+
+#, python-format
+msgid "Source record is %(source)s; observed %(observed)s."
+msgstr "El registro de origen está %(source)s; observado %(observed)s."
+
+msgid "deleted"
+msgstr "eliminado"
+
+msgid ""
+"Executions whose start (draft creation) was observed in the period. "
+"Executions with partial history have no known start and are excluded."
+msgstr ""
+"Ejecuciones cuyo inicio (creación del borrador) se observó en el período. "
+"Las ejecuciones con historial parcial no tienen inicio conocido y se "
+"excluyen."
+
+msgid "Executions whose completion event occurred in the period."
+msgstr "Ejecuciones cuyo evento de finalización ocurrió en el período."
+
+msgid "Executions discarded in the period."
+msgstr "Ejecuciones descartadas en el período."
+
+msgid ""
+"Median of (completion − start) in calendar days over executions completed in "
+"the period with complete history. Elapsed time, not effort."
+msgstr ""
+"Mediana de (finalización − inicio) en días naturales de las ejecuciones "
+"completadas en el período con historial completo. Tiempo transcurrido, no "
+"esfuerzo."
+
+msgid ""
+"90th percentile (linear interpolation) of (completion − start) in calendar "
+"days over executions completed in the period with complete history."
+msgstr ""
+"Percentil 90 (interpolación lineal) de (finalización − inicio) en días "
+"naturales de las ejecuciones completadas en el período con historial "
+"completo."
+
+msgid ""
+"Completed executions with complete history and at least one return ÷ "
+"completed executions with complete history, in the period, × 100."
+msgstr ""
+"Ejecuciones completadas con historial completo y al menos una devolución ÷ "
+"ejecuciones completadas con historial completo, en el período, × 100."
+
+msgid "This indicator is not linked to an instrumented process."
+msgstr "Este indicador no está vinculado a un proceso instrumentado."
+
+msgid "You cannot read the executions this measurement is based on."
+msgstr "No puede consultar las ejecuciones en las que se basa esta medición."
+
+msgid "Choose a closed period that ended before today."
+msgstr "Elija un período cerrado que haya terminado antes de hoy."
+
+msgid "A measurement already exists for this period."
+msgstr "Ya existe una medición para este período."
+
+msgid ""
+"No observed executions support this measure in the period; there is nothing "
+"to measure."
+msgstr ""
+"Ninguna ejecución observada respalda esta medida en el período; no hay nada "
+"que medir."
+
+#, python-format
+msgid ""
+"Prepared from observed executions. Formula: %(formula)s Denominator: "
+"%(denominator)s."
+msgstr ""
+"Preparada a partir de las ejecuciones observadas. Fórmula: %(formula)s "
+"Denominador: %(denominator)s."
+
+msgid ""
+"Collection started after the beginning of the period; coverage is partial."
+msgstr ""
+"La recolección comenzó después del inicio del período; la cobertura es "
+"parcial."
 
 msgid "Not enough measurements"
 msgstr "Mediciones insuficientes"
@@ -19934,6 +20481,48 @@ msgstr "Editar la cobertura del ciclo de planificación."
 msgid "The range of the cycle is immutable after initializing the plans."
 msgstr "El rango del ciclo es inmutable después de inicializar los planes."
 
+msgid "Proposed response and boundaries"
+msgstr "Respuesta propuesta y límites"
+
+msgid "Analysis depth"
+msgstr "Profundidad del análisis"
+
+msgid "Simplified"
+msgstr "Simplificada"
+
+msgid "Reason for the analysis depth"
+msgstr "Justificación de la profundidad del análisis"
+
+msgid "Significant architecture change"
+msgstr "Cambio relevante de arquitectura"
+
+msgid "High risk"
+msgstr "Riesgo elevado"
+
+msgid "Why other alternatives are not viable"
+msgstr "Por qué otras alternativas no son viables"
+
+msgid "Estimate and action budget reconciliation"
+msgstr "Conciliación de la estimación con el presupuesto de las acciones"
+
+msgid "Selected"
+msgstr "Seleccionado"
+
+msgid "Select an alternative belonging to this solution."
+msgstr "Elija una alternativa de esta solución."
+
+msgid "The solution revision is immutable."
+msgstr "La revisión de la solución no se puede modificar."
+
+msgid "The coordinating unit must belong to the planning scope."
+msgstr "La unidad coordinadora debe pertenecer al alcance de la planificación."
+
+msgid "Alternative"
+msgstr "Alternativa"
+
+msgid "Choose the solution"
+msgstr "Elegir solución"
+
 # | msgid "Institutional id"
 msgid "Institutional"
 msgstr "Institucional"
@@ -20423,9 +21012,6 @@ msgstr "Ejecuciones de liberación"
 
 msgid "Event id"
 msgstr "Evento id"
-
-msgid "Digest"
-msgstr "Resumen criptográfico"
 
 msgid "Release callback"
 msgstr "Retroceso de liberación"
@@ -22699,6 +23285,9 @@ msgstr "No hay alineación pública en esta sección."
 msgid "No public indicators in this section."
 msgstr "No hay indicadores públicos en esta sección."
 
+msgid "Goals and actions"
+msgstr "Metas y medidas"
+
 msgid "Annex:"
 msgstr "Anexo:"
 
@@ -23089,6 +23678,71 @@ msgstr "Elegible,Inactiva"
 msgid "No items found."
 msgstr "No hay objetos encontrados."
 
+msgid "Shared execution effort (hours)"
+msgstr "Esfuerzo de la ejecución compartida (horas)"
+
+msgid "Visible tasks counted once"
+msgstr "Tareas visibles contadas una sola vez"
+
+msgid ""
+"Work status is evidence. Official action progress and indicator results "
+"remain separate."
+msgstr ""
+"El estado del trabajo es una evidencia. El progreso oficial de la acción y "
+"los resultados de los indicadores se supervisan por separado."
+
+msgid "Unlink"
+msgstr "Desvincular"
+
+msgid "No linked activity visible."
+msgstr "No hay actividades vinculadas visibles."
+
+msgid "Link activity"
+msgstr "Vincular actividad"
+
+msgid ""
+"Occurrence counts cover the action period up to today and the tasks you can "
+"access."
+msgstr ""
+"Los recuentos abarcan el período de la acción hasta hoy y las tareas a las "
+"que tiene acceso."
+
+msgid "Expected"
+msgstr "Previstas"
+
+msgid "Generated"
+msgstr "Generadas"
+
+msgid "No linked routine visible."
+msgstr "No hay rutinas vinculadas visibles."
+
+msgid "Link routine"
+msgstr "Vincular rutina"
+
+msgid "Context references"
+msgstr "Referencias de contexto"
+
+msgid ""
+"Approvals, authorizations and follow-up responsibilities do not represent "
+"execution."
+msgstr ""
+"Las aprobaciones, autorizaciones y responsabilidades de seguimiento no "
+"representan ejecución."
+
+msgid "No context references visible."
+msgstr "No hay referencias de contexto visibles."
+
+msgid "Execution from the previous action"
+msgstr "Ejecución de la acción anterior"
+
+msgid "Confirm each link to reuse. Reusing a routine preserves its calendar."
+msgstr ""
+"Confirme cada vínculo que desea reutilizar. Reutilizar una rutina conserva "
+"su calendario."
+
+msgid "Reuse Link"
+msgstr "Enlace de reutilización"
+
 msgid ""
 "This page has its own scope. The organizational analysis filter does not "
 "apply."
@@ -23212,9 +23866,6 @@ msgid "Add all %(count)s result"
 msgid_plural "Add all %(count)s results"
 msgstr[0] "Agregar %(count)s resultado"
 msgstr[1] "Agregar todos los %(count)s resultados"
-
-msgid "Selected"
-msgstr "Seleccionado"
 
 #, python-format
 msgid "%(count)s approved test"
@@ -23543,6 +24194,16 @@ msgstr "Panorama por dominio"
 msgid "No data"
 msgstr "No hay datos"
 
+msgid ""
+"Collection started after this execution began; its start and earlier steps "
+"are unknown."
+msgstr ""
+"La recolección comenzó después del inicio de esta ejecución; su inicio y los "
+"pasos anteriores son desconocidos."
+
+msgid "Divergent"
+msgstr "Divergente"
+
 #, python-format
 msgid "Remove filter %(label)s"
 msgstr "Quitar filtro %(label)s"
@@ -23551,6 +24212,32 @@ msgid "found"
 msgid_plural "found"
 msgstr[0] "encontrados"
 msgstr[1] "encontrados"
+
+#, python-format
+msgid "%(label)s flow"
+msgstr "Flujo de %(label)s"
+
+msgid "Open flow"
+msgstr "Abrir flujo"
+
+msgid "Projected end"
+msgstr "Fin proyectado"
+
+#, python-format
+msgid "%(done)s of %(total)s steps closed"
+msgstr "%(done)s de %(total)s pasos cerrados"
+
+msgid "until"
+msgstr "hasta"
+
+msgid "Last flow"
+msgstr "Último flujo"
+
+msgid "Latest start to finish before the target date"
+msgstr "Fecha límite de inicio para terminar antes de la fecha objetivo"
+
+msgid "No flow started."
+msgstr "Ningún flujo iniciado."
 
 msgid "Review the indicated fields before continuing."
 msgstr "Revisar los campos indicados antes de continuar."
@@ -23662,8 +24349,8 @@ msgstr "Añadir acción"
 msgid "Add milestone"
 msgstr "Añadir Mark"
 
-msgid "Projects and execution"
-msgstr "Proyectos y ejecución"
+msgid "Action execution"
+msgstr "Ejecución de la acción"
 
 msgid "Consult corporate risk"
 msgstr "Consulte el riesgo corporativo"
@@ -23914,6 +24601,21 @@ msgstr "Arquitectura, soluciones y requisitos de aprobación"
 msgid "Edit text, duration and resource statements"
 msgstr "Editar textos, duración y declaraciones de recursos"
 
+msgid "New solution"
+msgstr "Nueva solución"
+
+msgid ""
+"Group accepted needs, compare alternatives and define measurable outcomes "
+"before breaking the chosen solution into actions."
+msgstr ""
+"Agrupe necesidades aceptadas, compare alternativas y defina resultados "
+"medibles antes de desglosar la solución elegida en acciones."
+
+msgid "No solutions recorded. Start with the accepted needs in the inventory."
+msgstr ""
+"No hay soluciones registradas. Empiece por las necesidades aceptadas en el "
+"inventario."
+
 msgid "Objectives and strategic alignment"
 msgstr "Objetivos y alineación estratégica"
 
@@ -24089,6 +24791,9 @@ msgstr "Presupuesto:"
 
 msgid "Detailed forecast for budget items."
 msgstr "Previsión detallada para los temas presupuestarios."
+
+msgid "Coverage warnings"
+msgstr "Avisos de cobertura"
 
 msgid "Plan Texts"
 msgstr "Textos del Plan"
@@ -24447,6 +25152,12 @@ msgstr "Revisión del proceso atrasada"
 msgid "Review process information"
 msgstr "Revisar información del proceso"
 
+msgid "Observed executions of the platform workflow"
+msgstr "Ejecuciones observadas del flujo de trabajo de la plataforma"
+
+msgid "operational figures, queues and evidence, calculated automatically"
+msgstr "cifras operativas, colas y evidencias, calculadas automáticamente"
+
 msgid ""
 "Measurement freshness follows the indicator frequency from the last approved "
 "period end; on-demand indicators have no automatic deadline."
@@ -24490,6 +25201,53 @@ msgstr "No hay indicadores activos disponibles para este proceso."
 
 msgid "View all process indicators"
 msgstr "Ver todos los indicadores del proceso"
+
+msgid "no data"
+msgstr "sin datos"
+
+msgid "Analysis period"
+msgstr "Período de análisis"
+
+msgid "Apply period"
+msgstr "Aplicar período"
+
+msgid "Update delayed"
+msgstr "Actualización atrasada"
+
+#, python-format
+msgid ""
+"Recovery and reconciliation last ran at %(when)s. Operations are still "
+"recorded as they happen; missed events and divergences may be pending."
+msgstr ""
+"La recuperación y la conciliación se ejecutaron por última vez el %(when)s. "
+"Las operaciones se siguen registrando cuando ocurren; puede haber eventos "
+"perdidos y divergencias pendientes."
+
+msgid ""
+"Recovery and reconciliation have not run yet. Operations are recorded as "
+"they happen; start the job worker to recover missed events and check "
+"divergences."
+msgstr ""
+"La recuperación y la conciliación aún no se han ejecutado. Las operaciones "
+"se registran cuando ocurren; inicie el procesador de tareas para recuperar "
+"eventos perdidos y verificar divergencias."
+
+#, python-format
+msgid "Events are recorded with each operation. Last reconciliation: %(when)s."
+msgstr ""
+"Los eventos se registran con cada operación. Última conciliación: %(when)s."
+
+msgid "Process monitoring sections"
+msgstr "Secciones del monitoreo del proceso"
+
+msgid "Indicators and queues"
+msgstr "Indicadores y colas"
+
+msgid "Executions"
+msgstr "Ejecuciónes"
+
+msgid "Documentation"
+msgstr "Documentación"
 
 msgid "Workflow documentation"
 msgstr "Documentación del flujo de trabajo"
@@ -25331,9 +26089,6 @@ msgstr "Algunas cantidades no se pueden comparar."
 msgid "Derived acquisitions and revisions"
 msgstr "Adquisiciones derivadas y revisiones"
 
-msgid "Record type"
-msgstr "Tipo de registro"
-
 msgid "Show"
 msgstr "Mostrar"
 
@@ -25723,9 +26478,6 @@ msgstr "Trazabilidad"
 
 msgid "All events of this record"
 msgstr "Todos los eventos de este registro"
-
-msgid "Event"
-msgstr "Evento"
 
 msgid "Action code"
 msgstr "Código de la acción"
@@ -26267,9 +27019,6 @@ msgstr "Instrumentos"
 msgid "No instrument."
 msgstr "No hay instrumento."
 
-msgid "Responsible"
-msgstr "Responsable"
-
 msgid "No enrollment"
 msgstr "Sin matrícula"
 
@@ -26489,6 +27238,165 @@ msgstr "Gastos"
 
 msgid "No exports match the filters."
 msgstr "No hay exportaciones que coincidan con los filtros."
+
+msgid ""
+"Holidays and other non-working days (or exceptional working days) used by "
+"every flow. Project calendars are kept per project."
+msgstr ""
+"Feriados y demás días no laborables (o días laborables excepcionales) usados "
+"por todos los flujos. Los calendarios de proyecto se mantienen por proyecto."
+
+msgid "Templates"
+msgstr "Plantillas"
+
+msgid "Add day"
+msgstr "Agregar día"
+
+msgid "Working day"
+msgstr "Día de trabajo"
+
+msgid "Non-working day"
+msgstr "Día no laborable"
+
+msgid "No calendar exceptions: flows count Monday to Friday."
+msgstr ""
+"Sin excepciones en el calendario: los flujos cuentan de lunes a viernes."
+
+msgid "Started on"
+msgstr "Iniciado el"
+
+msgid "Open record"
+msgstr "Abrir registro"
+
+msgid "Completed on"
+msgstr "Completado el"
+
+msgid "Planned end"
+msgstr "Fin previsto"
+
+msgid "Slack (working days)"
+msgstr "Holgura (días hábiles)"
+
+msgid "Projected / actual"
+msgstr "Proyectado / real"
+
+msgid "Delay (working days)"
+msgstr "Retraso (días hábiles)"
+
+msgid "Cancel flow"
+msgstr "Cancelar flujo"
+
+msgid "Cancel flow and its open tasks"
+msgstr "Cancelar el flujo y sus tareas abiertas"
+
+msgid ""
+"Configurable flows in progress, projected from the actual progress of their "
+"steps."
+msgstr ""
+"Flujos configurables en curso, proyectados a partir del avance real de sus "
+"pasos."
+
+msgid "Flows that should already have started"
+msgstr "Flujos que ya deberían haber comenzado"
+
+msgid "Latest start"
+msgstr "Fecha límite de inicio"
+
+msgid "Flow type"
+msgstr "Tipo de flujo"
+
+msgid "No flows in this view."
+msgstr "Ningún flujo en esta vista."
+
+msgid ""
+"Every step of the template becomes a task now, with planned dates; later "
+"steps are rescheduled as earlier ones finish."
+msgstr ""
+"Cada paso de la plantilla se convierte ahora en una tarea, con fechas "
+"previstas; los pasos siguientes se reprograman a medida que terminan los "
+"anteriores."
+
+#, python-format
+msgid "%(count)s working day on the critical path"
+msgid_plural "%(count)s working days on the critical path"
+msgstr[0] "%(count)s día hábil en la ruta crítica"
+msgstr[1] "%(count)s días hábiles en la ruta crítica"
+
+msgid "Safety margin"
+msgstr "Margen de seguridad"
+
+msgid "Default"
+msgstr "Predeterminada"
+
+#, python-format
+msgid "%(count)s running flow keeps the steps it started with."
+msgid_plural "%(count)s running flows keep the steps they started with."
+msgstr[0] "%(count)s flujo en curso mantiene los pasos con los que comenzó."
+msgstr[1] ""
+"%(count)s flujos en curso mantienen los pasos con los que comenzaron."
+
+msgid ""
+"Simulation for a flow started today, using the institutional calendar. "
+"History shows the actual working days of finished flows of this type."
+msgstr ""
+"Simulación de un flujo iniciado hoy, con el calendario institucional. El "
+"historial muestra los días hábiles reales de los flujos terminados de este "
+"tipo."
+
+msgid "Estimate"
+msgstr "Estimación"
+
+msgid "History (median · P80)"
+msgstr "Historial (mediana · P80)"
+
+msgid "Simulated period"
+msgstr "Período simulado"
+
+msgid "Unit of the record"
+msgstr "Unidad del registro"
+
+msgid "No steps."
+msgstr "Ningún paso."
+
+msgid ""
+"Each step becomes a task when a flow starts. Durations are working days of "
+"the institutional calendar."
+msgstr ""
+"Cada paso se convierte en una tarea cuando comienza un flujo. Las duraciones "
+"son días hábiles del calendario institucional."
+
+msgid ""
+"Choose one of assignee, role or capability per step; the unit defaults to "
+"the unit of the record. Codes identify steps in dependencies and in the "
+"duration history — keep them stable. Empty extra rows are ignored; save to "
+"get more rows."
+msgstr ""
+"Elija un responsable, rol o capacidad por paso; la unidad predeterminada es "
+"la del registro. Los códigos identifican los pasos en las dependencias y en "
+"el historial de duraciones: manténgalos estables. Las filas adicionales "
+"vacías se ignoran; guarde para obtener más filas."
+
+msgid "New step"
+msgstr "Nuevo paso"
+
+msgid ""
+"Templates of steps, durations and responsibilities. Starting a flow creates "
+"every step as a task and projects its end."
+msgstr ""
+"Plantillas de pasos, duraciones y responsabilidades. Iniciar un flujo crea "
+"cada paso como tarea y proyecta su fin."
+
+msgid "New template"
+msgstr "Nueva plantilla"
+
+msgid "Critical path (working days)"
+msgstr "Ruta crítica (días hábiles)"
+
+msgid ""
+"No flow templates yet. Create one per flow type and mark it as the default."
+msgstr ""
+"Aún no hay plantillas de flujo. Cree una por tipo de flujo y márquela como "
+"predeterminada."
 
 msgid "Required fields are marked with an asterisk (*)."
 msgstr "Los campos obligatorios están marcados con un asterisco (*)."
@@ -27256,6 +28164,9 @@ msgstr ""
 "planificada, identificar la acción de origen. La coordinación o el equipo "
 "del ciclo gestiona el enlace a la acción; crear proyectos también requiere "
 "el permiso correspondiente."
+
+msgid "Projects and execution"
+msgstr "Proyectos y ejecución"
 
 msgid "in the action of the plan and use"
 msgstr "en la acción del plan y el uso"
@@ -28812,11 +29723,8 @@ msgstr "Sí,No"
 msgid "No organizational pages."
 msgstr "No hay páginas de organización."
 
-msgid "Implementation of"
-msgstr "Aplicación de la Convención"
-
-msgid "— Projects and implementation"
-msgstr "- Proyectos y ejecución"
+msgid "— Action execution"
+msgstr "— Ejecución de la acción"
 
 msgid "Back to plan"
 msgstr "Volver al plan"
@@ -28838,9 +29746,6 @@ msgstr "%% · límite de tiempo"
 msgid "Remove the operational link? The project will be preserved."
 msgstr "Eliminar el enlace operativo? El proyecto se conservará."
 
-msgid "Unlink"
-msgstr "Desvincular"
-
 msgid "No linked project visible."
 msgstr "No hay proyecto vinculado visible."
 
@@ -28855,9 +29760,6 @@ msgstr "Proyectos de la acción anterior"
 
 msgid "Confirm which projects continue to comply with this review."
 msgstr "Confirme qué proyectos siguen cumpliendo con esta revisión."
-
-msgid "Reuse Link"
-msgstr "Enlace de reutilización"
 
 msgid ""
 "The formal cycle team prepares the evidence. Coordination consolidates it "
@@ -29318,7 +30220,9 @@ msgstr "Clausura y deliberación"
 msgid ""
 "This period closes the plan validity: its report is the results report of "
 "the plan."
-msgstr "Este período cierra la vigencia del plan: su informe es el informe de resultados del plan."
+msgstr ""
+"Este período cierra la vigencia del plan: su informe es el informe de "
+"resultados del plan."
 
 msgid "Awaiting deliberation by"
 msgstr "Pendiente de deliberación por"
@@ -29527,6 +30431,54 @@ msgstr "Crear su cartera de planes tácticos"
 msgid "Back to planning"
 msgstr "Volver a la planificación"
 
+msgid "Needs and measurable outcomes"
+msgstr "Necesidades y resultados medibles"
+
+msgid "Link accepted needs from the inventory."
+msgstr "Vincule necesidades aceptadas del inventario."
+
+msgid ""
+"Define indicators, target values and deadlines before submitting the plan."
+msgstr "Defina indicadores, valores objetivo y plazos antes de enviar el plan."
+
+msgid "Add goal"
+msgstr "Añadir meta"
+
+msgid "Alternatives and decision"
+msgstr "Alternativas y decisión"
+
+msgid "Add alternative"
+msgstr "Añadir alternativa"
+
+msgid "Alternatives"
+msgstr "Alternativas"
+
+msgid "No alternatives recorded."
+msgstr "No hay alternativas registradas."
+
+msgid "Edit assessment"
+msgstr "Editar evaluación"
+
+msgid "Consolidate assessment"
+msgstr "Consolidar evaluación"
+
+msgid "Assess alternatives"
+msgstr "Evaluar alternativas"
+
+msgid "Actions and execution"
+msgstr "Acciones y ejecución"
+
+msgid "Break down into actions"
+msgstr "Desglosar en acciones"
+
+msgid "Execution and results"
+msgstr "Ejecución y resultados"
+
+msgid ""
+"Choose the solution, then define the actions needed to achieve its goals."
+msgstr ""
+"Elija la solución y defina las acciones necesarias para alcanzar sus metas."
+
 msgid ""
 "This demand has a planning commitment, but no separate triage decision was "
 "recorded."
@@ -29548,24 +30500,12 @@ msgstr "Reevaluar derivación"
 msgid "Propose to a plan"
 msgstr "Proponer a un plan"
 
-msgid "Add option"
-msgstr "Añadir opción"
+msgid "Solutions in planning revisions"
+msgstr "Soluciones en las revisiones de planificación"
 
-msgid ""
-"Compare reuse, process improvement, procurement and the current situation. "
-"Amounts use the organization currency."
+msgid "Propose the demand to a planning cycle to assess its response."
 msgstr ""
-"Compare reutilización, mejora de procesos, contratación y la situación "
-"actual. Los importes usan la moneda de la organización."
-
-msgid "Option"
-msgstr "Opción"
-
-msgid "No solution options recorded."
-msgstr "No hay opciones de solución registradas."
-
-msgid "Record solution choice"
-msgstr "Registrar elección de la solución"
+"Proponga la demanda a un ciclo de planificación para evaluar su atención."
 
 msgid "ICT needs in planning cycles"
 msgstr "Necesidades de TIC en los ciclos de planificación"
@@ -30025,9 +30965,6 @@ msgstr ""
 "Acceso de solo lectura. Los cambios requieren permiso en la unidad "
 "responsable; ser responsable del proceso no concede acceso automáticamente."
 
-msgid "Documentation"
-msgstr "Documentación"
-
 msgid "Access document"
 msgstr "Documento de acceso"
 
@@ -30071,6 +31008,149 @@ msgstr "Ver Planes"
 msgid "No plans."
 msgstr "Sin planes."
 
+msgid "Open source record"
+msgstr "Abrir registro de origen"
+
+msgid "The source record prevails; the observation is kept for review."
+msgstr ""
+"El registro de origen prevalece; la observación se conserva para revisión."
+
+msgid ""
+"Events are stored; the summary below will be refreshed by the next "
+"maintenance run."
+msgstr ""
+"Los eventos están almacenados; el resumen de abajo se actualizará en el "
+"próximo mantenimiento."
+
+#, python-format
+msgid ""
+"Started under catalog %(version)s. Each event keeps the definition version "
+"it was recorded with."
+msgstr ""
+"Iniciada bajo el catálogo %(version)s. Cada evento conserva la versión de la "
+"definición con la que se registró."
+
+msgid "Started"
+msgstr "Inicio"
+
+msgid "Unknown (partial history)"
+msgstr "Desconocido (historial parcial)"
+
+msgid "Ended"
+msgstr "Fin"
+
+msgid "Cycle time (days)"
+msgstr "Tiempo de ciclo (días)"
+
+msgid "Returns / withdrawals"
+msgstr "Devoluciones / retiros"
+
+msgid "Previous revision"
+msgstr "Revisión anterior"
+
+msgid "Time in an activity is elapsed calendar time, including waiting."
+msgstr ""
+"El tiempo en una actividad es tiempo de calendario transcurrido, incluida la "
+"espera."
+
+msgid "Entered"
+msgstr "Entrada"
+
+msgid "Left"
+msgstr "Salida"
+
+msgid "Days"
+msgstr "Días"
+
+# | msgid "No active campaigns"
+msgid "No activity stay is known."
+msgstr "No se conoce ninguna permanencia en actividades."
+
+msgid "The history of this execution is partial."
+msgstr "El historial de esta ejecución es parcial."
+
+msgid "Timeline and evidence"
+msgstr "Línea de tiempo y evidencias"
+
+#, python-format
+msgid "Recorded late, at %(when)s"
+msgstr "Registrado con retraso, el %(when)s"
+
+msgid "Corrected"
+msgstr "Corregido"
+
+msgid "Correction of an earlier record"
+msgstr "Corrección de un registro anterior"
+
+msgid "Decision dated"
+msgstr "Decisión fechada el"
+
+msgid "audit event"
+msgstr "evento de auditoría"
+
+msgid "Hash-chained audit entry"
+msgstr "Registro de auditoría con hash encadenado"
+
+msgid "Correct when this happened"
+msgstr "Corregir cuándo ocurrió esto"
+
+msgid "Record correction"
+msgstr "Registrar corrección"
+
+msgid "Executions observed in your authorized scope."
+msgstr "Ejecuciones observadas en su ámbito autorizado."
+
+#, python-format
+msgid ""
+"Showing the %(counter)s execution in the population of “%(name)s”, %(start)s "
+"to %(end)s."
+msgid_plural ""
+"Showing the %(counter)s executions in the population of “%(name)s”, "
+"%(start)s to %(end)s."
+msgstr[0] ""
+"Mostrando la %(counter)s ejecución de la población de “%(name)s”, del "
+"%(start)s al %(end)s."
+msgstr[1] ""
+"Mostrando las %(counter)s ejecuciones de la población de “%(name)s”, del "
+"%(start)s al %(end)s."
+
+msgid "Filter executions"
+msgstr "Filtrar ejecuciones"
+
+msgid "Waiting in"
+msgstr "Esperando en"
+
+msgid "Any activity"
+msgstr "Cualquier actividad"
+
+msgid "Attention"
+msgstr "Atención"
+
+msgid "With returns"
+msgstr "Con devoluciones"
+
+msgid "Divergent from the source record"
+msgstr "Divergente del registro de origen"
+
+msgid "Current activity"
+msgstr "Actividad actual"
+
+msgid "Unknown: collection started later"
+msgstr "Desconocido: la recolección comenzó después"
+
+msgid "No executions found."
+msgstr "No se encontraron ejecuciones."
+
+msgid "No executions observed yet."
+msgstr "Aún no se han observado ejecuciones."
+
+msgid ""
+"Executions appear when the process's operations are performed in the "
+"platform."
+msgstr ""
+"Las ejecuciones aparecen cuando las operaciones del proceso se realizan en "
+"la plataforma."
+
 msgid "governed catalog of information technology processes."
 msgstr "gobernado catálogo de procesos de tecnología de la información."
 
@@ -30080,6 +31160,327 @@ msgstr "No se encontraron procesos."
 msgid "Create a process or process group to begin organizing the catalog."
 msgstr ""
 "Cree un proceso o grupo de procesos para comenzar a organizar el catálogo."
+
+msgid ""
+"Observed executions in your authorized scope. Institutional results are the "
+"approved measurements further below."
+msgstr ""
+"Ejecuciones observadas en su ámbito autorizado. Los resultados "
+"institucionales son las mediciones aprobadas más abajo."
+
+msgid "Partial collection"
+msgstr "Recolección parcial"
+
+#, python-format
+msgid ""
+"The period starts before the first observed event (%(since)s); earlier "
+"activity is not counted."
+msgstr ""
+"El período comienza antes del primer evento observado (%(since)s); la "
+"actividad anterior no se cuenta."
+
+msgid ""
+"No execution has been observed in your scope yet. Figures show no data "
+"rather than zero."
+msgstr ""
+"Aún no se ha observado ninguna ejecución en su ámbito. Las cifras muestran "
+"ausencia de datos, no cero."
+
+msgid "Not observed"
+msgstr "No observado"
+
+#, python-format
+msgid ""
+"%(counter)s open record predates collection and is not included. An "
+"administrator can reconstruct history from the audit log."
+msgid_plural ""
+"%(counter)s open records predate collection and are not included. An "
+"administrator can reconstruct history from the audit log."
+msgstr[0] ""
+"%(counter)s registro abierto es anterior a la recolección y no está "
+"incluido. Un administrador puede reconstruir el historial a partir del "
+"registro de auditoría."
+msgstr[1] ""
+"%(counter)s registros abiertos son anteriores a la recolección y no están "
+"incluidos. Un administrador puede reconstruir el historial a partir del "
+"registro de auditoría."
+
+msgid "Position and pending work"
+msgstr "Posición y pendientes"
+
+msgid "In progress now"
+msgstr "En curso ahora"
+
+#, python-format
+msgid "%(counter)s with partial history"
+msgid_plural "%(counter)s with partial history"
+msgstr[0] "%(counter)s con historial parcial"
+msgstr[1] "%(counter)s con historial parcial"
+
+#, python-format
+msgid "Open on %(when)s"
+msgstr "Abiertas el %(when)s"
+
+msgid "Position at the end of the period"
+msgstr "Posición al final del período"
+
+msgid "Median age of pending executions (days)"
+msgstr "Antigüedad mediana de los pendientes (días)"
+
+msgid "Oldest pending (days)"
+msgstr "Pendiente más antiguo (días)"
+
+msgid "At least; partial histories count from the first observed event."
+msgstr ""
+"Como mínimo; los historiales parciales cuentan desde el primer evento "
+"observado."
+
+msgid "Operational measures"
+msgstr "Medidas operativas"
+
+#, python-format
+msgid ""
+"Calculated automatically from observed events, %(start)s to %(end)s. Not "
+"approved results."
+msgstr ""
+"Calculadas automáticamente a partir de los eventos observados, del %(start)s "
+"al %(end)s. No son resultados aprobados."
+
+msgid "Formula and population"
+msgstr "Fórmula y población"
+
+msgid "No data in the period; this is not zero."
+msgstr "Sin datos en el período; esto no es cero."
+
+#, python-format
+msgid "Executions behind %(name)s"
+msgstr "Ejecuciones detrás de %(name)s"
+
+msgid "Deadline compliance"
+msgstr "Cumplimiento de plazos"
+
+msgid ""
+"No deadline rule is defined for this process in the platform, so compliance "
+"is not calculated."
+msgstr ""
+"No hay una regla de plazo definida para este proceso en la plataforma, por "
+"lo que el cumplimiento no se calcula."
+
+msgid "Returns (rework)"
+msgstr "Devoluciones (retrabajo)"
+
+#, python-format
+msgid "%(counter)s voluntary withdrawal among completed executions."
+msgid_plural "%(counter)s voluntary withdrawals among completed executions."
+msgstr[0] "%(counter)s retiro voluntario entre las ejecuciones completadas."
+msgstr[1] "%(counter)s retiros voluntarios entre las ejecuciones completadas."
+
+msgid ""
+"Times are calendar days elapsed between recorded events; they are not effort."
+msgstr ""
+"Los tiempos son días naturales transcurridos entre eventos registrados; no "
+"representan esfuerzo."
+
+msgid "Queues and time in each activity"
+msgstr "Colas y tiempo en cada actividad"
+
+msgid "Waiting now"
+msgstr "Esperando ahora"
+
+msgid "Oldest waiting (days)"
+msgstr "Espera más antigua (días)"
+
+msgid "Stays finished in the period"
+msgstr "Permanencias finalizadas en el período"
+
+msgid "Median stay (days)"
+msgstr "Permanencia mediana (días)"
+
+msgid "90th percentile (days)"
+msgstr "Percentil 90 (días)"
+
+msgid "No activity observed in the period."
+msgstr "Ninguna actividad observada en el período."
+
+msgid "Stays appear as executions move between activities."
+msgstr ""
+"Las permanencias aparecen a medida que las ejecuciones pasan entre "
+"actividades."
+
+msgid "History (last 12 months, by completion month)"
+msgstr "Historial (últimos 12 meses, por mes de finalización)"
+
+msgid "Show as table"
+msgstr "Mostrar como tabla"
+
+msgid "With complete history"
+msgstr "Con historial completo"
+
+msgid ""
+"No target: link an indicator of an adopted process to the median cycle time "
+"to compare."
+msgstr ""
+"Sin meta: vincule un indicador de un proceso adoptado al tiempo de ciclo "
+"mediano para comparar."
+
+msgid "Institutional indicators"
+msgstr "Indicadores institucionales"
+
+msgid ""
+"Approved measurements follow the existing review. Preparing a measurement "
+"from observed executions only creates a draft."
+msgstr ""
+"Las mediciones aprobadas siguen la revisión existente. Preparar una medición "
+"a partir de las ejecuciones observadas solo crea un borrador."
+
+msgid "Prepared from"
+msgstr "Preparado a partir de"
+
+msgid "Not linked to an operational measure"
+msgstr "No vinculado a una medida operativa"
+
+msgid "No approved measurement yet."
+msgstr "Aún no hay mediciones aprobadas."
+
+msgid "Recalculated value differs"
+msgstr "El valor recalculado difiere"
+
+#, python-format
+msgid ""
+"Today's events give %(value)s for the latest approved period. The approved "
+"value, formula and evidence stay unchanged."
+msgstr ""
+"Los eventos actuales dan %(value)s para el último período aprobado. El valor "
+"aprobado, la fórmula y la evidencia no cambian."
+
+msgid "Operational measure"
+msgstr "Medida operativa"
+
+msgid "Save link"
+msgstr "Guardar vínculo"
+
+msgid "Prepare draft measurement"
+msgstr "Preparar borrador de medición"
+
+msgid "No indicator of an adopted process is linked here."
+msgstr "No hay ningún indicador de un proceso adoptado vinculado aquí."
+
+msgid ""
+"Adopt this platform workflow as a managed process and create its indicators "
+"to track approved results."
+msgstr ""
+"Adopte este flujo de trabajo de la plataforma como proceso gestionado y cree "
+"sus indicadores para seguir resultados aprobados."
+
+msgid "Diagram ready. Badges show executions waiting in each activity."
+msgstr ""
+"Diagrama listo. Las insignias muestran las ejecuciones que esperan en cada "
+"actividad."
+
+msgid "Could not open the diagram. The queue table above has the same figures."
+msgstr ""
+"No se pudo abrir el diagrama. La tabla de colas de arriba tiene las mismas "
+"cifras."
+
+msgid "Where executions are waiting"
+msgstr "Dónde esperan las ejecuciones"
+
+#, python-format
+#| msgid ""
+#| "Catalog %(version)s. Only activities whose events are validated against "
+#| "this diagram carry badges; the diagram documents the process and does not "
+#| "control it."
+msgid ""
+"Catalog %(version)s. Only activities whose events are validated against this "
+"diagram carry badges; the diagram documents the process and does not control "
+"it."
+msgstr ""
+"Catálogo %(version)s. Solo las actividades cuyos eventos se validaron con "
+"este diagrama llevan insignias; el diagrama documenta el proceso y no lo "
+"ejecuta."
+
+msgid "The queue table above has the same figures without JavaScript."
+msgstr "La tabla de colas de arriba tiene las mismas cifras sin JavaScript."
+
+msgid "BPMN diagram with waiting executions"
+msgstr "Diagrama BPMN con ejecuciones en espera"
+
+msgid ""
+"Executions observed from confirmed operations in the platform. Figures cover "
+"only the records you are authorized to see."
+msgstr ""
+"Ejecuciones observadas a partir de operaciones confirmadas en la plataforma. "
+"Las cifras abarcan solo los registros que usted está autorizado a ver."
+
+msgid "Instrumented processes"
+msgstr "Procesos instrumentados"
+
+#, python-format
+msgid "Authorized scope, %(start)s to %(end)s."
+msgstr "Ámbito autorizado, del %(start)s al %(end)s."
+
+msgid "Completed in the period"
+msgstr "Completadas en el período"
+
+msgid "Coverage and deviations"
+msgstr "Cobertura y desviaciones"
+
+msgid "No completed execution with complete history in the period."
+msgstr "Ninguna ejecución completada con historial completo en el período."
+
+#, python-format
+msgid "Observed since %(since)s"
+msgstr "Observado desde el %(since)s"
+
+msgid "No executions observed yet"
+msgstr "Aún no se han observado ejecuciones"
+
+#, python-format
+msgid "%(counter)s divergent"
+msgid_plural "%(counter)s divergent"
+msgstr[0] "%(counter)s divergente"
+msgstr[1] "%(counter)s divergentes"
+
+msgid ""
+"Open records created before collection started. Run the history "
+"reconstruction to include them."
+msgstr ""
+"Registros abiertos creados antes del inicio de la recolección. Ejecute la "
+"reconstrucción del historial para incluirlos."
+
+#, python-format
+msgid "%(counter)s open record not observed"
+msgid_plural "%(counter)s open records not observed"
+msgstr[0] "%(counter)s registro abierto no observado"
+msgstr[1] "%(counter)s registros abiertos no observados"
+
+msgid "No monitored process is available to you."
+msgstr "No hay ningún proceso monitoreado disponible para usted."
+
+msgid "Execution monitoring follows the permissions of each process's records."
+msgstr ""
+"El monitoreo de ejecución sigue los permisos de los registros de cada "
+"proceso."
+
+msgid "Catalog coverage"
+msgstr "Cobertura del catálogo"
+
+#, python-format
+msgid ""
+"%(instrumented)s instrumented, %(partial)s partially covered, %(pending)s "
+"pending. This is not complete monitoring of the platform."
+msgstr ""
+"%(instrumented)s instrumentados, %(partial)s parcialmente cubiertos, "
+"%(pending)s pendientes. Esto no es un monitoreo completo de la plataforma."
+
+msgid "Show all catalog processes"
+msgstr "Mostrar todos los procesos del catálogo"
+
+msgid "Instrumented"
+msgstr "Instrumentado"
+
+msgid "Partially covered"
+msgstr "Parcialmente cubierto"
 
 msgid "Responsibility and review"
 msgstr "Responsabilidad y revisión"
@@ -30812,9 +32213,6 @@ msgstr "Versión observada en el destino"
 msgid "Evidence of the current situation"
 msgstr "Pruebas de la situación actual"
 
-msgid "Executions"
-msgstr "Ejecuciónes"
-
 msgid "Decisions and implementation"
 msgstr "Decisiones y aplicación"
 
@@ -31042,6 +32440,57 @@ msgstr "Panes"
 
 msgid "No registered policies."
 msgstr "No hay políticas registradas."
+
+msgid "New schedule version"
+msgstr "Nueva versión de la programación"
+
+msgid "Calendar preview"
+msgstr "Vista previa del calendario"
+
+msgid "Occurrences awaiting generation"
+msgstr "Ocurrencias pendientes de generación"
+
+msgid "No future occurrence in the current schedule."
+msgstr "No hay ocurrencias futuras en la programación actual."
+
+msgid "Activate routine"
+msgstr "Activar rutina"
+
+msgid "Resume routine"
+msgstr "Reanudar rutina"
+
+msgid "Pause routine"
+msgstr "Pausar rutina"
+
+msgid "Close routine"
+msgstr "Cerrar rutina"
+
+msgid "Occurrences"
+msgstr "Ocurrencias"
+
+msgid "No occurrences visible."
+msgstr "No hay ocurrencias visibles."
+
+msgid "Last successful generation"
+msgstr "Última generación correcta"
+
+msgid "Schedule history"
+msgstr "Historial de programación"
+
+msgid "Initial schedule"
+msgstr "Programación inicial"
+
+msgid "Review the calendar preview before activating the routine."
+msgstr "Revise la vista previa del calendario antes de activar la rutina."
+
+msgid "Recurring work with a fixed calendar and traceable occurrences."
+msgstr "Trabajo recurrente con calendario fijo y ocurrencias trazables."
+
+msgid "New routine"
+msgstr "Nueva rutina"
+
+msgid "No routines visible in this scope."
+msgstr "No hay rutinas visibles en este ámbito."
 
 msgid "Operation · SCF catalog"
 msgstr "Operación · Catálogo SCF"
@@ -31290,6 +32739,18 @@ msgid_plural "enabled connections"
 msgstr[0] "conexión habilitada"
 msgstr[1] "conexiones habilitadas"
 
+msgid ""
+"Define the steps, durations and people of each flow and the institutional "
+"calendar."
+msgstr ""
+"Defina los pasos, las duraciones y las personas de cada flujo y el "
+"calendario institucional."
+
+msgid "active template"
+msgid_plural "active templates"
+msgstr[0] "plantilla activa"
+msgstr[1] "plantillas activas"
+
 msgid "Keep the available values in the form selection fields."
 msgstr ""
 "Mantenga los valores disponibles en los campos de selección de formularios."
@@ -31438,6 +32899,12 @@ msgstr "Empresas que participan en la prestación de servicios de TIC."
 
 msgid "No suppliers found."
 msgstr "No hay proveedores encontrados."
+
+msgid "Planning authorization"
+msgstr "Autorización de planificación"
+
+msgid "Review planning coverage"
+msgstr "Revisar cobertura de planificación"
 
 msgid ""
 "The assignment is synchronized; completion, cancellation and reopening are "
@@ -32419,6 +33886,213 @@ msgid "Remove the item's version contributions before unlinking the item."
 msgstr ""
 "Quite las contribuciones a las versiones del elemento antes de desvincularlo."
 
+msgid "Invalid execution type."
+msgstr "Tipo de ejecución no válido."
+
+msgid "The execution item is outside the authorized scope."
+msgstr "El elemento de ejecución está fuera del ámbito autorizado."
+
+msgid ""
+"Link this activity or its routine to an authorized plan action before "
+"starting."
+msgstr ""
+"Vincule esta actividad o su rutina a una acción autorizada del plan antes de "
+"iniciar."
+
+msgid ""
+"Execution requires a current plan or urgent authorization. Contact the "
+"planning manager."
+msgstr ""
+"La ejecución requiere un plan vigente o autorización de urgencia. Contacte "
+"con la gestión de planificación."
+
+msgid ""
+"Step codes separated by commas. Blank: previous step. \"-\": starts with the "
+"flow."
+msgstr ""
+"Códigos de los pasos separados por comas. En blanco: paso anterior. \"-\": "
+"comienza con el flujo."
+
+msgid ""
+"The date the flow must be finished by; the projection is compared with it."
+msgstr ""
+"Fecha en la que el flujo debe haber terminado; la proyección se compara con "
+"ella."
+
+msgid "Institutional calendar day"
+msgstr "Día del calendario institucional"
+
+msgid "Safety margin (working days)"
+msgstr "Margen de seguridad (días hábiles)"
+
+msgid ""
+"Slack below this margin marks a run at risk and anticipates the latest start."
+msgstr ""
+"Una holgura inferior a este margen marca la ejecución en riesgo y adelanta "
+"la fecha límite de inicio."
+
+msgid "Default for the flow type"
+msgstr "Predeterminada para el tipo de flujo"
+
+msgid "Flow templates"
+msgstr "Plantillas de flujo"
+
+msgid "Select a registered flow type."
+msgstr "Seleccione un tipo de flujo registrado."
+
+msgid "An inactive template cannot be the default."
+msgstr "Una plantilla inactiva no puede ser la predeterminada."
+
+msgid "Use letters, digits, dot, dash or _."
+msgstr "Use letras, dígitos, punto, guion o _."
+
+msgid "Stable identifier; keeps historical durations comparable."
+msgstr "Identificador estable; mantiene comparables las duraciones históricas."
+
+msgid "Empty: the unit of the record the flow runs for."
+msgstr "En blanco: la unidad del registro para el que se ejecuta el flujo."
+
+msgid "Required role"
+msgstr "Documento obligatorio"
+
+msgid "Required capability"
+msgstr "Capacidad requerida"
+
+msgid "Estimated duration (working days)"
+msgstr "Duración estimada (días hábiles)"
+
+msgid "Predecessors"
+msgstr "Predecesores"
+
+msgid "Flow step"
+msgstr "Paso del flujo"
+
+msgid "Flow steps"
+msgstr "Pasos del flujo"
+
+msgid "Select one assignee, role or capability."
+msgstr "Seleccione un responsable, rol o capacidad."
+
+msgid "The required role must be active."
+msgstr "El papel necesario debe ser activo."
+
+msgid "Flow run"
+msgstr "Ejecución de flujo"
+
+msgid "Flow runs"
+msgstr "Ejecuciones de flujo"
+
+msgid "Planned start"
+msgstr "Inicio previsto"
+
+msgid "Projected start"
+msgstr "Inicio proyectado"
+
+msgid "Flow run step"
+msgstr "Paso de la ejecución de flujo"
+
+msgid "Flow run steps"
+msgstr "Pasos de la ejecución de flujo"
+
+msgid "Flow template saved."
+msgstr "Plantilla de flujo guardada."
+
+msgid "Template duplicated as inactive; review it before activating."
+msgstr "Plantilla duplicada como inactiva; revísela antes de activarla."
+
+msgid "Calendar day removed."
+msgstr "Día del calendario eliminado."
+
+msgid "Calendar day saved."
+msgstr "Día del calendario guardado."
+
+msgid "Flow started and its tasks created."
+msgstr "Flujo iniciado y sus tareas creadas."
+
+msgid "Flow cancelled; its open tasks were cancelled."
+msgstr "Flujo cancelado; sus tareas abiertas fueron canceladas."
+
+msgid "This flow is no longer running."
+msgstr "Este flujo ya no está en ejecución."
+
+#, python-brace-format
+msgid "Step code {code} is repeated."
+msgstr "El código de paso {code} está repetido."
+
+msgid "A flow needs at least one step."
+msgstr "Un flujo necesita al menos un paso."
+
+#, python-brace-format
+msgid "Step {code} depends on unknown step {predecessor}."
+msgstr "El paso {code} depende del paso desconocido {predecessor}."
+
+#, python-brace-format
+msgid "Step {code} cannot depend on itself."
+msgstr "El paso {code} no puede depender de sí mismo."
+
+#, python-brace-format
+msgid "The steps {codes} form a dependency cycle."
+msgstr "Los pasos {codes} forman un ciclo de dependencia."
+
+#, python-brace-format
+msgid "{name} (copy)"
+msgstr "{name} (copia)"
+
+msgid "You cannot operate flows for this record."
+msgstr "No puede operar flujos de este registro."
+
+msgid "Unknown flow type."
+msgstr "Tipo de flujo desconocido."
+
+msgid "This record no longer accepts a flow."
+msgstr "Este registro ya no admite un flujo."
+
+msgid "A flow is already running for this record."
+msgstr "Ya hay un flujo en curso para este registro."
+
+msgid "Select an active template of this flow type."
+msgstr "Seleccione una plantilla activa de este tipo de flujo."
+
+msgid "Every step was cancelled."
+msgstr "Todos los pasos fueron cancelados."
+
+#, python-brace-format
+msgid "Flow late: {value0}"
+msgstr "Flujo atrasado: {value0}"
+
+#, python-brace-format
+msgid "Flow at risk: {value0}"
+msgstr "Flujo en riesgo: {value0}"
+
+#, python-brace-format
+msgid "Projected end {value0}; target {value1}."
+msgstr "Fin proyectado {value0}; objetivo {value1}."
+
+msgid "Explain why the flow is cancelled."
+msgstr "Explique por qué se cancela el flujo."
+
+msgid "Reprojection failed. It will be retried by the daily job."
+msgstr "La reproyección falló. La rutina diaria la volverá a intentar."
+
+msgid "The record was closed."
+msgstr "El registro fue cerrado."
+
+msgid "Reprojection failed. Review the processing log."
+msgstr "La reproyección falló. Revise el registro de procesamiento."
+
+#, python-brace-format
+msgid "Start the flow for {value0}: deadline passed"
+msgstr "Inicie el flujo de {value0}: fecha límite vencida"
+
+#, python-brace-format
+msgid "Start the flow for {value0} by {value1}"
+msgstr "Inicie el flujo de {value0} antes del {value1}"
+
+#, python-brace-format
+msgid "{value0} working days of steps and {value1} of margin before {value2}."
+msgstr ""
+"{value0} días hábiles de pasos y {value1} de margen antes del {value2}."
+
 msgid "General data and responsibilities"
 msgstr "Datos generales y responsabilidades"
 
@@ -32498,9 +34172,6 @@ msgstr "Tipo de tarea"
 
 msgid "Scheduled start"
 msgstr "Inicio programado"
-
-msgid "Required role"
-msgstr "Documento obligatorio"
 
 msgid "Required permission"
 msgstr "Permiso requerido"
@@ -32807,6 +34478,9 @@ msgstr "Responsable técnico"
 msgid "To do"
 msgstr "Por hacer"
 
+msgid "Recurring"
+msgstr "Recurrente"
+
 msgid "Module"
 msgstr "Módulo"
 
@@ -32903,9 +34577,6 @@ msgstr "Duración (días laborables)"
 msgid "Start no earlier than"
 msgstr "No iniciar antes de"
 
-msgid "Required capability"
-msgstr "Capacidad requerida"
-
 msgid "Claimed at"
 msgstr "Asumido el"
 
@@ -32939,8 +34610,13 @@ msgstr "La finalización programada supera la meta aprobada del proyecto."
 msgid "Scheduled dates conflict with a dependency."
 msgstr "Las fechas programadas entran en conflicto con una dependencia."
 
-msgid "The required role must be active."
-msgstr "El papel necesario debe ser activo."
+msgid "Regularize the action links before changing the activity structure."
+msgstr ""
+"Regularice los vínculos con acciones antes de cambiar la estructura de la "
+"actividad."
+
+msgid "A routine occurrence cannot belong to a project."
+msgstr "Una ocurrencia de rutina no puede pertenecer a un proyecto."
 
 msgid "The person responsible must be active."
 msgstr "La persona responsable debe estar activa."
@@ -33134,9 +34810,6 @@ msgstr "Código de búsqueda o nombre"
 
 msgid "Assessment of the manager"
 msgstr "Evaluación del administrador"
-
-msgid "From"
-msgstr "Desde"
 
 msgid "Until"
 msgstr "Hasta luego."
@@ -33455,9 +35128,6 @@ msgstr "final"
 #, python-brace-format
 msgid "{code}: new {label} (optional)"
 msgstr "{code}: nuevo {label} (opcional)"
-
-msgid "Working day"
-msgstr "Día de trabajo"
 
 msgid "Calendar exceptions"
 msgstr "Excepciones del calendario"
@@ -33958,6 +35628,119 @@ msgstr "Coordinación: {value0}"
 msgid "Release closed at its source."
 msgstr "Lanzamiento terminado en la fuente."
 
+msgid "Define a schedule before activation."
+msgstr "Defina una programación antes de activar."
+
+msgid "Routine"
+msgstr "Rutina"
+
+msgid "Select one executor, role or capability."
+msgstr "Seleccione un ejecutor, rol o permiso."
+
+msgid "Select an active assignee."
+msgstr "Seleccione un ejecutor activo."
+
+msgid "Effective from"
+msgstr "Vigente desde"
+
+msgid "Daily"
+msgstr "Diaria"
+
+msgid "Weekly"
+msgstr "Semanal"
+
+msgid "Yearly"
+msgstr "Anual"
+
+msgid "Interval"
+msgstr "Intervalo"
+
+msgid "Weekdays"
+msgstr "Días de la semana"
+
+msgid "Days to complete"
+msgstr "Días para la ejecución"
+
+msgid "Select valid weekdays."
+msgstr "Seleccione días de la semana válidos."
+
+msgid "Select at least one weekday."
+msgstr "Seleccione al menos un día de la semana."
+
+msgid "Preserve schedule history; create a future version."
+msgstr "Conserve el historial de programación; cree una versión futura."
+
+msgid "Schedule history cannot be deleted."
+msgstr "El historial de programación no puede eliminarse."
+
+msgid "Occurrence identity cannot be changed."
+msgstr "La identidad de la ocurrencia no puede cambiarse."
+
+msgid "Cancel the task; preserve the occurrence."
+msgstr "Cancele la tarea y conserve la ocurrencia."
+
+msgid ""
+"Link a standalone activity; project tasks and occurrences contribute through "
+"their parent."
+msgstr ""
+"Vincule una actividad independiente; las tareas de proyecto y ocurrencias "
+"contribuyen por su proyecto o rutina."
+
+msgid "Monday"
+msgstr "Lunes"
+
+msgid "Tuesday"
+msgstr "Martes"
+
+msgid "Wednesday"
+msgstr "Miércoles"
+
+msgid "Thursday"
+msgstr "Jueves"
+
+msgid "Friday"
+msgstr "Viernes"
+
+msgid "Saturday"
+msgstr "Sábado"
+
+msgid "Sunday"
+msgstr "Domingo"
+
+msgid "Edit routine"
+msgstr "Editar rutina"
+
+msgid "Routine updated."
+msgstr "Rutina actualizada."
+
+msgid "You cannot manage routines in this unit."
+msgstr "No puede gestionar rutinas en esta unidad."
+
+msgid "Closed routines are read-only."
+msgstr "Las rutinas cerradas son de solo lectura."
+
+msgid "Preserve the unit and time zone of an activated routine."
+msgstr "Conserve la unidad y la zona horaria de una rutina ya activada."
+
+msgid "Schedule changes must take effect on a future date."
+msgstr "Los cambios de programación deben regir a partir de una fecha futura."
+
+msgid "Add the schedule after the last version's effective date."
+msgstr "Añada la programación después de la vigencia de la última versión."
+
+msgid "Explain the pause."
+msgstr "Justifique la pausa."
+
+msgid "Explain the closure."
+msgstr "Justifique el cierre."
+
+msgid "Invalid routine transition."
+msgstr "Transición de rutina no válida."
+
+msgid "Generation failed. Review permissions and the processing log."
+msgstr ""
+"Error de generación. Revise los permisos y el registro de procesamiento."
+
 msgid "Review the schedule changes before applying."
 msgstr "Revise los cambios del cronograma antes de aplicar."
 
@@ -34009,9 +35792,6 @@ msgstr "Campo obligatorio para el movimiento."
 
 msgid "Existing delivery"
 msgstr "Entrega existente"
-
-msgid "Delivery"
-msgstr "Entrega"
 
 msgid "Backlog item"
 msgstr "Tema del programa de trabajo"
@@ -35167,9 +36947,6 @@ msgstr ""
 msgid "Does not exist"
 msgstr "No hay tal cosa"
 
-msgid "Non-working day"
-msgstr "Día no laborable"
-
 #, python-format
 msgid "Parent: %(parent)s"
 msgstr "Parent: %(parent)s"
@@ -35534,629 +37311,3 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
-
-msgid "% · time limit"
-msgstr "% · plazo"
-
-msgid "A routine occurrence cannot belong to a project."
-msgstr "Una ocurrencia de rutina no puede pertenecer a un proyecto."
-
-msgid "Action execution"
-msgstr "Ejecución de la acción"
-
-msgid "Activate routine"
-msgstr "Activar rutina"
-
-msgid "Activities"
-msgstr "Actividades"
-
-msgid "Add the schedule after the last version's effective date."
-msgstr "Añada la programación después de la vigencia de la última versión."
-
-msgid "Alignment level"
-msgstr "Nivel de alineación"
-
-msgid "Approvals, authorizations and follow-up responsibilities do not represent execution."
-msgstr "Las aprobaciones, autorizaciones y responsabilidades de seguimiento no representan ejecución."
-
-msgid "Calendar preview"
-msgstr "Vista previa del calendario"
-
-msgid "Cancel the task; preserve the occurrence."
-msgstr "Cancele la tarea y conserve la ocurrencia."
-
-msgid "Close routine"
-msgstr "Cerrar rutina"
-
-msgid "Closed routines are read-only."
-msgstr "Las rutinas cerradas son de solo lectura."
-
-msgid "Confirm each link to reuse. Reusing a routine preserves its calendar."
-msgstr "Confirme cada vínculo que desea reutilizar. Reutilizar una rutina conserva su calendario."
-
-msgid "Context references"
-msgstr "Referencias de contexto"
-
-msgid "Coverage warnings"
-msgstr "Avisos de cobertura"
-
-msgid "Daily"
-msgstr "Diaria"
-
-msgid "Days to complete"
-msgstr "Días para la ejecución"
-
-msgid "Define a schedule before activation."
-msgstr "Defina una programación antes de activar."
-
-msgid "Edit routine"
-msgstr "Editar rutina"
-
-msgid "Effective from"
-msgstr "Vigente desde"
-
-msgid "Execution from the previous action"
-msgstr "Ejecución de la acción anterior"
-
-msgid "Execution requires a current plan or urgent authorization. Contact the planning manager."
-msgstr "La ejecución requiere un plan vigente o autorización de urgencia. Contacte con la gestión de planificación."
-
-msgid "Expected"
-msgstr "Previstas"
-
-msgid "Explain the closure."
-msgstr "Justifique el cierre."
-
-msgid "Explain the pause."
-msgstr "Justifique la pausa."
-
-msgid "Friday"
-msgstr "Viernes"
-
-msgid "Generated"
-msgstr "Generadas"
-
-msgid "Generation failed. Review permissions and the processing log."
-msgstr "Error de generación. Revise los permisos y el registro de procesamiento."
-
-msgid "Goal (optional)"
-msgstr "Meta opcional"
-
-msgid "Initial schedule"
-msgstr "Programación inicial"
-
-msgid "Interval"
-msgstr "Intervalo"
-
-msgid "Invalid execution type."
-msgstr "Tipo de ejecución no válido."
-
-msgid "Invalid routine transition."
-msgstr "Transición de rutina no válida."
-
-msgid "Link a standalone activity; project tasks and occurrences contribute through their parent."
-msgstr "Vincule una actividad independiente; las tareas de proyecto y ocurrencias contribuyen por su proyecto o rutina."
-
-msgid "Link activity"
-msgstr "Vincular actividad"
-
-msgid "Link routine"
-msgstr "Vincular rutina"
-
-msgid "List at least one aligned action."
-msgstr "Registre al menos una acción alineada."
-
-msgid "Monday"
-msgstr "Lunes"
-
-msgid "New routine"
-msgstr "Nueva rutina"
-
-msgid "New schedule version"
-msgstr "Nueva versión de la programación"
-
-msgid "No future occurrence in the current schedule."
-msgstr "No hay ocurrencias futuras en la programación actual."
-
-msgid "No linked activity visible."
-msgstr "No hay actividades vinculadas visibles."
-
-msgid "No linked routine visible."
-msgstr "No hay rutinas vinculadas visibles."
-
-msgid "No occurrences visible."
-msgstr "No hay ocurrencias visibles."
-
-msgid "No routines visible in this scope."
-msgstr "No hay rutinas visibles en este ámbito."
-
-#, python-format
-msgid "Objective %(code)s has no execution action."
-msgstr "El objetivo %(code)s no tiene acción de ejecución."
-
-msgid "Occurrence counts cover the action period up to today and the tasks you can access."
-msgstr "Los recuentos abarcan el período de la acción hasta hoy y las tareas a las que tiene acceso."
-
-msgid "Occurrence identity cannot be changed."
-msgstr "La identidad de la ocurrencia no puede cambiarse."
-
-msgid "Occurrences"
-msgstr "Ocurrencias"
-
-msgid "Occurrences awaiting generation"
-msgstr "Ocurrencias pendientes de generación"
-
-msgid "Pause routine"
-msgstr "Pausar rutina"
-
-msgid "Preserve schedule history; create a future version."
-msgstr "Conserve el historial de programación; cree una versión futura."
-
-msgid "Preserve the unit and time zone of an activated routine."
-msgstr "Conserve la unidad y la zona horaria de una rutina ya activada."
-
-msgid "Previous"
-msgstr "Anterior"
-
-msgid "Recurring"
-msgstr "Recurrente"
-
-msgid "Recurring work with a fixed calendar and traceable occurrences."
-msgstr "Trabajo recurrente con calendario fijo y ocurrencias trazables."
-
-msgid "Regularize the action links before changing the activity structure."
-msgstr "Regularice los vínculos con acciones antes de cambiar la estructura de la actividad."
-
-msgid "Resume routine"
-msgstr "Reanudar rutina"
-
-msgid "Review the calendar preview before activating the routine."
-msgstr "Revise la vista previa del calendario antes de activar la rutina."
-
-msgid "Routine"
-msgstr "Rutina"
-
-msgid "Routine updated."
-msgstr "Rutina actualizada."
-
-msgid "Routines"
-msgstr "Rutinas"
-
-msgid "Saturday"
-msgstr "Sábado"
-
-msgid "Schedule changes must take effect on a future date."
-msgstr "Los cambios de programación deben regir a partir de una fecha futura."
-
-msgid "Schedule history"
-msgstr "Historial de programación"
-
-msgid "Schedule history cannot be deleted."
-msgstr "El historial de programación no puede eliminarse."
-
-msgid "Select an active assignee."
-msgstr "Seleccione un ejecutor activo."
-
-msgid "Select an objective at the chosen level."
-msgstr "Seleccione un objetivo del nivel elegido."
-
-msgid "Select an objective from the authorizing plan revision."
-msgstr "Seleccione un objetivo de la revisión autorizante del plan."
-
-msgid "Select at least one weekday."
-msgstr "Seleccione al menos un día de la semana."
-
-msgid "Select one executor, role or capability."
-msgstr "Seleccione un ejecutor, rol o permiso."
-
-msgid "Select valid weekdays."
-msgstr "Seleccione días de la semana válidos."
-
-msgid "Sunday"
-msgstr "Domingo"
-
-msgid "The execution item is outside the authorized scope."
-msgstr "El elemento de ejecución está fuera del ámbito autorizado."
-
-msgid "The goal must belong to the selected objective and revision."
-msgstr "La meta debe pertenecer al objetivo y a la revisión seleccionados."
-
-msgid "The macro action must support the same strategic objective."
-msgstr "La macroacción debe apoyar el mismo objetivo estratégico."
-
-msgid "Thursday"
-msgstr "Jueves"
-
-msgid "Tuesday"
-msgstr "Martes"
-
-msgid "Wednesday"
-msgstr "Miércoles"
-
-msgid "Weekdays"
-msgstr "Días de la semana"
-
-msgid "Weekly"
-msgstr "Semanal"
-
-msgid "Work status is evidence. Official action progress and indicator results remain separate."
-msgstr "El estado del trabajo es una evidencia. El progreso oficial de la acción y los resultados de los indicadores se supervisan por separado."
-
-msgid "Yearly"
-msgstr "Anual"
-
-msgid "You cannot manage routines in this unit."
-msgstr "No puede gestionar rutinas en esta unidad."
-
-msgid "— Action execution"
-msgstr "— Ejecución de la acción"
-
-msgid "Shared execution effort (hours)"
-msgstr "Esfuerzo de la ejecución compartida (horas)"
-
-msgid "Visible tasks counted once"
-msgstr "Tareas visibles contadas una sola vez"
-
-msgid "Last successful generation"
-msgstr "Última generación correcta"
-
-msgid "Planning authorization"
-msgstr "Autorización de planificación"
-
-msgid "Review planning coverage"
-msgstr "Revisar cobertura de planificación"
-
-msgid "No context references visible."
-msgstr "No hay referencias de contexto visibles."
-
-msgid "Configurable flows"
-msgstr "Flujos configurables"
-
-msgid "Manage configurable flows"
-msgstr "Gestionar flujos configurables"
-
-msgid "Maintain flow templates, their steps and the institutional calendar."
-msgstr "Mantener plantillas de flujo, sus pasos y el calendario institucional."
-
-msgid "Flows"
-msgstr "Flujos"
-
-msgid "Flow"
-msgstr "Flujo"
-
-msgid "Start flow"
-msgstr "Iniciar flujo"
-
-msgid "New flow template"
-msgstr "Nueva plantilla de flujo"
-
-msgid "Flow template"
-msgstr "Plantilla de flujo"
-
-msgid "Edit flow template"
-msgstr "Editar plantilla de flujo"
-
-msgid "Institutional calendar"
-msgstr "Calendario institucional"
-
-msgid "Contract renewal"
-msgstr "Renovación contractual"
-
-msgid "Procurement cancelled."
-msgstr "Adquisición cancelada."
-
-#, python-format
-msgid "%(label)s flow"
-msgstr "Flujo de %(label)s"
-
-msgid "Open flow"
-msgstr "Abrir flujo"
-
-msgid "Projected end"
-msgstr "Fin proyectado"
-
-#, python-format
-msgid "%(done)s of %(total)s steps closed"
-msgstr "%(done)s de %(total)s pasos cerrados"
-
-msgid "until"
-msgstr "hasta"
-
-msgid "Last flow"
-msgstr "Último flujo"
-
-msgid "Latest start to finish before the target date"
-msgstr "Fecha límite de inicio para terminar antes de la fecha objetivo"
-
-msgid "No flow started."
-msgstr "Ningún flujo iniciado."
-
-msgid "Holidays and other non-working days (or exceptional working days) used by every flow. Project calendars are kept per project."
-msgstr "Feriados y demás días no laborables (o días laborables excepcionales) usados por todos los flujos. Los calendarios de proyecto se mantienen por proyecto."
-
-msgid "Templates"
-msgstr "Plantillas"
-
-msgid "Add day"
-msgstr "Agregar día"
-
-msgid "No calendar exceptions: flows count Monday to Friday."
-msgstr "Sin excepciones en el calendario: los flujos cuentan de lunes a viernes."
-
-msgid "Started on"
-msgstr "Iniciado el"
-
-msgid "Open record"
-msgstr "Abrir registro"
-
-msgid "Completed on"
-msgstr "Completado el"
-
-msgid "Planned end"
-msgstr "Fin previsto"
-
-msgid "Slack (working days)"
-msgstr "Holgura (días hábiles)"
-
-msgid "Projected / actual"
-msgstr "Proyectado / real"
-
-msgid "Delay (working days)"
-msgstr "Retraso (días hábiles)"
-
-msgid "Cancel flow"
-msgstr "Cancelar flujo"
-
-msgid "Cancel flow and its open tasks"
-msgstr "Cancelar el flujo y sus tareas abiertas"
-
-msgid "Configurable flows in progress, projected from the actual progress of their steps."
-msgstr "Flujos configurables en curso, proyectados a partir del avance real de sus pasos."
-
-msgid "Flows that should already have started"
-msgstr "Flujos que ya deberían haber comenzado"
-
-msgid "Latest start"
-msgstr "Fecha límite de inicio"
-
-msgid "Flow type"
-msgstr "Tipo de flujo"
-
-msgid "No flows in this view."
-msgstr "Ningún flujo en esta vista."
-
-msgid "Every step of the template becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish."
-msgstr "Cada paso de la plantilla se convierte ahora en una tarea, con fechas previstas; los pasos siguientes se reprograman a medida que terminan los anteriores."
-
-#, python-format
-msgid "%(count)s working day on the critical path"
-msgid_plural "%(count)s working days on the critical path"
-msgstr[0] "%(count)s día hábil en la ruta crítica"
-msgstr[1] "%(count)s días hábiles en la ruta crítica"
-
-msgid "Safety margin"
-msgstr "Margen de seguridad"
-
-msgid "Default"
-msgstr "Predeterminada"
-
-#, python-format
-msgid "%(count)s running flow keeps the steps it started with."
-msgid_plural "%(count)s running flows keep the steps they started with."
-msgstr[0] "%(count)s flujo en curso mantiene los pasos con los que comenzó."
-msgstr[1] "%(count)s flujos en curso mantienen los pasos con los que comenzaron."
-
-msgid "Simulation for a flow started today, using the institutional calendar. History shows the actual working days of finished flows of this type."
-msgstr "Simulación de un flujo iniciado hoy, con el calendario institucional. El historial muestra los días hábiles reales de los flujos terminados de este tipo."
-
-msgid "Estimate"
-msgstr "Estimación"
-
-msgid "History (median · P80)"
-msgstr "Historial (mediana · P80)"
-
-msgid "Simulated period"
-msgstr "Período simulado"
-
-msgid "Unit of the record"
-msgstr "Unidad del registro"
-
-msgid "No steps."
-msgstr "Ningún paso."
-
-msgid "Each step becomes a task when a flow starts. Durations are working days of the institutional calendar."
-msgstr "Cada paso se convierte en una tarea cuando comienza un flujo. Las duraciones son días hábiles del calendario institucional."
-
-msgid "Choose one of assignee, role or capability per step; the unit defaults to the unit of the record. Codes identify steps in dependencies and in the duration history — keep them stable. Empty extra rows are ignored; save to get more rows."
-msgstr "Elija un responsable, rol o capacidad por paso; la unidad predeterminada es la del registro. Los códigos identifican los pasos en las dependencias y en el historial de duraciones: manténgalos estables. Las filas adicionales vacías se ignoran; guarde para obtener más filas."
-
-msgid "New step"
-msgstr "Nuevo paso"
-
-msgid "Templates of steps, durations and responsibilities. Starting a flow creates every step as a task and projects its end."
-msgstr "Plantillas de pasos, duraciones y responsabilidades. Iniciar un flujo crea cada paso como tarea y proyecta su fin."
-
-msgid "New template"
-msgstr "Nueva plantilla"
-
-msgid "Critical path (working days)"
-msgstr "Ruta crítica (días hábiles)"
-
-msgid "No flow templates yet. Create one per flow type and mark it as the default."
-msgstr "Aún no hay plantillas de flujo. Cree una por tipo de flujo y márquela como predeterminada."
-
-msgid "Define the steps, durations and people of each flow and the institutional calendar."
-msgstr "Defina los pasos, las duraciones y las personas de cada flujo y el calendario institucional."
-
-msgid "active template"
-msgid_plural "active templates"
-msgstr[0] "plantilla activa"
-msgstr[1] "plantillas activas"
-
-msgid "Step codes separated by commas. Blank: previous step. \"-\": starts with the flow."
-msgstr "Códigos de los pasos separados por comas. En blanco: paso anterior. \"-\": comienza con el flujo."
-
-msgid "The date the flow must be finished by; the projection is compared with it."
-msgstr "Fecha en la que el flujo debe haber terminado; la proyección se compara con ella."
-
-msgid "Institutional calendar day"
-msgstr "Día del calendario institucional"
-
-msgid "Safety margin (working days)"
-msgstr "Margen de seguridad (días hábiles)"
-
-msgid "Slack below this margin marks a run at risk and anticipates the latest start."
-msgstr "Una holgura inferior a este margen marca la ejecución en riesgo y adelanta la fecha límite de inicio."
-
-msgid "Default for the flow type"
-msgstr "Predeterminada para el tipo de flujo"
-
-msgid "Flow templates"
-msgstr "Plantillas de flujo"
-
-msgid "Select a registered flow type."
-msgstr "Seleccione un tipo de flujo registrado."
-
-msgid "An inactive template cannot be the default."
-msgstr "Una plantilla inactiva no puede ser la predeterminada."
-
-msgid "Use letters, digits, dot, dash or _."
-msgstr "Use letras, dígitos, punto, guion o _."
-
-msgid "Stable identifier; keeps historical durations comparable."
-msgstr "Identificador estable; mantiene comparables las duraciones históricas."
-
-msgid "Empty: the unit of the record the flow runs for."
-msgstr "En blanco: la unidad del registro para el que se ejecuta el flujo."
-
-msgid "Estimated duration (working days)"
-msgstr "Duración estimada (días hábiles)"
-
-msgid "Predecessors"
-msgstr "Predecesores"
-
-msgid "Flow step"
-msgstr "Paso del flujo"
-
-msgid "Flow steps"
-msgstr "Pasos del flujo"
-
-msgid "Select one assignee, role or capability."
-msgstr "Seleccione un responsable, rol o capacidad."
-
-msgid "Flow run"
-msgstr "Ejecución de flujo"
-
-msgid "Flow runs"
-msgstr "Ejecuciones de flujo"
-
-msgid "Planned start"
-msgstr "Inicio previsto"
-
-msgid "Projected start"
-msgstr "Inicio proyectado"
-
-msgid "Flow run step"
-msgstr "Paso de la ejecución de flujo"
-
-msgid "Flow run steps"
-msgstr "Pasos de la ejecución de flujo"
-
-msgid "Flow template saved."
-msgstr "Plantilla de flujo guardada."
-
-msgid "Template duplicated as inactive; review it before activating."
-msgstr "Plantilla duplicada como inactiva; revísela antes de activarla."
-
-msgid "Calendar day removed."
-msgstr "Día del calendario eliminado."
-
-msgid "Calendar day saved."
-msgstr "Día del calendario guardado."
-
-msgid "Flow started and its tasks created."
-msgstr "Flujo iniciado y sus tareas creadas."
-
-msgid "Flow cancelled; its open tasks were cancelled."
-msgstr "Flujo cancelado; sus tareas abiertas fueron canceladas."
-
-msgid "This flow is no longer running."
-msgstr "Este flujo ya no está en ejecución."
-
-msgid "Every step was cancelled."
-msgstr "Todos los pasos fueron cancelados."
-
-#, python-brace-format
-msgid "Step code {code} is repeated."
-msgstr "El código de paso {code} está repetido."
-
-msgid "A flow needs at least one step."
-msgstr "Un flujo necesita al menos un paso."
-
-#, python-brace-format
-msgid "Step {code} depends on unknown step {predecessor}."
-msgstr "El paso {code} depende del paso desconocido {predecessor}."
-
-#, python-brace-format
-msgid "Step {code} cannot depend on itself."
-msgstr "El paso {code} no puede depender de sí mismo."
-
-#, python-brace-format
-msgid "The steps {codes} form a dependency cycle."
-msgstr "Los pasos {codes} forman un ciclo de dependencia."
-
-#, python-brace-format
-msgid "{name} (copy)"
-msgstr "{name} (copia)"
-
-msgid "You cannot operate flows for this record."
-msgstr "No puede operar flujos de este registro."
-
-msgid "Unknown flow type."
-msgstr "Tipo de flujo desconocido."
-
-msgid "This record no longer accepts a flow."
-msgstr "Este registro ya no admite un flujo."
-
-msgid "A flow is already running for this record."
-msgstr "Ya hay un flujo en curso para este registro."
-
-msgid "Select an active template of this flow type."
-msgstr "Seleccione una plantilla activa de este tipo de flujo."
-
-#, python-brace-format
-msgid "Flow late: {value0}"
-msgstr "Flujo atrasado: {value0}"
-
-#, python-brace-format
-msgid "Flow at risk: {value0}"
-msgstr "Flujo en riesgo: {value0}"
-
-#, python-brace-format
-msgid "Projected end {value0}; target {value1}."
-msgstr "Fin proyectado {value0}; objetivo {value1}."
-
-msgid "Explain why the flow is cancelled."
-msgstr "Explique por qué se cancela el flujo."
-
-msgid "Reprojection failed. It will be retried by the daily job."
-msgstr "La reproyección falló. La rutina diaria la volverá a intentar."
-
-msgid "The record was closed."
-msgstr "El registro fue cerrado."
-
-msgid "Reprojection failed. Review the processing log."
-msgstr "La reproyección falló. Revise el registro de procesamiento."
-
-#, python-brace-format
-msgid "Start the flow for {value0}: deadline passed"
-msgstr "Inicie el flujo de {value0}: fecha límite vencida"
-
-#, python-brace-format
-msgid "Start the flow for {value0} by {value1}"
-msgstr "Inicie el flujo de {value0} antes del {value1}"
-
-#, python-brace-format
-msgid "{value0} working days of steps and {value1} of margin before {value2}."
-msgstr "{value0} días hábiles de pasos y {value1} de margen antes del {value2}."
-

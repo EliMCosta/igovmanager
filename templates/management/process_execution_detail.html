@@ -1,0 +1,57 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{{ execution.subject_label }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{{ entry.code }} · {{ entry.name }}</span><h1>{{ execution.subject_label }}</h1><p class="page-header-description">{% include "management/_execution_state_badge.html" %}</p></div>
+  <div class="page-header-actions">{% if source_url %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% translate "Open source record" %}</a>{% endif %}</div>
+</header>
+{% include "management/_process_catalog_tabs.html" %}
+{% include "management/_process_monitoring_tabs.html" %}
+{% if execution.divergence %}<p class="panel mb-4" role="alert"><span class="ui-badge ui-tone-danger">{% translate "Divergent" %}</span> {{ execution.divergence }} {% translate "The source record prevails; the observation is kept for review." %}</p>{% endif %}
+{% if execution.needs_rebuild %}<p class="panel mb-4" role="status"><span class="ui-badge ui-tone-warning">{% translate "Projection pending" %}</span> {% translate "Events are stored; the summary below will be refreshed by the next maintenance run." %}</p>{% endif %}
+{% if definition_changed %}<p class="panel mb-4" role="status">{% blocktranslate with version=execution.definition.catalog_version %}Started under catalog {{ version }}. Each event keeps the definition version it was recorded with.{% endblocktranslate %}</p>{% endif %}
+
+<section class="panel mb-4"><dl class="grid grid-cols-2 md:grid-cols-5 gap-4">
+  <div><dt>{% translate "Unit" %}</dt><dd>{{ execution.unit|default:"—" }}</dd></div>
+  <div><dt>{% translate "Started" %}</dt><dd>{% if execution.started_at %}{{ execution.started_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% translate "Unknown (partial history)" %}{% endif %}</dd></div>
+  <div><dt>{% translate "Ended" %}</dt><dd>{{ execution.ended_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}{% if execution.path == "reuse" %}<div class="text-sm text-muted">{% translate "Previous approval reused" %}</div>{% endif %}</dd></div>
+  <div><dt>{% translate "Cycle time (days)" %}</dt><dd>{% if execution.cycle_days is None %}—{% else %}{{ execution.cycle_days|floatformat:1 }}{% endif %}</dd></div>
+  <div><dt>{% translate "Returns / withdrawals" %}</dt><dd>{{ execution.rework_count }} / {{ execution.withdrawal_count }}</dd></div>
+</dl>
+{% if execution.predecessor %}<p class="text-sm mt-2">{% translate "Previous revision" %}: <a href="{% scope_link %}{% url 'management:process-execution-detail' execution.predecessor.pk %}{% endscope_link %}">{{ execution.predecessor.subject_label }}</a></p>{% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="occurrences-heading">
+  <div class="panel-heading"><h2 id="occurrences-heading">{% translate "Activities" %}</h2><p class="text-muted">{% translate "Time in an activity is elapsed calendar time, including waiting." %}</p></div>
+  {% if occurrences %}
+  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="occurrences-heading">
+    <thead><tr><th>{% translate "Activity" %}</th><th class="ui-cell-numeric">{% translate "Attempt" %}</th><th>{% translate "Entered" %}</th><th>{% translate "Left" %}</th><th class="ui-cell-numeric">{% translate "Days" %}</th><th>{% translate "Responsible" %}</th></tr></thead>
+    <tbody>{% for occurrence in occurrences %}<tr><td>{{ occurrence.name }}</td><td class="ui-cell-numeric">{{ occurrence.attempt }}</td><td>{{ occurrence.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td><td>{% if occurrence.exited_at %}{{ occurrence.exited_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}<span class="ui-badge ui-tone-light">{% translate "Current" %}</span>{% endif %}</td><td class="ui-cell-numeric">{{ occurrence.stay_days|floatformat:1 }}</td><td>{% if occurrence.responsible %}{{ occurrence.responsible.get_full_name|default:occurrence.responsible.username }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No activity stay is known.") message=_("The history of this execution is partial.") variant="compact" %}{% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="timeline-heading">
+  <div class="panel-heading"><h2 id="timeline-heading">{% translate "Timeline and evidence" %}</h2></div>
+  <ol class="grid gap-3">
+  {% for event in events %}
+    <li class="border-l-2 pl-3{% if event.superseded %} opacity-60{% endif %}">
+      <p><strong>{{ event.label }}</strong> · <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if event.actor %} · {{ event.actor.get_full_name|default:event.actor.username }}{% endif %}{% if event.responsible %} → {{ event.responsible.get_full_name|default:event.responsible.username }}{% endif %}</p>
+      <p class="text-sm text-muted">{{ event.get_ingestion_display }} · {{ event.source }} · {% translate "Definition" %} {{ event.definition.catalog_version }}/{{ event.definition.mapping_version }}{% if event.late %} · <span class="ui-badge ui-tone-warning">{% blocktranslate with when=event.recorded_at|date:"SHORT_DATETIME_FORMAT" %}Recorded late, at {{ when }}{% endblocktranslate %}</span>{% endif %}{% if event.superseded %} · <span class="ui-badge ui-tone-secondary">{% translate "Corrected" %}</span>{% endif %}{% if event.corrects_id %} · {% translate "Correction of an earlier record" %}{% endif %}{% if event.attributes.decided_on %} · {% translate "Decision dated" %} {{ event.attributes.decided_on }}{% endif %}</p>
+      {% if event.audit_event %}<p class="text-sm">{% translate "Evidence" %}: {% if can_read_audit %}<a href="{% url 'management:audit-detail' event.audit_event.pk %}">{% translate "audit event" %} #{{ event.audit_event.pk }}</a>{% else %}{% translate "audit event" %} #{{ event.audit_event.pk }}{% endif %} · <code title="{% translate 'Hash-chained audit entry' %}">{{ event.audit_event.entry_hash|slice:":16" }}</code></p>{% endif %}
+      {% if can_correct and not event.superseded %}
+      <details class="text-sm"><summary>{% translate "Correct when this happened" %}</summary>
+        <form method="post" action="{% url 'management:process-execution-event-correct' execution.pk event.pk %}" class="grid gap-2 mt-2 max-w-md">{% csrf_token %}
+          <label for="occurred-{{ event.pk }}">{% translate "When it actually happened" %}</label><input class="ui-input" type="datetime-local" id="occurred-{{ event.pk }}" name="occurred_at" required>
+          <label for="reason-{{ event.pk }}">{% translate "Reason" %}</label><textarea class="ui-input" id="reason-{{ event.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
+          <button class="ui-button ui-button-secondary">{% translate "Record correction" %}</button>
+        </form>
+      </details>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

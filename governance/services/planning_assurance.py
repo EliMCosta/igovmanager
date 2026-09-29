@@ -38,7 +38,7 @@ DIMENSIONS = {
 }
 
 
-def team(actor, revision, *, consolidate=False):
+def team(actor, revision, *, consolidate=False, action="update"):
     arch.require_module("planning-cycles")
     cycle = revision.plan.cycle
     membership = cycle.team_memberships.filter(user=actor, active=True)
@@ -49,8 +49,8 @@ def team(actor, revision, *, consolidate=False):
             raise PermissionDenied(_("Only cycle coordination can consolidate the assessment."))
         planning.ensure_cycle_manager(actor, cycle, action="execute")
     elif not (
-        planning._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action="update")
-        or planning._has_cycle_contributor_capability(actor, cycle, action="update")
+        planning._has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
+        or planning._has_cycle_contributor_capability(actor, cycle, action=action)
     ):
         raise PermissionDenied
 
@@ -65,9 +65,12 @@ def visible_assessments(actor):
             r.pk for r in rows if planning.can_view_cycle(actor, r.plan_revision.plan.cycle, restricted=True)
         ]
     )
+    from governance.services.planning_solutions import visible as visible_solutions
     from governance.services.planning_value import visible_demands
 
-    rows = rows.filter(demand__in=visible_demands(actor))
+    rows = rows.filter(
+        Q(solution__in=visible_solutions(actor)) | Q(solution__isnull=True, demand__in=visible_demands(actor))
+    )
     # Do not leak frozen evidence when access to one of its source records was withdrawn.
     for name in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
         model = m.PlanningSolutionAssessment._meta.get_field(name).related_model
@@ -81,7 +84,12 @@ def visible_assessments(actor):
 
 
 def can_read_evidence(actor, revision):
-    if revision.solution_assessments.exists() or revision.architecture_scenarios.exists():
+    if (
+        revision.solution_assessments.filter(
+            Q(solution__analysis_level="COMPLETE") | Q(solution__isnull=True)
+        ).exists()
+        or revision.architecture_scenarios.exists()
+    ):
         try:
             arch.require_module()
         except PermissionDenied:
@@ -98,6 +106,10 @@ def related(actor, model):
     if model is m.PlanningOperationalHandover:
         rows = model.objects.filter(action__in=related(actor, m.PlanningAction))
         return rows.exclude(service__in=m.Service.objects.exclude(pk__in=related(actor, m.Service)))
+    if model in {m.PlanningSolution, m.PlanningNeed, m.PlanningGoal}:
+        from governance.services.planning_solutions import related as solution_related
+
+        return solution_related(actor, model)
     if model is m.PlanningSolutionAssessment:
         return visible_assessments(actor)
     if model in {entry[0] for entry in arch.RESOURCES.values()} or model is m.ICTPlanRevision:
@@ -255,14 +267,18 @@ def save_assessment(actor, instance, values):
     )
     team(actor, revision)
     editable(revision)
-    if not revision.planningactions.filter(needs__inventory_item_id=instance.demand_id).exists():
-        raise ValidationError(_("Link this need to a plan action before assessing its solution."))
-    if not has_action_capability(
-        actor, CapabilityCode.PLANNING_MANAGE, "update", unit_id=str(instance.demand.unit_id)
-    ) and not has_action_capability(
-        actor, CapabilityCode.PLANNING_CONTRIBUTE, "update", unit_id=str(instance.demand.unit_id)
-    ):
-        raise PermissionDenied
+    from governance.services import planning_solutions
+
+    if not instance.solution_id:
+        raise ValidationError(_("Assess a planning solution with accepted needs."))
+    planning_solutions.require(actor, instance.solution)
+    planning_solutions.validate_links(
+        instance.solution, instance.solution.needs.all(), instance.solution.goals.all()
+    )
+    if not instance.solution.needs.exists():
+        raise ValidationError(_("Link accepted needs before assessing the solution."))
+    # The solution owns new assessments. Retain demand only as legacy provenance:
+    # assigning its first need would reserve that demand after a regrouping.
     instance.state = "DRAFT"
     instance.save()
     for name, rows in relations.items():
@@ -276,21 +292,62 @@ def assessment_definition(item):
 
     option = item.option
     # Never read the mutable global selection for an approved assessment.
-    demand = item.demand
+    demand = item.solution or item.demand
     demand.selected_option = option
     return arch.json_ready(
         {
             "requirements": item.requirements,
-            "need": {
-                "id": str(demand.pk),
-                "description": demand.description,
-                "essential_requirements": demand.essential_requirements,
-                "beneficiaries": demand.beneficiaries,
-                "service": str(demand.service_id or ""),
-                "process": str(demand.process_id or ""),
-                "institutional_objective": str(demand.institutional_objective_id or ""),
-                "outcome": demand.expected_outcome,
-            },
+            **(
+                {
+                    "needs": [
+                        {
+                            "id": str(n.pk),
+                            "inventory_id": str(n.inventory_item_id),
+                            "description": n.description,
+                            "outcome": n.expected_outcome,
+                            "requirements": n.inventory_item.essential_requirements
+                            if n.inventory_item_id
+                            else "",
+                        }
+                        for n in item.solution.needs.select_related("inventory_item").order_by("pk")
+                    ],
+                    "analysis_level": item.solution.analysis_level,
+                    "analysis_reason": item.solution.analysis_reason,
+                    "single_option_reason": item.solution.single_option_reason,
+                    "high_risk": item.solution.high_risk,
+                    "significant_change": item.solution.significant_change,
+                    "scope": item.solution.description,
+                    "alternatives": list(
+                        item.solution.options.order_by("pk").values(
+                            "id",
+                            "title",
+                            "approach",
+                            "description",
+                            "expected_benefit",
+                            "risks",
+                            "initial_cost",
+                            "annual_running_cost",
+                            "migration_cost",
+                            "retirement_cost",
+                            "person_days",
+                            "assumptions",
+                        )
+                    ),
+                }
+                if item.solution_id
+                else {
+                    "need": {
+                        "id": str(demand.pk),
+                        "description": demand.description,
+                        "essential_requirements": demand.essential_requirements,
+                        "beneficiaries": demand.beneficiaries,
+                        "service": str(demand.service_id or ""),
+                        "process": str(demand.process_id or ""),
+                        "institutional_objective": str(demand.institutional_objective_id or ""),
+                        "outcome": demand.expected_outcome,
+                    }
+                }
+            ),
             "catalog_analysis": item.catalog_analysis,
             "conclusion": item.conclusion,
             "complementary_scope": item.complementary_scope,
@@ -350,7 +407,10 @@ def scenario_definition(scenario):
 
 def assessment_issues(item, *, current=False):
     issues = []
-    modules = {"architecture"}
+    simplified = bool(item.solution_id and item.solution.analysis_level == "SIMPLIFIED")
+    modules = set() if simplified else {"architecture"}
+    if item.scenario_id or item.elements.exists():
+        modules.add("architecture")
     for field, module in {
         "contracts": "contracts-register",
         "risks": "risks",
@@ -368,10 +428,15 @@ def assessment_issues(item, *, current=False):
 
     if not item.requirements.strip() or not item.catalog_analysis.strip():
         issues.append(_("Describe the requirements and the alternatives examined."))
-    if not isinstance(item.dimensions, dict) or set(item.dimensions) != set(DIMENSIONS):
+    dimensions = (
+        {key: DIMENSIONS[key] for key in ("capacity", "cost", "risk", "outcomes")}
+        if simplified
+        else DIMENSIONS
+    )
+    if not isinstance(item.dimensions, dict) or not set(dimensions).issubset(item.dimensions):
         issues.append(_("Assess every required technical dimension."))
     else:
-        for key, label in DIMENSIONS.items():
+        for key, label in dimensions.items():
             row = item.dimensions[key]
             if (
                 not isinstance(row, dict)
@@ -386,7 +451,8 @@ def assessment_issues(item, *, current=False):
             if isinstance(row, dict) and row.get("pending"):
                 issues.append(_("Resolve relevant pending evidence: %(dimension)s.") % {"dimension": label})
     if (
-        item.conclusion in {"EXISTING", "ADAPT"}
+        not simplified
+        and item.conclusion in {"EXISTING", "ADAPT"}
         and not item.elements.filter(kind="RESOURCE", resource__isnull=False).exists()
     ):
         issues.append(_("Identify the catalog elements supporting reuse or adaptation."))
@@ -394,13 +460,18 @@ def assessment_issues(item, *, current=False):
         issues.append(_("An existing adequate solution requires the reuse alternative."))
     if item.conclusion == "ADAPT" and item.option.approach != "IMPROVE":
         issues.append(_("A viable adaptation requires the improvement alternative."))
-    if item.option.approach != "NO_CHANGE" and item.conclusion != "EXISTING" and not item.scenario_id:
+    if (
+        not simplified
+        and item.option.approach != "NO_CHANGE"
+        and item.conclusion != "EXISTING"
+        and not item.scenario_id
+    ):
         issues.append(_("Describe the target architecture and transition for the proposed change."))
     for element in item.elements.all():
         if not arch.is_current(element):
             issues.append(_("Verify or refresh the linked architecture evidence."))
-    if item.scenario_id and not item.scenario.transitions.exists():
-        issues.append(_("Define the implementation and retirement transitions for the target scenario."))
+    if item.scenario_id and not item.scenario.transition_strategy.strip():
+        issues.append(_("Describe the implementation and retirement strategy before creating actions."))
     if current and (item.state != "COMPLETE" or item.snapshot != assessment_definition(item)):
         issues.append(_("Consolidate the current technical assessment before proceeding."))
     return issues
@@ -431,7 +502,9 @@ def complete_assessment(actor, item):
 
 
 def plan_issues(revision):
-    issues = []
+    from governance.services import planning_solutions
+
+    issues = planning_solutions.plan_issues(revision)
     if revision.planningbudgetitems.filter(planned_amount__lt=0).exists():
         issues.append(_("Annual planning allocations cannot be negative."))
     if not revision.plan.cycle.appraisal_body_id:
@@ -472,14 +545,6 @@ def plan_issues(revision):
             issues.append(
                 _("Define operational handover requirements for action %(action)s.") % {"action": action.code}
             )
-        for need in action.needs.select_related("inventory_item"):
-            assessment = revision.solution_assessments.filter(demand_id=need.inventory_item_id).first()
-            if not assessment:
-                issues.append(
-                    _("Complete the integrated solution assessment for need %(need)s.") % {"need": need.code}
-                )
-            else:
-                issues.extend(assessment_issues(assessment, current=True))
     issues.extend(strategic_budget_issues(revision))
     return list(dict.fromkeys(issues))
 
@@ -524,8 +589,14 @@ def payload(revision, *, public=False, restricted=True):
         return {"assessments_omitted": True}
     return {
         "assessments": [
-            {"need": str(a.demand_id), "state": a.state, "evidence": a.snapshot}
-            for a in revision.solution_assessments.order_by("demand_id")
+            {
+                "solution": str(a.solution_id or ""),
+                "needs": list(a.solution.needs.values_list("code", flat=True)) if a.solution_id else [],
+                "need": str(a.demand_id or ""),
+                "state": a.state,
+                "evidence": a.snapshot,
+            }
+            for a in revision.solution_assessments.order_by("demand_id", "solution_id", "pk")
         ],
         "scenarios": [scenario_definition(s) for s in revision.architecture_scenarios.order_by("title")],
         "action_requirements": [
@@ -587,6 +658,11 @@ def procurement_issues(procurement):
         ).exists():
             issues.append(_("Final approval of this authorization could not be proven."))
         issues.extend(assessment_issues(assessment, current=True))
+        if assessment.solution_id and (
+            assessment.solution.state != "SELECTED"
+            or assessment.solution.selected_option_id != assessment.option_id
+        ):
+            issues.append(_("The chosen alternative needs its own consolidated assessment."))
         if assessment.conclusion in {"EXISTING", "ADAPT"}:
             if not assessment.complementary_scope.strip():
                 issues.append(_("The catalog already meets the need; duplicate procurement is blocked."))
@@ -603,7 +679,14 @@ def procurement_issues(procurement):
             issues.append(
                 _("The acquisition must match the scope explicitly approved in the technical assessment.")
             )
-        if not row.action.needs.filter(inventory_item_id=assessment.demand_id).exists():
+        covered_demands = (
+            set(assessment.solution.needs.values_list("inventory_item_id", flat=True))
+            if assessment.solution_id
+            else {assessment.demand_id}
+        )
+        if not row.action.needs.filter(inventory_item_id__in=covered_demands).exists() or (
+            assessment.solution_id and row.action.solution_id != assessment.solution_id
+        ):
             issues.append(_("The action does not cover this procurement need."))
         if not row.scope.strip() or row.amount <= 0:
             issues.append(_("Specify the authorized scope and positive annual amount."))
@@ -617,7 +700,16 @@ def procurement_issues(procurement):
         ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
         if used > authorized:
             issues.append(_("Procurement allocations exceed the action's annual authorization."))
-    if procurement.demand_ids() - {row.assessment.demand_id for row in allocations}:
+    covered = set()
+    for row in allocations:
+        covered.update(
+            row.action.needs.filter(pk__in=row.assessment.solution.needs.values("pk")).values_list(
+                "inventory_item_id", flat=True
+            )
+            if row.assessment.solution_id
+            else [row.assessment.demand_id]
+        )
+    if procurement.demand_ids() - covered:
         issues.append(_("Every participating need requires an authorized allocation."))
     return list(dict.fromkeys(issues))
 

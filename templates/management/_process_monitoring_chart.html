@@ -1,0 +1,16 @@
+{% load i18n %}
+<figure class="process-chart">
+  <figcaption class="font-semibold">{{ title }}</figcaption>
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.total_height }}" width="100%" role="img" aria-label="{{ title }}" preserveAspectRatio="xMidYMid meet" style="max-height:14rem">
+    <line x1="0" x2="{{ chart.width }}" y1="{{ chart.height }}" y2="{{ chart.height }}" stroke="var(--gov-border)" stroke-width="1"/>
+    {% for bar in chart.bars %}
+    <g>
+      <title>{{ bar.row.month|date:"M Y" }}: {% if bar.value is None %}{% translate "no data" %}{% else %}{{ bar.value|floatformat:digits }}{% endif %}</title>
+      <rect x="{{ bar.x|stringformat:'.1f' }}" y="0" width="{{ bar.width|stringformat:'.1f' }}" height="{{ chart.height }}" fill="transparent"/>
+      {% if bar.value is not None %}<rect x="{{ bar.x|stringformat:'.1f' }}" y="{{ bar.y|stringformat:'.1f' }}" width="{{ bar.width|stringformat:'.1f' }}" height="{{ bar.height|stringformat:'.1f' }}" rx="3" fill="var(--gov-primary)"/>{% else %}<text x="{{ bar.x|stringformat:'.1f' }}" y="{{ chart.gap_y }}" font-size="11" fill="var(--gov-muted)">—</text>{% endif %}
+      <text x="{{ bar.x|stringformat:'.1f' }}" y="{{ chart.label_y }}" font-size="11" fill="var(--gov-muted)">{{ bar.row.month|date:"M" }}</text>
+    </g>
+    {% endfor %}
+    {% if chart.target_y is not None %}<line x1="0" x2="{{ chart.width }}" y1="{{ chart.target_y|stringformat:'.1f' }}" y2="{{ chart.target_y|stringformat:'.1f' }}" stroke="var(--gov-ink-soft)" stroke-width="2" stroke-dasharray="6 4"/><text x="{{ chart.width }}" y="{{ chart.target_label_y|stringformat:'.1f' }}" text-anchor="end" font-size="11" fill="var(--gov-ink-soft)">{% translate "Target" %} {{ chart.target|floatformat:1 }}</text>{% endif %}
+  </svg>
+</figure>

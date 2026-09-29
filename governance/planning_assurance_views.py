@@ -11,8 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from core.models import CapabilityCode, OrganizationUnit
-from core.permissions import CapabilityGrants
+from core.models import OrganizationUnit
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
@@ -26,7 +25,14 @@ def assessment_form(actor, *args, **kwargs):
     fields = [name for name in arch.editable_fields(m.PlanningSolutionAssessment) if name != "dimensions"]
     base = forms.modelform_factory(m.PlanningSolutionAssessment, form=StyledModelForm, fields=fields)
     form_fields = {}
-    for key, label in service.DIMENSIONS.items():
+    selected = kwargs.get("instance")
+    solution = selected.solution if selected and selected.solution_id else None
+    dimensions = (
+        {k: service.DIMENSIONS[k] for k in ("capacity", "cost", "risk", "outcomes")}
+        if solution and solution.analysis_level == "SIMPLIFIED"
+        else service.DIMENSIONS
+    )
+    for key, label in dimensions.items():
         form_fields[f"{key}_applicable"] = forms.BooleanField(
             label=_("Applicable: %(dimension)s") % {"dimension": label}, required=False
         )
@@ -41,7 +47,7 @@ def assessment_form(actor, *args, **kwargs):
     form = type("IntegratedAssessmentForm", (base,), form_fields)(*args, **kwargs)
     for name, label in {
         "plan_revision": _("Plan revision"),
-        "demand": _("Demand"),
+        "solution": _("Solution"),
         "option": _("Solution option"),
         "scenario": _("Target scenario"),
         "conclusion": _("Conclusion"),
@@ -61,18 +67,16 @@ def assessment_form(actor, *args, **kwargs):
             "fields": [f"{key}_{name}" for name in ("applicable", "conclusion", "evidence")],
             "secondary": True,
         }
-        for key, label in service.DIMENSIONS.items()
+        for key, label in dimensions.items()
     ]
     for field in form.fields.values():
         if hasattr(field, "queryset"):
             field.queryset = service.related(actor, field.queryset.model)
-    # The need's unit authorizes the assessment, so offer only needs the actor may update.
-    grants = CapabilityGrants(actor)
-    form.fields["demand"].queryset = form.fields["demand"].queryset.filter(
-        grants.scope_q(CapabilityCode.PLANNING_MANAGE, "update")
-        | grants.scope_q(CapabilityCode.PLANNING_CONTRIBUTE, "update")
-    )
-    for key in service.DIMENSIONS:
+    if solution:
+        form.fields["option"].queryset = solution.options.all()
+        form.fields["solution"].disabled = True
+        form.initial["solution"] = solution.pk
+    for key in dimensions:
         previous = form.instance.dimensions.get(key, {})
         for name in ("applicable", "conclusion", "evidence"):
             form.initial[f"{key}_{name}"] = previous.get(name, True if name == "applicable" else "")
@@ -96,12 +100,14 @@ def workspace(request, pk):
         }
         for item in assessments
     ]
-    required_needs = (
-        service.related(request.user, m.PlanningDemand)
-        .filter(plan_entries__planning_actions__plan_revision=revision)
-        .distinct()
+    from governance.services.planning_solutions import visible as visible_solutions
+
+    missing_assessments = (
+        visible_solutions(request.user)
+        .filter(plan_revision=revision)
+        .exclude(pk__in=assessments.values("solution_id"))
+        .count()
     )
-    missing_assessments = required_needs.exclude(pk__in=assessments.values("demand_id")).count()
     return render(
         request,
         "management/planning_assurance.html",
@@ -200,6 +206,12 @@ def edit(request, revision_pk, pk=None):
         if pk
         else m.PlanningSolutionAssessment(plan_revision=revision)
     )
+    if not pk:
+        solution_id = request.POST.get("solution") or request.GET.get("solution")
+        if solution_id:
+            item.solution = get_object_or_404(
+                service.related(request.user, m.PlanningSolution), pk=solution_id, plan_revision=revision
+            )
     form = assessment_form(request.user, request.POST or None, instance=item)
     form.fields["plan_revision"].disabled = True
     form.initial["plan_revision"] = revision.pk
@@ -208,6 +220,7 @@ def edit(request, revision_pk, pk=None):
         values["dimensions"] = {
             key: {name: values.pop(f"{key}_{name}") for name in ("applicable", "conclusion", "evidence")}
             for key in service.DIMENSIONS
+            if f"{key}_applicable" in values
         }
         try:
             item = service.save_assessment(request.user, item, values)
@@ -215,7 +228,7 @@ def edit(request, revision_pk, pk=None):
             form.add_error(None, exc)
         else:
             messages.success(request, _("Assessment saved."))
-            return redirect("management:planning-assurance", pk=revision.pk)
+            return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
     return render(
         request,
         "management/form.html",
@@ -240,7 +253,7 @@ def consolidate(request, pk):
             messages.error(request, " · ".join(exc.messages))
         else:
             messages.success(request, _("Assessment completed."))
-        return redirect("management:planning-assurance", pk=item.plan_revision_id)
+        return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
 
     return execute(request)
 

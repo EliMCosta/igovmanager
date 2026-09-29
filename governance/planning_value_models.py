@@ -187,6 +187,15 @@ class PlanningDemand(ValidatedRecord):
 
 
 class PlanningSolutionOption(ValidatedRecord):
+    solution = models.ForeignKey(
+        "governance.PlanningSolution",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="options",
+        verbose_name=gettext_lazy("Solution"),
+    )
+
     migration_cost = MoneyField(max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)])
     retirement_cost = MoneyField(
         max_digits=20, decimal_places=4, default=0, validators=[MinValueValidator(0)]
@@ -196,7 +205,14 @@ class PlanningSolutionOption(ValidatedRecord):
         gettext_lazy("Partnership instrument or reference"), max_length=500, blank=True
     )
     partnership_commitments = models.TextField(gettext_lazy("Responsibilities and commitments"), blank=True)
-    demand = models.ForeignKey(PlanningDemand, on_delete=models.PROTECT, related_name="options")
+    demand = models.ForeignKey(
+        PlanningDemand,
+        on_delete=models.PROTECT,
+        related_name="options",
+        null=True,
+        blank=True,
+        editable=False,
+    )
     title = models.CharField(gettext_lazy("Solution option"), max_length=220)
     approach = models.CharField(
         max_length=16,
@@ -231,6 +247,11 @@ class PlanningSolutionOption(ValidatedRecord):
         return self.title
 
     def clean(self):
+        if self.solution_id:
+            if self.solution.plan_revision.state not in {"DRAFT", "RETURNED"}:
+                raise ValidationError(_("Revise the plan before changing its solution alternatives."))
+            if not self._state.adding and type(self).objects.get(pk=self.pk).solution_id != self.solution_id:
+                raise ValidationError(_("The parent solution is immutable."))
         if self.approach == "PARTNER" and not (
             self.partner.strip() and self.partnership_reference and self.partnership_commitments.strip()
         ):
@@ -239,7 +260,9 @@ class PlanningSolutionOption(ValidatedRecord):
             old = type(self).objects.get(pk=self.pk)
             if old.demand_id != self.demand_id:
                 raise ValidationError(_("The parent demand is immutable."))
-            if old.demand.selected_option_id == self.pk:
+            if old.selected_solutions.exists() or (
+                old.demand_id and old.demand.selected_option_id == self.pk
+            ):
                 raise ValidationError(
                     _("A selected solution is immutable. Create another option and record a new decision.")
                 )

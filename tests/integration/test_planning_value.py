@@ -45,20 +45,13 @@ def test_executing_unit_must_be_in_cycle_scope(planning_case, other_unit):
 def test_need_identity_and_solution_survive_plan_adoption(planning_case):
     actor, _, _, foundation, original, _, _ = planning_case
     item = demand(actor, original.unit)
-    choice = option(actor, item)
-    value.select_option(actor, item, choice, "Reuse meets the need with lower lifecycle cost")
     m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
     campaign = m.PlanningNeedCampaign.objects.get(foundation=foundation)
     adopted = value.adopt_demand(actor, item, campaign, "NEW-NEED")
     assert adopted.inventory_item_id == item.pk
-    assert adopted.solution_snapshot["title"] == choice.title
+    assert adopted.solution_snapshot == {}  # Adoption never fabricates a planning decision.
+    assert not adopted.solutions.exists()
     assert value.adopt_demand(actor, item, campaign, "IGNORED").pk == adopted.pk
-    with pytest.raises(ValidationError):
-        value.save_record(actor, choice, {"title": "Rewrite selected option"})
-    newer = option(actor, item, title="New alternative")
-    value.select_option(actor, item, newer, "Revised decision")
-    adopted.refresh_from_db()
-    assert adopted.solution_snapshot["title"] == choice.title
 
 
 def test_demand_and_adopted_need_link_to_each_other(client, planning_case):
@@ -77,7 +70,7 @@ def test_demand_and_adopted_need_link_to_each_other(client, planning_case):
 def test_solution_and_intake_reject_cross_scope(planning_case, other_unit, user_factory):
     actor, _, cycle, foundation, original, _, _ = planning_case
     first = demand(actor, original.unit)
-    second = demand(actor, original.unit)
+    second = original.inventory_item
     choice = option(actor, second)
     with pytest.raises(ValidationError):
         value.select_option(actor, first, choice, "Wrong need")
@@ -220,7 +213,7 @@ def test_procurement_documents_are_optional_when_the_organization_does_not_requi
 def test_new_workspace_and_commands_render(client, planning_case):
     actor, _, _, _, original, _, _ = planning_case
     item = demand(actor, original.unit)
-    choice = option(actor, item)
+    choice = option(actor, original.inventory_item)
     client.force_login(actor)
     for kind in ("needs", "streams", "procurements"):
         assert client.get(reverse("management:planning-value-list", args=[kind])).status_code == 200
@@ -245,10 +238,13 @@ def test_new_workspace_and_commands_render(client, planning_case):
         ("procurements", procurement.pk),
         ("lots", lot.pk),
     ):
-        assert client.get(reverse("management:planning-value-detail", args=[kind, pk])).status_code == 200
+        assert client.get(reverse("management:planning-value-detail", args=[kind, pk])).status_code in {
+            200,
+            302,
+        }
     create_lot = reverse("management:planning-value-create", args=["lots"]) + f"?procurement={procurement.pk}"
     assert client.get(create_lot).status_code == 200
-    for operation in ("select", "adopt", "transition", "review"):
+    for operation in ("adopt", "transition", "review"):
         assert (
             client.get(reverse("management:planning-value-command", args=[item.pk, operation])).status_code
             == 200
@@ -256,7 +252,7 @@ def test_new_workspace_and_commands_render(client, planning_case):
     assert client.get(reverse("management:planning-value-create", args=["needs"])).status_code == 200
     assert (
         client.get(
-            reverse("management:planning-value-create", args=["options"]), {"need": item.pk}
+            reverse("management:planning-value-create", args=["options"]), {"solution": choice.solution_id}
         ).status_code
         == 200
     )
@@ -495,9 +491,11 @@ def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, o
         value.save_record(contributor, linked, {"service": None})
     with pytest.raises(PermissionDenied):
         value.save_record(contributor, item, {"service": service})
-    choice = option(contributor, item)
+    choice = option(manager, original.inventory_item)
     with pytest.raises(PermissionDenied):
-        value.select_option(contributor, item, choice, "Unauthorized investment decision")
+        option(contributor, original.inventory_item)
+    with pytest.raises(PermissionDenied):
+        value.select_option(contributor, original.inventory_item, choice, "Unauthorized investment decision")
     managed = demand(manager, original.unit)
     with pytest.raises(PermissionDenied):
         value.save_record(contributor, managed, {"owner": contributor})
@@ -508,21 +506,24 @@ def test_contributors_are_scoped_and_cannot_authorize_solutions(planning_case, o
 
 
 def test_solution_can_be_chosen_after_inventory_approval_and_freezes_with_plan(planning_case):
+    from governance.services import planning_assurance as assurance
+    from governance.services import planning_solutions as solutions
     from governance.services.planning import submit_plan_revision
     from tests.support.planning import _decision
 
-    actor, approver, cycle, _, need, revision, _ = planning_case
-    cycle.template.require_solution_appraisal = True
-    cycle.template.save()
-    m.PlanningDemand.objects.filter(pk=need.inventory_item_id).update(selected_option=None)
-    assert any("solution choice" in issue for issue in plan_content_issues(revision))
+    actor, approver, cycle, _, need, revision, action = planning_case
+    solution = action.solution
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(state="DRAFT", selected_option=None)
+    assert any("Select solution" in issue for issue in plan_content_issues(revision))
     assert need.state == "ACCEPTED" and need.solution_snapshot == {}
-    selected = option(actor, need.inventory_item)
-    value.select_option(actor, need.inventory_item, selected, "Appraisal after business inventory approval")
+    selected = option(actor, need.inventory_item, approach="NO_CHANGE")
+    assessment = assurance.save_assessment(actor, solution.assessment, {"option": selected})
+    assurance.complete_assessment(actor, assessment)
+    solutions.select_option(actor, solution, selected, "Appraisal after business inventory approval")
     assert plan_content_issues(revision) == []
     submit_plan_revision(revision, actor, approver)
-    replacement = option(actor, need.inventory_item, title="Alternative for next revision")
-    value.select_option(actor, need.inventory_item, replacement, "Later decision")
+    with pytest.raises(ValidationError):
+        option(actor, need.inventory_item, title="Alternative for next revision")
     _approve_plan(revision, approver, **_decision("LATE-APPRAISAL"))
     revision.refresh_from_db()
     need.refresh_from_db()

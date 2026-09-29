@@ -1599,6 +1599,9 @@ def plan_payload(
     from governance.models import PlanningStrategicReference
     from governance.services.planning_value import plan_solution_choices, resource_position
 
+    solution_choices = plan_solution_choices(revision, public=public, restricted=restricted)
+    visible_solution_ids = {row["id"] for row in solution_choices}
+
     references = _visible(
         PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
             "document_revision__document", "goal"
@@ -1621,7 +1624,7 @@ def plan_payload(
             )
     return live_data | {
         "assurance": planning_assurance.payload(revision, public=public, restricted=restricted),
-        "solution_choices": plan_solution_choices(revision, public=public, restricted=restricted),
+        "solution_choices": solution_choices,
         "resource_position": resource_position(revision, public=public, restricted=restricted),
         "strategic_references": [
             {
@@ -1819,6 +1822,20 @@ def plan_payload(
                     item.operational_objective.code if item.operational_objective_id else ""
                 ),
                 "goal": item.goal.code if item.goal_id else "",
+                **(
+                    {
+                        "solution": item.solution.code,
+                        "solution_id": str(item.solution_id),
+                        "execution_scope": item.execution_scope,
+                        "contributing_goals": list(
+                            _visible(
+                                item.contributing_goals.all(), public=public, restricted=restricted
+                            ).values_list("code", flat=True)
+                        ),
+                    }
+                    if str(item.solution_id) in visible_solution_ids
+                    else {}
+                ),
                 "execution_unit": item.execution_unit.code if item.execution_unit_id else "",
                 "requesting_units": sorted(
                     set(
@@ -3079,7 +3096,7 @@ def plan_content_issues(
 
     errors = pdca.planning_issues(revision) + planning_assurance.plan_issues(revision)
     from governance.models import PlanningResourceEnvelope, PlanningStrategicReference
-    from governance.services.planning_value import plan_solution_choices, resource_position
+    from governance.services.planning_value import resource_position
 
     for reference in PlanningStrategicReference.objects.filter(plan_revision=revision).select_related(
         "document_revision__document"
@@ -3092,7 +3109,7 @@ def plan_content_issues(
                     section="strategy",
                 )
             )
-    if revision.plan.cycle.template.require_resource_envelopes:
+    if revision.plan.cycle.template.require_resource_envelopes or revision.planningresourceenvelopes.exists():
         if PlanningBudgetItem.objects.filter(plan_revision=revision, action__isnull=True).exists():
             errors.append(
                 Issue(
@@ -3275,27 +3292,11 @@ def plan_content_issues(
                     )
                 )
         covered_need_ids = set()
-        choices = (
-            revision.snapshot.get("restricted", {}).get("solution_choices", [])
-            if revision.state in {ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW}
-            else plan_solution_choices(revision)
-        )
-        appraised = {item["inventory_id"] for item in choices}
         for action in actions:
             try:
                 action.clean()
             except ValidationError as exc:
                 errors.extend(Issue(message, section="actions") for message in exc.messages)
-            if revision.plan.cycle.template.require_solution_appraisal and any(
-                str(need.inventory_item_id) not in appraised for need in action.needs.all()
-            ):
-                errors.append(
-                    Issue(
-                        gettext("Document the solution choice for the needs of action %(code)s.")
-                        % {"code": action.code},
-                        section="actions",
-                    )
-                )
             if not action.execution_unit_id:
                 errors.append(
                     Issue(
@@ -3332,13 +3333,26 @@ def plan_content_issues(
                 if strategic_objective
                 else set()
             )
-            aligned_need_found = False
+            for goal in action.contributing_goals.all():
+                source = (
+                    goal.strategic_objective
+                    if goal.strategic_objective_id
+                    else goal.tactical_objective.strategic_objective
+                    if goal.tactical_objective_id
+                    else goal.operational_objective.tactical_objective.strategic_objective
+                )
+                objective_oei_ids.update(
+                    source.institutional_alignments.values_list(
+                        "institutional_objective_version_id", flat=True
+                    )
+                )
+            aligned_need_found = action.needs.exists()
             for need in action.needs.all():
                 covered_need_ids.add(need.pk)
                 need_oei_ids = set(
                     need.institutional_alignments.values_list("institutional_objective_version_id", flat=True)
                 )
-                aligned_need_found = aligned_need_found or bool(objective_oei_ids & need_oei_ids)
+                aligned_need_found = aligned_need_found and bool(objective_oei_ids & need_oei_ids)
             if not aligned_need_found:
                 errors.append(
                     Issue(
@@ -3675,8 +3689,7 @@ def _retarget_dependent_tactical(
         missing_objectives |= {
             action.goal.code
             for action in direct_actions
-            if action.goal_id
-            and (action.objective.objective_id, action.goal.code) not in strategic_goals
+            if action.goal_id and (action.objective.objective_id, action.goal.code) not in strategic_goals
         }
         missing_actions = {
             action.strategic_action.code
@@ -5208,6 +5221,30 @@ def _clone_plan_contents(
         )
         goal_map[item.pk] = goal
 
+    from governance.models import PlanningSolution
+
+    solution_map, option_map = {}, {}
+    for original in PlanningSolution.objects.filter(plan_revision=source):
+        cloned = _clone_row(
+            original,
+            plan_revision_id=target.pk,
+            predecessor_id=original.pk,
+            selected_option_id=None,
+            state="DRAFT",
+            decided_by_id=None,
+            decided_at=None,
+            decision_reason="",
+        )
+        cloned.needs.set(
+            need_by_key[(str(n.unit_id), n.code)]
+            for n in original.needs.all()
+            if (str(n.unit_id), n.code) in need_by_key
+        )
+        cloned.goals.set(goal_map.get(goal.pk, goal) for goal in original.goals.all())
+        for option in original.options.all():
+            option_map[option.pk] = _clone_row(option, solution_id=cloned.pk)
+        solution_map[original.pk] = cloned
+
     action_map = {}
     for item in PlanningAction.objects.filter(plan_revision=source):
         action = _clone_row(
@@ -5216,6 +5253,7 @@ def _clone_plan_contents(
             goal_id=_mapped_pk(goal_map, item.goal_id),
             **parents(item, "objective"),
             predecessor_action_id=item.pk,
+            solution_id=solution_map[item.solution_id].pk if item.solution_id in solution_map else None,
             strategic_action_id=strategic_action_map.get(item.strategic_action_id, item.strategic_action_id),
             annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
         )
@@ -5224,6 +5262,7 @@ def _clone_plan_contents(
             for need in item.needs.all()
             if (str(need.unit_id), need.code) in need_by_key
         )
+        action.contributing_goals.set(goal_map.get(goal.pk, goal) for goal in item.contributing_goals.all())
         action.services.set(item.services.all())
         action.products.set(item.products.all())
         action.applications.set(item.applications.all())
@@ -5255,7 +5294,12 @@ def _clone_plan_contents(
         capability_id = item.capability_id
         if capability_id and target.foundation_id != source.foundation_id:
             capability_id = capabilities.get((item.capability.title, item.capability.category))
-        personnel_action = _clone_row(item, plan_revision_id=target.pk, capability_id=capability_id)
+        personnel_action = _clone_row(
+            item,
+            plan_revision_id=target.pk,
+            capability_id=capability_id,
+            action_id=action_map[item.action_id].pk if item.action_id in action_map else None,
+        )
         personnel_action.needs.set(
             need_by_key[(str(need.unit_id), need.code)]
             for need in item.needs.all()
@@ -5301,6 +5345,15 @@ def _clone_plan_contents(
             assessment,
             plan_revision_id=target.pk,
             scenario_id=scenario_map[assessment.scenario_id].pk if assessment.scenario_id else None,
+            solution_id=solution_map[assessment.solution_id].pk
+            if assessment.solution_id in solution_map
+            else None,
+            option_id=option_map[assessment.option_id].pk
+            if assessment.option_id in option_map
+            else assessment.option_id,
+            state="DRAFT",
+            completed_by_id=None,
+            completed_at=None,
         )
         for field in ("elements", "contracts", "risks", "controls", "continuity_plans", "projects"):
             getattr(cloned_assessment, field).set(getattr(assessment, field).all())

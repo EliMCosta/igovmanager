@@ -54,6 +54,29 @@ def test_approve_direct_alignment_without_artificial_objectives(unit, user_facto
             action.objective = objective
         else:
             action.tactical_objective = tactical
+        if level == "STRATEGIC":
+            action.goal = strategic.planninggoals.get()
+        else:
+            old_goal = operational.goals.get()
+            old_goal.indicator_commitments.clear()
+            old_goal.operational_objective = None
+            old_goal.tactical_objective = tactical
+            old_goal.save()
+            from tests.support.planning import _indicator
+
+            old_indicator = operational.indicator_commitments.get()
+            indicator = _indicator(old_indicator.indicator, "DIRECT-KPI", "TACTICAL")
+            commitment = m.PlanningIndicatorCommitment.objects.create(
+                plan_revision=revision,
+                tactical_objective=tactical,
+                indicator=indicator,
+                baseline_value=old_indicator.baseline_value,
+                target_value=old_indicator.target_value,
+                target_date=old_indicator.target_date,
+            )
+            old_goal.indicator_commitments.add(commitment)
+            action.goal = old_goal
+        action.solution.goals.set([action.goal])
         action.save()
         operational.goals.all().delete()
         operational.indicator_commitments.all().delete()
@@ -94,7 +117,7 @@ def test_start_direct_done_and_reopen_revalidate(linked_task):
     actor, planner, action, task, project = linked_task
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
     for command in ("start", "done"):
-        with pytest.raises(ValidationError, match="current plan"):
+        with pytest.raises(ValidationError, match="current plan|authorized plan action"):
             transition_task(actor=actor, task=task, action=command)
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="APPROVED")
     task = transition_task(actor=actor, task=task, action="start")
@@ -103,7 +126,7 @@ def test_start_direct_done_and_reopen_revalidate(linked_task):
     task = transition_task(actor=actor, task=task, action="done")
     task = transition_task(actor=actor, task=task, action="reopen", justification="New cycle")
     assert task.planning_started_at is None
-    with pytest.raises(ValidationError, match="current plan"):
+    with pytest.raises(ValidationError, match="current plan|authorized plan action"):
         transition_task(actor=actor, task=task, action="done")
 
 
@@ -168,7 +191,7 @@ def test_source_obligation_gate_and_observed_external_fact(linked_task, unit, us
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
     obligation.status = "COMPLIANT"
     obligation.evidence_url = "https://example.org/evidence"
-    with pytest.raises(ValidationError, match="current plan"):
+    with pytest.raises(ValidationError, match="current plan|authorized plan action"):
         obligation.save()
     obligation.refresh_from_db()
     assert obligation.status == "PENDING"
@@ -237,7 +260,7 @@ def test_recurring_task_uses_routine_authority_and_cannot_link_directly(linked_t
     with pytest.raises(PermissionDenied):
         link_execution(actor=planner, action=action, target=occurrence.task, kind="tasks")
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
-    with pytest.raises(ValidationError, match="current plan"):
+    with pytest.raises(ValidationError, match="current plan|authorized plan action"):
         transition_task(actor=actor, task=occurrence.task, action="done")
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="APPROVED")
     completed = transition_task(actor=actor, task=occurrence.task, action="done")
@@ -291,7 +314,7 @@ def test_compliance_child_evidence_cannot_bypass_source_gate(linked_task, assess
     RoleAssignment.objects.create(user=planner, role=Role.COMPLIANCE_MANAGER)
     link_execution(actor=planner, action=action, target=task, kind="tasks")
     m.ICTPlanRevision.objects.filter(pk=action.plan_revision_id).update(state="DRAFT")
-    with pytest.raises(ValidationError, match="current plan"):
+    with pytest.raises(ValidationError, match="current plan|authorized plan action"):
         TestExecution.objects.create(assessment=assessment, result="PASS", notes="Observed evidence")
     assert not assessment.test_runs.exists()
     task.refresh_from_db()
@@ -325,7 +348,14 @@ def test_legacy_goal_patch_realigns_and_strategic_goal_lists_own_actions(unit, u
     second, _ = _strategic_content(strategic, manager, code="OBJ-002")
     macro = strategic.planningactions.get(code="MACRO-OBJ-001")
     assert macro.objective == first
-    serializer = PlanningActionSerializer(macro, data={"goal": second.goals.get().pk}, partial=True)
+    from types import SimpleNamespace
+
+    serializer = PlanningActionSerializer(
+        macro,
+        data={"goal": second.goals.get().pk},
+        partial=True,
+        context={"request": SimpleNamespace(user=manager)},
+    )
     assert serializer.is_valid(), serializer.errors
     assert serializer.save().objective == second
     submit_plan_revision(strategic, manager, approver)
@@ -366,7 +396,9 @@ def test_direct_action_goal_follows_new_strategy_by_objective_and_code(unit, use
     if moved:
         # The goal code now sits under another objective: it has no correspondence.
         other, _ = _strategic_content(v2, manager, code="OBJ-002")
-        m.PlanningGoal.objects.filter(plan_revision=v2, code="MACRO-OBJ-001").update(strategic_objective=other)
+        m.PlanningGoal.objects.filter(plan_revision=v2, code="MACRO-OBJ-001").update(
+            strategic_objective=other
+        )
     m.ICTPlanRevision.objects.filter(pk=v1.pk).update(state="SUPERSEDED")
     m.ICTPlanRevision.objects.filter(pk=v2.pk).update(state="APPROVED")
     v2.refresh_from_db()

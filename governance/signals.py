@@ -33,6 +33,7 @@ from governance.models import (
     PlanningNeed,
     PlanningNeedState,
     PlanningPersonnelAction,
+    PlanningSolution,
     PlanningTacticalObjective,
     Product,
     Service,
@@ -240,6 +241,28 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
         ICTPlanRevisionState.RETURNED,
     }:
         raise ValidationError(gettext("The links of a submitted draft are immutable."))
+    if isinstance(instance, PlanningSolution) and action == "pre_add":
+        from governance.services.planning_solutions import validate_links
+
+        target = kwargs.get("model")
+        chosen = target.objects.filter(pk__in=kwargs.get("pk_set") or set())
+        validate_links(
+            instance,
+            list(instance.needs.all()) + list(chosen) if target is PlanningNeed else instance.needs.all(),
+            list(instance.goals.all()) + list(chosen) if target is PlanningGoal else instance.goals.all(),
+        )
+    if isinstance(instance, PlanningAction) and action == "pre_add":
+        chosen = kwargs.get("model").objects.filter(pk__in=kwargs.get("pk_set") or set())
+        if instance.solution_id:
+            relation = (
+                instance.solution.needs
+                if kwargs.get("model") is PlanningNeed
+                else instance.solution.goals
+                if kwargs.get("model") is PlanningGoal
+                else None
+            )
+            if relation is not None and chosen.exclude(pk__in=relation.values("pk")).exists():
+                raise ValidationError(gettext("Select needs and goals belonging to the action's solution."))
     if isinstance(instance, PlanningGoal) and action == "pre_add":
         chosen = instance.indicator_commitments.model.objects.filter(pk__in=kwargs.get("pk_set") or set())
         if chosen.exclude(plan_revision_id=instance.plan_revision_id, **instance.commitment_parent).exists():
@@ -247,6 +270,9 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
 
 
 for planning_sender in (
+    PlanningSolution.needs.through,
+    PlanningSolution.goals.through,
+    PlanningAction.contributing_goals.through,
     ICTStrategicObjectiveVersion.services.through,
     ICTStrategicObjectiveVersion.products.through,
     ICTStrategicObjectiveVersion.applications.through,
@@ -324,7 +350,6 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
         name == "Project"
         and instance.status == "ACTIVE"
         and (previous is None or previous.status not in {"ACTIVE", "PAUSED"})
-        and not instance.legacy_unplanned
     ):
         pdca.require_project(instance)
     elif (
@@ -334,14 +359,10 @@ def enforce_planned_execution(sender, instance, raw=False, **kwargs):
     ):
         pdca.require_risk(instance)
     elif name == "ContinuityExercise" and instance.outcome not in {"PLANNED", "CANCELLED"}:
-        if (previous is None or previous.outcome == "PLANNED") and not (
-            previous and previous.legacy_unplanned
-        ):
+        if previous is None or previous.outcome == "PLANNED":
             pdca.require_continuity(instance.plan)
     elif name == "IndicatorMeasurement" and instance.state in {"REVIEW", "APPROVED"}:
-        if (previous is None or previous.state in {"DRAFT", "RETURNED"}) and not (
-            previous and previous.legacy_unplanned
-        ):
+        if previous is None or previous.state in {"DRAFT", "RETURNED"}:
             pdca.require_indicator(instance.indicator, monitoring_period=instance.source_monitoring_period)
 
 

@@ -150,7 +150,7 @@ def planning_issues(project):
     already carries its own link, and the generic "no linked action" message gets one
     to this project's settings, where the link is created.
     """
-    if project.status not in {"PLANNED", "COMPLETED"} or project.legacy_unplanned or not project.pk:
+    if project.status not in {"PLANNED", "COMPLETED"} or not project.pk:
         return []
     from django.urls import reverse
 

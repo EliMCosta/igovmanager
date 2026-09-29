@@ -79,6 +79,16 @@ if (root) {
   }
   load(config.xml).then(() => {
     loaded = true;
+    // Read-only queue badges on elements validated server-side against this diagram version.
+    const registry = modeler.get('elementRegistry');
+    for (const [id, count] of Object.entries(config.overlays || {})) {
+      if (!registry.get(id)) continue;
+      const badge = document.createElement('span');
+      badge.className = 'bpm-overlay-badge';
+      badge.textContent = count;
+      modeler.get('overlays').add(id, { position: { top: -10, right: 10 }, html: badge });
+      modeler.get('canvas').addMarker(id, 'bpm-overlay-active');
+    }
     if (config.editable && root.clientWidth < 600) modeler.get('palette').close();
     announce(root.dataset.ready);
   }).catch(error => announce(`${root.dataset.loadError} ${error.message}`, true));

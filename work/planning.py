@@ -59,9 +59,16 @@ def link_project(*, actor, action, project, remove=False):
     if remove:
         changed, _ = PlanningActionProjectLink.objects.filter(action=action, project=project).delete()
     else:
-        _, changed = PlanningActionProjectLink.objects.get_or_create(
-            action=action, project=project, defaults={"created_by": actor}
+        from governance.services.planning_solutions import execution_scope_snapshot
+
+        snapshot = execution_scope_snapshot(action, project)
+        link, changed = PlanningActionProjectLink.objects.get_or_create(
+            action=action, project=project, defaults={"created_by": actor, "scope_snapshot": snapshot}
         )
+        if not changed and link.scope_snapshot != snapshot:
+            link.scope_snapshot = snapshot
+            link.save(update_fields=["scope_snapshot", "updated_at"])
+            changed = True
     if changed:
         _project_activity(
             project,

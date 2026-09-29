@@ -8,6 +8,7 @@
 </header>
 <nav class="ui-tabs mb-4" aria-label="{% translate 'Planning and value' %}">
   <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Demand inventory" %}</a>
+  <a class="ui-tab{% if kind == 'solutions' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'solutions' %}{% endscope_link %}">{% translate "Solutions and goals" %}</a>
   <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'streams' %}{% endscope_link %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
   <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'procurements' %}{% endscope_link %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
 </nav>

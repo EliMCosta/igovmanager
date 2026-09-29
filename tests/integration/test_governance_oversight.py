@@ -850,6 +850,9 @@ def test_supplier_reviewer_needs_execute_permission_to_complete_action_through_a
     )
     submit_supplier_evaluation(evaluation, author, reviewer)
     approve_supplier_evaluation(evaluation, reviewer)
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(evaluation)
     client.force_login(reviewer)
 
     url = f"/api/v1/management/supplier-evaluations/{evaluation.pk}/complete/"
@@ -1505,6 +1508,9 @@ def test_continuity_closure_retirement_and_supplier_action_remove_pending_item(c
     )
     submit_supplier_evaluation(evaluation, owner, reviewer)
     approve_supplier_evaluation(evaluation, reviewer)
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(evaluation)
     before = collect_open_responsibilities(owner, raw_domain="fornecedores")["tasks"]
     assert any(item["title"].startswith("Plano de ação") for item in before)
 
@@ -1564,6 +1570,9 @@ def test_supplier_action_can_close_after_historical_evaluator_is_deactivated(
     )
     submit_supplier_evaluation(evaluation, evaluator, reviewer)
     approve_supplier_evaluation(evaluation, reviewer)
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(evaluation)
     evaluator.is_active = False
     with pytest.raises(ValidationError, match="Reatribua as tarefas abertas"):
         evaluator.save(update_fields=["is_active"])

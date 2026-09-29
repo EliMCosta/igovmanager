@@ -251,3 +251,10 @@ def acquisition_item_compatibility(payload):
     from governance.services.acquisitions import reconcile_item
 
     return reconcile_item(payload["item_id"])
+
+
+@job_handler("process_monitoring.maintain")
+def process_monitoring_maintain(payload):
+    from governance.services.process_execution import maintain
+
+    return maintain()

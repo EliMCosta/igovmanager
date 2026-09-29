@@ -14,11 +14,15 @@ from django.utils import timezone
 from work.models import Task
 
 CONTEXT_MODELS = {
+    "core.backgroundjob",
+    "integrations.externalmapping",
     "governance.planningexecutionauthorization",
     "governance.ictplanrevision",
     "governance.planningfoundationrevision",
     "governance.planningmonitoringperiod",
     "governance.processmodelrevision",
+    "governance.processcycle",
+    "governance.governancedecision",
     "compliance.controltestrevision",
     "governance.importbatch",
     "compliance.scfcatalogimport",
@@ -28,8 +32,10 @@ CONTEXT_MODELS = {
     "governance.risktreatmentreferral",
     "governance.planningdemand",
     "governance.ictstrategicobjectiveversion",
+    "governance.ictstrategicobjective",
     "compliance.controlexception",
     "compliance.findingdisposition",
+    "compliance.compliancefinding",
     "governance.grcreport",
 }
 EXECUTION_STATES = {
@@ -111,6 +117,13 @@ def source_started(task):
     source = cls.objects.filter(pk=pk).first()
     if source is None:
         return False
+    if (
+        model == "compliance.controlassessment"
+        and source.campaign.status == "ACTIVE"
+        and not task.planning_action_links.filter(kind="EXECUTION").exists()
+    ):
+        # The campaign already passed the baseline authorization gate when started.
+        return True
     if any(getattr(source, name, None) in STARTED_STATES for name in ("status", "state")):
         return True
     # Dates retained by the source from an earlier responsibility are not evidence
@@ -132,9 +145,7 @@ def source_tasks(instance):
         "compliance.scfcatalogimport",
     }:
         query |= Q(source_type="operation")
-    return Task.objects.filter(
-        query, source_object_id=pk, source_managed=True, planning_action_links__kind="EXECUTION"
-    ).distinct()
+    return Task.objects.filter(query, source_object_id=pk, source_managed=True).distinct()
 
 
 @transaction.atomic

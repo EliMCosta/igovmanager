@@ -3,10 +3,12 @@ from __future__ import annotations
 import contextvars
 import datetime
 import decimal
+import logging
 import uuid
+from collections.abc import Callable
 from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from django.utils.functional import Promise
 
 audit_actor_id: contextvars.ContextVar[int | None] = contextvars.ContextVar("audit_actor_id", default=None)
@@ -14,6 +16,23 @@ audit_request_id: contextvars.ContextVar[uuid.UUID | None] = contextvars.Context
     "audit_request_id", default=None
 )
 audit_source: contextvars.ContextVar[str] = contextvars.ContextVar("audit_source", default="SYSTEM")
+
+logger = logging.getLogger(__name__)
+
+# Called with each new AuditEvent inside the transaction that appends it, so
+# derived records commit or roll back with the audited operation. A failing
+# observer only loses its own savepoint; the audit row stays and the observer's
+# owner recovers from the audit log.
+audit_observers: list[Callable[[Any], None]] = []
+
+
+def notify_audit_observers(event) -> None:
+    for observer in audit_observers:
+        try:
+            with transaction.atomic():
+                observer(event)
+        except Exception:
+            logger.exception("Audit observer %s failed for event %s.", observer.__qualname__, event.pk)
 
 
 def json_value(value: Any) -> Any:

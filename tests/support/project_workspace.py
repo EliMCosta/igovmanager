@@ -53,7 +53,7 @@ def task_for(actor, project, title, **values):
             title="Entrega principal", structure_type="PACKAGE", parent__isnull=True
         )
     day = timezone.localdate()
-    return create_task(
+    task = create_task(
         actor=actor,
         project=project,
         assignee=actor,
@@ -62,6 +62,9 @@ def task_for(actor, project, title, **values):
         due_date=values.pop("due_date", day + timedelta(days=2)),
         **values,
     )
+    if project is None:
+        plan_execution(task=task)
+    return task
 
 
 @pytest.fixture

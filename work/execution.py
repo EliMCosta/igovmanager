@@ -68,10 +68,16 @@ def link_execution(*, actor, action, target, kind, remove=False):
         count, _unused = link_model.objects.filter(**values).delete()
         changed = bool(count)
     else:
-        defaults = {"created_by": actor}
+        from governance.services.planning_solutions import execution_scope_snapshot
+
+        defaults = {"created_by": actor, "scope_snapshot": execution_scope_snapshot(action, target)}
         if kind == "tasks":
             defaults["kind"] = task_link_kind(target)
         _link, changed = link_model.objects.get_or_create(**values, defaults=defaults)
+        if not changed and _link.scope_snapshot != defaults["scope_snapshot"]:
+            _link.scope_snapshot = defaults["scope_snapshot"]
+            _link.save(update_fields=["scope_snapshot", "updated_at"])
+            changed = True
     if changed:
         metadata = {"type": kind, "target": str(target.pk)}
         record_transition(
@@ -87,9 +93,30 @@ def link_execution(*, actor, action, target, kind, remove=False):
 
 
 def task_actions(task):
+    # Operational occurrences inherit the explicit service-operation commitment.
+    from governance import models as governance_models
+
+    service_ids = set(
+        governance_models.PlanningDemand.objects.filter(
+            triage_task=task, triage_service__isnull=False
+        ).values_list("triage_service_id", flat=True)
+    )
+    if task.source_managed:
+        from django.apps import apps
+
+        from governance.services.execution_authority import source_identity
+
+        label, pk, _key = source_identity(task)
+        try:
+            source_model = apps.get_model(label)
+        except (LookupError, ValueError):
+            source_model = None
+        if source_model and any(field.name == "service" for field in source_model._meta.fields):
+            service_ids.update(source_model.objects.filter(pk=pk).values_list("service_id", flat=True))
     return PlanningAction.objects.filter(
         Q(task_links__task=task, task_links__kind="EXECUTION")
         | Q(routine_links__routine__occurrences__task=task)
+        | Q(execution_mode="SUSTAIN", services__pk__in=service_ids, execution_unit_id=task.unit_id)
     ).distinct()
 
 
@@ -108,6 +135,26 @@ def require_task_start(task):
     if not execution_not_started(task):
         return
     actions = task_actions(task)
+    from governance.services.planning_solutions import check_execution_scope
+
+    for link in task.planning_action_links.filter(kind="EXECUTION").select_related("action"):
+        check_execution_scope(link, task)
+    if getattr(task, "routine_occurrence", None):
+        routine = task.routine_occurrence.routine
+        for link in routine.planning_action_links.select_related("action"):
+            check_execution_scope(link, routine)
+    if task.project_id:
+        from governance.services.pdca import require_project
+
+        require_project(task.project)
+        task.planning_started_at = timezone.now()
+        return
+    from governance.services.pdca import planning_enforced
+
+    if not actions.exists() and planning_enforced() and task.kind in {"EXECUTE", "ALERT"}:
+        raise ValidationError(
+            _("Link this activity or its routine to an authorized plan action before starting.")
+        )
     if actions.exists():
         from governance.services.pdca import require_actions
 

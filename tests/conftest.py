@@ -175,7 +175,7 @@ def _migration_digest(app_paths):
 
 
 @pytest.fixture(scope="session")
-def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
+def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix, django_db_use_migrations):
     """Build the test DB once from a migrated SQLite template shared by sessions and workers.
 
     Replaying all migrations costs ~2 minutes per session/worker. The first run
@@ -183,6 +183,10 @@ def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
     migration digest; later runs copy it in with the SQLite backup API and
     re-emit post_migrate, so catalog-seeding receivers still see current code.
     """
+    if not django_db_use_migrations:
+        yield
+        return
+
     import fcntl
     import sqlite3
     import tempfile

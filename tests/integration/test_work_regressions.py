@@ -233,6 +233,9 @@ def test_task_api_lifecycle_checklist_comments_and_attachments(client, user_fact
     assert client.post(url + "done/").status_code == 400
     task.refresh_from_db()
     assert task.status == TaskStatus.TODO
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=task)
     for action, payload in [
         ("start", {}),
         ("wait", {"justification": "Aguardando"}),

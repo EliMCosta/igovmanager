@@ -1,0 +1,6 @@
+{% load i18n %}
+<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Process monitoring sections' %}">
+  <a class="ui-tab{% if monitoring_tab == 'overview' %} active{% endif %}" href="{% scope_link %}{% url 'management:process-monitoring-detail' key %}{% endscope_link %}"{% if monitoring_tab == 'overview' %} aria-current="page"{% endif %}>{% translate "Indicators and queues" %}</a>
+  <a class="ui-tab{% if monitoring_tab == 'executions' %} active{% endif %}" href="{% scope_link %}{% url 'management:process-execution-list' key %}{% endscope_link %}"{% if monitoring_tab == 'executions' %} aria-current="page"{% endif %}>{% translate "Executions" %}</a>
+  <a class="ui-tab{% if not monitoring_tab %} active{% endif %}" href="{% scope_link %}{% url 'management:process-reference-detail' key %}{% endscope_link %}"{% if not monitoring_tab %} aria-current="page"{% endif %}>{% translate "Documentation" %}</a>
+</nav>

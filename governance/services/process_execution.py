@@ -1,0 +1,970 @@
+"""Execution monitoring for instrumented platform processes.
+
+Collection: every audited business operation already appends an ``AuditEvent``
+inside its own transaction. ``observe`` runs in that transaction, classifies
+the events of instrumented processes and records a ``ProcessEvent`` citing the
+audit row. The domain services keep all workflow rules; this module only reads
+the facts they record. If collection fails, the audit row survives and
+``recover`` ingests it later, so the audit log is the durable source.
+
+Projection: ``ProcessExecution`` and ``ActivityOccurrence`` are rebuilt from
+the execution's events ordered by occurrence time, so late, repeated or
+corrected events converge on the same result.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import statistics
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Min, Q
+from django.utils import timezone
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+
+from core.models import AuditEvent, BackgroundJob, CapabilityCode
+from core.permissions import authorized_queryset, has_action_capability, scope_queryset, unit_tree
+from governance import process_reference as reference
+from governance.models import (
+    ActivityOccurrence,
+    EventIngestion,
+    ExecutionCoverage,
+    ExecutionState,
+    GuidingDocument,
+    GuidingDocumentRevision,
+    ICTPlan,
+    ICTPlanKind,
+    ICTPlanRevision,
+    IndicatorMeasurement,
+    MeasurementComputation,
+    OperationalMeasure,
+    PlanningDecision,
+    PlanningGate,
+    ProcessDefinition,
+    ProcessEvent,
+    ProcessExecution,
+)
+
+logger = logging.getLogger(__name__)
+
+RECOVERY_WINDOW = timedelta(days=7)
+JOB_TYPE = "process_monitoring.maintain"
+STALE_AFTER = timedelta(hours=3)
+
+
+@dataclass(frozen=True)
+class Step:
+    """Effect of one event on the projection."""
+
+    label: str
+    to: str = ""  # activity entered
+    end: str = ""  # outcome that ends the execution
+    path: str = ""
+    starts: bool = False
+    rework: bool = False
+    withdrawal: bool = False
+    reassign: bool = False
+    after_end: bool = False  # recorded on a finished execution without changing it
+
+
+START = Step(_("Draft started"), to="prepare", starts=True)
+CANCEL = Step(_("Draft discarded"), end="CANCELLED")
+REASSIGN = Step(_("Responsible reassigned"), reassign=True)
+
+
+@dataclass(frozen=True)
+class Instrumentation:
+    subject_type: str
+    model: type
+    process_keys: tuple[str, ...]
+    mapping_version: int
+    roles: tuple[str, ...]
+    steps: dict[str, Step]
+    actions: dict[str, str]  # audit action -> event code (CREATE/DELETE handled by classify)
+    expected: dict[str, tuple[str, frozenset[str]]]  # source state -> projection state, open activities
+    rework_definition: str
+    unit_field: str
+    open_states: frozenset[str]
+
+    def classify(self, event: AuditEvent) -> tuple[str, int | None, dict] | None:
+        if event.action == "CREATE":
+            return ("STARTED", None, {}) if event.after.get("state") == "DRAFT" else None
+        if event.action == "DELETE":
+            return ("CANCELLED", None, {}) if event.before.get("state") in {"DRAFT", "RETURNED"} else None
+        code = self.actions.get(event.action)
+        if code is None:
+            return None
+        metadata = event.metadata or {}
+        responsible = metadata.get("reviewer_id") or metadata.get("recorder_id") or metadata.get("to")
+        attributes = {}
+        if decision_id := metadata.get("decision_id"):
+            decision = PlanningDecision.objects.filter(pk=decision_id).values("gate", "decided_on").first()
+            if decision is None:
+                return None
+            attributes = {"decision_id": str(decision_id), "decided_on": str(decision["decided_on"])}
+            if decision["gate"] == PlanningGate.COMMITTEE_APPRAISAL and code in {"APPROVED", "RETURNED"}:
+                code = f"APPRAISAL_{code}"
+        return code, int(responsible) if responsible else None, attributes
+
+    def subject(self, event: AuditEvent) -> dict | None:
+        subject_id = event.object_id
+        if self.subject_type == "governance.guidingdocumentrevision":
+            row = (
+                GuidingDocumentRevision.objects.filter(pk=subject_id)
+                .values("document_id", "document__code", "document__unit_id", "revision")
+                .first()
+            )
+            if row is None:
+                return self.audited_subject(event)
+            previous = GuidingDocumentRevision.objects.filter(
+                document_id=row["document_id"], revision__lt=row["revision"]
+            ).order_by("-revision")
+            return {
+                "process_key": "guiding-documents",
+                "unit_id": row["document__unit_id"],
+                "label": f"{row['document__code']} · r{row['revision']}",
+                "predecessor": previous.values_list("pk", flat=True).first(),
+            }
+        row = (
+            ICTPlanRevision.objects.filter(pk=subject_id)
+            .values("plan__code", "plan__kind", "plan__unit_id", "revision", "predecessor_id")
+            .first()
+        )
+        if row is None:
+            return self.audited_subject(event)
+        return {
+            "process_key": "tactical-plan" if row["plan__kind"] == ICTPlanKind.TACTICAL else "strategic-plan",
+            "unit_id": row["plan__unit_id"],
+            "label": f"{row['plan__code']} · r{row['revision']}",
+            "predecessor": row["predecessor_id"],
+        }
+
+    def audited_subject(self, event: AuditEvent) -> dict | None:
+        """Recover deleted subjects from facts available when the operation was audited."""
+        row = audit_snapshot(self.subject_type, event.object_id, through=event.pk)
+        if not row or "revision" not in row:
+            return None
+        guiding = self.subject_type == "governance.guidingdocumentrevision"
+        parent_model = GuidingDocument if guiding else ICTPlan
+        parent_id = row.get("document" if guiding else "plan")
+        if not parent_id:
+            return None
+        parent = audit_snapshot(parent_model._meta.label_lower, parent_id, through=event.pk)
+        if parent is None:
+            # Historical imports can predate auditing while their parent still exists.
+            parent = parent_model.objects.filter(pk=parent_id).values("code", "unit", "kind").first()
+        if parent is None:
+            return None  # Do not invent a process or an authorization unit without evidence.
+        predecessor = row.get("predecessor")
+        if guiding:
+            predecessor = (
+                AuditEvent.objects.filter(
+                    object_type=self.subject_type,
+                    action="CREATE",
+                    pk__lte=event.pk,
+                    after__document=str(parent_id),
+                    after__revision__lt=row["revision"],
+                )
+                .order_by("-after__revision", "-pk")
+                .values_list("object_id", flat=True)
+                .first()
+            )
+        return {
+            "process_key": "guiding-documents"
+            if guiding
+            else "tactical-plan"
+            if parent["kind"] == ICTPlanKind.TACTICAL
+            else "strategic-plan",
+            "unit_id": parent["unit"],
+            "label": f"{parent['code']} · r{row['revision']}",
+            "predecessor": predecessor,
+        }
+
+
+def audit_snapshot(object_type: str, object_id: str, *, through: int) -> dict | None:
+    event = (
+        AuditEvent.objects.filter(
+            object_type=object_type,
+            object_id=str(object_id),
+            action__in=["CREATE", "UPDATE", "DELETE"],
+            pk__lte=through,
+        )
+        .order_by("-pk")
+        .only("action", "before", "after")
+        .first()
+    )
+    return (event.before if event.action == "DELETE" else event.after) if event else None
+
+
+PREPARE = frozenset({"prepare"})
+DONE = frozenset()
+GUIDING_DOCUMENTS = Instrumentation(
+    subject_type="governance.guidingdocumentrevision",
+    model=GuidingDocumentRevision,
+    process_keys=("guiding-documents",),
+    mapping_version=1,
+    roles=(CapabilityCode.GUIDING_DOCUMENTS_MANAGE, CapabilityCode.GUIDING_DOCUMENTS_REVIEW),
+    steps={
+        "STARTED": START,
+        "SUBMITTED": Step(_("Submitted for review"), to="review"),
+        "RETURNED": Step(_("Returned with reason"), to="prepare", rework=True),
+        "APPROVED": Step(_("Approved"), end="APPROVED", path="review"),
+        "REASSIGNED": REASSIGN,
+        "REVOKED": Step(_("Revoked after approval"), after_end=True),
+        "CANCELLED": CANCEL,
+    },
+    actions={
+        "WORKFLOW_SUBMIT": "SUBMITTED",
+        "WORKFLOW_RETURN": "RETURNED",
+        "WORKFLOW_APPROVE": "APPROVED",
+        "WORKFLOW_REASSIGN": "REASSIGNED",
+        "WORKFLOW_REVOKE": "REVOKED",
+    },
+    expected={
+        "DRAFT": (ExecutionState.RUNNING, PREPARE),
+        "RETURNED": (ExecutionState.RUNNING, PREPARE),
+        "REVIEW": (ExecutionState.RUNNING, frozenset({"review"})),
+        "APPROVED": (ExecutionState.COMPLETED, DONE),
+        "SUPERSEDED": (ExecutionState.COMPLETED, DONE),
+        "REVOKED": (ExecutionState.COMPLETED, DONE),
+    },
+    rework_definition=_("A revision returned by its reviewer to preparation."),
+    unit_field="document__unit_id",
+    open_states=frozenset({"DRAFT", "RETURNED", "REVIEW"}),
+)
+PLANS = Instrumentation(
+    subject_type="governance.ictplanrevision",
+    model=ICTPlanRevision,
+    process_keys=("strategic-plan", "tactical-plan"),
+    mapping_version=1,
+    roles=(CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_APPROVE, CapabilityCode.PLANNING_MONITOR),
+    steps={
+        "STARTED": START,
+        "SUBMITTED": Step(_("Submitted for committee appraisal"), to="appraise"),
+        "APPRAISAL_APPROVED": Step(_("Appraisal favourable"), to="review"),
+        "APPRAISAL_RETURNED": Step(_("Returned by the appraisal"), to="prepare", rework=True),
+        "APPROVED": Step(_("Approved"), end="APPROVED", path="review"),
+        "RETURNED": Step(_("Returned by the approval body"), to="prepare", rework=True),
+        "CARRIED": Step(_("Previous approval reused"), end="APPROVED", path="reuse"),
+        "WITHDRAWN": Step(_("Withdrawn from deliberation"), to="prepare", withdrawal=True),
+        "REALIGNMENT_RETURNED": Step(_("Returned for strategic realignment"), to="prepare", rework=True),
+        "REASSIGNED": REASSIGN,
+        "CANCELLED": CANCEL,
+    },
+    actions={
+        "WORKFLOW_PLANNING_PLAN_SUBMIT": "SUBMITTED",
+        "WORKFLOW_PLANNING_PLAN_APPROVED": "APPROVED",
+        "WORKFLOW_PLANNING_PLAN_RETURNED": "RETURNED",
+        "WORKFLOW_PLANNING_PLAN_APPROVAL_CARRY": "CARRIED",
+        "WORKFLOW_PLANNING_PLAN_WITHDRAW": "WITHDRAWN",
+        "WORKFLOW_PLANNING_TACTICAL_RETURN_FOR_STRATEGIC_REVISION": "REALIGNMENT_RETURNED",
+        "WORKFLOW_PLANNING_RECORDER_REASSIGN": "REASSIGNED",
+    },
+    expected={
+        "DRAFT": (ExecutionState.RUNNING, PREPARE),
+        "RETURNED": (ExecutionState.RUNNING, PREPARE),
+        "APPRAISAL": (ExecutionState.RUNNING, frozenset({"appraise"})),
+        "REVIEW": (ExecutionState.RUNNING, frozenset({"review"})),
+        "APPROVED": (ExecutionState.COMPLETED, DONE),
+        "SUPERSEDED": (ExecutionState.COMPLETED, DONE),
+    },
+    rework_definition=_(
+        "A submitted draft sent back to preparation by the appraisal, the approval body or a strategic "
+        "realignment. Voluntary withdrawals are counted separately."
+    ),
+    unit_field="plan__unit_id",
+    open_states=frozenset({"DRAFT", "RETURNED", "APPRAISAL", "REVIEW"}),
+)
+INSTRUMENTATIONS = {item.subject_type: item for item in (GUIDING_DOCUMENTS, PLANS)}
+BY_PROCESS = {key: item for item in INSTRUMENTATIONS.values() for key in item.process_keys}
+OBSERVED_ACTIONS = {"CREATE", "DELETE", *(a for item in INSTRUMENTATIONS.values() for a in item.actions)}
+
+# Catalog processes whose platform records are observed only partly, with the reason.
+PARTIAL = {
+    "measurement-approval": _(
+        "Transitions are audited; not yet mapped to executions. Planning-origin measurements move with their "
+        "monitoring period."
+    ),
+    "planning-foundation": _("Work plan decisions are audited; not yet mapped to executions."),
+    "needs-inventory": _("Inventory decisions are audited; not yet mapped to executions."),
+    "planning-monitoring": _("Monitoring period decisions are audited; not yet mapped to executions."),
+}
+
+
+def element_id(node: dict) -> str:
+    if node["type"].endswith("Task"):
+        return f"Activity_{node['id']}"
+    if node["type"] == "exclusiveGateway":
+        return f"Gateway_{node['id']}"
+    return f"Event_{node['id']}"
+
+
+def definition_for(process_key: str) -> ProcessDefinition:
+    """The definition version in force now; earlier events keep the version they were recorded with."""
+    instrumentation = BY_PROCESS[process_key]
+    entry = reference.get(process_key)
+    version = reference.catalog()["version"]
+    activities = [
+        {"id": node["id"], "name": node["name"], "type": node["type"], "element_id": element_id(node)}
+        for node in entry.get("nodes", [])
+    ]
+    steps = {code: [step.to, step.end, step.path] for code, step in instrumentation.steps.items()}
+    digest = hashlib.sha256(
+        json.dumps(
+            {"nodes": entry.get("nodes", []), "flows": entry.get("flows", []), "steps": steps}, sort_keys=True
+        ).encode()
+    ).hexdigest()
+    definition, _created = ProcessDefinition.objects.get_or_create(
+        key=process_key,
+        catalog_version=version,
+        mapping_version=instrumentation.mapping_version,
+        defaults={"name": entry["name"], "activities": activities, "digest": digest},
+    )
+    return definition
+
+
+# Collection -----------------------------------------------------------------
+
+
+def observe(event: AuditEvent) -> None:
+    """Audit observer: runs inside the audited operation's transaction."""
+    if event.object_type in INSTRUMENTATIONS and event.action in OBSERVED_ACTIONS:
+        ingest(event, ingestion=EventIngestion.LIVE)
+
+
+def ingest(event: AuditEvent, *, ingestion: str) -> ProcessEvent | None:
+    instrumentation = INSTRUMENTATIONS.get(event.object_type)
+    if instrumentation is None:
+        return None
+    classified = instrumentation.classify(event)
+    if classified is None:
+        return None
+    code, responsible_id, attributes = classified
+    step = instrumentation.steps[code]
+    execution = (
+        ProcessExecution.objects.select_for_update()
+        .filter(subject_type=event.object_type, subject_id=event.object_id)
+        .first()
+    )
+    if execution is None:
+        if step.after_end or step.reassign:
+            return None  # nothing observed to attach to; the record predates collection
+        subject = instrumentation.subject(event)
+        if subject is None:
+            return None
+        predecessor = (
+            ProcessExecution.objects.filter(
+                subject_type=event.object_type, subject_id=str(subject["predecessor"])
+            ).first()
+            if subject["predecessor"]
+            else None
+        )
+        try:
+            with transaction.atomic():
+                execution = ProcessExecution.objects.create(
+                    definition=definition_for(subject["process_key"]),
+                    process_key=subject["process_key"],
+                    subject_type=event.object_type,
+                    subject_id=event.object_id,
+                    subject_label=subject["label"][:200],
+                    predecessor=predecessor,
+                    unit_id=subject["unit_id"],
+                    state=ExecutionState.RUNNING,
+                    coverage=ExecutionCoverage.PARTIAL,
+                )
+        except IntegrityError:
+            execution = ProcessExecution.objects.select_for_update().get(
+                subject_type=event.object_type, subject_id=event.object_id
+            )
+    # Checked under the execution lock, so concurrent recoveries of one audit event converge.
+    if ProcessEvent.objects.filter(audit_event=event).exists():
+        return None
+    try:
+        with transaction.atomic():
+            recorded = ProcessEvent.objects.create(
+                execution=execution,
+                definition=definition_for(execution.process_key),
+                code=code,
+                occurred_at=event.occurred_at,
+                source=event.source,
+                ingestion=ingestion,
+                audit_event=event,
+                actor_id=event.actor_id,
+                responsible_id=responsible_id,
+                attributes=attributes,
+            )
+    except IntegrityError:
+        return None
+    rebuild(execution)
+    return recorded
+
+
+@transaction.atomic
+def correct_event(event: ProcessEvent, actor, *, occurred_at: datetime, reason: str) -> ProcessEvent:
+    """Record when an event really happened, e.g. a decision registered after the meeting."""
+    from governance.services.review_support import record_transition
+
+    execution = ProcessExecution.objects.select_for_update().get(pk=event.execution_id)
+    if not can_correct(actor, execution):
+        raise PermissionDenied
+    if not reason.strip():
+        raise ValidationError(gettext("State the reason for the correction."))
+    if occurred_at > timezone.now():
+        raise ValidationError(gettext("The corrected instant cannot be in the future."))
+    if ProcessEvent.objects.filter(corrects=event).exists():
+        raise ValidationError(gettext("This event was already corrected; correct the latest version."))
+    correction = ProcessEvent.objects.create(
+        execution=execution,
+        definition=event.definition,
+        code=event.code,
+        occurred_at=occurred_at,
+        source=event.source,
+        ingestion=EventIngestion.CORRECTION,
+        actor=actor,
+        responsible_id=event.responsible_id,
+        corrects=event,
+        attributes={**event.attributes, "original_occurred_at": event.occurred_at.isoformat()},
+    )
+    rebuild(execution)
+    record_transition(
+        execution,
+        actor,
+        "PROCESS_EVENT_CORRECT",
+        metadata={"event_id": event.pk, "correction_id": correction.pk, "reason": reason},
+    )
+    return correction
+
+
+def can_correct(actor, execution) -> bool:
+    return has_action_capability(
+        actor, CapabilityCode.PROCESSES_MANAGE, "update", unit_id=str(execution.unit_id or "")
+    )
+
+
+# Projection -----------------------------------------------------------------
+
+
+def replay(events, steps: dict[str, Step]) -> dict:
+    """Pure projection of an execution from its events (any order, corrections applied)."""
+    corrected = {event.corrects_id for event in events if event.corrects_id}
+    ordered = sorted((e for e in events if e.pk not in corrected), key=lambda e: (e.occurred_at, e.pk))
+    result = {
+        "state": ExecutionState.RUNNING,
+        "outcome": "",
+        "path": "",
+        "started_at": None,
+        "ended_at": None,
+        "first_event_at": ordered[0].occurred_at if ordered else None,
+        "last_event_at": ordered[-1].occurred_at if ordered else None,
+        "coverage": ExecutionCoverage.FULL
+        if ordered and steps[ordered[0].code].starts
+        else ExecutionCoverage.PARTIAL,
+        "rework_count": 0,
+        "withdrawal_count": 0,
+        "occurrences": [],
+    }
+    attempts: Counter = Counter()
+    active: list[dict] = []
+    for event in ordered:
+        step = steps[event.code]
+        if step.after_end:
+            continue
+        if step.reassign:
+            for occurrence in active:
+                occurrence["responsible_id"] = event.responsible_id
+            continue
+        if result["state"] != ExecutionState.RUNNING:
+            continue  # the domain has no reopening; later facts stay in the timeline only
+        if step.starts:
+            result["started_at"] = event.occurred_at
+        for occurrence in active:
+            occurrence["exited_at"] = event.occurred_at
+        active = []
+        result["rework_count"] += step.rework
+        result["withdrawal_count"] += step.withdrawal
+        if step.end:
+            result["state"] = (
+                ExecutionState.CANCELLED if step.end == "CANCELLED" else ExecutionState.COMPLETED
+            )
+            result["outcome"], result["path"], result["ended_at"] = step.end, step.path, event.occurred_at
+        elif step.to:
+            attempts[step.to] += 1
+            occurrence = {
+                "activity": step.to,
+                "attempt": attempts[step.to],
+                "entered_at": event.occurred_at,
+                "exited_at": None,
+                "responsible_id": event.responsible_id,
+            }
+            result["occurrences"].append(occurrence)
+            active.append(occurrence)
+    return result
+
+
+def rebuild(execution: ProcessExecution) -> None:
+    """Rewrite the projection; on failure flag it for the maintenance job instead of failing the operation."""
+    try:
+        with transaction.atomic():
+            events = list(ProcessEvent.objects.filter(execution=execution))
+            result = replay(events, BY_PROCESS[execution.process_key].steps)
+            occurrences = result.pop("occurrences")
+            for name, value in result.items():
+                setattr(execution, name, value)
+            execution.needs_rebuild = False
+            execution.save()
+            ActivityOccurrence.objects.filter(execution=execution).delete()
+            ActivityOccurrence.objects.bulk_create(
+                ActivityOccurrence(execution=execution, **occurrence) for occurrence in occurrences
+            )
+    except Exception:
+        logger.exception("Process execution %s projection failed.", execution.pk)
+        ProcessExecution.objects.filter(pk=execution.pk).update(needs_rebuild=True)
+
+
+# Maintenance ----------------------------------------------------------------
+
+
+def recover(
+    *, since: datetime | None = None, ingestion: str = EventIngestion.RECOVERED, batch: int = 500
+) -> int:
+    """Ingest audited operations that have no process event yet. Idempotent and resumable."""
+    queryset = AuditEvent.objects.filter(
+        object_type__in=INSTRUMENTATIONS, action__in=OBSERVED_ACTIONS, process_event__isnull=True
+    )
+    if since is not None:
+        queryset = queryset.filter(occurred_at__gte=since)
+    ingested, last_id = 0, 0
+    while True:
+        chunk = list(queryset.filter(pk__gt=last_id).order_by("pk")[:batch])
+        if not chunk:
+            return ingested
+        for event in chunk:
+            with transaction.atomic():
+                ingested += ingest(event, ingestion=ingestion) is not None
+        last_id = chunk[-1].pk
+
+
+def rebuild_pending() -> int:
+    count = 0
+    for execution in ProcessExecution.objects.filter(needs_rebuild=True).order_by("pk").iterator():
+        with transaction.atomic():
+            rebuild(ProcessExecution.objects.select_for_update().get(pk=execution.pk))
+            count += 1
+    return count
+
+
+def reconcile(*, batch: int = 500) -> dict:
+    """Compare every projection with its source record; divergences are flagged, never auto-corrected."""
+    flagged = cleared = 0
+    for instrumentation in INSTRUMENTATIONS.values():
+        last = None
+        while True:
+            queryset = ProcessExecution.objects.filter(subject_type=instrumentation.subject_type).order_by(
+                "pk"
+            )
+            if last is not None:
+                queryset = queryset.filter(pk__gt=last)
+            chunk = list(queryset.only("pk", "subject_id", "state", "divergence")[:batch])
+            if not chunk:
+                break
+            last = chunk[-1].pk
+            states = dict(
+                instrumentation.model.objects.filter(pk__in=[e.subject_id for e in chunk]).values_list(
+                    "pk", "state"
+                )
+            )
+            states = {str(key): value for key, value in states.items()}
+            active = defaultdict(set)
+            for execution_id, activity in ActivityOccurrence.objects.filter(
+                execution__in=chunk, exited_at__isnull=True
+            ).values_list("execution_id", "activity"):
+                active[execution_id].add(activity)
+            changed = []
+            for execution in chunk:
+                source = states.get(execution.subject_id)
+                expected = (
+                    instrumentation.expected.get(source) if source else (ExecutionState.CANCELLED, DONE)
+                )
+                observed = (execution.state, frozenset(active[execution.pk]))
+                divergence = ""
+                if expected is None:
+                    divergence = gettext("Source state %(state)s is not mapped.") % {"state": source}
+                elif expected[0] != observed[0] or (
+                    observed[0] == ExecutionState.RUNNING and expected[1] != observed[1]
+                ):
+                    divergence = gettext("Source record is %(source)s; observed %(observed)s.") % {
+                        "source": source or gettext("deleted"),
+                        "observed": ", ".join([observed[0], *sorted(observed[1])]),
+                    }
+                if divergence != execution.divergence:
+                    execution.divergence = divergence[:240]
+                    changed.append(execution)
+                    flagged += bool(divergence)
+                    cleared += not divergence
+            ProcessExecution.objects.bulk_update(changed, ["divergence"])
+    return {"flagged": flagged, "cleared": cleared}
+
+
+def maintain() -> dict:
+    return {
+        "recovered": recover(since=timezone.now() - RECOVERY_WINDOW),
+        "rebuilt": rebuild_pending(),
+        **reconcile(),
+    }
+
+
+def freshness() -> dict:
+    last = (
+        BackgroundJob.objects.filter(job_type=JOB_TYPE, status="SUCCEEDED")
+        .order_by("-finished_at")
+        .values_list("finished_at", flat=True)
+        .first()
+    )
+    return {"maintained_at": last, "stale": last is None or timezone.now() - last > STALE_AFTER}
+
+
+# Authorization --------------------------------------------------------------
+
+
+def executions(actor, process_key: str, *, analysis: bool = True):
+    """Executions of one process the actor may read; the only entry point for every view and aggregate."""
+    instrumentation = BY_PROCESS[process_key]
+    scope = scope_queryset if analysis else authorized_queryset
+    return scope(ProcessExecution.objects.filter(process_key=process_key), actor, roles=instrumentation.roles)
+
+
+def readable_processes(actor) -> list[str]:
+    return [
+        key
+        for key, instrumentation in BY_PROCESS.items()
+        if any(has_action_capability(actor, role, "read") for role in instrumentation.roles)
+    ]
+
+
+def unobserved(actor, process_key: str):
+    """Open source records in the actor's scope that have no observed execution."""
+    instrumentation = BY_PROCESS[process_key]
+    queryset = instrumentation.model.objects.filter(state__in=instrumentation.open_states)
+    if instrumentation is PLANS:
+        kinds = (
+            [ICTPlanKind.TACTICAL]
+            if process_key == "tactical-plan"
+            else [
+                ICTPlanKind.STRATEGIC,
+                ICTPlanKind.CONSOLIDATED,
+            ]
+        )
+        queryset = queryset.filter(plan__kind__in=kinds)
+    queryset = scope_queryset(queryset, actor, field=instrumentation.unit_field, roles=instrumentation.roles)
+    # Compared as str(pk) in Python: SQL casts of UUIDs differ between backends (SQLite drops the dashes).
+    # ponytail: loads open record ids; open states keep this small, move to a stored key if it grows.
+    ids = [str(pk) for pk in queryset.values_list("pk", flat=True)]
+    observed = set(
+        ProcessExecution.objects.filter(
+            subject_type=instrumentation.subject_type, subject_id__in=ids
+        ).values_list("subject_id", flat=True)
+    )
+    return queryset.filter(pk__in=[pk for pk in ids if pk not in observed])
+
+
+# Measures -------------------------------------------------------------------
+
+
+def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
+    """Inclusive local dates as an aware half-open interval."""
+    zone = timezone.get_current_timezone()
+    return (
+        timezone.make_aware(datetime.combine(start, time.min), zone),
+        timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone),
+    )
+
+
+def days(delta: timedelta) -> float:
+    return delta.total_seconds() / 86400
+
+
+def percentile(values: list[float], fraction: float) -> float | None:
+    """Linear interpolation between closest ranks (the inclusive method); None without data."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * fraction
+    lower = int(position)
+    upper = min(lower + 1, len(ordered) - 1)
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+
+
+FORMULAS = {
+    OperationalMeasure.STARTED: _(
+        "Executions whose start (draft creation) was observed in the period. Executions with partial history "
+        "have no known start and are excluded."
+    ),
+    OperationalMeasure.COMPLETED: _("Executions whose completion event occurred in the period."),
+    OperationalMeasure.CANCELLED: _("Executions discarded in the period."),
+    OperationalMeasure.CYCLE_MEDIAN: _(
+        "Median of (completion − start) in calendar days over executions completed in the period with complete "
+        "history. Elapsed time, not effort."
+    ),
+    OperationalMeasure.CYCLE_P90: _(
+        "90th percentile (linear interpolation) of (completion − start) in calendar days over executions "
+        "completed in the period with complete history."
+    ),
+    OperationalMeasure.REWORK_RATE: _(
+        "Completed executions with complete history and at least one return ÷ completed executions with complete "
+        "history, in the period, × 100."
+    ),
+}
+
+
+def compute(queryset, measure: str, start: date, end: date) -> dict:
+    """One measure over a population with its formula, denominator, exclusions and population ids."""
+    since, until = period_bounds(start, end)
+    in_period = {"ended_at__gte": since, "ended_at__lt": until}
+    if measure == OperationalMeasure.STARTED:
+        rows = queryset.filter(started_at__gte=since, started_at__lt=until)
+        excluded = queryset.filter(
+            coverage=ExecutionCoverage.PARTIAL, first_event_at__gte=since, first_event_at__lt=until
+        ).count()
+        ids = list(rows.values_list("pk", flat=True))
+        value, denominator = len(ids), len(ids)
+    elif measure in {OperationalMeasure.COMPLETED, OperationalMeasure.CANCELLED}:
+        state = (
+            ExecutionState.COMPLETED if measure == OperationalMeasure.COMPLETED else ExecutionState.CANCELLED
+        )
+        ids = list(queryset.filter(state=state, **in_period).values_list("pk", flat=True))
+        value, denominator, excluded = len(ids), len(ids), 0
+    else:
+        completed = queryset.filter(state=ExecutionState.COMPLETED, **in_period)
+        rows = list(
+            completed.filter(coverage=ExecutionCoverage.FULL).values_list(
+                "pk", "started_at", "ended_at", "rework_count"
+            )
+        )
+        excluded = completed.filter(coverage=ExecutionCoverage.PARTIAL).count()
+        ids = [row[0] for row in rows]
+        denominator = len(rows)
+        if measure == OperationalMeasure.REWORK_RATE:
+            value = 100 * sum(row[3] > 0 for row in rows) / denominator if denominator else None
+        else:
+            durations = [days(row[2] - row[1]) for row in rows]
+            value = percentile(durations, 0.5 if measure == OperationalMeasure.CYCLE_MEDIAN else 0.9)
+    return {
+        "measure": measure,
+        "label": OperationalMeasure(measure).label,
+        "formula": FORMULAS[measure],
+        "start": start,
+        "end": end,
+        "value": value,
+        "denominator": denominator,
+        "excluded": excluded,
+        "population": [str(pk) for pk in ids],
+    }
+
+
+def summary(queryset, start: date, end: date, *, today: date | None = None) -> dict:
+    """Headline figures for a process over [start, end]; counts by start, completion and position differ."""
+    today = today or timezone.localdate()
+    since, until = period_bounds(start, end)
+    measures = {measure: compute(queryset, measure, start, end) for measure in OperationalMeasure.values}
+    position = until if end < today else timezone.now()
+    open_at = queryset.filter(
+        Q(started_at__lt=position) | Q(started_at__isnull=True, first_event_at__lt=position)
+    )
+    open_at = open_at.filter(Q(ended_at__isnull=True) | Q(ended_at__gte=position))
+    running = list(
+        queryset.filter(state=ExecutionState.RUNNING).values_list("started_at", "first_event_at", "coverage")
+    )
+    now = timezone.now()
+    ages = [days(now - (started or first)) for started, first, _coverage in running]
+    completed_ids = measures[OperationalMeasure.COMPLETED]["population"]
+    withdrawals = (
+        sum(queryset.filter(pk__in=completed_ids).values_list("withdrawal_count", flat=True))
+        if completed_ids
+        else 0
+    )
+    coverage = queryset.aggregate(first=Min("first_event_at"))
+    partial = queryset.filter(coverage=ExecutionCoverage.PARTIAL).count()
+    return {
+        "measures": measures,
+        "open_at": open_at.count(),
+        "open_position": position,
+        "running": len(running),
+        "running_partial": sum(coverage == ExecutionCoverage.PARTIAL for *_x, coverage in running),
+        "age_median": percentile(ages, 0.5),
+        "age_max": max(ages) if ages else None,
+        "withdrawals": withdrawals,
+        "observed_since": coverage["first"],
+        "period_before_coverage": coverage["first"] is None or coverage["first"] > since,
+        "partial": partial,
+        "divergent": queryset.exclude(divergence="").count(),
+    }
+
+
+def stays(queryset, start: date, end: date) -> list[dict]:
+    """Per activity: finished stays in the period and the current queue with its ages."""
+    since, until = period_bounds(start, end)
+    now = timezone.now()
+    finished, queued = defaultdict(list), defaultdict(list)
+    rows = ActivityOccurrence.objects.filter(execution__in=queryset).filter(
+        Q(exited_at__gte=since, exited_at__lt=until)
+        | Q(exited_at__isnull=True, execution__state=ExecutionState.RUNNING)
+    )
+    for activity, entered, exited in rows.values_list("activity", "entered_at", "exited_at"):
+        (finished if exited else queued)[activity].append(days((exited or now) - entered))
+    activities = sorted(set(finished) | set(queued))
+    return [
+        {
+            "activity": activity,
+            "finished": len(finished[activity]),
+            "median": percentile(finished[activity], 0.5),
+            "p90": percentile(finished[activity], 0.9),
+            "queue": len(queued[activity]),
+            "oldest": max(queued[activity]) if queued[activity] else None,
+        }
+        for activity in activities
+    ]
+
+
+def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> list[dict]:
+    """Completed executions and median cycle time per month (by completion date)."""
+    today = today or timezone.localdate()
+    first = date(today.year, today.month, 1)
+    for _index in range(months - 1):
+        first = (first - timedelta(days=1)).replace(day=1)
+    since, _until = period_bounds(first, today)
+    buckets = defaultdict(list)
+    counts = Counter()
+    zone = timezone.get_current_timezone()
+    for started, ended, coverage in queryset.filter(
+        state=ExecutionState.COMPLETED, ended_at__gte=since
+    ).values_list("started_at", "ended_at", "coverage"):
+        key = timezone.localtime(ended, zone).date().replace(day=1)
+        counts[key] += 1
+        if coverage == ExecutionCoverage.FULL:
+            buckets[key].append(days(ended - started))
+    series, cursor = [], first
+    while cursor <= today:
+        series.append(
+            {
+                "month": cursor,
+                "completed": counts[cursor],
+                "median": statistics.median(buckets[cursor]) if buckets[cursor] else None,
+                "with_history": len(buckets[cursor]),
+            }
+        )
+        cursor = (cursor + timedelta(days=32)).replace(day=1)
+    return series
+
+
+# Institutional measurements --------------------------------------------------
+
+
+def institutional_population(process):
+    """Every execution of an adopted process in its unit's branch (not the viewer's filter)."""
+    return ProcessExecution.objects.filter(
+        process_key=process.reference_key, unit_id__in=unit_tree().descendant_ids([process.unit_id])
+    )
+
+
+@transaction.atomic
+def prepare_measurement(indicator, actor, period_start: date, period_end: date) -> IndicatorMeasurement:
+    """Draft a measurement from observed executions; review and approval follow the existing workflow."""
+    from governance.models import PerformanceIndicator
+    from governance.services.oversight import INDICATOR_WRITE_ROLES, _require_action
+
+    indicator = (
+        PerformanceIndicator.objects.select_for_update(of=("self",))
+        .select_related("process")
+        .get(pk=indicator.pk)
+    )
+    source = getattr(indicator, "operational_source", None)
+    process = indicator.process
+    if source is None or process is None or process.reference_key not in BY_PROCESS:
+        raise ValidationError(gettext("This indicator is not linked to an instrumented process."))
+    _require_action(actor, INDICATOR_WRITE_ROLES, "create", indicator.unit_id)
+    instrumentation = BY_PROCESS[process.reference_key]
+    if not any(
+        has_action_capability(actor, role, "read", unit_id=str(process.unit_id))
+        for role in instrumentation.roles
+    ):
+        raise PermissionDenied(gettext("You cannot read the executions this measurement is based on."))
+    if period_end < period_start or period_end >= timezone.localdate():
+        raise ValidationError(gettext("Choose a closed period that ended before today."))
+    if IndicatorMeasurement.objects.filter(
+        indicator=indicator, period_start=period_start, period_end=period_end
+    ).exists():
+        raise ValidationError(gettext("A measurement already exists for this period."))
+    population = institutional_population(process)
+    result = compute(population, source.measure, period_start, period_end)
+    if result["value"] is None:
+        raise ValidationError(
+            gettext("No observed executions support this measure in the period; there is nothing to measure.")
+        )
+    first = population.aggregate(first=Min("first_event_at"))["first"]
+    since, _until = period_bounds(period_start, period_end)
+    coverage = {
+        "observed_since": first.isoformat() if first else None,
+        "period_fully_observed": bool(first and first <= since),
+        "excluded_partial": result["excluded"],
+        "catalog_version": definition_for(process.reference_key).catalog_version,
+    }
+    value = Decimal(str(round(result["value"], 4)))
+    digest = hashlib.sha256(
+        json.dumps(
+            {"measure": source.measure, "value": str(value), "population": sorted(result["population"])},
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    notes = gettext(
+        "Prepared from observed executions. Formula: %(formula)s Denominator: %(denominator)s."
+    ) % {
+        "formula": result["formula"],
+        "denominator": result["denominator"],
+    }
+    if not coverage["period_fully_observed"]:
+        notes += " " + gettext("Collection started after the beginning of the period; coverage is partial.")
+    measurement = IndicatorMeasurement(
+        indicator=indicator,
+        period_start=period_start,
+        period_end=period_end,
+        actual_value=value,
+        source_reference=f"process-monitoring:{process.reference_key}:{source.measure}:{digest[:16]}",
+        notes=notes,
+        measured_by=actor,
+    )
+    measurement.full_clean()
+    measurement.save()
+    MeasurementComputation.objects.create(
+        measurement=measurement,
+        process_key=process.reference_key,
+        measure=source.measure,
+        formula=str(result["formula"]),
+        value=value,
+        population=result["population"],
+        denominator=result["denominator"],
+        excluded=result["excluded"],
+        coverage=coverage,
+        digest=digest,
+    )
+    return measurement
+
+
+def recomputed(computation: MeasurementComputation, process) -> dict:
+    """The same calculation over today's events, to show whether a frozen value would now differ."""
+    measurement = computation.measurement
+    result = compute(
+        institutional_population(process),
+        computation.measure,
+        measurement.period_start,
+        measurement.period_end,
+    )
+    value = None if result["value"] is None else Decimal(str(round(result["value"], 4)))
+    return {"value": value, "differs": value != computation.value, "population": result["population"]}

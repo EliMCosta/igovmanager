@@ -64,6 +64,7 @@ ACTION_HEADERS = (
     gettext_lazy("Estimated effort (person-days)"),
     gettext_lazy("Estimated cost"),
     gettext_lazy("Alignment level"),
+    gettext_lazy("Chosen solution"),
 )
 PERSONNEL_HEADERS = (
     gettext_lazy("Code"),
@@ -240,11 +241,23 @@ def action_plan_workbook(revision, user) -> bytes:
             cycle,
         ).values_list("pk", flat=True)
     )
+    from governance.services.planning_solutions import visible as visible_solutions
+
+    visible_solution_ids = set(
+        visible_solutions(user).filter(plan_revision=revision).values_list("pk", flat=True)
+    )
     rows = []
     for action in actions:
         details = [
             (action.operational_objective or action.tactical_objective or action.objective).code,
-            action.goal.code if action.goal_id in visible_goals else "",
+            ", ".join(
+                sorted(
+                    ({action.goal.code} if action.goal_id in visible_goals else set())
+                    | set(
+                        action.contributing_goals.filter(pk__in=visible_goals).values_list("code", flat=True)
+                    )
+                )
+            ),
             action.code,
             action.title,
             _person(action.owner),
@@ -258,10 +271,15 @@ def action_plan_workbook(revision, user) -> bytes:
             else gettext("Tactical")
             if action.tactical_objective_id
             else gettext("Operational"),
+            str(action.solution) if action.solution_id and action.solution_id in visible_solution_ids else "",
         ]
         # An action without a visible need still gets its row, with the need left blank.
         needs = [str(need) for need in related_items(action, "needs", user, cycle).order_by("code")] or [""]
-        rows.extend([need, *details] for need in needs)
+        for index, need in enumerate(needs):
+            values = list(details)
+            if index:
+                values[8] = values[9] = ""  # Shared action effort and cost are counted once.
+            rows.append([need, *values])
     return _xlsx(rows, str(revision), headers=ACTION_HEADERS, title=gettext("Goals and actions plan"))
 
 

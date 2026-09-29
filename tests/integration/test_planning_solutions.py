@@ -1,0 +1,527 @@
+import uuid
+
+import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from governance import models as m
+from governance.services import planning_assurance as assurance
+from governance.services import planning_solutions as solutions
+from tests.support.planning_workspace import planning_case as _planning_case
+
+planning_case = _planning_case
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def english():
+    from django.utils.translation import override
+
+    with override("en"):
+        yield
+
+
+def test_assessment_precedes_actions(planning_case):
+    actor, _, _, _, _, revision, action = planning_case
+    solution = action.solution
+    action.needs.clear()
+    m.PlanningAction.objects.filter(pk=action.pk).update(solution=None)
+    assessment = solution.assessment
+    assessment = assurance.save_assessment(
+        actor, assessment, {"catalog_analysis": "Existing service evaluated before actions"}
+    )
+    assurance.complete_assessment(actor, assessment)
+    chosen = solutions.select_option(
+        actor, solution, assessment.option, "Adequate response before action decomposition"
+    )
+    assert chosen.state == "SELECTED"
+    assert not chosen.actions.exists()
+    assert solutions.plan_issues(revision)  # An incomplete delivery plan still cannot be submitted.
+
+
+def test_shared_solution_covers_two_units_without_duplicate_choices(planning_case, other_unit):
+    actor, _, _, _, need, revision, action = planning_case
+    demand = m.PlanningDemand.objects.create(
+        unit=other_unit,
+        owner=actor,
+        requester=actor,
+        title="Shared service for administration",
+        category=need.category,
+        description=need.description,
+        justification=need.justification,
+        expected_outcome=need.expected_outcome,
+        visibility=need.visibility,
+    )
+    values = {
+        f.attname: getattr(need, f.attname)
+        for f in need._meta.concrete_fields
+        if not f.primary_key and f.name not in {"created_at", "updated_at"}
+    }
+    values.update(code="NEC-SECOND", unit_id=other_unit.pk, inventory_item_id=demand.pk)
+    second = m.PlanningNeed(**values)
+    m.PlanningNeed.objects.bulk_create([second])
+    solution = solutions.save_solution(actor, action.solution, {"needs": [need, second]})
+    action.needs.add(second)
+    assessment = assurance.save_assessment(
+        actor, solution.assessment, {"catalog_analysis": "Shared response for both units"}
+    )
+    assurance.complete_assessment(actor, assessment)
+    solutions.select_option(actor, solution, assessment.option, "Shared capacity meets both needs")
+    assert not solutions.plan_issues(revision)
+    assert len(solutions.payload(revision)) == 1
+    assert len(solutions.payload(revision)[0]["needs"]) == 2
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from governance.services.planning_spreadsheets import action_plan_workbook
+
+    workbook = load_workbook(BytesIO(action_plan_workbook(revision, actor)))
+    rows = list(workbook.active.values)[1:]
+    assert sum(row[10] or 0 for row in rows) == float(action.estimated_cost)
+
+
+def test_same_need_cannot_have_competing_solutions(planning_case):
+    actor, _, _, _, need, revision, action = planning_case
+    with pytest.raises(ValidationError, match="another solution"):
+        solutions.save_solution(
+            actor,
+            m.PlanningSolution(),
+            {
+                "plan_revision": revision,
+                "code": "DUP",
+                "title": "Duplicate response",
+                "description": "Duplicate scope",
+                "owner": actor,
+                "unit": need.unit,
+                "needs": [need],
+                "analysis_reason": "Existing service",
+                "visibility": action.visibility,
+            },
+        )
+
+
+def test_simple_analysis_has_four_dimensions_and_purchase_requires_complete(planning_case):
+    actor, _, _, _, _, _, action = planning_case
+    solution = action.solution
+    assessment = solution.assessment
+    dimensions = {key: assessment.dimensions[key] for key in ("capacity", "cost", "risk", "outcomes")}
+    assessment = assurance.save_assessment(actor, assessment, {"dimensions": dimensions})
+    assurance.complete_assessment(actor, assessment)
+    option = solutions.save_option(
+        actor,
+        m.PlanningSolutionOption(),
+        {
+            "solution": solution,
+            "title": "New procurement",
+            "approach": "BUY",
+            "description": "Purchase a replacement",
+            "expected_benefit": "Availability",
+            "risks": "Migration",
+            "person_days": 5,
+            "assumptions": "Market study",
+        },
+    )
+    with pytest.raises(ValidationError, match="complete analysis"):
+        solutions.select_option(actor, solution, option, "Replacement")
+
+
+def test_goals_solution_and_scope_are_submission_requirements(planning_case):
+    _, _, _, _, _, revision, action = planning_case
+    action.contributing_goals.clear()
+    m.PlanningAction.objects.filter(pk=action.pk).update(goal=None, execution_scope="")
+    issues = solutions.plan_issues(revision)
+    assert any("measurable goals" in issue for issue in issues)
+    assert any("execution scope" in issue for issue in issues)
+
+
+def test_unauthorized_user_cannot_read_or_choose_shared_solution(planning_case, user_factory):
+    _, _, _, _, _, _, action = planning_case
+    outsider = user_factory(role=None)
+    assert not solutions.visible(outsider).exists()
+    with pytest.raises(PermissionDenied):
+        solutions.select_option(outsider, action.solution, action.solution.selected_option, "Unauthorized")
+
+
+def test_solution_page_and_api_expose_revision_owned_decision(planning_case, client):
+    actor, _, _, _, need, revision, action = planning_case
+    client.force_login(actor)
+    page = client.get(reverse("management:planning-value-detail", args=["solutions", action.solution_id]))
+    assert page.status_code == 200
+    assert action.solution.title in page.content.decode()
+    api = APIClient()
+    api.force_authenticate(actor)
+    result = api.get(f"/api/v1/management/planning/value/solutions/{action.solution_id}/")
+    assert result.status_code == 200
+    assert result.data["plan_revision"] == revision.pk
+    demand = api.get(f"/api/v1/management/planning/value/needs/{need.inventory_item_id}/")
+    assert "selected_option" not in demand.data
+
+
+def test_selected_alternative_is_immutable(planning_case):
+    actor, _, _, _, _, _, action = planning_case
+    option = action.solution.selected_option
+    with pytest.raises(ValidationError, match="immutable"):
+        solutions.save_option(actor, option, {"description": "Silently changed scope"})
+
+
+def test_solution_form_offers_accepted_needs_before_actions(planning_case, client):
+    actor, _, _, _, need, revision, _ = planning_case
+    client.force_login(actor)
+    page = client.get(
+        reverse("management:planning-value-create", args=["solutions"]) + f"?revision={revision.pk}"
+    )
+    assert page.status_code == 200
+    assert page.context["form"].fields["needs"].queryset.filter(pk=need.pk).exists()
+
+
+def test_scope_confirmation_detects_unrelated_work(planning_case):
+    from types import SimpleNamespace
+
+    _, _, _, _, _, _, action = planning_case
+    target = SimpleNamespace(
+        pk=uuid.uuid4(), title="Delivery", description="Redundancy", unit_id=action.execution_unit_id
+    )
+    link = SimpleNamespace(action=action, scope_snapshot=solutions.execution_scope_snapshot(action, target))
+    solutions.check_execution_scope(link, target)
+    target.description = "Unrelated acquisition"
+    with pytest.raises(ValidationError, match="scope changed"):
+        solutions.check_execution_scope(link, target)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_solution_membership_keeps_one_response(planning_case):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    actor, _, _, _, need, revision, action = planning_case
+    action.needs.clear()
+    action.solution.needs.clear()
+    barrier = Barrier(2)
+
+    def create(index):
+        close_old_connections()
+        try:
+            barrier.wait(timeout=20)
+            try:
+                solutions.save_solution(
+                    actor,
+                    m.PlanningSolution(),
+                    {
+                        "plan_revision": revision,
+                        "code": f"PARALLEL-{index}",
+                        "title": "Shared response",
+                        "description": "Bounded reuse",
+                        "owner": actor,
+                        "unit": need.unit,
+                        "needs": [need],
+                        "analysis_reason": "Existing service",
+                        "visibility": need.visibility,
+                    },
+                )
+                return True
+            except ValidationError:
+                return False
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(create, range(2))) == [False, True]
+    assert m.PlanningSolution.objects.filter(plan_revision=revision, needs=need).count() == 1
+
+
+def test_api_decomposition_preserves_shared_solution_and_goals(planning_case):
+    actor, _, _, _, need, revision, action = planning_case
+    api = APIClient()
+    api.force_authenticate(actor)
+    result = api.post(
+        "/api/v1/management/planning/actions/",
+        {
+            "plan_revision": str(revision.pk),
+            "solution": str(action.solution_id),
+            "operational_objective": str(action.operational_objective_id),
+            "goal": str(action.goal_id),
+            "needs": [str(need.pk)],
+            "code": "SHARED-DELIVERY",
+            "title": "Shared delivery",
+            "description": "Explicit delivery boundary",
+            "execution_scope": "Deploy redundancy for both units",
+            "owner": actor.pk,
+            "execution_unit": str(need.unit_id),
+            "planned_start": str(action.planned_start),
+            "planned_end": str(action.planned_end),
+        },
+        format="json",
+    )
+    assert result.status_code == 201, result.data
+    created = m.PlanningAction.objects.get(pk=result.data["id"])
+    assert created.solution_id == action.solution_id
+    assert created.goal_id == action.goal_id
+    assert list(created.needs.all()) == [need]
+
+
+def test_new_unplanned_work_is_blocked_and_macroaction_cannot_authorize(planning_case):
+    from governance.services import pdca
+    from work.services import create_task, transition_task
+
+    actor, _, _, _, need, revision, action = planning_case
+    task = create_task(actor=actor, title="Uncovered work", assignee=actor, unit=need.unit)
+    with pytest.raises(ValidationError, match="authorized plan action"):
+        transition_task(actor=actor, task=task, action="start")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
+    action.refresh_from_db()
+    assert not pdca.action_authorized(action)
+    with pytest.raises(ValidationError, match="macro action"):
+        solutions.execution_scope_snapshot(action, task)
+
+
+def test_public_payload_hides_solution_if_any_demand_is_restricted(planning_case):
+    _, _, _, _, need, revision, action = planning_case
+    m.PlanningDemand.objects.filter(pk=need.inventory_item_id).update(visibility="RESTRICTED")
+    from governance.services.planning import plan_payload
+
+    payload = plan_payload(revision, public=True)
+    assert not payload["solution_choices"]
+    assert all(not row.get("solution_id") for row in payload["actions"])
+
+
+def test_goal_creation_from_solution_keeps_context(planning_case, client):
+    actor, _, _, _, _, revision, action = planning_case
+    client.force_login(actor)
+    source = action.goal
+    url = reverse("management:planning-content-create", args=["goal", revision.pk])
+    response = client.post(
+        f"{url}?solution={action.solution_id}",
+        {
+            "sort_order": 0,
+            "code": "ADDITIONAL",
+            "title": "Availability verified",
+            "description": "Verify continuity",
+            "target_description": "Agreed availability",
+            "target_date": source.target_date,
+            "owner": actor.pk,
+            "visibility": source.visibility,
+            "strategic_objective": source.strategic_objective_id or "",
+            "tactical_objective": source.tactical_objective_id or "",
+            "operational_objective": source.operational_objective_id or "",
+            "indicator_commitments": list(source.indicator_commitments.values_list("pk", flat=True)),
+        },
+    )
+    assert response.status_code == 302, response.context["form"].errors
+    assert action.solution.goals.filter(code="ADDITIONAL").exists()
+    from urllib.parse import urlsplit
+
+    assert urlsplit(response.url).path == reverse(
+        "management:planning-value-detail", args=["solutions", action.solution_id]
+    )
+
+
+@pytest.mark.parametrize("kind", ["goal", "action"])
+def test_malformed_solution_context_is_not_a_server_error(planning_case, client, kind):
+    actor, _, _, _, _, revision, _ = planning_case
+    client.force_login(actor)
+    url = reverse("management:planning-content-create", args=[kind, revision.pk])
+    assert client.get(url + "?solution=invalid").status_code == 404
+
+
+@pytest.mark.parametrize("resource", ["solutions", "options"])
+@pytest.mark.parametrize("grant", ["create", "update"])
+def test_solution_api_checks_the_requested_write_action(planning_case, user_factory, resource, grant):
+    from core.models import AccessRole, Capability, RoleAssignment
+    from tests.support.planning_workspace import add_team_member
+
+    _, _, cycle, _, need, revision, action = planning_case
+    actor = user_factory(role=None)
+    role = AccessRole.objects.create(code="SOLUTION_WRITE_TEST", name="Scoped solution writer")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=["governance.planning.read", f"governance.planning.{grant}"])
+    )
+    RoleAssignment.objects.create(user=actor, role=role)
+    add_team_member(cycle, actor)
+    if resource == "solutions":
+        action.needs.clear()
+        action.solution.needs.clear()
+        values = {
+            "plan_revision": str(revision.pk),
+            "code": "WRITE-CHECK",
+            "title": "New solution",
+            "description": "Bounded response",
+            "owner": actor.pk,
+            "unit": str(need.unit_id),
+            "needs": [str(need.pk)],
+            "analysis_reason": "Existing service",
+            "visibility": action.visibility,
+        }
+        existing = action.solution
+    else:
+        values = {
+            "solution": str(action.solution_id),
+            "title": "New alternative",
+            "approach": "NO_CHANGE",
+            "description": "Keep the service",
+            "expected_benefit": "Availability",
+            "risks": "Adoption",
+            "person_days": 2,
+            "assumptions": "Existing capacity",
+        }
+        existing = m.PlanningSolutionOption.objects.create(
+            **{**values, "solution": action.solution, "title": "Editable alternative"}
+        )
+    api = APIClient()
+    api.force_authenticate(actor)
+    url = f"/api/v1/management/planning/value/{resource}/"
+    model = type(existing)
+    before = model.objects.count()
+    response = api.post(url, values, format="json")
+    assert response.status_code == (201 if grant == "create" else 403), response.data
+    assert model.objects.count() == before + (grant == "create")
+    response = api.patch(f"{url}{existing.pk}/", {"title": "Edited response"}, format="json")
+    assert response.status_code == (200 if grant == "update" else 403), response.data
+
+
+@pytest.mark.parametrize("legacy_provenance", [False, True])
+def test_regrouped_need_can_be_assessed_without_changing_old_provenance(planning_case, legacy_provenance):
+    actor, _, _, _, need, revision, action = planning_case
+    old = action.solution.assessment
+    if legacy_provenance:
+        m.PlanningSolutionAssessment.objects.filter(pk=old.pk).update(demand=need.inventory_item)
+        old.refresh_from_db()
+    old_snapshot, old_demand = old.snapshot, old.demand_id
+    action.needs.clear()
+    solutions.save_solution(actor, action.solution, {"needs": []})
+    new = solutions.save_solution(
+        actor,
+        m.PlanningSolution(),
+        {
+            "plan_revision": revision,
+            "code": "REGROUPED",
+            "title": "Regrouped response",
+            "description": "New grouping of the same accepted need",
+            "owner": actor,
+            "unit": need.unit,
+            "needs": [need],
+            "analysis_reason": "Bounded reuse",
+            "visibility": action.visibility,
+        },
+    )
+    from tests.support.planning_value import option
+
+    alternative = option(actor, need.inventory_item, solution=new, approach="NO_CHANGE")
+    assessment = assurance.save_assessment(
+        actor,
+        m.PlanningSolutionAssessment(),
+        {
+            "plan_revision": revision,
+            "solution": new,
+            "option": alternative,
+            "requirements": "Availability",
+            "catalog_analysis": "Service assessed",
+            "conclusion": "GAP",
+            "dimensions": old.dimensions,
+        },
+    )
+    assurance.complete_assessment(actor, assessment)
+    assert solutions.select_option(actor, new, alternative, "Adequate response").state == "SELECTED"
+    assert assessment.demand_id is None
+    old.refresh_from_db()
+    assert (old.snapshot, old.demand_id) == (old_snapshot, old_demand)
+
+
+@pytest.mark.parametrize("field", ["execution_mode", "services", "execution_unit"])
+@pytest.mark.parametrize("approved", [False, True])
+def test_urgent_authorization_freezes_operational_coverage(planning_case, other_unit, field, approved):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.services import pdca
+
+    actor, approver, _, _, need, _, action = planning_case
+    authorization = pdca.request_authorization(
+        actor=actor,
+        action=action,
+        justification="Urgent delivery",
+        scope=action.execution_scope,
+        regularize_by=timezone.localdate() + timedelta(days=5),
+    )
+    decision = {
+        "actor": approver,
+        "authorization": authorization,
+        "approve": True,
+        "reference": "URGENT-SCOPE",
+        "evidence_url": "https://atas.example.invalid/urgent-scope",
+    }
+    if approved:
+        pdca.decide_authorization(**decision)
+        assert pdca.action_authorized(action)
+    if field == "services":
+        service = m.Service.objects.create(
+            name="Additional service",
+            service_type="TECHNICAL",
+            description="Operation",
+            owner=actor,
+            unit=need.unit,
+        )
+        action.services.add(service)
+    else:
+        setattr(action, field, "SUSTAIN" if field == "execution_mode" else other_unit)
+        action.save()
+    assert not pdca.action_authorized(action)
+    if not approved:
+        with pytest.raises(ValidationError, match="commitment has changed"):
+            pdca.decide_authorization(**decision)
+
+
+def test_service_work_needs_a_new_urgent_decision_after_delivery_scope_changes(planning_case):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Role, RoleAssignment
+    from governance.services import pdca
+    from tests.support.planning_value import demand
+    from work.services import transition_task
+
+    actor, approver, _, _, need, _, action = planning_case
+    RoleAssignment.objects.get_or_create(user=actor, role_id=Role.SERVICE_ARCHITECT, unit=need.unit)
+
+    def authorize():
+        authorization = pdca.request_authorization(
+            actor=actor,
+            action=action,
+            justification="Urgent operation",
+            scope=action.execution_scope,
+            regularize_by=timezone.localdate() + timedelta(days=5),
+        )
+        pdca.decide_authorization(
+            actor=approver,
+            authorization=authorization,
+            approve=True,
+            reference="URGENT-SERVICE",
+            evidence_url="https://atas.example.invalid/urgent-service",
+        )
+
+    authorize()
+    service = m.Service.objects.create(
+        name="Additional service",
+        service_type="TECHNICAL",
+        description="Operation",
+        owner=actor,
+        unit=need.unit,
+    )
+    request = assurance.triage(
+        actor, demand(actor, need.unit), "OPERATION", "Service request", service=service
+    )
+    action = solutions.save_action(actor, action, {"execution_mode": "SUSTAIN", "services": [service]})
+    with pytest.raises(ValidationError, match="current plan or urgent authorization"):
+        transition_task(actor=actor, task=request.triage_task, action="start")
+    request.triage_task.refresh_from_db()
+    assert request.triage_task.status == "TODO"
+    authorize()
+    transition_task(actor=actor, task=request.triage_task, action="start")
+    request.triage_task.refresh_from_db()
+    assert request.triage_task.status == "IN_PROGRESS"

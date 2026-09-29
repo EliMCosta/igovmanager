@@ -12,6 +12,7 @@ from governance import (
     process_reference_views,
     release_views,
     service_management_views,
+    solution_views,
 )
 from governance.management_views import (
     catalog,
@@ -25,6 +26,7 @@ from governance.management_views import (
     overview,
     planning,
     portfolio,
+    process_execution,
     publications,
     risks,
     settings,
@@ -38,6 +40,11 @@ from work import views as work_views
 app_name = "management"
 
 urlpatterns = [
+    path(
+        "management/planning/solutions/<uuid:pk>/select/",
+        solution_views.select,
+        name="planning-solution-select",
+    ),
     path("tasks/flows/", flow_views.flow_run_list, name="flow-run-list"),
     path("tasks/flows/<uuid:pk>/", flow_views.flow_run_detail, name="flow-run-detail"),
     path("tasks/flows/<uuid:pk>/cancel/", flow_views.flow_run_cancel, name="flow-run-cancel"),
@@ -552,6 +559,37 @@ urlpatterns = [
         "portfolio/processes/reference/<slug:key>/diagram/",
         process_reference_views.download,
         name="process-reference-diagram",
+    ),
+    path("portfolio/processes/monitoring/", process_execution.overview, name="process-monitoring"),
+    path(
+        "portfolio/processes/monitoring/<slug:key>/",
+        process_execution.process,
+        name="process-monitoring-detail",
+    ),
+    path(
+        "portfolio/processes/monitoring/<slug:key>/executions/",
+        process_execution.execution_list,
+        name="process-execution-list",
+    ),
+    path(
+        "portfolio/processes/monitoring/<slug:key>/indicator-source/",
+        process_execution.indicator_source,
+        name="process-monitoring-indicator-source",
+    ),
+    path(
+        "portfolio/processes/monitoring/<slug:key>/measurements/prepare/",
+        process_execution.measurement_prepare,
+        name="process-monitoring-measurement-prepare",
+    ),
+    path(
+        "portfolio/processes/executions/<uuid:pk>/",
+        process_execution.execution_detail,
+        name="process-execution-detail",
+    ),
+    path(
+        "portfolio/processes/executions/<uuid:pk>/events/<int:event_pk>/correct/",
+        process_execution.event_correct,
+        name="process-execution-event-correct",
     ),
     path("portfolio/processes/create/", catalog.process_create, name="process-create"),
     path("portfolio/processes/<uuid:pk>/", catalog.process_detail, name="process-detail"),

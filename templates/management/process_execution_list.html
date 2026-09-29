@@ -1,0 +1,42 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Executions" %} · {{ entry.name }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{{ entry.code }}</span><h1 id="process-execution-list-heading">{{ entry.name }}</h1><p class="page-header-description">{% translate "Executions observed in your authorized scope." %}</p></div>
+</header>
+{% include "management/_process_catalog_tabs.html" %}
+{% include "management/_process_monitoring_tabs.html" %}
+{% if drill %}<p class="panel mb-4" role="status">{% blocktranslate with name=drill.label start=drill.start|date:"SHORT_DATE_FORMAT" end=drill.end|date:"SHORT_DATE_FORMAT" count counter=drill.denominator %}Showing the {{ counter }} execution in the population of “{{ name }}”, {{ start }} to {{ end }}.{% plural %}Showing the {{ counter }} executions in the population of “{{ name }}”, {{ start }} to {{ end }}.{% endblocktranslate %} {{ drill.formula }} <a href="{% scope_link %}{% url 'management:process-execution-list' key %}{% endscope_link %}">{% translate "Clear" %}</a></p>{% endif %}
+<form method="get" class="flex flex-wrap items-end gap-3 mb-4" aria-label="{% translate 'Filter executions' %}">
+  <div><label class="block text-sm" for="execution-q">{% translate "Record" %}</label><input class="ui-input" type="search" id="execution-q" name="q" value="{{ filters.q|default:'' }}"></div>
+  <div><label class="block text-sm" for="execution-state">{% translate "Status" %}</label><select class="ui-select" id="execution-state" name="state"><option value="">{% translate "All" %}</option>{% for value, label in states %}<option value="{{ value }}"{% if filters.state == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div><label class="block text-sm" for="execution-activity">{% translate "Waiting in" %}</label><select class="ui-select" id="execution-activity" name="activity"><option value="">{% translate "Any activity" %}</option>{% for value, label in activities.items %}<option value="{{ value }}"{% if filters.activity == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div><label class="block text-sm" for="execution-attention">{% translate "Attention" %}</label><select class="ui-select" id="execution-attention" name="attention"><option value="">{% translate "All" %}</option><option value="rework"{% if filters.attention == "rework" %} selected{% endif %}>{% translate "With returns" %}</option><option value="divergent"{% if filters.attention == "divergent" %} selected{% endif %}>{% translate "Divergent from the source record" %}</option></select></div>
+  <div><label class="block text-sm" for="execution-coverage">{% translate "History" %}</label><select class="ui-select" id="execution-coverage" name="coverage"><option value="">{% translate "All" %}</option><option value="FULL"{% if filters.coverage == "FULL" %} selected{% endif %}>{% translate "Complete history" %}</option><option value="PARTIAL"{% if filters.coverage == "PARTIAL" %} selected{% endif %}>{% translate "Partial history" %}</option></select></div>
+  <button class="ui-button ui-button-secondary">{% translate "Filter" %}</button>
+</form>
+<div data-scroll-region class="panel ui-table-scroll">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="process-execution-list-heading">
+    <thead><tr><th>{% translate "Record" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Status" %}</th><th>{% translate "Current activity" %}</th><th>{% translate "Started" %}</th><th>{% translate "Ended" %}</th><th class="ui-cell-numeric">{% translate "Returns" %}</th><th>{% translate "Last event" %}</th></tr></thead>
+    <tbody>
+    {% for execution in page %}
+    <tr>
+      <td><a href="{% scope_link %}{% url 'management:process-execution-detail' execution.pk %}{% endscope_link %}">{{ execution.subject_label }}</a></td>
+      <td>{{ execution.unit.code|default:"—" }}</td>
+      <td>{% include "management/_execution_state_badge.html" %}</td>
+      <td>{{ execution.current|default:"—" }}</td>
+      <td>{% if execution.started_at %}{{ execution.started_at|date:"SHORT_DATE_FORMAT" }}{% else %}<span class="text-muted" title="{% translate 'Unknown: collection started later' %}">?</span>{% endif %}</td>
+      <td>{{ execution.ended_at|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
+      <td class="ui-cell-numeric">{{ execution.rework_count }}</td>
+      <td>{{ execution.last_event_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="8">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No executions found.") message=_("Adjust or clear the filters to see more results.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No executions observed yet.") message=_("Executions appear when the process's operations are performed in the platform.") variant="compact" %}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

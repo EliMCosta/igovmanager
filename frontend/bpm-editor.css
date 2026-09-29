@@ -12,3 +12,5 @@
 .bpm-editor .bjsl-button-error { background-color: #b42318; color: #fff; }
 .bpm-editor button:focus-visible, .bpm-editor input:focus-visible, .bpm-editor textarea:focus-visible { outline: 3px solid #175cd3; outline-offset: 2px; }
 @media (max-width: 850px) { .bpm-model-layout { grid-template-columns: minmax(0, 1fr); } .bpm-properties { height: auto; max-height: 400px; } .bpm-canvas { height: 400px; } }
+.bpm-overlay-badge { display: inline-block; min-width: 1.5rem; padding: .125rem .375rem; border-radius: 999px; background: #2459b8; color: #fff; font: 600 12px/1.2 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.bpm-overlay-active:not(.djs-connection) .djs-visual > :nth-child(1) { stroke: #2459b8 !important; stroke-width: 3px !important; }

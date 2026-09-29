@@ -39,6 +39,9 @@ def context(unit, user_factory):
         periodicity="MONTHLY",
         calculation_method="Case register",
     )
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(indicator=indicator)
     return author, reviewer, process, indicator
 
 
@@ -51,7 +54,6 @@ def measure(context, *, age=0, value="8", approved=True):
         period_end=date,
         actual_value=Decimal(value),
         measured_by=author,
-        legacy_unplanned=True,
         reviewer=reviewer,
         approved_by=reviewer if approved else None,
         approved_at=timezone.now() if approved else None,

@@ -19,6 +19,7 @@ from governance.services.review_support import record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 RESOURCES = {
+    "solutions": (m.PlanningSolution, gettext_lazy("Solutions and goals")),
     "needs": (m.PlanningDemand, gettext_lazy("Demand inventory")),
     "streams": (m.ValueStream, gettext_lazy("Value streams")),
     "options": (m.PlanningSolutionOption, gettext_lazy("Solution options")),
@@ -49,8 +50,10 @@ def visible(actor, model):
         return model.objects.filter(
             Q(demand__in=demands) | Q(pk__in=participating.values("planningprocurement"))
         )
-    if model is m.PlanningSolutionOption:
-        return model.objects.filter(demand__in=visible_demands(actor))
+    if model in {m.PlanningSolution, m.PlanningSolutionOption}:
+        from governance.services.planning_solutions import related as solution_related
+
+        return solution_related(actor, model)
     if model is m.ProcurementLot:
         return model.objects.filter(procurement__in=visible(actor, m.PlanningProcurement))
     if model is m.ValueStream:
@@ -73,6 +76,12 @@ def lead_demand(record):
 
 
 def require(actor, record, action="update"):
+    if isinstance(record, (m.PlanningSolution, m.PlanningSolutionOption)):
+        from governance.services.planning_solutions import require as require_solution
+
+        return require_solution(
+            actor, record if isinstance(record, m.PlanningSolution) else record.solution, action=action
+        )
     lead = lead_demand(record)
     unit_id = lead.unit_id if lead else record.unit_id
     managed = has_action_capability(actor, CapabilityCode.PLANNING_MANAGE, action, unit_id=str(unit_id))
@@ -94,6 +103,10 @@ def related(actor, model):
     from compliance.models import ComplianceFinding
     from integrations.operational_models import OperationalRecord
 
+    if model in {m.PlanningSolution, m.PlanningNeed, m.PlanningGoal, m.ICTPlanRevision}:
+        from governance.services.planning_solutions import related as solution_related
+
+        return solution_related(actor, model)
     if model is OperationalRecord:
         from governance.services.service_management import visible as service_visible
 
@@ -131,6 +144,14 @@ def related(actor, model):
 def save_record(actor, instance, values):
     from governance.services import architecture, planning_assurance
 
+    if isinstance(instance, m.PlanningSolution):
+        from governance.services.planning_solutions import save_solution
+
+        return save_solution(actor, instance, values)
+    if isinstance(instance, m.PlanningSolutionOption):
+        from governance.services.planning_solutions import save_option
+
+        return save_option(actor, instance, values)
     architecture.lock()
     adding = instance._state.adding
     if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
@@ -260,31 +281,15 @@ def _check_participants(actor, procurement, rows, adding, previous_state):
         raise ValidationError(_("Reopen the demand before changing its proposed work."))
 
 
-@transaction.atomic
 def select_option(actor, demand, option, reason):
-    demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
-    require(actor, demand)
-    if not has_action_capability(
-        actor, CapabilityCode.PLANNING_MANAGE, "execute", unit_id=str(demand.unit_id)
-    ):
-        raise PermissionDenied
-    option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
-    if option.demand_id != demand.pk or demand.state in {"SATISFIED", "WITHDRAWN"}:
-        raise ValidationError(_("Select an option of this open demand."))
-    if not reason.strip():
-        raise ValidationError(_("Explain the comparison and the reason for selecting this solution."))
-    demand.selected_option = option
-    demand.decision_reason = reason.strip()
-    demand.decided_by = actor
-    demand.decided_at = timezone.now()
-    demand.save()
-    record_transition(
-        demand,
-        actor,
-        "SOLUTION_SELECTED",
-        metadata={"option": str(option.pk), "reason": reason, "solution": solution_snapshot(demand)},
-    )
-    return demand
+    """Internal compatibility entry point; decisions always belong to an explicit solution."""
+    from governance.services.planning_solutions import select_option as select_solution
+
+    if not option.solution_id:
+        raise ValidationError(_("Choose the alternative in its planning solution."))
+    if not option.solution.needs.filter(inventory_item=demand).exists():
+        raise ValidationError(_("The solution does not address this demand."))
+    return select_solution(actor, option.solution, option, reason)
 
 
 def solution_snapshot(demand):
@@ -313,29 +318,9 @@ def solution_snapshot(demand):
 
 
 def plan_solution_choices(revision, *, public=False, restricted=True):
-    """The business inventory freezes first; investment choices freeze with the plan."""
-    needs = planning._visible(
-        m.PlanningNeed.objects.filter(planning_actions__plan_revision=revision)
-        .select_related("unit", "inventory_item__selected_option")
-        .order_by("unit__code", "code")
-        .distinct(),
-        public=public,
-        restricted=restricted,
-    )
-    if public:
-        needs = needs.filter(inventory_item__visibility="PUBLIC")
-    elif not restricted:
-        needs = needs.exclude(inventory_item__visibility="RESTRICTED")
-    return [
-        {
-            "need": need.code,
-            "unit": need.unit.code,
-            "inventory_id": str(need.inventory_item_id),
-            "choice": solution_snapshot(need.inventory_item),
-        }
-        for need in needs
-        if need.inventory_item_id and need.inventory_item.selected_option_id
-    ]
+    from governance.services.planning_solutions import payload
+
+    return payload(revision, public=public, restricted=restricted)
 
 
 @transaction.atomic
@@ -363,7 +348,7 @@ def adopt_demand(actor, demand, campaign, code):
     need = m.PlanningNeed.objects.create(
         campaign=campaign,
         inventory_item=demand,
-        solution_snapshot=solution_snapshot(demand),
+        solution_snapshot={},
         code=code,
         unit=demand.unit,
         requester=actor,
@@ -530,7 +515,8 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
         target = subject.target_value
     else:
         commitments = m.PlanningIndicatorCommitment.objects.filter(
-            goals__actions__needs__inventory_item=subject,
+            Q(goals__actions__needs__inventory_item=subject)
+            | Q(goals__contributing_actions__needs__inventory_item=subject),
             plan_revision__state="APPROVED",
             indicator=measurement.indicator,
             plan_revision__start_date__lte=measurement.period_end,
@@ -588,7 +574,9 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
 
 def outcome_complete(subject):
     required = m.PlanningIndicatorCommitment.objects.filter(
-        goals__actions__needs__inventory_item=subject, plan_revision__state="APPROVED"
+        Q(goals__actions__needs__inventory_item=subject)
+        | Q(goals__contributing_actions__needs__inventory_item=subject),
+        plan_revision__state="APPROVED",
     ).distinct()
     latest = {}
     for evidence in subject.result_reviews.select_related("measurement").order_by("-created_at", "-pk"):
@@ -766,7 +754,7 @@ def ensure_inventory_entry(need):
         )
         need.inventory_item = demand
     demand = m.PlanningDemand.objects.select_for_update().get(pk=need.inventory_item_id)
-    need.solution_snapshot = solution_snapshot(demand)
+    need.solution_snapshot = {}
     need.save(update_fields=["inventory_item", "solution_snapshot", "updated_at"])
 
 

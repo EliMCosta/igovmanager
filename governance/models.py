@@ -1641,7 +1641,7 @@ class ICTPlanKind(models.TextChoices):
 
 class PlanningTemplate(TimeStampedUUIDModel):
     require_solution_appraisal = models.BooleanField(
-        gettext_lazy("Require a documented solution choice"), default=False
+        gettext_lazy("Require a documented solution choice"), default=True, editable=False
     )
     require_resource_envelopes = models.BooleanField(
         gettext_lazy("Require annual budget and capacity limits"), default=False
@@ -4369,6 +4369,28 @@ class PlanningActionStatus(models.TextChoices):
 
 
 class PlanningAction(ICTPlanRevisionContent):
+    solution = models.ForeignKey(
+        "governance.PlanningSolution",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actions",
+        verbose_name=gettext_lazy("Chosen solution"),
+    )
+    contributing_goals = models.ManyToManyField(
+        "governance.PlanningGoal",
+        blank=True,
+        related_name="contributing_actions",
+        verbose_name=gettext_lazy("Additional goals"),
+    )
+    execution_scope = models.TextField(gettext_lazy("Authorized execution scope"), blank=True)
+    execution_mode = models.CharField(
+        gettext_lazy("Execution mode"),
+        max_length=12,
+        default="DELIVERY",
+        choices=[("DELIVERY", gettext_lazy("Delivery")), ("SUSTAIN", gettext_lazy("Service operation"))],
+    )
+
     objective = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
@@ -4541,6 +4563,8 @@ class PlanningAction(ICTPlanRevisionContent):
         ]
 
     def clean(self) -> None:
+        if self.solution_id and self.plan_revision_id != self.solution.plan_revision_id:
+            raise ValidationError(gettext("The solution must belong to the action's revision."))
         from governance.services.action_alignment import validate_action_alignment
 
         validate_action_alignment(self)
@@ -4673,6 +4697,15 @@ class PlanningPersonnelActionKind(models.TextChoices):
 
 
 class PlanningPersonnelAction(ICTPlanRevisionContent):
+    action = models.ForeignKey(
+        PlanningAction,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="personnel_details",
+        verbose_name=gettext_lazy("Plan action"),
+    )
+
     code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
     title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
     competency_gap = models.TextField(verbose_name=gettext_lazy("Need for training or personnel"))
@@ -4742,6 +4775,8 @@ class PlanningPersonnelAction(ICTPlanRevisionContent):
             raise ValidationError({"training_track": gettext("Only training actions have a training track.")})
         if not self.plan_revision_id:
             return
+        if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
+            raise ValidationError({"action": gettext("The action must belong to the same review.")})
         cycle = self.plan_revision.plan.cycle
         if (
             self.unit_id
@@ -9119,6 +9154,18 @@ from .bpm_models import (  # noqa: E402, F401
     ProcessElementReference,
     ProcessModelRevision,
 )
+from .execution_models import (  # noqa: E402, F401
+    ActivityOccurrence,
+    EventIngestion,
+    ExecutionCoverage,
+    ExecutionState,
+    IndicatorOperationalSource,
+    MeasurementComputation,
+    OperationalMeasure,
+    ProcessDefinition,
+    ProcessEvent,
+    ProcessExecution,
+)
 from .planning_value_models import (  # noqa: E402, F401
     PlanningDemand,
     PlanningProcurement,
@@ -9163,6 +9210,7 @@ from .service_management_models import (  # noqa: E402, F401
     ServiceImprovement,
     ServiceObservation,
 )
+from .solution_models import PlanningSolution  # noqa: E402,F401
 from .topology_models import (  # noqa: E402, F401
     SERVICE_NODE_KIND,
     NodeKind,

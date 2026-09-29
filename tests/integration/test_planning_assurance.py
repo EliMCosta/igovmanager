@@ -86,7 +86,7 @@ def test_changed_evidence_invalidates_assessment_without_mutating_snapshot(plann
     revision, assessment = prepared(planning_case)
     assessment.refresh_from_db()
     original = assessment.snapshot.copy()
-    need = assessment.demand
+    need = assessment.solution.needs.get().inventory_item
     value.save_record(planning_case[0], need, {"essential_requirements": "Additional continuity requirement"})
     assessment.refresh_from_db()
     assert assurance.assessment_issues(assessment, current=True)
@@ -364,6 +364,8 @@ def test_disabled_architecture_cannot_waive_procurement_analysis(planning_case):
     from core.models import ModuleConfiguration
 
     revision, assessment = prepared(planning_case)
+    assessment.solution.analysis_level = "COMPLETE"
+    assessment.solution.save()
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["architecture"]})
     assert any("disabled" in issue for issue in assurance.assessment_issues(assessment, current=True))
     with pytest.raises(ValidationError):

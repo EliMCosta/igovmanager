@@ -63,7 +63,11 @@ def test_legacy_alignment_backfill_hash_and_identity_survive_round_trip(user_fac
         m.PlanningAction.objects.filter(pk=action.pk).update(goal=None)
         with pytest.raises(RuntimeError, match="Cannot reverse"):
             MigrationExecutor(connection).migrate([("governance", "0033_planning_risk_contingency_lessons")])
-        assert m.PlanningAction.objects.get(pk=action.pk).objective_id == objective.pk
+        # Later migrations may already have reversed before the older guard refuses.
+        assert (
+            m.PlanningAction.objects.filter(pk=action.pk).values_list("objective_id", flat=True).get()
+            == objective.pk
+        )
     finally:
         MigrationExecutor(connection).migrate(leaves)
 

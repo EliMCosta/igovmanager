@@ -183,7 +183,7 @@ def link_project_product(project, owner=None):
     return product
 
 
-def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None):
+def plan_execution(*, baseline=None, indicator=None, continuity=None, project=None, task=None):
     """Seed an approved commitment for tests of downstream domain behavior.
 
     Approval itself is exercised through the real workflow in test_pdca.py.
@@ -191,8 +191,10 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     """
     from governance import models as m
     from governance.services import pdca
-    from work.models import PlanningActionProjectLink
+    from work.models import PlanningActionProjectLink, PlanningActionTaskLink
 
+    if task and PlanningActionTaskLink.objects.filter(task=task, kind="EXECUTION").exists():
+        return
     if baseline and m.PlanningManagementCommitment.objects.filter(baseline=baseline).exists():
         return
     if continuity and m.PlanningManagementCommitment.objects.filter(continuity_plan=continuity).exists():
@@ -249,7 +251,38 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
         target_date=end,
         owner=planner,
     )
+    from core.models import OrganizationUnit
+
+    solution = m.PlanningSolution.objects.create(
+        plan_revision=revision,
+        code="EXEC",
+        title="Authorized test scope",
+        description="Downstream domain fixture",
+        owner=planner,
+        unit=(
+            project.unit
+            if project and project.unit_id
+            else OrganizationUnit.objects.first()
+            or OrganizationUnit.objects.create(code="EXECUTION", name="Execution tests")
+        ),
+        analysis_reason="Downstream execution fixture",
+    )
+    solution.goals.add(goal)
+    choice = m.PlanningSolutionOption.objects.create(
+        solution=solution,
+        title="Existing capability",
+        approach="REUSE",
+        description="Domain fixture",
+        expected_benefit="Verified result",
+        risks="Known",
+        assumptions="Test",
+        person_days=1,
+    )
+    solution.selected_option, solution.state = choice, "SELECTED"
+    solution.save()
     action = m.PlanningAction.objects.create(
+        solution=solution,
+        execution_scope="Escopo do cenário de teste",
         plan_revision=revision,
         operational_objective=operational,
         goal=goal,
@@ -274,7 +307,24 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     if indicator:
         action.linked_indicators.add(indicator)
     if project:
-        PlanningActionProjectLink.objects.create(action=action, project=project, created_by=planner)
+        from governance.services.planning_solutions import execution_scope_snapshot
+
+        PlanningActionProjectLink.objects.create(
+            action=action,
+            project=project,
+            created_by=planner,
+            scope_snapshot=execution_scope_snapshot(action, project),
+        )
+    if task:
+        from governance.services.planning_solutions import execution_scope_snapshot
+
+        PlanningActionTaskLink.objects.create(
+            action=action,
+            task=task,
+            kind="EXECUTION",
+            created_by=planner,
+            scope_snapshot=execution_scope_snapshot(action, task),
+        )
     payload = {"management": pdca.management_payload(revision)}
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(
         state="APPROVED",
@@ -294,3 +344,16 @@ def save_reviewed_dependency(**kwargs):
         return save_dependency(**kwargs)
     except SchedulePreviewRequired as exc:
         return save_dependency(**kwargs, preview_token=exc.preview["token"])
+
+
+def plan_source_execution(source):
+    """Authorize the source's existing execution responsibilities in a downstream fixture."""
+    from governance.services.execution_authority import source_policy, source_tasks
+
+    if source._meta.label_lower == "governance.release":
+        from work.release_services import reconcile_release_tasks
+
+        reconcile_release_tasks()
+    for task in source_tasks(source):
+        if source_policy(task) == "EXECUTION":
+            plan_execution(task=task)

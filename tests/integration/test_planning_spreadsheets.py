@@ -37,8 +37,9 @@ def test_plan_annexes_download_as_spreadsheets(client, planning_case):
     actions = download("actions")
     # One row per need met by the action (goals and actions plan), with the estimated cost.
     [row] = [row for row in _sheet(actions)[1:] if row[3] == action.code]
-    assert row[0] == str(need) and row[-2] == float(action.estimated_cost)
-    assert row[-1] == "Operacional"
+    assert row[0] == str(need) and row[-3] == float(action.estimated_cost)
+    assert row[-2] == "Operacional"
+    assert row[-1] == str(action.solution)
     [row] = [row for row in _sheet(download("personnel"))[1:] if row[0] == "PES-001"]
     assert row[-1] == need.code
     budget = revision.planningbudgetitems.get()

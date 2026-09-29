@@ -1,0 +1,54 @@
+{% extends "management/base.html" %}
+{% load i18n govtic %}
+{% block title %}{% translate "Execution monitoring" %}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main"><span class="page-header-eyebrow">{% translate "Portfolio" %}</span><h1 id="process-monitoring-heading">{% translate "Processes" %}</h1><p class="page-header-description">{% translate "Executions observed from confirmed operations in the platform. Figures cover only the records you are authorized to see." %}</p></div>
+</header>
+{% include "management/_process_catalog_tabs.html" %}
+{% include "management/_process_monitoring_status.html" %}
+{% include "management/_process_monitoring_period.html" %}
+
+<section class="panel mb-4" aria-labelledby="instrumented-heading">
+  <div class="panel-heading"><h2 id="instrumented-heading">{% translate "Instrumented processes" %}</h2><p class="text-muted">{% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Authorized scope, {{ start }} to {{ end }}.{% endblocktranslate %}</p></div>
+  {% if processes %}
+  <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table ui-table-hover align-middle" aria-labelledby="instrumented-heading">
+      <thead><tr><th>{% translate "Process" %}</th><th class="ui-cell-numeric">{% translate "In progress now" %}</th><th class="ui-cell-numeric">{% translate "Completed in the period" %}</th><th class="ui-cell-numeric">{% translate "Median cycle time (days)" %}</th><th class="ui-cell-numeric">{% translate "With returns" %}</th><th>{% translate "Coverage and deviations" %}</th></tr></thead>
+      <tbody>
+      {% for row in processes %}{% with summary=row.summary measures=row.summary.measures %}
+      <tr>
+        <td><a href="{% scope_link %}{% url 'management:process-monitoring-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.code }} · {{ row.entry.name }}</a></td>
+        <td class="ui-cell-numeric">{{ summary.running }}</td>
+        <td class="ui-cell-numeric">{{ measures.COMPLETED.value }}</td>
+        <td class="ui-cell-numeric">{% if measures.CYCLE_MEDIAN.value is None %}<span title="{% translate 'No completed execution with complete history in the period.' %}">—</span>{% else %}{{ measures.CYCLE_MEDIAN.value|floatformat:1 }}{% endif %}</td>
+        <td class="ui-cell-numeric">{% if measures.REWORK_RATE.value is None %}—{% else %}{{ measures.REWORK_RATE.value|floatformat:0 }}%{% endif %}</td>
+        <td>{% if summary.observed_since %}<span class="text-muted">{% blocktranslate with since=summary.observed_since|date:"SHORT_DATE_FORMAT" %}Observed since {{ since }}{% endblocktranslate %}</span>{% else %}<span class="text-muted">{% translate "No executions observed yet" %}</span>{% endif %}
+          {% if summary.partial %} <span class="ui-badge ui-tone-warning">{% blocktranslate count counter=summary.partial %}{{ counter }} with partial history{% plural %}{{ counter }} with partial history{% endblocktranslate %}</span>{% endif %}
+          {% if summary.divergent %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=divergent{% endscope_link %}">{% blocktranslate count counter=summary.divergent %}{{ counter }} divergent{% plural %}{{ counter }} divergent{% endblocktranslate %}</a>{% endif %}
+          {% if row.unobserved %} <span class="ui-badge ui-tone-warning" title="{% translate 'Open records created before collection started. Run the history reconstruction to include them.' %}">{% blocktranslate count counter=row.unobserved %}{{ counter }} open record not observed{% plural %}{{ counter }} open records not observed{% endblocktranslate %}</span>{% endif %}
+        </td>
+      </tr>{% endwith %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {% include "management/_empty_state.html" with icon="inbox" title=_("No monitored process is available to you.") message=_("Execution monitoring follows the permissions of each process's records.") variant="compact" %}
+  {% endif %}
+</section>
+
+<section class="panel mb-4" aria-labelledby="coverage-heading">
+  <div class="panel-heading"><h2 id="coverage-heading">{% translate "Catalog coverage" %}</h2><p class="text-muted">{% blocktranslate with instrumented=matrix_counts.INSTRUMENTED partial=matrix_counts.PARTIAL pending=matrix_counts.PENDING %}{{ instrumented }} instrumented, {{ partial }} partially covered, {{ pending }} pending. This is not complete monitoring of the platform.{% endblocktranslate %}</p></div>
+  <details><summary>{% translate "Show all catalog processes" %}</summary>
+  <div data-scroll-region class="ui-table-scroll mt-2">
+    <table class="ui-table ui-table-compact" aria-labelledby="coverage-heading">
+      <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Process" %}</th><th>{% translate "Monitoring" %}</th></tr></thead>
+      <tbody>{% for row in matrix %}<tr><td>{{ row.entry.code }}</td><td><a href="{% scope_link %}{% url 'management:process-reference-detail' row.entry.key %}{% endscope_link %}">{{ row.entry.name }}</a></td><td>{% if row.status == "INSTRUMENTED" %}<span class="ui-badge ui-tone-success">{% translate "Instrumented" %}</span>{% elif row.status == "PARTIAL" %}<span class="ui-badge ui-tone-warning">{% translate "Partially covered" %}</span> <span class="text-muted">{{ row.note }}</span>{% else %}<span class="ui-badge ui-tone-light">{% translate "Pending" %}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  </details>
+</section>
+{% endblock %}
+
+{% block local_navigation %}{% endblock %}

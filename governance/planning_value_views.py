@@ -132,7 +132,22 @@ def edit(request, kind, pk=None):
         model, form=StyledModelForm, fields=fields, widgets=widgets, labels=FIELD_LABELS
     )
     initial = {}
-    if kind in {"options", "procurements"} and not pk:
+    if kind == "solutions":
+        initial["owner"] = request.user.pk
+        revision_id = (
+            request.POST.get("plan_revision") or request.GET.get("revision") or instance.plan_revision_id
+        )
+        if revision_id:
+            revision = get_object_or_404(services.related(request.user, m.ICTPlanRevision), pk=revision_id)
+            instance.plan_revision = revision
+            initial["plan_revision"] = revision.pk
+    if kind == "options" and not pk:
+        solution = get_object_or_404(
+            services.visible(request.user, m.PlanningSolution), pk=request.GET.get("solution")
+        )
+        instance.solution = solution
+        initial["solution"] = solution.pk
+    if kind == "procurements" and not pk:
         try:
             demand = get_object_or_404(services.visible_demands(request.user), pk=request.GET.get("need"))
         except ValidationError as exc:
@@ -197,6 +212,16 @@ def edit(request, kind, pk=None):
             form.fields[parent].disabled = True
     if pk and "unit" in form.fields:
         form.fields["unit"].disabled = True
+    if kind == "solutions" and instance.plan_revision_id:
+        form.fields["plan_revision"].disabled = True
+        form.fields["needs"].queryset = form.fields["needs"].queryset.filter(
+            campaign__foundation=instance.plan_revision.foundation, state="ACCEPTED"
+        )
+        form.fields["goals"].queryset = form.fields["goals"].queryset.filter(
+            plan_revision__in=[instance.plan_revision_id, instance.plan_revision.strategic_plan_revision_id]
+        )
+    if kind == "options" and instance.solution_id:
+        form.fields["solution"].disabled = True
     if request.method == "POST" and form.is_valid():
         try:
             record = services.save_record(request.user, instance, form.cleaned_data)
@@ -205,8 +230,10 @@ def edit(request, kind, pk=None):
         else:
             messages.success(request, _("Record saved."))
             return redirect(
-                url("needs", record.demand_id)
-                if kind in {"options", "procurements"}
+                url("solutions", record.solution_id)
+                if kind == "options"
+                else url("needs", record.demand_id)
+                if kind == "procurements"
                 else url("procurements", record.procurement_id)
                 if kind == "lots"
                 else url(kind, record.pk)
@@ -228,8 +255,14 @@ def edit(request, kind, pk=None):
 
 @login_required
 def detail(request, kind, pk):
+    if kind == "solutions":
+        from governance.solution_views import detail as solution_detail
+
+        return solution_detail(request, pk)
     model, title = definition(kind)
     record = get_object_or_404(services.visible(request.user, model), pk=pk)
+    if kind == "options" and record.solution_id:
+        return redirect("management:planning-value-detail", kind="solutions", pk=record.solution_id)
     editable = True
     try:
         services.require(request.user, record)
@@ -345,8 +378,13 @@ def detail(request, kind, pk):
             .filter(planning_action__needs__inventory_item=record)
             .distinct()
         )
-    if kind == "options" and record.demand.selected_option_id == record.pk:
+    if kind == "options" and record.selected_solutions.exists():
         context["can_edit"] = False
+    if kind == "needs":
+        context["solutions"] = (
+            services.visible(request.user, m.PlanningSolution).filter(needs__inventory_item=record).distinct()
+        )
+        context["can_select"] = False
     if kind == "streams":
         context["demands"] = services.visible_demands(request.user).filter(value_stream=record)
         context["stream_processes"] = services.related(request.user, m.ITProcess).filter(value_streams=record)
@@ -362,7 +400,6 @@ def command(request, pk, operation):
     fields = {}
     titles = {
         "triage": _("Triage and route the demand"),
-        "select": _("Select a solution"),
         "adopt": _("Propose to a planning campaign"),
         "transition": _("Update demand status"),
         "review": _("Verify the outcome"),
@@ -564,7 +601,6 @@ def profile(request, pk):
         m.PlanningTemplate,
         form=StyledModelForm,
         fields=[
-            "require_solution_appraisal",
             "require_resource_envelopes",
             "minimum_strategic_months",
             "maximum_strategic_months",
@@ -573,9 +609,6 @@ def profile(request, pk):
         ],
     )
     form = form_class(request.POST or None, instance=template)
-    form.fields["require_solution_appraisal"].help_text = _(
-        "Applies to plans awaiting approval using this template. Approved history is preserved."
-    )
     if request.method == "POST" and form.is_valid():
         from governance.services.review_support import record_transition
 

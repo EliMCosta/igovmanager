@@ -154,6 +154,24 @@ EvidenceArtifact can link to an assessment, test execution, or finding action as
 
 Sources: [compliance models](../../compliance/models.py), [programs](../../compliance/services/programs.py), [workflow](../../compliance/services/workflow.py), [risks](../../governance/services/risks.py).
 
+### Process execution monitoring
+
+```mermaid
+erDiagram
+    ProcessDefinition ||--o{ ProcessExecution : "started under"
+    ProcessDefinition ||--o{ ProcessEvent : "recorded under"
+    ProcessExecution ||--o{ ActivityOccurrence : projects
+    ProcessExecution ||--o{ ProcessEvent : observes
+    AuditEvent ||--o| ProcessEvent : evidences
+    ProcessEvent |o--o| ProcessEvent : corrects
+    PerformanceIndicator ||--o| IndicatorOperationalSource : "prepared from"
+    IndicatorMeasurement ||--o| MeasurementComputation : "computed by"
+```
+
+ProcessDefinition freezes a catalog process key, catalog version, and mapping version (unique together) with its mapped activities. ProcessExecution (UUID) references its source record logically through `subject_type`/`subject_id` (unique together), with a responsible unit, predecessor revision, state (RUNNING/COMPLETED/CANCELLED), coverage (FULL/PARTIAL), and projected times and counters. ActivityOccurrence is a projection rebuilt from events: activity, attempt, entry and exit, responsible. ProcessEvent is append-only, enforced by model guards and, on PostgreSQL, by a trigger. Each event has a unique link to its AuditEvent, a collection mode (live, recovered, backfill, correction), and an optional `corrects` link. MeasurementComputation and IndicatorOperationalSource connect operational measures to the existing measurement review; computations are immutable.
+
+Sources: [execution models](../../governance/execution_models.py), [collection and measures](../../governance/services/process_execution.py), [workflow](../workflows/process-execution-monitoring.md).
+
 ## Projects and tasks
 
 ```mermaid

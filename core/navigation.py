@@ -555,6 +555,7 @@ NAVIGABLE_LIST_DESTINATIONS = frozenset(
         "management:planning-tactical-list",
         "management:planning-value-list",
         "management:pool-policy-list",
+        "management:process-execution-list",
         "management:process-list",
         "management:process-reference-list",
         "management:project-list",
@@ -1235,6 +1236,7 @@ for _assurance_route in (
     "planning-assessment-create",
     "planning-assessment-edit",
     "planning-assessment-consolidate",
+    "planning-solution-select",
     "planning-authority",
     "planning-allocation-create",
     "planning-allocation-edit",
@@ -1252,6 +1254,29 @@ _route("management", "edge-delete", "topology", gettext_lazy("Remove relation"),
 for _reference_route in ("list", "detail", "adopt", "diagram", "snapshot"):
     _route(
         "management", f"process-reference-{_reference_route}", "processes", gettext_lazy("Platform workflows")
+    )
+
+_route("management", "process-monitoring", "processes", gettext_lazy("Execution monitoring"))
+for _monitoring_route in (
+    "process-monitoring-detail",
+    "process-monitoring-indicator-source",
+    "process-monitoring-measurement-prepare",
+    "process-execution-list",
+):
+    _route(
+        "management",
+        _monitoring_route,
+        "processes",
+        gettext_lazy("Execution monitoring"),
+        label_source="entry.name",
+    )
+for _execution_route in ("process-execution-detail", "process-execution-event-correct"):
+    _route(
+        "management",
+        _execution_route,
+        "processes",
+        gettext_lazy("Execution"),
+        label_source="execution.subject_label",
     )
 
 for _item, _route_prefix, _singular, _source in (
@@ -2669,6 +2694,7 @@ for _tactical_route in (
     "planning-tactical-create",
     "planning-handover",
     "planning-assessment-consolidate",
+    "planning-solution-select",
     "planning-allocation-create",
     "planning-allocation-edit",
     "planning-value-list",

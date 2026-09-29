@@ -1,0 +1,460 @@
+"""Execution monitoring pages under Portfolio › Processes."""
+
+from datetime import date, timedelta
+
+from django import forms
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
+
+from core.models import CapabilityCode
+from core.navigation import navigation_read_required
+from core.permissions import authorized_queryset, has_action_capability
+from governance import process_reference as reference
+from governance.management_views.common import _page
+from governance.models import (
+    ExecutionCoverage,
+    ExecutionState,
+    GuidingDocumentRevision,
+    ICTPlanRevision,
+    IndicatorMeasurement,
+    IndicatorOperationalSource,
+    MeasurementState,
+    OperationalMeasure,
+    PerformanceIndicator,
+    ProcessEvent,
+    ProcessExecution,
+)
+from governance.services import process_execution as monitoring
+
+DEFAULT_DAYS = 90
+INDICATOR_ROLES = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
+
+
+class PeriodForm(forms.Form):
+    start = forms.DateField(label=_("From"), widget=forms.DateInput(attrs={"type": "date"}))
+    end = forms.DateField(label=_("To"), widget=forms.DateInput(attrs={"type": "date"}))
+
+    def clean(self):
+        data = super().clean()
+        if data.get("start") and data.get("end") and data["start"] > data["end"]:
+            raise ValidationError(gettext("The start of the period must precede its end."))
+        return data
+
+
+def _period(request) -> tuple[date, date, PeriodForm]:
+    today = timezone.localdate()
+    initial = {"start": today - timedelta(days=DEFAULT_DAYS - 1), "end": today}
+    form = PeriodForm(request.GET if "start" in request.GET else None, initial=initial)
+    if form.is_bound and form.is_valid():
+        return form.cleaned_data["start"], form.cleaned_data["end"], form
+    return initial["start"], initial["end"], form
+
+
+def _require_process(request, key):
+    if key not in monitoring.BY_PROCESS:
+        raise Http404
+    if key not in monitoring.readable_processes(request.user):
+        raise PermissionDenied
+    return reference.get(key)
+
+
+def _activity_names(key) -> dict[str, str]:
+    return {node["id"]: node["name"] for node in reference.get(key).get("nodes", [])}
+
+
+def _catalog_matrix():
+    rows = []
+    for entry in reference.entries().values():
+        if entry["level"] != "PROCESS":
+            continue
+        if entry["key"] in monitoring.BY_PROCESS:
+            status, note = "INSTRUMENTED", ""
+        elif entry["key"] in monitoring.PARTIAL:
+            status, note = "PARTIAL", monitoring.PARTIAL[entry["key"]]
+        else:
+            status, note = "PENDING", ""
+        rows.append({"entry": entry, "status": status, "note": note})
+    return sorted(
+        rows, key=lambda row: [int(part) for part in row["entry"]["code"].split("-")[-1].split(".")]
+    )
+
+
+@navigation_read_required("processes")
+def overview(request: HttpRequest) -> HttpResponse:
+    start, end, form = _period(request)
+    processes = []
+    for key in monitoring.readable_processes(request.user):
+        queryset = monitoring.executions(request.user, key)
+        processes.append(
+            {
+                "entry": reference.get(key),
+                "summary": monitoring.summary(queryset, start, end),
+                "unobserved": monitoring.unobserved(request.user, key).count(),
+            }
+        )
+    matrix = _catalog_matrix()
+    return render(
+        request,
+        "management/process_monitoring_overview.html",
+        {
+            "reference_tab": "monitoring",
+            "processes": processes,
+            "matrix": matrix,
+            "matrix_counts": {
+                status: sum(row["status"] == status for row in matrix)
+                for status in ("INSTRUMENTED", "PARTIAL", "PENDING")
+            },
+            "period_form": form,
+            "start": start,
+            "end": end,
+            **monitoring.freshness(),
+        },
+    )
+
+
+def _chart(series, value_key, *, target=None, width=720, height=160):
+    """Bar geometry for a single-series monthly chart; months without data are gaps, not zero bars."""
+    values = [row[value_key] for row in series if row[value_key] is not None]
+    top = max([*values, target or 0, 1])
+    slot = width / max(len(series), 1)
+    bars = []
+    for index, row in enumerate(series):
+        value = row[value_key]
+        bar = {"row": row, "value": value, "x": index * slot + slot * 0.2, "width": slot * 0.6}
+        if value is not None:
+            bar["height"] = max(value / top * (height - 20), 1)
+            bar["y"] = height - bar["height"]
+        bars.append(bar)
+    target_y = height - target / top * (height - 20) if target is not None else None
+    return {
+        "bars": bars,
+        "width": width,
+        "height": height,
+        "total_height": height + 24,
+        "label_y": height + 16,
+        "gap_y": height - 4,
+        "target_y": target_y,
+        "target_label_y": target_y - 4 if target_y is not None else None,
+        "target": target,
+    }
+
+
+def _institutional(request, key):
+    """Adopted-process indicators fed by this process, with their approved history and a live check."""
+    indicators = (
+        authorized_queryset(PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES)
+        .filter(process__reference_key=key, active=True)
+        .select_related("process", "operational_source", "unit_of_measure")
+    )
+    rows = []
+    for indicator in indicators:
+        source = getattr(indicator, "operational_source", None)
+        approved = list(
+            IndicatorMeasurement.objects.filter(indicator=indicator, state=MeasurementState.APPROVED)
+            .select_related("computation")
+            .order_by("-period_end")[:6]
+        )
+        latest = approved[0] if approved else None
+        check = None
+        if latest and hasattr(latest, "computation"):
+            check = monitoring.recomputed(latest.computation, indicator.process)
+        rows.append(
+            {
+                "indicator": indicator,
+                "source": source,
+                "approved": approved,
+                "check": check,
+                "can_measure": has_action_capability(
+                    request.user,
+                    CapabilityCode.INDICATORS_MANAGE,
+                    "create",
+                    unit_id=str(indicator.unit_id or ""),
+                ),
+                "can_link": has_action_capability(
+                    request.user,
+                    CapabilityCode.INDICATORS_MANAGE,
+                    "update",
+                    unit_id=str(indicator.unit_id or ""),
+                ),
+            }
+        )
+    return rows
+
+
+@navigation_read_required("processes")
+def process(request: HttpRequest, key: str) -> HttpResponse:
+    entry = _require_process(request, key)
+    start, end, form = _period(request)
+    queryset = monitoring.executions(request.user, key)
+    summary = monitoring.summary(queryset, start, end)
+    stays = monitoring.stays(queryset, start, end)
+    names = _activity_names(key)
+    for row in stays:
+        row["name"] = names.get(row["activity"], row["activity"])
+    series = monitoring.monthly_series(queryset)
+    institutional = _institutional(request, key)
+    cycle_target = next(
+        (
+            float(row["indicator"].target_value)
+            for row in institutional
+            if row["source"] and row["source"].measure == OperationalMeasure.CYCLE_MEDIAN
+        ),
+        None,
+    )
+    definition = monitoring.definition_for(key)
+    snapshot = reference.snapshot(key)
+    overlays = {
+        activity["element_id"]: row["queue"]
+        for row in stays
+        for activity in definition.activities
+        if activity["id"] == row["activity"] and row["queue"]
+    }
+    today = timezone.localdate()
+    last_month = today.replace(day=1) - timedelta(days=1)
+    return render(
+        request,
+        "management/process_monitoring_detail.html",
+        {
+            "reference_tab": "monitoring",
+            "monitoring_tab": "overview",
+            "entry": entry,
+            "key": key,
+            "summary": summary,
+            "stays": stays,
+            "series": series,
+            "completed_chart": _chart(series, "completed"),
+            "cycle_chart": _chart(series, "median", target=cycle_target),
+            "institutional": institutional,
+            "measure_choices": OperationalMeasure.choices,
+            "default_period": (last_month.replace(day=1), last_month),
+            "rework_definition": monitoring.BY_PROCESS[key].rework_definition,
+            "definition": definition,
+            "editor_config": {"xml": snapshot.get("xml", ""), "editable": False, "overlays": overlays},
+            "period_form": form,
+            "start": start,
+            "end": end,
+            "unobserved": monitoring.unobserved(request.user, key).count(),
+            **monitoring.freshness(),
+        },
+    )
+
+
+FILTER_STATES = {state.value for state in ExecutionState}
+
+
+@navigation_read_required("processes")
+def execution_list(request: HttpRequest, key: str) -> HttpResponse:
+    entry = _require_process(request, key)
+    queryset = monitoring.executions(request.user, key).select_related("unit")
+    names = _activity_names(key)
+    filters = {}
+    if (state := request.GET.get("state", "")) in FILTER_STATES:
+        queryset, filters["state"] = queryset.filter(state=state), state
+    if (activity := request.GET.get("activity", "")) in names:
+        queryset = queryset.filter(
+            state=ExecutionState.RUNNING, occurrences__activity=activity, occurrences__exited_at__isnull=True
+        ).distinct()
+        filters["activity"] = activity
+    if request.GET.get("coverage") in ExecutionCoverage.values:
+        queryset, filters["coverage"] = (
+            queryset.filter(coverage=request.GET["coverage"]),
+            request.GET["coverage"],
+        )
+    if request.GET.get("attention") == "divergent":
+        queryset, filters["attention"] = queryset.exclude(divergence=""), "divergent"
+    elif request.GET.get("attention") == "rework":
+        queryset, filters["attention"] = queryset.filter(rework_count__gt=0), "rework"
+    if q := request.GET.get("q", "").strip():
+        queryset, filters["q"] = queryset.filter(subject_label__icontains=q), q
+    measure = request.GET.get("measure", "")
+    drill = None
+    if measure in OperationalMeasure.values:
+        start, end, _form = _period(request)
+        # The population is computed inside the already authorized queryset.
+        drill = monitoring.compute(queryset, measure, start, end)
+        queryset = queryset.filter(pk__in=drill["population"])
+    page = _page(request, queryset.order_by("-last_event_at", "pk"))
+    active = dict(
+        (occurrence_execution, activity)
+        for occurrence_execution, activity in ProcessExecution.objects.filter(pk__in=[e.pk for e in page])
+        .filter(occurrences__exited_at__isnull=True)
+        .values_list("pk", "occurrences__activity")
+    )
+    for execution in page:
+        execution.current = names.get(active.get(execution.pk, ""), "")
+    return render(
+        request,
+        "management/process_execution_list.html",
+        {
+            "reference_tab": "monitoring",
+            "monitoring_tab": "executions",
+            "entry": entry,
+            "key": key,
+            "page": page,
+            "filters": filters,
+            "drill": drill,
+            "activities": names,
+            "states": ExecutionState.choices,
+            "active_filter": bool(filters or drill),
+        },
+    )
+
+
+def _readable_execution(user, pk) -> ProcessExecution:
+    execution = get_object_or_404(ProcessExecution.objects.only("process_key"), pk=pk)
+    if execution.process_key not in monitoring.readable_processes(user):
+        raise Http404
+    # Object reads ignore the analysis filter but never the authorization scope.
+    return get_object_or_404(
+        monitoring.executions(user, execution.process_key, analysis=False).select_related(
+            "unit", "definition", "predecessor"
+        ),
+        pk=pk,
+    )
+
+
+def _source_url(execution) -> str:
+    if execution.subject_type == "governance.guidingdocumentrevision":
+        document_id = (
+            GuidingDocumentRevision.objects.filter(pk=execution.subject_id)
+            .values_list("document_id", flat=True)
+            .first()
+        )
+        return reverse("management:guiding-document-detail", args=[document_id]) if document_id else ""
+    cycle_id = (
+        ICTPlanRevision.objects.filter(pk=execution.subject_id)
+        .values_list("plan__cycle_id", flat=True)
+        .first()
+    )
+    return reverse("management:planning-cycle-detail", args=[cycle_id]) if cycle_id else ""
+
+
+class CorrectionForm(forms.Form):
+    occurred_at = forms.DateTimeField(
+        label=_("When it actually happened"), widget=forms.DateTimeInput(attrs={"type": "datetime-local"})
+    )
+    reason = forms.CharField(label=_("Reason"), max_length=500, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+@navigation_read_required("processes")
+def execution_detail(request: HttpRequest, pk) -> HttpResponse:
+    execution = _readable_execution(request.user, pk)
+    names = _activity_names(execution.process_key)
+    steps = monitoring.BY_PROCESS[execution.process_key].steps
+    events = list(
+        ProcessEvent.objects.filter(execution=execution)
+        .select_related("audit_event", "actor", "responsible", "definition")
+        .order_by("occurred_at", "pk")
+    )
+    corrected = {event.corrects_id for event in events if event.corrects_id}
+    for event in events:
+        event.label = steps[event.code].label
+        event.superseded = event.pk in corrected
+    occurrences = list(execution.occurrences.select_related("responsible"))
+    for occurrence in occurrences:
+        occurrence.name = names.get(occurrence.activity, occurrence.activity)
+    can_read_audit = has_action_capability(request.user, CapabilityCode.AUDIT_VIEW, "read", unit_id="")
+    return render(
+        request,
+        "management/process_execution_detail.html",
+        {
+            "reference_tab": "monitoring",
+            "monitoring_tab": "executions",
+            "entry": reference.get(execution.process_key),
+            "key": execution.process_key,
+            "execution": execution,
+            "events": events,
+            "occurrences": occurrences,
+            "source_url": _source_url(execution),
+            "can_correct": monitoring.can_correct(request.user, execution),
+            "can_read_audit": can_read_audit,
+            "correction_form": CorrectionForm(),
+            "definition_changed": execution.definition.catalog_version != reference.catalog()["version"],
+        },
+    )
+
+
+@navigation_read_required("processes")
+@require_POST
+def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
+    execution = _readable_execution(request.user, pk)
+    event = get_object_or_404(ProcessEvent, pk=event_pk, execution=execution)
+    form = CorrectionForm(request.POST)
+    if form.is_valid():
+        try:
+            monitoring.correct_event(
+                event,
+                request.user,
+                occurred_at=form.cleaned_data["occurred_at"],
+                reason=form.cleaned_data["reason"],
+            )
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+        else:
+            messages.success(request, gettext("Correction recorded; the original event is kept as evidence."))
+    else:
+        messages.error(request, gettext("Inform the instant and the reason for the correction."))
+    return redirect("management:process-execution-detail", pk=execution.pk)
+
+
+def _indicator_for_action(request, key, action):
+    indicator = get_object_or_404(
+        authorized_queryset(PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES).filter(
+            process__reference_key=key
+        ),
+        pk=request.POST.get("indicator"),
+    )
+    if not has_action_capability(
+        request.user, CapabilityCode.INDICATORS_MANAGE, action, unit_id=str(indicator.unit_id or "")
+    ):
+        raise PermissionDenied
+    return indicator
+
+
+@navigation_read_required("processes")
+@require_POST
+def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
+    _require_process(request, key)
+    indicator = _indicator_for_action(request, key, "update")
+    measure = request.POST.get("measure", "")
+    if measure == "":
+        IndicatorOperationalSource.objects.filter(indicator=indicator).delete()
+        messages.success(request, gettext("The indicator is no longer prepared from observed executions."))
+    elif measure in OperationalMeasure.values:
+        IndicatorOperationalSource.objects.update_or_create(
+            indicator=indicator, defaults={"measure": measure, "created_by": request.user}
+        )
+        messages.success(
+            request, gettext("Operational source saved. Approved measurements keep their own formula.")
+        )
+    return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
+
+
+@navigation_read_required("processes")
+@require_POST
+def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
+    _require_process(request, key)
+    indicator = _indicator_for_action(request, key, "create")
+    form = PeriodForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "; ".join(message for errors in form.errors.values() for message in errors))
+        return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
+    try:
+        monitoring.prepare_measurement(
+            indicator, request.user, form.cleaned_data["start"], form.cleaned_data["end"]
+        )
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
+    messages.success(
+        request,
+        gettext("Draft measurement prepared. Review the evidence and submit it for independent approval."),
+    )
+    return redirect("management:indicator-detail", pk=indicator.pk)

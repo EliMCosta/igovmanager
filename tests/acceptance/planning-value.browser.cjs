@@ -28,9 +28,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.screenshot({path:'/artifacts/need-desktop.png',fullPage:true});
     const accessibility = await new AxeBuilder({page}).include('main').withTags(['wcag2a','wcag2aa']).analyze();
     expect(accessibility.violations.map(v => ({id:v.id,targets:v.nodes.map(n=>n.target)}))).toEqual([]);
-    await go(data.select);
-    await save({option:data.option,reason:'Reuso atende à necessidade com menor custo total.'});
-    await expect(page).toHaveURL(url => url.pathname === data.detail);
+    await go(data.solution);
+    await expect(page.locator("main")).toContainText("Selecionado");
+    await page.keyboard.press("Tab");
+    await page.screenshot({path:"/artifacts/solution-desktop.png",fullPage:true});
     for (const width of [768,390]) {
       await page.setViewportSize({width,height:844});
       await expect(page.locator('h1')).toBeVisible();

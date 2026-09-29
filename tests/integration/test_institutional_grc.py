@@ -356,6 +356,7 @@ def test_task_gates_follow_the_submitted_treatment(grc_case):
         notes="Autorizado",
         document=pdf_upload(),
     )
+    plan_execution(task=task)
     transition_task(task=task, actor=owner, action="start")
     task.refresh_from_db()
     assert task.status == "IN_PROGRESS"
@@ -395,6 +396,7 @@ def test_risk_closure_ignores_cancelled_treatment_tasks(grc_case):
     with pytest.raises(ValidationError, match="mitigação"):
         record_risk_snapshot(risk, owner, rationale="Risco mitigado.")
 
+    plan_execution(task=pending_task)
     transition_task(task=pending_task, actor=owner, action="done")
     risk.status = "CLOSED"
     closure = record_risk_snapshot(
@@ -642,7 +644,7 @@ def test_new_assessments_require_approved_procedures_and_recurrence_does_not_cre
     assert Notification.objects.filter(dedup_key__startswith="procedure-required:").exists()
 
 
-def test_performance_report_consolidates_approved_measurement_without_planning(unit, user_factory):
+def test_legacy_flag_does_not_authorize_new_measurement_and_report_keeps_result(unit, user_factory):
     from governance.models import IndicatorMeasurement, PerformanceIndicator, Service
     from governance.services.oversight import approve_measurement, submit_measurement
 
@@ -665,7 +667,7 @@ def test_performance_report_consolidates_approved_measurement_without_planning(u
         calculation_method="Horas disponíveis / total",
     )
     today = timezone.localdate()
-    # A migrated indicator can be measured without a structured IT plan.
+    # A historical marker must not authorize new execution.
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=today.replace(day=1),
@@ -674,6 +676,11 @@ def test_performance_report_consolidates_approved_measurement_without_planning(u
         measured_by=owner,
         legacy_unplanned=True,
     )
+    from tests.support.planning_helpers import plan_execution
+
+    with pytest.raises(ValidationError):
+        submit_measurement(measurement, owner, reviewer)
+    plan_execution(indicator=indicator)
     submit_measurement(measurement, owner, reviewer)
     approve_measurement(measurement, reviewer)
     report = GRCReport.objects.create(

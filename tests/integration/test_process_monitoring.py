@@ -146,7 +146,10 @@ def test_readiness_work_blocks_adoption_and_preserves_approved_scope(context):
         bpm.transition(author, cycle, "adopt", evidence="Not ready", version=cycle.version)
     with pytest.raises(ValidationError):
         bpm.refer(author, cycle, kind="task", key=tasks[0].key, reason="Changed", readiness_area="TECHNOLOGY")
+    from tests.support.planning_helpers import plan_execution
+
     for row in tasks:
+        plan_execution(task=row.task)
         task = work.transition_task(actor=author, task=row.task, target_status="IN_PROGRESS")
         work.transition_task(actor=author, task=task, target_status="DONE")
     cycle = bpm.transition(

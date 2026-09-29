@@ -30,9 +30,10 @@ from governance.templatetags.govtic import management_nav_attrs, nav_attrs
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 
 CONTEXTUAL_LISTS = {
-    "management:architecture-list": "elements",
-    "management:planning-value-list": "needs",
-    "management:service-management-list": "improvements",
+    "management:architecture-list": {"kind": "elements"},
+    "management:planning-value-list": {"kind": "needs"},
+    "management:process-execution-list": {"key": "guiding-documents"},
+    "management:service-management-list": {"kind": "improvements"},
 }
 
 
@@ -202,14 +203,14 @@ def test_every_internal_list_keeps_combinable_filter_controls_visible(client, us
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("route_name", "kind"), CONTEXTUAL_LISTS.items())
-def test_contextual_lists_keep_search_and_navigation(client, user_factory, route_name, kind):
+@pytest.mark.parametrize(("route_name", "kwargs"), CONTEXTUAL_LISTS.items())
+def test_contextual_lists_keep_search_and_navigation(client, user_factory, route_name, kwargs):
     reader = user_factory(role=None)
     data_role = AccessRole.objects.create(code="CONTEXT_LIST_READ", name="Leitura contextual")
     data_role.capabilities.set(Capability.objects.exclude(category="SETTINGS"))
     RoleAssignment.objects.create(user=reader, role=data_role, unit=None)
     client.force_login(reader)
-    response = client.get(reverse(route_name, kwargs={"kind": kind}), {"q": "verification"})
+    response = client.get(reverse(route_name, kwargs=kwargs), {"q": "verification"})
     assert response.status_code == 200
     body = response.content.decode()
     assert re.search(r'<input\b(?=[^>]*\bname="q")(?=[^>]*\bvalue="verification")', body)

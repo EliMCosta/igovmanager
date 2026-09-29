@@ -39,11 +39,15 @@ def demand(actor, unit, **overrides):
 
 
 def option(actor, need, **overrides):
+    solution = (
+        overrides.pop("solution", None)
+        or m.PlanningSolution.objects.filter(needs__inventory_item=need).order_by("-created_at").first()
+    )
     return value.save_record(
         actor,
         m.PlanningSolutionOption(),
         {
-            "demand": need,
+            "solution": solution,
             "title": "Reuse the existing service",
             "approach": "REUSE",
             "description": "Simplify the workflow",
@@ -80,15 +84,12 @@ def prepared(case):
     )
     need.refresh_from_db()
     chosen = option(manager, need.inventory_item, approach="NO_CHANGE")
-    value.select_option(
-        manager, need.inventory_item, chosen, "All alternatives considered; retain for this cycle."
-    )
     assessment = assurance.save_assessment(
         manager,
-        revision.solution_assessments.get(demand=need.inventory_item),
+        revision.solution_assessments.get(solution=chosen.solution),
         {
             "plan_revision": revision,
-            "demand": need.inventory_item,
+            "solution": chosen.solution,
             "option": chosen,
             "requirements": "Existing turnaround and essential availability remain adequate.",
             "catalog_analysis": "Reuse and all transformation alternatives evaluated with the service owner.",
@@ -104,6 +105,10 @@ def prepared(case):
         },
     )
     assurance.complete_assessment(manager, assessment)
+    value.select_option(
+        manager, need.inventory_item, chosen, "All alternatives considered; retain for this cycle."
+    )
+
     revision.refresh_from_db()
     return revision, assessment
 
@@ -178,6 +183,12 @@ def investment(case, *, approach="BUY", conclusion="GAP", complementary="", appr
             else {}
         ),
     )
+    from governance.services import planning_solutions
+
+    solution = assessment.solution
+    solution.analysis_level = "COMPLETE"
+    solution.single_option_reason = "Other alternatives evaluated in the assessment"
+    solution.save()
     assessment = assurance.save_assessment(
         manager,
         assessment,
@@ -191,6 +202,7 @@ def investment(case, *, approach="BUY", conclusion="GAP", complementary="", appr
         },
     )
     assurance.complete_assessment(manager, assessment)
+    planning_solutions.select_option(manager, solution, chosen, "Investment alternatives evaluated")
     if approve:
         planning.submit_plan_revision(revision, manager, approver)
         _approve_plan(revision, approver, **_decision("INVESTMENT"))

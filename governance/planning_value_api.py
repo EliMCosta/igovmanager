@@ -4,6 +4,7 @@ from functools import cache
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
 from governance import models as m
@@ -69,7 +70,21 @@ def value_serializer(model):
     return type(
         model.__name__ + "ValueSerializer",
         (ValueSerializer,),
-        {"Meta": type("Meta", (), {"model": model, "fields": "__all__", "read_only_fields": readonly})},
+        {
+            "Meta": type(
+                "Meta",
+                (),
+                {
+                    "model": model,
+                    "exclude": ["selected_option", "decision_reason", "decided_by", "decided_at"]
+                    if model is m.PlanningDemand
+                    else ["demand"]
+                    if model is m.PlanningSolutionOption
+                    else [],
+                    "read_only_fields": readonly,
+                },
+            )
+        },
     )
 
 
@@ -99,19 +114,6 @@ class DemandViewSet(ValueViewSet):
         command.is_valid(raise_exception=True)
         item = run(planning_assurance.triage, request.user, self.get_object(), **command.validated_data)
         return response.Response(self.get_serializer(item).data)
-
-    @decorators.action(detail=True, methods=["post"])
-    def select(self, request, pk=None):
-        demand = self.get_object()
-
-        class Selection(serializers.Serializer):
-            option = serializers.PrimaryKeyRelatedField(queryset=demand.options.all())
-            reason = serializers.CharField()
-
-        command = Selection(data=request.data)
-        command.is_valid(raise_exception=True)
-        demand = run(services.select_option, request.user, demand, **command.validated_data)
-        return response.Response(self.get_serializer(demand).data)
 
     @decorators.action(detail=True, methods=["post"])
     def adopt(self, request, pk=None):
@@ -220,7 +222,47 @@ class LotViewSet(ValueViewSet):
         return response.Response(self.get_serializer(lot).data)
 
 
-SPECIAL = {"needs": DemandViewSet, "lots": LotViewSet}
+class SolutionViewSet(ValueViewSet):
+    model = m.PlanningSolution
+
+    @extend_schema(
+        request=inline_serializer(
+            name="PlanningSolutionSelection",
+            fields={
+                "option": serializers.UUIDField(),
+                "reason": serializers.CharField(),
+            },
+        )
+    )
+    @decorators.action(detail=True, methods=["post"])
+    def select(self, request, pk=None):
+        from governance.services import planning_solutions
+
+        solution = self.get_object()
+
+        class Selection(serializers.Serializer):
+            option = serializers.PrimaryKeyRelatedField(queryset=solution.options.all())
+            reason = serializers.CharField()
+
+        command = Selection(data=request.data)
+        command.is_valid(raise_exception=True)
+        solution = run(planning_solutions.select_option, request.user, solution, **command.validated_data)
+        return response.Response(self.get_serializer(solution).data)
+
+    @decorators.action(detail=True, methods=["get"])
+    def pending(self, request, pk=None):
+        from governance.services import planning_solutions
+
+        solution = self.get_object()
+        issues = (
+            planning_solutions.choice_issues(solution, solution.selected_option)
+            if solution.selected_option_id
+            else ["Select an alternative."]
+        )
+        return response.Response({"issues": issues})
+
+
+SPECIAL = {"needs": DemandViewSet, "lots": LotViewSet, "solutions": SolutionViewSet}
 VIEWSETS = {
     kind: SPECIAL.get(kind) or type(model.__name__ + "ValueViewSet", (ValueViewSet,), {"model": model})
     for kind, (model, _) in services.RESOURCES.items()

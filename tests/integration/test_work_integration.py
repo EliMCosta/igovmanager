@@ -646,8 +646,14 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
     role = worker.role_assignments.get(role=Role.SERVICE_ARCHITECT).role
 
     task = create_task(actor=manager, unit=unit, title="Tarefa avulsa com desfechos", assignee=worker)
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=task)
     assert TaskFollower.objects.filter(task=task, user=manager).exists()
     self_assigned = create_task(actor=worker, unit=unit, title="Tarefa própria", assignee=worker)
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=self_assigned)
     assert not TaskFollower.objects.filter(task=self_assigned, user=worker).exists()
     TaskFollower.objects.create(task=task, user=follower)
 
@@ -663,6 +669,9 @@ def test_transition_outcomes_and_pool_return_notify_followers_not_actor(unit, us
     assert Notification.objects.filter(recipient=follower, title="Tarefa cancelada").count() == 1
 
     pool_task = create_task(actor=manager, unit=unit, title="Tarefa do pool", required_role=role)
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=pool_task)
     configure_pool_policy(actor=manager, unit=unit, required_role=role, self_claim_enabled=True)
     claim_task(actor=worker, task=pool_task)
     TaskFollower.objects.create(task=pool_task, user=follower)
@@ -687,6 +696,9 @@ def test_comment_attachment_is_private_audited_and_immutable_after_close(
         unit=unit,
         assignee=actor,
     )
+    from tests.support.planning_helpers import plan_execution
+
+    plan_execution(task=task)
     comment = add_comment(actor=actor, task=task, body="Arquivo de apoio.")
     content = b"conteudo seguro em UTF-8\n"
     attachment = add_attachment(

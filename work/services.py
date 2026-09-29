@@ -1120,7 +1120,7 @@ def _require_task_planning(task: Task) -> None:
     from .execution import require_task_start
 
     require_task_start(task)
-    if not task.project_id or task.project.legacy_unplanned:
+    if not task.project_id:
         return
     from .project_services import execution_not_started
 

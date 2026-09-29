@@ -322,6 +322,8 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         plan_revision=revision,
         operational_objective=action.operational_objective,
         goal=goal,
+        solution=action.solution,
+        execution_scope=action.execution_scope,
         code="ACAO-RESTRITA",
         estimated_person_days=1,
         monitoring_method="Monitoramento mensal reservado",
@@ -592,7 +594,10 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     assert cloned_revision.predecessor == revision
     assert cloned_action.predecessor_action == action
     assert cloned_objective.objective_id == objective.objective_id
-    assert _plan_content_hash(cloned_revision) == revision.content_hash
+    assert _plan_content_hash(cloned_revision) != revision.content_hash
+    assert cloned_action.solution.predecessor_id == action.solution_id
+    assert cloned_action.solution.state == "DRAFT"
+    assert cloned_action.solution.selected_option_id is None
 
     submit_work_plan(cloned_foundation, manager, approver)
     cloned_campaign = cloned_foundation.need_campaign
@@ -613,11 +618,23 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         ).values_list("pk", flat=True)
     )
     assert incomplete_period_ids
+    from governance.services import planning_assurance, planning_solutions
+
+    for solution in cloned_revision.planningsolutions.all():
+        assessment = solution.assessment
+        planning_assurance.complete_assessment(manager, assessment)
+        planning_solutions.select_option(
+            manager, solution, assessment.option, "Reassessed for the new planning period"
+        )
     submit_plan_revision(cloned_revision, manager, approver)
     cloned_revision.refresh_from_db()
     revision.refresh_from_db()
+    assert cloned_revision.state == ICTPlanRevisionState.APPRAISAL
+    assert cloned_revision.approval_carried_from is None
+    _approve_plan(cloned_revision, approver, **_decision("REASSESSED"))
+    cloned_revision.refresh_from_db()
+    revision.refresh_from_db()
     assert cloned_revision.state == ICTPlanRevisionState.APPROVED
-    assert cloned_revision.approval_carried_from is not None
     assert revision.state == ICTPlanRevisionState.SUPERSEDED
     assert set(
         revision.monitoring_periods.filter(state=PlanningMonitoringState.CANCELLED).values_list(

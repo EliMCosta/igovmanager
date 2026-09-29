@@ -154,7 +154,20 @@ class ProjectVersionLinksField(serializers.Field):
         from .catalog_links import configuration_links
 
         request = self.context.get("request")
-        return configuration_links(instance, request.user) if self.parent._detail(instance) else []
+        if not self.parent._detail(instance):
+            return []
+        if isinstance(self.parent, ProjectListSerializer):
+            from .catalog_links import configuration_links_for_projects
+
+            cache = self.context.setdefault("_project_version_links", {})
+            if not cache:
+                cache.update(
+                    configuration_links_for_projects(
+                        [row.pk for row in self.parent.parent.instance], request.user
+                    )
+                )
+            return cache[instance.pk]
+        return configuration_links(instance, request.user)
 
     def to_internal_value(self, data):
         serializer = ProjectVersionLinkSerializer(data=data, many=True)
@@ -322,6 +335,42 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
 
 class ProjectListSerializer(ProjectSerializer):
     """List rows leave out tasks, outcomes and releases; the project detail returns them."""
+
+    def get_product_managers(self, obj) -> list[dict]:
+        if not self._detail(obj):
+            return []
+        from django.contrib.auth import get_user_model
+
+        request = self.context["request"]
+        cache = self.context.setdefault("_project_owners", {})
+        if not cache:
+            owner_ids = {}
+            for row in self.parent.instance:
+                visible = {
+                    name: set(self._visible_ids(row, name, request)) for name in ("products", "services")
+                }
+                owner_ids[row.pk] = {
+                    item.owner_id
+                    for name in visible
+                    for item in getattr(row, name).all()
+                    if str(item.pk) in visible[name]
+                }
+            owners = list(
+                get_user_model()
+                .objects.filter(pk__in=set().union(*owner_ids.values()), is_active=True)
+                .order_by("first_name", "last_name", "username")
+            )
+            cache.update(
+                {
+                    pk: [
+                        {"id": owner.pk, "name": owner.get_full_name() or owner.username}
+                        for owner in owners
+                        if owner.pk in ids
+                    ]
+                    for pk, ids in owner_ids.items()
+                }
+            )
+        return cache[obj.pk]
 
     class Meta(ProjectSerializer.Meta):
         fields = [

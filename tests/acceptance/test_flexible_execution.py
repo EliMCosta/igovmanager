@@ -46,7 +46,7 @@ def test_flexible_execution_browser(project_setup, unit, live_server, client, us
         action.plan_revision.plan, actor, foundation=action.plan_revision.foundation
     )
     editable_action = copied.planningactions.get(code=action.code)
-    from governance.models import PlanningNeed, PlanningNeedCampaign
+    from governance.models import PlanningDemand, PlanningNeed, PlanningNeedCampaign
 
     campaign = PlanningNeedCampaign.objects.create(
         foundation=copied.foundation,
@@ -56,7 +56,18 @@ def test_flexible_execution_browser(project_setup, unit, live_server, client, us
         ends_on=today,
         created_by=actor,
     )
+    demand = PlanningDemand.objects.create(
+        category="SERVICE",
+        title="Service review",
+        description="Review service daily",
+        unit=unit,
+        owner=actor,
+        requester=actor,
+        expected_outcome="Verified service",
+        justification="Operational reliability",
+    )
     need = PlanningNeed.objects.create(
+        inventory_item=demand,
         campaign=campaign,
         code="BROWSER",
         unit=unit,
@@ -68,6 +79,7 @@ def test_flexible_execution_browser(project_setup, unit, live_server, client, us
         expected_outcome="Verified service",
         state="ACCEPTED",
     )
+    editable_action.solution.needs.add(need)
     from core.access_control import granular_codes_for_capability
     from core.models import AccessRole, Capability, CapabilityCode
 

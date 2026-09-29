@@ -30,7 +30,8 @@ TABS = (
 )
 SECTIONS = (
     ("strategy", gettext_lazy("Strategy")),
-    ("actions", gettext_lazy("Goals and actions")),
+    ("solutions", gettext_lazy("Solutions and goals")),
+    ("actions", gettext_lazy("Actions and delivery")),
     ("resources", gettext_lazy("Resources and risks")),
     ("approvals", gettext_lazy("Review and submit")),
 )
@@ -186,7 +187,10 @@ def cycle_url(
         perspective = perspective or (
             "tactical"
             if plan.kind == "TACTICAL"
-            or (plan.kind == "CONSOLIDATED" and (section in {"actions", "resources"} or tab == "execution"))
+            or (
+                plan.kind == "CONSOLIDATED"
+                and (section in {"solutions", "actions", "resources"} or tab == "execution")
+            )
             else "strategy"
         )
         route = (
@@ -869,7 +873,10 @@ def workspace(request, cycle):
                 for a in objective.institutional_alignments.all()
             )
         ]
+    from governance.services.planning_solutions import visible as visible_solutions
+
     return {
+        "planning_solutions": visible_solutions(user).filter(plan_revision=revision) if revision else [],
         "solution_choices": (
             revision.snapshot.get(
                 "restricted" if domain.can_view_cycle(user, cycle, restricted=True) else "internal", {}

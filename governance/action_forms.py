@@ -71,7 +71,7 @@ class PlanningActionForm(StyledModelForm):
         self.fields["alignment_objective"].choices = options
         self.fields["goal"].widget = GoalSelect(attrs=self.fields["goal"].widget.attrs)
         self.fields["goal"].widget.choices = self.fields["goal"].choices
-        self.fields["goal"].label = _("Goal (optional)")
+        self.fields["goal"].label = _("Principal goal")
         self.order_fields(["code", "title", "alignment_level", "alignment_objective", "goal"])
 
     def clean(self):

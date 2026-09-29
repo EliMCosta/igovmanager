@@ -519,6 +519,9 @@ def _strategic_content(
             funding_source="Orçamento institucional",
             planned_amount=Decimal("100000.00"),
         )
+        need = PlanningNeed.objects.filter(campaign__foundation=revision.foundation, state="ACCEPTED").first()
+        if need:
+            _solution_for_action(macro, need)
     return objective, indicator
 
 
@@ -651,7 +654,6 @@ def _tactical_content(revision, objective, need, manager):
         visibility=PlanningVisibility.PUBLIC,
     )
     from governance import models as assurance_models
-    from governance.services import planning_assurance, planning_value
 
     assurance_models.PlanningResourceEnvelope.objects.get_or_create(
         plan_revision=revision,
@@ -664,9 +666,53 @@ def _tactical_content(revision, objective, need, manager):
             "assumptions": "Capacidade e orçamento confirmados para a equipe",
         },
     )
+    _solution_for_action(action, need)
+
+    return action, budget, risk
+
+
+def _solution_for_action(action, need):
+    from governance import models as assurance_models
+    from governance.services import planning_assurance, planning_value
+
+    revision = action.plan_revision
     need.refresh_from_db()
+    from governance.services import planning_solutions
+
+    existing = assurance_models.PlanningSolution.objects.filter(plan_revision=revision, needs=need).first()
+    if existing:
+        if action.goal_id:
+            existing.goals.add(action.goal)
+        action.solution, action.execution_scope = existing, action.description
+        action.save()
+        action.needs.add(need)
+        return existing
+    solution = planning_solutions.save_solution(
+        revision.plan.cycle.owner,
+        assurance_models.PlanningSolution(),
+        {
+            "plan_revision": revision,
+            "code": action.code,
+            "title": action.title,
+            "description": action.description,
+            "owner": action.owner,
+            "unit": need.unit,
+            "needs": [need],
+            "goals": [action.goal] if action.goal_id else [],
+            "analysis_reason": "Existing capacity remains adequate",
+            "visibility": action.visibility,
+            "reconciliation": "Action budgets include transition and recurring operation beyond the option estimate",
+        },
+    )
+    assurance_models.PlanningPersonnelAction.objects.filter(
+        plan_revision=revision, action__isnull=True
+    ).update(action=action)
+    action.solution = solution
+    action.execution_scope = action.description
+    action.save()
+    action.needs.add(need)
     choice = assurance_models.PlanningSolutionOption.objects.create(
-        demand=need.inventory_item,
+        solution=solution,
         title="Sustentar capacidade atual",
         approach="NO_CHANGE",
         description="Capacidade existente atende ao horizonte",
@@ -675,18 +721,12 @@ def _tactical_content(revision, objective, need, manager):
         person_days=2,
         assumptions="Comparação documentada de alternativas",
     )
-    planning_value.select_option(
-        revision.plan.cycle.owner,
-        need.inventory_item,
-        choice,
-        "Alternativas avaliadas e situação atual selecionada",
-    )
     assessment = planning_assurance.save_assessment(
         revision.plan.cycle.owner,
         assurance_models.PlanningSolutionAssessment(),
         {
             "plan_revision": revision,
-            "demand": need.inventory_item,
+            "solution": solution,
             "option": choice,
             "requirements": "Disponibilidade institucional",
             "catalog_analysis": "Catálogo, iniciativas existentes e alternativas avaliados",
@@ -702,4 +742,11 @@ def _tactical_content(revision, objective, need, manager):
         },
     )
     planning_assurance.complete_assessment(revision.plan.cycle.owner, assessment)
-    return action, budget, risk
+    action.solution = planning_value.select_option(
+        revision.plan.cycle.owner,
+        need.inventory_item,
+        choice,
+        "Alternativas avaliadas e situação atual selecionada",
+    )
+
+    return solution

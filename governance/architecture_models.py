@@ -378,11 +378,24 @@ class ArchitectureTransition(ArchitectureRecord):
 
 
 class PlanningSolutionAssessment(ValidatedRecord):
+    solution = models.OneToOneField(
+        "governance.PlanningSolution",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assessment",
+    )
+
     plan_revision = models.ForeignKey(
         "governance.ICTPlanRevision", on_delete=models.PROTECT, related_name="solution_assessments"
     )
     demand = models.ForeignKey(
-        "governance.PlanningDemand", on_delete=models.PROTECT, related_name="solution_assessments"
+        "governance.PlanningDemand",
+        on_delete=models.PROTECT,
+        related_name="solution_assessments",
+        null=True,
+        blank=True,
+        editable=False,
     )
     option = models.ForeignKey("governance.PlanningSolutionOption", on_delete=models.PROTECT)
     scenario = models.ForeignKey(ArchitectureScenario, on_delete=models.PROTECT, null=True, blank=True)
@@ -428,16 +441,31 @@ class PlanningSolutionAssessment(ValidatedRecord):
         ]
 
     def __str__(self):
-        return str(self.demand)
+        return str(self.solution or self.demand)
 
     def clean(self):
-        if self.option_id and self.demand_id and self.option.demand_id != self.demand_id:
+        if self.solution_id and (
+            self.solution.plan_revision_id != self.plan_revision_id
+            or self.option_id
+            and self.option.solution_id != self.solution_id
+        ):
+            raise ValidationError(_("The assessment and alternative must belong to this solution revision."))
+        if (
+            not self.solution_id
+            and self.option_id
+            and self.demand_id
+            and self.option.demand_id != self.demand_id
+        ):
             raise ValidationError(_("Select an alternative belonging to this need."))
         if self.scenario_id and self.scenario.plan_revision_id != self.plan_revision_id:
             raise ValidationError(_("The scenario must belong to this plan revision."))
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
-            if (old.plan_revision_id, old.demand_id) != (self.plan_revision_id, self.demand_id):
+            if (old.plan_revision_id, old.solution_id, old.demand_id) != (
+                self.plan_revision_id,
+                self.solution_id,
+                self.demand_id,
+            ):
                 raise ValidationError(_("The assessment identity is immutable."))
 
 
@@ -473,7 +501,13 @@ class PlanningProcurementAllocation(ValidatedRecord):
         if (
             self.assessment_id
             and self.procurement_id
-            and self.assessment.demand_id not in self.procurement.demand_ids()
+            and not (
+                self.assessment.solution.needs.filter(
+                    inventory_item_id__in=self.procurement.demand_ids()
+                ).exists()
+                if self.assessment.solution_id
+                else self.assessment.demand_id in self.procurement.demand_ids()
+            )
         ):
             raise ValidationError(_("The authorization must cover the procurement need."))
         if (

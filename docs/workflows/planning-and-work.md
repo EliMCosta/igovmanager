@@ -139,3 +139,8 @@ See [Flexible planning execution and recurring work](flexible-execution.md) for 
 ## Configurable flows
 
 See [Configurable flows](configurable-flows.md) for step templates (such as procurement and contract renewal) that create dated tasks, project the end of the flow and alert on late starts.
+
+
+## Revision-owned solutions and measurable outcomes
+
+The planning chain is strategy → prioritized needs → solutions and goals → actions and resources → approval → execution → result evaluation. See [solution decisions](planning-solutions.md) for analysis depth, shared coverage, migration and API rules.

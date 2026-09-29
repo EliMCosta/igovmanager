@@ -321,6 +321,16 @@ class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSe
 class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("plan_revision",)
 
+    def create(self, values):
+        from governance.services.planning_solutions import save_action
+
+        return save_action(self.context["request"].user, PlanningAction(), values)
+
+    def update(self, instance, values):
+        from governance.services.planning_solutions import save_action
+
+        return save_action(self.context["request"].user, instance, values)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
@@ -335,6 +345,21 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
                 )
             ):
                 data[name] = None
+        if request:
+            from governance.services import planning_solutions
+
+            if (
+                instance.solution_id
+                and not planning_solutions.visible(request.user).filter(pk=instance.solution_id).exists()
+            ):
+                data["solution"] = None
+            data["contributing_goals"] = list(
+                planning_solutions.related(request.user, PlanningGoal)
+                .filter(pk__in=instance.contributing_goals.values("pk"))
+                .values_list("pk", flat=True)
+            )
+        else:
+            data["solution"], data["contributing_goals"] = None, []
         return data
 
     def validate(self, attrs):
@@ -355,8 +380,11 @@ class PlanningActionSerializer(ImmutableParentSerializerMixin, serializers.Model
         fields = super().get_fields()
         request = self.context.get("request")
         if request and request.user.is_authenticated:
+            from governance.services import planning_solutions
             from governance.services.planning import can_view_cycle, scoped_planning_cycles
 
+            fields["solution"].queryset = planning_solutions.visible(request.user)
+            fields["contributing_goals"].queryset = planning_solutions.related(request.user, PlanningGoal)
             cycles = scoped_planning_cycles(request.user)
             restricted = [
                 cycle.pk for cycle in cycles if can_view_cycle(request.user, cycle, restricted=True)
@@ -735,6 +763,27 @@ class PlanningMilestoneSerializer(PlanningStrategicThemeSerializer):
 
 
 class PlanningPersonnelActionSerializer(PlanningStrategicThemeSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request:
+            from governance.services.planning_solutions import related
+
+            fields["action"].queryset = related(request.user, PlanningAction)
+        return fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        from governance.services.planning_solutions import related
+
+        if not request or (
+            instance.action_id
+            and not related(request.user, PlanningAction).filter(pk=instance.action_id).exists()
+        ):
+            data["action"] = None
+        return data
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
         instance = self.instance or PlanningPersonnelAction()

@@ -55,6 +55,7 @@ from governance.models import (
     Supplier,
     SupplierStatus,
 )
+from governance.services import process_execution
 from governance.services.contracts import scoped_suppliers
 from governance.services.objectives import objective_catalog
 from governance.services.portfolio import allowed_lifecycle_targets, hide_retired_choices
@@ -490,6 +491,9 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/process_detail.html",
         {
             **process_monitoring.workspace(request.user, process),
+            "execution_monitoring_key": process.reference_key
+            if process.reference_key in process_execution.readable_processes(request.user)
+            else "",
             **(document_context(process.reference_snapshot, request.user) if process.reference_key else {}),
             "reference_newer": bool(
                 process.reference_key and process.reference_version != process_reference.catalog()["version"]

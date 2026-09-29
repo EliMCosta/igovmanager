@@ -38,22 +38,29 @@ def visible_releases(actor):
 
 def configuration_links(project, actor):
     """Return only readable records; hidden relationships are never replacement input."""
-    releases = visible_releases(actor)
-    contributions = project.version_links.filter(version__in=visible_versions(actor)).prefetch_related(
-        "release_links__item"
+    return configuration_links_for_projects([project.pk], actor)[project.pk]
+
+
+def configuration_links_for_projects(project_ids, actor):
+    rows = {pk: [] for pk in project_ids}
+    allowed = set(visible_releases(actor).values_list("pk", flat=True))
+    contributions = (
+        VersionProject.objects.filter(project_id__in=rows, version__in=visible_versions(actor))
+        .prefetch_related("release_links__item")
+        .order_by("version_id")
     )
-    allowed = set(releases.values_list("pk", flat=True))
-    return [
-        {
-            "version": str(row.version_id),
-            "releases": [
-                str(link.item.release_id)
-                for link in row.release_links.all()
-                if link.item.release_id in allowed
-            ],
-        }
-        for row in contributions.order_by("version_id")
-    ]
+    for row in contributions:
+        rows[row.project_id].append(
+            {
+                "version": str(row.version_id),
+                "releases": [
+                    str(link.item.release_id)
+                    for link in row.release_links.all()
+                    if link.item.release_id in allowed
+                ],
+            }
+        )
+    return rows
 
 
 def snapshot(project):

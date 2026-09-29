@@ -149,6 +149,14 @@ def should_audit(instance) -> bool:
         "governance.acquisitionclassification",
     }:
         return False
+    # Process monitoring projections cite the audit event they derive from.
+    if instance._meta.label_lower in {
+        "governance.processdefinition",
+        "governance.processexecution",
+        "governance.activityoccurrence",
+        "governance.processevent",
+    }:
+        return False
     if instance._meta.model_name in {"topologyreachability", "importrow"}:
         return False
     if instance._meta.app_label == "compliance" and instance._meta.model_name.startswith("scf"):
