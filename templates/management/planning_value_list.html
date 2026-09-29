@@ -3,11 +3,11 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div class="page-header-main"><h1 id="management-planning-value-list-heading">{{ title }}</h1><p class="page-header-description">{% translate "Connect institutional outcomes, needs, delivery and verified results across planning periods." %}</p></div>
+  <div class="page-header-main"><h1 id="management-planning-value-list-heading">{{ title }}</h1><p class="page-header-description">{% translate "Connect institutional outcomes, demands, delivery and verified results across planning periods." %}</p></div>
   <div class="page-header-actions">{% if can_create and kind != 'options' and kind != 'procurements' and kind != 'lots' %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-value-create' kind %}{% endscope_link %}">{% translate "New record" %}</a>{% endif %}</div>
 </header>
 <nav class="ui-tabs mb-4" aria-label="{% translate 'Planning and value' %}">
-  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Needs inventory" %}</a>
+  <a class="ui-tab{% if kind == 'needs' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}{% endscope_link %}"{% if kind == 'needs' %} aria-current="page"{% endif %}>{% translate "Demand inventory" %}</a>
   <a class="ui-tab{% if kind == 'streams' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'streams' %}{% endscope_link %}"{% if kind == 'streams' %} aria-current="page"{% endif %}>{% translate "Value streams" %}</a>
   <a class="ui-tab{% if kind == 'procurements' %} active{% endif %}" href="{% scope_link %}{% url 'management:planning-value-list' 'procurements' %}{% endscope_link %}"{% if kind == 'procurements' %} aria-current="page"{% endif %}>{% translate "Procurement references" %}</a>
 </nav>

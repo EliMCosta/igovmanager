@@ -41,7 +41,7 @@ def assessment_form(actor, *args, **kwargs):
     form = type("IntegratedAssessmentForm", (base,), form_fields)(*args, **kwargs)
     for name, label in {
         "plan_revision": _("Plan revision"),
-        "demand": _("Need"),
+        "demand": _("Demand"),
         "option": _("Solution option"),
         "scenario": _("Target scenario"),
         "conclusion": _("Conclusion"),
@@ -55,7 +55,7 @@ def assessment_form(actor, *args, **kwargs):
         form.fields[name].label = label
     for name in ("contracts", "controls"):
         form.fields[name].description = ""
-    form.layout_sections = [{"title": _("Need, solution and linked evidence"), "fields": fields}] + [
+    form.layout_sections = [{"title": _("Demand, solution and linked evidence"), "fields": fields}] + [
         {
             "title": label,
             "fields": [f"{key}_{name}" for name in ("applicable", "conclusion", "evidence")],

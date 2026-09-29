@@ -480,7 +480,7 @@ def test_tactical_navigation_keeps_plans_and_needs_in_the_tactical_workspace(
     assert [link["key"] for link in links if link["active"]] == [current]
     assert [link["key"] for link in links if link["mobile_current"]] == [current]
     body = render_to_string("management/_local_navigation.html", {"navigation": navigation})
-    assert "Necessidades e valores" in body
+    assert "Demandas e valor" in body
     assert "Objetivos estratégicos de TI" not in body
     assert body.count('aria-current="page"') == 2  # Desktop and mobile each identify one destination.
 

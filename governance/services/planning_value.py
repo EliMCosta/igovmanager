@@ -19,7 +19,7 @@ from governance.services.review_support import record_transition
 from governance.services.scoped_records import apply_scoped_values
 
 RESOURCES = {
-    "needs": (m.PlanningDemand, gettext_lazy("Continuing needs inventory")),
+    "needs": (m.PlanningDemand, gettext_lazy("Demand inventory")),
     "streams": (m.ValueStream, gettext_lazy("Value streams")),
     "options": (m.PlanningSolutionOption, gettext_lazy("Solution options")),
     "procurements": (m.PlanningProcurement, gettext_lazy("Procurement references")),
@@ -82,7 +82,7 @@ def require(actor, record, action="update"):
         and (record._state.adding or actor.pk in {record.owner_id, record.requester_id})
     )
     if not managed and not contributed:
-        raise PermissionDenied(_("You cannot manage needs in this unit."))
+        raise PermissionDenied(_("You cannot manage demands in this unit."))
     if not record._state.adding and not visible(actor, type(record)).filter(pk=record.pk).exists():
         raise PermissionDenied
     # Participating needs grant visibility only; the lead need's unit manages the record.
@@ -159,7 +159,7 @@ def save_record(actor, instance, values):
                 _("Preserve concluded procurement as history; register new work separately.")
             )
         if isinstance(instance, m.PlanningDemand) and instance.state in {"SATISFIED", "WITHDRAWN"}:
-            raise ValidationError(_("Reopen the need before changing its proposed work."))
+            raise ValidationError(_("Reopen the demand before changing its proposed work."))
         if isinstance(instance, m.ProcurementLot) and instance.state != "OPEN":
             raise ValidationError(_("Preserve concluded lots as history."))
     editable = {
@@ -170,7 +170,7 @@ def save_record(actor, instance, values):
     for name, value in values.items():
         field = instance._meta.get_field(name)
         if not adding and name == "demand" and value.pk != instance.demand_id:
-            raise ValidationError(_("The parent need is immutable."))
+            raise ValidationError(_("The parent demand is immutable."))
         if not adding and name == "procurement" and value.pk != instance.procurement_id:
             raise ValidationError(_("The parent procurement is immutable."))
         if name == "owner" and value.pk != (actor.pk if adding else instance.owner_id):
@@ -205,7 +205,7 @@ def save_record(actor, instance, values):
     if isinstance(instance, (m.PlanningSolutionOption, m.PlanningProcurement)):
         instance.demand = m.PlanningDemand.objects.select_for_update().get(pk=instance.demand_id)
         if instance.demand.state in {"SATISFIED", "WITHDRAWN"}:
-            raise ValidationError(_("Reopen the need before changing its proposed work."))
+            raise ValidationError(_("Reopen the demand before changing its proposed work."))
     if isinstance(instance, m.PlanningProcurement) and "participating_demands" in relations:
         _check_participants(actor, instance, relations["participating_demands"], adding, previous_state)
     require(actor, instance, "create" if adding else "update")
@@ -248,12 +248,12 @@ def _check_participants(actor, procurement, rows, adding, previous_state):
     if ids == current:
         return
     if previous_state not in {"PLANNED", "PREPARATION"}:
-        raise ValidationError(_("Change participating needs before supplier selection."))
+        raise ValidationError(_("Change participating demands before supplier selection."))
     if procurement.demand_id in ids:
-        raise ValidationError(_("The lead need cannot also be a participating need."))
+        raise ValidationError(_("The lead demand cannot also be a participating demand."))
     added = m.PlanningDemand.objects.select_for_update().filter(pk__in=ids - current)
     if added.filter(state__in=["SATISFIED", "WITHDRAWN"]).exists():
-        raise ValidationError(_("Reopen the need before changing its proposed work."))
+        raise ValidationError(_("Reopen the demand before changing its proposed work."))
 
 
 @transaction.atomic
@@ -266,7 +266,7 @@ def select_option(actor, demand, option, reason):
         raise PermissionDenied
     option = m.PlanningSolutionOption.objects.select_for_update().get(pk=option.pk)
     if option.demand_id != demand.pk or demand.state in {"SATISFIED", "WITHDRAWN"}:
-        raise ValidationError(_("Select an option of this open need."))
+        raise ValidationError(_("Select an option of this open demand."))
     if not reason.strip():
         raise ValidationError(_("Explain the comparison and the reason for selecting this solution."))
     demand.selected_option = option
@@ -348,7 +348,7 @@ def adopt_demand(actor, demand, campaign, code):
     planning.ensure_cycle_manager(actor, cycle, action="create")
     planning.ensure_need_campaign_collecting(campaign)
     if demand.state in {"SATISFIED", "WITHDRAWN"}:
-        raise ValidationError(_("Reopen this need before proposing another commitment."))
+        raise ValidationError(_("Reopen this demand before proposing another commitment."))
     if cycle.scope != "INSTITUTIONAL" and not cycle.covered_units.filter(pk=demand.unit_id).exists():
         raise ValidationError(_("The requesting unit is outside the campaign."))
     existing = m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=demand).first()
@@ -445,7 +445,7 @@ def refer_source(actor, kind, pk):
     if existing:
         return existing
     if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
-        raise PermissionDenied(_("This source already has a restricted need. Contact its owner."))
+        raise PermissionDenied(_("This source already has a restricted demand. Contact its owner."))
     demand = m.PlanningDemand(
         unit=unit,
         owner=owner,
@@ -504,7 +504,7 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
     if isinstance(subject, m.PlanningDemand):
         require(actor, subject)
         if subject.state not in {"VERIFY", "SATISFIED"}:
-            raise ValidationError(_("Mark the need ready for outcome verification first."))
+            raise ValidationError(_("Mark the demand ready for outcome verification first."))
     else:
         from governance.services.service_management import require as service_require
 
@@ -545,7 +545,7 @@ def review_result(actor, subject, measurement, outcome, analysis, next_review=No
                 targets.add((benefit.target_value, benefit.indicator.direction))
         if len(targets) != 1:
             raise ValidationError(
-                _("Select a measurement with one unambiguous target in this need's approved commitments.")
+                _("Select a measurement with one unambiguous target in this demand's approved commitments.")
             )
         target, direction = targets.pop()
     actual = measurement.actual_value
@@ -901,7 +901,7 @@ def award_lot(actor, lot, contract, reason, awarded_on=None):
         raise ValidationError(_("Select an active contract."))
     contract.supplier.ensure_can_contract()
     if str(contract.unit_id) not in award_unit_ids(procurement):
-        raise ValidationError(_("Select a contract of the procurement's need units or the units below them."))
+        raise ValidationError(_("Select a contract of the procurement's demand units or the units below them."))
     planning_assurance.require_procurement(procurement)
     lot.state, lot.contract, lot.awarded_on = "AWARDED", contract, awarded_on or timezone.localdate()
     lot.save()

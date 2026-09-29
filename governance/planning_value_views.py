@@ -1,4 +1,4 @@
-"""Needs and outcomes workspace using the existing management form components."""
+"""Demands and outcomes workspace using the existing management form components."""
 
 from django import forms
 from django.contrib import messages
@@ -37,7 +37,7 @@ FIELD_LABELS = {
     "services": gettext_lazy("Services"),
     "capabilities": gettext_lazy("Enabling capabilities"),
     "state": gettext_lazy("Status"),
-    "demand": gettext_lazy("Need"),
+    "demand": gettext_lazy("Demand"),
     "approach": gettext_lazy("Approach"),
     "initial_cost": gettext_lazy("Initial cost"),
     "annual_running_cost": gettext_lazy("Annual running cost"),
@@ -336,6 +336,10 @@ def detail(request, kind, pk):
                 context["sources"].append(
                     {"label": str(source), "url": reverse(route, args=[*args, source.pk])}
                 )
+        plan_entries = record.plan_entries.select_related("campaign__foundation__cycle")
+        if not request.user.is_superuser:
+            plan_entries = plan_entries.filter(~Q(visibility="RESTRICTED") | Q(requester=request.user))
+        context["plan_entries"] = plan_entries.order_by("-created_at")
         context["benefits"] = (
             service_visible(request.user, m.ServiceBenefit)
             .filter(planning_action__needs__inventory_item=record)
@@ -357,10 +361,10 @@ def command(request, pk, operation):
     services.require(request.user, demand)
     fields = {}
     titles = {
-        "triage": _("Triage and route the need"),
+        "triage": _("Triage and route the demand"),
         "select": _("Select a solution"),
         "adopt": _("Propose to a planning campaign"),
-        "transition": _("Update need status"),
+        "transition": _("Update demand status"),
         "review": _("Verify the outcome"),
     }
     if operation not in titles:

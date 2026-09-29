@@ -61,6 +61,19 @@ def test_need_identity_and_solution_survive_plan_adoption(planning_case):
     assert adopted.solution_snapshot["title"] == choice.title
 
 
+def test_demand_and_adopted_need_link_to_each_other(client, planning_case):
+    actor, _, cycle, foundation, original, _, _ = planning_case
+    item = demand(actor, original.unit)
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(state="OPEN")
+    adopted = value.adopt_demand(actor, item, foundation.need_campaign, "ADOPTED-NEED")
+    client.force_login(actor)
+    demand_url = reverse("management:planning-value-detail", args=["needs", item.pk])
+    assert "ADOPTED-NEED" in client.get(demand_url).content.decode()
+    needs_tab = client.get(reverse("management:planning-cycle-detail", args=[cycle.pk]), {"tab": "needs"})
+    assert demand_url in needs_tab.content.decode()
+    assert f"#need-{adopted.pk}" in client.get(demand_url).content.decode()
+
+
 def test_solution_and_intake_reject_cross_scope(planning_case, other_unit, user_factory):
     actor, _, cycle, foundation, original, _, _ = planning_case
     first = demand(actor, original.unit)

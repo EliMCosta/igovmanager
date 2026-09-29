@@ -113,7 +113,7 @@ class PlanningDemand(ValidatedRecord):
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False, related_name="submitted_demands"
     )
-    title = models.CharField(gettext_lazy("Need"), max_length=220)
+    title = models.CharField(gettext_lazy("Demand"), max_length=220)
     category = models.CharField(max_length=16, choices=PlanningNeedCategory.choices)
     description = models.TextField(gettext_lazy("Problem or opportunity"))
     justification = models.TextField(gettext_lazy("Why action is needed"))
@@ -144,7 +144,7 @@ class PlanningDemand(ValidatedRecord):
             ("OPEN", gettext_lazy("Open")),
             ("PLANNED", gettext_lazy("Committed in a plan")),
             ("VERIFY", gettext_lazy("Awaiting outcome verification")),
-            ("SATISFIED", gettext_lazy("Need satisfied")),
+            ("SATISFIED", gettext_lazy("Demand satisfied")),
             ("WITHDRAWN", gettext_lazy("Withdrawn")),
         ],
     )
@@ -168,6 +168,8 @@ class PlanningDemand(ValidatedRecord):
     decided_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
+        verbose_name = gettext_lazy("Demand")
+        verbose_name_plural = gettext_lazy("Demands")
         ordering = ["-created_at", "pk"]
 
     def __str__(self):
@@ -177,7 +179,7 @@ class PlanningDemand(ValidatedRecord):
         if self.operational_benefit_id and self.operational_benefit.unit_id != self.unit_id:
             raise ValidationError(_("The operational outcome belongs to another unit."))
         if self.selected_option_id and self.selected_option.demand_id != self.pk:
-            raise ValidationError(_("The selected solution must belong to this need."))
+            raise ValidationError(_("The selected solution must belong to this demand."))
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
             if old.unit_id != self.unit_id or old.requester_id != self.requester_id:
@@ -236,7 +238,7 @@ class PlanningSolutionOption(ValidatedRecord):
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
             if old.demand_id != self.demand_id:
-                raise ValidationError(_("The parent need is immutable."))
+                raise ValidationError(_("The parent demand is immutable."))
             if old.demand.selected_option_id == self.pk:
                 raise ValidationError(
                     _("A selected solution is immutable. Create another option and record a new decision.")
@@ -304,7 +306,7 @@ class PlanningProcurement(ValidatedRecord):
         PlanningDemand,
         blank=True,
         related_name="participating_procurements",
-        verbose_name=gettext_lazy("Participating needs"),
+        verbose_name=gettext_lazy("Participating demands"),
     )
     state = models.CharField(
         max_length=16,
@@ -390,7 +392,7 @@ class PlanningProcurement(ValidatedRecord):
         if self.state == "CANCELLED" and "AWARDED" in lots:
             raise ValidationError(_("A procurement with an awarded lot cannot be cancelled."))
         if not self._state.adding and type(self).objects.get(pk=self.pk).demand_id != self.demand_id:
-            raise ValidationError(_("The parent need is immutable."))
+            raise ValidationError(_("The parent demand is immutable."))
 
 
 class ProcurementLot(ValidatedRecord):

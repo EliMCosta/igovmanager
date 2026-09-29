@@ -65,7 +65,7 @@ English source strings were machine-translated and are full of false friends (fo
 | Escalation | Escalada | Escalamiento | Raising an item to a higher authority. |
 | Procurement | Contratação | Contratación | The public purchasing process, distinct from an individual "Contract". |
 | Lot | Lote | Lote | A group of similar or related items within a procurement, judged and awarded together. An awarded lot belongs to one contract; FAILED means no acceptable bid ("fracassado"), DESERTED means no bids ("deserto"). |
-| Participating need | Necessidade participante | Necesidad participante | A need from another unit consolidated into a procurement led by another need. |
+| Participating demand | Demanda participante | Demanda participante | A demand from another unit consolidated into a procurement led by another demand. |
 | Provisional receipt | Recebimento provisório | Recepción provisional | The recorded delivery of an acquisition item, before its conformity is verified. |
 | Definitive acceptance | Recebimento definitivo / aceite | Recepción definitiva / aceptación | Verification that a whole provisional receipt conforms to the contract. |
 | Business service | Serviço de negócio | Servicio de negocios | IT service that supports a business process; see above. |

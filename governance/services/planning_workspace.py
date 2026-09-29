@@ -656,6 +656,16 @@ def workspace(request, cycle):
     criteria = list(visible(foundation.priority_criteria.all(), user, cycle)) if foundation else []
     coordinated = domain.coordinator_units(user, cycle) if needs else set()
     contributor_checks = {}
+    origins = {}
+    if any(need.inventory_item_id for need in needs):
+        from governance.services.planning_value import visible_demands
+
+        origins = {
+            demand.pk: demand
+            for demand in visible_demands(user).filter(
+                pk__in=[need.inventory_item_id for need in needs if need.inventory_item_id]
+            )
+        }
     for need in needs:
         need.ui_can_edit = False
         need.ui_can_submit = False
@@ -691,6 +701,7 @@ def workspace(request, cycle):
         scores = {score.criterion_id: score for score in need.scores.all()}
         need.ui_scores = [(criterion, scores.get(criterion.pk)) for criterion in criteria]
         need.ui_links = relation_links(need, user, cycle)
+        need.ui_origin = origins.get(need.inventory_item_id)
         need.ui_alignments = visible(need.institutional_alignments.all(), user, cycle)
     issues = (
         domain.plan_content_issues(revision)

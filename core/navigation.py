@@ -2119,7 +2119,7 @@ LOCAL_ITEMS = {
         "planning-objectives", gettext_lazy("Strategic IT objectives"), "management:objective-list"
     ),
     "planning-value": NavigationItem(
-        "planning-value", gettext_lazy("Needs and values"), "management:planning-value-list"
+        "planning-value", gettext_lazy("Demands and value"), "management:planning-value-list"
     ),
     "contract-reviews": NavigationItem(
         "contract-reviews", gettext_lazy("Contract reviews"), "management:contract-review-list"
