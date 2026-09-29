@@ -1,17 +1,11 @@
 from datetime import timedelta
-from decimal import Decimal
 
 import pytest
 from django.utils import timezone
 
 from core.access_control import granular_codes_for_capability
 from core.models import AccessRole, Capability, CapabilityCode
-from governance.models import ReferenceValue, ReferenceValueKind
 from tests.support.planning_helpers import plan_execution as plan_execution
-from work.project_services import (
-    save_resource,
-    transition_cycle,
-)
 from work.services import create_project, create_task, transition_project
 
 
@@ -47,7 +41,6 @@ def make_project_setup(user_factory):
         planned_end=today + timedelta(days=365),
         approach="TRADITIONAL",
         kanban_enabled=True,
-        okr_enabled=True,
     )
     plan_execution(project=project)
     project = transition_project(actor=actor, project=project, target_status="ACTIVE")
@@ -69,46 +62,6 @@ def task_for(actor, project, title, **values):
         due_date=values.pop("due_date", day + timedelta(days=2)),
         **values,
     )
-
-
-def okr_for(actor, project, decreasing=False):
-    today = timezone.localdate()
-    cycle = save_resource(
-        actor=actor,
-        project=project,
-        kind="cycles",
-        values={
-            "title": "Ciclo",
-            "start_date": today - timedelta(days=7),
-            "end_date": today + timedelta(days=30),
-        },
-    )
-    objective = save_resource(
-        actor=actor,
-        project=project,
-        kind="objectives",
-        values={"title": "Melhorar atendimento", "owner": actor, "cycle": cycle},
-    )
-    result = save_resource(
-        actor=actor,
-        project=project,
-        kind="key-results",
-        values={
-            "objective": objective,
-            "title": "Tempo de atendimento" if decreasing else "Satisfação",
-            "owner": actor,
-            "unit_of_measure": ReferenceValue.objects.get(
-                kind=ReferenceValueKind.INDICATOR_UNIT, code="PERCENT"
-            ),
-            "initial_value": Decimal(100 if decreasing else 0),
-            "target_value": Decimal(0 if decreasing else 100),
-            "direction": "DECREASE" if decreasing else "INCREASE",
-            "due_date": cycle.end_date,
-        },
-    )
-    transition_cycle(actor=actor, cycle=cycle, action="activate")
-    cycle.refresh_from_db()
-    return cycle, objective, result
 
 
 @pytest.fixture

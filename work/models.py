@@ -222,7 +222,6 @@ class Project(TimeStampedUUIDModel):
     services = models.ManyToManyField(
         "governance.Service", blank=True, related_name="projects", verbose_name=gettext_lazy("Services")
     )
-    okr_enabled = models.BooleanField(gettext_lazy("Enable OKRs"), default=False)
     scrum_enabled = models.BooleanField(gettext_lazy("Enable Scrum resources"), default=False)
     approach = models.CharField(
         gettext_lazy("Approach"),
@@ -347,10 +346,6 @@ class Project(TimeStampedUUIDModel):
         return f"{self.code} — {self.title}"
 
     @property
-    def okr_visible(self):
-        return self.okr_enabled or self.okr_cycles.exists()
-
-    @property
     def product_managers(self):
         from .project_configuration import project_product_managers
 
@@ -384,19 +379,6 @@ class Project(TimeStampedUUIDModel):
             raise ValidationError(
                 {"manager_role": gettext("Traditional approaches require a project manager.")}
             )
-        if not self._state.adding:
-            if not self.okr_enabled and self.okr_cycles.filter(state="ACTIVE").exists():
-                raise ValidationError(
-                    {"okr_enabled": gettext("Close the active OKR cycle before disabling OKRs.")}
-                )
-            if (
-                self.planned_start
-                and self.planned_end
-                and self.okr_cycles.filter(
-                    Q(start_date__lt=self.planned_start) | Q(end_date__gt=self.planned_end)
-                ).exists()
-            ):
-                raise ValidationError(gettext("The period would leave OKR cycles out of the project."))
         self.code = self.code.strip().upper()
         if self.planned_start and self.planned_end and self.planned_end < self.planned_start:
             raise ValidationError({"planned_end": gettext("The planned end cannot precede the beginning.")})
@@ -1265,11 +1247,6 @@ from .ppm_models import (  # noqa: E402, F401
 )
 from .project_models import (  # noqa: E402, F401
     CalendarException,
-    KeyResult,
-    KRContribution,
-    OKRCheckIn,
-    OKRCycle,
-    OKRObjective,
     ProjectChange,
     ProjectCharter,
     ProjectCost,

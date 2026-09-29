@@ -12,10 +12,9 @@ from tests.support.planning_helpers import link_project_product as link_project_
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.work import grant_work_management as grant_work_management
 from work.forms import ProjectForm
-from work.models import OKRCycle, ProjectMember
+from work.models import ProjectMember
 from work.permissions import can_manage_project, can_view_project_detail, project_queryset_for_user
 from work.project_configuration import planning_issues, portfolio_issues
-from work.project_services import save_resource, transition_cycle
 from work.services import create_project, transition_project, update_project
 
 pytestmark = pytest.mark.django_db
@@ -53,7 +52,7 @@ def service_for(project, owner=None, unit=None):
 
 def test_defaults_api_and_settings_navigation(setup_project, client):
     actor, project = setup_project
-    assert project.approach == "TRADITIONAL" and not project.okr_enabled and not project.scrum_enabled
+    assert project.approach == "TRADITIONAL" and not project.scrum_enabled
     client.force_login(actor)
     url = f"/api/v1/portfolio/projects/{project.pk}/"
     assert client.patch(url, {"approach": "HYBRID"}, content_type="application/json").status_code == 400
@@ -64,7 +63,7 @@ def test_defaults_api_and_settings_navigation(setup_project, client):
     assert response.status_code == 200
     body = without_analysis_html(response.content.decode())
     assert 'name="product_manager"' not in body
-    assert 'name="services"' not in body and 'name="okr_enabled"' in body
+    assert 'name="services"' not in body and 'name="scrum_enabled"' in body
     assert "data-project-catalog-links" in body
     assert "data-project-tabs" in body and 'aria-current="page"' in body
     navigation = body.split("data-project-tabs", 1)[1].split("</nav>", 1)[0]
@@ -156,59 +155,6 @@ def test_hidden_links_preserved_and_not_exposed(setup_project, other_unit, user_
     assert not can_view_project_detail(other, project)
 
 
-def test_okr_disable_preserves_records_and_blocks_all_writes(setup_project, client):
-    actor, project = setup_project
-    project = update_project(actor=actor, project=project, okr_enabled=True)
-    cycle = save_resource(
-        actor=actor,
-        project=project,
-        kind="cycles",
-        values={
-            "title": "Ciclo",
-            "start_date": date(2026, 1, 1),
-            "end_date": date(2026, 12, 31),
-        },
-    )
-    OKRCycle.objects.filter(pk=cycle.pk).update(state="ACTIVE")
-    with pytest.raises(ValidationError):
-        update_project(actor=actor, project=project, okr_enabled=False)
-    OKRCycle.objects.filter(pk=cycle.pk).update(state="DRAFT")
-    project = update_project(actor=actor, project=project, okr_enabled=False)
-    assert project.okr_visible and project.okr_cycles.count() == 1
-    with pytest.raises(ValidationError):
-        save_resource(
-            actor=actor,
-            project=project,
-            kind="objectives",
-            values={"cycle": cycle, "title": "Meta", "owner": actor},
-        )
-    with pytest.raises(ValidationError):
-        transition_cycle(actor=actor, cycle=cycle, action="activate")
-    client.force_login(actor)
-    assert client.get(reverse("management:project-workspace", args=[project.pk, "okrs"])).status_code == 200
-    assert (
-        client.get(reverse("management:project-resource-create", args=[project.pk, "objectives"])).status_code
-        == 403
-    )
-    response = client.get(reverse("management:project-records", args=[project.pk, "cycles"]))
-    assert response.status_code == 200 and not response.context["can_add"]
-    assert not response.context["can_manage"]
-    response = client.post(
-        f"/api/v1/portfolio/projects/{project.pk}/objectives/",
-        {"cycle": str(cycle.pk), "title": "Meta indevida", "owner": actor.pk},
-        content_type="application/json",
-    )
-    assert response.status_code == 400
-    assert not cycle.objectives.exists()
-
-
-@pytest.mark.parametrize("kind", ["cycles", "objectives", "key-results", "check-ins", "contributions"])
-def test_disabled_okr_rejects_every_resource_service(setup_project, kind):
-    actor, project = setup_project
-    with pytest.raises(ValidationError, match="OKR"):
-        save_resource(actor=actor, project=project, kind=kind, values={})
-
-
 def test_inactive_portfolio_owner_blocks_api_activation(setup_project, user_factory, client):
     actor, project = setup_project
     plan_execution(project=project)
@@ -278,14 +224,13 @@ def test_settings_post_and_audit(setup_project, client):
         "priority": "NORMAL",
         "planned_start": "2026-01-01",
         "planned_end": "2027-12-31",
-        "okr_enabled": "on",
         "version_links_present": "1",
         "version_links_services": [str(service.pk)],
     }
     response = client.post(reverse("management:project-edit", args=[project.pk]), values)
     assert response.status_code == 302
     project.refresh_from_db()
-    assert project.okr_enabled and project.title == values["title"]
+    assert project.title == values["title"]
     assert list(project.services.all()) == [service]
     event = project.activities.filter(event_type="UPDATED").latest("created_at")
     assert event.actor_id == actor.pk and event.metadata["before"]["services"] == []

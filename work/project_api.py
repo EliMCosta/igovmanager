@@ -8,15 +8,13 @@ from rest_framework.response import Response
 
 from .gantt_serializers import GanttEditorSerializer, GanttResultSerializer, GanttSimulationSerializer
 from .gantt_services import apply_gantt, editor_data, simulate_gantt
-from .models import OKRCycle, OKRObjective, ProjectChange, TaskDependency
+from .models import ProjectChange, TaskDependency
 from .permissions import can_view_task
 from .project_queries import outcomes, workspace_data
 from .project_serializers import (
     RECORD_SERIALIZERS,
     ApplyScheduleSerializer,
     BaselineInputSerializer,
-    CarrySerializer,
-    CycleActionSerializer,
     DecisionSerializer,
     DependencySerializer,
     JustificationSerializer,
@@ -33,7 +31,6 @@ from .project_services import (
     ProjectConflict,
     apply_schedule,
     baseline_visible,
-    carry_objective,
     create_baseline,
     decide_change,
     move_card,
@@ -43,7 +40,6 @@ from .project_services import (
     save_dependency,
     save_resource,
     simulate_schedule,
-    transition_cycle,
 )
 
 
@@ -220,34 +216,6 @@ class ProjectWorkspaceMixin:
             Response(DependencySerializer(obj).data) if request.method != "DELETE" else Response(status=204)
         )
 
-    @extend_schema(request=CycleActionSerializer, responses=RECORD_SERIALIZERS["cycles"])
-    @action(
-        detail=True,
-        pagination_class=None,
-        methods=["post"],
-        url_path=r"cycles/(?P<cycle_pk>[0-9a-f-]+)/transition",
-    )
-    def cycle_transition(self, request, pk=None, cycle_pk=None):
-        cycle = get_object_or_404(OKRCycle, pk=cycle_pk, project=self.get_object())
-        payload = CycleActionSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        obj = run(transition_cycle, actor=request.user, cycle=cycle, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["cycles"](obj).data)
-
-    @extend_schema(request=CarrySerializer, responses=RECORD_SERIALIZERS["objectives"])
-    @action(
-        detail=True,
-        pagination_class=None,
-        methods=["post"],
-        url_path=r"objectives/(?P<objective_pk>[0-9a-f-]+)/carry-forward",
-    )
-    def carry(self, request, pk=None, objective_pk=None):
-        objective = get_object_or_404(OKRObjective, pk=objective_pk, cycle__project=self.get_object())
-        payload = CarrySerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        obj = run(carry_objective, actor=request.user, objective=objective, **payload.validated_data)
-        return Response(RECORD_SERIALIZERS["objectives"](obj).data)
-
     @extend_schema(request=DecisionSerializer, responses=RECORD_SERIALIZERS["changes"])
     @action(
         detail=True,
@@ -305,16 +273,7 @@ def record_endpoint(kind, *, detail=False):
             return Response(
                 serializer_class(instance, context={"request": request}).data, status=200 if detail else 201
             )
-        records = list(queryset)
-        if kind == "contributions":
-            records = [obj for obj in records if can_view_task(request.user, obj.task)]
-        if kind == "check-ins":
-            records = [
-                obj
-                for obj in records
-                if not obj.attachment_id or can_view_task(request.user, obj.attachment.task)
-            ]
-        return Response(serializer_class(records, many=True, context={"request": request}).data)
+        return Response(serializer_class(list(queryset), many=True, context={"request": request}).data)
 
     name = kind.replace("-", "_") + ("_edit" if detail else "_records")
     endpoint.__name__ = name
@@ -340,16 +299,12 @@ def record_endpoint(kind, *, detail=False):
     return action(
         detail=True,
         pagination_class=None,
-        methods=(["patch", "delete"] if kind in {"calendar", "contributions"} else ["patch"])
-        if detail
-        else ["get", "post"],
+        methods=(["patch", "delete"] if kind == "calendar" else ["patch"]) if detail else ["get", "post"],
         url_path=path,
     )(endpoint)
 
 
 for kind in RECORD_SERIALIZERS:
     for detail in (False, True):
-        if kind == "check-ins" and detail:
-            continue
         endpoint = record_endpoint(kind, detail=detail)
         setattr(ProjectWorkspaceMixin, endpoint.__name__, endpoint)

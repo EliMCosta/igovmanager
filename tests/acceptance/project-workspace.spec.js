@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // An isolated project database/session is created by project-workspace.seed.py.
-test("hybrid project covers Gantt, dependencies, Kanban, and evidence-backed check-ins", async ({ page }) => {
+test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation", async ({ page }) => {
   test.skip(!process.env.PROJECT_WORKSPACE_FIXTURE, "Requires a project fixture in an isolated database");
   test.setTimeout(120000);
   const fixture = JSON.parse(fs.readFileSync(process.env.PROJECT_WORKSPACE_FIXTURE, "utf8"));
@@ -78,15 +78,6 @@ test("hybrid project covers Gantt, dependencies, Kanban, and evidence-backed che
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Aplicar cronograma" }).click();
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
-  await page.goto(`${projectURL}/records/check-ins/create/`);
-  await page.getByLabel("Resultado-chave").selectOption(fixture.kr);
-  await page.getByLabel("Valor observado").fill("25");
-  await page.locator("#id_comment").fill("Pesquisa de satisfação consolidada");
-  await page.getByLabel("Referência da evidência").fill("Pesquisa de atendimento — setembro");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.getByText("Registro salvo.")).toBeVisible();
-  await page.goto(`${projectURL}/views/okrs/`);
-  await expect(page.getByText(/Alcance: 25/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

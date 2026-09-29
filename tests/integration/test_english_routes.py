@@ -308,7 +308,7 @@ def test_dynamic_workspaces_do_not_register_portuguese_resource_aliases():
     )
     assert {"versions", "documents", "stages", "deliveries"} <= RESOURCES.keys()
     assert not {"versoes", "documentos", "etapas", "entregas"} & RESOURCES.keys()
-    assert {"calendar", "charter", "stakeholders", "key-results"} <= RESOURCE_MODELS.keys()
+    assert {"calendar", "charter", "stakeholders", "risks"} <= RESOURCE_MODELS.keys()
     assert not {"calendario", "abertura", "partes-interessadas", "resultados-chave"} & RESOURCE_MODELS.keys()
 
 

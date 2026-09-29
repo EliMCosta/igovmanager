@@ -24,7 +24,6 @@ from core.unit_scope import authorization_only
 from .models import (
     ExecutiveReport,
     ManagementMembership,
-    OKRObjective,
     PlanningActionProjectLink,
     ProjectCost,
     ProjectRisk,
@@ -621,17 +620,7 @@ class ManagementData:
             ),
             key=lambda row: -row["exposure"],
         )
-        okrs = [
-            {
-                "project": str(row.cycle.project),
-                "title": row.title,
-                **row.summary_for(self.actor),
-            }
-            for row in OKRObjective.objects.filter(cycle__project_id__in=ids, cycle__state="ACTIVE")
-            .select_related("cycle__project")
-            .prefetch_related("key_results__checkins")
-        ]
-        return {"costs": costs, "risks": risks, "okrs": okrs}
+        return {"costs": costs, "risks": risks}
 
 
 def dashboard_data(actor, params, subject=None):

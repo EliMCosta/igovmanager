@@ -1,4 +1,4 @@
-"""KPI + OKR on one indicator catalog: plan key results, project key results and attested rollup."""
+"""KPI + OKR on one indicator catalog: plan key results, the projects that support them and attested rollup."""
 
 from decimal import Decimal
 
@@ -12,13 +12,9 @@ from governance import models as m
 from governance.services import planning
 from governance.services.planning import plan_content_issues
 from tests.support.planning_helpers import planned_objective
-from tests.support.project_workspace import okr_for
 from tests.support.project_workspace import project_setup as _fixture_project_setup
-from work.models import KeyResult, OKRCheckIn, PlanningActionProjectLink
+from work.models import PlanningActionProjectLink
 from work.planning import supported_key_results
-from work.ppm_queries import ManagementData
-from work.project_queries import checkin_results, outcomes, project_outcomes
-from work.project_services import transition_cycle
 
 pytestmark = pytest.mark.django_db
 project_setup = _fixture_project_setup
@@ -68,7 +64,7 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
     return action, commitment, indicator
 
 
-def test_plan_and_project_key_results_read_official_measurements(project_setup, user_factory):
+def test_plan_key_results_read_official_measurements(project_setup, user_factory, client):
     actor, project = project_setup
     action, commitment, indicator = _plan_key_result(project)
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER)
@@ -84,36 +80,12 @@ def test_plan_and_project_key_results_read_official_measurements(project_setup, 
     assert supported_key_results(project, viewer) == []
     m.ICTPlan.objects.filter(pk=action.plan_revision.plan_id).update(current_revision=action.plan_revision)
 
-    _cycle, objective, _local = okr_for(actor, project)
-    linked = KeyResult(
-        objective=objective,
-        title="Adoção digital",
-        owner=actor,
-        unit_of_measure=indicator.unit_of_measure,
-        initial_value=Decimal("50"),
-        target_value=Decimal("90"),
-        direction="INCREASE",
-        due_date=objective.cycle.end_date,
-        indicator=indicator,
-        ambition="ASPIRATIONAL",
-    )
-    linked.full_clean()
-    linked.save()
-    assert linked.progress == Decimal("50.00")
-    assert linked.summary_for(viewer)["value"] == Decimal("70")
-    assert linked not in checkin_results(project, actor)
-    with pytest.raises(ValidationError, match="medições aprovadas"):
-        OKRCheckIn(
-            key_result=linked,
-            value=Decimal("80"),
-            comment="Manual",
-            evidence_reference="Planilha",
-            created_by=actor,
-        ).full_clean()
-    linked.direction = "DECREASE"
-    linked.initial_value, linked.target_value = Decimal("90"), Decimal("50")
-    with pytest.raises(ValidationError, match="direção do indicador"):
-        linked.full_clean()
+    # The project overview shows the plan key results the project supports.
+    RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER)
+    client.force_login(actor)
+    response = client.get(reverse("management:project-detail", args=[project.pk]))
+    assert [row["commitment"] for row in response.context["plan_key_results"]] == [commitment]
+    assert "KR-ADOPTION" in response.content.decode()
 
 
 def test_attested_objective_progress_explains_deviation():
@@ -233,41 +205,6 @@ def test_kr_summary_requires_measurement_read_permission(project_setup):
     assert commitment.key_result(user=actor)["value"] is None
 
 
-def test_project_okr_page_and_close_hide_unreadable_indicator_measurements(project_setup, client):
-    actor, project = project_setup
-    _action, _commitment, indicator = _plan_key_result(project)
-    cycle, objective, _local = okr_for(actor, project)
-    linked = KeyResult.objects.create(
-        objective=objective,
-        title="Official adoption",
-        owner=actor,
-        unit_of_measure=indicator.unit_of_measure,
-        initial_value=Decimal("50"),
-        target_value=Decimal("90"),
-        direction="INCREASE",
-        due_date=cycle.end_date,
-        indicator=indicator,
-    )
-    assert not planning.visible_indicator_measurements(indicator.measurements.all(), actor).exists()
-    assert linked.summary_for(actor)["value"] is None
-
-    client.force_login(actor)
-    response = client.get(reverse("management:project-workspace", args=[project.pk, "okrs"]))
-    assert response.status_code == 200
-    [visible_cycle] = response.context["cycles"]
-    [visible_objective] = visible_cycle.objectives.all()
-    visible_linked = next(kr for kr in visible_objective.key_results.all() if kr.pk == linked.pk)
-    assert visible_linked.ui_summary["value"] is None
-    assert visible_objective.ui_progress == 0
-    assert visible_objective.ui_measurement_coverage == 0
-
-    cycle = transition_cycle(actor=actor, cycle=cycle, action="close", justification="Cycle reviewed.")
-    [assessment] = cycle.final_assessment["objectives"]
-    linked_assessment = next(row for row in assessment["key_results"] if row["id"] == str(linked.pk))
-    assert linked_assessment["progress"] is None
-    assert assessment["coverage"] == 0
-
-
 def test_monitoring_rollup_rechecks_after_indicator_link_is_added(project_setup):
     actor, project = project_setup
     action, commitment, indicator = _plan_key_result(project)
@@ -305,59 +242,7 @@ def test_monitoring_rollup_rechecks_after_indicator_link_is_added(project_setup)
     assert update.computed_progress_percent == 50
 
 
-@pytest.mark.parametrize("can_read_measurement", [False, True])
-def test_project_aggregates_filter_measurements_for_the_reader(project_setup, client, can_read_measurement):
-    actor, project = project_setup
-    _action, _commitment, indicator = _plan_key_result(project)
-    cycle, objective, local = okr_for(actor, project)
-    local.refresh_from_db()
-    KeyResult.objects.create(
-        objective=objective,
-        title="Official adoption",
-        owner=actor,
-        unit_of_measure=indicator.unit_of_measure,
-        initial_value=Decimal("50"),
-        target_value=Decimal("90"),
-        direction="INCREASE",
-        due_date=cycle.end_date,
-        indicator=indicator,
-    )
-    OKRCheckIn.objects.create(
-        key_result=local,
-        value=Decimal("20"),
-        comment="Local progress",
-        evidence_reference="Reviewed delivery",
-        created_by=actor,
-    )
-    viewer = actor
-    if can_read_measurement:
-        RoleAssignment.objects.create(user=actor, role=Role.GOVERNANCE_MANAGER)
-        viewer = type(actor).objects.get(pk=actor.pk)
-    assert (
-        planning.visible_indicator_measurements(indicator.measurements.all(), viewer).exists()
-        is can_read_measurement
-    )
-    expected_progress, expected_coverage = (35, 100) if can_read_measurement else (10, 50)
-
-    client.force_login(viewer)
-    response = client.get(f"/api/v1/portfolio/projects/{project.pk}/results/")
-    assert response.status_code == 200
-    workspace = client.get(reverse("management:project-workspace", args=[project.pk, "okrs"]))
-    assert workspace.status_code == 200
-    for summary in (
-        response.json(),
-        workspace.context["outcomes"],
-        project_outcomes([project], viewer)[project.pk],
-        outcomes(project, viewer, rows=[]),
-    ):
-        assert summary["okr_progress"] == expected_progress
-        assert summary["measurement_coverage"] == expected_coverage
-    [portfolio_summary] = ManagementData(viewer).detail_sections([project.pk])["okrs"]
-    assert portfolio_summary["progress"] == expected_progress
-    assert portfolio_summary["coverage"] == expected_coverage
-
-
-def test_exact_indicator_direction_reaches_plan_and_project_rollups(project_setup):
+def test_exact_indicator_direction_reaches_plan_rollups(project_setup):
     actor, project = project_setup
     action, commitment, indicator = _plan_key_result(project, direction="EXACT", actual_value="110")
     assert commitment.key_result()["progress"] == Decimal("50")
@@ -369,23 +254,6 @@ def test_exact_indicator_direction_reaches_plan_and_project_rollups(project_setu
         due_date=today,
     )
     assert commitment.objective.key_result_progress(period) == 50
-
-    cycle, objective, _local = okr_for(actor, project)
-    result = KeyResult.objects.create(
-        objective=objective,
-        title="Exact target",
-        owner=actor,
-        unit_of_measure=indicator.unit_of_measure,
-        initial_value=Decimal("50"),
-        target_value=Decimal("90"),
-        direction="INCREASE",
-        due_date=cycle.end_date,
-        indicator=indicator,
-    )
-    result.full_clean()
-    assert result.progress == Decimal("50")
-    assert result.summary["result"] == "MISSED"
-    assert result.summary["achieved"] is False
 
 
 @pytest.mark.parametrize("explicit", [False, True])

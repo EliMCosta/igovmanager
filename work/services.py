@@ -229,7 +229,6 @@ def _project_configuration_snapshot(project):
         "approach",
         "gantt_enabled",
         "kanban_enabled",
-        "okr_enabled",
         "scrum_enabled",
     )
     return {
@@ -271,7 +270,6 @@ def create_project(
     approach="TRADITIONAL",
     scrum_enabled=False,
     manager_role="PROJECT_MANAGER",
-    okr_enabled=False,
     services=(),
     products=(),
     version_links=None,
@@ -314,7 +312,6 @@ def create_project(
         description=description,
         manager=manager,
         manager_role=manager_role,
-        okr_enabled=okr_enabled,
         planned_start=planned_start,
         planned_end=planned_end,
         unit=unit,
@@ -402,7 +399,6 @@ def update_project(*, actor, project: Project, **changes) -> Project:
         "description",
         "manager",
         "manager_role",
-        "okr_enabled",
         "priority",
         "planned_start",
         "planned_end",
@@ -561,8 +557,6 @@ def transition_project(
         charter = getattr(project, "charter", None)
         if charter and not (charter.acceptance.strip() and charter.lessons_learned.strip()):
             raise ValidationError(gettext("Register the accepted and lessons learned at the closing term."))
-        if project.okr_cycles.filter(state="ACTIVE").exists():
-            raise ValidationError(gettext("Close the active OKR cycles before completing the project."))
     reopening = project.status == ProjectStatus.COMPLETED and target_status == ProjectStatus.ACTIVE
     if target_status not in PROJECT_TRANSITIONS.get(project.status, set()):
         raise ValidationError(gettext("Invalid project transition."))
@@ -1653,8 +1647,6 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
         action="delete",
     ):
         raise PermissionDenied(gettext("You can't remove this annex."))
-    if attachment.okrcheckin_set.exists():
-        raise ValidationError(gettext("This annex is evidence of a check-in and should be preserved."))
     storage = attachment.file.storage
     stored_name = attachment.file.name
     attachment.removed_at = timezone.now()

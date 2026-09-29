@@ -26,8 +26,6 @@ RECORD_SERIALIZERS = {}
 for resource, model in RESOURCE_MODELS.items():
     extras = {
         "risks": ["owner", "exposure"],
-        "cycles": ["state", "final_assessment"],
-        "objectives": ["original"],
         "changes": ["state", "decision_note", "decided_by", "decided_at"],
     }.get(resource, [])
     fields = ["id", *RESOURCE_FIELDS[resource], *extras, "created_at", "updated_at", "preview_token"]
@@ -171,20 +169,7 @@ class JustificationSerializer(serializers.Serializer):
 
 class ProjectOutcomeSerializer(serializers.Serializer):
     execution = serializers.IntegerField()
-    okr_progress = serializers.FloatField(allow_null=True)
-    measurement_coverage = serializers.IntegerField()
     dependency_conflict = serializers.BooleanField()
-
-
-class CycleActionSerializer(serializers.Serializer):
-    action = serializers.ChoiceField(choices=["activate", "close"])
-    justification = serializers.CharField(required=False, allow_blank=True, default="")
-
-
-class CarrySerializer(serializers.Serializer):
-    from .models import OKRCycle
-
-    target_cycle = serializers.PrimaryKeyRelatedField(queryset=OKRCycle.objects.all())
 
 
 class DecisionSerializer(serializers.Serializer):

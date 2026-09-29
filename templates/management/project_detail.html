@@ -42,6 +42,11 @@
     <div class="panel-heading"><h2>{% translate "Description" %}</h2></div><p class="mb-0 preline detail-prose">{{ project.description }}</p>
   </section>
 
+  {% if plan_key_results %}<section class="panel">
+    <div class="panel-heading"><h2>{% translate "Plan key results this project supports" %}</h2></div><p class="ui-hint">{% translate "Derived from the plan actions linked to this project; measured by official indicator measurements." %}</p>
+    <div data-scroll-region class="ui-table-scroll"><table class="ui-table"><thead><tr><th>{% translate "Key result" %}</th><th>{% translate "Target" %}</th><th>{% translate "Progress" %}</th><th>{% translate "Through actions" %}</th></tr></thead><tbody>{% for row in plan_key_results %}<tr><td>{{ row.commitment.definition_snapshot.code }} — {{ row.commitment.definition_snapshot.name }}</td><td>{{ row.commitment.target_value }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td><td>{% include "management/_key_result.html" with kr=row.summary %}</td><td>{% for action in row.actions %}{{ action.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+  </section>{% endif %}
+
   <section class="panel">
     <div class="panel-heading"><h2>{% translate "Team" %}</h2><span class="ui-badge ui-tone-secondary">{{ team_members|length }}</span></div>
     {% include "management/_project_team.html" with can_assign_members=False %}

@@ -464,8 +464,8 @@ def test_scheduler_enqueues_each_periodic_key_once_with_a_registered_handler():
 
     tomorrow = timezone.now() + timedelta(days=1)
     with patch("django.utils.timezone.now", return_value=tomorrow):
-        # The GLPI sync is still pending and the OKR reminder is weekly.
-        assert schedule_periodic_jobs() == first - 2 + (timezone.localdate().weekday() == 0)
+        # The GLPI sync is still pending.
+        assert schedule_periodic_jobs() == first - 1
 
 
 def test_failed_export_records_error_refuses_download_and_recovers_on_retry(

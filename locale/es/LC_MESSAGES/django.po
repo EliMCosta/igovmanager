@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 14:22-0300\n"
+"POT-Creation-Date: 2026-09-28 21:15-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -18,6 +18,9 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Generated-By: Babel 2.18.0\n"
+
+msgid "All"
+msgstr "Todos"
 
 msgid "Inform the SCF version."
 msgstr "Informar la versión SCF."
@@ -3522,9 +3525,6 @@ msgstr "Compartir"
 msgid "Restricted"
 msgstr "Restringido"
 
-msgid "All"
-msgstr "Todos"
-
 msgid "shareable evidence"
 msgstr "comprobaciones comprobables"
 
@@ -6189,6 +6189,12 @@ msgstr "Columna del código"
 msgid "Name column"
 msgstr "Columna del nombre"
 
+msgid "Level"
+msgstr "Nivel"
+
+msgid "Remove a trailing .0 from codes"
+msgstr "Quitar el .0 final de los códigos"
+
 msgid "A source status cannot be both selectable and inactive."
 msgstr "Un estado de origen no puede ser seleccionable e inactivo a la vez."
 
@@ -7275,6 +7281,9 @@ msgstr "Mejorar %(indicator)s"
 msgid "Measurement on %(date)s: %(actual)s; target: %(target)s."
 msgstr "Medición del %(date)s: %(actual)s; meta: %(target)s."
 
+msgid "Process improvement started."
+msgstr "Mejora de proceso iniciada."
+
 msgid "Start process improvement"
 msgstr "Iniciar mejora de proceso"
 
@@ -7283,6 +7292,9 @@ msgstr "Proceso a mejorar"
 
 msgid "Start process improvement from project"
 msgstr "Iniciar mejora de proceso desde el proyecto"
+
+msgid "Process cycle updated."
+msgstr "Ciclo de proceso actualizado."
 
 msgid "Analyze process improvement"
 msgstr "Analizar mejora de proceso"
@@ -7359,9 +7371,6 @@ msgstr ""
 "A la espera de un revisor independiente del modelo. El autor no puede "
 "aprobar su propio modelo."
 
-msgid "Process cycle updated."
-msgstr "Ciclo de proceso actualizado."
-
 msgid "Restricted record"
 msgstr "Registro restringido"
 
@@ -7431,12 +7440,24 @@ msgstr "Seleccione un registro existente."
 msgid "Provide the change type, probability and execution window."
 msgstr "Indique el tipo de cambio, la probabilidad y la ventana de ejecución."
 
+msgid "Referral recorded."
+msgstr "Derivación registrada."
+
 #, python-format
 msgid "Route process work: %(kind)s"
 msgstr "Enrutar trabajo del proceso: %(kind)s"
 
 msgid "Planning alternative (optional)"
 msgstr "Alternativa de planificación (opcional)"
+
+msgid "Element link removed."
+msgstr "Vínculo del elemento eliminado."
+
+msgid "New model revision created."
+msgstr "Nueva revisión del modelo creada."
+
+msgid "Decision recorded."
+msgstr "Decisión registrada."
 
 msgid "Restricted or pending context"
 msgstr "Contexto restringido o pendiente"
@@ -7446,6 +7467,9 @@ msgstr "Elemento del proceso"
 
 msgid "Linked practice, control, indicator or delivery"
 msgstr "Práctica, control, indicador o entrega vinculados"
+
+msgid "Element linked."
+msgstr "Elemento vinculado."
 
 msgid "Link process element to existing context"
 msgstr "Vincular elemento del proceso a un contexto existente"
@@ -9969,6 +9993,10 @@ msgstr "[%(organization_name)s] %(count)s notificaciones hoy"
 msgid "You receive this digest because of your notification settings."
 msgstr "Recibe este resumen por su configuración de notificaciones."
 
+#, python-brace-format
+msgid "{count} digests could not be sent; the job will retry."
+msgstr "No se pudieron enviar {count} resúmenes; el trabajo se reintentará."
+
 msgid "active services"
 msgstr "servicios activos"
 
@@ -10420,9 +10448,6 @@ msgstr "Activos con medición aprobada"
 
 msgid "All results"
 msgstr "Todos los resultados"
-
-msgid "Level"
-msgstr "Nivel"
 
 msgid "All levels"
 msgstr "Todos los niveles"
@@ -14038,6 +14063,9 @@ msgstr "Rechazar"
 msgid "Invalid period."
 msgstr "Período inválido."
 
+msgid "Baseline created. Select the controls to copy."
+msgstr "Línea base creada. Seleccione los controles a copiar."
+
 msgid "Create baseline of the planned cycle"
 msgstr "Crear la base de referencia del ciclo previsto"
 
@@ -14048,6 +14076,9 @@ msgstr "dominio inválido."
 msgid "{value0} added controls; existing settings preserved."
 msgstr "{value0} controles añadidos; los ajustes existentes conservados."
 
+msgid "Urgent start requested."
+msgstr "Inicio urgente solicitado."
+
 msgid "Request urgent start"
 msgstr "Solicitud de inicio urgente"
 
@@ -14057,11 +14088,20 @@ msgstr "Inicio Urgente Deliberado"
 msgid "The authorization has external evidence."
 msgstr "La autorización tiene pruebas externas."
 
+msgid "Review saved."
+msgstr "Revisión guardada."
+
 msgid "Verify results and record decision"
 msgstr "Verificar los resultados y registrar la decisión"
 
+msgid "Improvement created."
+msgstr "Mejora creada."
+
 msgid "For correction or improvement"
 msgstr "Para corrección o mejora"
+
+msgid "Improvement verification recorded."
+msgstr "Verificación de la mejora registrada."
 
 msgid "Check result of improvement"
 msgstr "Resultado de la mejora"
@@ -14100,11 +14140,26 @@ msgid "Save the handover before the operational owner accepts it."
 msgstr ""
 "Guarde la transferencia a operación antes de la aceptación del responsable."
 
+msgid "Handover accepted."
+msgstr "Transferencia a operación aceptada."
+
+msgid "Handover saved."
+msgstr "Transferencia a operación guardada."
+
 msgid "Operational handover"
 msgstr "Transferencia a operación"
 
+msgid "Assessment saved."
+msgstr "Evaluación guardada."
+
 msgid "Assess solution and alternatives"
 msgstr "Analizar solución y alternativas"
+
+msgid "Assessment completed."
+msgstr "Evaluación completada."
+
+msgid "Allocation saved."
+msgstr "Asignación guardada."
 
 msgid "Allocate approved procurement scope"
 msgstr "Asignar alcance de adquisición aprobado"
@@ -14112,11 +14167,17 @@ msgstr "Asignar alcance de adquisición aprobado"
 msgid "Final approving authority"
 msgstr "Autoridad de aprobación final"
 
+msgid "Approval authority saved."
+msgstr "Autoridad de aprobación guardada."
+
 msgid "Plan approval authority"
 msgstr "Autoridad de aprobación del plan"
 
 msgid "Plan code"
 msgstr "Código del plan"
+
+msgid "Tactical plan created."
+msgstr "Plan táctico creado."
 
 msgid "Additional tactical plan"
 msgstr "Plan Táctico adicional"
@@ -14431,9 +14492,6 @@ msgstr "Lista para verificar el resultado"
 
 msgid "Withdraw"
 msgstr "Retirar"
-
-msgid "Decision recorded."
-msgstr "Decisión registrada."
 
 msgid "Award the lot"
 msgstr "Adjudicar el lote"
@@ -19286,6 +19344,9 @@ msgstr "Reasigne el responsable solo mientras el lanzamiento esté abierto."
 msgid "Select a different owner from the current one."
 msgstr "Seleccione un responsable diferente del actual."
 
+msgid "Release reassigned"
+msgstr "Lanzamiento reasignado"
+
 msgid "Destination has a pending operation; wait for confirmation."
 msgstr "El destino tiene una operación pendiente; espera la confirmación."
 
@@ -22896,12 +22957,6 @@ msgstr "Buscar por código o descripción"
 msgid "Parent classification"
 msgstr "Clasificación padre"
 
-msgid "Previous classifications"
-msgstr "Clasificaciones anteriores"
-
-msgid "More classifications"
-msgstr "Más clasificaciones"
-
 msgid "Official description"
 msgstr "Descripción oficial"
 
@@ -22913,15 +22968,6 @@ msgstr "Elegible,Inactiva"
 
 msgid "No items found."
 msgstr "No hay objetos encontrados."
-
-msgid "Pagination"
-msgstr "Paginación"
-
-msgid "Previous"
-msgstr "Anterior"
-
-msgid "Next"
-msgstr "Siguiente"
 
 msgid ""
 "This page has its own scope. The organizational analysis filter does not "
@@ -23082,6 +23128,9 @@ msgstr "Anterior"
 #, python-format
 msgid "Page %(number)s of %(total)s"
 msgstr "Página %(number)s de %(total)s"
+
+msgid "Next"
+msgstr "Siguiente"
 
 msgid "Programs in scope"
 msgstr "Programas de alcance"
@@ -23456,6 +23505,15 @@ msgstr "Marcar como Leer"
 
 msgid "No notification."
 msgstr "No hay notificación."
+
+msgid "Pagination"
+msgstr "Paginación"
+
+msgid "First page"
+msgstr "Primera página"
+
+msgid "Last page"
+msgstr "Última página"
 
 msgid "Budget execution"
 msgstr "Ejecución presupuestaria"
@@ -24444,6 +24502,12 @@ msgstr "Elemento del cronograma / responsable"
 msgid "Late ·"
 msgstr "Tarde ·"
 
+msgid "No float: a delay here delays the project finish."
+msgstr "Sin holgura: un retraso aquí retrasa el fin del proyecto."
+
+msgid "Critical path"
+msgstr "Ruta crítica"
+
 msgid "Schedule warning"
 msgstr "Aviso del cronograma"
 
@@ -24660,15 +24724,6 @@ msgstr "El cronograma necesita recalcularse"
 msgid "Implementation:"
 msgstr "Aplicación:"
 
-msgid "· OKR range:"
-msgstr "· rango OKR:"
-
-msgid "No active cycle"
-msgstr "No ciclo activo"
-
-msgid "· Measurement coverage:"
-msgstr "· Cobertura de medición:"
-
 msgid "Analytical Project Structure"
 msgstr "Estructura de proyectos analíticos"
 
@@ -24725,9 +24780,6 @@ msgstr "Producto Backlog"
 
 msgid "Sprints"
 msgstr "Sprints"
-
-msgid "OKRs"
-msgstr "OKRs"
 
 msgid "Task workflow"
 msgstr "Flujo de tareas"
@@ -25002,12 +25054,6 @@ msgstr "Actual"
 msgid "Upload the first catalog version."
 msgstr "Cargue la primera versión del catálogo."
 
-msgid "Previous versions"
-msgstr "Versiones anteriores"
-
-msgid "More versions"
-msgstr "Más versiones"
-
 msgid ""
 "Versioned classifications for goods and services. Original acquisition "
 "references remain available."
@@ -25268,12 +25314,6 @@ msgstr "No se encontraron adquisiciones pendientes."
 
 msgid "Replacement in the current version"
 msgstr "Reemplazo en la versión actual"
-
-msgid "Previous replacements"
-msgstr "Reemplazos anteriores"
-
-msgid "More replacements"
-msgstr "Más reemplazos"
 
 msgid ""
 "The decision applies to selected acquisitions only. Original classifications "
@@ -26912,13 +26952,14 @@ msgstr ""
 msgid ""
 "After the inventory has been approved, create a review of the plan. Fold "
 "organizational goals into strategic IT objectives, goals and actions, "
-"indicating responsible, deadlines, resources and destination of needs. Check "
-"out the OKR vision and its key results."
+"indicating responsible, deadlines, resources and destination of needs. Key "
+"results exist only on the strategic IT objectives of the plan."
 msgstr ""
 "Después de que el inventario haya sido aprobado, cree un examen del plan. "
 "Doble objetivos organizativos en objetivos estratégicos de TI, metas y "
 "acciones, indicando responsable, plazos, recursos y destino de necesidades. "
-"Echa un vistazo a la visión OKR y sus resultados clave."
+"Los resultados clave existen solo en los objetivos estratégicos de TI del "
+"plan."
 
 msgid ""
 "Review the pending items and submit the draft to the third deliberation. In "
@@ -27285,9 +27326,9 @@ msgid "If you can't decide:"
 msgstr "Si no puedes decidir:"
 
 msgid ""
-"check out the stage and segregation between request, evaluation and decision."
-"The decision in GovTIC does not replace the operational monitoring of the "
-"call in GLPI."
+"check out the stage and segregation between request, evaluation and "
+"decision.The decision in GovTIC does not replace the operational monitoring "
+"of the call in GLPI."
 msgstr ""
 "Echa un vistazo a la etapa y segregación entre solicitud, evaluación y "
 "decisión.La decisión en GovTIC no sustituye el monitoreo operativo de la "
@@ -27835,10 +27876,14 @@ msgstr ""
 "Plan Estratégico de TIC y Plan Maestro de TIC. Organizan objetivos, metas, "
 "acciones y recursos del ciclo."
 
-msgid "Key objectives and results: how to follow goals by measurable results."
+msgid ""
+"Objectives and key results: measurable, dated targets set only on the "
+"strategic IT objectives of the plan. Projects support them through the plan "
+"actions they are linked to."
 msgstr ""
-"Principales objetivos y resultados: cómo seguir los objetivos por resultados "
-"mensurables."
+"Objetivos y resultados clave: metas medibles y con fecha definidas solo en "
+"los objetivos estratégicos de TI del plan. Los proyectos las apoyan mediante "
+"las acciones del plan a las que están vinculados."
 
 msgid "PDCA"
 msgstr "PDCA"
@@ -28415,7 +28460,9 @@ msgstr "No hay ningún registro vinculado."
 msgid ""
 "Every notification stays in the platform. Choose how each kind also reaches "
 "your e-mail."
-msgstr "Toda notificación permanece en la plataforma. Elija cómo cada tipo llega también a su correo."
+msgstr ""
+"Toda notificación permanece en la plataforma. Elija cómo cada tipo llega "
+"también a su correo."
 
 msgid "Back to notifications"
 msgstr "Volver a las notificaciones"
@@ -28679,9 +28726,6 @@ msgstr ""
 
 msgid "Copy selected controls"
 msgstr "Copiar los controles seleccionados"
-
-msgid "Catalog pages"
-msgstr "Páginas de catálogo"
 
 msgid "Configure controls, guardians and evaluations"
 msgstr "Configurar controles, tutores y evaluaciones"
@@ -29013,8 +29057,20 @@ msgid "%(logged)s person-days logged"
 msgstr "%(logged)s días-persona registrados"
 
 #, python-format
-msgid "(action estimate: %(planned)s)"
-msgstr "(estimación de la acción: %(planned)s)"
+msgid ""
+"Logged on linked projects: %(logged)s of %(estimated)s estimated person-days "
+"(%(percent)s%%)"
+msgstr ""
+"Registrado en los proyectos vinculados: %(logged)s de %(estimated)s días-"
+"persona estimados (%(percent)s%%)"
+
+#, python-format
+msgid ""
+"Logged on linked projects: %(logged)s person-days (the action has no "
+"estimate)"
+msgstr ""
+"Registrado en los proyectos vinculados: %(logged)s días-persona (la acción "
+"no tiene estimación)"
 
 msgid "Operational execution:"
 msgstr "Ejecución operacional:"
@@ -29733,15 +29789,6 @@ msgstr "No hay datos autorizados."
 msgid "Exposure %(exposure)s"
 msgstr "Exposición %(exposure)s"
 
-msgid "OKR results"
-msgstr "Resultados de OKR"
-
-msgid "No measurement"
-msgstr "No medida"
-
-msgid "· Coverage:"
-msgstr "· Cobertura:"
-
 #, python-format
 msgid ""
 "The period of linked projects goes from <strong>%(start)s</strong> to "
@@ -29892,6 +29939,22 @@ msgstr ""
 msgid "Product and service owners"
 msgstr "Responsables de productos y servicios"
 
+msgid "Plan key results this project supports"
+msgstr "Resultados clave del plan apoyados por este proyecto"
+
+msgid ""
+"Derived from the plan actions linked to this project; measured by official "
+"indicator measurements."
+msgstr ""
+"Derivados de las acciones del plan vinculadas a este proyecto; medidos por "
+"las mediciones oficiales de los indicadores."
+
+msgid "Key result"
+msgstr "Resultado clave"
+
+msgid "Through actions"
+msgstr "A través de las acciones"
+
 msgid "Consolidated vision of execution, health and portfolio progress."
 msgstr "Visión consolidada de ejecución, salud y progreso de cartera."
 
@@ -29929,8 +29992,8 @@ msgstr "Unidad de dirección"
 msgid "Project summary"
 msgstr "Resumen del proyecto"
 
-msgid "OKR:"
-msgstr "OKR:"
+msgid "Dependence pending"
+msgstr "Dependencia pendiente"
 
 #, python-format
 msgid "Progress of %(value0)s"
@@ -29960,15 +30023,6 @@ msgstr "Ver todos los costos del proyecto"
 
 msgid "Situation:"
 msgstr "Situación:"
-
-msgid "Enable cycle"
-msgstr "Ciclo de habilitación"
-
-msgid "Final assessment"
-msgstr "Evaluación final"
-
-msgid "Close Cycle"
-msgstr "Ciclo cercano"
 
 msgid "Approve and apply"
 msgstr "Aprobar y aplicar"
@@ -30311,9 +30365,6 @@ msgstr "Grupo"
 msgid "Executor unit"
 msgstr "Unidad de ejecución"
 
-msgid "Key result"
-msgstr "Resultado clave"
-
 msgid "Show cancelled"
 msgstr "Mostrar cancelado"
 
@@ -30381,68 +30432,6 @@ msgstr "Desviación (días de funcionamiento)"
 
 msgid "Amended structure"
 msgstr "Estructura enmendada"
-
-msgid "OKRs are disabled. Existing records are available for consultation."
-msgstr ""
-"OKR deshabilitados. Los registros existentes están disponibles para consulta."
-
-msgid "OKR navigation"
-msgstr "Navegación de OKR"
-
-msgid "Cycles"
-msgstr "Ciclos"
-
-msgid "Key Results"
-msgstr "Principales resultados"
-
-msgid "Check-ins and evidence"
-msgstr "Registros y pruebas"
-
-msgid "Contributions"
-msgstr "Contribuciones"
-
-msgid "Plan key results this project supports"
-msgstr "Resultados clave del plan apoyados por este proyecto"
-
-msgid ""
-"Derived from the plan actions linked to this project; measured by official "
-"indicator measurements."
-msgstr ""
-"Derivados de las acciones del plan vinculadas a este proyecto; medidos por "
-"las mediciones oficiales de los indicadores."
-
-msgid "Through actions"
-msgstr "A través de las acciones"
-
-msgid "Final assessment:"
-msgstr "Evaluación final:"
-
-msgid "Range:"
-msgstr "Rango:"
-
-msgid "No results"
-msgstr "No hay resultados"
-
-msgid "Initial"
-msgstr "Inicial"
-
-msgid "Confidence"
-msgstr "Confianza"
-
-msgid "Official measurements of"
-msgstr "Mediciones oficiales de"
-
-msgid "Transport to"
-msgstr "Transporte a"
-
-msgid "Copy objective"
-msgstr "Copiar el objetivo"
-
-msgid "List objectives for this cycle."
-msgstr "Listar objetivos para este ciclo."
-
-msgid "Register a cycle and your goals to begin with."
-msgstr "Registrar un ciclo y sus metas para empezar."
 
 msgid "Project management"
 msgstr "Gestión de proyectos"
@@ -31011,11 +31000,9 @@ msgstr ""
 msgid "Verification recorded"
 msgstr "Verificación registrada"
 
-msgid ""
-"No records. Configure the service responsibilities and policies to begin."
+msgid "Configure the service responsibilities and policies to begin."
 msgstr ""
-"No hay registros. Configure las responsabilidades y políticas del servicio "
-"para comenzar."
+"Configure las responsabilidades y políticas del servicio para comenzar."
 
 msgid "Administration"
 msgstr "Administración"
@@ -32282,9 +32269,6 @@ msgstr ""
 "Seleccione los elementos desarrollados o evolucionados en este proyecto. Sus "
 "responsables se definen en el portafolio."
 
-msgid "Disabling preserves existing records for consultation."
-msgstr "Al deshabilitar, los registros existentes se conservan para consulta."
-
 msgid "Contributor"
 msgstr "Colaborador"
 
@@ -32632,9 +32616,6 @@ msgstr "Habilitar vista Gantt"
 msgid "Enable Kanban view"
 msgstr "Habilitar vista Kanban"
 
-msgid "Enable OKRs"
-msgstr "Habilitar OKR"
-
 msgid "Enable Scrum resources"
 msgstr "Habilitar los recursos de escrúpulos"
 
@@ -32649,12 +32630,6 @@ msgstr "Seleccione Scrum Master o Líder Técnico para Agile."
 
 msgid "Traditional approaches require a project manager."
 msgstr "Los enfoques tradicionales requieren un gestor de proyectos."
-
-msgid "Close the active OKR cycle before disabling OKRs."
-msgstr "Cierre el ciclo de OKR activo antes de deshabilitar el recurso."
-
-msgid "The period would leave OKR cycles out of the project."
-msgstr "El período dejaría los ciclos de OKR fuera del proyecto."
 
 msgid "The planned end cannot precede the beginning."
 msgstr "El fin previsto no puede preceder al principio."
@@ -33231,13 +33206,6 @@ msgstr ""
 "Un elemento restringido del portafolio necesita un responsable activo. "
 "Contacte con su administrador."
 
-msgid "Enable OKRs in project settings to edit these records."
-msgstr ""
-"Habilite OKR en la configuración del proyecto para editar estos registros."
-
-msgid "Justification for adjusting an active cycle"
-msgstr "Justificación del ajuste en un ciclo activo"
-
 msgid "Estimated value for this cost item."
 msgstr "Valor estimado para este elemento de costo."
 
@@ -33311,112 +33279,8 @@ msgstr "Cuadro de referencia"
 msgid "Baselines are immutable."
 msgstr "Las líneas base son inmutables."
 
-msgid "Okr cycle"
-msgstr "Ciclo de Okr"
-
-msgid "Okr cycles"
-msgstr "Ciclos de Okr"
-
-msgid "The cycle should be within the project period."
-msgstr "El ciclo debe estar dentro del período del proyecto."
-
-msgid "Original"
-msgstr "Original"
-
-msgid "Okr objective"
-msgstr "Objetivo de Okr"
-
-msgid "Okr objectives"
-msgstr "Objetivos de Okr"
-
 msgid "The person responsible shall be an active member of the project."
 msgstr "La persona responsable será miembro activo del proyecto."
-
-msgid "Increase"
-msgstr "Aumento"
-
-msgid "Decrease"
-msgstr "Disminuir"
-
-msgid "Initial value"
-msgstr "Valor inicial"
-
-msgid "Reference indicator"
-msgstr "Indicador de referencia"
-
-msgid "The target must differ from the initial value in the chosen direction."
-msgstr "El objetivo debe diferir del valor inicial en la dirección elegida."
-
-msgid "The deadline should be within the cycle."
-msgstr "El plazo debería estar dentro del ciclo."
-
-msgid "Use the unit of measurement and direction of the reference indicator."
-msgstr "Use la unidad de medida y la dirección del indicador de referencia."
-
-msgid "Key results"
-msgstr "Principales resultados"
-
-msgid "Observed value"
-msgstr "Valor observado"
-
-msgid "How likely the target is to be reached by its deadline."
-msgstr "Qué probabilidad hay de alcanzar la meta en el plazo."
-
-msgid "Evidence reference"
-msgstr "Referencia sobre pruebas"
-
-msgid "Attachment of the task"
-msgstr "Asignación de la tarea"
-
-msgid "Correct record"
-msgstr "Registro correcto"
-
-msgid "Okr check in"
-msgstr "Seguimiento de OKR"
-
-msgid "Okr check ins"
-msgstr "Seguimientos de OKR"
-
-msgid ""
-"This key result is measured by the approved measurements of its indicator."
-msgstr ""
-"Este resultado clave se mide con las mediciones aprobadas de su indicador."
-
-msgid "Check-ins require active cycle."
-msgstr "Los check-ins requieren ciclo activo."
-
-msgid "The date must belong to the cycle and cannot be future."
-msgstr "La fecha debe pertenecer al ciclo y no puede ser futuro."
-
-msgid "Report a reference or attachment as evidence."
-msgstr "Informar una referencia o apego como evidencia."
-
-msgid "The annex shall be available and be part of the project."
-msgstr "El anexo estará disponible y formará parte del proyecto."
-
-msgid ""
-"The correction must have the same key result and date as the original record."
-msgstr ""
-"La corrección debe tener el mismo resultado y fecha clave que el registro "
-"original."
-
-msgid "Register a fix; check-ins are immutable."
-msgstr "Registrar una solución; los check-ins son inmutables."
-
-msgid "Check-ins are immutable."
-msgstr "Los cheques son inmutables."
-
-msgid "Task or delivery"
-msgstr "Tareas o entrega"
-
-msgid "Kr contribution"
-msgstr "Contribución del Kr"
-
-msgid "Kr contributions"
-msgstr "Contribuciones del personal"
-
-msgid "The contribution must belong to the same project."
-msgstr "La contribución debe pertenecer al mismo proyecto."
 
 msgid "Sponsor"
 msgstr "Patrocinador"
@@ -33542,16 +33406,9 @@ msgstr "Un hito requiere comenzar y terminar en la misma fecha."
 msgid "Parent tasks can't own dependencies."
 msgstr "Las tareas agrupadoras no pueden tener dependencias."
 
-msgid "Remove contributions before moving the task."
-msgstr "Eliminar las contribuciones antes de mover la tarea."
-
 msgid "A cost delivery must remain as a package in the same project."
 msgstr ""
 "Una entrega de costos debe permanecer como un paquete en el mismo proyecto."
-
-msgid "A task with evidence of check-in must remain in the same project."
-msgstr ""
-"Una tarea con pruebas de check-in debe permanecer en el mismo proyecto."
 
 msgid "Remove dependencies before moving the task."
 msgstr "Eliminar las dependencias antes de mover la tarea."
@@ -33669,8 +33526,10 @@ msgstr "%(task)s: la fecha límite de la tarea ha vencido."
 msgid "%(task)s: forecast exceeds the task deadline."
 msgstr "%(task)s: la previsión supera la fecha límite de la tarea."
 
-msgid "The period would leave OKR cycles outside the approved project period."
-msgstr "El período dejaría ciclos OKR fuera del período aprobado del proyecto."
+#, python-brace-format
+msgid "{code} is active: request a change to move its planned dates."
+msgstr ""
+"{code} está activo: solicite un cambio para mover sus fechas planificadas."
 
 msgid ""
 "The schedule contains restricted tasks; look for a manager with access to "
@@ -33724,33 +33583,12 @@ msgstr "Solo los miembros del proyecto pueden solicitar cambios."
 msgid "This record belongs to a different project."
 msgstr "Registro de otro proyecto."
 
-msgid "Register a fix to preserve the history."
-msgstr "Registre una solución para preservar la historia."
-
 msgid "Requests are immutable; register another request."
 msgstr "Las solicitudes son inmutables; regístrese otra solicitud."
-
-msgid "Link to another project."
-msgstr "Enlace a otro proyecto."
 
 msgid "The project is active: request a change to alter its baseline."
 msgstr ""
 "El proyecto está activo: solicite un cambio para alterar su línea base."
-
-msgid "The cycle of a record is immutable; use objective transport."
-msgstr "El ciclo de un registro es inmutable; utilice el transporte objetivo."
-
-msgid "The cycle is closed."
-msgstr "El ciclo está cerrado."
-
-msgid "Adjustments in active cycle require justification."
-msgstr "Los ajustes en el ciclo activo requieren justificación."
-
-msgid "Only guardians and managers can register check-ins."
-msgstr "Sólo los tutores y gerentes pueden registrar los check-ins."
-
-msgid "Limited evidence."
-msgstr "Prueba limitada."
 
 msgid "Organizational reference outside your access."
 msgstr "Referencia organizacional fuera de su acceso."
@@ -33758,31 +33596,8 @@ msgstr "Referencia organizacional fuera de su acceso."
 msgid "Change request to decide"
 msgstr "Solicitud de cambio por decidir"
 
-msgid "The period would leave measurements out of the cycle."
-msgstr "El período dejaría las mediciones fuera del ciclo."
-
 msgid "Project log updated."
 msgstr "Registro del proyecto actualizado."
-
-msgid "Each cycle requires goals with key results."
-msgstr "Cada ciclo requiere metas con resultados clave."
-
-msgid "Record the final cycle evaluation."
-msgstr "Grabar la evaluación final del ciclo."
-
-msgid "Invalid cycle transition."
-msgstr "Transición del ciclo inválido."
-
-msgid "Altered OKR cycle situation."
-msgstr "Situación del ciclo de OKR alterada."
-
-msgid "Choose a later cycle in draft in the same project."
-msgstr "Elija un ciclo posterior en borrador en el mismo proyecto."
-
-msgid ""
-"Objective copied for the next cycle, without measurements or contributions."
-msgstr ""
-"Objetivo copiado para el próximo ciclo, sin mediciones o contribuciones."
 
 msgid ""
 "Another project manager or a portfolio approver must decide this request."
@@ -33799,13 +33614,6 @@ msgstr "Listar el plazo de apertura antes de cambiar su alcance."
 msgid "Request for a decided change."
 msgstr "Solicitud de cambio decidido."
 
-msgid "OKR weekly check-in"
-msgstr "Check-in semanal de OKR"
-
-#, python-brace-format
-msgid "Update measurement: {value0}"
-msgstr "Medición de actualización: {value0}"
-
 msgid "This record must be preserved in history."
 msgstr "Este registro debe conservarse en la historia."
 
@@ -33817,9 +33625,6 @@ msgstr "Log eliminado del proyecto."
 
 msgid "Project calendar"
 msgstr "Calendario del proyecto"
-
-msgid "OKR Cycles"
-msgstr "Ciclos OKR"
 
 msgid "Term of opening and closing"
 msgstr "Mandato de apertura y cierre"
@@ -33857,6 +33662,9 @@ msgstr "Calendario de referencia del registro"
 
 msgid "Invalid decision."
 msgstr "Decisión inválida."
+
+msgid "You're not allowed to take this action."
+msgstr "No se te permite tomar esta acción."
 
 #, python-format
 msgid "Failure to reconcile responsibility %s."
@@ -34307,9 +34115,6 @@ msgstr "Cierre primero estas tareas en su módulo de origen: {titles}."
 msgid "Register the accepted and lessons learned at the closing term."
 msgstr "Registrar las lecciones aceptadas y aprendidas en el plazo de cierre."
 
-msgid "Close the active OKR cycles before completing the project."
-msgstr "Cerrar los ciclos activos de OKR antes de completar el proyecto."
-
 msgid "Empty package closed with the project."
 msgstr "Paquete vacío cerrado con el proyecto."
 
@@ -34616,9 +34421,6 @@ msgstr "Usted no tiene permiso para eliminar los apegos de esta tarea."
 
 msgid "You can't remove this annex."
 msgstr "No puede eliminar este anexo."
-
-msgid "This annex is evidence of a check-in and should be preserved."
-msgstr "Este anexo es una prueba de un registro de entrada y debe conservarse."
 
 #, python-brace-format
 msgid "Annex withdrawn: {value0}"
@@ -35026,11 +34828,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to "
-"%(value5)s. Enter to edit."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completed, %(value4)s to %"
+"(value5)s. Enter to edit."
 msgstr ""
-"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completado, %(value4)s a "
-"%(value5)s. Entrar a editar."
+"%(value0)s, %(value1)s, %(value2)s, %(value3)s% completado, %(value4)s a %"
+"(value5)s. Entrar a editar."
 
 #, python-format
 msgid "%(point)s of %(task)s"
@@ -35357,10 +35159,6 @@ msgstr ""
 msgid "Dates filled in. Review and save to confirm the change."
 msgstr "Fechas llenas. Revisar y guardar para confirmar el cambio."
 
-#, python-format
-msgid "Set %(value1)s to %(value0)s?"
-msgstr "Confirme la situación %(value0)s a %(value1)s?"
-
 msgid "Discard unsaved changes from this form?"
 msgstr "¿Discutir cambios no salvos de esta forma?"
 
@@ -35379,9 +35177,6 @@ msgstr "Aplique o descarte el borrador de Gantt antes de editar los detalles."
 
 msgid "Loading…"
 msgstr "Cargando…"
-
-msgid "You're not allowed to take this action."
-msgstr "No se te permite tomar esta acción."
 
 msgid "Unable to load or save task. Try again."
 msgstr "Incapaz de cargar o guardar la tarea. Intente de nuevo."
@@ -35529,99 +35324,3 @@ msgstr "Movimiento no disponible para esta situación."
 
 msgid "Reopen the delivery before transferring it to another sprint."
 msgstr "Reabrir la entrega antes de transferirla a otra sprint."
-
-msgid "Remove a trailing .0 from codes"
-msgstr "Quitar el .0 final de los códigos"
-
-msgid "Release reassigned"
-msgstr "Lanzamiento reasignado"
-
-#, python-brace-format
-msgid "{count} digests could not be sent; the job will retry."
-msgstr "No se pudieron enviar {count} resúmenes; el trabajo se reintentará."
-
-#, python-brace-format
-msgid "{code} is active: request a change to move its planned dates."
-msgstr "{code} está activo: solicite un cambio para mover sus fechas planificadas."
-
-msgid "First page"
-msgstr "Primera página"
-
-msgid "Last page"
-msgstr "Última página"
-
-msgid "Process improvement started."
-msgstr "Mejora de proceso iniciada."
-
-msgid "Referral recorded."
-msgstr "Derivación registrada."
-
-msgid "Element link removed."
-msgstr "Vínculo del elemento eliminado."
-
-msgid "New model revision created."
-msgstr "Nueva revisión del modelo creada."
-
-msgid "Element linked."
-msgstr "Elemento vinculado."
-
-msgid "Baseline created. Select the controls to copy."
-msgstr "Línea base creada. Seleccione los controles a copiar."
-
-msgid "Urgent start requested."
-msgstr "Inicio urgente solicitado."
-
-msgid "Review saved."
-msgstr "Revisión guardada."
-
-msgid "Improvement created."
-msgstr "Mejora creada."
-
-msgid "Improvement verification recorded."
-msgstr "Verificación de la mejora registrada."
-
-msgid "Handover accepted."
-msgstr "Transferencia a operación aceptada."
-
-msgid "Handover saved."
-msgstr "Transferencia a operación guardada."
-
-msgid "Assessment saved."
-msgstr "Evaluación guardada."
-
-msgid "Assessment completed."
-msgstr "Evaluación completada."
-
-msgid "Allocation saved."
-msgstr "Asignación guardada."
-
-msgid "Approval authority saved."
-msgstr "Autoridad de aprobación guardada."
-
-msgid "Tactical plan created."
-msgstr "Plan táctico creado."
-
-msgid "Configure the service responsibilities and policies to begin."
-msgstr "Configure las responsabilidades y políticas del servicio para comenzar."
-
-msgid "No float: a delay here delays the project finish."
-msgstr "Sin holgura: un retraso aquí retrasa el fin del proyecto."
-
-msgid "Critical path"
-msgstr "Ruta crítica"
-
-#, python-format
-msgid ""
-"Logged on linked projects: %(logged)s of %(estimated)s estimated person-"
-"days (%(percent)s%%)"
-msgstr ""
-"Registrado en los proyectos vinculados: %(logged)s de %(estimated)s días-"
-"persona estimados (%(percent)s%%)"
-
-#, python-format
-msgid ""
-"Logged on linked projects: %(logged)s person-days (the action has no "
-"estimate)"
-msgstr ""
-"Registrado en los proyectos vinculados: %(logged)s días-persona (la "
-"acción no tiene estimación)"

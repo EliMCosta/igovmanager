@@ -1,12 +1,10 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.utils.translation import gettext, gettext_lazy
 
 from .models import (
-    KeyResult,
-    OKRObjective,
     Task,
     TaskDependency,
     TaskStatus,
@@ -14,30 +12,18 @@ from .models import (
     leaf_done_share,
     leaves_done_share,
 )
-from .permissions import can_manage_project, can_view_task, task_queryset_for_user
+from .permissions import can_view_task, task_queryset_for_user
 from .project_services import require_detail
-
-
-def checkin_results(project, actor):
-    results = KeyResult.objects.filter(
-        objective__cycle__project=project, objective__cycle__state="ACTIVE", indicator__isnull=True
-    )
-    if not can_manage_project(actor, project):
-        results = results.filter(Q(owner=actor) | Q(objective__owner=actor))
-    return results
 
 
 def outcomes(project, actor, rows=None):
     require_detail(actor, project)
     if rows is None:
         return project_outcomes([project], actor)[project.pk]
-    objectives = OKRObjective.objects.filter(cycle__project=project, cycle__state="ACTIVE").prefetch_related(
-        "key_results__checkins"
-    )
-    return _outcomes(project, rows, list(objectives), actor)
+    return _outcomes(project, rows)
 
 
-def _outcomes(project, rows, objectives, actor):
+def _outcomes(project, rows):
     leaves = [
         row
         for row in rows
@@ -45,23 +31,12 @@ def _outcomes(project, rows, objectives, actor):
         and not row["group"]
         and row["status"] != TaskStatus.CANCELLED
     ]
-    progress_by_objective = [
-        [result.progress_for(actor) for result in obj.key_results.all()] for obj in objectives
-    ]
-    values = [value for progress in progress_by_objective for value in progress]
-    measured = sum(value is not None for value in values)
-    objective_progress = [
-        round(sum(value or 0 for value in progress) / len(progress), 2) if progress else 0
-        for progress in progress_by_objective
-    ]
     return {
         "execution": round(
             leaves_done_share((row["status"], row["estimated_hours"]) for row in leaves) * 100 / len(leaves)
         )
         if leaves
         else (100 if project.status == "COMPLETED" else 0),
-        "okr_progress": float(sum(objective_progress) / len(objectives)) if objectives else None,
-        "measurement_coverage": round(measured * 100 / len(values)) if values else 0,
         "dependency_conflict": any(
             row["blocked_by_dependency"] for row in rows if row["status"] != TaskStatus.CANCELLED
         ),
@@ -139,16 +114,10 @@ def project_outcomes(projects, actor):
     if allowed != set(projects):
         raise PermissionDenied("Project detail access is required")
     rows = _summary_rows(projects, actor)
-    by_project, objectives = defaultdict(list), defaultdict(list)
+    by_project = defaultdict(list)
     for row in rows:
         by_project[row["project"]].append(row)
-    for objective in (
-        OKRObjective.objects.filter(cycle__project_id__in=projects, cycle__state="ACTIVE")
-        .select_related("cycle")
-        .prefetch_related("key_results__checkins")
-    ):
-        objectives[objective.cycle.project_id].append(objective)
-    return {pk: _outcomes(project, by_project[pk], objectives[pk], actor) for pk, project in projects.items()}
+    return {pk: _outcomes(project, by_project[pk]) for pk, project in projects.items()}
 
 
 def _summary_rows(projects, actor, *, unit_scope=None):

@@ -400,6 +400,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
     detailed = can_view_project_detail(request.user, project)
     from governance.services import bpm
 
+    from .planning import supported_key_results
     from .project_queries import project_scope_rows, workspace_data
 
     scope_rows = (
@@ -415,6 +416,7 @@ def project_detail(request: HttpRequest, pk) -> HttpResponse:
         "team_members": project_team(project, request.user) if detailed else [],
         "can_manage": can_manage_project(request.user, project),
         "scope_rows": scope_rows,
+        "plan_key_results": supported_key_results(project, request.user) if detailed else [],
     }
     return render(request, "management/project_detail.html", context)
 

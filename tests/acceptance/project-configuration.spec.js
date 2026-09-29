@@ -30,7 +30,7 @@ for (const width of [1440, 768, 390]) {
       await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
       const labels = await page.locator('[data-project-tabs] a').allTextContents();
       expect(labels.map(label => label.trim())).toEqual([
-        'Visão geral', 'Escopo e tarefas', 'Backlog de Produto', 'Sprints', 'OKRs',
+        'Visão geral', 'Escopo e tarefas', 'Backlog de Produto', 'Sprints',
         'Equipe', 'Gestão', 'Configurações', 'Histórico',
       ]);
       await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
@@ -53,10 +53,6 @@ for (const width of [1440, 768, 390]) {
       await item(fixture.service).evaluate(element => { element.open = true; });
       await link(fixture.service).check();
       await link(fixture.pending_service).uncheck();
-      await page.locator('input[name=okr_enabled]').uncheck();
-      await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
-      await expect(page.getByText('Encerre o ciclo de OKRs ativo antes de desabilitar o recurso.', { exact: true })).toBeVisible();
-      await page.locator('input[name=okr_enabled]').check();
       await page.getByRole('button', { name: 'Salvar configurações', exact: true }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'Projeto atualizado.' })).toBeVisible();
       await page.goto(`${base}/views/team/`);

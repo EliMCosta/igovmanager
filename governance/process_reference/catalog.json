@@ -4146,7 +4146,7 @@
           "name": "Coordinate delivery tasks",
           "actor": "Project manager",
           "tasks": [
-            "Resolve open tasks and active OKR cycles; when a charter exists, record acceptance and lessons learned before completion."
+            "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion."
           ]
         },
         {
@@ -4223,7 +4223,7 @@
       "rules": [
         "Projects cannot close with open tasks. New execution requires current planning coverage or a valid explicit urgent authorization.",
         "The historical legacy-unplanned flag is an explicit exception. Source-domain decisions remain in their owning modules.",
-        "Completion requires closed OKR cycles and, when a charter exists, acceptance and lessons learned. Pause, cancellation and reopening require justification; terminal transitions require tasks to be resolved."
+        "Completion requires, when a charter exists, acceptance and lessons learned. Pause, cancellation and reopening require justification; terminal transitions require tasks to be resolved."
       ],
       "measures": [
         {
@@ -4250,10 +4250,6 @@
         {
           "key": "scrum-delivery",
           "name": "Plan and review Scrum delivery"
-        },
-        {
-          "key": "project-objectives",
-          "name": "Review project objectives and key results"
         },
         {
           "key": "project-changes",
@@ -4369,7 +4365,7 @@
       "level_label": "Activity",
       "parent": "project-delivery",
       "operational_category": "OPERATION",
-      "description": "Resolve open tasks and active OKR cycles; when a charter exists, record acceptance and lessons learned before completion.",
+      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
       "purpose": "Coordinate delivery tasks",
       "inputs": "Project scope, manager, members, dates and planning coverage.",
       "outputs": "Project delivery closed",
@@ -4384,12 +4380,12 @@
     {
       "key": "project-delivery-execute-1",
       "code": "GOVTIC-3.1.1.3.1",
-      "name": "Resolve open tasks and active OKR cycles; when a charter exists, record acceptance and lessons learned before completion.",
+      "name": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
       "level": "TASK",
       "level_label": "Task",
       "parent": "project-delivery-execute",
       "operational_category": "OPERATION",
-      "description": "Resolve open tasks and active OKR cycles; when a charter exists, record acceptance and lessons learned before completion.",
+      "description": "Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.",
       "purpose": "Coordinate delivery tasks",
       "inputs": "Project scope, manager, members, dates and planning coverage.",
       "outputs": "Project delivery closed",
@@ -4607,10 +4603,6 @@
         {
           "key": "project-scheduling",
           "name": "Simulate and baseline project schedules"
-        },
-        {
-          "key": "project-objectives",
-          "name": "Review project objectives and key results"
         },
         {
           "key": "project-changes",
@@ -4959,10 +4951,6 @@
           "name": "Simulate and baseline project schedules"
         },
         {
-          "key": "project-objectives",
-          "name": "Review project objectives and key results"
-        },
-        {
           "key": "project-changes",
           "name": "Decide project change requests"
         }
@@ -5293,10 +5281,6 @@
         {
           "key": "scrum-delivery",
           "name": "Plan and review Scrum delivery"
-        },
-        {
-          "key": "project-objectives",
-          "name": "Review project objectives and key results"
         },
         {
           "key": "project-changes",
@@ -17713,379 +17697,6 @@
       ]
     },
     {
-      "key": "project-objectives",
-      "code": "GOVTIC-3.1.5",
-      "name": "Review project objectives and key results",
-      "level": "PROCESS",
-      "level_label": "Process",
-      "parent": "project-work",
-      "operational_category": "OPERATION",
-      "description": "Activate project OKR cycles, record evidence and retain final assessment and carry-forward lineage.",
-      "purpose": "Activate project OKR cycles, record evidence and retain final assessment and carry-forward lineage.",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "trigger": "Project OKR cycle proposed",
-      "nodes": [
-        {
-          "id": "start",
-          "type": "startEvent",
-          "name": "Project OKR cycle proposed",
-          "actor": "Project manager"
-        },
-        {
-          "id": "define",
-          "type": "userTask",
-          "name": "Define objectives and key results",
-          "actor": "Project manager",
-          "tasks": [
-            "Create a draft cycle and objectives with key results, accountable owners and targets."
-          ]
-        },
-        {
-          "id": "activate",
-          "type": "userTask",
-          "name": "Activate valid cycle",
-          "actor": "Project manager",
-          "tasks": [
-            "Validate that each objective has key results and activate the draft cycle."
-          ]
-        },
-        {
-          "id": "measure",
-          "type": "userTask",
-          "name": "Record check-ins and contributions",
-          "actor": "Project team",
-          "tasks": [
-            "Record key-result observations and task contributions through the project workspace."
-          ]
-        },
-        {
-          "id": "close",
-          "type": "userTask",
-          "name": "Record final cycle evaluation",
-          "actor": "Project manager",
-          "tasks": [
-            "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage."
-          ]
-        },
-        {
-          "id": "carry_needed",
-          "type": "exclusiveGateway",
-          "name": "Carry an objective forward?",
-          "actor": "Project manager"
-        },
-        {
-          "id": "carry",
-          "type": "userTask",
-          "name": "Carry objectives to a later cycle",
-          "actor": "Project manager",
-          "tasks": [
-            "Optionally copy an objective into a later draft cycle in the same project, without copying measurements or contributions."
-          ]
-        },
-        {
-          "id": "end",
-          "type": "endEvent",
-          "name": "Closed cycle assessment or linked future objective",
-          "actor": "Project manager"
-        }
-      ],
-      "flows": [
-        {
-          "source": "start",
-          "target": "define",
-          "label": ""
-        },
-        {
-          "source": "define",
-          "target": "activate",
-          "label": ""
-        },
-        {
-          "source": "activate",
-          "target": "measure",
-          "label": ""
-        },
-        {
-          "source": "measure",
-          "target": "close",
-          "label": ""
-        },
-        {
-          "source": "close",
-          "target": "carry_needed",
-          "label": ""
-        },
-        {
-          "source": "carry",
-          "target": "end",
-          "label": ""
-        },
-        {
-          "source": "carry_needed",
-          "target": "carry",
-          "label": "Yes"
-        },
-        {
-          "source": "carry_needed",
-          "target": "end",
-          "label": "No"
-        }
-      ],
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ],
-      "destinations": [
-        {
-          "route": "management:project-list",
-          "label": "Project objectives and key results",
-          "args": []
-        }
-      ],
-      "rules": [
-        "Project OKRs must be enabled. Activation requires objectives with key results; closure requires a final evaluation.",
-        "Carry-forward preserves original-objective lineage and targets but starts with no measurements or task contributions.",
-        "Carry-forward is optional and also available before closing the source cycle; the destination must be a later draft cycle in the same project."
-      ],
-      "measures": [
-        {
-          "name": "Key-result measurement coverage",
-          "calculation": "Key results with eligible observations divided by key results in the selected cycle × 100.",
-          "source": "Project OKR check-ins and final cycle assessment.",
-          "owner": "Project manager",
-          "frequency": "At cycle review",
-          "limits": "Use the selected cycle and record missing evidence separately from zero progress."
-        }
-      ],
-      "decisions": [
-        "Carry an objective forward?: Yes → Carry objectives to a later cycle; No → Closed cycle assessment or linked future objective."
-      ],
-      "related": [
-        {
-          "key": "task-execution",
-          "name": "Assign and execute tasks"
-        },
-        {
-          "key": "project-delivery",
-          "name": "Authorize and manage project delivery"
-        },
-        {
-          "key": "scrum-delivery",
-          "name": "Plan and review Scrum delivery"
-        },
-        {
-          "key": "project-scheduling",
-          "name": "Simulate and baseline project schedules"
-        },
-        {
-          "key": "project-changes",
-          "name": "Decide project change requests"
-        }
-      ]
-    },
-    {
-      "key": "project-objectives-define",
-      "code": "GOVTIC-3.1.5.1",
-      "name": "Define objectives and key results",
-      "level": "ACTIVITY",
-      "level_label": "Activity",
-      "parent": "project-objectives",
-      "operational_category": "OPERATION",
-      "description": "Create a draft cycle and objectives with key results, accountable owners and targets.",
-      "purpose": "Define objectives and key results",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_define",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-define-1",
-      "code": "GOVTIC-3.1.5.1.1",
-      "name": "Create a draft cycle and objectives with key results, accountable owners and targets.",
-      "level": "TASK",
-      "level_label": "Task",
-      "parent": "project-objectives-define",
-      "operational_category": "OPERATION",
-      "description": "Create a draft cycle and objectives with key results, accountable owners and targets.",
-      "purpose": "Define objectives and key results",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_define",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-activate",
-      "code": "GOVTIC-3.1.5.2",
-      "name": "Activate valid cycle",
-      "level": "ACTIVITY",
-      "level_label": "Activity",
-      "parent": "project-objectives",
-      "operational_category": "OPERATION",
-      "description": "Validate that each objective has key results and activate the draft cycle.",
-      "purpose": "Activate valid cycle",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_activate",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-activate-1",
-      "code": "GOVTIC-3.1.5.2.1",
-      "name": "Validate that each objective has key results and activate the draft cycle.",
-      "level": "TASK",
-      "level_label": "Task",
-      "parent": "project-objectives-activate",
-      "operational_category": "OPERATION",
-      "description": "Validate that each objective has key results and activate the draft cycle.",
-      "purpose": "Activate valid cycle",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_activate",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-measure",
-      "code": "GOVTIC-3.1.5.3",
-      "name": "Record check-ins and contributions",
-      "level": "ACTIVITY",
-      "level_label": "Activity",
-      "parent": "project-objectives",
-      "operational_category": "OPERATION",
-      "description": "Record key-result observations and task contributions through the project workspace.",
-      "purpose": "Record check-ins and contributions",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project team",
-      "element_id": "Activity_measure",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-measure-1",
-      "code": "GOVTIC-3.1.5.3.1",
-      "name": "Record key-result observations and task contributions through the project workspace.",
-      "level": "TASK",
-      "level_label": "Task",
-      "parent": "project-objectives-measure",
-      "operational_category": "OPERATION",
-      "description": "Record key-result observations and task contributions through the project workspace.",
-      "purpose": "Record check-ins and contributions",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project team",
-      "element_id": "Activity_measure",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-close",
-      "code": "GOVTIC-3.1.5.4",
-      "name": "Record final cycle evaluation",
-      "level": "ACTIVITY",
-      "level_label": "Activity",
-      "parent": "project-objectives",
-      "operational_category": "OPERATION",
-      "description": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
-      "purpose": "Record final cycle evaluation",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_close",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-close-1",
-      "code": "GOVTIC-3.1.5.4.1",
-      "name": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
-      "level": "TASK",
-      "level_label": "Task",
-      "parent": "project-objectives-close",
-      "operational_category": "OPERATION",
-      "description": "Close the active cycle with a justified final assessment, preserving key-result progress, score, ambition and achievement, and objective measurement coverage.",
-      "purpose": "Record final cycle evaluation",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_close",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-carry",
-      "code": "GOVTIC-3.1.5.5",
-      "name": "Carry objectives to a later cycle",
-      "level": "ACTIVITY",
-      "level_label": "Activity",
-      "parent": "project-objectives",
-      "operational_category": "OPERATION",
-      "description": "Optionally copy an objective into a later draft cycle in the same project, without copying measurements or contributions.",
-      "purpose": "Carry objectives to a later cycle",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_carry",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
-      "key": "project-objectives-carry-1",
-      "code": "GOVTIC-3.1.5.5.1",
-      "name": "Optionally copy an objective into a later draft cycle in the same project, without copying measurements or contributions.",
-      "level": "TASK",
-      "level_label": "Task",
-      "parent": "project-objectives-carry",
-      "operational_category": "OPERATION",
-      "description": "Optionally copy an objective into a later draft cycle in the same project, without copying measurements or contributions.",
-      "purpose": "Carry objectives to a later cycle",
-      "inputs": "Project with OKRs enabled, objectives, key results and measurement sources.",
-      "outputs": "Closed cycle assessment or linked future objective",
-      "actor": "Project manager",
-      "element_id": "Activity_carry",
-      "sources": [
-        "work/project_services.py#transition_cycle",
-        "work/project_services.py#carry_objective",
-        "work/project_services.py#save_resource"
-      ]
-    },
-    {
       "key": "project-changes",
       "code": "GOVTIC-3.1.6",
       "name": "Decide project change requests",
@@ -18239,10 +17850,6 @@
         {
           "key": "scrum-delivery",
           "name": "Plan and review Scrum delivery"
-        },
-        {
-          "key": "project-objectives",
-          "name": "Review project objectives and key results"
         }
       ]
     },

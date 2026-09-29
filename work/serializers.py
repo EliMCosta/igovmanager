@@ -259,7 +259,6 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "forecast_finish",
             "forecast_variance",
             "services",
-            "okr_enabled",
             "products",
             "priority",
             "priority_label",
@@ -336,9 +335,7 @@ class TaskBatch:
     """What TaskSerializer would query for each row, loaded once for a list page."""
 
     def __init__(self, user, tasks):
-        from collections import defaultdict
 
-        from .models import KRContribution
         from .permissions import task_queryset_for_user
         from .workspace_facts import WorkspaceFacts
 
@@ -348,11 +345,6 @@ class TaskBatch:
         self.grouped = set(
             Task.objects.filter(parent_id__in=ids).order_by().values_list("parent_id", flat=True)
         )
-        self.contributions = defaultdict(list)
-        for task_id, key_result_id in KRContribution.objects.filter(
-            task_id__in=[task.pk for task in tasks if self.detail.get(task.project_id)]
-        ).values_list("task_id", "key_result_id"):
-            self.contributions[task_id].append(str(key_result_id))
         parents = Task.objects.filter(pk__in={task.parent_id for task in tasks if task.parent_id})
         self.visible_parents = set(task_queryset_for_user(user, parents).values_list("pk", flat=True))
         self.facts = WorkspaceFacts(projects.values(), task_ids=ids) if projects else None
@@ -385,16 +377,6 @@ class TaskSerializer(serializers.ModelSerializer):
         return getattr(obj, "transition_warnings", [])
 
     version = serializers.DateTimeField(source="updated_at", read_only=True)
-    contributions = serializers.SerializerMethodField()
-
-    def get_contributions(self, obj) -> list[str]:
-        batch = self.context.get("task_batch")
-        if batch is not None:
-            return batch.contributions.get(obj.pk, []) if batch.detail.get(obj.project_id) else []
-        request = self.context.get("request")
-        if not request or not obj.project_id or not can_view_project_detail(request.user, obj.project):
-            return []
-        return [str(pk) for pk in obj.okr_contributions.values_list("key_result_id", flat=True)]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -462,7 +444,6 @@ class TaskSerializer(serializers.ModelSerializer):
             "status_label",
             "kind",
             "version",
-            "contributions",
             "structure_type",
             "parent",
             "position",

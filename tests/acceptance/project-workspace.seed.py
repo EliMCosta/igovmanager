@@ -11,7 +11,6 @@ def main():
         raise RuntimeError("Use an isolated project acceptance database")
     import json
     from datetime import timedelta
-    from decimal import Decimal
     from pathlib import Path
     from uuid import uuid4
 
@@ -21,9 +20,9 @@ def main():
 
     from core.access_control import granular_codes_for_capability
     from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
-    from governance.models import ReferenceValue, ReferenceValueKind, Service
+    from governance.models import Service
     from tests.support.planning_helpers import plan_execution
-    from work.project_services import save_dependency, save_resource, transition_cycle
+    from work.project_services import save_dependency
     from work.services import create_project, create_task, transition_project, transition_task
 
     suffix = uuid4().hex[:8]
@@ -53,7 +52,6 @@ def main():
         planned_end=today + timedelta(days=180),
         approach="TRADITIONAL",
         kanban_enabled=True,
-        okr_enabled=True,
     )
     from tests.support import planning_helpers
 
@@ -141,40 +139,6 @@ def main():
             transition_task(
                 actor=actor, task=task, action=action, justification="Acceptance scenario preparation"
             )
-    cycle = save_resource(
-        actor=actor,
-        project=project,
-        kind="cycles",
-        values={
-            "title": "Improvement cycle",
-            "start_date": today - timedelta(days=7),
-            "end_date": today + timedelta(days=30),
-        },
-    )
-    objective = save_resource(
-        actor=actor,
-        project=project,
-        kind="objectives",
-        values={"cycle": cycle, "title": "Improve citizen experience", "owner": actor},
-    )
-    kr = save_resource(
-        actor=actor,
-        project=project,
-        kind="key-results",
-        values={
-            "objective": objective,
-            "title": "Increase satisfaction",
-            "owner": actor,
-            "unit_of_measure": ReferenceValue.objects.get(
-                kind=ReferenceValueKind.INDICATOR_UNIT, code="PERCENT"
-            ),
-            "initial_value": Decimal(0),
-            "target_value": Decimal(100),
-            "direction": "INCREASE",
-            "due_date": cycle.end_date,
-        },
-    )
-    transition_cycle(actor=actor, cycle=cycle, action="activate")
     owner = get_user_model().objects.create_user(
         username=f"portfolio.browser.{suffix}",
         first_name="Marina",
@@ -229,7 +193,6 @@ def main():
                 "c": str(c.pk),
                 "milestone": str(milestone.pk),
                 "unscheduled": str(unscheduled.pk),
-                "kr": str(kr.pk),
                 "start": start.isoformat(),
                 "session": client.cookies["sessionid"].value,
             }

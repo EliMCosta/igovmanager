@@ -62,7 +62,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         let baseline;
-        for (const tab of ['overview', 'work', 'kanban', 'gantt', 'okrs', 'team', 'history', 'management', 'records']) {
+        for (const tab of ['overview', 'work', 'kanban', 'gantt', 'team', 'history', 'management', 'records']) {
           await page.goto(`http://frontend.test/project-${tab}.html`);
           await page.evaluate(() => document.fonts.ready);
           const tabs = page.getByRole('navigation', { name: 'Seções do projeto' });

@@ -32,7 +32,7 @@ Link planning actions while retaining their approved snapshots.</bpmn:documentat
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:userTask>
     <bpmn:userTask id="Activity_execute" name="Coordinate delivery tasks">
-      <bpmn:documentation>Resolve open tasks and active OKR cycles; when a charter exists, record acceptance and lessons learned before completion.</bpmn:documentation>
+      <bpmn:documentation>Resolve open tasks; when a charter exists, record acceptance and lessons learned before completion.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>

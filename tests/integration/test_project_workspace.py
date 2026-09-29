@@ -17,31 +17,25 @@ from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.planning_helpers import save_reviewed_dependency as save_dependency
 from tests.support.project_workspace import offered_transition as offered_transition
-from tests.support.project_workspace import okr_for as okr_for
 from tests.support.project_workspace import project_setup as _fixture_project_setup
 from tests.support.project_workspace import task_for as task_for
 from work.models import (
     CalendarException,
-    KRContribution,
-    OKRCheckIn,
     ProjectMember,
     Task,
     TaskDependency,
 )
-from work.project_queries import outcomes, workspace_data
+from work.project_queries import workspace_data
 from work.project_services import (
     ProjectConflict,
     WorkCalendar,
     apply_schedule,
-    carry_objective,
     create_baseline,
     decide_change,
     dependency_conflicts,
-    emit_okr_reminders,
     move_card,
     save_resource,
     simulate_schedule,
-    transition_cycle,
 )
 from work.services import create_project, create_task, transition_project, transition_task, update_task
 
@@ -172,29 +166,6 @@ def test_closed_project_hides_task_creation(project_setup, client, tab):
     assert reverse("management:project-task-create", args=[project.pk]) not in without_analysis_html(
         response.content.decode()
     )
-
-
-@pytest.mark.parametrize("viewer", ["manager", "owner", "member"])
-def test_checkin_form_only_offers_authorized_active_results(project_setup, client, user_factory, viewer):
-    from work.project_forms import record_form
-
-    actor, project = project_setup
-    cycle, objective, result = okr_for(actor, project)
-    member = user_factory(role=Role.VIEWER)
-    ProjectMember.objects.create(project=project, user=member, added_by=actor)
-    if viewer == "owner":
-        result.owner = member
-        result.save()
-    user = actor if viewer == "manager" else member
-    client.force_login(user)
-    response = client.get(reverse("management:project-records", args=[project.pk, "check-ins"]))
-    assert response.status_code == 200
-    assert response.context["can_add"] == (viewer != "member")
-    form = record_form("check-ins", actor=user, project=project)
-    assert list(form.fields["key_result"].queryset) == ([result] if viewer != "member" else [])
-    transition_cycle(actor=actor, cycle=cycle, action="close", justification="Avaliação final")
-    form = record_form("check-ins", actor=user, project=project)
-    assert not form.fields["key_result"].queryset.exists()
 
 
 def test_hierarchy_rollup_and_execution_exclude_groups_and_milestones(project_setup):
@@ -438,135 +409,6 @@ def test_fixed_successor_warns_without_moving_executed_dates(project_setup):
     assert b.start_date == start + timedelta(days=1)
 
 
-@pytest.mark.parametrize("decreasing,value", [(False, Decimal(25)), (True, Decimal(75))])
-def test_okr_independent_measurements_freeze_and_corrections(project_setup, decreasing, value):
-    actor, project = project_setup
-    cycle, objective, result = okr_for(actor, project, decreasing)
-    task = task_for(actor, project, "Tarefa concluída")
-    save_resource(
-        actor=actor,
-        project=project,
-        kind="contributions",
-        values={"key_result": result, "task": task},
-        justification="Tarefa de contribuição",
-    )
-    transition_task(actor=actor, task=task, action="done")
-    assert result.progress is None
-    checkin = save_resource(
-        actor=actor,
-        project=project,
-        kind="check-ins",
-        values={
-            "key_result": result,
-            "date": timezone.localdate(),
-            "value": value,
-            "comment": "Medição",
-            "evidence_reference": "Relatório de atendimento",
-        },
-    )
-    assert result.progress == 25
-    assert outcomes(project, actor)["execution"] == 100
-    assert outcomes(project, actor)["okr_progress"] == 25
-    with pytest.raises(ValidationError, match="justificativa"):
-        save_resource(
-            actor=actor,
-            project=project,
-            kind="key-results",
-            values={"title": "Alterado"},
-            instance=result,
-        )
-    with pytest.raises(ValidationError, match="imutáveis"):
-        checkin.save()
-    save_resource(
-        actor=actor,
-        project=project,
-        kind="check-ins",
-        values={
-            "key_result": result,
-            "date": checkin.date,
-            "value": Decimal(50),
-            "comment": "Corrigido",
-            "evidence_reference": "Relatório corrigido",
-            "corrects": checkin,
-        },
-    )
-    assert result.progress == 50
-    transition_cycle(actor=actor, cycle=cycle, action="close", justification="Meta parcialmente atingida")
-    cycle.refresh_from_db()
-    assert cycle.final_assessment["objectives"][0]["progress"] == 50
-    with pytest.raises(ValidationError, match="ativo"):
-        save_resource(
-            actor=actor,
-            project=project,
-            kind="check-ins",
-            values={
-                "key_result": result,
-                "date": checkin.date,
-                "value": Decimal(60),
-                "comment": "Após encerramento",
-                "evidence_reference": "Relatório",
-            },
-        )
-
-
-def test_okr_coverage_clamping_and_carry(project_setup):
-    actor, project = project_setup
-    cycle, objective, result = okr_for(actor, project)
-    save_resource(
-        actor=actor,
-        project=project,
-        kind="check-ins",
-        values={
-            "key_result": result,
-            "date": timezone.localdate(),
-            "value": Decimal(150),
-            "comment": "Meta superada",
-            "evidence_reference": "Relatório",
-        },
-    )
-    assert result.progress == 100
-    second = save_resource(
-        actor=actor,
-        project=project,
-        kind="key-results",
-        values={
-            "objective": objective,
-            "title": "Outro KR",
-            "owner": actor,
-            "unit_of_measure": result.unit_of_measure,
-            "initial_value": Decimal(0),
-            "target_value": Decimal(100),
-            "direction": "INCREASE",
-            "due_date": cycle.end_date,
-        },
-        justification="Ampliação aprovada",
-    )
-    assert second.progress is None
-    assert objective.progress == 50
-    assert objective.measurement_coverage == 50
-    target = save_resource(
-        actor=actor,
-        project=project,
-        kind="cycles",
-        values={
-            "title": "Próximo ciclo",
-            "start_date": cycle.end_date + timedelta(days=1),
-            "end_date": cycle.end_date + timedelta(days=30),
-        },
-    )
-    copied = carry_objective(actor=actor, objective=objective, target_cycle=target)
-    assert copied.original == objective
-    assert copied.key_results.count() == 2
-    assert not OKRCheckIn.objects.filter(key_result__objective=copied).exists()
-    assert not KRContribution.objects.filter(key_result__objective=copied).exists()
-    emit_okr_reminders()
-    from core.models import Notification
-
-    before = Notification.objects.count()
-    emit_okr_reminders()
-    assert Notification.objects.count() == before
-
-
 def test_pending_dependencies_include_only_unmet_requirements(project_setup, client):
     actor, project = project_setup
     successor = task_for(actor, project, "Sucessora")
@@ -774,7 +616,7 @@ def test_project_change_rejects_effective_end_before_start(project_setup):
         )
 
 
-@pytest.mark.parametrize("tab", ["work", "kanban", "gantt", "okrs", "team", "history", "management"])
+@pytest.mark.parametrize("tab", ["work", "kanban", "gantt", "team", "history", "management"])
 def test_workspace_pages_and_api(project_setup, client, tab):
     actor, project = project_setup
     task_for(actor, project, "Preparar entrega")
@@ -1011,11 +853,6 @@ def test_resource_forms_and_api_create(project_setup, client):
     client.force_login(actor)
     for kind in (
         "calendar",
-        "cycles",
-        "objectives",
-        "key-results",
-        "check-ins",
-        "contributions",
         "charter",
         "stakeholders",
         "costs",
@@ -1028,23 +865,15 @@ def test_resource_forms_and_api_create(project_setup, client):
         )
         assert client.get(reverse("management:project-records", args=[project.pk, kind])).status_code == 200
     response = client.post(
-        f"/api/v1/portfolio/projects/{project.pk}/cycles/",
-        {
-            "title": "API",
-            "start_date": timezone.localdate().isoformat(),
-            "end_date": (timezone.localdate() + timedelta(days=20)).isoformat(),
-        },
+        f"/api/v1/portfolio/projects/{project.pk}/stakeholders/",
+        {"name": "API", "role": "Usuário", "expectations": "Entrega"},
         content_type="application/json",
     )
     assert response.status_code == 201, response.content
-    assert response.json()["state"] == "DRAFT"
+    assert response.json()["name"] == "API"
     response = client.post(
-        reverse("management:project-resource-create", args=[project.pk, "cycles"]),
-        {
-            "title": "Formulário",
-            "start_date": timezone.localdate().isoformat(),
-            "end_date": (timezone.localdate() + timedelta(days=20)).isoformat(),
-        },
+        reverse("management:project-resource-create", args=[project.pk, "stakeholders"]),
+        {"name": "Formulário", "role": "Usuário", "expectations": "Entrega"},
     )
     assert response.status_code == 302, response.content
 
@@ -1135,7 +964,7 @@ def test_concurrent_card_moves_and_database_evidence_protection(project_setup):
 def test_invalid_resource_forms_return_errors_and_scope_is_enforced(project_setup, client, user_factory):
     actor, project = project_setup
     client.force_login(actor)
-    for kind in ("cycles", "objectives", "key-results", "check-ins", "contributions", "costs", "risks"):
+    for kind in ("stakeholders", "costs", "risks"):
         response = client.post(
             reverse("management:project-resource-create", args=[project.pk, kind]), {"title": "Incompleto"}
         )
@@ -1178,53 +1007,6 @@ def test_rollup_reopen_and_unrelated_updates_do_not_change_groups(project_setup)
         update_task(actor=actor, task=package, due_date=package.due_date + timedelta(days=1))
 
 
-def test_checkin_preserves_attachment_and_rejects_stale_removed_evidence(project_setup, settings, tmp_path):
-    from django.core.files.uploadedfile import SimpleUploadedFile
-
-    from work.services import add_attachment, remove_attachment
-
-    settings.MEDIA_ROOT = tmp_path
-    actor, project = project_setup
-    _, _, result = okr_for(actor, project)
-    task = task_for(actor, project, "Evidências")
-    attachment = add_attachment(
-        actor=actor, task=task, upload=SimpleUploadedFile("pesquisa.txt", b"Pesquisa consolidada")
-    )
-    save_resource(
-        actor=actor,
-        project=project,
-        kind="check-ins",
-        values={"key_result": result, "value": 25, "comment": "Medição", "attachment": attachment},
-    )
-    with pytest.raises(ValidationError, match="preservado"):
-        remove_attachment(actor=actor, attachment=attachment)
-    attachment.refresh_from_db()
-    assert attachment.available and attachment.file.storage.exists(attachment.file.name)
-    other = create_project(
-        actor=actor,
-        code="EVIDENCE",
-        title="Destino",
-        description="Destino",
-        manager=actor,
-        planned_start=project.planned_start,
-        planned_end=project.planned_end,
-    )
-    with pytest.raises(ValidationError, match="evidência"):
-        update_task(actor=actor, task=task, project=other, parent=other.tasks.get(title="Entrega principal"))
-    removed = add_attachment(
-        actor=actor, task=task, upload=SimpleUploadedFile("rascunho.txt", b"Rascunho descartado")
-    )
-    remove_attachment(actor=actor, attachment=removed)
-    # The caller may have resolved a serializer relation before another request removed it.
-    with pytest.raises(ValidationError, match="disponível"):
-        save_resource(
-            actor=actor,
-            project=project,
-            kind="check-ins",
-            values={"key_result": result, "value": 50, "comment": "Medição", "attachment": removed},
-        )
-
-
 def test_invalid_schedule_token_renders_conflict(project_setup, client):
     actor, project = project_setup
     client.force_login(actor)
@@ -1265,31 +1047,6 @@ def test_moving_task_refreshes_former_project_rollup(project_setup):
     assert package.start_date is None and package.due_date is None
 
 
-def test_stale_objective_cannot_add_result_to_closed_cycle(project_setup):
-    actor, project = project_setup
-    cycle, objective, result = okr_for(actor, project)
-    objective.refresh_from_db()
-    assert objective.cycle.state == "ACTIVE"
-    transition_cycle(actor=actor, cycle=cycle, action="close", justification="Concluído")
-    with pytest.raises(ValidationError, match="encerrado"):
-        save_resource(
-            actor=actor,
-            project=project,
-            kind="key-results",
-            justification="Ajuste",
-            values={
-                "objective": objective,
-                "title": "Resultado indevido",
-                "owner": actor,
-                "unit_of_measure": result.unit_of_measure,
-                "initial_value": Decimal(0),
-                "target_value": Decimal(100),
-                "direction": "INCREASE",
-                "due_date": cycle.end_date,
-            },
-        )
-
-
 def test_task_changes_preserve_delivery_cost_links(project_setup):
     actor, project = project_setup
     package = task_for(actor, project, "Entrega com custo", structure_type="PACKAGE")
@@ -1306,22 +1063,6 @@ def test_task_changes_preserve_delivery_cost_links(project_setup):
             structure_type="ACTIVITY",
             parent=project.tasks.get(title="Entrega principal"),
         )
-
-
-def test_checkin_has_no_html_edit_endpoint(project_setup, client):
-    actor, project = project_setup
-    _, _, result = okr_for(actor, project)
-    checkin = save_resource(
-        actor=actor,
-        project=project,
-        kind="check-ins",
-        values={"key_result": result, "value": 25, "comment": "Medição", "evidence_reference": "Relatório"},
-    )
-    client.force_login(actor)
-    response = client.get(
-        reverse("management:project-resource-edit", args=[project.pk, "check-ins", checkin.pk])
-    )
-    assert response.status_code == 404
 
 
 def test_task_edit_form_uses_destination_project_parents(project_setup):
@@ -1345,25 +1086,6 @@ def test_task_edit_form_uses_destination_project_parents(project_setup):
         data={"project": str(other.pk), "parent": str(parent.pk)},
     )
     assert form.fields["parent"].queryset.filter(pk=parent.pk).exists()
-
-
-def test_carry_rechecks_target_cycle_state(project_setup):
-    actor, project = project_setup
-    cycle, objective, _ = okr_for(actor, project)
-    target = save_resource(
-        actor=actor,
-        project=project,
-        kind="cycles",
-        values={
-            "title": "Próximo",
-            "start_date": cycle.end_date + timedelta(days=1),
-            "end_date": cycle.end_date + timedelta(days=30),
-        },
-    )
-    carry_objective(actor=actor, objective=objective, target_cycle=target)
-    transition_cycle(actor=actor, cycle=target, action="activate")
-    with pytest.raises(ValidationError, match="rascunho"):
-        carry_objective(actor=actor, objective=objective, target_cycle=target)
 
 
 @pytest.mark.parametrize("transport", ["form", "api"])

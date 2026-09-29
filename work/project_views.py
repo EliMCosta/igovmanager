@@ -22,9 +22,6 @@ from core.unit_scope import active_unit_scope
 
 from .gantt_services import editor_data
 from .models import (
-    KeyResult,
-    OKRCycle,
-    OKRObjective,
     ProjectChange,
     Task,
     TaskDependency,
@@ -32,11 +29,9 @@ from .models import (
     WorkPriority,
 )
 from .permissions import can_manage_project, can_view_task, project_queryset_for_user, task_queryset_for_user
-from .planning import supported_key_results
-from .project_configuration import OKR_RESOURCES, portfolio_rows, project_product_managers, project_team
+from .project_configuration import portfolio_rows, project_product_managers, project_team
 from .project_forms import BaselineForm, DependencyForm, ScheduleForm, record_form
 from .project_queries import (
-    checkin_results,
     cost_totals,
     hydrate_workspace_rows,
     project_scope_rows,
@@ -50,7 +45,6 @@ from .project_services import (
     baseline_visible,
     can_decide_change,
     can_request_change,
-    carry_objective,
     create_baseline,
     decide_change,
     move_card,
@@ -60,17 +54,11 @@ from .project_services import (
     save_dependency,
     save_resource,
     simulate_schedule,
-    transition_cycle,
 )
 from .scheduling import critical_task_ids
 
 RESOURCE_LABELS = {
     "calendar": gettext_lazy("Project calendar"),
-    "cycles": gettext_lazy("OKR Cycles"),
-    "objectives": gettext_lazy("Objectives"),
-    "key-results": gettext_lazy("Key results"),
-    "check-ins": "Check-ins",
-    "contributions": gettext_lazy("Contributions"),
     "charter": gettext_lazy("Term of opening and closing"),
     "stakeholders": gettext_lazy("Parties concerned"),
     "costs": gettext_lazy("Costs per delivery or work package"),
@@ -97,7 +85,6 @@ def workspace(request, pk, tab):
         "work",
         "kanban",
         "gantt",
-        "okrs",
         "team",
         "history",
         "management",
@@ -114,8 +101,6 @@ def workspace(request, pk, tab):
 
         return scrum_workspace(request, project, tab)
     task_links_enabled = availability_for_request(request).enabled("tasks")
-    if tab == "okrs" and not project.okr_visible:
-        raise Http404
     unit_scope = active_unit_scope(request.user)
     from .project_services import connected_projects
     from .workspace_facts import WorkspaceFacts
@@ -169,24 +154,6 @@ def workspace(request, pk, tab):
             rows = [row for row in rows if row["end"] and date.fromisoformat(row["end"]) <= due]
     if request.GET.get("q"):
         rows = [row for row in rows if request.GET["q"].casefold() in row["title"].casefold()]
-    for key, path in [
-        ("cycle", "okr_contributions__key_result__objective__cycle_id"),
-        ("objective", "okr_contributions__key_result__objective_id"),
-        ("key_result", "okr_contributions__key_result_id"),
-    ]:
-        value = request.GET.get(key)
-        if value:
-            try:
-                UUID(value)
-                ids = {
-                    str(i)
-                    for i in Task.objects.filter(project=project, **{path: value}).values_list(
-                        "pk", flat=True
-                    )
-                }
-            except ValueError:
-                ids = set()
-            rows = [row for row in rows if row["id"] in ids]
     if request.GET.get("cancelled") != "1":
         rows = [row for row in rows if row["status"] != TaskStatus.CANCELLED]
     today = timezone.localdate()
@@ -258,23 +225,6 @@ def workspace(request, pk, tab):
         }
         for row in (scheduled_rows if tab == "gantt" else [])
     ]
-    cycles = project.okr_cycles.prefetch_related("objectives__key_results__checkins")
-    if tab == "okrs":
-        for cycle in cycles:
-            for objective in cycle.objectives.all():
-                results = list(objective.key_results.all())
-                progress = []
-                for result in results:
-                    result.ui_summary = result.summary_for(request.user)
-                    progress.append(result.ui_summary["progress"])
-                objective.ui_progress = (
-                    round(sum(value or 0 for value in progress) / len(progress), 2) if progress else None
-                )
-                objective.ui_measurement_coverage = (
-                    round(sum(value is not None for value in progress) * 100 / len(progress))
-                    if progress
-                    else 0
-                )
     context = {
         "project": project,
         "tab": tab,
@@ -298,9 +248,6 @@ def workspace(request, pk, tab):
                 "priority",
                 "delivery",
                 "due",
-                "cycle",
-                "objective",
-                "key_result",
                 "cancelled",
             )
         ),
@@ -360,10 +307,6 @@ def workspace(request, pk, tab):
         "members": project.memberships.select_related("user", "unit"),
         "priorities": WorkPriority.choices,
         "deliveries": [row for row in data["tasks"] if row["group"]],
-        "cycles": cycles,
-        "objectives": OKRObjective.objects.filter(cycle__project=project),
-        "key_results": KeyResult.objects.filter(objective__cycle__project=project),
-        "plan_key_results": supported_key_results(project, request.user) if tab == "okrs" else [],
         "resources": [
             (kind, label)
             for kind, label in RESOURCE_LABELS.items()
@@ -458,14 +401,6 @@ def resource_list(request, pk, kind):
         if delivery:
             queryset = queryset.filter(delivery=delivery)
     records = list(queryset)
-    if kind == "contributions":
-        records = [obj for obj in records if can_view_task(request.user, obj.task)]
-    if kind == "check-ins":
-        records = [
-            obj
-            for obj in records
-            if not obj.attachment_id or can_view_task(request.user, obj.attachment.task)
-        ]
     from .project_services import RESOURCE_FIELDS
 
     rows = []
@@ -473,7 +408,7 @@ def resource_list(request, pk, kind):
         values = []
         for name in RESOURCE_FIELDS[kind]:
             value = getattr(obj, name)
-            if name in {"indicator", "institutional_risk"} and value:
+            if name == "institutional_risk" and value:
                 from .project_services import can_reference
 
                 if not can_reference(request.user, value):
@@ -498,36 +433,28 @@ def resource_list(request, pk, kind):
             "title": RESOURCE_LABELS[kind],
             "records": rows,
             "delivery": delivery,
-            "can_manage": can_manage_project(request.user, project)
-            and (kind not in OKR_RESOURCES or project.okr_enabled),
+            "can_manage": can_manage_project(request.user, project),
             "can_add": (
-                checkin_results(project, request.user).exists()
-                if kind == "check-ins"
-                else can_request_change(request.user, project)
+                can_request_change(request.user, project)
                 if kind == "changes"
                 else can_manage_project(request.user, project)
             )
-            and not (kind == "charter" and records)
-            and (kind not in OKR_RESOURCES or project.okr_enabled),
-            "tab": "okrs"
-            if kind in {"cycles", "objectives", "key-results", "check-ins", "contributions"}
-            else "management",
+            and not (kind == "charter" and records),
+            "tab": "management",
         },
     )
 
 
 @login_required
 def resource_edit(request, pk, kind, record_pk=None):
-    if kind not in RESOURCE_MODELS or (kind == "check-ins" and record_pk is not None):
+    if kind not in RESOURCE_MODELS:
         raise Http404
     project = project_for_request(request, pk)
     if kind == "changes":
         if record_pk is not None or not can_request_change(request.user, project):
             raise PermissionDenied
-    elif kind != "check-ins" and not can_manage_project(request.user, project):
+    elif not can_manage_project(request.user, project):
         raise PermissionDenied
-    if kind in OKR_RESOURCES and not project.okr_enabled:
-        raise PermissionDenied(gettext("Enable OKRs in project settings to edit these records."))
     instance = get_object_or_404(resource_queryset(kind, project), pk=record_pk) if record_pk else None
     form = record_form(
         kind,
@@ -542,14 +469,12 @@ def resource_edit(request, pk, kind, record_pk=None):
     if request.method == "POST" and form.is_valid():
         try:
             values = dict(form.cleaned_data)
-            reason = values.pop("adjustment_reason", "")
             save_resource(
                 actor=request.user,
                 project=project,
                 kind=kind,
                 values=values,
                 instance=instance,
-                justification=reason,
                 preview_token=request.POST.get("preview_token"),
             )
         except ValidationError as exc:
@@ -752,7 +677,7 @@ def card_move(request, pk, task_pk):
 def record_action(request, pk, kind, record_pk):
     project = project_for_request(request, pk)
     try:
-        if kind in {"calendar", "contributions"}:
+        if kind == "calendar":
             obj = get_object_or_404(resource_queryset(kind, project), pk=record_pk)
             remove_resource(
                 actor=request.user,
@@ -762,18 +687,6 @@ def record_action(request, pk, kind, record_pk):
                 justification=request.POST.get("justification", ""),
                 preview_token=request.POST.get("preview_token"),
             )
-        elif kind == "cycles":
-            cycle = get_object_or_404(OKRCycle, pk=record_pk, project=project)
-            transition_cycle(
-                actor=request.user,
-                cycle=cycle,
-                action=request.POST.get("action"),
-                justification=request.POST.get("justification", ""),
-            )
-        elif kind == "objectives":
-            obj = get_object_or_404(OKRObjective, pk=record_pk, cycle__project=project)
-            cycle = get_object_or_404(OKRCycle, pk=request.POST.get("target_cycle"), project=project)
-            carry_objective(actor=request.user, objective=obj, target_cycle=cycle)
         elif kind == "changes":
             obj = get_object_or_404(ProjectChange, pk=record_pk, project=project)
             if request.POST.get("action") not in {"approve", "reject"}:

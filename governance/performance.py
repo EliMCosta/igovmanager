@@ -74,7 +74,7 @@ def elapsed_fraction(start, end, today):
 
 
 def key_result(*, direction, baseline, target, value, ambition=COMMITTED, start=None, end=None, today=None):
-    """One summary for every key-result shape (plan commitment, institutional target, project KR)."""
+    """One summary for every key-result shape (plan commitment, institutional target)."""
     percent = progress(baseline, target, value, direction=direction)
     status = pace(percent, ambition, elapsed_fraction(start, end, today)) if start and end and today else None
     return {

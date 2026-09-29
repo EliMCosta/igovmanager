@@ -36,7 +36,7 @@ def test_reference_coverage_and_renderable_bpmn_contract():
     assert len({entry["code"] for entry in entries.values()}) == len(entries)
     levels = ITProcess.ClassificationLevel.values
     processes = [entry for entry in entries.values() if entry["level"] == "PROCESS"]
-    assert len(processes) >= 51
+    assert len(processes) >= 50
     assert len(reference.children("")) == 7
     for entry in entries.values():
         assert 0 < len(entry["name"]) <= 180

@@ -16,21 +16,14 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
-from governance import performance
 
 from .models import (
     TERMINAL_PROJECT_STATUSES,
     CalendarException,
-    KeyResult,
-    KRContribution,
-    OKRCheckIn,
-    OKRCycle,
-    OKRObjective,
     Project,
     ProjectChange,
     ProjectCharter,
@@ -41,7 +34,6 @@ from .models import (
     ScheduleBaseline,
     Task,
     TaskActivity,
-    TaskAttachment,
     TaskDependency,
     TaskStatus,
     TaskStructure,
@@ -53,7 +45,6 @@ from .permissions import (
     can_view_task,
     can_view_tasks,
 )
-from .project_configuration import OKR_RESOURCES, require_okr_enabled
 
 
 class ProjectConflict(ValidationError):
@@ -124,21 +115,11 @@ def validate_structure(task, *, dependencies=None):
     if not task._state.adding:
         if task.structure_type == TaskStructure.PACKAGE and connected(task):
             raise ValidationError(gettext("Parent tasks can't own dependencies."))
-        if task.okr_contributions.exclude(key_result__objective__cycle__project_id=task.project_id).exists():
-            raise ValidationError(gettext("Remove contributions before moving the task."))
         if task.costs.exists() and (
             task.structure_type != TaskStructure.PACKAGE
             or task.costs.exclude(project_id=task.project_id).exists()
         ):
             raise ValidationError(gettext("A cost delivery must remain as a package in the same project."))
-        if (
-            OKRCheckIn.objects.filter(attachment__task=task)
-            .exclude(key_result__objective__cycle__project_id=task.project_id)
-            .exists()
-        ):
-            raise ValidationError(
-                gettext("A task with evidence of check-in must remain in the same project.")
-            )
         old = Task.objects.filter(pk=task.pk).first()
         if (
             old
@@ -911,10 +892,6 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
                 warnings.append(
                     gettext("%(task)s: forecast exceeds the task deadline.") % {"task": task.title}
                 )
-        if item.okr_cycles.filter(Q(start_date__lt=limits["start"]) | Q(end_date__gt=limits["end"])).exists():
-            conflicts.append(
-                gettext("The period would leave OKR cycles outside the approved project period.")
-            )
     proposed = [
         {
             "id": key,
@@ -1149,11 +1126,6 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
 
 RESOURCE_MODELS = {
     "calendar": CalendarException,
-    "cycles": OKRCycle,
-    "objectives": OKRObjective,
-    "key-results": KeyResult,
-    "check-ins": OKRCheckIn,
-    "contributions": KRContribution,
     "charter": ProjectCharter,
     "stakeholders": ProjectStakeholder,
     "costs": ProjectCost,
@@ -1162,31 +1134,6 @@ RESOURCE_MODELS = {
 }
 RESOURCE_FIELDS = {
     "calendar": ["date", "working", "label"],
-    "cycles": ["title", "start_date", "end_date"],
-    "objectives": ["cycle", "title", "owner"],
-    "key-results": [
-        "objective",
-        "title",
-        "owner",
-        "unit_of_measure",
-        "initial_value",
-        "target_value",
-        "direction",
-        "due_date",
-        "indicator",
-        "ambition",
-    ],
-    "check-ins": [
-        "key_result",
-        "date",
-        "value",
-        "confidence",
-        "comment",
-        "evidence_reference",
-        "attachment",
-        "corrects",
-    ],
-    "contributions": ["key_result", "task"],
     "charter": ["justification", "scope", "sponsor", "success_criteria", "acceptance", "lessons_learned"],
     "stakeholders": ["name", "role", "expectations"],
     "costs": ["delivery", "description", "estimated", "actual"],
@@ -1215,37 +1162,9 @@ RESOURCE_FIELDS = {
 }
 
 
-def resource_project(obj):
-    if isinstance(obj, OKRObjective):
-        return obj.cycle.project
-    if isinstance(obj, KeyResult):
-        return obj.objective.cycle.project
-    if isinstance(obj, (OKRCheckIn, KRContribution)):
-        return obj.key_result.objective.cycle.project
-    return obj.project
-
-
-def resource_cycle(obj):
-    if isinstance(obj, OKRCycle):
-        return obj
-    if isinstance(obj, OKRObjective):
-        return obj.cycle
-    if isinstance(obj, KeyResult):
-        return obj.objective.cycle
-    if isinstance(obj, (OKRCheckIn, KRContribution)):
-        return obj.key_result.objective.cycle
-    return None
-
-
 def resource_queryset(kind, project):
     model = RESOURCE_MODELS[kind]
-    path = {
-        OKRObjective: "cycle__project",
-        KeyResult: "objective__cycle__project",
-        OKRCheckIn: "key_result__objective__cycle__project",
-        KRContribution: "key_result__objective__cycle__project",
-    }.get(model, "project")
-    queryset = model.objects.filter(**{path: project})
+    queryset = model.objects.filter(project=project)
     if model is ProjectRisk:
         # Highest exposure first; closed risks at the end.
         from django.db.models import Case, F, IntegerField, Value, When
@@ -1284,38 +1203,30 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
     from .services import require_open_project
 
     require_open_project(project)
-    if kind in OKR_RESOURCES:
-        require_okr_enabled(project)
     model = RESOURCE_MODELS[kind]
     if model == ProjectChange and not instance:
         # Any project member may ask for a change; a different person decides it.
         if not can_request_change(actor, project):
             raise PermissionDenied(gettext("Only project members can request changes."))
-    elif model != OKRCheckIn:
+    else:
         require_manager(actor, project)
     if instance:
         instance = model.objects.select_for_update().get(pk=instance.pk)
-        if resource_project(instance).pk != project.pk:
+        if instance.project_id != project.pk:
             raise PermissionDenied(gettext("This record belongs to a different project."))
-        if model == OKRCheckIn:
-            raise ValidationError(gettext("Register a fix to preserve the history."))
         if model == ProjectChange:
             raise ValidationError(gettext("Requests are immutable; register another request."))
     obj = instance or model()
     old = {field: str(getattr(obj, field)) for field in RESOURCE_FIELDS[kind]} if instance else None
-    old_cycle = resource_cycle(obj) if instance else None
     for field in RESOURCE_FIELDS[kind]:
         if field in values:
             value = values[field]
             model_field = model._meta.get_field(field)
             if model_field.is_relation and value is not None:
-                # Serializer/form relations may predate the graph lock or a cycle transition.
+                # Serializer/form relations may predate the graph lock.
                 value = model_field.remote_field.model.objects.get(pk=value.pk)
             setattr(obj, field, value)
-    if any(f.name == "project" for f in model._meta.fields):
-        obj.project = project
-    if resource_project(obj).pk != project.pk:
-        raise PermissionDenied(gettext("Link to another project."))
+    obj.project = project
     if instance and project_is_baselined(project):
         # After activation the scope and cost baseline change only through an approved change request.
         locked = {ProjectCharter: "scope", ProjectCost: "estimated"}.get(model)
@@ -1325,32 +1236,12 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
             )
     if not instance and any(f.name == "created_by" for f in model._meta.fields):
         obj.created_by = actor
-    cycle = resource_cycle(obj)
-    if old_cycle and cycle and old_cycle.pk != cycle.pk:
-        raise ValidationError(gettext("The cycle of a record is immutable; use objective transport."))
-    if cycle and model != OKRCheckIn:
-        if cycle.state == OKRCycle.State.CLOSED:
-            raise ValidationError(gettext("The cycle is closed."))
-        if cycle.state == OKRCycle.State.ACTIVE and not justification.strip():
-            raise ValidationError(gettext("Adjustments in active cycle require justification."))
-    if model == OKRCheckIn:
-        result = obj.key_result
-        if not (
-            can_manage_project(actor, project) or actor.pk in {result.owner_id, result.objective.owner_id}
-        ):
-            raise PermissionDenied(gettext("Only guardians and managers can register check-ins."))
-    for field in ("task", "delivery"):
-        linked = getattr(obj, field, None)
-        if linked and not can_view_task(actor, linked):
-            raise PermissionDenied(gettext("Restricted assignment."))
-    if isinstance(obj, OKRCheckIn) and obj.attachment_id:
-        obj.attachment = TaskAttachment.objects.select_for_update().get(pk=obj.attachment_id)
-        if not can_view_task(actor, obj.attachment.task):
-            raise PermissionDenied(gettext("Limited evidence."))
-    for field in ("indicator", "institutional_risk"):
-        linked = getattr(obj, field, None)
-        if linked and not can_reference(actor, linked):
-            raise PermissionDenied(gettext("Organizational reference outside your access."))
+    delivery = getattr(obj, "delivery", None)
+    if delivery and not can_view_task(actor, delivery):
+        raise PermissionDenied(gettext("Restricted assignment."))
+    institutional_risk = getattr(obj, "institutional_risk", None)
+    if institutional_risk and not can_reference(actor, institutional_risk):
+        raise PermissionDenied(gettext("Organizational reference outside your access."))
     obj.full_clean()
     from .scheduling import persist_calculation, review_mutation
 
@@ -1380,15 +1271,6 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
                 message=f"{project.code} · {obj.title}",
                 link=reverse("management:project-workspace", args=[project.pk, "changes"]),
             )
-    if isinstance(obj, OKRCycle):
-        if (
-            OKRCheckIn.objects.filter(key_result__objective__cycle=obj)
-            .filter(Q(date__lt=obj.start_date) | Q(date__gt=obj.end_date))
-            .exists()
-        ):
-            raise ValidationError(gettext("The period would leave measurements out of the cycle."))
-        for result in KeyResult.objects.filter(objective__cycle=obj):
-            result.full_clean()
     record(
         project,
         actor,
@@ -1403,124 +1285,6 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         },
     )
     return obj
-
-
-@transaction.atomic
-def transition_cycle(*, actor, cycle, action, justification=""):
-    lock_graph()
-    cycle = OKRCycle.objects.select_for_update().get(pk=cycle.pk)
-    require_manager(actor, cycle.project)
-    require_okr_enabled(cycle.project)
-    if action == "activate" and cycle.state == OKRCycle.State.DRAFT:
-        objectives = list(cycle.objectives.all())
-        if not objectives or any(not obj.key_results.exists() for obj in objectives):
-            raise ValidationError(gettext("Each cycle requires goals with key results."))
-        cycle.full_clean()
-        for obj in objectives:
-            obj.full_clean()
-            for result in obj.key_results.all():
-                result.full_clean()
-        cycle.state = OKRCycle.State.ACTIVE
-    elif action == "close" and cycle.state == OKRCycle.State.ACTIVE:
-        if not justification.strip():
-            raise ValidationError(gettext("Record the final cycle evaluation."))
-        cycle.state = OKRCycle.State.CLOSED
-        objective_rows = []
-        for obj in cycle.objectives.all():
-            result_rows = []
-            progress_values = []
-            for kr in obj.key_results.all():
-                progress = kr.progress_for(actor)
-                progress_values.append(progress)
-                result_rows.append(
-                    {
-                        "id": str(kr.pk),
-                        "title": kr.title,
-                        "initial": str(kr.initial_value),
-                        "target": str(kr.target_value),
-                        "progress": float(progress) if progress is not None else None,
-                        "ambition": kr.ambition,
-                        "score": float(performance.score(progress)) if progress is not None else None,
-                        "achieved": performance.achieved(progress, kr.ambition),
-                    }
-                )
-            objective_rows.append(
-                {
-                    "id": str(obj.pk),
-                    "title": obj.title,
-                    "progress": float(
-                        round(sum(value or 0 for value in progress_values) / len(progress_values), 2)
-                    )
-                    if progress_values
-                    else None,
-                    "coverage": round(
-                        sum(value is not None for value in progress_values) * 100 / len(progress_values)
-                    )
-                    if progress_values
-                    else 0,
-                    "key_results": result_rows,
-                }
-            )
-        cycle.final_assessment = {
-            "assessment": justification,
-            "date": timezone.now().isoformat(),
-            "actor": actor.pk,
-            "objectives": objective_rows,
-        }
-    else:
-        raise ValidationError(gettext("Invalid cycle transition."))
-    cycle.save()
-    record(
-        cycle.project,
-        actor,
-        "OKR_CYCLE_TRANSITION",
-        gettext("Altered OKR cycle situation."),
-        {"cycle": str(cycle.pk), "state": cycle.state, "justification": justification},
-    )
-    return cycle
-
-
-@transaction.atomic
-def carry_objective(*, actor, objective, target_cycle):
-    lock_graph()
-    objective = OKRObjective.objects.select_for_update().get(pk=objective.pk)
-    target_cycle = OKRCycle.objects.select_for_update().get(pk=target_cycle.pk)
-    require_manager(actor, objective.cycle.project)
-    require_okr_enabled(objective.cycle.project)
-    if (
-        objective.cycle.project_id != target_cycle.project_id
-        or target_cycle.state != OKRCycle.State.DRAFT
-        or target_cycle.start_date <= objective.cycle.end_date
-    ):
-        raise ValidationError(gettext("Choose a later cycle in draft in the same project."))
-    copied = OKRObjective(
-        cycle=target_cycle, title=objective.title, owner=objective.owner, original=objective
-    )
-    copied.full_clean()
-    copied.save()
-    for source in objective.key_results.all():
-        result = KeyResult(
-            objective=copied,
-            title=source.title,
-            owner=source.owner,
-            unit_of_measure=source.unit_of_measure,
-            initial_value=source.initial_value,
-            target_value=source.target_value,
-            direction=source.direction,
-            due_date=target_cycle.end_date,
-            indicator=source.indicator,
-            ambition=source.ambition,
-        )
-        result.full_clean()
-        result.save()
-    record(
-        target_cycle.project,
-        actor,
-        "OKR_CARRIED",
-        gettext("Objective copied for the next cycle, without measurements or contributions."),
-        {"original": str(objective.pk), "copy": str(copied.pk)},
-    )
-    return copied
 
 
 def can_request_change(user, project) -> bool:
@@ -1646,34 +1410,6 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
     return change
 
 
-def emit_okr_reminders(*, today=None):
-    from django.urls import reverse
-
-    from .services import _notify
-
-    today = today or timezone.localdate()
-    week = today - timedelta(days=today.weekday())
-    sent = 0
-    for result in KeyResult.objects.filter(
-        objective__cycle__state="ACTIVE",
-        objective__cycle__start_date__lte=today,
-        objective__cycle__end_date__gte=today,
-    ).select_related("owner", "objective__cycle__project"):
-        if result.checkins.filter(date__gte=week).exists() or not can_view_project_detail(
-            result.owner, result.objective.cycle.project
-        ):
-            continue
-        notification = _notify(
-            result.owner,
-            key="work:okr:{value0}:{value1}".format(value0=f"{result.pk}", value1=f"{week.isoformat()}"),
-            title=gettext_lazy("OKR weekly check-in"),
-            message=format_lazy(gettext_lazy("Update measurement: {value0}"), value0=f"{result.title}"),
-            link=reverse("management:project-workspace", args=[result.objective.cycle.project_id, "okrs"]),
-        )
-        sent += notification is not None
-    return {"reminders": sent}
-
-
 def baseline_visible(actor, baseline):
     ids = {row["id"] for row in baseline.snapshot["tasks"]}
     for dep in baseline.snapshot["dependencies"]:
@@ -1688,34 +1424,23 @@ def remove_resource(*, actor, project, kind, instance, justification, preview_to
     from .services import require_open_project
 
     require_open_project(Project.objects.get(pk=project.pk))
-    if kind in OKR_RESOURCES:
-        require_okr_enabled(Project.objects.get(pk=project.pk))
-    if kind not in {"calendar", "contributions"}:
+    if kind != "calendar":
         raise ValidationError(gettext("This record must be preserved in history."))
     instance = RESOURCE_MODELS[kind].objects.select_for_update().get(pk=instance.pk)
-    if resource_project(instance).pk != project.pk:
+    if instance.project_id != project.pk:
         raise PermissionDenied(gettext("This record belongs to a different project."))
     if not justification.strip():
         raise ValidationError(gettext("Please state the justification for the removal."))
-    cycle = resource_cycle(instance)
-    if cycle and cycle.state == OKRCycle.State.CLOSED:
-        raise ValidationError(gettext("The cycle is closed."))
-    if isinstance(instance, KRContribution) and not can_view_task(actor, instance.task):
-        raise PermissionDenied(gettext("Restricted assignment."))
     before = {field: str(getattr(instance, field)) for field in RESOURCE_FIELDS[kind]}
     from .scheduling import persist_calculation, review_mutation
 
-    calculation = (
-        review_mutation(
-            actor=actor,
-            project=project,
-            calendar=instance,
-            remove=True,
-            preview_token=preview_token,
-            request_values={"remove_calendar": str(instance.pk), "reason": justification},
-        )
-        if kind == "calendar"
-        else None
+    calculation = review_mutation(
+        actor=actor,
+        project=project,
+        calendar=instance,
+        remove=True,
+        preview_token=preview_token,
+        request_values={"remove_calendar": str(instance.pk), "reason": justification},
     )
     instance.delete()
     persist_calculation(actor, project, calculation)

@@ -27,12 +27,3 @@ def work_deadline_alerts(payload: dict) -> dict:
     if not current_availability().enabled("tasks"):
         return {"skipped": "tasks disabled"}
     return emit_deadline_alerts()
-
-
-@job_handler("work.okr_reminders")
-def work_okr_reminders(payload: dict) -> dict:
-    from .project_services import emit_okr_reminders
-
-    if not current_availability().enabled("projects"):
-        return {"skipped": "projects disabled"}
-    return emit_okr_reminders()

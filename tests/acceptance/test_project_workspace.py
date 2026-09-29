@@ -4,7 +4,6 @@ from tests.support.paths import ARTIFACTS
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.project_workspace import offered_transition as offered_transition
-from tests.support.project_workspace import okr_for as okr_for
 from tests.support.project_workspace import project_setup as _fixture_project_setup
 from tests.support.project_workspace import task_for as task_for
 

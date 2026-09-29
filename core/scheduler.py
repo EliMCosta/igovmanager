@@ -93,12 +93,6 @@ def schedule_periodic_jobs() -> int:
     )
     created += int(was_created)
 
-    week = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
-    _, was_created = BackgroundJob.enqueue(
-        "work.okr_reminders", unique_key=f"work-okr:{week.isoformat()}", priority=46
-    )
-    created += int(was_created)
-
     from core.admission import AdmissionLimited
     from integrations.models import GLPIConnection
     from integrations.services import check_sync_admission

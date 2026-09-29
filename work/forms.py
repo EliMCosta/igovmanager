@@ -78,7 +78,6 @@ class ProjectForm(StyledModelForm):
                 "approach",
                 "gantt_enabled",
                 "kanban_enabled",
-                "okr_enabled",
                 "scrum_enabled",
                 "default_scheduling_mode",
             ),
@@ -110,7 +109,6 @@ class ProjectForm(StyledModelForm):
             "manager",
             "products",
             "services",
-            "okr_enabled",
             "priority",
             "institutional_objective",
             "planned_start",
@@ -205,9 +203,6 @@ class ProjectForm(StyledModelForm):
         self.actor = actor
         configure_catalog_field(self, actor)
         self.catalog_item_fields = {name: self.fields.pop(name) for name in ("products", "services")}
-        self.fields["okr_enabled"].help_text = gettext(
-            "Disabling preserves existing records for consultation."
-        )
         self.fields["institutional_objective"].queryset = project_objective_queryset(
             actor, current_id=getattr(self.instance, "institutional_objective_id", None)
         )

@@ -7,8 +7,6 @@ from django.utils.translation import gettext
 
 from core.permissions import authorized_queryset
 
-OKR_RESOURCES = {"cycles", "objectives", "key-results", "check-ins", "contributions"}
-
 
 def approach_defaults(approach):
     agile = approach == "SCRUM"
@@ -174,8 +172,3 @@ def require_portfolio_ready(project, actor):
     issues = portfolio_issues(project, actor)
     if issues:
         raise ValidationError(issues)
-
-
-def require_okr_enabled(project):
-    if not project.okr_enabled:
-        raise ValidationError(gettext("Enable OKRs in project settings to edit these records."))

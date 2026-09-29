@@ -79,7 +79,7 @@ def test_list_bounds_actions_and_keeps_totals(client, project_setup):
     assert len(last.context["execution_rows"]) == 5
 
 
-@pytest.mark.parametrize("tab", ["team", "history", "okrs"])
+@pytest.mark.parametrize("tab", ["team", "history"])
 def test_non_task_tabs_do_not_build_task_actions(client, project_setup, tab):
     actor, project = project_setup
     populate(actor, project, 2)
