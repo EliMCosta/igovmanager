@@ -536,9 +536,9 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     cloned_action = revised.planningactions.get()
     assert cloned_action.predecessor_action_id == action.pk
     assert cloned_action.strategic_action.plan_revision_id == replacement.pk
-    assert cloned_action.goal.strategic_objective.plan_revision_id == replacement.pk
+    assert cloned_action.strategic_objective.plan_revision_id == replacement.pk
     assert list(cloned_action.goal.indicator_commitments.values_list("plan_revision_id", flat=True)) == [
-        replacement.pk
+        revised.pk
     ]
     assert list(cloned_action.needs.all()) == [need]
     source.refresh_from_db()

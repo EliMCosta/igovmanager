@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
@@ -17,7 +17,10 @@ from work.services import _project_activity, create_project
 def action_for_user(user, pk, *, edit=False):
     action = get_object_or_404(
         PlanningAction.objects.select_related(
-            "plan_revision__plan__cycle", "goal__strategic_objective", "owner"
+            "plan_revision__plan__cycle",
+            "goal__strategic_objective",
+            "operational_objective__tactical_objective__strategic_objective",
+            "owner",
         ),
         pk=pk,
         plan_revision__plan__cycle__in=scoped_planning_cycles(user),
@@ -94,7 +97,9 @@ def supported_key_results(project, user):
 
     rows = {}
     for link in _current_action_links(project).select_related(
-        "action__goal", "action__plan_revision__plan__cycle"
+        "action__goal__strategic_objective",
+        "action__operational_objective__tactical_objective__strategic_objective",
+        "action__plan_revision__plan__cycle",
     ):
         action = link.action
         if action.visibility == "RESTRICTED" and not can_view_cycle(
@@ -123,9 +128,11 @@ def _current_action_links(project):
 def aligned_objective_ids(project):
     from governance.models import ICTObjectiveAlignment
 
+    actions = _current_action_links(project).values("action")
     return set(
         ICTObjectiveAlignment.objects.filter(
-            ict_objective_version__goals__actions__in=_current_action_links(project).values("action")
+            Q(ict_objective_version__tactical_objectives__operational_objectives__actions__in=actions)
+            | Q(ict_objective_version__goals__actions__in=actions)
         ).values_list("institutional_objective_version__objective_id", flat=True)
     )
 

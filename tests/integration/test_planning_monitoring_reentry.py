@@ -51,6 +51,7 @@ def _close(period):
 def _second_action(action, **values):
     return PlanningAction.objects.create(
         plan_revision=action.plan_revision,
+        operational_objective=action.operational_objective,
         goal=action.goal,
         code=values.pop("code"),
         title="Second action",

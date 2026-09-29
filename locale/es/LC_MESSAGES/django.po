@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version:  GovTIC\n"
+"Project-Id-Version: GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 21:58-0300\n"
+"POT-Creation-Date: 2026-09-28 22:24-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: es <LL@li.org>\n"
@@ -10754,9 +10754,6 @@ msgstr ""
 "Descripción libre de la línea; la clasificación económica proviene de la "
 "naturaleza del gasto."
 
-msgid "Choose only key results of the selected goal."
-msgstr "Elija solo resultados clave de la meta seleccionada."
-
 #, python-brace-format
 msgid "{value0} saved."
 msgstr "{value0} guardado."
@@ -12657,6 +12654,37 @@ msgstr ""
 msgid "The strategic IT objective of alignment is unchangeable."
 msgstr "El objetivo estratégico de alineación de la TI es invariable."
 
+msgid "Programs and initiatives"
+msgstr "Programas e iniciativas"
+
+msgid "Tactical objective"
+msgstr "Objetivo táctico"
+
+msgid "Tactical objectives"
+msgstr "Objetivos tácticos"
+
+msgid ""
+"Tactical objectives belong to an IT tactical plan or to the consolidated "
+"plan."
+msgstr ""
+"Los objetivos tácticos pertenecen a un plan táctico de TI o al plan "
+"consolidado."
+
+msgid "The objective must belong to the linked IT strategic plan."
+msgstr "El objetivo debe pertenecer al plan estratégico de TI vinculado."
+
+msgid "Operational objective"
+msgstr "Objetivo operativo"
+
+msgid "Operational objectives"
+msgstr "Objetivos operativos"
+
+msgid "The tactical objective must belong to the same revision."
+msgstr "El objetivo táctico debe pertenecer a la misma revisión."
+
+msgid "Select one of the programs of the tactical objective."
+msgstr "Seleccione uno de los programas del objetivo táctico."
+
 msgid "Ambition"
 msgstr "Ambición"
 
@@ -12678,8 +12706,21 @@ msgstr "Compromiso del indicador de planificación"
 msgid "Planning indicator commitments"
 msgstr "Compromisos relativos a los indicadores de planificación"
 
-msgid "The objective shall be the applicable strategic review."
-msgstr "El objetivo será el examen estratégico aplicable."
+msgid "Link exactly one objective."
+msgstr "Vincule exactamente un objetivo."
+
+msgid "Key results belong to IT strategic objectives of the same revision."
+msgstr ""
+"Los resultados clave pertenecen a objetivos estratégicos de TI de la misma "
+"revisión."
+
+msgid "The objective must belong to the same revision."
+msgstr "El objetivo debe pertenecer a la misma revisión."
+
+msgid "Only key results of IT strategic objectives can be aspirational."
+msgstr ""
+"Solo los resultados clave de objetivos estratégicos de TI pueden ser "
+"aspiracionales."
 
 msgid "The target must be within the duration of the plan."
 msgstr "El objetivo debe estar dentro de la duración del plan."
@@ -12687,15 +12728,9 @@ msgstr "El objetivo debe estar dentro de la duración del plan."
 msgid "Select an active indicator."
 msgstr "Seleccione un indicador activo."
 
-msgid "The IT strategic plan only accepts strategic indicators."
-msgstr "El plan estratégico de TI sólo acepta indicadores estratégicos."
-
-msgid ""
-"Specific commitments of the IT Tactical Plan shall be tactical or "
-"operational."
+msgid "The indicator management level must match the objective level."
 msgstr ""
-"Los compromisos específicos del Plan Táctico de TI serán tácticos o "
-"operacionales."
+"El nivel de gestión del indicador debe corresponder al nivel del objetivo."
 
 msgid ""
 "The periodicity of the indicator must be the plan's monitoring cadence or a "
@@ -12713,8 +12748,10 @@ msgstr "Objetivo de planificación"
 msgid "Planning goals"
 msgstr "Objetivos de planificación"
 
-msgid "The objective must belong to the linked IT strategic plan."
-msgstr "El objetivo debe pertenecer al plan estratégico de TI vinculado."
+msgid "Strategic goals belong to IT strategic objectives of the same revision."
+msgstr ""
+"Las metas estratégicas pertenecen a objetivos estratégicos de TI de la misma "
+"revisión."
 
 msgid "Strategic action authorizing this detail"
 msgstr "Acción estratégica que autoriza este detalle"
@@ -12730,14 +12767,6 @@ msgstr "Requisitos de responsabilidad operativa, soporte y recuperación"
 
 msgid "Predecessor action"
 msgstr "Acción preventiva"
-
-msgid "Key results pursued"
-msgstr "Resultados clave perseguidos"
-
-msgid "Leave empty when the action serves every key result of its goal."
-msgstr ""
-"Déjelo vacío cuando la acción atiende a todos los resultados clave de su "
-"meta."
 
 msgid "Planning actions"
 msgstr "Medidas de planificación"
@@ -12756,6 +12785,19 @@ msgstr "La acción preservará la visibilidad del Anexo."
 
 msgid "The goal must belong to the same revision."
 msgstr "El objetivo debe pertenecer a la misma revisión."
+
+msgid "Macro actions of the IT strategic plan have no operational objective."
+msgstr ""
+"Las macroacciones del plan estratégico de TI no tienen objetivo operativo."
+
+msgid "Select a strategic goal of this revision."
+msgstr "Seleccione una meta estratégica de esta revisión."
+
+msgid "Select the operational objective of the action."
+msgstr "Seleccione el objetivo operativo de la acción."
+
+msgid "The goal must belong to the operational objective of the action."
+msgstr "La meta debe pertenecer al objetivo operativo de la acción."
 
 msgid "The end cannot precede the beginning."
 msgstr "El fin no puede preceder al principio."
@@ -13464,6 +13506,9 @@ msgstr "Entrada"
 
 msgid "Impact"
 msgstr "Impacto"
+
+msgid "Risk (KRI)"
+msgstr "Riesgo (KRI)"
 
 msgid ""
 "Organizational objective for which this indicator measures a key result."
@@ -17999,25 +18044,39 @@ msgid "Record the reference value of indicator %(code)s to measure progress."
 msgstr ""
 "Informe el valor de referencia del indicador %(code)s para medir el progreso."
 
-msgid "List goals and actions for the IT tactical plan."
-msgstr "Listar objetivos y acciones para el plan táctico IT."
+msgid "List at least one tactical objective."
+msgstr "Registre al menos un objetivo táctico."
 
-#, python-brace-format
-msgid "The target {value0} refers to an invalid IT strategic goal."
+#, python-format
+msgid ""
+"Tactical objective %(code)s refers to an invalid IT strategic objective."
 msgstr ""
-"El objetivo {value0} se refiere a un objetivo estratégico de TI inválido."
+"El objetivo táctico %(code)s se refiere a un objetivo estratégico de TI "
+"inválido."
+
+#, python-format
+msgid "Tactical objective %(code)s needs at least one operational objective."
+msgstr "El objetivo táctico %(code)s necesita al menos un objetivo operativo."
+
+#, python-format
+msgid "Operational objective %(code)s needs at least one action."
+msgstr "El objetivo operativo %(code)s necesita al menos una acción."
+
+#, python-format
+msgid ""
+"The program of operational objective %(code)s must be one of its tactical "
+"objective's."
+msgstr ""
+"El programa del objetivo operativo %(code)s debe ser uno de los programas de "
+"su objetivo táctico."
 
 #, python-format
 msgid "Link an indicator, target value and deadline to goal %(code)s."
 msgstr "Vincule un indicador, valor objetivo y plazo a la meta %(code)s."
 
 #, python-format
-msgid "Goal %(code)s must use indicators of its strategic objective."
-msgstr "La meta %(code)s debe usar indicadores de su objetivo estratégico."
-
-#, python-brace-format
-msgid "The target {value0} refers to an indicator of another revision."
-msgstr "El objetivo {value0} se refiere a un indicador de otra revisión."
+msgid "Goal %(code)s must use indicators of its own objective."
+msgstr "La meta %(code)s debe usar indicadores de su propio objetivo."
 
 #, python-format
 msgid "Document the solution choice for the needs of action %(code)s."
@@ -18028,10 +18087,6 @@ msgstr ""
 #, python-format
 msgid "Select the executing unit for action %(code)s."
 msgstr "Seleccione la unidad ejecutora de la acción %(code)s."
-
-#, python-format
-msgid "Action %(code)s may only pursue key results of its goal."
-msgstr "La acción %(code)s solo puede perseguir resultados clave de su meta."
 
 #, python-brace-format
 msgid "Action {value0} is not linked to a need."
@@ -19802,11 +19857,8 @@ msgstr "Edite estos vínculos desde el borrador del plan."
 msgid "The links of a submitted draft are immutable."
 msgstr "Los vínculos de un borrador enviado son inmutables."
 
-msgid ""
-"The target indicators shall belong to the linked IT plan or strategic plan."
-msgstr ""
-"Los indicadores de destino pertenecen al plan de TI o plan estratégico "
-"vinculado."
+msgid "The goal indicators shall belong to the objective of the goal."
+msgstr "Los indicadores de la meta deben pertenecer al objetivo de la meta."
 
 msgid "Edit these links from the need."
 msgstr "Edita estos enlaces de la necesidad."

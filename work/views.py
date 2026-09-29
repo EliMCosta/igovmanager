@@ -1505,10 +1505,15 @@ def planning_action_project_create(request, pk):
         "products": action.products.values_list("pk", flat=True),
         "services": action.services.values_list("pk", flat=True),
     }
-    oei_ids = list(
-        action.goal.strategic_objective.institutional_alignments.values_list(
-            "institutional_objective_version__objective_id", flat=True
+    strategic_objective = action.strategic_objective
+    oei_ids = (
+        list(
+            strategic_objective.institutional_alignments.values_list(
+                "institutional_objective_version__objective_id", flat=True
+            )
         )
+        if strategic_objective
+        else []
     )
     if len(oei_ids) == 1:
         initial["institutional_objective"] = oei_ids[0]

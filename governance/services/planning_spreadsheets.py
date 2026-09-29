@@ -12,6 +12,7 @@ import io
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date
@@ -40,6 +41,7 @@ INVENTORY_HEADERS = (
 ACTION_HEADERS = (
     gettext_lazy("Code"),
     gettext_lazy("Title"),
+    gettext_lazy("Operational objective"),
     gettext_lazy("Goal"),
     gettext_lazy("Owner"),
     gettext_lazy("Execution unit"),
@@ -126,19 +128,37 @@ def inventory_workbook(revision, user) -> bytes:
 
 
 def action_plan_workbook(revision, user) -> bytes:
-    from governance.models import ICTStrategicObjectiveVersion, PlanningGoal
+    from governance.models import (
+        ICTStrategicObjectiveVersion,
+        PlanningGoal,
+        PlanningOperationalObjective,
+        PlanningTacticalObjective,
+    )
     from governance.services.planning_workspace import related_items
 
     cycle = revision.plan.cycle
-    # Same tree as the plan tab: actions under goals and ICT objectives the user may see.
+    # Only actions whose whole objective chain the user may see: operational → tactical → IT strategic
+    # objective, or (macro actions of the strategic plan) strategic goal → IT strategic objective.
     objectives = _visible(ICTStrategicObjectiveVersion.objects.all(), user, cycle)
+    tactical = _visible(
+        PlanningTacticalObjective.objects.filter(plan_revision=revision, strategic_objective__in=objectives),
+        user,
+        cycle,
+    )
+    operational = _visible(
+        PlanningOperationalObjective.objects.filter(tactical_objective__in=tactical), user, cycle
+    )
     goals = _visible(
         PlanningGoal.objects.filter(plan_revision=revision, strategic_objective__in=objectives), user, cycle
     )
     actions = list(
         _visible(
-            PlanningAction.objects.filter(plan_revision=revision, goal__in=goals)
-            .select_related("goal", "owner", "execution_unit")
+            PlanningAction.objects.filter(plan_revision=revision)
+            .filter(
+                Q(operational_objective__in=operational)
+                | Q(operational_objective__isnull=True, goal__in=goals)
+            )
+            .select_related("goal", "operational_objective", "owner", "execution_unit")
             .order_by("code"),
             user,
             cycle,
@@ -148,11 +168,17 @@ def action_plan_workbook(revision, user) -> bytes:
         action.pk: sorted(related_items(action, "needs", user, cycle).values_list("code", flat=True))
         for action in actions
     }
+    visible_goals = set(
+        _visible(PlanningGoal.objects.filter(plan_revision=revision), user, cycle).values_list(
+            "pk", flat=True
+        )
+    )
     rows = [
         [
             action.code,
             action.title,
-            action.goal.code if action.goal_id else "",
+            action.operational_objective.code if action.operational_objective_id else "",
+            action.goal.code if action.goal_id in visible_goals else "",
             (action.owner.get_full_name() or action.owner.get_username()) if action.owner_id else "",
             action.execution_unit.code if action.execution_unit_id else "",
             format_date(action.planned_start),

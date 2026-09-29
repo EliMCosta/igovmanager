@@ -209,8 +209,7 @@ def test_plan_content_issues_link_to_the_tab_where_they_are_fixed(client, planni
     from governance.models import PlanningNeedDisposition
 
     manager, _, _, _, need, revision, action = planning_case
-    _, other_indicator = _strategic_content(revision, manager, code="OBJ-002")
-    action.goal.indicator_commitments.add(other_indicator)
+    action.goal.indicator_commitments.clear()
     set_need_disposition(revision, need, manager, state="DEFERRED", reason="Sem capacidade neste exercício")
     PlanningNeedDisposition.objects.filter(plan_revision=revision, need=need).update(reason="")
 
@@ -787,7 +786,7 @@ def test_decision_file_download_requires_full_cycle_access(
 def test_planning_defaults_follow_scoped_context_without_saving(client, planning_case, kind, context_field):
     manager, _, _, _, _, revision, action = planning_case
     client.force_login(manager)
-    context = {"goal": action.goal.strategic_objective, "action": action.goal, "milestone": action}[kind]
+    context = {"goal": action.strategic_objective, "action": action.goal, "milestone": action}[kind]
     response = client.get(
         reverse("management:planning-content-create", args=[kind, revision.pk]), {context_field: context.pk}
     )
@@ -813,7 +812,7 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     client.force_login(manager)
     create_url = reverse("management:planning-content-create", args=["action", revision.pk])
     form = client.get(create_url).context["form"]
-    assert str(form["goal"].value()) == str(action.goal_id)  # Only valid choice.
+    assert not form["goal"].value()  # Optional since actions hang from operational objectives.
     for invalid in ["not-a-uuid", "00000000-0000-0000-0000-000000000001"]:
         form = client.get(create_url, {"goal": invalid}).context["form"]
         assert not form["goal"].value()
@@ -823,7 +822,7 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
     ).context["form"]
     assert form["title"].value() == "Preservar"
     assert not form["owner"].value()
-    assert "goal" in form.errors
+    assert "operational_objective" in form.errors
     edit = reverse("management:planning-content-edit", args=["action", revision.pk, action.pk])
     form = client.get(edit, {"goal": "00000000-0000-0000-0000-000000000001"}).context["form"]
     assert str(form["goal"].value()) == str(action.goal_id)

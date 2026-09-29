@@ -32,6 +32,7 @@ from governance.models import (
     PlanningGoal,
     PlanningNeed,
     PlanningNeedState,
+    PlanningTacticalObjective,
     Product,
     Service,
     Supplier,
@@ -239,17 +240,9 @@ def _protect_plan_content_mapping(instance, action: str, reverse: bool, **kwargs
     }:
         raise ValidationError(gettext("The links of a submitted draft are immutable."))
     if isinstance(instance, PlanningGoal) and action == "pre_add":
-        allowed_revision_ids = {instance.plan_revision_id}
-        if instance.plan_revision.strategic_plan_revision_id:
-            allowed_revision_ids.add(instance.plan_revision.strategic_plan_revision_id)
-        if (
-            instance.indicator_commitments.model.objects.filter(pk__in=kwargs.get("pk_set") or set())
-            .exclude(plan_revision_id__in=allowed_revision_ids)
-            .exists()
-        ):
-            raise ValidationError(
-                gettext("The target indicators shall belong to the linked IT plan or strategic plan.")
-            )
+        chosen = instance.indicator_commitments.model.objects.filter(pk__in=kwargs.get("pk_set") or set())
+        if chosen.exclude(plan_revision_id=instance.plan_revision_id, **instance.commitment_parent).exists():
+            raise ValidationError(gettext("The goal indicators shall belong to the objective of the goal."))
 
 
 for planning_sender in (
@@ -259,6 +252,7 @@ for planning_sender in (
     ICTStrategicObjectiveVersion.configuration_items.through,
     ICTStrategicObjectiveVersion.processes.through,
     PlanningGoal.indicator_commitments.through,
+    PlanningTacticalObjective.programs.through,
     PlanningAction.needs.through,
     PlanningAction.services.through,
     PlanningAction.products.through,

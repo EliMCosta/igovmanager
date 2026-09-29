@@ -642,25 +642,29 @@ def traceability(actor, demand):
         related_queryset(actor, m.PlanningAction)
         .filter(needs__inventory_item=demand)
         .distinct()
-        .select_related("plan_revision__plan", "goal__strategic_objective", "execution_unit")
+        .select_related(
+            "plan_revision__plan",
+            "goal__strategic_objective",
+            "operational_objective__tactical_objective__strategic_objective",
+            "execution_unit",
+        )
     )
     projects = project_queryset_for_user(actor)
     rows = []
+
+    def shown(item, restricted):
+        return item if item and (restricted or item.visibility != "RESTRICTED") else None
+
     for action in actions:
         links = projects.filter(planning_action_links__action=action).distinct()
         updates = action.progress_updates.filter(period__state="APPROVED").order_by("-period__period_end")
         restricted = planning.can_view_cycle(actor, action.plan_revision.plan.cycle, restricted=True)
-        goal = action.goal if restricted or action.goal.visibility != "RESTRICTED" else None
-        objective = (
-            goal.strategic_objective
-            if goal and (restricted or goal.strategic_objective.visibility != "RESTRICTED")
-            else None
-        )
         rows.append(
             {
                 "action": action,
-                "goal": goal,
-                "objective": objective,
+                "goal": shown(action.goal, restricted),
+                "operational_objective": shown(action.operational_objective, restricted),
+                "objective": shown(action.strategic_objective, restricted),
                 "projects": list(links),
                 "official": updates.first(),
                 "url": planning._planning_cycle_link(

@@ -116,6 +116,7 @@ from governance.models import (
     PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPersonnelUpdate,
     PlanningPlanSection,
@@ -127,6 +128,7 @@ from governance.models import (
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     PlanningVisibility,
     Product,
@@ -797,21 +799,20 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         capabilities = capabilities.exclude(visibility=PlanningVisibility.RESTRICTED)
     querysets = {
         "theme": PlanningStrategicTheme.objects.filter(plan_revision=parent),
-        "objective": ICTStrategicObjectiveVersion.objects.filter(
-            plan_revision=parent.strategic_plan_revision or parent
+        "objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=parent),
+        "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(
+            plan_revision=strategic_revision
+            if isinstance(form.instance, PlanningTacticalObjective)
+            else parent
         ),
-        "strategic_objective": ICTStrategicObjectiveVersion.objects.filter(plan_revision=strategic_revision),
+        "tactical_objective": PlanningTacticalObjective.objects.filter(plan_revision=parent),
+        "operational_objective": PlanningOperationalObjective.objects.filter(plan_revision=parent),
         "goal": PlanningGoal.objects.filter(plan_revision=parent),
         "action": PlanningAction.objects.filter(plan_revision=parent),
         "capability": capabilities,
         "need": needs,
         "needs": needs,
-        "indicator_commitments": PlanningIndicatorCommitment.objects.filter(
-            plan_revision__in=[parent, strategic_revision]
-        ),
-        "key_results": PlanningIndicatorCommitment.objects.filter(
-            plan_revision__in=[parent, strategic_revision]
-        ),
+        "indicator_commitments": PlanningIndicatorCommitment.objects.filter(plan_revision=parent),
         "template_section": parent.plan.cycle.template.optional_sections.filter(
             active=True, phase__in=["STRATEGY", "PLANNING"]
         ).filter(Q(applies_to=parent.plan.kind) | Q(applies_to__isnull=True)),
@@ -819,6 +820,12 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
     for field, queryset in querysets.items():
         if field in form.fields:
             form.fields[field].queryset = queryset
+    if isinstance(form.instance, (PlanningTacticalObjective, PlanningOperationalObjective)):
+        from work.ppm_services import visible as ppm_visible
+
+        for field in ("programs", "program"):
+            if field in form.fields:
+                form.fields[field].queryset = ppm_visible(request.user, "program")
     if "linked_risk" in form.fields:
         form.fields["linked_risk"].queryset = _scoped(GovernanceRisk.objects.all(), request)
     if "governance_risks" in form.fields:
@@ -898,7 +905,7 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
     if model is ICTStrategicObjectiveVersion and item is None:
         initial = {"start_date": parent.start_date, "target_date": parent.end_date}
     if item is None:
-        for field in ("strategic_objective", "goal", "action"):
+        for field in ("strategic_objective", "tactical_objective", "operational_objective", "goal", "action"):
             if request.GET.get(field):
                 initial[field] = request.GET[field]
     form = form_class(request.POST or None, instance=item, initial=initial)
@@ -946,10 +953,6 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
             form.fields["existing_objective"].queryset = ICTStrategicObjective.objects.filter(
                 pk__in=[objective.pk for objective in available]
             ).exclude(pk__in=linked_ids)
-    if request.method == "POST" and model is PlanningAction and form.is_valid():
-        goal, chosen = form.cleaned_data.get("goal"), form.cleaned_data.get("key_results")
-        if goal and chosen and chosen.exclude(pk__in=goal.indicator_commitments.values("pk")).exists():
-            form.add_error("key_results", gettext("Choose only key results of the selected goal."))
     if request.method == "POST" and form.is_valid():
         saved = form.save(commit=False)
         setattr(saved, parent_field, parent)

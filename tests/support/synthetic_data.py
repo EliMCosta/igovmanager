@@ -168,6 +168,7 @@ from governance.models import (
     PlanningNeedDisposition,
     PlanningNeedState,
     PlanningObjectiveUpdate,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPrinciple,
     PlanningPriorityCriterion,
@@ -176,6 +177,7 @@ from governance.models import (
     PlanningRiskResponse,
     PlanningRiskUpdate,
     PlanningScope,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     PlanningTeamRole,
     PlanningTemplate,
@@ -1159,7 +1161,8 @@ def _seed_governance(context: SyntheticContext) -> None:
         owner=diego,
         contract=context.contracts["normal"],
         unit_of_measure=indicator_unit,
-        management_level="OPERATIONAL",
+        # Key result of the seeded IT strategic objective (ACE-OBJ-01).
+        management_level="STRATEGIC",
         nature="INPUT",
         direction=IndicatorDirection.AT_LEAST,
         target_value=Decimal("99.9000"),
@@ -1544,10 +1547,30 @@ def _seed_planning(context: SyntheticContext) -> None:
         visibility=PlanningVisibility.PUBLIC,
     )
     goal.indicator_commitments.add(commitment)
+    tactical_objective = _checked(
+        PlanningTacticalObjective,
+        plan_revision=plan_revision,
+        code="ACE-OT-01",
+        title="Resilient service platform",
+        description="Remove structural causes of service interruptions.",
+        owner=bruno,
+        strategic_objective=objective_version,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    operational_objective = _checked(
+        PlanningOperationalObjective,
+        plan_revision=plan_revision,
+        code="ACE-OO-01",
+        title="Redundant critical components",
+        description="Eliminate single points of failure in the service platform.",
+        owner=bruno,
+        tactical_objective=tactical_objective,
+        visibility=PlanningVisibility.PUBLIC,
+    )
     action = _checked(
         PlanningAction,
         plan_revision=plan_revision,
-        goal=goal,
+        operational_objective=operational_objective,
         code="ACE-ACAO-01",
         estimated_person_days=20,
         execution_unit=context.units["TIC"],

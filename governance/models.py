@@ -5,6 +5,8 @@ import json
 import uuid
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from functools import reduce
+from operator import or_
 from pathlib import Path
 from typing import Any
 
@@ -3510,6 +3512,29 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         )
 
 
+def _single_parent(*names: str) -> models.Q:
+    """Exactly one of the given foreign keys is set."""
+    return reduce(or_, (models.Q(**{f"{name}__isnull": name != keep for name in names}) for keep in names))
+
+
+def _commitment_progress(commitments, period):
+    """Average commitment progress at the period end; unmeasured commitments count as zero."""
+    linked = {
+        row.commitment_id: row.measurement
+        for row in period.indicator_measurements.select_related("measurement")
+    }
+    values = [
+        commitment.key_result(
+            linked.get(commitment.pk) or commitment.latest_measurement(period.period_end),
+            today=period.period_end,
+        )["progress"]
+        for commitment in commitments.filter(plan_revision_id=period.plan_revision_id)
+    ]
+    if all(value is None for value in values):
+        return None
+    return round(sum(value or 0 for value in values) / len(values))
+
+
 class ICTPlanRevisionContent(TimeStampedUUIDModel):
     plan_revision = models.ForeignKey(
         ICTPlanRevision,
@@ -3812,21 +3837,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
         )
 
     def key_result_progress(self, period):
-        """Average key-result progress at the period end; unmeasured key results count as zero."""
-        linked = {
-            row.commitment_id: row.measurement
-            for row in period.indicator_measurements.select_related("measurement")
-        }
-        values = [
-            commitment.key_result(
-                linked.get(commitment.pk) or commitment.latest_measurement(period.period_end),
-                today=period.period_end,
-            )["progress"]
-            for commitment in self.indicator_commitments.filter(plan_revision_id=period.plan_revision_id)
-        ]
-        if all(value is None for value in values):
-            return None
-        return round(sum(value or 0 for value in values) / len(values))
+        return _commitment_progress(self.indicator_commitments, period)
 
     def __str__(self) -> str:
         return f"{self.objective.code} — {self.title}"
@@ -3923,12 +3934,151 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
         return super().delete(*args, **kwargs)
 
 
+class PlanningTacticalObjective(ICTPlanRevisionContent):
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_planning_tactical_objectives",
+        verbose_name=gettext_lazy("Owner"),
+    )
+    strategic_objective = models.ForeignKey(
+        ICTStrategicObjectiveVersion,
+        on_delete=models.PROTECT,
+        related_name="tactical_objectives",
+        verbose_name=gettext_lazy("IT strategic objective"),
+    )
+    programs = models.ManyToManyField(
+        "work.Program",
+        blank=True,
+        related_name="tactical_objectives",
+        verbose_name=gettext_lazy("Programs and initiatives"),
+    )
+
+    class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Tactical objective")
+        verbose_name_plural = gettext_lazy("Tactical objectives")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan_revision", "code"], name="uniq_planning_tactical_objective_code"
+            )
+        ]
+
+    def clean(self) -> None:
+        if not self.plan_revision_id:
+            return
+        revision = self.plan_revision
+        if revision.plan.kind not in {ICTPlanKind.TACTICAL, ICTPlanKind.CONSOLIDATED}:
+            raise ValidationError(
+                {
+                    "plan_revision": gettext(
+                        "Tactical objectives belong to an IT tactical plan or to the consolidated plan."
+                    )
+                }
+            )
+        if self.strategic_objective_id and self.strategic_objective.plan_revision_id != (
+            revision.strategic_plan_revision_id or revision.pk
+        ):
+            raise ValidationError(
+                {"strategic_objective": gettext("The objective must belong to the linked IT strategic plan.")}
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def progress(self, period):
+        return _commitment_progress(self.indicator_commitments, period)
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.title}"
+
+
+class PlanningOperationalObjective(ICTPlanRevisionContent):
+    code = models.CharField(max_length=60, verbose_name=gettext_lazy("Code"))
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    description = models.TextField(verbose_name=gettext_lazy("Description"))
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_planning_operational_objectives",
+        verbose_name=gettext_lazy("Owner"),
+    )
+    tactical_objective = models.ForeignKey(
+        PlanningTacticalObjective,
+        on_delete=models.PROTECT,
+        related_name="operational_objectives",
+        verbose_name=gettext_lazy("Tactical objective"),
+    )
+    program = models.ForeignKey(
+        "work.Program",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="operational_objectives",
+        verbose_name=gettext_lazy("Program"),
+    )
+
+    class Meta(ICTPlanRevisionContent.Meta):
+        verbose_name = gettext_lazy("Operational objective")
+        verbose_name_plural = gettext_lazy("Operational objectives")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan_revision", "code"], name="uniq_planning_operational_objective_code"
+            )
+        ]
+
+    def clean(self) -> None:
+        if not self.tactical_objective_id:
+            return
+        if self.tactical_objective.plan_revision_id != self.plan_revision_id:
+            raise ValidationError(
+                {"tactical_objective": gettext("The tactical objective must belong to the same revision.")}
+            )
+        if self.program_id and not self.tactical_objective.programs.filter(pk=self.program_id).exists():
+            raise ValidationError(
+                {"program": gettext("Select one of the programs of the tactical objective.")}
+            )
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.code = self.code.strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def progress(self, period):
+        return _commitment_progress(self.indicator_commitments, period)
+
+    def __str__(self) -> str:
+        return f"{self.code} — {self.title}"
+
+
 class PlanningIndicatorCommitment(ICTPlanRevisionContent):
     objective = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="indicator_commitments",
         verbose_name=gettext_lazy("Objective"),
+    )
+    tactical_objective = models.ForeignKey(
+        PlanningTacticalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicator_commitments",
+        verbose_name=gettext_lazy("Tactical objective"),
+    )
+    operational_objective = models.ForeignKey(
+        PlanningOperationalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="indicator_commitments",
+        verbose_name=gettext_lazy("Operational objective"),
     )
     indicator = models.ForeignKey(
         "PerformanceIndicator",
@@ -3966,21 +4116,44 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
             models.UniqueConstraint(
                 fields=["plan_revision", "indicator"],
                 name="uniq_planning_indicator_commitment",
-            )
+            ),
+            models.CheckConstraint(
+                condition=_single_parent("objective", "tactical_objective", "operational_objective"),
+                name="planning_commitment_single_level",
+                violation_error_message=gettext_lazy("Link exactly one objective."),
+            ),
         ]
 
+    @property
+    def level(self) -> str:
+        if self.tactical_objective_id:
+            return IndicatorManagementLevel.TACTICAL
+        if self.operational_objective_id:
+            return IndicatorManagementLevel.OPERATIONAL
+        return IndicatorManagementLevel.STRATEGIC
+
+    @property
+    def parent(self):
+        return self.objective or self.tactical_objective or self.operational_objective
+
     def clean(self) -> None:
-        if self.objective_id and self.plan_revision_id:
-            revision = self.plan_revision
-            expected_revision_id = (
-                revision.strategic_plan_revision_id
-                if revision.plan.kind == ICTPlanKind.TACTICAL
-                else revision.pk
+        if self.objective_id and (
+            self.plan_revision.plan.kind not in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
+            or self.objective.plan_revision_id != self.plan_revision_id
+        ):
+            raise ValidationError(
+                {"objective": gettext("Key results belong to IT strategic objectives of the same revision.")}
             )
-            if self.objective.plan_revision_id != expected_revision_id:
-                raise ValidationError(
-                    {"objective": gettext("The objective shall be the applicable strategic review.")}
-                )
+        for field in ("tactical_objective", "operational_objective"):
+            if (
+                getattr(self, f"{field}_id")
+                and getattr(self, field).plan_revision_id != self.plan_revision_id
+            ):
+                raise ValidationError({field: gettext("The objective must belong to the same revision.")})
+        if self.ambition != KeyResultAmbition.COMMITTED and not self.objective_id:
+            raise ValidationError(
+                {"ambition": gettext("Only key results of IT strategic objectives can be aspirational.")}
+            )
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
@@ -3988,8 +4161,6 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                 {"target_date": gettext("The target must be within the duration of the plan.")}
             )
         if self.indicator_id and self.plan_revision_id:
-            kind = self.plan_revision.plan.kind
-            level = self.indicator.management_level
             previous_indicator_id = (
                 type(self).objects.filter(pk=self.pk).values_list("indicator_id", flat=True).first()
                 if self.pk
@@ -3999,20 +4170,9 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                 self._state.adding or previous_indicator_id != self.indicator_id
             ):
                 raise ValidationError({"indicator": gettext("Select an active indicator.")})
-            if kind == ICTPlanKind.STRATEGIC and level != IndicatorManagementLevel.STRATEGIC:
+            if self.parent is not None and self.indicator.management_level != self.level:
                 raise ValidationError(
-                    {"indicator": gettext("The IT strategic plan only accepts strategic indicators.")}
-                )
-            if kind == ICTPlanKind.TACTICAL and level not in {
-                IndicatorManagementLevel.TACTICAL,
-                IndicatorManagementLevel.OPERATIONAL,
-            }:
-                raise ValidationError(
-                    {
-                        "indicator": gettext(
-                            "Specific commitments of the IT Tactical Plan shall be tactical or operational."
-                        )
-                    }
+                    {"indicator": gettext("The indicator management level must match the objective level.")}
                 )
             # Annual indices (iGG, iGovTI) fit a quarterly plan: the periodicity must be the plan's
             # cadence or a multiple of it, and a measurement is required only when it falls due.
@@ -4103,8 +4263,26 @@ class PlanningGoal(ICTPlanRevisionContent):
     strategic_objective = models.ForeignKey(
         ICTStrategicObjectiveVersion,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="goals",
         verbose_name=gettext_lazy("Strategic ICT target"),
+    )
+    tactical_objective = models.ForeignKey(
+        PlanningTacticalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="goals",
+        verbose_name=gettext_lazy("Tactical objective"),
+    )
+    operational_objective = models.ForeignKey(
+        PlanningOperationalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="goals",
+        verbose_name=gettext_lazy("Operational objective"),
     )
     indicator_commitments = models.ManyToManyField(
         PlanningIndicatorCommitment,
@@ -4117,20 +4295,55 @@ class PlanningGoal(ICTPlanRevisionContent):
         verbose_name = gettext_lazy("Planning goal")
         verbose_name_plural = gettext_lazy("Planning goals")
         constraints = [
-            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_goal_code")
+            models.UniqueConstraint(fields=["plan_revision", "code"], name="uniq_planning_goal_code"),
+            models.CheckConstraint(
+                condition=_single_parent(
+                    "strategic_objective", "tactical_objective", "operational_objective"
+                ),
+                name="planning_goal_single_level",
+                violation_error_message=gettext_lazy("Link exactly one objective."),
+            ),
         ]
 
+    @property
+    def level(self) -> str:
+        if self.tactical_objective_id:
+            return IndicatorManagementLevel.TACTICAL
+        if self.operational_objective_id:
+            return IndicatorManagementLevel.OPERATIONAL
+        return IndicatorManagementLevel.STRATEGIC
+
+    @property
+    def parent(self):
+        return self.strategic_objective or self.tactical_objective or self.operational_objective
+
+    @property
+    def commitment_parent(self) -> dict:
+        """Lookup selecting the indicator commitments of this goal's own objective."""
+        return {
+            "objective_id": self.strategic_objective_id,
+            "tactical_objective_id": self.tactical_objective_id,
+            "operational_objective_id": self.operational_objective_id,
+        }
+
     def clean(self) -> None:
-        if self.strategic_objective_id:
-            strategic_revision = self.plan_revision.strategic_plan_revision or self.plan_revision
-            if self.strategic_objective.plan_revision_id != strategic_revision.pk:
-                raise ValidationError(
-                    {
-                        "strategic_objective": gettext(
-                            "The objective must belong to the linked IT strategic plan."
-                        )
-                    }
-                )
+        if self.strategic_objective_id and (
+            self.plan_revision.plan.kind not in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
+            or self.strategic_objective.plan_revision_id != self.plan_revision_id
+        ):
+            raise ValidationError(
+                {
+                    "strategic_objective": gettext(
+                        "Strategic goals belong to IT strategic objectives of the same revision."
+                    )
+                }
+            )
+        for field in ("tactical_objective", "operational_objective"):
+            if (
+                getattr(self, f"{field}_id")
+                and getattr(self, field).plan_revision_id != self.plan_revision_id
+            ):
+                raise ValidationError({field: gettext("The objective must belong to the same revision.")})
         if self.target_date and not (
             self.plan_revision.start_date <= self.target_date <= self.plan_revision.end_date
         ):
@@ -4218,8 +4431,21 @@ class PlanningAction(ICTPlanRevisionContent):
         related_name="actions",
         verbose_name=gettext_lazy("Thematic Annex"),
     )
+    operational_objective = models.ForeignKey(
+        PlanningOperationalObjective,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actions",
+        verbose_name=gettext_lazy("Operational objective"),
+    )
     goal = models.ForeignKey(
-        PlanningGoal, on_delete=models.PROTECT, related_name="actions", verbose_name=gettext_lazy("Target")
+        PlanningGoal,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="actions",
+        verbose_name=gettext_lazy("Target"),
     )
     predecessor_action = models.ForeignKey(
         "self",
@@ -4282,13 +4508,6 @@ class PlanningAction(ICTPlanRevisionContent):
         related_name="planning_actions",
         verbose_name=gettext_lazy("Monitoring indicators (KPI)"),
     )
-    key_results = models.ManyToManyField(
-        PlanningIndicatorCommitment,
-        blank=True,
-        related_name="actions",
-        verbose_name=gettext_lazy("Key results pursued"),
-        help_text=gettext_lazy("Leave empty when the action serves every key result of its goal."),
-    )
 
     class Meta(ICTPlanRevisionContent.Meta):
         verbose_name = gettext_lazy("Planning action")
@@ -4336,6 +4555,29 @@ class PlanningAction(ICTPlanRevisionContent):
                 )
         if self.goal_id and self.goal.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"goal": gettext("The goal must belong to the same revision.")})
+        if self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
+            if self.operational_objective_id:
+                raise ValidationError(
+                    {
+                        "operational_objective": gettext(
+                            "Macro actions of the IT strategic plan have no operational objective."
+                        )
+                    }
+                )
+            if not self.goal_id or not self.goal.strategic_objective_id:
+                raise ValidationError({"goal": gettext("Select a strategic goal of this revision.")})
+        elif not self.operational_objective_id:
+            raise ValidationError(
+                {"operational_objective": gettext("Select the operational objective of the action.")}
+            )
+        elif self.operational_objective.plan_revision_id != self.plan_revision_id:
+            raise ValidationError(
+                {"operational_objective": gettext("The objective must belong to the same revision.")}
+            )
+        elif self.goal_id and self.goal.operational_objective_id != self.operational_objective_id:
+            raise ValidationError(
+                {"goal": gettext("The goal must belong to the operational objective of the action.")}
+            )
         if self.planned_end and self.planned_start and self.planned_end < self.planned_start:
             raise ValidationError({"planned_end": gettext("The end cannot precede the beginning.")})
         if self.planned_start and self.planned_start < self.plan_revision.start_date:
@@ -4362,14 +4604,22 @@ class PlanningAction(ICTPlanRevisionContent):
                 "contracts",
                 "governance_risks",
                 "linked_indicators",
-                "key_results",
             ]
         )
         super().save(*args, **kwargs)
 
+    @property
+    def strategic_objective(self):
+        if self.operational_objective_id:
+            return self.operational_objective.tactical_objective.strategic_objective
+        return self.goal.strategic_objective if self.goal_id else None
+
     def served_key_results(self):
-        chosen = self.key_results.all()
-        return chosen if chosen.exists() else self.goal.indicator_commitments.all()
+        """Key results of the IT strategic objective the action ultimately serves."""
+        objective = self.strategic_objective
+        return (
+            objective.indicator_commitments.all() if objective else PlanningIndicatorCommitment.objects.none()
+        )
 
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
@@ -6903,6 +7153,7 @@ class IndicatorNature(models.TextChoices):
     OUTPUT = "OUTPUT", gettext_lazy("Product")
     OUTCOME = "OUTCOME", gettext_lazy("Result")
     IMPACT = "IMPACT", gettext_lazy("Impact")
+    RISK = "RISK", gettext_lazy("Risk (KRI)")
 
 
 class PerformanceIndicator(TimeStampedUUIDModel):

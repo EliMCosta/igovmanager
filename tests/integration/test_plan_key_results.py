@@ -1,4 +1,5 @@
-"""KPI + OKR on one indicator catalog: plan key results, the projects that support them and attested rollup."""
+"""Key results of IT strategic objectives: the projects that support them (derived through the objective
+hierarchy) and the attested rollup."""
 
 from decimal import Decimal
 
@@ -10,7 +11,6 @@ from django.utils import timezone
 from core.models import Role, RoleAssignment
 from governance import models as m
 from governance.services import planning
-from governance.services.planning import plan_content_issues
 from tests.support.planning_helpers import planned_objective
 from tests.support.project_workspace import project_setup as _fixture_project_setup
 from work.models import PlanningActionProjectLink
@@ -27,9 +27,9 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
         code="KR-ADOPTION",
         name="Adoção do serviço digital",
         description="Percentual de atendimentos digitais",
-        objective=action.goal.strategic_objective.objective,
+        objective=action.strategic_objective.objective,
         owner=action.owner,
-        management_level="TACTICAL" if revision.plan.kind == "TACTICAL" else "STRATEGIC",
+        management_level="STRATEGIC",
         nature="OUTCOME",
         unit_of_measure=m.ReferenceValue.objects.get(kind="INDICATOR_UNIT", code="PERCENT"),
         direction=direction,
@@ -41,13 +41,12 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
     revision.refresh_from_db()
     commitment = m.PlanningIndicatorCommitment.objects.create(
         plan_revision=revision,
-        objective=action.goal.strategic_objective,
+        objective=action.strategic_objective,
         indicator=indicator,
         baseline_value=Decimal("50"),
         target_value=Decimal("90"),
         target_date=revision.end_date,
     )
-    action.goal.indicator_commitments.add(commitment)
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     today = timezone.localdate()
     m.IndicatorMeasurement.objects.create(
@@ -69,7 +68,7 @@ def test_plan_key_results_read_official_measurements(project_setup, user_factory
     action, commitment, indicator = _plan_key_result(project)
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER)
 
-    # The action pursues every key result of its goal until specific ones are chosen.
+    # Action → operational → tactical → IT strategic objective: the action serves that objective's key results.
     assert list(action.served_key_results()) == [commitment]
     [row] = supported_key_results(project, viewer)
     assert row["commitment"] == commitment and row["actions"] == [action]
@@ -98,7 +97,7 @@ def test_attested_objective_progress_explains_deviation():
     update.clean()
 
 
-def test_action_pursues_only_key_results_of_its_goal(project_setup):
+def test_action_serves_every_key_result_of_its_strategic_objective(project_setup):
     _actor, project = project_setup
     action, commitment, indicator = _plan_key_result(project)
     indicator = m.PerformanceIndicator.objects.create(
@@ -110,7 +109,7 @@ def test_action_pursues_only_key_results_of_its_goal(project_setup):
         code="KR-OTHER",
     )
     m.ICTPlanRevision.objects.filter(pk=commitment.plan_revision_id).update(state="DRAFT")
-    outside = m.PlanningIndicatorCommitment.objects.create(
+    other = m.PlanningIndicatorCommitment.objects.create(
         plan_revision=commitment.plan_revision,
         objective=commitment.objective,
         indicator=indicator,
@@ -118,10 +117,7 @@ def test_action_pursues_only_key_results_of_its_goal(project_setup):
         target_value=Decimal("95"),
         target_date=commitment.target_date,
     )
-    action.key_results.add(outside)
-    assert list(action.served_key_results()) == [outside]
-    issues = plan_content_issues(action.plan_revision)
-    assert f"A ação {action.code} só pode perseguir resultados-chave da sua meta." in issues
+    assert set(action.served_key_results()) == {commitment, other}
 
 
 def _strategy_page(client, user, revision):
@@ -256,18 +252,15 @@ def test_exact_indicator_direction_reaches_plan_rollups(project_setup):
     assert commitment.objective.key_result_progress(period) == 50
 
 
-@pytest.mark.parametrize("explicit", [False, True])
-def test_action_kr_links_respect_visibility(project_setup, user_factory, client, explicit):
+def test_action_kr_links_respect_visibility(project_setup, user_factory, client):
     _actor, project = project_setup
     action, commitment, _indicator = _plan_key_result(project)
-    if explicit:
-        action.key_results.add(commitment)
     m.PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(visibility="RESTRICTED")
     viewer = user_factory(role=Role.GOVERNANCE_MANAGER)
     assert not planning.can_view_cycle(viewer, action.plan_revision.plan.cycle, restricted=True)
     response = _strategy_page(client, viewer, action.plan_revision)
     assert "KR-ADOPTION" not in response.content.decode()
-    # A cycle reviewer retains the restricted link, for both explicit and inherited KRs.
+    # A cycle reviewer retains the restricted link.
     reviewer = action.plan_revision.plan.cycle.preparation_body.chair
     assert planning.can_view_cycle(reviewer, action.plan_revision.plan.cycle, restricted=True)
     response = _strategy_page(client, reviewer, action.plan_revision)

@@ -12,6 +12,7 @@ from governance.services import planning_value as value
 from governance.services.planning import plan_content_issues, plan_payload
 from tests.support.paths import REPO_ROOT as REPO_ROOT
 from tests.support.planning import _approve_plan as _approve_plan
+from tests.support.planning import _indicator
 from tests.support.planning_value import demand as demand
 from tests.support.planning_value import english_messages as english_messages
 from tests.support.planning_value import option as option
@@ -362,14 +363,21 @@ def test_closed_need_requires_explicit_reopening(planning_case):
 
 
 def test_all_committed_outcomes_are_required_to_satisfy_a_need(planning_case):
-    from tests.support.planning import _strategic_content
-
     actor, _, _, _, need, revision, action = planning_case
-    _, second = _strategic_content(revision, actor, code="SECOND-OUTCOME")
+    first = action.goal.indicator_commitments.get()
+    indicator = _indicator(first.indicator, "SECOND-OUTCOME", "OPERATIONAL")
+    second = m.PlanningIndicatorCommitment.objects.create(
+        plan_revision=revision,
+        operational_objective=action.operational_objective,
+        indicator=indicator,
+        baseline_value=first.baseline_value,
+        target_value=first.target_value,
+        target_date=first.target_date,
+    )
     # A second action contributes an independently measurable outcome to the same need.
     second_goal = m.PlanningGoal.objects.create(
         plan_revision=revision,
-        strategic_objective=second.objective,
+        operational_objective=action.operational_objective,
         code="SECOND-GOAL",
         title="Second outcome",
         description="Second outcome",
@@ -380,6 +388,7 @@ def test_all_committed_outcomes_are_required_to_satisfy_a_need(planning_case):
     second_goal.indicator_commitments.add(second)
     second_action = m.PlanningAction.objects.create(
         plan_revision=revision,
+        operational_objective=action.operational_objective,
         goal=second_goal,
         code="SECOND-ACTION",
         title="Second action",
@@ -393,7 +402,7 @@ def test_all_committed_outcomes_are_required_to_satisfy_a_need(planning_case):
     item = need.inventory_item
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     value.transition_demand(actor, item, "VERIFY", "Assess both outcomes")
-    for index, commitment in enumerate((action.goal.indicator_commitments.get(), second)):
+    for index, commitment in enumerate((first, second)):
         measurement = m.IndicatorMeasurement.objects.create(
             indicator=commitment.indicator,
             period_start=revision.start_date,

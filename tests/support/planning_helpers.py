@@ -223,9 +223,25 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     revision = version.plan_revision
     m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
     revision.refresh_from_db()
-    goal = m.PlanningGoal.objects.create(
+    tactical = m.PlanningTacticalObjective.objects.create(
         plan_revision=revision,
         strategic_objective=version,
+        code="EXEC",
+        title="Executar compromissos",
+        description="Objetivo tático do teste de domínio.",
+        owner=planner,
+    )
+    operational = m.PlanningOperationalObjective.objects.create(
+        plan_revision=revision,
+        tactical_objective=tactical,
+        code="EXEC",
+        title="Executar compromisso",
+        description="Objetivo operacional do teste de domínio.",
+        owner=planner,
+    )
+    goal = m.PlanningGoal.objects.create(
+        plan_revision=revision,
+        operational_objective=operational,
         code="EXEC",
         title="Executar compromisso",
         description="Compromisso planejado para o teste de domínio.",
@@ -235,6 +251,7 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
     )
     action = m.PlanningAction.objects.create(
         plan_revision=revision,
+        operational_objective=operational,
         goal=goal,
         code="EXEC",
         title="Executar compromisso",

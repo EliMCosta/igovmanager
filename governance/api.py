@@ -2001,7 +2001,7 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
 
 class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
     queryset = PlanningIndicatorCommitment.objects.select_related(
-        "plan_revision__plan__cycle", "objective", "indicator"
+        "plan_revision__plan__cycle", "objective", "tactical_objective", "operational_objective", "indicator"
     )
     serializer_class = PlanningIndicatorCommitmentSerializer
 
@@ -2016,7 +2016,11 @@ class PlanningIndicatorCommitmentViewSet(PlanningPlanContentViewSet):
 
 class PlanningGoalViewSet(PlanningPlanContentViewSet):
     queryset = PlanningGoal.objects.select_related(
-        "plan_revision__plan__cycle", "strategic_objective", "owner"
+        "plan_revision__plan__cycle",
+        "strategic_objective",
+        "tactical_objective",
+        "operational_objective",
+        "owner",
     ).prefetch_related("indicator_commitments")
     serializer_class = PlanningGoalSerializer
 

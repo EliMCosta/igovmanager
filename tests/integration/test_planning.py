@@ -54,7 +54,6 @@ from governance.models import (
     PlanningDecisionOutcome,
     PlanningFoundationRevision,
     PlanningFoundationState,
-    PlanningGoal,
     PlanningGuidingDocument,
     PlanningIndicatorCommitment,
     PlanningMode,
@@ -72,6 +71,7 @@ from governance.models import (
     PlanningReferenceDocument,
     PlanningScope,
     PlanningStrategicTheme,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     PlanningTeamRole,
     PlanningTemplate,
@@ -312,13 +312,15 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
     objective.services.add(linked_service)
     action, _budget, _risk = _tactical_content(revision, objective, indicator, need, manager)
     goal = action.goal
+    kpi = goal.indicator_commitments.get()
     hash_with_indicator_mapping = _plan_content_hash(revision)
     goal.indicator_commitments.clear()
     assert _plan_content_hash(revision) != hash_with_indicator_mapping
-    goal.indicator_commitments.add(indicator)
+    goal.indicator_commitments.add(kpi)
     restricted_action = PlanningAction.objects.create(
         execution_unit=need.unit,
         plan_revision=revision,
+        operational_objective=action.operational_objective,
         goal=goal,
         code="ACAO-RESTRITA",
         estimated_person_days=1,
@@ -475,6 +477,9 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
         actual_value=Decimal("99.7500"),
         narrative="Disponibilidade apurada no período.",
     )
+    set_planning_indicator_measurement(
+        period, manager, commitment=kpi, actual_value=Decimal("80"), narrative="Redundância apurada."
+    )
     submit_monitoring_period(period, manager, approver)
     indicator_measurement.measurement.refresh_from_db()
     assert indicator_measurement.measurement.state == "REVIEW"
@@ -528,13 +533,14 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
             deviation_reason="Entregas ainda não refletidas na medição oficial.",
             updated_by=manager,
         )
-        set_planning_indicator_measurement(
-            candidate,
-            manager,
-            commitment=indicator,
-            actual_value=Decimal("99.8000"),
-            narrative="Atualização completa do indicador.",
-        )
+        for commitment in (indicator, kpi):
+            set_planning_indicator_measurement(
+                candidate,
+                manager,
+                commitment=commitment,
+                actual_value=Decimal("99.8000"),
+                narrative="Atualização completa do indicador.",
+            )
 
     later_period = remaining_periods[1]
     fill_monitoring(later_period, status="AT_RISK", progress=70)
@@ -727,7 +733,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     )
     tactical_commitment = PlanningIndicatorCommitment.objects.create(
         plan_revision=tactical_v2,
-        objective=objective_v1,
+        tactical_objective=PlanningTacticalObjective.objects.get(plan_revision=tactical_v2),
         indicator=tactical_indicator,
         baseline_value=Decimal("80"),
         target_value=Decimal("85"),
@@ -745,16 +751,16 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     tactical_plan.refresh_from_db()
     tactical_v1.refresh_from_db()
     tactical_v2.refresh_from_db()
-    retargeted_goal = PlanningGoal.objects.get(plan_revision=tactical_v2, code="META-001")
+    retargeted = PlanningTacticalObjective.objects.get(plan_revision=tactical_v2, code="OT-001")
     assert tactical_plan.current_revision is None
     assert tactical_v1.state == ICTPlanRevisionState.SUPERSEDED
     assert tactical_v2.state == ICTPlanRevisionState.RETURNED
     assert tactical_v2.strategic_plan_revision == strategic_v2
-    assert retargeted_goal.strategic_objective == objective_v2
-    assert list(retargeted_goal.indicator_commitments.all()) == [indicator_v2]
-    assert duplicate_code_commitment not in retargeted_goal.indicator_commitments.all()
+    # Remapped by objective identity, not by the (duplicated) code.
+    assert retargeted.strategic_objective == objective_v2
+    assert retargeted.strategic_objective != duplicate_code_commitment.objective
     tactical_commitment.refresh_from_db()
-    assert tactical_commitment.objective == objective_v2
+    assert tactical_commitment.tactical_objective == retargeted
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
@@ -794,10 +800,9 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
     _approve_plan(strategic_v3, approver, **_decision("ATA-STRAT-3"))
     strategic_v3.refresh_from_db()
     tactical_v3.refresh_from_db()
-    stale_goal = PlanningGoal.objects.get(plan_revision=tactical_v3, code="META-001")
+    stale = PlanningTacticalObjective.objects.get(plan_revision=tactical_v3, code="OT-001")
     assert tactical_v3.strategic_plan_revision == strategic_v2
-    assert stale_goal.strategic_objective == objective_v2
-    assert list(stale_goal.indicator_commitments.all()) == [indicator_v2]
+    assert stale.strategic_objective == objective_v2
 
     tactical_v3.strategic_plan_revision = strategic_v3
     tactical_v3.save()
@@ -806,7 +811,7 @@ def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(cli
 
 
 @pytest.mark.django_db
-def test_annual_clone_preserves_tactical_commitment_to_strategic_objective(
+def test_annual_clone_preserves_tactical_commitment_under_strategic_objective(
     unit,
     user_factory,
 ):
@@ -857,7 +862,7 @@ def test_annual_clone_preserves_tactical_commitment_to_strategic_objective(
     )
     PlanningIndicatorCommitment.objects.create(
         plan_revision=tactical_revision,
-        objective=objective,
+        tactical_objective=PlanningTacticalObjective.objects.get(plan_revision=tactical_revision),
         indicator=tactical_indicator,
         baseline_value=Decimal("80"),
         target_value=Decimal("85"),
@@ -876,7 +881,8 @@ def test_annual_clone_preserves_tactical_commitment_to_strategic_objective(
     assert cloned_foundation.predecessor == foundation
     assert cloned_tactical.predecessor == tactical_revision
     assert cloned_tactical.strategic_plan_revision == strategic_revision
-    assert cloned_tactical_commitment.objective == objective
+    assert cloned_tactical_commitment.tactical_objective.plan_revision == cloned_tactical
+    assert cloned_tactical_commitment.tactical_objective.strategic_objective == objective
 
 
 @pytest.mark.django_db
@@ -2144,7 +2150,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         periodicity=cycle.monitoring_cadence,
         calculation_method="Cálculo.",
     )
-    with pytest.raises(ValidationError, match="plano estratégico de TI aceita somente"):
+    with pytest.raises(ValidationError, match="nível de gestão do indicador"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=revision,
             objective=objective,
@@ -2266,7 +2272,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
         manager,
         strategic=revision,
     )
-    with pytest.raises(ValidationError, match="plano tático de TI"):
+    with pytest.raises(ValidationError, match="objetivos estratégicos de TI da mesma revisão"):
         PlanningIndicatorCommitment.objects.create(
             plan_revision=tactical_revision,
             objective=objective,
@@ -2607,12 +2613,11 @@ def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
 
     tactical_v2.refresh_from_db()
     action.refresh_from_db()
-    action.goal.refresh_from_db()
     assert tactical_v2.state == ICTPlanRevisionState.DRAFT
     assert not tactical_v2.decisions.exists()
     assert hash_calls == ([] if missing_macro else [tactical_v2.pk])
     assert action.strategic_action_id == (old_macro_id if missing_macro else macro.pk)
     assert tactical_v2.strategic_plan_revision_id == (strategic_v1.pk if missing_macro else strategic_v2.pk)
-    assert action.goal.strategic_objective.plan_revision_id == (
+    assert action.strategic_objective.plan_revision_id == (
         strategic_v1.pk if missing_macro else strategic_v2.pk
     )

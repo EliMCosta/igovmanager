@@ -49,6 +49,7 @@ from governance.models import (
     PlanningNeedCategory,
     PlanningNeedDisposition,
     PlanningNeedState,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPrinciple,
     PlanningPriorityCriterion,
@@ -56,6 +57,7 @@ from governance.models import (
     PlanningRisk,
     PlanningRiskResponse,
     PlanningScope,
+    PlanningTacticalObjective,
     PlanningTemplate,
     PlanningVisibility,
     ReferenceValue,
@@ -399,6 +401,20 @@ def _revision(plan, foundation, manager, *, strategic=None, predecessor=None):
     )
 
 
+def _indicator(template, code, level):
+    """Copy an indicator under a new code and management level."""
+    return PerformanceIndicator.objects.create(
+        **{
+            field.name: getattr(template, field.name)
+            for field in PerformanceIndicator._meta.concrete_fields
+            if not field.primary_key
+            and field.name not in {"code", "management_level", "created_at", "updated_at"}
+        },
+        code=code,
+        management_level=level,
+    )
+
+
 def _strategic_content(
     revision,
     manager,
@@ -507,21 +523,74 @@ def _strategic_content(
 
 
 def _tactical_content(revision, objective, indicator, need, manager):
-    goal = PlanningGoal.objects.create(
+    """Tactical hierarchy under ``objective``: OT-001 → OO-001 (with an operational KPI) → META-001 → ACAO-001.
+
+    ``indicator`` (the strategic key result) is kept in the signature for callers; tactical content no
+    longer links strategic commitments.
+    """
+    tactical = PlanningTacticalObjective.objects.create(
         plan_revision=revision,
-        code="META-001",
-        title="Aumentar disponibilidade",
-        description="Meta tática do período.",
-        target_description="Atingir 99,9%.",
-        target_date=revision.start_date + timedelta(days=120),
+        code="OT-001",
+        title="Garantir serviços resilientes",
+        description="Objetivo tático derivado do OETIC.",
         owner=manager,
         strategic_objective=objective,
         visibility=PlanningVisibility.PUBLIC,
     )
-    goal.indicator_commitments.add(indicator)
+    operational = PlanningOperationalObjective.objects.create(
+        plan_revision=revision,
+        code="OO-001",
+        title="Eliminar pontos únicos de falha",
+        description="Objetivo operacional do período.",
+        owner=manager,
+        tactical_objective=tactical,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    unit_of_measure, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.INDICATOR_UNIT, code="PERCENT", defaults={"label": "%"}
+    )
+    kpi, _ = PerformanceIndicator.objects.get_or_create(
+        unit=None,
+        code="IND-OP-001",
+        defaults={
+            "name": "Componentes redundantes",
+            "description": "Percentual de componentes críticos com redundância.",
+            "owner": manager,
+            "objective": objective.objective,
+            "unit_of_measure": unit_of_measure,
+            "management_level": IndicatorManagementLevel.OPERATIONAL,
+            "nature": IndicatorNature.OUTPUT,
+            "direction": IndicatorDirection.AT_LEAST,
+            "target_value": Decimal("100.0000"),
+            "periodicity": revision.plan.cycle.monitoring_cadence,
+            "calculation_method": "Componentes redundantes divididos pelos componentes críticos.",
+        },
+    )
+    commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=revision,
+        operational_objective=operational,
+        indicator=kpi,
+        baseline_value=Decimal("50.0000"),
+        target_value=Decimal("100.0000"),
+        target_date=revision.start_date + timedelta(days=90),
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    goal = PlanningGoal.objects.create(
+        plan_revision=revision,
+        code="META-001",
+        title="Aumentar disponibilidade",
+        description="Meta operacional do período.",
+        target_description="Atingir 100% de redundância.",
+        target_date=revision.start_date + timedelta(days=120),
+        owner=manager,
+        operational_objective=operational,
+        visibility=PlanningVisibility.PUBLIC,
+    )
+    goal.indicator_commitments.add(commitment)
     action = PlanningAction.objects.create(
         execution_unit=need.unit,
         plan_revision=revision,
+        operational_objective=operational,
         goal=goal,
         code="ACAO-001",
         title="Implantar redundância",

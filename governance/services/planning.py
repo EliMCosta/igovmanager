@@ -83,6 +83,7 @@ from governance.models import (
     PlanningNeedDispositionState,
     PlanningNeedScore,
     PlanningNeedState,
+    PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningPlanSection,
     PlanningPrinciple,
@@ -93,6 +94,7 @@ from governance.models import (
     PlanningStakeholder,
     PlanningStrategicTheme,
     PlanningSWOTItem,
+    PlanningTacticalObjective,
     PlanningTeamMember,
     PlanningTeamRole,
     PlanningVisibility,
@@ -1500,21 +1502,41 @@ def plan_payload(
     }
     indicators = _visible(
         applicable_indicator_commitments(revision).select_related(
-            "objective", "indicator__owner", "indicator__unit_of_measure"
+            "objective__objective",
+            "tactical_objective",
+            "operational_objective",
+            "indicator__owner",
+            "indicator__unit_of_measure",
         ),
         public=public,
         restricted=restricted,
     )
     if public:
         indicators = indicators.none()
+    tactical_objectives = _visible(
+        PlanningTacticalObjective.objects.filter(plan_revision=revision)
+        .select_related("strategic_objective__objective", "owner")
+        .prefetch_related("programs"),
+        public=public,
+        restricted=restricted,
+    )
+    operational_objectives = _visible(
+        PlanningOperationalObjective.objects.filter(plan_revision=revision).select_related(
+            "tactical_objective", "program", "owner"
+        ),
+        public=public,
+        restricted=restricted,
+    )
     goals = _visible(
-        PlanningGoal.objects.filter(plan_revision=revision).select_related("strategic_objective", "owner"),
+        PlanningGoal.objects.filter(plan_revision=revision).select_related(
+            "strategic_objective__objective", "tactical_objective", "operational_objective", "owner"
+        ),
         public=public,
         restricted=restricted,
     )
     actions = _visible(
         PlanningAction.objects.filter(plan_revision=revision)
-        .select_related("goal", "owner", "annex", "initiative_type")
+        .select_related("goal", "operational_objective", "owner", "annex", "initiative_type")
         .prefetch_related(
             "needs",
             "services",
@@ -1522,7 +1544,6 @@ def plan_payload(
             "contracts",
             "governance_risks",
             "linked_indicators",
-            "key_results",
             Prefetch(
                 "acquisition_items",
                 queryset=AcquisitionItem.objects.select_related("original_item__version__catalog").order_by(
@@ -1715,7 +1736,8 @@ def plan_payload(
                 "code": item.definition_snapshot["code"],
                 "name": item.definition_snapshot["name"],
                 "description": item.definition_snapshot["description"],
-                "objective": item.objective.code,
+                "level": item.level,
+                "objective": item.parent.code,
                 "calculation_method": item.definition_snapshot["calculation_method"],
                 "unit": item.definition_snapshot["unit_of_measure"]["label"],
                 "direction": item.definition_snapshot["direction"],
@@ -1732,6 +1754,30 @@ def plan_payload(
             }
             for item in indicators
         ],
+        "tactical_objectives": [
+            {
+                "code": item.code,
+                "title": item.title,
+                "description": item.description,
+                "owner": _user_name(item.owner),
+                "strategic_objective": item.strategic_objective.code,
+                "programs": sorted(program.code for program in item.programs.all()),
+                "visibility": item.visibility,
+            }
+            for item in tactical_objectives
+        ],
+        "operational_objectives": [
+            {
+                "code": item.code,
+                "title": item.title,
+                "description": item.description,
+                "owner": _user_name(item.owner),
+                "tactical_objective": item.tactical_objective.code,
+                "program": item.program.code if item.program_id else "",
+                "visibility": item.visibility,
+            }
+            for item in operational_objectives
+        ],
         "goals": [
             {
                 "code": item.code,
@@ -1740,19 +1786,14 @@ def plan_payload(
                 "target_description": item.target_description,
                 "target_date": item.target_date,
                 "owner": _user_name(item.owner),
-                "strategic_objective": item.strategic_objective.code,
+                "level": item.level,
+                "objective": item.parent.code,
                 "indicators": [
                     {
                         "code": commitment.definition_snapshot["code"],
                         "target": commitment.target_value,
                         "unit": commitment.definition_snapshot["unit_of_measure"]["label"],
                         "deadline": commitment.target_date,
-                        "source": (
-                            "strategic"
-                            if revision.strategic_plan_revision_id
-                            and commitment.plan_revision_id == revision.strategic_plan_revision_id
-                            else "plan"
-                        ),
                     }
                     for commitment in (
                         _visible(
@@ -1772,7 +1813,10 @@ def plan_payload(
                 "code": item.code,
                 "title": item.title,
                 "description": item.description,
-                "goal": item.goal.code,
+                "operational_objective": (
+                    item.operational_objective.code if item.operational_objective_id else ""
+                ),
+                "goal": item.goal.code if item.goal_id else "",
                 "execution_unit": item.execution_unit.code if item.execution_unit_id else "",
                 "requesting_units": sorted(
                     set(
@@ -1809,9 +1853,6 @@ def plan_payload(
                 "contracts": list(item.contracts.order_by("number").values_list("number", flat=True)),
                 "risk_ids": sorted(str(pk) for pk in item.governance_risks.values_list("pk", flat=True)),
                 "indicator_ids": sorted(str(pk) for pk in item.linked_indicators.values_list("pk", flat=True))
-                if not public
-                else [],
-                "key_result_ids": sorted(str(pk) for pk in item.key_results.values_list("pk", flat=True))
                 if not public
                 else [],
                 "visibility": item.visibility,
@@ -3172,25 +3213,55 @@ def plan_content_issues(
             )
         )
     if tactical:
-        goals = PlanningGoal.objects.filter(plan_revision=revision).select_related("strategic_objective")
-        actions = PlanningAction.objects.filter(plan_revision=revision)
-        if not goals.exists() or not actions.exists():
-            errors.append(
-                Issue(gettext("List goals and actions for the IT tactical plan."), section="actions")
-            )
-        strategic_revision = revision.strategic_plan_revision or revision
-        invalid_goal = goals.exclude(strategic_objective__plan_revision=strategic_revision).first()
-        if invalid_goal:
-            errors.append(
-                Issue(
-                    gettext("The target {value0} refers to an invalid IT strategic goal.").format(
-                        value0=f"{invalid_goal.code}"
-                    ),
-                    section="actions",
+        tactical_objectives = PlanningTacticalObjective.objects.filter(plan_revision=revision).select_related(
+            "strategic_objective"
+        )
+        if not tactical_objectives.exists():
+            errors.append(Issue(gettext("List at least one tactical objective."), section="strategy"))
+        strategic_revision_id = revision.strategic_plan_revision_id or revision.pk
+        for objective in tactical_objectives:
+            if objective.strategic_objective.plan_revision_id != strategic_revision_id:
+                errors.append(
+                    Issue(
+                        gettext("Tactical objective %(code)s refers to an invalid IT strategic objective.")
+                        % {"code": objective.code},
+                        section="strategy",
+                    )
                 )
-            )
-        allowed_indicator_revisions = {revision.pk, strategic_revision.pk}
-        for goal in goals:
+            if not objective.operational_objectives.exists():
+                errors.append(
+                    Issue(
+                        gettext("Tactical objective %(code)s needs at least one operational objective.")
+                        % {"code": objective.code},
+                        section="strategy",
+                    )
+                )
+        for objective in PlanningOperationalObjective.objects.filter(plan_revision=revision).select_related(
+            "tactical_objective"
+        ):
+            if not objective.actions.exists():
+                errors.append(
+                    Issue(
+                        gettext("Operational objective %(code)s needs at least one action.")
+                        % {"code": objective.code},
+                        section="actions",
+                    )
+                )
+            if (
+                objective.program_id
+                and not objective.tactical_objective.programs.filter(pk=objective.program_id).exists()
+            ):
+                errors.append(
+                    Issue(
+                        gettext(
+                            "The program of operational objective %(code)s must be one of its tactical objective's."
+                        )
+                        % {"code": objective.code},
+                        section="strategy",
+                    )
+                )
+        actions = PlanningAction.objects.filter(plan_revision=revision)
+        for goal in PlanningGoal.objects.filter(plan_revision=revision):
             if not goal.indicator_commitments.exists():
                 errors.append(
                     Issue(
@@ -3199,20 +3270,11 @@ def plan_content_issues(
                         section="actions",
                     )
                 )
-            elif goal.indicator_commitments.exclude(objective=goal.strategic_objective).exists():
+            elif goal.indicator_commitments.exclude(**goal.commitment_parent).exists():
                 errors.append(
                     Issue(
-                        gettext("Goal %(code)s must use indicators of its strategic objective.")
+                        gettext("Goal %(code)s must use indicators of its own objective.")
                         % {"code": goal.code},
-                        section="actions",
-                    )
-                )
-            if goal.indicator_commitments.exclude(plan_revision_id__in=allowed_indicator_revisions).exists():
-                errors.append(
-                    Issue(
-                        gettext("The target {value0} refers to an indicator of another revision.").format(
-                            value0=f"{goal.code}"
-                        ),
                         section="actions",
                     )
                 )
@@ -3241,14 +3303,6 @@ def plan_content_issues(
                         section="actions",
                     )
                 )
-            if action.key_results.exclude(pk__in=action.goal.indicator_commitments.values("pk")).exists():
-                errors.append(
-                    Issue(
-                        gettext("Action %(code)s may only pursue key results of its goal.")
-                        % {"code": action.code},
-                        section="actions",
-                    )
-                )
             if not action.needs.exists():
                 errors.append(
                     Issue(
@@ -3268,10 +3322,15 @@ def plan_content_issues(
                         section="actions",
                     )
                 )
-            objective_oei_ids = set(
-                action.goal.strategic_objective.institutional_alignments.values_list(
-                    "institutional_objective_version_id", flat=True
+            strategic_objective = action.strategic_objective
+            objective_oei_ids = (
+                set(
+                    strategic_objective.institutional_alignments.values_list(
+                        "institutional_objective_version_id", flat=True
+                    )
                 )
+                if strategic_objective
+                else set()
             )
             aligned_need_found = False
             for need in action.needs.all():
@@ -3541,12 +3600,6 @@ def _retarget_dependent_tactical(
         item.objective_id: item
         for item in ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision)
     }
-    indicator_by_id = {
-        item.indicator_id: item
-        for item in PlanningIndicatorCommitment.objects.filter(plan_revision=revision).select_related(
-            "indicator"
-        )
-    }
     macro_actions = {
         action.predecessor_action_id: action
         for action in PlanningAction.objects.filter(plan_revision=revision)
@@ -3554,34 +3607,17 @@ def _retarget_dependent_tactical(
     }
     retargeted_tactical_revisions = []
     for tactical_revision in open_tactical_revisions:
-        goals = list(
-            PlanningGoal.objects.filter(plan_revision=tactical_revision)
-            .select_related("strategic_objective")
-            .prefetch_related("indicator_commitments__indicator")
-        )
-        own_commitments = list(
-            PlanningIndicatorCommitment.objects.filter(plan_revision=tactical_revision).select_related(
-                "objective"
-            )
-        )
+        tactical_objectives = [
+            item
+            for item in PlanningTacticalObjective.objects.filter(
+                plan_revision=tactical_revision
+            ).select_related("strategic_objective__objective")
+            if item.strategic_objective.plan_revision_id == revision.predecessor_id
+        ]
         missing_objectives = {
-            goal.strategic_objective.code
-            for goal in goals
-            if goal.strategic_objective.plan_revision_id == revision.predecessor_id
-            and goal.strategic_objective.objective_id not in objective_by_id
-        }
-        missing_objectives.update(
-            commitment.objective.code
-            for commitment in own_commitments
-            if commitment.objective.plan_revision_id == revision.predecessor_id
-            and commitment.objective.objective_id not in objective_by_id
-        )
-        missing_indicators = {
-            commitment.indicator.code
-            for goal in goals
-            for commitment in goal.indicator_commitments.all()
-            if commitment.plan_revision_id == revision.predecessor_id
-            and commitment.indicator_id not in indicator_by_id
+            item.strategic_objective.code
+            for item in tactical_objectives
+            if item.strategic_objective.objective_id not in objective_by_id
         }
         actions = list(
             PlanningAction.objects.filter(
@@ -3593,8 +3629,8 @@ def _retarget_dependent_tactical(
             for action in actions
             if action.strategic_action_id not in macro_actions
         }
-        if missing_objectives or missing_indicators or missing_actions:
-            missing_codes = ", ".join(sorted(missing_objectives | missing_indicators | missing_actions))
+        if missing_objectives or missing_actions:
+            missing_codes = ", ".join(sorted(missing_objectives | missing_actions))
             notify(
                 revision.plan.cycle.owner,
                 key=f"planning-tactical-retarget-failed:{tactical_revision.pk}:{revision.pk}",
@@ -3619,40 +3655,12 @@ def _retarget_dependent_tactical(
         for action in actions:
             replacement = macro_actions[action.strategic_action_id]
             PlanningAction.objects.filter(pk=action.pk).update(strategic_action=replacement)
-        retargeted_tactical_revisions.append(tactical_revision)
-        for commitment in own_commitments:
-            if commitment.objective.plan_revision_id == revision.predecessor_id:
-                PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
-                    objective=objective_by_id[commitment.objective.objective_id],
-                    updated_at=timezone.now(),
-                )
-        for goal in goals:
-            replacement = objective_by_id.get(goal.strategic_objective.objective_id)
-            if goal.strategic_objective.plan_revision_id == revision.predecessor_id:
-                PlanningGoal.objects.filter(pk=goal.pk).update(
-                    strategic_objective=replacement,
-                    updated_at=timezone.now(),
-                )
-            remapped_indicators = [
-                (
-                    indicator_by_id.get(item.indicator_id, item)
-                    if item.plan_revision_id == revision.predecessor_id
-                    else item
-                )
-                for item in goal.indicator_commitments.all()
-            ]
-            goal.indicator_commitments.set(remapped_indicators)
-        for action in PlanningAction.objects.filter(plan_revision=tactical_revision).prefetch_related(
-            "key_results"
-        ):
-            action.key_results.set(
-                (
-                    indicator_by_id.get(item.indicator_id, item)
-                    if item.plan_revision_id == revision.predecessor_id
-                    else item
-                )
-                for item in action.key_results.all()
+        for item in tactical_objectives:
+            PlanningTacticalObjective.objects.filter(pk=item.pk).update(
+                strategic_objective=objective_by_id[item.strategic_objective.objective_id],
+                updated_at=timezone.now(),
             )
+        retargeted_tactical_revisions.append(tactical_revision)
 
     invalidated_plan_ids: list = []
     dependent_plans = ICTPlan.objects.filter(
@@ -4264,17 +4272,7 @@ def due_indicator_commitments(period):
 
 
 def applicable_indicator_commitments(revision: ICTPlanRevision):
-    queryset = PlanningIndicatorCommitment.objects.filter(plan_revision=revision)
-    if revision.plan.kind != ICTPlanKind.TACTICAL or not revision.strategic_plan_revision_id:
-        return queryset
-    strategic_ids = PlanningGoal.objects.filter(plan_revision=revision).values("indicator_commitments__pk")
-    return PlanningIndicatorCommitment.objects.filter(
-        Q(plan_revision=revision)
-        | Q(
-            plan_revision=revision.strategic_plan_revision,
-            pk__in=strategic_ids,
-        )
-    ).distinct()
+    return PlanningIndicatorCommitment.objects.filter(plan_revision=revision)
 
 
 @transaction.atomic
@@ -4852,6 +4850,11 @@ def preferred_public_artifact(revision: ICTPlanRevision) -> PlanningArtifact | N
     )
 
 
+def _mapped_pk(mapping, pk):
+    """The clone's pk for a source pk, or the pk itself when it was not cloned (or is None)."""
+    return mapping[pk].pk if pk in mapping else pk
+
+
 def _clone_row(instance, **overrides):
     values = {}
     for field in instance._meta.concrete_fields:
@@ -5043,42 +5046,51 @@ def _clone_plan_contents(
         and target.strategic_plan_revision_id
     ):
         # A tactical revision can resume after its authorizing strategy was superseded.
-        for model, identity, mapping in (
-            (ICTStrategicObjectiveVersion, "objective_id", objective_map),
-            (PlanningIndicatorCommitment, "indicator_id", indicator_map),
-        ):
-            replacements = {
-                getattr(item, identity): item
-                for item in model.objects.filter(plan_revision=target.strategic_plan_revision)
-            }
-            for item in model.objects.filter(plan_revision=source.strategic_plan_revision):
-                if replacement := replacements.get(getattr(item, identity)):
-                    mapping[item.pk] = replacement
+        replacements = {
+            item.objective_id: item
+            for item in ICTStrategicObjectiveVersion.objects.filter(
+                plan_revision=target.strategic_plan_revision
+            )
+        }
+        for item in ICTStrategicObjectiveVersion.objects.filter(plan_revision=source.strategic_plan_revision):
+            if replacement := replacements.get(item.objective_id):
+                objective_map[item.pk] = replacement
         for action in PlanningAction.objects.filter(plan_revision=target.strategic_plan_revision):
             predecessor = action.predecessor_action
             while predecessor:
                 strategic_action_map[predecessor.pk] = action.pk
                 predecessor = predecessor.predecessor_action
-    for item in PlanningIndicatorCommitment.objects.filter(plan_revision=source):
-        cloned_objective = objective_map.get(item.objective_id)
-        indicator_map[item.pk] = _clone_row(
+    tactical_map = {}
+    for item in PlanningTacticalObjective.objects.filter(plan_revision=source):
+        cloned = _clone_row(
             item,
             plan_revision_id=target.pk,
-            objective_id=(cloned_objective.pk if cloned_objective else item.objective_id),
+            strategic_objective_id=_mapped_pk(objective_map, item.strategic_objective_id),
         )
+        cloned.programs.set(item.programs.all())
+        tactical_map[item.pk] = cloned
+    operational_map = {
+        item.pk: _clone_row(
+            item,
+            plan_revision_id=target.pk,
+            tactical_objective_id=tactical_map[item.tactical_objective_id].pk,
+        )
+        for item in PlanningOperationalObjective.objects.filter(plan_revision=source)
+    }
+
+    def parents(item, strategic_field):
+        return {
+            f"{strategic_field}_id": _mapped_pk(objective_map, getattr(item, f"{strategic_field}_id")),
+            "tactical_objective_id": _mapped_pk(tactical_map, item.tactical_objective_id),
+            "operational_objective_id": _mapped_pk(operational_map, item.operational_objective_id),
+        }
+
+    for item in PlanningIndicatorCommitment.objects.filter(plan_revision=source):
+        indicator_map[item.pk] = _clone_row(item, plan_revision_id=target.pk, **parents(item, "objective"))
 
     goal_map = {}
     for item in PlanningGoal.objects.filter(plan_revision=source):
-        strategic_objective_id = (
-            objective_map[item.strategic_objective_id].pk
-            if item.strategic_objective_id in objective_map
-            else item.strategic_objective_id
-        )
-        goal = _clone_row(
-            item,
-            plan_revision_id=target.pk,
-            strategic_objective_id=strategic_objective_id,
-        )
+        goal = _clone_row(item, plan_revision_id=target.pk, **parents(item, "strategic_objective"))
         goal.indicator_commitments.set(
             indicator_map.get(value.pk, value) for value in item.indicator_commitments.all()
         )
@@ -5089,7 +5101,8 @@ def _clone_plan_contents(
         action = _clone_row(
             item,
             plan_revision_id=target.pk,
-            goal_id=goal_map[item.goal_id].pk,
+            goal_id=_mapped_pk(goal_map, item.goal_id),
+            operational_objective_id=_mapped_pk(operational_map, item.operational_objective_id),
             predecessor_action_id=item.pk,
             strategic_action_id=strategic_action_map.get(item.strategic_action_id, item.strategic_action_id),
             annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
@@ -5107,7 +5120,6 @@ def _clone_plan_contents(
         action.contracts.set(item.contracts.all())
         action.governance_risks.set(item.governance_risks.all())
         action.linked_indicators.set(item.linked_indicators.all())
-        action.key_results.set(indicator_map.get(value.pk, value) for value in item.key_results.all())
         clone_action_items(item, action)
         action_map[item.pk] = action
 
