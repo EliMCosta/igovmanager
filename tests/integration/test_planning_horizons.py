@@ -32,7 +32,7 @@ def separate_case(user_factory, unit):
 
 def strategy_for(case):
     manager, cycle, foundation = case
-    plan = cycle.plans.get(kind="PETI")
+    plan = cycle.plans.get(kind="STRATEGIC")
     revision = create_plan_revision(
         plan, manager, start_date=date(2026, 1, 1), presentation="Strategy", introduction="Direction"
     )
@@ -47,14 +47,14 @@ def strategy_for(case):
 def test_defaults_use_calendar_years_and_optional_policy(separate_case):
     manager, cycle, _ = separate_case
     assert PlanningCycle().mode == "SEPARATE"
-    assert PlanningTemplate().minimum_pdti_months is None
-    plan = cycle.plans.get(kind="PETI")
+    assert PlanningTemplate().minimum_tactical_months is None
+    plan = cycle.plans.get(kind="STRATEGIC")
     defaults = plan_revision_defaults(plan, start_date=date(2024, 2, 29))
     assert defaults["end_date"] == date(2029, 2, 28)
     assert defaults["next_review"] == date(2025, 2, 28)
     strategy = strategy_for(separate_case)
     assert strategy.end_date == date(2030, 12, 31)
-    tactical = cycle.plans.get(kind="PDTI")
+    tactical = cycle.plans.get(kind="TACTICAL")
     defaults = plan_revision_defaults(tactical, start_date=date(2028, 1, 1))
     assert defaults["end_date"] == date(2028, 12, 31)
     assert defaults["strategic_plan_revision"] == strategy
@@ -63,7 +63,7 @@ def test_defaults_use_calendar_years_and_optional_policy(separate_case):
 def test_api_and_web_share_creation_defaults(client, separate_case):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     client.force_login(manager)
     form = client.get(reverse("management:planning-plan-revision-create", args=[plan.pk])).context["form"]
     api = APIClient()
@@ -97,14 +97,14 @@ def test_api_and_web_share_creation_defaults(client, separate_case):
 def test_next_period_keeps_previous_identity_and_requires_strategy_horizon(separate_case):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     first = create_plan_revision(
         plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
     )
     ICTPlanRevision.objects.filter(pk=first.pk).update(state="APPROVED")
     plan.current_revision = first
     plan.save()
-    second = create_next_tactical_plan(plan, manager, code="PDTI-2027", title="Delivery 2027")
+    second = create_next_tactical_plan(plan, manager, code="TACT-2027", title="Delivery 2027")
     assert second.plan_id != first.plan_id
     assert second.start_date == date(2027, 1, 1)
     assert second.end_date == date(2027, 12, 31)
@@ -113,18 +113,18 @@ def test_next_period_keeps_previous_identity_and_requires_strategy_horizon(separ
     count = cycle.plans.count()
     with pytest.raises(ValidationError):
         create_next_tactical_plan(
-            plan, manager, code="PDTI-2031", title="Outside strategy", start_date=date(2031, 1, 1)
+            plan, manager, code="TACT-2031", title="Outside strategy", start_date=date(2031, 1, 1)
         )
     assert cycle.plans.count() == count
     with pytest.raises(ValidationError):
-        create_next_tactical_plan(plan, manager, code="PDTI-2027", title="Duplicate")
+        create_next_tactical_plan(plan, manager, code="TACT-2027", title="Duplicate")
 
 
 def test_custom_minimum_and_on_demand_revision(separate_case):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
-    cycle.template.minimum_pdti_months = 24
+    plan = cycle.plans.get(kind="TACTICAL")
+    cycle.template.minimum_tactical_months = 24
     cycle.template.save()
     with pytest.raises(ValidationError):
         create_plan_revision(
@@ -151,7 +151,7 @@ def test_custom_minimum_and_on_demand_revision(separate_case):
 def test_focus_does_not_select_another_plans_revision(client, separate_case, user_factory):
     manager, cycle, _ = separate_case
     strategy = strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
     client.force_login(manager)
     response = client.get(cycle_url(cycle, plan=strategy.plan))
@@ -201,7 +201,7 @@ def test_concurrent_revision_creation_has_one_winner(separate_case):
     from django.db import close_old_connections
 
     manager, cycle, _ = separate_case
-    plan = cycle.plans.get(kind="PETI")
+    plan = cycle.plans.get(kind="STRATEGIC")
     barrier = Barrier(2)
 
     def create():
@@ -229,14 +229,14 @@ def test_annual_strategy_review_only_clones_tactics_when_requested(separate_case
     strategy_for(separate_case)
     cycle.template.maximum_review_interval_months = 24
     cycle.template.save()
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
     ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
     plan.current_revision = tactical
     plan.save()
     _, revisions = clone_annual_cycle(cycle, manager, coordinated=coordinated)
-    assert {r.plan.kind for r in revisions} == ({"PETI", "PDTI"} if coordinated else {"PETI"})
-    assert next(r for r in revisions if r.plan.kind == "PETI").next_review == date(2028, 1, 1)
+    assert {r.plan.kind for r in revisions} == ({"STRATEGIC", "TACTICAL"} if coordinated else {"STRATEGIC"})
+    assert next(r for r in revisions if r.plan.kind == "STRATEGIC").next_review == date(2028, 1, 1)
     plan.refresh_from_db()
     assert plan.current_revision_id == tactical.pk
 
@@ -254,7 +254,7 @@ def test_tactical_workspace_respects_existing_planning_module_switch(client, sep
     from core.models import ModuleConfiguration
 
     manager, cycle, _ = separate_case
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["planning-cycles"]})
     client.force_login(manager)
     for route, args in (
@@ -295,7 +295,7 @@ def test_tactical_signed_artifact_form_returns_to_selected_revision(client, sepa
 
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     revision = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
     client.force_login(manager)
     response = client.get(
@@ -323,7 +323,7 @@ def test_tactical_signed_artifact_form_returns_to_selected_revision(client, sepa
 def test_plan_api_commands_keep_the_cycle_and_return_revision(separate_case):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     first = create_plan_revision(
         plan, manager, start_date=date(2026, 1, 1), presentation="Annual", introduction="Delivery"
     )
@@ -350,7 +350,7 @@ def test_plan_api_commands_keep_the_cycle_and_return_revision(separate_case):
 def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separate_case, route):
     manager, cycle, _ = separate_case
     strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     revision = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
     ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
     plan.current_revision = revision
@@ -359,7 +359,7 @@ def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separa
     result = client.get(
         reverse(f"management:{route}"), {"focus": "approved-plans", "scope_content": "institutional"}
     )
-    assert {p.kind for p in result.context["plans"]} == {"PETI", "PDTI"}
+    assert {p.kind for p in result.context["plans"]} == {"STRATEGIC", "TACTICAL"}
     for item in result.context["plans"]:
         assert client.get(item.workspace_url).status_code == 200
 
@@ -367,7 +367,7 @@ def test_dashboard_approved_plan_drilldown_includes_both_horizons(client, separa
 def test_invalid_review_date_and_incomplete_web_dates_fail_clearly(client, separate_case):
     manager, cycle, _ = separate_case
     strategy = strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     with pytest.raises(ValidationError):
         create_plan_revision(
             plan,
@@ -426,12 +426,12 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     client, separate_case, missing_macro
 ):
     from governance.models import PlanningAction
-    from governance.services.planning import _retarget_dependent_pdti
+    from governance.services.planning import _retarget_dependent_tactical
     from tests.support.planning import _strategic_content, _tactical_content
 
     manager, cycle, foundation = separate_case
-    strategic_plan = cycle.plans.get(kind="PETI")
-    tactical_plan = cycle.plans.get(kind="PDTI")
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
+    tactical_plan = cycle.plans.get(kind="TACTICAL")
     strategy = create_plan_revision(
         strategic_plan,
         manager,
@@ -460,7 +460,7 @@ def test_revise_invalidated_tactical_preserves_lineage_and_realigns_content(
     replacement.refresh_from_db()
     strategic_plan.current_revision = replacement
     strategic_plan.save()
-    _retarget_dependent_pdti(replacement, manager)
+    _retarget_dependent_tactical(replacement, manager)
     tactical_plan.refresh_from_db()
     assert tactical_plan.current_revision_id is None
 
@@ -546,7 +546,7 @@ def test_management_overview_includes_both_planning_horizons(
 
     manager, cycle, _ = separate_case
     strategy = strategy_for(separate_case)
-    plan = cycle.plans.get(kind="PDTI")
+    plan = cycle.plans.get(kind="TACTICAL")
     tactical = create_plan_revision(plan, manager, presentation="Annual", introduction="Delivery")
     ICTPlanRevision.objects.filter(pk=tactical.pk).update(state="APPROVED")
     plan.current_revision = tactical
@@ -579,7 +579,7 @@ def test_management_overview_includes_both_planning_horizons(
     assert "Estratégia de TI e planejamento tático" in body
     assert all(link in body for link in expected_links)
     listing = client.get(institutional_url(metrics["Planos aprovados"]["url"]))
-    assert {p.kind for p in listing.context["plans"]} == {"PETI", "PDTI"}
+    assert {p.kind for p in listing.context["plans"]} == {"STRATEGIC", "TACTICAL"}
     for item in listing.context["plans"]:
         assert client.get(institutional_url(item.workspace_url)).status_code == 200
     governance = client.get(institutional_url(reverse("management:governance-overview")))

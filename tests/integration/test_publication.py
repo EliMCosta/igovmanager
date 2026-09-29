@@ -733,9 +733,9 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
         slug=publication.slug,
         title=publication.title,
         payload={
-            "code": "PDTI-2026",
+            "code": "TACT-2026",
             "title": "Plano diretor",
-            "kind": "PDTI",
+            "kind": "TACTICAL",
             "revision": 2,
             "start_date": "2026-01-01",
             "end_date": "2026-12-31",
@@ -750,7 +750,7 @@ def test_public_planning_list_renders_plan_card_without_leaking_template_fragmen
     # payload.kind stores the raw enum code; the public card now routes it through
     # snapshot_label so it renders as the current-locale display label (this test forces "en").
     assert "IT tactical plan · review 2" in content
-    assert "PDTI-2026 · duration of" in content
+    assert "TACT-2026 · duration of" in content
     assert " to " in content
 
 

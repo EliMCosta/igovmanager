@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_peti" targetNamespace="https://govtic.org/process-reference">
-  <bpmn:collaboration id="Collaboration_peti">
-    <bpmn:participant id="Pool" name="Approve the ICT strategic plan (PETI)" processRef="Process_peti" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_strategic-plan" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_strategic-plan">
+    <bpmn:participant id="Pool" name="Approve the IT strategic plan" processRef="Process_strategic-plan" />
   </bpmn:collaboration>
-  <bpmn:process id="Process_peti" isExecutable="false">
+  <bpmn:process id="Process_strategic-plan" isExecutable="false">
     <bpmn:documentation>Translate institutional direction into strategic ICT objectives and commitments.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
@@ -29,7 +29,7 @@
       <bpmn:documentation>Plan draft ready for preparation</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Define strategy and alignment" calledElement="Process_peti-prepare">
+    <bpmn:callActivity id="Activity_prepare" name="Define strategy and alignment" calledElement="Process_strategic-plan-prepare">
       <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution.
 Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
@@ -94,7 +94,7 @@ Maintain the strategic scope, goals, indicators and resources required by the se
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_freeze" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
-    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_peti">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_strategic-plan">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
         <dc:Bounds x="40" y="40" width="2030" height="1120" />
       </bpmndi:BPMNShape>

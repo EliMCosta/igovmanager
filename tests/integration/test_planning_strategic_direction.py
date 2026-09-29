@@ -156,10 +156,10 @@ def test_strategic_plan_horizon_follows_template(user_factory, unit):
     approver = user_factory(superuser=True)
     cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver)
     _approved_foundation(cycle, manager, approver, unit)
-    cycle.template.minimum_peti_months = 36
-    cycle.template.maximum_peti_months = 60
+    cycle.template.minimum_strategic_months = 36
+    cycle.template.maximum_strategic_months = 60
     cycle.template.save()
-    plan = cycle.plans.get(kind="PETI")
+    plan = cycle.plans.get(kind="STRATEGIC")
     for end_date in (date(2027, 12, 31), date(2031, 12, 31)):
         with pytest.raises(ValidationError):
             create_plan_revision(

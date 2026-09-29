@@ -1,6 +1,6 @@
 # GovTIC
 
-GovTIC is an open ICT governance platform for organizations, built with Django and PostgreSQL. It connects institutional strategy, PETI/PDTI planning, risks and assurance, portfolios, contracts, projects, and tasks, with an approved public portal and authenticated API.
+GovTIC is an open ICT governance platform for organizations, built with Django and PostgreSQL. It connects institutional strategy, IT strategic and tactical planning, risks and assurance, portfolios, contracts, projects, and tasks, with an approved public portal and authenticated API.
 
 ## Get started
 

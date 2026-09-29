@@ -106,7 +106,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
     assert result.returncode == 0, result.stdout + result.stderr
     cycle = PlanningCycle.objects.get(code=payload["code"])
     approved = ICTPlanRevision.objects.get(
-        plan__cycle=cycle, plan__kind="PDTI" if mode == "SEPARATE" else "CONSOLIDATED"
+        plan__cycle=cycle, plan__kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED"
     )
     assert approved.state == "APPROVED"
     assert approved.monitoring_periods.filter(state="APPROVED").exists()
@@ -125,7 +125,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
 
 @pytest.mark.browser
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_browser_pdti_portfolio_and_project(planning_case, live_server, client, tmp_path):
+def test_browser_tactical_portfolio_and_project(planning_case, live_server, client, tmp_path):
     import json
     import os
     import subprocess
@@ -191,5 +191,5 @@ def test_browser_pdti_portfolio_and_project(planning_case, live_server, client, 
     portfolio = ManagementPortfolio.objects.get(planning_plan=revision.plan)
     assert portfolio.title == revision.plan.title
     assert PlanningActionProjectLink.objects.filter(
-        action=action, project=Project.objects.get(code="UI-PDTI-PROJECT")
+        action=action, project=Project.objects.get(code="UI-TACT-PROJECT")
     ).exists()

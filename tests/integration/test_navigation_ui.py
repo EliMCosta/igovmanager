@@ -359,7 +359,6 @@ def test_planning_uses_one_navigation_entry_for_cycles_and_objectives(route_name
 
     assert sidebar.count('aria-current="page"') == 1
     assert f'<a class="active" aria-current="page" href="{reverse("management:planning-list")}">' in sidebar
-    assert "Ciclos PETI/PDTI" not in sidebar
     assert "Objetivos estratégicos de TI" not in sidebar
     assert '<details class="sidebar-subsection current-branch" open>' not in sidebar
     breadcrumbs = _breadcrumbs(body)
@@ -751,7 +750,7 @@ def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():
 
 def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
     cycle_id = uuid4()
-    cycle = SimpleNamespace(pk=cycle_id, code="PDTI-2027")
+    cycle = SimpleNamespace(pk=cycle_id, code="TACT-2027")
     planning = _render_management_base(
         "management:planning-cycle-edit",
         kwargs={"pk": cycle_id},
@@ -759,7 +758,7 @@ def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
     )
     planning_breadcrumbs = _breadcrumbs(planning)
     assert (
-        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}">PDTI-2027</a>'
+        f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}">TACT-2027</a>'
     ) in planning_breadcrumbs
 
     contract_id = uuid4()
@@ -778,18 +777,18 @@ def test_breadcrumbs_resolve_dynamic_cycle_and_contract_parents():
 def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
     cycle_id = uuid4()
     plan_id = uuid4()
-    cycle = SimpleNamespace(pk=cycle_id, code="PETI-PDTI-2027")
-    plan = SimpleNamespace(pk=plan_id, code="PDTI-2027", cycle=cycle, cycle_id=cycle_id)
+    cycle = SimpleNamespace(pk=cycle_id, code="STRAT-TACT-2027")
+    plan = SimpleNamespace(pk=plan_id, code="TACT-2027", cycle=cycle, cycle_id=cycle_id)
     plan_form = _render_management_base(
         "management:planning-plan-revision-edit",
         kwargs={"plan_pk": plan_id, "pk": uuid4()},
         extra={"navigation_cycle": cycle, "navigation_plan": plan},
     )
     plan_breadcrumbs = _breadcrumbs(plan_form)
-    assert plan_breadcrumbs.index("PETI-PDTI-2027") < plan_breadcrumbs.index("PDTI-2027")
+    assert plan_breadcrumbs.index("STRAT-TACT-2027") < plan_breadcrumbs.index("TACT-2027")
     assert (
         f'href="{reverse("management:planning-cycle-detail", args=[cycle_id])}?tab=plan&amp;section=strategy">'
-        "PDTI-2027</a>"
+        "TACT-2027</a>"
     ) in plan_breadcrumbs
 
     period_id = uuid4()
@@ -807,8 +806,8 @@ def test_breadcrumbs_resolve_plan_period_indicator_and_continuity_parents():
     )
     period_breadcrumbs = _breadcrumbs(period_body)
     assert (
-        period_breadcrumbs.index("PETI-PDTI-2027")
-        < period_breadcrumbs.index("PDTI-2027")
+        period_breadcrumbs.index("STRAT-TACT-2027")
+        < period_breadcrumbs.index("TACT-2027")
         < period_breadcrumbs.index("01/2027–03/2027")
     )
 
@@ -839,9 +838,9 @@ def test_breadcrumbs_name_nested_work_items_in_edit_flows():
     cycle_id = uuid4()
     period_id = uuid4()
     plan = SimpleNamespace(
-        code="PDTI-2027",
+        code="TACT-2027",
         cycle_id=cycle_id,
-        cycle=SimpleNamespace(pk=cycle_id, code="PETI-PDTI-2027"),
+        cycle=SimpleNamespace(pk=cycle_id, code="STRAT-TACT-2027"),
     )
     period = SimpleNamespace(
         pk=period_id,
@@ -858,8 +857,8 @@ def test_breadcrumbs_name_nested_work_items_in_edit_flows():
     )
     monitoring_breadcrumbs = _breadcrumbs(monitoring)
     assert (
-        monitoring_breadcrumbs.index("PETI-PDTI-2027")
-        < monitoring_breadcrumbs.index("PDTI-2027")
+        monitoring_breadcrumbs.index("STRAT-TACT-2027")
+        < monitoring_breadcrumbs.index("TACT-2027")
         < monitoring_breadcrumbs.index("01/2027–03/2027")
     )
 

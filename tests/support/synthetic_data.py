@@ -283,7 +283,7 @@ DATASET_ACTION = "ACCEPTANCE_SYNTHETIC_DATA_LOADED"
 DATASET_OBJECT_ID = "local-realistic"
 SEED_OPERATOR_USERNAME = "acceptance.seed"
 SEED_OPERATOR_ROLE = "ACCEPTANCE_SEED_OPERATOR"
-CURRENT_PLANNING_CODE = "ACE-PETIPDTI-2026"
+CURRENT_PLANNING_CODE = "ACE-PLAN-2026"
 EXPECTED_SCF_SHA256 = "66516e01145554bbb1a6cf598a6bdd5ca428c6b20516515fcf253fdf239c5ef1"
 EXPECTED_SCF_VERSION = "2026.2"
 EXPECTED_SCF_SUMMARY = {
@@ -1321,7 +1321,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         "evidence_url": "https://sei.example.invalid/decisoes/planejamento-ace",
     }
     body = GovernanceBody.objects.get(code="CGTIC-ACE")
-    template = PlanningTemplate.objects.get(code="SISP")
+    template = PlanningTemplate.objects.get(code="STANDARD")
     contributor_role, _ = AccessRole.objects.update_or_create(
         code="PLANNING_CONTRIBUTOR",
         defaults={
@@ -1374,7 +1374,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         cycle=cycle,
         kind=ICTPlanKind.CONSOLIDATED,
         code=CURRENT_PLANNING_CODE,
-        title="PETI/PDTI 2026–2027",
+        title="Planos de TI 2026–2027",
         approval_body=body,
     )
     foundation = _checked(
@@ -1384,7 +1384,7 @@ def _seed_planning(context: SyntheticContext) -> None:
         ict_mission="Viabilizar os objetivos institucionais com TI.",
         ict_vision="Ser referência em governo digital.",
         methodology=(
-            "Participatory process based on the SISP guide, with workshops, a needs "
+            "Participatory process based on the IT planning guide, with workshops, a needs "
             "inventory, and collective prioritization."
         ),
         organizational_strategies=("Institutional plan, digital government strategy, and security policy."),
@@ -1398,13 +1398,10 @@ def _seed_planning(context: SyntheticContext) -> None:
     )
     PlanningReferenceDocument.objects.create(
         foundation=foundation,
-        code="SISP-PDTIC",
-        title="SISP PDTIC Guide",
+        code="PLANNING-GUIDE",
+        title="IT planning guide",
         description="Methodological reference for the planning process.",
-        url=(
-            "https://www.gov.br/governodigital/pt-br/estrategias-e-governanca-digital/"
-            "sisp/guia-do-gestor/pdtic"
-        ),
+        url="https://example.org/it-planning-guide",
     )
     PlanningPrinciple.objects.create(
         foundation=foundation,

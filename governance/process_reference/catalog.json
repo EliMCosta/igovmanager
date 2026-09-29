@@ -141,8 +141,8 @@
       "level_label": "Process group",
       "parent": "plan-value",
       "operational_category": "MANAGEMENT",
-      "description": "Maintain PETI and PDTI with their applicable formal gates.",
-      "purpose": "Maintain PETI and PDTI with their applicable formal gates.",
+      "description": "Maintain the IT strategic and tactical plans with their applicable formal gates.",
+      "purpose": "Maintain the IT strategic and tactical plans with their applicable formal gates.",
       "inputs": "Requests and records within the category.",
       "outputs": "Related processes with defined responsibilities and evidence."
     },
@@ -483,8 +483,8 @@
           "name": "Publish institutional information"
         },
         {
-          "key": "peti",
-          "name": "Approve the ICT strategic plan (PETI)"
+          "key": "strategic-plan",
+          "name": "Approve the IT strategic plan"
         },
         {
           "key": "governance-decisions",
@@ -2057,12 +2057,12 @@
       ],
       "related": [
         {
-          "key": "peti",
-          "name": "Approve the ICT strategic plan (PETI)"
+          "key": "strategic-plan",
+          "name": "Approve the IT strategic plan"
         },
         {
-          "key": "pdti",
-          "name": "Approve the ICT tactical plan (PDTI)"
+          "key": "tactical-plan",
+          "name": "Approve the IT tactical plan"
         },
         {
           "key": "planning-foundation",
@@ -2311,9 +2311,9 @@
       ]
     },
     {
-      "key": "peti",
+      "key": "strategic-plan",
       "code": "GOVTIC-2.2.1",
-      "name": "Approve the ICT strategic plan (PETI)",
+      "name": "Approve the IT strategic plan",
       "level": "PROCESS",
       "level_label": "Process",
       "parent": "planning-approval",
@@ -2511,18 +2511,18 @@
           "name": "Publish institutional information"
         },
         {
-          "key": "pdti",
-          "name": "Approve the ICT tactical plan (PDTI)"
+          "key": "tactical-plan",
+          "name": "Approve the IT tactical plan"
         }
       ]
     },
     {
-      "key": "peti-prepare",
+      "key": "strategic-plan-prepare",
       "code": "GOVTIC-2.2.1.1",
       "name": "Define strategy and alignment",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "peti",
+      "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
       "description": "Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
       "purpose": "Define strategy and alignment",
@@ -2541,12 +2541,12 @@
       ]
     },
     {
-      "key": "peti-prepare-1",
+      "key": "strategic-plan-prepare-1",
       "code": "GOVTIC-2.2.1.1.1",
       "name": "Derive ICT objectives from selected institutional objective revisions and describe each contribution.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-prepare",
+      "parent": "strategic-plan-prepare",
       "operational_category": "MANAGEMENT",
       "description": "Derive ICT objectives from selected institutional objective revisions and describe each contribution.",
       "purpose": "Define strategy and alignment",
@@ -2565,12 +2565,12 @@
       ]
     },
     {
-      "key": "peti-prepare-2",
+      "key": "strategic-plan-prepare-2",
       "code": "GOVTIC-2.2.1.1.2",
       "name": "Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-prepare",
+      "parent": "strategic-plan-prepare",
       "operational_category": "MANAGEMENT",
       "description": "Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.",
       "purpose": "Define strategy and alignment",
@@ -2589,12 +2589,12 @@
       ]
     },
     {
-      "key": "peti-submit",
+      "key": "strategic-plan-submit",
       "code": "GOVTIC-2.2.1.2",
       "name": "Submit plan revision",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "peti",
+      "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
       "description": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "purpose": "Submit plan revision",
@@ -2613,12 +2613,12 @@
       ]
     },
     {
-      "key": "peti-submit-1",
+      "key": "strategic-plan-submit-1",
       "code": "GOVTIC-2.2.1.2.1",
       "name": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-submit",
+      "parent": "strategic-plan-submit",
       "operational_category": "MANAGEMENT",
       "description": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "purpose": "Submit plan revision",
@@ -2637,12 +2637,12 @@
       ]
     },
     {
-      "key": "peti-review",
+      "key": "strategic-plan-review",
       "code": "GOVTIC-2.2.1.3",
       "name": "Record final plan decision",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "peti",
+      "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
       "description": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "purpose": "Record final plan decision",
@@ -2661,12 +2661,12 @@
       ]
     },
     {
-      "key": "peti-review-1",
+      "key": "strategic-plan-review-1",
       "code": "GOVTIC-2.2.1.3.1",
       "name": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-review",
+      "parent": "strategic-plan-review",
       "operational_category": "MANAGEMENT",
       "description": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "purpose": "Record final plan decision",
@@ -2685,12 +2685,12 @@
       ]
     },
     {
-      "key": "peti-freeze",
+      "key": "strategic-plan-freeze",
       "code": "GOVTIC-2.2.1.4",
       "name": "Freeze revision and queue artifacts",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "peti",
+      "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "purpose": "Freeze revision and queue artifacts",
@@ -2709,12 +2709,12 @@
       ]
     },
     {
-      "key": "peti-freeze-1",
+      "key": "strategic-plan-freeze-1",
       "code": "GOVTIC-2.2.1.4.1",
       "name": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-freeze",
+      "parent": "strategic-plan-freeze",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "purpose": "Freeze revision and queue artifacts",
@@ -2733,9 +2733,9 @@
       ]
     },
     {
-      "key": "pdti",
+      "key": "tactical-plan",
       "code": "GOVTIC-2.2.2",
-      "name": "Approve the ICT tactical plan (PDTI)",
+      "name": "Approve the IT tactical plan",
       "level": "PROCESS",
       "level_label": "Process",
       "parent": "planning-approval",
@@ -2933,18 +2933,18 @@
           "name": "Publish institutional information"
         },
         {
-          "key": "peti",
-          "name": "Approve the ICT strategic plan (PETI)"
+          "key": "strategic-plan",
+          "name": "Approve the IT strategic plan"
         }
       ]
     },
     {
-      "key": "pdti-prepare",
+      "key": "tactical-plan-prepare",
       "code": "GOVTIC-2.2.2.1",
       "name": "Define tactical delivery",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "pdti",
+      "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
       "description": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment. Complete resource commitments, assurance and execution arrangements before submission.",
       "purpose": "Define tactical delivery",
@@ -2963,12 +2963,12 @@
       ]
     },
     {
-      "key": "pdti-prepare-1",
+      "key": "tactical-plan-prepare-1",
       "code": "GOVTIC-2.2.2.1.1",
       "name": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-prepare",
+      "parent": "tactical-plan-prepare",
       "operational_category": "MANAGEMENT",
       "description": "Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.",
       "purpose": "Define tactical delivery",
@@ -2987,12 +2987,12 @@
       ]
     },
     {
-      "key": "pdti-prepare-2",
+      "key": "tactical-plan-prepare-2",
       "code": "GOVTIC-2.2.2.1.2",
       "name": "Complete resource commitments, assurance and execution arrangements before submission.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-prepare",
+      "parent": "tactical-plan-prepare",
       "operational_category": "MANAGEMENT",
       "description": "Complete resource commitments, assurance and execution arrangements before submission.",
       "purpose": "Define tactical delivery",
@@ -3011,12 +3011,12 @@
       ]
     },
     {
-      "key": "pdti-submit",
+      "key": "tactical-plan-submit",
       "code": "GOVTIC-2.2.2.2",
       "name": "Submit plan revision",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "pdti",
+      "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
       "description": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "purpose": "Submit plan revision",
@@ -3035,12 +3035,12 @@
       ]
     },
     {
-      "key": "pdti-submit-1",
+      "key": "tactical-plan-submit-1",
       "code": "GOVTIC-2.2.2.2.1",
       "name": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-submit",
+      "parent": "tactical-plan-submit",
       "operational_category": "MANAGEMENT",
       "description": "Resolve plan content and source currency issues, then submit to the applicable decision body.",
       "purpose": "Submit plan revision",
@@ -3059,12 +3059,12 @@
       ]
     },
     {
-      "key": "pdti-review",
+      "key": "tactical-plan-review",
       "code": "GOVTIC-2.2.2.3",
       "name": "Record final plan decision",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "pdti",
+      "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
       "description": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "purpose": "Record final plan decision",
@@ -3083,12 +3083,12 @@
       ]
     },
     {
-      "key": "pdti-review-1",
+      "key": "tactical-plan-review-1",
       "code": "GOVTIC-2.2.2.3.1",
       "name": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-review",
+      "parent": "tactical-plan-review",
       "operational_category": "MANAGEMENT",
       "description": "After committee appraisal, record the final authority decision for the same content hash, with evidence or a reason for return.",
       "purpose": "Record final plan decision",
@@ -3107,12 +3107,12 @@
       ]
     },
     {
-      "key": "pdti-freeze",
+      "key": "tactical-plan-freeze",
       "code": "GOVTIC-2.2.2.4",
       "name": "Freeze revision and queue artifacts",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "pdti",
+      "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "purpose": "Freeze revision and queue artifacts",
@@ -3131,12 +3131,12 @@
       ]
     },
     {
-      "key": "pdti-freeze-1",
+      "key": "tactical-plan-freeze-1",
       "code": "GOVTIC-2.2.2.4.1",
       "name": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-freeze",
+      "parent": "tactical-plan-freeze",
       "operational_category": "MANAGEMENT",
       "description": "Freeze the approved lineage and replace the prior effective revision where applicable; queue internal and public artifacts.",
       "purpose": "Freeze revision and queue artifacts",
@@ -3636,8 +3636,8 @@
           "name": "Assess and realize architecture transitions"
         },
         {
-          "key": "pdti",
-          "name": "Approve the ICT tactical plan (PDTI)"
+          "key": "tactical-plan",
+          "name": "Approve the IT tactical plan"
         },
         {
           "key": "demand-solutions",
@@ -6362,8 +6362,8 @@
       "decisions": [],
       "related": [
         {
-          "key": "pdti",
-          "name": "Approve the ICT tactical plan (PDTI)"
+          "key": "tactical-plan",
+          "name": "Approve the IT tactical plan"
         },
         {
           "key": "release-delivery",
@@ -18350,11 +18350,11 @@
       "purpose": "Verify baseline records"
     },
     {
-      "key": "peti-appraise",
+      "key": "strategic-plan-appraise",
       "code": "GOVTIC-2.2.1.5",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "peti",
+      "parent": "strategic-plan",
       "operational_category": "MANAGEMENT",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -18374,11 +18374,11 @@
       "description": "Record committee appraisal of this exact revision and its evidence, or return it for correction."
     },
     {
-      "key": "peti-appraise-1",
+      "key": "strategic-plan-appraise-1",
       "code": "GOVTIC-2.2.1.5.1",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "peti-appraise",
+      "parent": "strategic-plan-appraise",
       "operational_category": "MANAGEMENT",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -18398,11 +18398,11 @@
       "purpose": "Record committee appraisal"
     },
     {
-      "key": "pdti-appraise",
+      "key": "tactical-plan-appraise",
       "code": "GOVTIC-2.2.2.5",
       "level": "ACTIVITY",
       "level_label": "Activity",
-      "parent": "pdti",
+      "parent": "tactical-plan",
       "operational_category": "MANAGEMENT",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",
@@ -18422,11 +18422,11 @@
       "description": "Record committee appraisal of this exact revision and its evidence, or return it for correction."
     },
     {
-      "key": "pdti-appraise-1",
+      "key": "tactical-plan-appraise-1",
       "code": "GOVTIC-2.2.2.5.1",
       "level": "TASK",
       "level_label": "Task",
-      "parent": "pdti-appraise",
+      "parent": "tactical-plan-appraise",
       "operational_category": "MANAGEMENT",
       "inputs": "Approved foundation and inventory; applicable strategic alignment.",
       "outputs": "Approved plan revision",

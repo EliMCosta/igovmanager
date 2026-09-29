@@ -46,7 +46,7 @@ The supplied Nginx configuration preserves `X-Forwarded-Proto: https` but does n
 | --- | --- |
 | `config` | Django settings, URLs, WSGI, and ASGI. |
 | `core` | Organization settings, organizational units, RBAC, LDAP/local authentication, audit, notifications, and jobs. |
-| `governance` | Services, guiding documents, PETI/PDTI planning, institutional and ICT objectives, decisions, risks, indicators, changes, continuity, suppliers, contracts, topology, publication, imports, and exports. |
+| `governance` | Services, guiding documents, IT strategic and tactical planning, institutional and ICT objectives, decisions, risks, indicators, changes, continuity, suppliers, contracts, topology, publication, imports, and exports. |
 | `compliance` | SCF catalog, programs, baselines, controls, campaigns, assessments, evidence, findings, external audits, diligences, and reports. |
 | `work` | Projects, teams, manual and derived tasks, role/capability task pools, collaboration, and planning execution links. |
 | `integrations` | GLPI 10/11 clients, webhooks, mappings, synchronization, and conflict reconciliation. |
@@ -91,7 +91,7 @@ Most entities use UUIDs. Audit events, import rows, and webhook deliveries use s
 | Contracts | Instruments, assignments, obligations, financial entries, and monthly performance reviews; current value and term derive from instruments. |
 | Guiding documents | Document revisions preserve source, hash, validity, and approval. Institutional plans version mission, vision, values, themes, objectives, and annual indicator targets without SCF; other document types require controls from the same SCF catalog. |
 | Governance | ICT objectives, decisions, risks, and indicators with organizational scope, owners, deadlines, and evidence. Institutional objectives can be indicator scopes and reuse measurement workflows. |
-| Planning | `PlanningCycle` provides stable identity. Foundation and plan revisions preserve institutional document → institutional objective → ICT objective → goal → action → need alignment, lineage, semantic hashes, approved snapshots, decisions, artifacts, and monitoring periods. Consolidated cycles have one plan; separate cycles require PETI and PDTI with validated precedence and validity. Institutional and ICT plans expose OKR views. Work projects may declare a primary institutional objective. |
+| Planning | `PlanningCycle` provides stable identity. Foundation and plan revisions preserve institutional document → institutional objective → ICT objective → goal → action → need alignment, lineage, semantic hashes, approved snapshots, decisions, artifacts, and monitoring periods. Consolidated cycles have one plan; separate cycles require an IT strategic plan and IT tactical plans with validated precedence and validity. IT strategic objectives expose key results; institutional objectives carry annual indicator targets. Work projects may declare a primary institutional objective. |
 | Changes | GLPI references with immutable impact, risk, conflicting windows, and decision snapshots. |
 | Continuity | Service/process plans with strategy, approval, review, and RTO/RPO exercises. |
 | Suppliers | Periodic quality, timeliness, support, compliance, and improvement assessments. |
@@ -126,7 +126,7 @@ The worker runs `manage.py runworker`:
 
 Unique keys deduplicate periodic scheduling, notifications, imports, exports, planning PDFs, and webhook deliveries. Authorized global administrators can explicitly retry dead jobs. Handlers must tolerate repeated execution.
 
-## PETI/PDTI planning
+## IT strategic and tactical planning
 
 The versioned common foundation contains preparation, diagnosis, campaigns, and the needs inventory. Preparation selects approved, valid institutional plan revisions; only their objectives may align needs and ICT objectives. Plans have independent document revisions.
 
@@ -134,7 +134,7 @@ Approval freezes three projections of one snapshot: full `restricted`, `internal
 
 Formal gates are the work plan, consolidated inventory, and final draft. Accepted needs require justification and an institutional objective. Every ICT objective derives from institutional objectives and retains an indicator and measurable outcome. Actions cover accepted needs sharing an institutional objective with their ICT objective.
 
-Each decision identifies a governing body, a recorder other than the submitter, opinion, date, reference, and safe PDF minutes or URL. Approved revisions and decisions are immutable. In separate-plan mode, PDTI submission requires an approved PETI revision covering its validity period. Changed PETI content invalidates dependent PDTI approval; semantically identical revisions may carry decisions with audited lineage. New institutional plan revisions preserve previously approved plans but flag pending updates and block new submissions based on superseded sources.
+Each decision identifies a governing body, a recorder other than the submitter, opinion, date, reference, and safe PDF minutes or URL. Approved revisions and decisions are immutable. In separate-plan mode, tactical plan submission requires an approved strategic plan revision covering its validity period. Changed strategic plan content invalidates dependent tactical plan approval; semantically identical revisions may carry decisions with audited lineage. New institutional plan revisions preserve previously approved plans but flag pending updates and block new submissions based on superseded sources.
 
 The worker generates internal and public PDFs after approval. Externally signed counterparts are new immutable artifacts; withdrawal requires justification. Editorial `PLAN` publication requires a ready public PDF and separate editor/publisher. The portal reads active snapshots, applies validators/cache, and prefers the current signed public PDF.
 

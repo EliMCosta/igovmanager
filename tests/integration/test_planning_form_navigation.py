@@ -58,8 +58,8 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, perspective)
     saved = client.post(url, data | {"code": "NEW-NAV", "title": "New cycle"})
     assert saved.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-NAV")
-    assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
-    plan = created.plans.get(kind="PDTI" if area == "tactical" else "PETI")
+    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
+    plan = created.plans.get(kind="TACTICAL" if area == "tactical" else "STRATEGIC")
     assert urlsplit(without_analysis(saved.url)).path == reverse(
         f"management:planning-{area}-detail", args=[plan.pk]
     )
@@ -72,8 +72,8 @@ def test_new_cycle_stays_in_the_entry_area(client, navigation_case, perspective)
 @pytest.mark.parametrize(
     ("kind", "requested", "expected"),
     [
-        ("PETI", "tactical", "strategy"),
-        ("PDTI", "strategy", "tactical"),
+        ("STRATEGIC", "tactical", "strategy"),
+        ("TACTICAL", "strategy", "tactical"),
         ("CONSOLIDATED", "strategy", "strategy"),
         ("CONSOLIDATED", "tactical", "tactical"),
     ],
@@ -94,7 +94,7 @@ def test_form_save_cancel_and_errors_keep_selected_plan(
     assert page.wsgi_request.planning_perspective == expected
     data = payload(page.context["form"])
     invalid = client.post(
-        url, data | ({"title": ""} if target == "cycle" else {"minimum_pdti_months": "bad"})
+        url, data | ({"title": ""} if target == "cycle" else {"minimum_tactical_months": "bad"})
     )
     assert invalid.status_code == 200
     assert invalid.context["form"].errors
@@ -147,7 +147,7 @@ def test_invalid_context_is_rejected_before_any_write(client, navigation_case, t
     page = client.get(form_url(cycle, target))
     data = payload(page.context["form"])
     before = model_to_dict(cycle if target == "cycle" else cycle.template)
-    data.update(title="Should not be saved", minimum_pdti_months=99)
+    data.update(title="Should not be saved", minimum_tactical_months=99)
     url = form_url(cycle, target, **context)
     assert client.get(url).status_code == 404
     assert client.post(url, data).status_code == 404
@@ -161,7 +161,7 @@ def test_foreign_cycle_template_and_plan_revision_pairs_are_rejected(client, nav
     other = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="OTHER")
     foundation, _ = _approved_foundation(other, manager, approver, unit)
     revision = _revision(other.plans.get(), foundation, manager)
-    plan = cycle.plans.get(kind="PETI")
+    plan = cycle.plans.get(kind="STRATEGIC")
     new_template = PlanningTemplate.objects.create(code="OTHER-TEMPLATE", name="Other template")
     original_title = cycle.title
     queries = [
@@ -174,11 +174,11 @@ def test_foreign_cycle_template_and_plan_revision_pairs_are_rejected(client, nav
     ]
     for url in queries:
         assert client.get(url).status_code == 404
-        assert client.post(url, {"title": "Not saved", "minimum_pdti_months": 99}).status_code == 404
+        assert client.post(url, {"title": "Not saved", "minimum_tactical_months": 99}).status_code == 404
     cycle.refresh_from_db()
     new_template.refresh_from_db()
     assert cycle.title == original_title
-    assert new_template.minimum_pdti_months is None
+    assert new_template.minimum_tactical_months is None
 
 
 def test_profile_context_respects_cycle_scope_and_existing_permissions(
@@ -190,11 +190,11 @@ def test_profile_context_respects_cycle_scope_and_existing_permissions(
     outsider.save(update_fields=["password"])
     RoleAssignment.objects.create(user=outsider, role_id=Role.GOVERNANCE_MANAGER, unit=other_unit)
     PlanningCycle.objects.filter(pk=cycle.pk).update(scope="SELECTED_UNITS")
-    plan = cycle.plans.get(kind="PETI")
+    plan = cycle.plans.get(kind="STRATEGIC")
     client.force_login(outsider)
     url = form_url(cycle, "profile", plan=plan.pk)
     assert client.get(url).status_code == 404
-    assert client.post(url, {"minimum_pdti_months": 99}).status_code == 404
+    assert client.post(url, {"minimum_tactical_months": 99}).status_code == 404
     client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER))
     assert client.get(form_url(cycle, "profile")).status_code == 403
     client.force_login(manager)
@@ -208,7 +208,7 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     manager, _, cycle = navigation_case
     if mode == "CONSOLIDATED":
         cycle = configure_plan_organization(cycle, manager, mode)
-    plan = cycle.plans.get(kind="PDTI" if mode == "SEPARATE" else "CONSOLIDATED")
+    plan = cycle.plans.get(kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED")
     url = form_url(cycle, "cycle", plan=plan.pk, perspective="tactical")
     page = client.get(url)
     new_mode = "SEPARATE" if mode == "CONSOLIDATED" else "CONSOLIDATED"
@@ -218,4 +218,4 @@ def test_switching_plan_organization_returns_to_the_replacement_plan(client, nav
     assert opened.status_code == 200
     assert opened.context["perspective"] == "tactical"
     assert opened.context["focused_plan"].pk != plan.pk
-    assert opened.context["focused_plan"].kind == ("PDTI" if new_mode == "SEPARATE" else "CONSOLIDATED")
+    assert opened.context["focused_plan"].kind == ("TACTICAL" if new_mode == "SEPARATE" else "CONSOLIDATED")

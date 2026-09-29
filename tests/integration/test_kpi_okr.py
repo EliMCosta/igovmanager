@@ -29,7 +29,7 @@ def _plan_key_result(project, *, direction="AT_LEAST", actual_value="70"):
         description="Percentual de atendimentos digitais",
         objective=action.goal.strategic_objective.objective,
         owner=action.owner,
-        management_level="TACTICAL" if revision.plan.kind == "PDTI" else "STRATEGIC",
+        management_level="TACTICAL" if revision.plan.kind == "TACTICAL" else "STRATEGIC",
         nature="OUTCOME",
         unit_of_measure=m.ReferenceValue.objects.get(kind="INDICATOR_UNIT", code="PERCENT"),
         direction=direction,

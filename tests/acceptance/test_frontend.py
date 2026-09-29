@@ -120,7 +120,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
             {
                 "domain": "PDCA",
                 "tone": "danger",
-                "title": "PDTI-2026 · revisão 2",
+                "title": "TACT-2026 · revisão 2",
                 "url": "/services.html",
                 "unit": "TIC, INFRA",
                 "state": "5 autorizações pendentes · 2 regularizações vencidas · 8 melhorias abertas",
@@ -179,7 +179,7 @@ def test_frontend_interactions_in_all_browsers(tmp_path):
         '<section class="panel"><h2>Prévia pública</h2><p>Conteúdo para revisão.</p></section>'
         "{% endblock %}"
     )
-    for label, title in [("short", "Publicação"), ("long", "ACE-PETIPDTI-2026 — PETI/PDTI 2026–2027")]:
+    for label, title in [("short", "Publicação"), ("long", "ACE-PLAN-2026 — Planos de TI 2026–2027")]:
         (tmp_path / f"workflow-{label}.html").write_text(
             workflow_template.render(
                 Context(

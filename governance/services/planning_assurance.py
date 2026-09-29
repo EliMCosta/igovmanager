@@ -230,7 +230,7 @@ def create_tactical_plan(actor, cycle, code, title, body):
         raise ValidationError(
             _("Additional tactical plans require a separate planning cycle and an accessible authority.")
         )
-    plan = m.ICTPlan(cycle=cycle, kind="PDTI", code=code, title=title, approval_body=body)
+    plan = m.ICTPlan(cycle=cycle, kind="TACTICAL", code=code, title=title, approval_body=body)
     plan.full_clean()
     plan.save()
     record_transition(plan, actor, "TACTICAL_PLAN_CREATE")
@@ -439,14 +439,14 @@ def plan_issues(revision):
     if not revision.plan.approval_body_id:
         issues.append(_("Configure the external authority approving this plan."))
     actions = list(revision.planningactions.select_related("strategic_action", "goal"))
-    if revision.plan.kind == "PETI" and not actions:
+    if revision.plan.kind == "STRATEGIC" and not actions:
         issues.append(_("Define strategic macro actions and their annual budget limits."))
     for action in actions:
         if not action.monitoring_method.strip():
             issues.append(
                 _("Define monitoring and evaluation for action %(action)s.") % {"action": action.code}
             )
-        if revision.plan.kind == "PETI":
+        if revision.plan.kind == "STRATEGIC":
             if not action.preliminary_analysis.strip():
                 issues.append(
                     _("Record the preliminary reuse analysis for action %(action)s.")
@@ -460,7 +460,7 @@ def plan_issues(revision):
                     % {"action": action.code}
                 )
             continue
-        if revision.plan.kind == "PDTI":
+        if revision.plan.kind == "TACTICAL":
             if (
                 not action.strategic_action_id
                 or action.strategic_action.plan_revision_id != revision.strategic_plan_revision_id
@@ -485,7 +485,7 @@ def plan_issues(revision):
 
 
 def strategic_budget_issues(revision):
-    if revision.plan.kind != "PDTI":
+    if revision.plan.kind != "TACTICAL":
         return []
     issues = []
     strategic = revision.strategic_plan_revision
@@ -570,7 +570,7 @@ def procurement_issues(procurement):
     for row in allocations:
         assessment, revision = row.assessment, row.action.plan_revision
         if (
-            revision.plan.kind == "PETI"
+            revision.plan.kind == "STRATEGIC"
             or revision.state != "APPROVED"
             or revision.plan.current_revision_id != revision.pk
             or not revision.start_date <= timezone.localdate() <= revision.end_date

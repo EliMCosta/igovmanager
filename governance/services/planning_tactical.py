@@ -1,4 +1,4 @@
-"""Tactical plan (PDTI) panels: initiative portfolio, spend by catalog classification and economic class."""
+"""IT tactical plan panels: initiative portfolio, spend by catalog classification and economic class."""
 
 from __future__ import annotations
 
@@ -249,7 +249,7 @@ def resources_panels(revision, *, restricted=True, level=1, contracts=None):
         else None,
         "training": training_by_track(revision, restricted=restricted),
         "renewals": renewal_schedule(revision, contracts)
-        if contracts is not None and revision.plan.kind != m.ICTPlanKind.PETI
+        if contracts is not None and revision.plan.kind != m.ICTPlanKind.STRATEGIC
         else [],
         "spend": spend_by_classification(revision, level=level, restricted=restricted),
         "budget_classes": budget_by_class(

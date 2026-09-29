@@ -134,7 +134,7 @@ test("planning provides local navigation and six workspace areas", async ({
     localNavigation.getByRole("link", { name: "Objetivos estratégicos de TI" }),
   ).toBeVisible();
 
-  await page.getByRole("link", { name: /ACE-PETIPDTI-2026/ }).first().click();
+  await page.getByRole("link", { name: /ACE-PLAN-2026/ }).first().click();
   const phases = page.getByRole("navigation", { name: "Fases do planejamento" });
   await expect(phases.getByRole("link")).toHaveCount(6);
   await expect(phases.locator('[aria-current="page"]')).toHaveCount(1);
@@ -211,7 +211,7 @@ test("local navigation and phases remain accessible at 390, 768, and 1440px", as
   await login(page, "operator.local");
   await page.goto("/manage/management/strategy/");
   const cycleUrl = await page
-    .getByRole("link", { name: /ACE-PETIPDTI-2026/ })
+    .getByRole("link", { name: /ACE-PLAN-2026/ })
     .first()
     .getAttribute("href");
   expect(cycleUrl).toBeTruthy();

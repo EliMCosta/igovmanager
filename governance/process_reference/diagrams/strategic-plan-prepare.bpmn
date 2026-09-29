@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_peti-prepare" targetNamespace="https://govtic.org/process-reference">
-  <bpmn:collaboration id="Collaboration_peti-prepare">
-    <bpmn:participant id="Pool" name="Define strategy and alignment" processRef="Process_peti-prepare" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_strategic-plan-prepare" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_strategic-plan-prepare">
+    <bpmn:participant id="Pool" name="Define strategy and alignment" processRef="Process_strategic-plan-prepare" />
   </bpmn:collaboration>
-  <bpmn:process id="Process_peti-prepare" isExecutable="false">
+  <bpmn:process id="Process_strategic-plan-prepare" isExecutable="false">
     <bpmn:documentation>Derive ICT objectives from selected institutional objective revisions and describe each contribution. Maintain the strategic scope, goals, indicators and resources required by the selected planning mode.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
@@ -36,7 +36,7 @@
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_task_2" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
-    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_peti-prepare">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_strategic-plan-prepare">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
         <dc:Bounds x="40" y="40" width="920" height="280" />
       </bpmndi:BPMNShape>

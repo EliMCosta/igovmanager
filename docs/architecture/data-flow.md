@@ -43,7 +43,7 @@ Validation is distributed across layers; not every rule belongs to a serializer 
 | --- | --- | --- |
 | LDAP login | Bind, identity/group lookup, user and assignment synchronization. | Authenticated session and scoped permissions. |
 | Processes, services, contracts | Validate records, canonical nodes/edges, and transitive closure. | Catalogs, graph, matrix, and impact analysis. |
-| Institutional plans and needs | Document revisions, alignments, scores, and decisions. | Approved PETI/PDTI plans, snapshots, and PDFs. |
+| Institutional plans and needs | Document revisions, alignments, scores, and decisions. | Approved IT strategic and tactical plans, snapshots, and PDFs. |
 | Execution updates | Period records, frozen snapshots, and review decisions. | Official dashboard for the latest approved period. |
 | Module responsibilities | Reconcile by source key; update or close tasks. | Task lists and work monitoring. |
 | SCF catalog and requirements | Validate imports, releases, baseline composition, and activation. | Effective controls and assessment campaigns. |

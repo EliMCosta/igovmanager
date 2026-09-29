@@ -6,11 +6,11 @@
 | --- | --- |
 | ICT / TIC | Information and communication technology; TIC is retained in institutional terminology and Portuguese translations. |
 | PEI | Institutional strategic plan ("organizational plan" in the interface), represented through guiding documents and versioned institutional objectives. |
-| PETI | Stored `ICTPlanKind` code for the IT strategic plan. Distinct from the tactical PDTI in separate-plan cycles. The interface and generated plan codes (`-STRAT`) use neutral terms. |
-| PDTI | Stored `ICTPlanKind` code for the IT tactical plan (generated codes use `-TACT`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
+| IT strategic plan | `ICTPlanKind.STRATEGIC`: the multi-year plan whose IT strategic objectives derive from institutional objectives and carry the key results (generated plan codes use `-STRAT`). |
+| IT tactical plan | `ICTPlanKind.TACTICAL`: goals, actions, and needs executed under an approved IT strategic plan revision in separate-plan cycles (generated codes use `-TACT`). Its strategic revision dependency and validity are validated during the planning lifecycle. |
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
-| Consolidated plan | A strategic/tactical plan kind supported alongside separate PETI/PDTI cycles in the current model. |
+| Consolidated plan | A strategic/tactical plan kind supported alongside cycles with separate IT strategic and tactical plans in the current model. |
 | Revision / snapshot | A revision describes versioned source content; a snapshot freezes selected content for a decision, report, or publication. |
 | KPI | An indicator's standing level (`target_value`, optional `warning_value`): keeps an operation at its level ("run"). Results are MET, WARNING, or MISSED (`governance/performance.py`). |
 | Key result (KR) | A dated target with a reference (baseline) value over the same indicator catalog: changes a level ("change"). Key results exist only on IT strategic objectives, as plan indicator commitments; projects support them through the plan actions they are linked to. Plan commitments and institutional indicator targets compute progress from the baseline, a 0–1 score, and pace through `governance/performance.py`, reading approved indicator measurements. |

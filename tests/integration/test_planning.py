@@ -623,7 +623,7 @@ def test_consolidated_flow_freezes_redacts_publishes_monitors_and_clones(
 
 
 @pytest.mark.django_db
-def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit, user_factory):
+def test_separate_flow_requires_strategic_and_invalidates_dependent_tactical(client, unit, user_factory):
     manager = user_factory(superuser=True, username="separate.manager")
     approver = user_factory(superuser=True, username="separate.approver")
     cycle = _cycle(
@@ -633,38 +633,38 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         suffix="SEPARATE",
     )
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
-    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
-    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
-    peti_v1 = _revision(peti, foundation, manager)
-    objective_v1, indicator_v1 = _strategic_content(peti_v1, manager)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
 
     with pytest.raises(ValidationError, match="deve estar aprovado"):
-        _revision(pdti, foundation, manager, strategic=peti_v1)
+        _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
 
-    submit_plan_revision(peti_v1, manager, approver)
-    _approve_plan(peti_v1, approver, **_decision("ATA-PETI-1"))
-    peti_v1.refresh_from_db()
-    pdti_v1 = _revision(pdti, foundation, manager, strategic=peti_v1)
-    _tactical_content(pdti_v1, objective_v1, indicator_v1, need, manager)
-    submit_plan_revision(pdti_v1, manager, approver)
-    _approve_plan(pdti_v1, approver, **_decision("ATA-PDTI-1"))
-    pdti.refresh_from_db()
-    assert pdti.current_revision == pdti_v1
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("ATA-STRAT-1"))
+    strategic_v1.refresh_from_db()
+    tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+    _tactical_content(tactical_v1, objective_v1, indicator_v1, need, manager)
+    submit_plan_revision(tactical_v1, manager, approver)
+    _approve_plan(tactical_v1, approver, **_decision("ATA-TACT-1"))
+    tactical_plan.refresh_from_db()
+    assert tactical_plan.current_revision == tactical_v1
 
-    peti_v2 = _revision(peti, foundation, manager, predecessor=peti_v1)
-    objective_v2, indicator_v2 = _strategic_content(peti_v2, manager, changed=True)
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    objective_v2, indicator_v2 = _strategic_content(strategic_v2, manager, changed=True)
     duplicate_code_objective = ICTStrategicObjective.objects.create(
         code=objective_v2.code,
         unit=unit,
     )
     duplicate_code_objective_version = ICTStrategicObjectiveVersion.objects.create(
         objective=duplicate_code_objective,
-        plan_revision=peti_v2,
+        plan_revision=strategic_v2,
         title="Objetivo homônimo de outra unidade",
         description="Comprova que o realinhamento usa a identidade do objetivo.",
         target_description="Preservar o vínculo com o objetivo canônico correto.",
-        start_date=peti_v2.start_date,
-        target_date=peti_v2.end_date,
+        start_date=strategic_v2.start_date,
+        target_date=strategic_v2.end_date,
         owner=manager,
         visibility=PlanningVisibility.PUBLIC,
     )
@@ -692,27 +692,27 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         calculation_method="Cálculo do indicador homônimo.",
     )
     duplicate_code_commitment = PlanningIndicatorCommitment.objects.create(
-        plan_revision=peti_v2,
+        plan_revision=strategic_v2,
         objective=duplicate_code_objective_version,
         indicator=duplicate_code_indicator,
         baseline_value=Decimal("80"),
         target_value=Decimal("95"),
-        target_date=peti_v2.end_date,
+        target_date=strategic_v2.end_date,
         visibility=PlanningVisibility.PUBLIC,
     )
-    pdti_v2 = _revision(
-        pdti,
+    tactical_v2 = _revision(
+        tactical_plan,
         foundation,
         manager,
-        strategic=peti_v1,
-        predecessor=pdti_v1,
+        strategic=strategic_v1,
+        predecessor=tactical_v1,
     )
     goal_v2, indicator_for_goal = objective_v1, indicator_v1
-    _tactical_content(pdti_v2, goal_v2, indicator_for_goal, need, manager)
-    pdti_indicator = PerformanceIndicator.objects.create(
-        code="IND-PDTI-LOCAL",
-        name="Indicador tático próprio do PDTI",
-        description="Indicador usado para validar a revisão anual do PDTI.",
+    _tactical_content(tactical_v2, goal_v2, indicator_for_goal, need, manager)
+    tactical_indicator = PerformanceIndicator.objects.create(
+        code="IND-TACT-LOCAL",
+        name="Indicador tático próprio do plano tático",
+        description="Indicador usado para validar a revisão anual do plano tático.",
         unit=unit,
         owner=manager,
         objective=objective_v1.objective,
@@ -724,125 +724,125 @@ def test_separate_flow_requires_peti_and_invalidates_dependent_pdti(client, unit
         periodicity=cycle.monitoring_cadence,
         calculation_method="Percentual de execução tática.",
     )
-    pdti_commitment = PlanningIndicatorCommitment.objects.create(
-        plan_revision=pdti_v2,
+    tactical_commitment = PlanningIndicatorCommitment.objects.create(
+        plan_revision=tactical_v2,
         objective=objective_v1,
-        indicator=pdti_indicator,
+        indicator=tactical_indicator,
         baseline_value=Decimal("80"),
         target_value=Decimal("85"),
-        target_date=pdti_v2.end_date,
+        target_date=tactical_v2.end_date,
         visibility=PlanningVisibility.PUBLIC,
     )
-    pdti_v2.presentation = "Planejamento tático revisado para o novo período."
-    pdti_v2.save()
-    submit_plan_revision(pdti_v2, manager, approver)
-    pdti_v2.refresh_from_db()
-    assert pdti_v2.state == ICTPlanRevisionState.APPRAISAL
+    tactical_v2.presentation = "Planejamento tático revisado para o novo período."
+    tactical_v2.save()
+    submit_plan_revision(tactical_v2, manager, approver)
+    tactical_v2.refresh_from_db()
+    assert tactical_v2.state == ICTPlanRevisionState.APPRAISAL
 
-    submit_plan_revision(peti_v2, manager, approver)
-    _approve_plan(peti_v2, approver, **_decision("ATA-PETI-2"))
-    pdti.refresh_from_db()
-    pdti_v1.refresh_from_db()
-    pdti_v2.refresh_from_db()
-    retargeted_goal = PlanningGoal.objects.get(plan_revision=pdti_v2, code="META-001")
-    assert pdti.current_revision is None
-    assert pdti_v1.state == ICTPlanRevisionState.SUPERSEDED
-    assert pdti_v2.state == ICTPlanRevisionState.RETURNED
-    assert pdti_v2.strategic_plan_revision == peti_v2
+    submit_plan_revision(strategic_v2, manager, approver)
+    _approve_plan(strategic_v2, approver, **_decision("ATA-STRAT-2"))
+    tactical_plan.refresh_from_db()
+    tactical_v1.refresh_from_db()
+    tactical_v2.refresh_from_db()
+    retargeted_goal = PlanningGoal.objects.get(plan_revision=tactical_v2, code="META-001")
+    assert tactical_plan.current_revision is None
+    assert tactical_v1.state == ICTPlanRevisionState.SUPERSEDED
+    assert tactical_v2.state == ICTPlanRevisionState.RETURNED
+    assert tactical_v2.strategic_plan_revision == strategic_v2
     assert retargeted_goal.strategic_objective == objective_v2
     assert list(retargeted_goal.indicator_commitments.all()) == [indicator_v2]
     assert duplicate_code_commitment not in retargeted_goal.indicator_commitments.all()
-    pdti_commitment.refresh_from_db()
-    assert pdti_commitment.objective == objective_v2
+    tactical_commitment.refresh_from_db()
+    assert tactical_commitment.objective == objective_v2
     manager.set_unusable_password()
     manager.save(update_fields=["password"])
     client.force_login(manager)
     strategy_page = client.get(
         reverse("management:planning-cycle-detail", args=[cycle.pk]),
-        {"tab": "plan", "section": "strategy", "revision": str(pdti_v2.pk)},
+        {"tab": "plan", "section": "strategy", "revision": str(tactical_v2.pk)},
     )
     assert strategy_page.status_code == 200
     assert reverse(
         "management:planning-content-create",
-        args=["indicator", pdti_v2.pk],
+        args=["indicator", tactical_v2.pk],
     ) in without_analysis_html(strategy_page.content.decode())
 
-    submit_plan_revision(pdti_v2, manager, approver)
-    _approve_plan(pdti_v2, approver, **_decision("ATA-PDTI-2"))
-    pdti.refresh_from_db()
-    peti_v2.refresh_from_db()
-    assert pdti.current_revision == pdti_v2
+    submit_plan_revision(tactical_v2, manager, approver)
+    _approve_plan(tactical_v2, approver, **_decision("ATA-TACT-2"))
+    tactical_plan.refresh_from_db()
+    strategic_v2.refresh_from_db()
+    assert tactical_plan.current_revision == tactical_v2
 
-    peti_v3 = _revision(peti, foundation, manager, predecessor=peti_v2)
+    strategic_v3 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v2)
     objective_v3, indicator_v3 = _strategic_content(
-        peti_v3,
+        strategic_v3,
         manager,
         changed=True,
         code="OBJ-NOVO",
     )
-    pdti_v3 = _revision(
-        pdti,
+    tactical_v3 = _revision(
+        tactical_plan,
         foundation,
         manager,
-        strategic=peti_v2,
-        predecessor=pdti_v2,
+        strategic=strategic_v2,
+        predecessor=tactical_v2,
     )
-    _tactical_content(pdti_v3, objective_v2, indicator_v2, need, manager)
+    _tactical_content(tactical_v3, objective_v2, indicator_v2, need, manager)
 
-    submit_plan_revision(peti_v3, manager, approver)
-    _approve_plan(peti_v3, approver, **_decision("ATA-PETI-3"))
-    peti_v3.refresh_from_db()
-    pdti_v3.refresh_from_db()
-    stale_goal = PlanningGoal.objects.get(plan_revision=pdti_v3, code="META-001")
-    assert pdti_v3.strategic_plan_revision == peti_v2
+    submit_plan_revision(strategic_v3, manager, approver)
+    _approve_plan(strategic_v3, approver, **_decision("ATA-STRAT-3"))
+    strategic_v3.refresh_from_db()
+    tactical_v3.refresh_from_db()
+    stale_goal = PlanningGoal.objects.get(plan_revision=tactical_v3, code="META-001")
+    assert tactical_v3.strategic_plan_revision == strategic_v2
     assert stale_goal.strategic_objective == objective_v2
     assert list(stale_goal.indicator_commitments.all()) == [indicator_v2]
 
-    pdti_v3.strategic_plan_revision = peti_v3
-    pdti_v3.save()
+    tactical_v3.strategic_plan_revision = strategic_v3
+    tactical_v3.save()
     with pytest.raises(ValidationError, match="objetivo estratégico de TI inválido"):
-        submit_plan_revision(pdti_v3, manager, approver)
+        submit_plan_revision(tactical_v3, manager, approver)
 
 
 @pytest.mark.django_db
-def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
+def test_annual_clone_preserves_tactical_commitment_to_strategic_objective(
     unit,
     user_factory,
 ):
-    manager = user_factory(superuser=True, username="pdti.clone.manager")
-    approver = user_factory(superuser=True, username="pdti.clone.approver")
+    manager = user_factory(superuser=True, username="tactical_plan.clone.manager")
+    approver = user_factory(superuser=True, username="tactical_plan.clone.approver")
     cycle = _cycle(
         mode=PlanningMode.SEPARATE,
         manager=manager,
         approver=approver,
-        suffix="PDTI-CLONE",
+        suffix="TACT-CLONE",
     )
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
-    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
-    peti_revision = _revision(peti, foundation, manager)
-    objective, strategic_commitment = _strategic_content(peti_revision, manager)
-    submit_plan_revision(peti_revision, manager, approver)
-    _approve_plan(peti_revision, approver, **_decision("ATA-PETI-CLONE"))
-    peti_revision.refresh_from_db()
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    strategic_revision = _revision(strategic_plan, foundation, manager)
+    objective, strategic_commitment = _strategic_content(strategic_revision, manager)
+    submit_plan_revision(strategic_revision, manager, approver)
+    _approve_plan(strategic_revision, approver, **_decision("ATA-STRAT-CLONE"))
+    strategic_revision.refresh_from_db()
 
-    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
-    pdti_revision = _revision(
-        pdti,
+    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_revision = _revision(
+        tactical_plan,
         foundation,
         manager,
-        strategic=peti_revision,
+        strategic=strategic_revision,
     )
     _tactical_content(
-        pdti_revision,
+        tactical_revision,
         objective,
         strategic_commitment,
         need,
         manager,
     )
-    pdti_indicator = PerformanceIndicator.objects.create(
-        code="IND-PDTI-CLONE",
+    tactical_indicator = PerformanceIndicator.objects.create(
+        code="IND-TACT-CLONE",
         name="Indicador tático clonado",
-        description="Indicador usado para validar a revisão anual do PDTI.",
+        description="Indicador usado para validar a revisão anual do plano tático.",
         unit=unit,
         owner=manager,
         objective=objective.objective,
@@ -855,27 +855,27 @@ def test_annual_clone_preserves_pdti_commitment_to_peti_objective(
         calculation_method="Percentual de execução tática.",
     )
     PlanningIndicatorCommitment.objects.create(
-        plan_revision=pdti_revision,
+        plan_revision=tactical_revision,
         objective=objective,
-        indicator=pdti_indicator,
+        indicator=tactical_indicator,
         baseline_value=Decimal("80"),
         target_value=Decimal("85"),
-        target_date=pdti_revision.end_date,
+        target_date=tactical_revision.end_date,
         visibility=PlanningVisibility.PUBLIC,
     )
-    submit_plan_revision(pdti_revision, manager, approver)
-    _approve_plan(pdti_revision, approver, **_decision("ATA-PDTI-CLONE"))
+    submit_plan_revision(tactical_revision, manager, approver)
+    _approve_plan(tactical_revision, approver, **_decision("ATA-TACT-CLONE"))
 
     cloned_foundation, cloned_revisions = clone_annual_cycle(cycle, manager, coordinated=True)
-    cloned_pdti = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.PDTI)
-    cloned_pdti_commitment = PlanningIndicatorCommitment.objects.get(
-        plan_revision=cloned_pdti,
-        indicator=pdti_indicator,
+    cloned_tactical = next(item for item in cloned_revisions if item.plan.kind == ICTPlanKind.TACTICAL)
+    cloned_tactical_commitment = PlanningIndicatorCommitment.objects.get(
+        plan_revision=cloned_tactical,
+        indicator=tactical_indicator,
     )
     assert cloned_foundation.predecessor == foundation
-    assert cloned_pdti.predecessor == pdti_revision
-    assert cloned_pdti.strategic_plan_revision == peti_revision
-    assert cloned_pdti_commitment.objective == objective
+    assert cloned_tactical.predecessor == tactical_revision
+    assert cloned_tactical.strategic_plan_revision == strategic_revision
+    assert cloned_tactical_commitment.objective == objective
 
 
 @pytest.mark.django_db
@@ -1518,7 +1518,7 @@ def test_cycle_owner_must_be_able_to_manage_the_scope(user_factory):
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get_or_create(
-            code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+            code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
         )[0],
         owner=owner_without_capability,
         preparation_body=body,
@@ -2096,8 +2096,8 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     RoleAssignment.objects.create(user=manager, role=Role.CONTRACT_INSPECTOR, unit=unit)
     RoleAssignment.objects.create(user=approver, role=Role.CONTRACT_MANAGER, unit=unit)
     foundation, _need = _approved_foundation(cycle, manager, approver, unit)
-    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
-    revision = _revision(peti, foundation, manager)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    revision = _revision(strategic_plan, foundation, manager)
     objective, commitment = _strategic_content(revision, manager)
     commitment.target_value = Decimal("99.0000")
     commitment.visibility = PlanningVisibility.RESTRICTED
@@ -2130,7 +2130,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
 
     wrong_level = PerformanceIndicator.objects.create(
         code="IND-WRONG-LEVEL",
-        name="Indicador operacional no PETI",
+        name="Indicador operacional no plano estratégico",
         description="Nível incompatível.",
         unit=None,
         owner=manager,
@@ -2258,21 +2258,21 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     commitment.indicator.direction = IndicatorDirection.AT_MOST
     commitment.indicator.save(update_fields=["direction"])
 
-    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
-    pdti_revision = _revision(
-        pdti,
+    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    tactical_revision = _revision(
+        tactical_plan,
         foundation,
         manager,
         strategic=revision,
     )
     with pytest.raises(ValidationError, match="plano tático de TI"):
         PlanningIndicatorCommitment.objects.create(
-            plan_revision=pdti_revision,
+            plan_revision=tactical_revision,
             objective=objective,
             indicator=commitment.indicator,
             baseline_value=Decimal("80"),
             target_value=Decimal("99"),
-            target_date=pdti_revision.end_date,
+            target_date=tactical_revision.end_date,
         )
 
     period = revision.monitoring_periods.order_by("period_start").first()
@@ -2423,7 +2423,7 @@ def test_indicator_commitment_rules_sync_reuse_contextual_target_and_cancel_prov
     assert listed_indicator.dashboard_result == "NO_DATA"
 
     second_revision = _revision(
-        peti,
+        strategic_plan,
         foundation,
         manager,
         predecessor=revision,
@@ -2557,38 +2557,40 @@ def test_admin_cannot_create_bare_objective_identities(rf, user_factory):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("missing_macro", [False, True])
-def test_pdti_realignment_preserves_links_and_skips_unproven_legacy_carry(
+def test_tactical_realignment_preserves_links_and_skips_unproven_legacy_carry(
     unit, user_factory, missing_macro, monkeypatch
 ):
-    from governance.services.planning import _retarget_dependent_pdti
+    from governance.services.planning import _retarget_dependent_tactical
 
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
     cycle = _cycle(mode=PlanningMode.SEPARATE, manager=manager, approver=approver, suffix="RETARGET")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
-    peti = cycle.plans.get(kind=ICTPlanKind.PETI)
-    pdti = cycle.plans.get(kind=ICTPlanKind.PDTI)
-    peti_v1 = _revision(peti, foundation, manager)
-    objective_v1, indicator_v1 = _strategic_content(peti_v1, manager)
-    submit_plan_revision(peti_v1, manager, approver)
-    _approve_plan(peti_v1, approver, **_decision("PETI-RETARGET"))
-    peti_v1.refresh_from_db()
-    pdti_v1 = _revision(pdti, foundation, manager, strategic=peti_v1)
-    _tactical_content(pdti_v1, objective_v1, indicator_v1, need, manager)
+    strategic_plan = cycle.plans.get(kind=ICTPlanKind.STRATEGIC)
+    tactical_plan = cycle.plans.get(kind=ICTPlanKind.TACTICAL)
+    strategic_v1 = _revision(strategic_plan, foundation, manager)
+    objective_v1, indicator_v1 = _strategic_content(strategic_v1, manager)
+    submit_plan_revision(strategic_v1, manager, approver)
+    _approve_plan(strategic_v1, approver, **_decision("STRAT-RETARGET"))
+    strategic_v1.refresh_from_db()
+    tactical_v1 = _revision(tactical_plan, foundation, manager, strategic=strategic_v1)
+    _tactical_content(tactical_v1, objective_v1, indicator_v1, need, manager)
     # An imported legacy approval has no committee/final decision pair.
-    ICTPlanRevision.objects.filter(pk=pdti_v1.pk).update(state=ICTPlanRevisionState.APPROVED)
-    pdti_v1.refresh_from_db()
-    pdti_v2 = _revision(pdti, foundation, manager, strategic=peti_v1, predecessor=pdti_v1)
-    action, _, _ = _tactical_content(pdti_v2, objective_v1, indicator_v1, need, manager)
+    ICTPlanRevision.objects.filter(pk=tactical_v1.pk).update(state=ICTPlanRevisionState.APPROVED)
+    tactical_v1.refresh_from_db()
+    tactical_v2 = _revision(
+        tactical_plan, foundation, manager, strategic=strategic_v1, predecessor=tactical_v1
+    )
+    action, _, _ = _tactical_content(tactical_v2, objective_v1, indicator_v1, need, manager)
     old_macro_id = action.strategic_action_id
     assert old_macro_id is not None
-    peti_v2 = _revision(peti, foundation, manager, predecessor=peti_v1)
-    _strategic_content(peti_v2, manager)
-    macro = peti_v2.planningactions.get()
+    strategic_v2 = _revision(strategic_plan, foundation, manager, predecessor=strategic_v1)
+    _strategic_content(strategic_v2, manager)
+    macro = strategic_v2.planningactions.get()
     if missing_macro:
         PlanningAction.objects.filter(pk=macro.pk).update(predecessor_action=None)
     # Isolate approval evidence eligibility from the content equivalence calculation.
-    ICTPlanRevision.objects.filter(pk=pdti_v1.pk).update(content_hash="a" * 64)
+    ICTPlanRevision.objects.filter(pk=tactical_v1.pk).update(content_hash="a" * 64)
     hash_calls = []
 
     def unchanged_content(item):
@@ -2597,17 +2599,19 @@ def test_pdti_realignment_preserves_links_and_skips_unproven_legacy_carry(
 
     monkeypatch.setattr("governance.services.planning._plan_content_hash", unchanged_content)
 
-    ICTPlanRevision.objects.filter(pk=peti_v1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
-    ICTPlanRevision.objects.filter(pk=peti_v2.pk).update(state=ICTPlanRevisionState.APPROVED)
-    peti_v2.refresh_from_db()
-    _retarget_dependent_pdti(peti_v2, manager, carry_unchanged=not missing_macro)
+    ICTPlanRevision.objects.filter(pk=strategic_v1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
+    ICTPlanRevision.objects.filter(pk=strategic_v2.pk).update(state=ICTPlanRevisionState.APPROVED)
+    strategic_v2.refresh_from_db()
+    _retarget_dependent_tactical(strategic_v2, manager, carry_unchanged=not missing_macro)
 
-    pdti_v2.refresh_from_db()
+    tactical_v2.refresh_from_db()
     action.refresh_from_db()
     action.goal.refresh_from_db()
-    assert pdti_v2.state == ICTPlanRevisionState.DRAFT
-    assert not pdti_v2.decisions.exists()
-    assert hash_calls == ([] if missing_macro else [pdti_v2.pk])
+    assert tactical_v2.state == ICTPlanRevisionState.DRAFT
+    assert not tactical_v2.decisions.exists()
+    assert hash_calls == ([] if missing_macro else [tactical_v2.pk])
     assert action.strategic_action_id == (old_macro_id if missing_macro else macro.pk)
-    assert pdti_v2.strategic_plan_revision_id == (peti_v1.pk if missing_macro else peti_v2.pk)
-    assert action.goal.strategic_objective.plan_revision_id == (peti_v1.pk if missing_macro else peti_v2.pk)
+    assert tactical_v2.strategic_plan_revision_id == (strategic_v1.pk if missing_macro else strategic_v2.pk)
+    assert action.goal.strategic_objective.plan_revision_id == (
+        strategic_v1.pk if missing_macro else strategic_v2.pk
+    )

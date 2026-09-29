@@ -538,7 +538,7 @@ def test_concurrent_intake_creates_one_plan_entry(planning_case):
     assert m.PlanningNeed.objects.filter(campaign=campaign, inventory_item=item).count() == 1
 
 
-@pytest.mark.parametrize("kind", ["PETI", "PDTI", "CONSOLIDATED"])
+@pytest.mark.parametrize("kind", ["STRATEGIC", "TACTICAL", "CONSOLIDATED"])
 @pytest.mark.parametrize("required", [False, True])
 def test_resource_envelope_gate_obeys_template_for_every_plan_kind(planning_case, kind, required):
     _, _, cycle, _, _, revision, action = planning_case
@@ -551,9 +551,9 @@ def test_resource_envelope_gate_obeys_template_for_every_plan_kind(planning_case
     assert any("Define budget and capacity limits" in issue for issue in issues) is required
 
 
-def test_peti_workspace_exposes_resource_envelope_form(client, planning_case):
+def test_strategic_workspace_exposes_resource_envelope_form(client, planning_case):
     actor, _, cycle, _, _, revision, _ = planning_case
-    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="PETI")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(kind="STRATEGIC")
     cycle.template.require_resource_envelopes = True
     cycle.template.save()
     client.force_login(actor)

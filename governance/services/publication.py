@@ -362,7 +362,7 @@ def resource_payload(
                             "description": item.description,
                             "expected_outcome": item.expected_outcome,
                             "theme": public_theme_codes.get(item.theme_id, ""),
-                            "key_results": [
+                            "indicator_targets": [
                                 {
                                     "indicator": target.indicator.code,
                                     "indicator_name": target.indicator.name,

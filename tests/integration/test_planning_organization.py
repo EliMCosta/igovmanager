@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def organization_case(user_factory):
     PlanningTemplate.objects.get_or_create(
-        code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+        code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
     )
     manager = user_factory(superuser=True)
     approver = user_factory(superuser=True)
@@ -49,7 +49,7 @@ def test_creation_uses_separate_documents_without_modality(client, organization_
     assert result.status_code == 302
     created = PlanningCycle.objects.get(code="NEW-CYCLE")
     assert created.mode == "SEPARATE"
-    assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
+    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
 
 
 def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(client, organization_case):
@@ -64,7 +64,7 @@ def test_settings_switch_empty_plans_and_preserve_separate_on_unrelated_edit(cli
     cycle.refresh_from_db()
     assert cycle.mode == "SEPARATE"
     plan_ids = set(cycle.plans.values_list("pk", flat=True))
-    assert set(cycle.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
+    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
     result = client.post(url, _payload(cycle) | {"title": "Título atualizado"})
     assert result.status_code == 302
     cycle.refresh_from_db()
@@ -125,7 +125,7 @@ def test_api_configuration_is_atomic_and_preserves_existing_contract(organizatio
     url = reverse("planningcycle-detail", args=[cycle.pk])
     result = api.patch(url, {"mode": "SEPARATE"}, format="json")
     assert result.status_code == 200, result.data
-    assert set(cycle.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
+    assert set(cycle.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
     plan_ids = set(cycle.plans.values_list("pk", flat=True))
     result = api.patch(url, {"mode": "CONSOLIDATED", "scope": "SELECTED_UNITS"}, format="json")
     assert result.status_code == 400
@@ -143,7 +143,7 @@ def test_api_creation_defaults_to_separate_documents(organization_case):
     assert result.status_code == 201, result.data
     created = PlanningCycle.objects.get(code="API-NEW")
     assert created.mode == "SEPARATE"
-    assert set(created.plans.values_list("kind", flat=True)) == {"PETI", "PDTI"}
+    assert set(created.plans.values_list("kind", flat=True)) == {"STRATEGIC", "TACTICAL"}
 
 
 @pytest.mark.parametrize("language", ["pt-br", "en", "es"])

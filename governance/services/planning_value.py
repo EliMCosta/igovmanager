@@ -795,7 +795,7 @@ def execution_evidence(actor, action):
         if project.pk in detailed:
             row["actual_cost"] = costs.get(project.pk)
             logged = row["logged_hours"] = hours.get(project.pk)
-            # Person-days of 8 hours, the unit PDTI actions use for estimated effort.
+            # Person-days of 8 hours, the unit tactical plan actions use for estimated effort.
             row["logged_person_days"] = round(logged / 8, 1) if logged else None
         evidence.append(row)
     # A project can fulfill several actions. These costs are evidence, never summed into a plan automatically.

@@ -349,8 +349,8 @@ def test_closed_need_preserves_review_and_reopening_actions(client, user_factory
 @pytest.mark.parametrize(
     "kind,requested,expected",
     [
-        ("PETI", "tactical", "strategy"),
-        ("PDTI", "strategy", "tactical"),
+        ("STRATEGIC", "tactical", "strategy"),
+        ("TACTICAL", "strategy", "tactical"),
         ("CONSOLIDATED", "strategy", "strategy"),
         ("CONSOLIDATED", "tactical", "tactical"),
         ("CONSOLIDATED", "invalid", "tactical"),

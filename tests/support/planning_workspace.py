@@ -32,7 +32,7 @@ def _build_planning_case(unit, make_superuser):
     from governance.models import PlanningTemplate, RiskPolicy
 
     PlanningTemplate.objects.get_or_create(
-        code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+        code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
     )
     manager = make_superuser()
     approver = make_superuser()

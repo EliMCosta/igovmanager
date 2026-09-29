@@ -597,7 +597,7 @@ def test_planning_preserves_institutional_visibility_and_deduplicates_subtree(us
             title=key,
             mode=PlanningMode.CONSOLIDATED,
             scope=PlanningScope.SELECTED_UNITS if units else PlanningScope.INSTITUTIONAL,
-            template=PlanningTemplate.objects.get(code="SISP"),
+            template=PlanningTemplate.objects.get(code="STANDARD"),
             owner=owner,
             created_by=owner,
             preparation_body=body,

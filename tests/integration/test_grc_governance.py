@@ -518,7 +518,7 @@ def test_institutional_plan_flow_freezes_oeis_redacts_and_excludes_compliance(
             "description": "Orientar a organização a resultados verificáveis.",
             "expected_outcome": ("Serviços prioritários com qualidade demonstrada."),
             "theme": "",
-            "key_results": [],
+            "indicator_targets": [],
             "sort_order": 10,
         },
         {

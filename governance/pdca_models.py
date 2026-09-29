@@ -94,7 +94,7 @@ class PlanningManagementCommitment(ICTPlanRevisionContent):
             return
         if self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": gettext("The action must belong to the same review.")})
-        if self.plan_revision.plan.kind == "PETI":
+        if self.plan_revision.plan.kind == "STRATEGIC":
             raise ValidationError(
                 gettext("Implementing commitments are part of the IT Tactical Plan or consolidated plan.")
             )

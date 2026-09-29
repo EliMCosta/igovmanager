@@ -410,7 +410,7 @@ def test_small_scf_fixture_seeds_representative_domain_invariants(client, monkey
     assert PlanningCycle.objects.count() == 1
     assert context.planning_cycle.code == synthetic.CURRENT_PLANNING_CODE
     assert context.planning_cycle.title == "ICT Planning 2026–2027"
-    assert context.planning_plan.title == "PETI/PDTI 2026–2027"
+    assert context.planning_plan.title == "Planos de TI 2026–2027"
     assert context.institutional_plan_revision.document.kind == "INSTITUTIONAL_PLAN"
     assert context.institutional_objective_version.code == "OEI-01"
     seeded_objective = ICTStrategicObjectiveVersion.objects.get(objective__code="ACE-OBJ-01")

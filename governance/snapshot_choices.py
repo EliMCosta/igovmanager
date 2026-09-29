@@ -34,7 +34,7 @@ HISTORICAL_CHOICE_CODES = {
         "Sem data": "NO_DATE",
         "Sem renovação": "NO_RENEWAL",
     },
-    "ICTPlanKind": {"PETI": "PETI", "PDTI": "PDTI", "PETI/PDTI consolidado": "CONSOLIDATED"},
+    "ICTPlanKind": {"PETI": "STRATEGIC", "PDTI": "TACTICAL", "PETI/PDTI consolidado": "CONSOLIDATED"},
     "GuidingDocumentKind": {
         "Plano institucional": "INSTITUTIONAL_PLAN",
         "Política": "POLICY",

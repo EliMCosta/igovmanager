@@ -172,7 +172,7 @@ def cycle_url(
     if plan:
         perspective = perspective or (
             "tactical"
-            if plan.kind == "PDTI"
+            if plan.kind == "TACTICAL"
             or (plan.kind == "CONSOLIDATED" and (section in {"actions", "resources"} or tab == "execution"))
             else "strategy"
         )
@@ -217,7 +217,7 @@ def planning_form_return_url(request, *, cycle=None, template=None):
             revision = get_object_or_404(revisions, pk=identifiers["revision"])
             plan = revision.plan
         if plan.kind != "CONSOLIDATED":
-            perspective = "tactical" if plan.kind == "PDTI" else "strategy"
+            perspective = "tactical" if plan.kind == "TACTICAL" else "strategy"
     request.planning_perspective = perspective
     if plan is not None:
         return cycle_url(
@@ -337,12 +337,12 @@ def content_groups(key, parent, user, cycle, editable):
     for kind, model, title in GROUPS.get(key, ()):
         if isinstance(parent, m.ICTPlanRevision):
             if (
-                parent.plan.kind == "PETI"
+                parent.plan.kind == "STRATEGIC"
                 and key in {"actions", "resources"}
                 and kind not in {"goal", "action", "budget", "resource-envelope"}
             ):
                 continue
-            if parent.plan.kind == "PDTI" and kind == "theme":
+            if parent.plan.kind == "TACTICAL" and kind == "theme":
                 continue
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
@@ -473,10 +473,10 @@ def workspace(request, cycle):
         focused_plan = (
             revision.plan
             if revision
-            else next((p for p in plans if p.kind in {"PETI", "CONSOLIDATED"}), None)
+            else next((p for p in plans if p.kind in {"STRATEGIC", "CONSOLIDATED"}), None)
         )
     perspective = getattr(request, "planning_perspective", None) or (
-        "tactical" if focused_plan and focused_plan.kind == "PDTI" else "strategy"
+        "tactical" if focused_plan and focused_plan.kind == "TACTICAL" else "strategy"
     )
     request.planning_perspective = perspective
     related_plans = [p for p in plans if not focused_plan or p.pk != focused_plan.pk]
@@ -811,7 +811,7 @@ def workspace(request, cycle):
         "initiative_portfolio": planning_tactical.portfolio_by_initiative(
             revision, restricted=domain.can_view_cycle(user, cycle, restricted=True)
         )
-        if revision and section == "actions" and revision.plan.kind != "PETI"
+        if revision and section == "actions" and revision.plan.kind != "STRATEGIC"
         else [],
         "tactical_resources": planning_tactical.resources_panels(
             revision,
@@ -982,7 +982,7 @@ def monitoring_owner(item, kind):
 def monitoring_context(period, *, perspective=None, mine=False):
     plan = period.plan_revision.plan
     if plan.kind != "CONSOLIDATED" or perspective not in {"strategy", "tactical"}:
-        perspective = "strategy" if plan.kind == "PETI" else "tactical"
+        perspective = "strategy" if plan.kind == "STRATEGIC" else "tactical"
     params = {"perspective": perspective, "revision": str(period.plan_revision_id), "plan": str(plan.pk)}
     if mine:
         params["mine"] = "1"

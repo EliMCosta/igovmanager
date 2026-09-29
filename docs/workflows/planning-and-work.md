@@ -2,7 +2,7 @@
 
 [Workflow index](README.md) · [Documentation index](../README.md)
 
-## 13. PETI/PDTI planning
+## 13. IT strategic and tactical planning
 
 Planning uses a common versioned foundation, strategic alignment, consolidated or separate plans, three formal gates, snapshot publication, and periodic monitoring. Actors are planning managers, authorized unit contributors, governing-body recorders, monitoring owners, editors, and publishers.
 
@@ -10,11 +10,11 @@ Return, rejection, merging, and manual ranking changes require audited justifica
 
 Preparation records the IT mission and vision (required for submission), value chain, principles and stakeholders (category, influence, interest, expectations, engagement). Diagnosis records governance maturity per dimension (0–5; linked compliance programs fill empty levels from the SCF control average), a technology capability inventory linked to catalog items, value streams and critical corporate risks, the SWOT analysis and the needs inventory. These items join the gate hashes only when filled, so deliberations recorded before them stay valid, and annual revision clones them. Templates may bound the IT strategic plan horizon with minimum and maximum months.
 
-ICT objectives derive from selected institutional objective revisions and describe each contribution. Goals link to ICT objectives; actions link to goals and accepted needs with a shared institutional objective. Once collection closes, "Score all needs" opens a needs × criteria grid (criterion descriptions and weights in the header; rows left blank are skipped and rows with errors keep what was typed), a cycle without criteria can start from the GUT matrix (Gravity, Urgency, Tendency), and consolidation lists every need still missing scores. An accepted need covered by an action is included in the plan without a separate decision; only uncovered needs must be included or postponed with a justification, and the actions tab lists them by rank and score with a bulk "postpone below rank N" (the SISP cut-off line). While the needs campaign is open, the cycle manager can extend its end date with a justification (audited); contributors (coordinators and collaborators) are notified when it opens, when it is extended and three days before it closes, and draft needs appear in My work due on the closing date. A cycle coordinator for the unit can submit a need on behalf of its requester. The actions tab also downloads the prioritized needs inventory and the action plan as XLSX (audited, limited to what the user may see), and contributors can import draft needs from a CSV while the campaign collects; any invalid line rejects the whole file. Approval freezes institutional document → institutional objective → ICT objective → goal → action → need. Formal plan performance is monitored at ICT objective level. An indicator committed to a plan must be measured at the plan's monitoring cadence or a multiple of it (an annual index such as iGovTI fits a quarterly plan); closing a monitoring period requires a measurement only for the indicators due in that period, every Nth period from the plan start and always in the last one. A measurement recorded in such a period covers the indicator's whole span (for example the four quarters of an annual index), and the monitoring page marks the indicators not due in the period.
+ICT objectives derive from selected institutional objective revisions and describe each contribution. Goals link to ICT objectives; actions link to goals and accepted needs with a shared institutional objective. Once collection closes, "Score all needs" opens a needs × criteria grid (criterion descriptions and weights in the header; rows left blank are skipped and rows with errors keep what was typed), a cycle without criteria can start from the GUT matrix (Gravity, Urgency, Tendency), and consolidation lists every need still missing scores. An accepted need covered by an action is included in the plan without a separate decision; only uncovered needs must be included or postponed with a justification, and the actions tab lists them by rank and score with a bulk "postpone below rank N" (the cut-off line). While the needs campaign is open, the cycle manager can extend its end date with a justification (audited); contributors (coordinators and collaborators) are notified when it opens, when it is extended and three days before it closes, and draft needs appear in My work due on the closing date. A cycle coordinator for the unit can submit a need on behalf of its requester. The actions tab also downloads the prioritized needs inventory and the action plan as XLSX (audited, limited to what the user may see), and contributors can import draft needs from a CSV while the campaign collects; any invalid line rejects the whole file. Approval freezes institutional document → institutional objective → ICT objective → goal → action → need. Formal plan performance is monitored at ICT objective level. An indicator committed to a plan must be measured at the plan's monitoring cadence or a multiple of it (an annual index such as iGovTI fits a quarterly plan); closing a monitoring period requires a measurement only for the indicators due in that period, every Nth period from the plan start and always in the last one. A measurement recorded in such a period covers the indicator's whole span (for example the four quarters of an annual index), and the monitoring page marks the indicators not due in the period.
 
 New institutional revisions preserve approved plans but flag updates and block new submissions based on superseded sources. Annual revision remaps stable objective identities to current sources. Public PDFs contain only PUBLIC items and visible omission markers.
 
-Tactical (PDTI) content is classified with managed selection lists:
+Tactical plan content is classified with managed selection lists:
 - Actions have an initiative type, such as infrastructure and cloud, security and compliance, identity and access, or integration and automation. The Actions tab groups cost and person-days by type.
 - Budget items and acquisition items take a structured expense nature (C.G.MM.EE[.SS]). The economic class (CAPEX, OPEX, or finer classes an administrator adds) is derived from the longest matching prefix and is never stored.
 - Staff actions take a kind (training, hiring or replacement, reallocation), a training track, a unit and the diagnosed capability they address.
@@ -39,7 +39,7 @@ Each period requires an update for every objective, indicator, and action, excep
 
 An indicator may declare a suggested calculation: average procurement cycle days, year-to-date budget execution, or duration-weighted availability of the plan services. Its plan measurement form is then pre-filled with the value for the exact period, and the owner confirms or adjusts it.
 
-Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; PETI changes invalidate PETI and PDTI; PDTI-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.
+Annual revision clones foundation and structured content. Preparation changes invalidate all gates; diagnosis changes invalidate inventory and drafts; strategic plan changes invalidate the strategic and tactical plans; tactical-only changes require its final gate alone. Execution updates never create document revisions. Historical plans retain metadata, decisions, and safe PDFs and can be published or used as predecessors, without retroactive structure or monitoring.
 
 ```mermaid
 flowchart TB
@@ -55,9 +55,9 @@ flowchart TB
   TaskRank["Consolidate inventory<br/>with weights totaling 100%"]:::svc
   Gate2{"Gate 2"}
   TaskPlan["Derive ICT objectives,<br/>goals, actions, and resources"]:::user
-  GatePETI{"Separate plans?"}
-  TaskPETI["Approve PETI"]:::user
-  TaskPDTI["Link goals, actions,<br/>and needs; approve PDTI"]:::user
+  GateSeparate{"Separate plans?"}
+  TaskStrategic["Approve IT strategic plan"]:::user
+  TaskTactical["Link goals, actions,<br/>and needs; approve IT tactical plan"]:::user
   TaskCon["Approve consolidated<br/>draft"]:::user
   TaskFreeze["Freeze snapshots and<br/>SHA-256; replace previous revision"]:::svc
   JobPDF[["Generate internal<br/>and public PDFs"]]:::job
@@ -68,9 +68,9 @@ flowchart TB
   Gate1 -->|"Return"| TaskPrep
   Gate1 -->|"Approve"| TaskNeeds --> TaskRank --> Gate2
   Gate2 -->|"Return"| TaskNeeds
-  Gate2 -->|"Approve"| TaskPlan --> GatePETI
-  GatePETI -->|"Yes"| TaskPETI --> TaskPDTI --> TaskFreeze
-  GatePETI -->|"No"| TaskCon --> TaskFreeze
+  Gate2 -->|"Approve"| TaskPlan --> GateSeparate
+  GateSeparate -->|"Yes"| TaskStrategic --> TaskTactical --> TaskFreeze
+  GateSeparate -->|"No"| TaskCon --> TaskFreeze
   TaskFreeze --> JobPDF --> EndP
   TaskFreeze --- StoreP
 ```

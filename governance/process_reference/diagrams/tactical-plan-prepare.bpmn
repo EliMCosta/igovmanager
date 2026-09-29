@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_pdti-prepare" targetNamespace="https://govtic.org/process-reference">
-  <bpmn:collaboration id="Collaboration_pdti-prepare">
-    <bpmn:participant id="Pool" name="Define tactical delivery" processRef="Process_pdti-prepare" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_tactical-plan-prepare" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_tactical-plan-prepare">
+    <bpmn:participant id="Pool" name="Define tactical delivery" processRef="Process_tactical-plan-prepare" />
   </bpmn:collaboration>
-  <bpmn:process id="Process_pdti-prepare" isExecutable="false">
+  <bpmn:process id="Process_tactical-plan-prepare" isExecutable="false">
     <bpmn:documentation>Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment. Complete resource commitments, assurance and execution arrangements before submission.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
@@ -36,7 +36,7 @@
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_task_2" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
-    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_pdti-prepare">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_tactical-plan-prepare">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
         <dc:Bounds x="40" y="40" width="920" height="280" />
       </bpmndi:BPMNShape>

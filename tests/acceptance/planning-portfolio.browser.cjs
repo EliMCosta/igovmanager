@@ -28,20 +28,20 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(programs.locator(`a[href^="${new URL(portfolioURL).pathname}?"]`)).toBeVisible();
     await page.goto(new URL(data.projectURL, data.base).href);
     await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
-    await page.locator('#id_code').fill('UI-PDTI-PROJECT');
+    await page.locator('#id_code').fill('UI-TACT-PROJECT');
     await page.getByRole('button', {name:'Criar e vincular projeto', exact:true}).click();
     await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/(\?[^#]*)?$/);
     await page.goto(portfolioURL);
     await page.getByRole('link', {name:'Lista', exact:true}).click();
     await expect(page.locator('[aria-label="Resumo executivo"] strong').first()).toHaveText('1');
-    await expect(page.getByRole('link').filter({hasText:'UI-PDTI-PROJECT'}).first()).toBeVisible();
+    await expect(page.getByRole('link').filter({hasText:'UI-TACT-PROJECT'}).first()).toBeVisible();
     for (const width of [1440,390]) {
       await page.setViewportSize({width,height:900});
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await page.screenshot({path:`/artifacts/planning-portfolio-${width}.png`, fullPage:true});
     }
     expect(errors).toEqual([]);
-    console.log('PDTI → portfólio → projeto: preenchimento, confirmação, vínculo e contagem validados.');
+    console.log('Plano tático → portfólio → projeto: preenchimento, confirmação, vínculo e contagem validados.');
   } finally {
     await browser.close();
   }

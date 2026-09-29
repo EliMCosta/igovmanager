@@ -1,4 +1,4 @@
-"""PEI estruturado (identidade, temas, metas anuais/OKR) e o 5º escopo do indicador."""
+"""Structured institutional plan (identity, themes, annual indicator targets) and the fifth indicator scope."""
 
 from __future__ import annotations
 
@@ -384,7 +384,7 @@ def test_clone_preserves_themes_targets_and_projects(pei, oei, user_factory):
 
 
 @pytest.mark.django_db
-def test_pei_management_crud_and_okr_block(client, pei, oei, user_factory):
+def test_pei_management_crud_and_indicator_targets_block(client, pei, oei, user_factory):
     document, revision, manager = pei
     identity, version = oei
     indicator = _institutional_indicator(identity, manager)
@@ -444,7 +444,7 @@ def test_pei_management_crud_and_okr_block(client, pei, oei, user_factory):
 
 
 @pytest.mark.django_db
-def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
+def test_public_payload_includes_pei_indicator_targets_with_redaction(pei, oei, user_factory):
     document, revision, manager = pei
     identity, version = oei
     editor = user_factory(role=Role.EDITOR, username="pei.editor")
@@ -494,7 +494,7 @@ def test_public_payload_includes_pei_okr_with_redaction(pei, oei, user_factory):
     objectives = payload["institutional_objectives"]
     public_entry = next(item for item in objectives if item.get("code") == identity.code)
     assert public_entry["theme"] == "SOC"
-    assert public_entry["key_results"][0]["indicator"] == indicator.code
+    assert public_entry["indicator_targets"][0]["indicator"] == indicator.code
     restricted_entry = next(item for item in objectives if item.get("redacted"))
     assert restricted_entry["marker"]
 

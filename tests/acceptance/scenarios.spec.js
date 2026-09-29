@@ -52,7 +52,7 @@ test("dataset exposes valid states across all core workflows", async ({
     ["/manage/portfolio/processes/", "ACE-OPS"],
     ["/manage/portfolio/contracts/", "ACE-001"],
     ["/manage/management/strategy/ict-objectives/", "Improve digital service reliability"],
-    ["/manage/management/strategy/", "ACE-PETIPDTI-2026"],
+    ["/manage/management/strategy/", "ACE-PLAN-2026"],
     ["/manage/management/risks/", "ACE-RISK-01"],
     ["/manage/governance/guiding-documents/", "PAD-ARQ-ACE-02"],
     ["/manage/management/changes/", "CHG-ACE-001"],
@@ -168,7 +168,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   page.on("dialog", dialog => dialog.accept());
   await login(page, "operator.local");
   const cycles = await apiList(page, "/api/v1/management/planning/");
-  const cycle = cycles.find(item => item.code === "ACE-PETIPDTI-2026");
+  const cycle = cycles.find(item => item.code === "ACE-PLAN-2026");
   const plans = await apiList(page, "/api/v1/management/planning/plans/");
   const plan = plans.find(item => item.cycle === cycle.id);
   expect(plan.current_revision).toBeTruthy();

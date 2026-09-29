@@ -156,7 +156,7 @@ def _cycle(*, mode: str, manager, approver, unit=None, suffix: str = "A") -> Pla
         mode=mode,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
         template=PlanningTemplate.objects.get_or_create(
-            code="SISP", defaults={"name": "SISP — PETI/PDTI", "is_default": True}
+            code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
         )[0],
         owner=manager,
         preparation_body=body,
@@ -275,8 +275,8 @@ def _approved_foundation(
     )
     PlanningReferenceDocument.objects.create(
         foundation=foundation,
-        code="SISP",
-        title="Guia SISP",
+        code="GUIA",
+        title="Guia de planejamento de TI",
         description="Referência metodológica.",
         url="https://www.gov.br/governodigital/",
         visibility=PlanningVisibility.PUBLIC,
@@ -442,7 +442,7 @@ def _strategic_content(
         target_date=revision.start_date + timedelta(days=90),
         visibility=PlanningVisibility.PUBLIC,
     )
-    if revision.plan.kind == ICTPlanKind.PETI:
+    if revision.plan.kind == ICTPlanKind.STRATEGIC:
         macro_goal = PlanningGoal.objects.create(
             plan_revision=revision,
             code=f"MACRO-{code}",

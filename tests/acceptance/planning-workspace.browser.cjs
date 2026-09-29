@@ -125,11 +125,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await submit('#recorder-inventory','Submeter inventário');
     await decide();
     async function newRevision(kind) {
-      if (kind === 'PDTI') await page.locator('main a[href*="/management/planning/plans/"]').first().click();
+      if (kind === 'TACTICAL') await page.locator('main a[href*="/management/planning/plans/"]').first().click();
       await area('Visão geral');
-      const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'PETI' ? data.code+'-STRAT' : kind === 'PDTI' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
+      const card = page.locator('section.panel').filter({has:page.getByRole('heading',{name:kind === 'STRATEGIC' ? data.code+'-STRAT' : kind === 'TACTICAL' ? data.code+'-TACT' : data.code+'-STRAT-TACT',exact:true})});
       await card.getByRole('link',{name:'Revisar este plano',exact:true}).click();
-      if (kind === 'PDTI') await pick('strategic_plan_revision',{index:1});
+      if (kind === 'TACTICAL') await pick('strategic_plan_revision',{index:1});
       await save({start_date:data.today,end_date:data.end,next_review:data.review,presentation:'Plano orientado a resultados',introduction:'Estratégia e execução integradas',narrative_visibility:'PUBLIC',no_personnel_reason:'',no_budget_reason:''});
       const returnUrl = page.url();
       await page.locator('a[href*="/assurance/"]').click();
@@ -137,7 +137,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await save({body:data.body});
       await go(returnUrl);
     }
-    await newRevision(data.mode === 'SEPARATE' ? 'PETI' : 'CONSOLIDATED');
+    await newRevision(data.mode === 'SEPARATE' ? 'STRATEGIC' : 'CONSOLIDATED');
     await link('Novo objetivo estratégico de TI');
     await save({new_code:data.code+'-OBJ',title:'Elevar a disponibilidade',description:'Reduzir interrupções',target_description:'Disponibilidade de 99,9%',owner:data.manager,visibility:'PUBLIC'});
     await page.locator('summary').filter({hasText:data.code+'-OBJ'}).click();
@@ -156,7 +156,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await pick('action',{index:1});
       await save({fiscal_year:data.today.slice(0,4),category:'Continuidade',planned_amount:'100000',visibility:'PUBLIC'});
       await section('Revisar e submeter');await submit('#recorder-plan','Submeter minuta');await decide();await decide();
-      await newRevision('PDTI');
+      await newRevision('TACTICAL');
     }
     await section('Metas e ações');
     await pick('state','INCLUDED');await page.getByRole('button',{name:'Salvar decisão',exact:true}).click();

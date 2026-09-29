@@ -137,7 +137,7 @@ def portfolio_plan_for_user(actor, pk):
         plan = get_object_or_404(
             ICTPlan.objects.select_related("cycle", "current_revision"),
             pk=pk,
-            kind__in=["PDTI", "CONSOLIDATED"],
+            kind__in=["TACTICAL", "CONSOLIDATED"],
             cycle__in=scoped_planning_cycles(actor),
         )
     except ValidationError as exc:

@@ -1,4 +1,4 @@
-"""Spreadsheet exchange for ICT planning (SISP annexes travel as spreadsheets).
+"""Spreadsheet exchange for ICT planning (plan annexes travel as spreadsheets).
 
 Exports: the prioritized needs inventory and the action plan of one plan revision, limited to
 what the requester may see in the cycle. Import: draft needs from a CSV, created exactly as the

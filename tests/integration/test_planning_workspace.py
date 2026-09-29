@@ -830,7 +830,7 @@ def test_planning_defaults_do_not_override_edits_posts_or_invalid_context(client
 
 
 @pytest.mark.django_db
-def test_pdti_portfolio_creation_is_reviewable_atomic_and_unique(client, planning_case):
+def test_tactical_portfolio_creation_is_reviewable_atomic_and_unique(client, planning_case):
     from work.models import ManagementPortfolio
 
     manager, _, cycle, _, _, revision, _ = planning_case
@@ -867,7 +867,7 @@ def test_pdti_portfolio_creation_is_reviewable_atomic_and_unique(client, plannin
 
 
 @pytest.mark.django_db
-def test_pdti_portfolio_existing_link_and_projects_are_automatic(client, planning_case):
+def test_tactical_portfolio_existing_link_and_projects_are_automatic(client, planning_case):
     from work.models import ManagementMembership
     from work.ppm_queries import ManagementData
     from work.ppm_services import associate, save_group
@@ -883,8 +883,10 @@ def test_pdti_portfolio_existing_link_and_projects_are_automatic(client, plannin
         planned_start=revision.start_date,
         planned_end=revision.end_date,
     )
-    portfolio = save_group(actor=manager, kind="portfolio", values={**values, "objective": "Executar PDTI"})
-    project = create_project(actor=manager, code="PDTI-AUTO", **values)
+    portfolio = save_group(
+        actor=manager, kind="portfolio", values={**values, "objective": "Executar plano tático"}
+    )
+    project = create_project(actor=manager, code="TACT-AUTO", **values)
     url = reverse("management:planning-portfolio", args=[revision.plan_id])
     response = client.get(url)
     assert str(response.context["form"]["portfolio"].value()) == str(portfolio.pk)
@@ -910,7 +912,7 @@ def test_pdti_portfolio_existing_link_and_projects_are_automatic(client, plannin
 
 
 @pytest.mark.django_db
-def test_pdti_portfolio_requires_both_permissions_and_rejects_conflicts(
+def test_tactical_portfolio_requires_both_permissions_and_rejects_conflicts(
     client, planning_case, user_factory, unit
 ):
     from work.models import ManagementPortfolio
@@ -989,17 +991,17 @@ def test_planning_project_unit_is_selected_only_when_unambiguous(client, plannin
 
 
 @pytest.mark.django_db
-def test_portfolio_binds_pdti_not_peti_and_validates_scope(client, planning_case, unit):
+def test_portfolio_binds_tactical_not_strategic_and_validates_scope(client, planning_case, unit):
     from work.planning import link_plan_portfolio
     from work.ppm_services import save_group
 
     manager, approver, _, _, _, revision, _ = planning_case
     _grant_planning_portfolio(manager)
     cycle = _cycle(mode="SEPARATE", manager=manager, approver=approver, unit=unit, suffix="PORTFOLIO")
-    pdti = cycle.plans.get(kind="PDTI")
-    peti = cycle.plans.get(kind="PETI")
+    tactical_plan = cycle.plans.get(kind="TACTICAL")
+    strategic_plan = cycle.plans.get(kind="STRATEGIC")
     values = dict(
-        title=pdti.title,
+        title=tactical_plan.title,
         description="Execução",
         objective="Executar",
         manager=manager,
@@ -1009,12 +1011,12 @@ def test_portfolio_binds_pdti_not_peti_and_validates_scope(client, planning_case
     wrong_scope = save_group(actor=manager, kind="portfolio", values=values)
     portfolio = save_group(actor=manager, kind="portfolio", values={**values, "unit": unit})
     with pytest.raises(ValidationError, match="abrangência"):
-        link_plan_portfolio(actor=manager, plan=pdti, portfolio=wrong_scope)
+        link_plan_portfolio(actor=manager, plan=tactical_plan, portfolio=wrong_scope)
     with pytest.raises(Http404):
-        link_plan_portfolio(actor=manager, plan=peti, portfolio=portfolio)
-    link_plan_portfolio(actor=manager, plan=pdti, portfolio=portfolio)
+        link_plan_portfolio(actor=manager, plan=strategic_plan, portfolio=portfolio)
+    link_plan_portfolio(actor=manager, plan=tactical_plan, portfolio=portfolio)
     portfolio.refresh_from_db()
-    assert portfolio.planning_plan_id == pdti.pk
+    assert portfolio.planning_plan_id == tactical_plan.pk
     client.force_login(manager)
     assert (
         client.get(reverse("management:ppm-create", args=["portfolio"]) + "?plan=invalid").status_code == 404
@@ -1031,7 +1033,7 @@ def test_portfolio_link_opens_its_tactical_plan(client, planning_case, mode):
     _grant_planning_portfolio(manager)
     if mode == "SEPARATE":
         cycle = _cycle(mode=mode, manager=manager, approver=approver, suffix="PORTFOLIO-LINK")
-    plan = cycle.plans.get(kind="PDTI" if mode == "SEPARATE" else "CONSOLIDATED")
+    plan = cycle.plans.get(kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED")
     portfolio = save_group(
         actor=manager,
         kind="portfolio",
@@ -1109,7 +1111,7 @@ def test_portfolio_creation_does_not_offer_an_unavailable_institutional_scope(cl
     response = client.get(reverse("management:planning-portfolio", args=[revision.plan_id]))
     assert response.status_code == 200
     assert not response.context["can_create_portfolio"]
-    assert "Criar portfólio do PDTI" not in response.content.decode()
+    assert "Criar portfólio do plano tático de TI" not in response.content.decode()
     assert (
         client.get(
             reverse("management:ppm-create", args=["portfolio"]) + f"?plan={revision.plan_id}"

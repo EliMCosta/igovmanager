@@ -1632,8 +1632,8 @@ class KeyResultAmbition(models.TextChoices):
 
 
 class ICTPlanKind(models.TextChoices):
-    PETI = "PETI", gettext_lazy("IT strategic plan")
-    PDTI = "PDTI", gettext_lazy("IT tactical plan")
+    STRATEGIC = "STRATEGIC", gettext_lazy("IT strategic plan")
+    TACTICAL = "TACTICAL", gettext_lazy("IT tactical plan")
     CONSOLIDATED = "CONSOLIDATED", gettext_lazy("consolidated strategic/tactical IT plan")
 
 
@@ -1649,13 +1649,13 @@ class PlanningTemplate(TimeStampedUUIDModel):
     description = models.TextField(blank=True, verbose_name=gettext_lazy("Description"))
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     is_default = models.BooleanField(default=False, verbose_name=gettext_lazy("Is default"))
-    minimum_pdti_months = models.PositiveSmallIntegerField(
+    minimum_tactical_months = models.PositiveSmallIntegerField(
         null=True, blank=True, default=None, verbose_name=gettext_lazy("Minimum tactical plan months")
     )
-    minimum_peti_months = models.PositiveSmallIntegerField(
+    minimum_strategic_months = models.PositiveSmallIntegerField(
         null=True, blank=True, default=None, verbose_name=gettext_lazy("Minimum strategic plan months")
     )
-    maximum_peti_months = models.PositiveSmallIntegerField(
+    maximum_strategic_months = models.PositiveSmallIntegerField(
         null=True, blank=True, default=None, verbose_name=gettext_lazy("Maximum strategic plan months")
     )
     maximum_review_interval_months = models.PositiveSmallIntegerField(
@@ -1676,17 +1676,25 @@ class PlanningTemplate(TimeStampedUUIDModel):
 
     def clean(self) -> None:
         self.code = self.code.strip().upper()
-        if self.minimum_pdti_months is not None and not self.minimum_pdti_months:
-            raise ValidationError({"minimum_pdti_months": gettext("The minimum duration shall be positive.")})
-        if self.minimum_peti_months is not None and not self.minimum_peti_months:
-            raise ValidationError({"minimum_peti_months": gettext("The minimum duration shall be positive.")})
+        if self.minimum_tactical_months is not None and not self.minimum_tactical_months:
+            raise ValidationError(
+                {"minimum_tactical_months": gettext("The minimum duration shall be positive.")}
+            )
+        if self.minimum_strategic_months is not None and not self.minimum_strategic_months:
+            raise ValidationError(
+                {"minimum_strategic_months": gettext("The minimum duration shall be positive.")}
+            )
         if (
-            self.minimum_peti_months
-            and self.maximum_peti_months is not None
-            and self.maximum_peti_months < self.minimum_peti_months
+            self.minimum_strategic_months
+            and self.maximum_strategic_months is not None
+            and self.maximum_strategic_months < self.minimum_strategic_months
         ):
             raise ValidationError(
-                {"maximum_peti_months": gettext("The maximum duration cannot be shorter than the minimum.")}
+                {
+                    "maximum_strategic_months": gettext(
+                        "The maximum duration cannot be shorter than the minimum."
+                    )
+                }
             )
         if not self.maximum_review_interval_months:
             raise ValidationError(
@@ -1699,8 +1707,6 @@ class PlanningTemplate(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
-        if self.code == "SISP" and self.name == "SISP — PETI/PDTI":
-            return str(gettext("Standard IT planning"))
         return f"{self.code} — {self.name}"
 
 
@@ -3084,7 +3090,7 @@ class ICTPlan(TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["cycle", "kind"],
-                condition=~models.Q(kind=ICTPlanKind.PDTI),
+                condition=~models.Q(kind=ICTPlanKind.TACTICAL),
                 name="uniq_cycle_plan_kind",
             ),
             models.UniqueConstraint(fields=["cycle", "code"], name="uniq_cycle_plan_code"),
@@ -3204,7 +3210,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name="derived_pdti_revisions",
+        related_name="tactical_revisions",
         verbose_name=gettext_lazy("Approved revision of the IT strategic plan"),
     )
     start_date = models.DateField(verbose_name=gettext_lazy("Start date"))
@@ -3330,9 +3336,9 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 )
             if self.end_date and self.next_review > self.end_date:
                 raise ValidationError({"next_review": gettext("The review cannot take place after expiry.")})
-        if self.plan.kind == ICTPlanKind.PETI and self.start_date and self.end_date:
+        if self.plan.kind == ICTPlanKind.STRATEGIC and self.start_date and self.end_date:
             template = self.plan.cycle.template
-            minimum, maximum = template.minimum_peti_months, template.maximum_peti_months
+            minimum, maximum = template.minimum_strategic_months, template.maximum_strategic_months
             if minimum and self.end_date < planning_period_end(self.start_date, minimum):
                 raise ValidationError(
                     {
@@ -3349,8 +3355,8 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                         )
                     }
                 )
-        if self.plan.kind == ICTPlanKind.PDTI and self.start_date and self.end_date:
-            minimum = self.plan.cycle.template.minimum_pdti_months
+        if self.plan.kind == ICTPlanKind.TACTICAL and self.start_date and self.end_date:
+            minimum = self.plan.cycle.template.minimum_tactical_months
             minimum_end = planning_period_end(self.start_date, minimum) if minimum else None
             if minimum_end and self.end_date < minimum_end:
                 raise ValidationError(
@@ -3366,7 +3372,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
                 )
         if self.strategic_plan_revision_id:
             strategic = self.strategic_plan_revision
-            if strategic.plan.cycle_id != self.plan.cycle_id or strategic.plan.kind != ICTPlanKind.PETI:
+            if strategic.plan.cycle_id != self.plan.cycle_id or strategic.plan.kind != ICTPlanKind.STRATEGIC:
                 raise ValidationError(
                     {
                         "strategic_plan_revision": gettext(
@@ -3442,7 +3448,7 @@ class ICTPlanRevision(BusinessVersionMixin, TimeStampedUUIDModel):
             ICTPlanRevisionState.SUPERSEDED,
         }:
             return False
-        objective_revision = self.strategic_plan_revision if self.plan.kind == ICTPlanKind.PDTI else self
+        objective_revision = self.strategic_plan_revision if self.plan.kind == ICTPlanKind.TACTICAL else self
         if objective_revision is None:
             return True
         objectives = ICTStrategicObjectiveVersion.objects.filter(plan_revision=objective_revision)
@@ -3534,7 +3540,7 @@ class PlanningNeedDisposition(ICTPlanRevisionContent):
     def clean(self):
         if not self.plan_revision_id or not self.need_id:
             return
-        if self.plan_revision.plan.kind == ICTPlanKind.PETI:
+        if self.plan_revision.plan.kind == ICTPlanKind.STRATEGIC:
             raise ValidationError(
                 gettext("The destination of needs belongs to the IT tactical plan or consolidated plan.")
             )
@@ -3668,7 +3674,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             )
         if self.theme_id and self.theme.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"theme": gettext("The theme should be the same.")})
-        if self.plan_revision.plan.kind not in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}:
+        if self.plan_revision.plan.kind not in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}:
             raise ValidationError(
                 {
                     "plan_revision": (
@@ -3925,7 +3931,9 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
         if self.objective_id and self.plan_revision_id:
             revision = self.plan_revision
             expected_revision_id = (
-                revision.strategic_plan_revision_id if revision.plan.kind == ICTPlanKind.PDTI else revision.pk
+                revision.strategic_plan_revision_id
+                if revision.plan.kind == ICTPlanKind.TACTICAL
+                else revision.pk
             )
             if self.objective.plan_revision_id != expected_revision_id:
                 raise ValidationError(
@@ -3949,11 +3957,11 @@ class PlanningIndicatorCommitment(ICTPlanRevisionContent):
                 self._state.adding or previous_indicator_id != self.indicator_id
             ):
                 raise ValidationError({"indicator": gettext("Select an active indicator.")})
-            if kind == ICTPlanKind.PETI and level != IndicatorManagementLevel.STRATEGIC:
+            if kind == ICTPlanKind.STRATEGIC and level != IndicatorManagementLevel.STRATEGIC:
                 raise ValidationError(
                     {"indicator": gettext("The IT strategic plan only accepts strategic indicators.")}
                 )
-            if kind == ICTPlanKind.PDTI and level not in {
+            if kind == ICTPlanKind.TACTICAL and level not in {
                 IndicatorManagementLevel.TACTICAL,
                 IndicatorManagementLevel.OPERATIONAL,
             }:
@@ -4257,7 +4265,7 @@ class PlanningAction(ICTPlanRevisionContent):
             "initiative_type",
         )
         if self.strategic_action_id and (
-            self.plan_revision.plan.kind != ICTPlanKind.PDTI
+            self.plan_revision.plan.kind != ICTPlanKind.TACTICAL
             or self.strategic_action.plan_revision_id != self.plan_revision.strategic_plan_revision_id
         ):
             raise ValidationError(
@@ -6204,7 +6212,7 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
 
 
 class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
-    """Annual institutional objective indicator target: a quantitative, time-bound key result (OKR)."""
+    """Annual quantitative target for an institutional objective indicator."""
 
     institutional_objective_version = models.ForeignKey(
         InstitutionalObjectiveVersion,
@@ -6285,7 +6293,7 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
             raise ValidationError(gettext("Targets can only be deleted from an editable review."))
         return super().delete(*args, **kwargs)
 
-    def key_result(self, measurement, today=None):
+    def progress(self, measurement, today=None):
         return performance.key_result(
             direction=self.indicator.direction,
             baseline=self.baseline_value,

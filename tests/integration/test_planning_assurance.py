@@ -408,12 +408,12 @@ def test_tactical_plans_share_the_strategic_annual_authorization(unit, user_fact
     actor, approver = user_factory(superuser=True), user_factory(superuser=True)
     cycle = _cycle(mode="SEPARATE", manager=actor, approver=approver, unit=unit, suffix="SHARED")
     foundation, need = _approved_foundation(cycle, actor, approver, unit)
-    strategic = _revision(cycle.plans.get(kind="PETI"), foundation, actor)
+    strategic = _revision(cycle.plans.get(kind="STRATEGIC"), foundation, actor)
     objective, indicator = _strategic_content(strategic, actor)
     planning.submit_plan_revision(strategic, actor, approver)
     _approve_plan(strategic, approver, **_decision("STRATEGIC"))
     strategic.refresh_from_db()
-    first = _revision(cycle.plans.get(kind="PDTI"), foundation, actor, strategic=strategic)
+    first = _revision(cycle.plans.get(kind="TACTICAL"), foundation, actor, strategic=strategic)
     second_plan = assurance.create_tactical_plan(
         actor, cycle, "SECOND", "Second tactical plan", cycle.final_body
     )

@@ -665,7 +665,7 @@ def test_performance_report_consolidates_approved_measurement_without_planning(u
         calculation_method="Horas disponíveis / total",
     )
     today = timezone.localdate()
-    # A migrated indicator can be measured without a structured PETI/PDTI.
+    # A migrated indicator can be measured without a structured IT plan.
     measurement = IndicatorMeasurement.objects.create(
         indicator=indicator,
         period_start=today.replace(day=1),

@@ -215,7 +215,7 @@ def test_reference_pages_search_download_and_adopt(client, actors, unit):
         response = client.get(reverse("management:process-reference-detail", args=[entry["key"]]))
         assert response.status_code == 200, entry["key"]
     assert client.get(url, {"q": "unmatched-query"}).context["process_count"] == 0
-    assert client.get(url, {"q": "PDTI"}).context["process_count"] >= 1
+    assert client.get(url, {"q": "tactical"}).context["process_count"] >= 1
     assert client.get(reverse("management:process-reference-detail", args=["unknown"])).status_code == 404
     key = "measurement-approval"
     response = client.get(reverse("management:process-reference-diagram", args=[key]))

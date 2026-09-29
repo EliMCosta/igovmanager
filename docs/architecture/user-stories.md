@@ -47,18 +47,18 @@ As a governance manager, I want to draft and submit document revisions to preser
 - Revisions are reviewed; approved versions retain content and source.
 - New institutional revisions do not rewrite ICT plans approved against earlier versions.
 
-References: [documents](../../governance/services/guiding_documents.py), [institutional plan tests](../../tests/integration/test_pei_okr.py), [workflow 2](../workflows/governance.md#2-guiding-document-lifecycle).
+References: [documents](../../governance/services/guiding_documents.py), [institutional plan tests](../../tests/integration/test_institutional_indicator_targets.py), [workflow 2](../workflows/governance.md#2-guiding-document-lifecycle).
 
-### HU-05 — Draft and approve PETI/PDTI
+### HU-05 — Draft and approve IT strategic and tactical plans
 
 As a planning team, we want to prioritize needs and derive ICT objectives, goals, and actions from institutional objectives.
 
-- Cycles support consolidated or separate PETI/PDTI plans.
-- Work plan, inventory, and final draft pass formal gates; separate PDTI depends on approved PETI.
+- Cycles support consolidated or separate IT strategic and tactical plans.
+- Work plan, inventory, and final draft pass formal gates; a separate tactical plan depends on an approved strategic plan.
 - Decision recorders differ from submitters and satisfy governing-body requirements.
 - Approval freezes content/hashes and schedules PDFs; publication requires a separate editorial review.
 
-References: [planning](../../governance/services/planning.py), [tests](../../tests/integration/test_planning.py), [workflow 13](../workflows/planning-and-work.md#13-petipdti-planning).
+References: [planning](../../governance/services/planning.py), [tests](../../tests/integration/test_planning.py), [workflow 13](../workflows/planning-and-work.md#13-it-strategic-and-tactical-planning).
 
 ### HU-06 — Monitor plans and projects
 

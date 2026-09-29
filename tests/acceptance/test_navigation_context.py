@@ -48,8 +48,8 @@ def test_navigation_context_in_all_browsers(
     create_data = model_to_dict(cycle, fields=form._meta.fields)
     forms = []
     for selected_cycle, plan, perspective, revision in (
-        (cycle, cycle.plans.get(kind="PETI"), "strategy", None),
-        (cycle, cycle.plans.get(kind="PDTI"), "tactical", None),
+        (cycle, cycle.plans.get(kind="STRATEGIC"), "strategy", None),
+        (cycle, cycle.plans.get(kind="TACTICAL"), "tactical", None),
         (consolidated, consolidated.plans.get(), "strategy", historical),
         (consolidated, consolidated.plans.get(), "tactical", historical),
     ):

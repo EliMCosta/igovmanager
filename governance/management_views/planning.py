@@ -201,7 +201,7 @@ def _planning_perspective(request, plan, section=None):
     if plan.kind == "CONSOLIDATED" and request.GET.get("perspective") in {"strategy", "tactical"}:
         request.planning_perspective = request.GET["perspective"]
     else:
-        tactical = plan.kind == "PDTI" or (
+        tactical = plan.kind == "TACTICAL" or (
             plan.kind == "CONSOLIDATED" and section in {"actions", "resources", "execution"}
         )
         request.planning_perspective = "tactical" if tactical else "strategy"
@@ -266,9 +266,9 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
     tactical = perspective == "tactical"
     cycles = scoped_planning_cycles(request.user)
     focus = request.GET.get("focus", "")
-    kinds = ["PDTI", "CONSOLIDATED"] if tactical else ["PETI", "CONSOLIDATED"]
+    kinds = ["TACTICAL", "CONSOLIDATED"] if tactical else ["STRATEGIC", "CONSOLIDATED"]
     if focus == "approved-plans":
-        kinds = ["PETI", "PDTI", "CONSOLIDATED"]
+        kinds = ["STRATEGIC", "TACTICAL", "CONSOLIDATED"]
     latest = ICTPlanRevision.objects.filter(plan_id=OuterRef("pk")).order_by("-revision")
     plans = (
         ICTPlan.objects.filter(cycle__in=cycles, kind__in=kinds)
@@ -333,7 +333,7 @@ def planning_list(request: HttpRequest, perspective="strategy") -> HttpResponse:
             for p in related
             if p.cycle_id == plan.cycle_id
             and p.pk != plan.pk
-            and p.kind in (["PETI"] if plan.kind == "PDTI" else ["PDTI"])
+            and p.kind in (["STRATEGIC"] if plan.kind == "TACTICAL" else ["TACTICAL"])
         ]
         for linked in plan.related_plans:
             linked.workspace_url = cycle_url(plan.cycle, "overview", plan=linked, filters=request.GET)
@@ -377,7 +377,7 @@ def planning_tactical_list(request):
 
 
 def _planning_focused_detail(request, plan_pk, perspective):
-    kinds = ["PDTI", "CONSOLIDATED"] if perspective == "tactical" else ["PETI", "CONSOLIDATED"]
+    kinds = ["TACTICAL", "CONSOLIDATED"] if perspective == "tactical" else ["STRATEGIC", "CONSOLIDATED"]
     plan = get_object_or_404(
         ICTPlan.objects.select_related("cycle").filter(
             cycle__in=scoped_planning_cycles(request.user), kind__in=kinds
@@ -445,7 +445,7 @@ def planning_cycle_edit(request: HttpRequest, pk=None) -> HttpResponse:
             if cycle is None or (
                 item.mode != previous_mode and (request.GET.get("plan") or request.GET.get("revision"))
             ):
-                kind = "PDTI" if request.planning_perspective == "tactical" else "PETI"
+                kind = "TACTICAL" if request.planning_perspective == "tactical" else "STRATEGIC"
                 plan = item.plans.get(kind=kind if item.mode == "SEPARATE" else "CONSOLIDATED")
                 return_url = cycle_url(
                     item, plan=plan, perspective=request.planning_perspective, filters=request.GET
@@ -817,9 +817,9 @@ def _limit_planning_content_form(form, parent, parent_field: str, request) -> No
         indicators = PerformanceIndicator.objects.filter(
             periodicity=parent.plan.cycle.monitoring_cadence,
         ).filter(Q(active=True) | Q(pk=current_indicator_id))
-        if parent.plan.kind == "PETI":
+        if parent.plan.kind == "STRATEGIC":
             indicators = indicators.filter(management_level=IndicatorManagementLevel.STRATEGIC)
-        elif parent.plan.kind == "PDTI":
+        elif parent.plan.kind == "TACTICAL":
             indicators = indicators.filter(
                 management_level__in=[
                     IndicatorManagementLevel.TACTICAL,
@@ -1448,7 +1448,7 @@ def planning_plan_revision_edit(request: HttpRequest, plan_pk, pk=None) -> HttpR
     )
     form.fields["strategic_plan_revision"].queryset = ICTPlanRevision.objects.filter(
         plan__cycle=plan.cycle,
-        plan__kind="PETI",
+        plan__kind="STRATEGIC",
         state=ICTPlanRevisionState.APPROVED,
     )
     if request.method == "POST" and form.is_valid():
@@ -1605,7 +1605,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
             ).format(
                 plans=", ".join(
                     revision.plan.cycle.plans.filter(
-                        kind="PDTI",
+                        kind="TACTICAL",
                         revisions__strategic_plan_revision=revision.predecessor,
                         revisions__state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW", "APPROVED"],
                     )
@@ -1613,7 +1613,7 @@ def planning_plan_decide(request: HttpRequest, pk) -> HttpResponse:
                     .values_list("code", flat=True)
                 )
             )
-            if revision.plan.kind == "PETI" and revision.predecessor_id
+            if revision.plan.kind == "STRATEGIC" and revision.predecessor_id
             else "",
         },
     )
@@ -1670,7 +1670,7 @@ def planning_clone_annual(request: HttpRequest, pk) -> HttpResponse:
             form.add_error(None, _error_message(exc))
         else:
             messages.success(request, gettext("Annual review initiated with preserved lineage."))
-            strategic = next((r for r in revisions if r.plan.kind in {"PETI", "CONSOLIDATED"}), None)
+            strategic = next((r for r in revisions if r.plan.kind in {"STRATEGIC", "CONSOLIDATED"}), None)
             return redirect(
                 _planning_cycle_tab_url(
                     request, cycle.pk, "preparation", revision=strategic, foundation=foundation
@@ -1717,11 +1717,11 @@ def planning_legacy_plan_register(request: HttpRequest, plan_pk) -> HttpResponse
         else plan.cycle.final_body.members.filter(is_active=True).exclude(pk=request.user.pk),
         strategic_queryset=ICTPlanRevision.objects.filter(
             plan__cycle=plan.cycle,
-            plan__kind="PETI",
+            plan__kind="STRATEGIC",
             state=ICTPlanRevisionState.APPROVED,
         ),
     )
-    if plan.kind != "PDTI":
+    if plan.kind != "TACTICAL":
         form.fields["strategic_plan_revision"].widget = form.fields["strategic_plan_revision"].hidden_widget()
     if request.method == "POST" and form.is_valid():
         values = form.cleaned_data

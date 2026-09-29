@@ -847,7 +847,7 @@ def initialize_cycle(cycle: PlanningCycle, actor) -> PlanningCycle:
 
 def _initialize_cycle_plans(cycle: PlanningCycle) -> None:
     expected = (
-        ((ICTPlanKind.PETI, "STRAT"), (ICTPlanKind.PDTI, "TACT"))
+        ((ICTPlanKind.STRATEGIC, "STRAT"), (ICTPlanKind.TACTICAL, "TACT"))
         if cycle.mode == PlanningMode.SEPARATE
         else ((ICTPlanKind.CONSOLIDATED, "STRAT-TACT"),)
     )
@@ -1472,7 +1472,7 @@ def plan_payload(
         restricted=restricted,
     )
     objective_revision = (
-        revision.strategic_plan_revision if revision.plan.kind == ICTPlanKind.PDTI else revision
+        revision.strategic_plan_revision if revision.plan.kind == ICTPlanKind.TACTICAL else revision
     )
     objectives = list(
         _visible(
@@ -1592,7 +1592,7 @@ def plan_payload(
     live_data = {}
     if live:
         live_data["expenditure_classes"] = planning_tactical.class_snapshot()
-        if restricted and not public and revision.plan.kind != ICTPlanKind.PETI:
+        if restricted and not public and revision.plan.kind != ICTPlanKind.STRATEGIC:
             live_data["renewals"] = planning_tactical.renewal_snapshot(
                 planning_tactical.renewal_schedule(revision, Contract.objects.all())
             )
@@ -2683,7 +2683,7 @@ def _validate_criteria(foundation: PlanningFoundationRevision) -> list[PlanningP
     return criteria
 
 
-# GUT matrix (Gravity, Urgency, Tendency): the usual SISP prioritization when a cycle has none.
+# GUT matrix (Gravity, Urgency, Tendency): a common prioritization when a cycle has none.
 DEFAULT_PRIORITY_CRITERIA = (
     (
         "G",
@@ -3076,8 +3076,8 @@ def plan_content_issues(
                 )
             )
     kind = revision.plan.kind
-    strategic = kind in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}
-    tactical = kind in {ICTPlanKind.PDTI, ICTPlanKind.CONSOLIDATED}
+    strategic = kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}
+    tactical = kind in {ICTPlanKind.TACTICAL, ICTPlanKind.CONSOLIDATED}
     if revision.origin == ICTPlanOrigin.LEGACY:
         return errors
     if revision.foundation.state != PlanningFoundationState.READY:
@@ -3478,57 +3478,57 @@ def _supersede_approved_plan_revisions(plan: ICTPlan) -> None:
     )
 
 
-def _retarget_dependent_pdti(
+def _retarget_dependent_tactical(
     revision: ICTPlanRevision,
     actor,
     *,
     carry_unchanged: bool = False,
 ) -> None:
-    if revision.plan.kind != ICTPlanKind.PETI or not revision.predecessor_id:
+    if revision.plan.kind != ICTPlanKind.STRATEGIC or not revision.predecessor_id:
         return
-    submitted_pdti_revisions = list(
+    submitted_tactical_revisions = list(
         ICTPlanRevision.objects.select_for_update(of=("self",))
         .select_related("plan", "submitted_by")
         .filter(
             plan__cycle=revision.plan.cycle,
-            plan__kind=ICTPlanKind.PDTI,
+            plan__kind=ICTPlanKind.TACTICAL,
             strategic_plan_revision=revision.predecessor,
             state__in=[ICTPlanRevisionState.APPRAISAL, ICTPlanRevisionState.REVIEW],
         )
     )
-    if submitted_pdti_revisions:
+    if submitted_tactical_revisions:
         returned_at = timezone.now()
-        ICTPlanRevision.objects.filter(pk__in=[item.pk for item in submitted_pdti_revisions]).update(
+        ICTPlanRevision.objects.filter(pk__in=[item.pk for item in submitted_tactical_revisions]).update(
             state=ICTPlanRevisionState.RETURNED,
             updated_at=returned_at,
         )
-        for pdti_revision in submitted_pdti_revisions:
-            pdti_revision.state = ICTPlanRevisionState.RETURNED
+        for tactical_revision in submitted_tactical_revisions:
+            tactical_revision.state = ICTPlanRevisionState.RETURNED
             notify(
-                pdti_revision.submitted_by or revision.plan.cycle.owner,
-                key=f"planning-pdti-returned-for-peti:{pdti_revision.pk}:{revision.pk}",
+                tactical_revision.submitted_by or revision.plan.cycle.owner,
+                key=f"planning-tactical-returned-for-strategic:{tactical_revision.pk}:{revision.pk}",
                 title=format_lazy(
                     gettext_lazy("Tactical IT plan returned for realignment: {value0}"),
-                    value0=f"{pdti_revision.plan.code}",
+                    value0=f"{tactical_revision.plan.code}",
                 ),
                 message=(
                     gettext_lazy(
                         "A new review of the IT strategic plan has been approved. Review the strategic alignment and re-submit the draft of the IT tactical plan."
                     )
                 ),
-                link=_planning_cycle_link(revision.plan.cycle_id, "actions", revision=pdti_revision),
+                link=_planning_cycle_link(revision.plan.cycle_id, "actions", revision=tactical_revision),
                 severity=NotificationSeverity.WARNING,
             )
             record_transition(
-                pdti_revision,
+                tactical_revision,
                 actor,
-                "PLANNING_PDTI_RETURN_FOR_PETI_REVISION",
-                metadata={"peti_revision_id": str(revision.pk)},
+                "PLANNING_TACTICAL_RETURN_FOR_STRATEGIC_REVISION",
+                metadata={"strategic_revision_id": str(revision.pk)},
             )
-    open_pdti_revisions = list(
+    open_tactical_revisions = list(
         ICTPlanRevision.objects.filter(
             plan__cycle=revision.plan.cycle,
-            plan__kind=ICTPlanKind.PDTI,
+            plan__kind=ICTPlanKind.TACTICAL,
             strategic_plan_revision=revision.predecessor,
             state__in=[ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED],
             start_date__gte=revision.start_date,
@@ -3550,15 +3550,15 @@ def _retarget_dependent_pdti(
         for action in PlanningAction.objects.filter(plan_revision=revision)
         if action.predecessor_action_id
     }
-    retargeted_pdti_revisions = []
-    for pdti_revision in open_pdti_revisions:
+    retargeted_tactical_revisions = []
+    for tactical_revision in open_tactical_revisions:
         goals = list(
-            PlanningGoal.objects.filter(plan_revision=pdti_revision)
+            PlanningGoal.objects.filter(plan_revision=tactical_revision)
             .select_related("strategic_objective")
             .prefetch_related("indicator_commitments__indicator")
         )
         own_commitments = list(
-            PlanningIndicatorCommitment.objects.filter(plan_revision=pdti_revision).select_related(
+            PlanningIndicatorCommitment.objects.filter(plan_revision=tactical_revision).select_related(
                 "objective"
             )
         )
@@ -3583,7 +3583,7 @@ def _retarget_dependent_pdti(
         }
         actions = list(
             PlanningAction.objects.filter(
-                plan_revision=pdti_revision, strategic_action__isnull=False
+                plan_revision=tactical_revision, strategic_action__isnull=False
             ).select_related("strategic_action")
         )
         missing_actions = {
@@ -3595,10 +3595,10 @@ def _retarget_dependent_pdti(
             missing_codes = ", ".join(sorted(missing_objectives | missing_indicators | missing_actions))
             notify(
                 revision.plan.cycle.owner,
-                key=f"planning-pdti-retarget-failed:{pdti_revision.pk}:{revision.pk}",
+                key=f"planning-tactical-retarget-failed:{tactical_revision.pk}:{revision.pk}",
                 title=format_lazy(
                     gettext_lazy("Tactical IT plan requires alignment correction: {value0}"),
-                    value0=f"{pdti_revision.plan.code}",
+                    value0=f"{tactical_revision.plan.code}",
                 ),
                 message=(
                     format_lazy(
@@ -3612,12 +3612,12 @@ def _retarget_dependent_pdti(
                 severity=NotificationSeverity.WARNING,
             )
             continue
-        pdti_revision.strategic_plan_revision = revision
-        pdti_revision.save(update_fields=["strategic_plan_revision", "updated_at"])
+        tactical_revision.strategic_plan_revision = revision
+        tactical_revision.save(update_fields=["strategic_plan_revision", "updated_at"])
         for action in actions:
             replacement = macro_actions[action.strategic_action_id]
             PlanningAction.objects.filter(pk=action.pk).update(strategic_action=replacement)
-        retargeted_pdti_revisions.append(pdti_revision)
+        retargeted_tactical_revisions.append(tactical_revision)
         for commitment in own_commitments:
             if commitment.objective.plan_revision_id == revision.predecessor_id:
                 PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
@@ -3640,7 +3640,7 @@ def _retarget_dependent_pdti(
                 for item in goal.indicator_commitments.all()
             ]
             goal.indicator_commitments.set(remapped_indicators)
-        for action in PlanningAction.objects.filter(plan_revision=pdti_revision).prefetch_related(
+        for action in PlanningAction.objects.filter(plan_revision=tactical_revision).prefetch_related(
             "key_results"
         ):
             action.key_results.set(
@@ -3655,39 +3655,39 @@ def _retarget_dependent_pdti(
     invalidated_plan_ids: list = []
     dependent_plans = ICTPlan.objects.filter(
         cycle=revision.plan.cycle,
-        kind=ICTPlanKind.PDTI,
+        kind=ICTPlanKind.TACTICAL,
         current_revision__isnull=False,
     ).select_related("current_revision")
-    for pdti in dependent_plans:
-        if pdti.current_revision.strategic_plan_revision_id != revision.predecessor_id:
+    for tactical_plan in dependent_plans:
+        if tactical_plan.current_revision.strategic_plan_revision_id != revision.predecessor_id:
             continue
-        _supersede_approved_plan_revisions(pdti)
-        pdti.current_revision = None
-        pdti.save(update_fields=["current_revision", "updated_at"])
-        invalidated_plan_ids.append(pdti.pk)
+        _supersede_approved_plan_revisions(tactical_plan)
+        tactical_plan.current_revision = None
+        tactical_plan.save(update_fields=["current_revision", "updated_at"])
+        invalidated_plan_ids.append(tactical_plan.pk)
 
     if carry_unchanged:
-        for pdti_revision in retargeted_pdti_revisions:
+        for tactical_revision in retargeted_tactical_revisions:
             if (
-                pdti_revision.predecessor_id
-                and pdti_revision.predecessor.content_hash == _plan_content_hash(pdti_revision)
-                and _approval_reuse_decisions(pdti_revision.predecessor)
+                tactical_revision.predecessor_id
+                and tactical_revision.predecessor.content_hash == _plan_content_hash(tactical_revision)
+                and _approval_reuse_decisions(tactical_revision.predecessor)
             ):
-                _carry_plan_approval(pdti_revision, actor)
+                _carry_plan_approval(tactical_revision, actor)
 
-    for pdti in ICTPlan.objects.filter(pk__in=invalidated_plan_ids, current_revision__isnull=True):
+    for tactical_plan in ICTPlan.objects.filter(pk__in=invalidated_plan_ids, current_revision__isnull=True):
         notify(
             revision.plan.cycle.owner,
-            key=f"planning-pdti-invalidated:{pdti.pk}:{revision.pk}",
+            key=f"planning-tactical-invalidated:{tactical_plan.pk}:{revision.pk}",
             title=format_lazy(
-                gettext_lazy("Tactical IT plan requires review: {value0}"), value0=f"{pdti.code}"
+                gettext_lazy("Tactical IT plan requires review: {value0}"), value0=f"{tactical_plan.code}"
             ),
             message=(
                 gettext_lazy(
                     "The approval of a new revision of the IT strategic plan has invalidated the alignment of the current IT tactical plan."
                 )
             ),
-            link=reverse("management:planning-tactical-detail", args=[pdti.pk]),
+            link=reverse("management:planning-tactical-detail", args=[tactical_plan.pk]),
             severity=NotificationSeverity.WARNING,
         )
 
@@ -3754,7 +3754,7 @@ def _carry_plan_approval(revision: ICTPlanRevision, actor) -> ICTPlanRevision:
     )
     revision.plan.current_revision = revision
     revision.plan.save(update_fields=["current_revision", "updated_at"])
-    _retarget_dependent_pdti(revision, actor, carry_unchanged=True)
+    _retarget_dependent_tactical(revision, actor, carry_unchanged=True)
     _queue_plan_artifacts(revision)
     create_monitoring_periods(revision)
     from governance.services.planning_value import mark_plan_demands
@@ -3983,7 +3983,7 @@ def decide_plan_revision(
         from governance.services.planning_value import mark_plan_demands
 
         mark_plan_demands(revision)
-        _retarget_dependent_pdti(revision, actor)
+        _retarget_dependent_tactical(revision, actor)
     notify(
         revision.submitted_by,
         key=f"planning-plan-decision:{decision.pk}",
@@ -4263,7 +4263,7 @@ def due_indicator_commitments(period):
 
 def applicable_indicator_commitments(revision: ICTPlanRevision):
     queryset = PlanningIndicatorCommitment.objects.filter(plan_revision=revision)
-    if revision.plan.kind != ICTPlanKind.PDTI or not revision.strategic_plan_revision_id:
+    if revision.plan.kind != ICTPlanKind.TACTICAL or not revision.strategic_plan_revision_id:
         return queryset
     strategic_ids = PlanningGoal.objects.filter(plan_revision=revision).values("indicator_commitments__pk")
     return PlanningIndicatorCommitment.objects.filter(
@@ -5207,7 +5207,7 @@ def _clone_plan_contents(
 def plan_revision_source(plan):
     if plan.current_revision_id:
         return plan.current_revision
-    if plan.kind == ICTPlanKind.PDTI:
+    if plan.kind == ICTPlanKind.TACTICAL:
         return plan.revisions.filter(state=ICTPlanRevisionState.SUPERSEDED).order_by("-revision").first()
     return None
 
@@ -5232,24 +5232,24 @@ def plan_revision_defaults(plan, *, start_date=None):
             )
         }
         values["next_review"] = source.next_review
-        if plan.kind == ICTPlanKind.PDTI and not plan.current_revision_id:
+        if plan.kind == ICTPlanKind.TACTICAL and not plan.current_revision_id:
             values["strategic_plan_revision"] = ICTPlanRevision.objects.filter(
-                plan__cycle=plan.cycle, plan__kind=ICTPlanKind.PETI, state=ICTPlanRevisionState.APPROVED
+                plan__cycle=plan.cycle, plan__kind=ICTPlanKind.STRATEGIC, state=ICTPlanRevisionState.APPROVED
             ).first()
         return values
     strategic = (
         ICTPlanRevision.objects.filter(
             plan__cycle=plan.cycle,
-            plan__kind=ICTPlanKind.PETI,
+            plan__kind=ICTPlanKind.STRATEGIC,
             state=ICTPlanRevisionState.APPROVED,
         ).first()
-        if plan.kind == ICTPlanKind.PDTI
+        if plan.kind == ICTPlanKind.TACTICAL
         else None
     )
     start = start_date or (
         max(timezone.localdate(), strategic.start_date) if strategic else timezone.localdate()
     )
-    end = planning_period_end(start, 12 if plan.kind == ICTPlanKind.PDTI else 60)
+    end = planning_period_end(start, 12 if plan.kind == ICTPlanKind.TACTICAL else 60)
     values = {"start_date": start, "end_date": end, "next_review": min(_add_months(start, interval), end)}
     if strategic:
         values["strategic_plan_revision"] = strategic
@@ -5320,7 +5320,7 @@ def create_plan_revision(plan, actor, **values):
 
 def next_tactical_defaults(plan):
     if (
-        plan.kind != ICTPlanKind.PDTI
+        plan.kind != ICTPlanKind.TACTICAL
         or not plan.current_revision_id
         or plan.current_revision.state != ICTPlanRevisionState.APPROVED
     ):
@@ -5432,7 +5432,7 @@ def clone_annual_cycle(
     revisions = []
     plans = list(cycle.plans.select_related("current_revision").order_by("kind"))
     if not coordinated:
-        plans = [p for p in plans if p.kind in {ICTPlanKind.PETI, ICTPlanKind.CONSOLIDATED}]
+        plans = [p for p in plans if p.kind in {ICTPlanKind.STRATEGIC, ICTPlanKind.CONSOLIDATED}]
     for plan in plans:
         if plan.revisions.filter(state__in=["DRAFT", "RETURNED", "APPRAISAL", "REVIEW"]).exists():
             raise ValidationError(gettext("This plan already has a revision in progress."))
@@ -5746,7 +5746,7 @@ def need_disposition_rows(revision, needs) -> list[dict]:
 
 
 def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
-    """Postpone every undecided, uncovered accepted need ranked below ``rank`` (SISP cut-off line)."""
+    """Postpone every undecided, uncovered accepted need ranked below ``rank`` (cut-off line)."""
     from core.bulk import run_bulk
 
     reason = reason.strip()

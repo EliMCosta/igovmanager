@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version:  GovTIC\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 21:15-0300\n"
+"POT-Creation-Date: 2026-09-28 21:32-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: pt_BR <LL@li.org>\n"
@@ -11782,9 +11782,6 @@ msgstr "A duração máxima não pode ser menor que a mínima."
 
 msgid "The review interval should be positive."
 msgstr "O intervalo de revisão deve ser positivo."
-
-msgid "Standard IT planning"
-msgstr "Planejamento de TI padrão"
 
 msgid "Empty applies the section to the common base of the cycle."
 msgstr "Vazio aplica a seção à base comum do ciclo."
@@ -26115,17 +26112,14 @@ msgstr ""
 "Nenhum tema cadastrado; os objetivos organizacionais aparecem sem "
 "agrupamento."
 
-msgid "Key objectives and results (OKR)"
-msgstr "Objetivos e resultados-chave (OKR)"
+msgid "Organizational objectives and indicator targets"
+msgstr "Objetivos organizacionais e metas de indicadores"
 
 msgid "Add Organizational Goal"
 msgstr "Adicionar objetivo organizacional"
 
 msgid "No Theme"
 msgstr "Sem tema"
-
-msgid "Indicator (KR)"
-msgstr "Indicador (KR)"
 
 msgid "Last approved measurement"
 msgstr "Última medição aprovada"

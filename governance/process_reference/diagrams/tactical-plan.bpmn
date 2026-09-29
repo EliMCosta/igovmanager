@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_pdti" targetNamespace="https://govtic.org/process-reference">
-  <bpmn:collaboration id="Collaboration_pdti">
-    <bpmn:participant id="Pool" name="Approve the ICT tactical plan (PDTI)" processRef="Process_pdti" />
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_tactical-plan" targetNamespace="https://govtic.org/process-reference">
+  <bpmn:collaboration id="Collaboration_tactical-plan">
+    <bpmn:participant id="Pool" name="Approve the IT tactical plan" processRef="Process_tactical-plan" />
   </bpmn:collaboration>
-  <bpmn:process id="Process_pdti" isExecutable="false">
+  <bpmn:process id="Process_tactical-plan" isExecutable="false">
     <bpmn:documentation>Turn strategic direction into traceable tactical actions, accepted needs and resource commitments.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Planning manager">
@@ -29,7 +29,7 @@
       <bpmn:documentation>Plan draft ready for preparation</bpmn:documentation>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:callActivity id="Activity_prepare" name="Define tactical delivery" calledElement="Process_pdti-prepare">
+    <bpmn:callActivity id="Activity_prepare" name="Define tactical delivery" calledElement="Process_tactical-plan-prepare">
       <bpmn:documentation>Link tactical goals to ICT objectives, and actions to goals and accepted needs with compatible institutional alignment.
 Complete resource commitments, assurance and execution arrangements before submission.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
@@ -94,7 +94,7 @@ Complete resource commitments, assurance and execution arrangements before submi
     <bpmn:sequenceFlow id="Flow_12" sourceRef="Activity_freeze" targetRef="Event_end" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram">
-    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_pdti">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Collaboration_tactical-plan">
       <bpmndi:BPMNShape id="Pool_di" bpmnElement="Pool" isHorizontal="true">
         <dc:Bounds x="40" y="40" width="2030" height="1120" />
       </bpmndi:BPMNShape>

@@ -92,7 +92,7 @@ class ManagementPortfolio(ManagementGroup):
     def clean(self):
         super().clean()
         if self.planning_plan_id and self.planning_plan.kind not in {
-            "PDTI",
+            "TACTICAL",
             "CONSOLIDATED",
         }:
             raise ValidationError(

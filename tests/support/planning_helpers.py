@@ -83,7 +83,7 @@ def planned_objective(
         title="Ciclo de planejamento do teste",
         mode=PlanningMode.CONSOLIDATED,
         scope=PlanningScope.SELECTED_UNITS if unit else PlanningScope.INSTITUTIONAL,
-        template=PlanningTemplate.objects.get(code="SISP"),
+        template=PlanningTemplate.objects.get(code="STANDARD"),
         owner=owner,
         preparation_body=body,
         inventory_body=body,
@@ -203,7 +203,9 @@ def plan_execution(*, baseline=None, indicator=None, continuity=None, project=No
         link_project_product(project)
     if project and PlanningActionProjectLink.objects.filter(project=project).exists():
         return
-    m.PlanningTemplate.objects.get_or_create(code="SISP", defaults={"name": "SISP", "is_default": True})
+    m.PlanningTemplate.objects.get_or_create(
+        code="STANDARD", defaults={"name": "Standard IT planning", "is_default": True}
+    )
     planner = get_user_model().objects.create_user(username=_unique("planejador"))
     RoleAssignment.objects.create(user=planner, role=Role.GOVERNANCE_MANAGER)
     start = (

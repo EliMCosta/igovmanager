@@ -454,11 +454,11 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             theme_groups.append((None, unthemed))
         revision.ui_theme_groups = theme_groups
         for version in versions:
-            version.ui_krs = []
+            version.ui_targets = []
             for target in version.indicator_targets.all():
                 measurement = approved_measurements.get((target.indicator_id, target.fiscal_year))
-                version.ui_krs.append(
-                    {"target": target, "measurement": measurement, "summary": target.key_result(measurement)}
+                version.ui_targets.append(
+                    {"target": target, "measurement": measurement, "summary": target.progress(measurement)}
                 )
             version.ui_projects = projects_by_objective.get(version.objective_id, [])
         revision.workflow = _workflow_actions(
