@@ -86,6 +86,8 @@ erDiagram
     PlanningOperationalObjective ||--o{ PlanningAction : executes
     PlanningGoal |o--o{ PlanningAction : optionally_targets
     PlanningAction }o--o{ PlanningNeed : addresses
+    PlanningPersonnelAction }o--o{ PlanningNeed : addresses
+    PlanningDemand |o--o{ PlanningNeed : adopted_as
     ICTPlanRevision ||--o{ PlanningMonitoringPeriod : monitors
     ICTPlanRevision ||--o{ PlanningArtifact : documents
 ```
@@ -96,7 +98,8 @@ These are structural cardinalities; submission rules impose additional minimums 
 | Group | Domain role |
 | --- | --- |
 | InstitutionalTheme, InstitutionalObjectiveVersion, InstitutionalIndicatorTarget | Themes, versioned institutional objectives, and annual indicator targets in institutional plans. |
-| PlanningNeedCampaign, PlanningNeed, PlanningNeedAlignment, PlanningNeedScore | Collection, alignment to objective versions, and prioritization in the common foundation. |
+| PlanningNeedCampaign, PlanningNeed, PlanningNeedAlignment, PlanningNeedScore | Collection, alignment to objective versions, and prioritization in the common foundation. A need adopted from a demand keeps it as `inventory_item`. |
+| PlanningPersonnelAction | Personnel plan entries (training, hiring, reallocation); they may meet accepted ICT staff needs, which counts as covering them like a plan action does. |
 | ICTStrategicObjective, ICTStrategicObjectiveVersion | Stable ICT objective identity and revision-specific content. |
 | PlanningTacticalObjective, PlanningOperationalObjective | Tactical breakdown of an IT strategic objective (with programs, M2M to `work.Program`) and its operational objectives (optional program among the tactical objective's). Revision content, cloned with each new revision. |
 | PlanningIndicatorCommitment, PlanningGoal, PlanningAction | Indicator commitments and goals hang from exactly one objective level (strategic, tactical, or operational; enforced by check constraints). Strategic commitments are the key results; the others are KPIs/KRIs of their level. Strategic-plan actions are macro actions under strategic goals; tactical and consolidated actions require an operational objective and may point to a macro action. Actions aggregate milestones, budgets, and risks and reach projects through `PlanningActionProjectLink`. |

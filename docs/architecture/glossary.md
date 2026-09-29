@@ -12,6 +12,8 @@
 | Operational objective | `PlanningOperationalObjective`: breaks a tactical objective down; holds operational KPIs, goals, and the plan actions that projects execute, optionally under one of the tactical objective's programs. |
 | Planning cycle | Stable planning identity, scope, formal team, and foundation/plan revision history. |
 | Foundation | Versioned preparation, diagnosis, and needs inventory shared by a cycle's plans. |
+| Demand | `PlanningDemand`: a unit's problem or opportunity in the continuing demand inventory, independent of any cycle. Triage routes it to operation, an improvement, an existing initiative, or plan investment; adopting it into an open campaign creates an ICT need that keeps a link to it (`PlanningNeed.inventory_item`). |
+| ICT need | `PlanningNeed`: an item of a cycle's needs inventory (SISP "necessidade de TIC"), categorized as information, ICT service, infrastructure, hiring, or ICT staff, aligned to institutional objectives, scored, and accepted. A tactical or consolidated plan covers it with an action (ICT staff needs also with a personnel action) or records a disposition. |
 | Consolidated plan | A strategic/tactical plan kind supported alongside cycles with separate IT strategic and tactical plans in the current model. |
 | Revision / snapshot | A revision describes versioned source content; a snapshot freezes selected content for a decision, report, or publication. |
 | KPI | An indicator's standing level (`target_value`, optional `warning_value`): keeps an operation at its level ("run"). Results are MET, WARNING, or MISSED (`governance/performance.py`). |
@@ -47,6 +49,17 @@
 
 Models and services define precise semantics. Official acronyms, stored enum codes, and user content are preserved even though maintained source documentation is English.
 
+## SISP PDTIC guide correspondence
+
+| SISP (Guia de PDTIC) | GovTIC |
+| --- | --- |
+| Inventário de necessidades | ICT needs of the foundation campaign (`PlanningNeed`), exported as the needs inventory spreadsheet. |
+| Critérios de priorização (GUT) | `PlanningPriorityCriterion` and `PlanningNeedScore`; a cycle without criteria can start from the GUT matrix. |
+| Análise SWOT, resultados do PDTI anterior | Foundation diagnosis (`PlanningSWOTItem`, previous plan results). |
+| Plano de metas e ações | Goals and actions of the plan (`PlanningGoal`, `PlanningAction`), exported one row per need met by an action. |
+| Plano de gestão de pessoas | Personnel actions (`PlanningPersonnelAction`), which meet ICT staff needs; exported as the personnel plan spreadsheet. |
+| Necessidades não contempladas | Accepted needs with a "Postponed" disposition and its justification. |
+
 ## UI terminology (EN / pt_BR / es)
 
 English source strings were machine-translated and are full of false friends (for example a standalone "Finding" msgid rendered as "Encontrando", the gerund of "to find", instead of the audit noun "Achado"). This table is the reference for the terms most likely to recur across modules; `pt_BR` values follow what the catalog already uses correctly elsewhere for the same concept, `es` values are the natural public-sector Spanish term rather than a literal calque.
@@ -79,6 +92,8 @@ English source strings were machine-translated and are full of false friends (fo
 | Merge | Fundir / Combinar | Combinar | Consolidate need-triage records into one; not "Blend". |
 | Goal | Meta | Meta | A `PlanningGoal`; distinct from a "target date" or KPI/KR target value. |
 | Disposition | Encaminhamento | Derivación | The routing decision recorded for a planning need (`PlanningNeedDisposition`). |
+| Demand | Demanda | Demanda | A `PlanningDemand` of the continuing inventory; never "Need", which is reserved for the ICT need of a cycle. |
+| Personnel plan | Plano de gestão de pessoas | Plan de gestión de personas | The personnel actions of a plan revision and their spreadsheet. |
 | Retry | Repetir | Reintentar | `BackgroundJob`/`JobStatus.RETRY` state. |
 | Failed | Falhou | Fallido | `JobStatus.DEAD`/terminal job or email-delivery failure; distinct in wording from a control's non-conforming result. |
 | Domains (SCF) | Domínios | Dominios | `SCFDomain` grouping of controls, not generic form "Fields". |
